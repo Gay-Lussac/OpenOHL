@@ -231,6 +231,9 @@ pub struct StructureApp {
     pub orient_window: Option<crate::orient_window::OrientWindow>,
     /// The Choose the members window ([`crate::sizing_window`]).
     pub sizing_window: Option<crate::sizing_window::SizingWindow>,
+    /// The Create the members from the outline window
+    /// ([`crate::create_window`]).
+    pub create_window: Option<crate::create_window::CreateWindow>,
     /// The Apply this joint's detail to similar joints window
     /// ([`crate::apply_window`]).
     pub apply_window: Option<crate::apply_window::ApplyWindow>,
@@ -330,6 +333,7 @@ impl StructureApp {
             review_cache: None,
             orient_window: None,
             sizing_window: None,
+            create_window: None,
             apply_window: None,
             bolt_grade_window: None,
             practice_window: None,
@@ -624,6 +628,7 @@ impl StructureApp {
             || self.solve_window.is_some()
             || self.orient_window.is_some()
             || self.sizing_window.is_some()
+            || self.create_window.is_some()
             || self.apply_window.is_some()
             || self.bolt_grade_window.is_some()
             || self.practice_window.is_some()
@@ -633,6 +638,9 @@ impl StructureApp {
         self.solve_window = None;
         self.orient_window = None;
         if let Some(w) = self.sizing_window.take() {
+            w.cancel();
+        }
+        if let Some(w) = self.create_window.take() {
             w.cancel();
         }
         self.apply_window = None;
@@ -1243,6 +1251,7 @@ impl eframe::App for StructureApp {
         self.review_window(&ctx);
         self.orient_window(&ctx);
         self.sizing_window(&ctx);
+        self.create_window(&ctx);
         self.apply_window(&ctx);
         self.bolt_grade_window(&ctx);
         self.practice_window(&ctx);

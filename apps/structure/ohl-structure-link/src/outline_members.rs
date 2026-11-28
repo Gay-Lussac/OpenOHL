@@ -28,8 +28,10 @@
 //!    rule, not a design code's: per group the lightest section of its
 //!    role's family with every member's slenderness L_k / r_min at most the
 //!    role's starting value and, with the forces of a first solve on the
-//!    slenderness choice, its largest axial force at most the starting
-//!    share of A·f_y.
+//!    slenderness choice (first order), its largest tension at most the
+//!    starting share of A·f_y and its largest compression at most that
+//!    share of the smaller of A·f_y and its Euler load. Where the structure
+//!    does not solve with it, the start is made heavier (said).
 //! 4. **The member sizer** ([`crate::sizing`], stage 1) from that start:
 //!    the lightest section per group passing the code's check, the code's
 //!    limits and the joint-fit limits, the forces solved again until the
@@ -147,11 +149,17 @@ pub const ONE_PART_DEG: f64 = ohl_structures::connections::CONTINUOUS_ANGLE_DEG;
 /// start itself meets them).
 pub const START_SLENDERNESS: [f64; 4] = [100.0, 150.0, 150.0, 200.0];
 
-/// The first choice's largest axial force as a share of A·f_y by default
-/// (the program's own starting value, not a design code's: room for the
-/// buckling reduction and the net section, which the code's check then
-/// works out).
+/// The first choice's largest axial force as a share of A·f_y and, in
+/// compression, of the member's Euler load, by default (the program's own
+/// starting value, not a design code's: room for the buckling reduction
+/// and the net section, which the code's check then works out; half the
+/// Euler load keeps a second-order solve stable).
 pub const START_STRESS: f64 = 0.5;
+
+/// The most times the start is made heavier (half the share of A·f_y and
+/// of the Euler load each time) when the structure does not solve with the
+/// first choice. The program's bound on the work, not a standard's.
+pub const MAX_HEAVIER_STARTS: usize = 2;
 
 /// The shape of the default family: equal angles.
 pub const DEFAULT_SHAPE: &str = "equal_angle";
@@ -588,53 +596,88 @@ pub struct First {
     pub slenderness: f64,
 }
 
+/// The largest forces of the structure's members for the first choice:
+/// per member its largest tension and its largest compression over the
+/// cases, N.
+pub(crate) struct StartForces<'a> {
+    pub(crate) tension: &'a [f64],
+    pub(crate) compression: &'a [f64],
+}
+
 /// The first choice ([module docs](self), step 3) for start group `g`:
 /// the lightest of `list` (its family, the lightest first) with every
-/// member's slenderness at most its role's starting value and — `axial`
-/// given: per member of the structure its largest axial force over the
-/// cases, N — the largest force at most the starting share of A·f_y. None
-/// meets both: the heaviest of the family, said.
+/// member's slenderness at most its role's starting value and — `forces`
+/// given — every member's largest tension at most `share` of A·f_y and its
+/// largest compression at most `share` of the smaller of A·f_y and its
+/// Euler load π² E I_min / L_k². None meets both: the heaviest of the
+/// family, said.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn first_choice(
     t: &StructureType,
     lib: &SectionLibrary,
     roles: &[(Role, RoleFrom)],
     g: &StartGroup,
     list: &[Candidate],
-    axial: Option<&[f64]>,
+    forces: Option<&StartForces>,
     s: &Settings,
+    share: f64,
 ) -> First {
     let at = places(t);
-    // Per member: its buckling length and its role's starting slenderness.
-    let lengths: Vec<(f64, f64)> = g
+    // Per member: its buckling length, its role's starting slenderness,
+    // its largest tension and compression.
+    let members: Vec<(f64, f64, f64, f64)> = g
         .members
         .iter()
         .filter_map(|&k| {
             let (_, _, l) = ends(&at, &t.members[k])?;
+            let of = |v: &[f64]| v.get(k).copied().unwrap_or(0.0);
             Some((
                 buckling_length(&t.members[k], l),
                 s.start_slenderness[roles[k].0.place()],
+                forces.map_or(0.0, |f| of(f.tension)),
+                forces.map_or(0.0, |f| of(f.compression)),
             ))
         })
         .collect();
-    let force = axial.map_or(0.0, |a| {
-        g.members
-            .iter()
-            .map(|&k| a.get(k).copied().unwrap_or(0.0))
-            .fold(0.0, f64::max)
-    });
     let slenderness = |c: &Candidate| {
         let r = least_radius(lib, &c.id);
-        lengths.iter().map(|(l, _)| l / r).fold(0.0, f64::max)
+        members.iter().map(|m| m.0 / r).fold(0.0, f64::max)
     };
     let slender_ok = |c: &Candidate| {
         let r = least_radius(lib, &c.id);
-        lengths.iter().all(|(l, most)| l / r <= *most)
+        members.iter().all(|m| m.0 / r <= m.1)
     };
-    let force_ok = |c: &Candidate| match c.fy {
-        Some(fy) => c.area * fy * s.start_stress >= force,
-        None => true,
+    let elasticity = |c: &Candidate| {
+        lib.section(&c.id)
+            .and_then(|x| lib.material_of(x))
+            .map(|m| m.elasticity)
     };
-    let longest = lengths.iter().map(|x| x.0).fold(0.0, f64::max);
+    let force_ok = |c: &Candidate| {
+        let r = least_radius(lib, &c.id);
+        let yields = c.fy.map(|fy| c.area * fy);
+        members.iter().all(|&(lk, _, tension, compression)| {
+            let euler = elasticity(c)
+                .map(|e| std::f64::consts::PI.powi(2) * e * c.area * r * r / (lk * lk));
+            yields.is_none_or(|y| tension <= share * y && compression <= share * y)
+                && euler.is_none_or(|n| compression <= share * n)
+        })
+    };
+    let longest = members.iter().map(|m| m.0).fold(0.0, f64::max);
+    let (tension, compression) = (
+        members.iter().map(|m| m.2).fold(0.0, f64::max),
+        members.iter().map(|m| m.3).fold(0.0, f64::max),
+    );
+    let forces_words = if forces.is_some() {
+        format!(
+            " and its largest forces (tension {:.1} kN, compression {:.1} kN) at most {:.0} % of \
+             A·f_y and, in compression, of its Euler load",
+            tension / 1e3,
+            compression / 1e3,
+            share * 100.0
+        )
+    } else {
+        String::new()
+    };
     let Some(last) = list.last() else {
         return First {
             section: None,
@@ -647,22 +690,12 @@ pub(crate) fn first_choice(
             section: Some(c.id.clone()),
             why: format!(
                 "the lightest of {} with L_k/r at most {:.0} ({:.0}: its longest member {:.2} m, \
-                 r {:.1} mm){}",
+                 r {:.1} mm){forces_words}",
                 g.family.words(),
                 s.start_slenderness[g.role.place()],
                 slenderness(c),
                 longest,
                 least_radius(lib, &c.id) * 1e3,
-                if axial.is_some() {
-                    format!(
-                        " and its largest force {:.1} kN at most {:.0} % of A·f_y ({:.1} kN)",
-                        force / 1e3,
-                        s.start_stress * 100.0,
-                        c.fy.map_or(0.0, |fy| c.area * fy * s.start_stress) / 1e3
-                    )
-                } else {
-                    String::new()
-                }
             ),
             slenderness: slenderness(c),
         },
@@ -670,19 +703,10 @@ pub(crate) fn first_choice(
             section: Some(last.id.clone()),
             why: format!(
                 "no section of {} reaches the starting values (L_k/r at most {:.0} for its \
-                 longest member {:.2} m{}): the heaviest taken to start with",
+                 longest member {:.2} m{forces_words}): the heaviest taken to start with",
                 g.family.words(),
                 s.start_slenderness[g.role.place()],
                 longest,
-                if axial.is_some() {
-                    format!(
-                        ", {:.1} kN at most {:.0} % of A·f_y",
-                        force / 1e3,
-                        s.start_stress * 100.0
-                    )
-                } else {
-                    String::new()
-                }
             ),
             slenderness: slenderness(last),
         },
@@ -982,9 +1006,15 @@ pub fn create(
         .text
         .parse()
         .map_err(|e| format!("the structure file does not read: {e}"))?;
-    let with_first = |firsts: &[First]| -> Result<String, String> {
+    let with_first = |firsts: &[First], first_order: bool| -> String {
         let mut doc = doc.clone();
         ohl_structure_edit::edits::raise_version(&mut doc, DESIGN_VERSION);
+        if first_order {
+            if doc.get("analysis").is_none() {
+                doc.insert("analysis", toml_edit::Item::Table(toml_edit::Table::new()));
+            }
+            doc["analysis"]["nonlinear"] = toml_edit::value(false);
+        }
         for (g, f) in starts.iter().zip(firsts) {
             for &k in &g.members {
                 let id = &t.members[k].id;
@@ -1001,17 +1031,20 @@ pub fn create(
             let id = &t.members[*k].id;
             write_member(&mut doc, id, Some(sec), None, classes.get(id).copied());
         }
-        Ok(doc.to_string())
+        doc.to_string()
     };
     progress("the first choice: by slenderness");
     let by_slenderness: Vec<First> = starts
         .iter()
         .zip(&lists)
-        .map(|(g, l)| first_choice(t, input.sections, &roles, g, l, None, s))
+        .map(|(g, l)| first_choice(t, input.sections, &roles, g, l, None, s, s.start_stress))
         .collect();
-    let text1 = with_first(&by_slenderness)?;
+    // The forces for the first choice: a first-order solve of the outline
+    // with the slenderness choice (no buckling of a member chosen without
+    // its force can stop it).
+    let text1 = with_first(&by_slenderness, true);
     let t1 = StructureType::parse(Path::new("structure.ohls"), &text1).map_err(|e| e.message)?;
-    progress("the first choice: forces of the outline with it");
+    progress("the first choice: forces of the outline with it (first order)");
     let f1 = sizing::forces(
         &SizingInput {
             structure: &t1,
@@ -1028,9 +1061,9 @@ pub fn create(
     )
     .map_err(|e| {
         format!(
-            "the outline does not solve with its first sections (by slenderness): {} — an \
-             outline must stand as a truss (every joint held, the supports given) before its \
-             members can be chosen",
+            "the outline does not solve with its first sections (by slenderness, first order): \
+             {} — an outline must stand as a truss (every joint held, the supports given) \
+             before its members can be chosen",
             e.words
         )
     })?;
@@ -1042,29 +1075,87 @@ pub fn create(
         .enumerate()
         .map(|(k, m)| (m.id.as_str(), k))
         .collect();
-    let axial: Vec<f64> = t
-        .members
-        .iter()
-        .map(|m| {
-            model_place
-                .get(m.id.as_str())
-                .and_then(|&k| f1.axial.get(k).copied())
-                .unwrap_or(0.0)
-        })
-        .collect();
-    progress("the first choice: by the forces");
-    let firsts: Vec<First> = starts
-        .iter()
-        .zip(&lists)
-        .map(|(g, l)| first_choice(t, input.sections, &roles, g, l, Some(&axial), s))
-        .collect();
-    let text2 = with_first(&firsts)?;
-    let t2 = StructureType::parse(Path::new("structure.ohls"), &text2).map_err(|e| e.message)?;
+    let per_member = |v: &[f64]| -> Vec<f64> {
+        t.members
+            .iter()
+            .map(|m| {
+                model_place
+                    .get(m.id.as_str())
+                    .and_then(|&k| v.get(k).copied())
+                    .unwrap_or(0.0)
+            })
+            .collect()
+    };
+    let (tension, compression) = (per_member(&f1.tension), per_member(&f1.compression));
+    let start_forces = StartForces {
+        tension: &tension,
+        compression: &compression,
+    };
+    // The first choice by the forces; the structure must solve with it as
+    // its analysis says (P-Delta by default). Where it does not, the start
+    // is made heavier (half the share, at most twice), said.
+    let mut share = s.start_stress;
+    let mut heavier_start: Option<String> = None;
+    let mut tries = 0;
+    let (firsts, text2, t2, f2) = loop {
+        progress(&format!(
+            "the first choice: by the forces (at most {:.0} % of A·f_y and of the Euler load)",
+            share * 100.0
+        ));
+        let firsts: Vec<First> = starts
+            .iter()
+            .zip(&lists)
+            .map(|(g, l)| {
+                first_choice(t, input.sections, &roles, g, l, Some(&start_forces), s, share)
+            })
+            .collect();
+        let text2 = with_first(&firsts, false);
+        let t2 =
+            StructureType::parse(Path::new("structure.ohls"), &text2).map_err(|e| e.message)?;
+        progress("the first choice: the structure solved with it");
+        let solved = sizing::forces(
+            &SizingInput {
+                structure: &t2,
+                text: &text2,
+                dir: input.dir,
+                sections: input.sections,
+                table: input.table,
+                recipes: input.recipes,
+                cases: input.cases,
+                settings: &s.sizing,
+            },
+            &text2,
+            budget,
+        );
+        match solved {
+            Ok(f2) => break (firsts, text2, t2, f2),
+            Err(e) if tries < MAX_HEAVIER_STARTS => {
+                tries += 1;
+                heavier_start = Some(format!(
+                    "the structure did not solve with the first choice at {:.0} % ({}): the \
+                     start made heavier, at {:.0} %",
+                    share * 100.0,
+                    e.words,
+                    share * 50.0
+                ));
+                share *= 0.5;
+            }
+            Err(e) => {
+                return Err(format!(
+                    "the structure does not solve with its first sections, also started heavier \
+                     (at most {:.1} % of A·f_y and of the Euler load): {} — check the outline's \
+                     bracing there, or give those members a section by hand",
+                    share * 100.0,
+                    e.words
+                ));
+            }
+        }
+    };
     let first_took = started.elapsed();
     // The sizer's groups with the first choice: those whose members all
     // have a section given by hand are kept, unless asked.
     let was_bare: BTreeSet<&str> = bare.iter().map(|&k| t.members[k].id.as_str()).collect();
-    let groups2 = sizing::sizing_groups(&t2, &f1.model, &s.sizing.split);
+    let groups2 = sizing::sizing_groups(&t2, &f2.model, &s.sizing.split);
     let mut set = s.sizing.clone();
     let mut kept_given = 0;
     for g in &groups2 {
@@ -1074,7 +1165,7 @@ pub fn create(
             kept_given += 1;
         }
     }
-    let sized = sizing::size_with(
+    let sized = sizing::size_from(
         &SizingInput {
             structure: &t2,
             text: &text2,
@@ -1087,6 +1178,7 @@ pub fn create(
         },
         budget,
         progress,
+        Some(f2),
     )?;
     // Per group of the answer: its role, its first choice, whether it can
     // be taken.
@@ -1190,14 +1282,18 @@ pub fn create(
         "the first choice is the program's own starting rule, not a design code's: per group the \
          lightest section of its role's family with L_k/r at most {:.0} (legs), {:.0} \
          (diagonals), {:.0} (horizontals), {:.0} (redundants) and its largest axial force at \
-         most {:.0} % of A·f_y (the forces of a first solve with the slenderness choice); the \
-         final choice is the member sizer's (the code's check, its limits, the joint-fit limits)",
+         most {:.0} % of A·f_y and, in compression, of its Euler load (the forces of a first-order \
+         solve with the slenderness choice); the final choice is the member sizer's (the code's \
+         check, its limits, the joint-fit limits)",
         s.start_slenderness[0],
         s.start_slenderness[1],
         s.start_slenderness[2],
         s.start_slenderness[3],
         s.start_stress * 100.0
     ));
+    if let Some(w) = heavier_start {
+        notes.push(w);
+    }
     let from_shape = bare
         .iter()
         .filter(|&&k| roles[k].1 == RoleFrom::Shape)
@@ -1273,10 +1369,21 @@ pub fn create(
                 .to_owned(),
         );
     }
+    let no_bolts = input
+        .dir
+        .is_none_or(|d| ohl_structures::bolts::BoltLibrary::beside(d).0.bolts.is_empty());
+    if no_bolts && s.sizing.joint_fit {
+        notes.push(
+            "no bolt library beside the structure (its Bolts folder): a created member has no \
+             bolts, so its joint fit cannot be checked — each is listed as a joint-fit problem; \
+             put the project's bolts beside the structure and create again"
+                .to_owned(),
+        );
+    }
     notes.push(
         "a created angle lies as the file's roll says (none: the default): Design › Orient \
          angles, then Lay out joints, after Apply; its bolts are not chosen here (the joint fit \
-         takes OpenOHL's default bolt for it)"
+         takes OpenOHL's default bolt for it: the largest of the bolt library its leg takes)"
             .to_owned(),
     );
     let mass_first: f64 = sized

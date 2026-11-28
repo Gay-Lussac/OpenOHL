@@ -571,9 +571,9 @@ pub(crate) struct Forces {
     /// Per member: compressed in a case.
     compressed: Vec<bool>,
     /// Per member its largest tension over the strength factor, N.
-    tension: Vec<f64>,
+    pub(crate) tension: Vec<f64>,
     /// Per member its largest compression over the strength factor, N.
-    compression: Vec<f64>,
+    pub(crate) compression: Vec<f64>,
 }
 
 /// A fresh budget for one case: 200 iterations, 30 s, `budget`'s cancel.
@@ -1361,6 +1361,17 @@ pub fn size_with(
     budget: &Budget,
     progress: &(dyn Fn(&str) + Sync),
 ) -> Result<Sizing, String> {
+    size_from(input, budget, progress, None)
+}
+
+/// [`size_with`], the forces of the structure as it is given where they
+/// are worked out already (`first`: of `input.text`, by [`forces`]).
+pub(crate) fn size_from(
+    input: &SizingInput,
+    budget: &Budget,
+    progress: &(dyn Fn(&str) + Sync),
+    first: Option<Forces>,
+) -> Result<Sizing, String> {
     let started = Instant::now();
     let s = input.settings;
     if !(s.target > 0.0 && s.target <= 1.0) {
@@ -1384,8 +1395,13 @@ pub fn size_with(
     progress("the detailing practice in force");
     let rules = FitRules::for_structure(input.structure, input.text, input.dir);
     let mut cache = FitCache::default();
-    progress("the structure as it is: forces");
-    let f0 = forces(input, input.text, budget).map_err(|e| e.words)?;
+    let f0 = match first {
+        Some(f) => f,
+        None => {
+            progress("the structure as it is: forces");
+            forces(input, input.text, budget).map_err(|e| e.words)?
+        }
+    };
     let groups = sizing_groups(input.structure, &f0.model, &s.split);
     if groups.is_empty() {
         return Err("no member with a section to size (a level 3 structure is needed)".into());

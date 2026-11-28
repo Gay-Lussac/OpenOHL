@@ -687,6 +687,26 @@ impl StructureApp {
                 ) {
                     self.open_sizing_window();
                 }
+                let bare = t
+                    .as_ref()
+                    .is_some_and(|t| t.members.iter().any(|m| m.section.is_none()));
+                if entry(
+                    ui,
+                    None,
+                    "Create the members from the outline…",
+                    None,
+                    bare,
+                    "Proposes a section for every member without one: a first choice from its \
+                     role and length (the program's own starting rule), groups for the members \
+                     without one, then the lightest section per group that passes the design \
+                     check, the code's limits and the joint-fit limits — a table of the groups \
+                     with their first and final choice; Apply takes the ticked groups as one \
+                     undo step",
+                    "An outline with a member without a section first (every member has one: \
+                     Choose the members…)",
+                ) {
+                    self.open_create_window();
+                }
                 if entry(
                     ui,
                     None,

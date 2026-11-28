@@ -1,0 +1,114 @@
+# Level 3 members created from a level 2 outline (roadmap O49 stage 2,
+# 2026-11-28; built, in active development, not approved yet), in the
+# benchmark format. Run by
+# `apps/structure/ohl-structure-tests/tests/member_sizing.rs` (the
+# calculation is the structure application's: the core's `ohl validate`
+# cannot reach it). Invented frame and sections.
+
+[[case]]
+id = "structsize-006"
+title = "Members created from an outline: the first choice by hand (slenderness and force), the final choice the lightest passing one, proved by brute force over every combination of the library"
+calculation = "structure.create"
+reference = "The first choice by hand from the starting rule (the program's own: L_k/r at most 100 for legs, 150 for diagonals and horizontals; the largest axial force at most 50 % of A·f_y and, in compression, of the Euler load π² E I_v / L²) and the frame's statics. The final choice by brute force: every combination of the library's six angles for the three proposed groups (6³ = 216 full runs of the structure by OHL-Structure's run, the bundled ASCE 10-97 plugin), each kept only when every member's usage is at most 1 and no limit of the code (member-limits) or of the joint fit is broken — the lightest kept"
+notes = "A plane frame, statically determinate: A (−0.8 m, 0, 0) and B (0.8 m, 0, 0) pinned, C (−0.8 m, 0, 1.2 m) and D (0.8 m, 0, 1.2 m) held across the plane; members AC, BD (1.2 m), CD (1.6 m), AD (2.0 m), none with a section, a group, a class or bolts. Loads: 20 kN along x and 160 kN down at C, 160 kN down at D; no self-weight. Roles from the shape: AC and BD run up from a foot (legs), CD lies horizontal, AD is a diagonal. Groups proposed: leg-1 (AC and BD, mirror images about x = 0), horizontal-1, diagonal-1. Forces by hand: CD −20 kN; AD (0.8 along x, 0.6 along z) +25 kN; BD −(160 + 15) = −175 kN; AC −160 kN. Radii of gyration r_v and areas of the invented angles: L50×5 9.7 mm; L60×6 11.7 mm, 6.91 cm²; L70×7 13.7 mm, 9.45 cm²; L80×8 15.6 mm, 12.3 cm². First choice: the legs — slenderness 1.2 m / 13.7 mm = 88 ≤ 100 with the L70×7 (the L60×6: 103), but half of its A·f_y is 0.5 × 9.45 cm² × 355 MPa = 167.7 kN < 175 kN, so the L80×8 (half of its A·f_y 218 kN; its Euler load on 1.2 m is π² × 210 GPa × 12.3 cm² × (15.6 mm)² / (1.2 m)² = 432 kN, half of it 216 kN ≥ 175 kN): first_leg 80. The horizontal — 1.6 m / 11.7 mm = 137 ≤ 150 with the L60×6 (the L50×5: 164); half of its Euler load on 1.6 m (77 kN) is 38 kN ≥ 20 kN: first_horizontal 60. The diagonal — 2.0 m / 13.7 mm = 146 ≤ 150 with the L70×7 (the L60×6: 171): first_diagonal 70. first_*: the leg width of the first choice's angle, mm. mass_total: the created members' mass with the final choice (profile mass per metre × length between joints, kg) = brute_mass_total, the brute force's lightest passing combination; same_choice 1: the same section for every group. left_bare 0: every member created; level_after 3: the structure with the proposal applied is level 3."
+max_seconds = 300.0
+inputs.sections = '''
+format = "ohl-sections"
+version = 1
+name = "Sizing angles (invented)"
+default_material = "s355"
+[[material]]
+id = "s355"
+name = "Steel (invented)"
+elasticity = "210 GPa"
+shear_modulus = "81 GPa"
+density = "7850 kg/m3"
+yield = "355 MPa"
+ultimate = "510 MPa"
+[[section]]
+id = "L40x4"
+shape = "equal_angle"
+h = "40 mm"
+t = "4 mm"
+r = "5 mm"
+[[section]]
+id = "L45x4"
+shape = "equal_angle"
+h = "45 mm"
+t = "4 mm"
+r = "6 mm"
+[[section]]
+id = "L50x5"
+shape = "equal_angle"
+h = "50 mm"
+t = "5 mm"
+r = "6 mm"
+[[section]]
+id = "L60x6"
+shape = "equal_angle"
+h = "60 mm"
+t = "6 mm"
+r = "7 mm"
+[[section]]
+id = "L70x7"
+shape = "equal_angle"
+h = "70 mm"
+t = "7 mm"
+r = "8 mm"
+[[section]]
+id = "L80x8"
+shape = "equal_angle"
+h = "80 mm"
+t = "8 mm"
+r = "9 mm"
+'''
+inputs.model = '''
+format = "ohl-structure"
+version = 21
+id = "outline-frame"
+name = "Outline frame (invented)"
+kind = "lattice"
+[analysis]
+self_weight = false
+[[node]]
+id = "A"
+point = ["-0.8 m", "0 m", "0 m"]
+support = "pinned"
+[[node]]
+id = "B"
+point = ["0.8 m", "0 m", "0 m"]
+support = "pinned"
+[[node]]
+id = "C"
+point = ["-0.8 m", "0 m", "1.2 m"]
+support = ["y"]
+[[node]]
+id = "D"
+point = ["0.8 m", "0 m", "1.2 m"]
+support = ["y"]
+[[member]]
+id = "AC"
+nodes = ["A", "C"]
+[[member]]
+id = "BD"
+nodes = ["B", "D"]
+[[member]]
+id = "CD"
+nodes = ["C", "D"]
+[[member]]
+id = "AD"
+nodes = ["A", "D"]
+[[load]]
+node = "C"
+force = ["20 kN", "0 kN", "-160 kN"]
+[[load]]
+node = "D"
+force = ["0 kN", "0 kN", "-160 kN"]
+'''
+expected.first_leg = { value = 80.0, abs_tol = 0.0 }
+expected.first_horizontal = { value = 60.0, abs_tol = 0.0 }
+expected.first_diagonal = { value = 70.0, abs_tol = 0.0 }
+expected.left_bare = { value = 0.0, abs_tol = 0.0 }
+expected.level_after = { value = 3.0, abs_tol = 0.0 }
+expected.same_choice = { value = 1.0, abs_tol = 0.0 }
+expected.over_target = { value = 0.0, abs_tol = 0.0 }
