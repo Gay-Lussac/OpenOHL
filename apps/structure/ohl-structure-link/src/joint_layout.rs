@@ -566,6 +566,16 @@ pub struct LayoutSettings {
     /// not guarded so again (traced on the private towers: from three ends
     /// down to one). On by default; off: as before.
     pub guard_taken_back: bool,
+    /// O44 L34 step 1 (the owner's answer 10 to the engineering review of
+    /// 2026-11-28: "whole" *"not with an unheld plate or a clash left"*):
+    /// after the run every joint written is looked at as written, and one
+    /// with a plate that nothing holds or with a clash left is **not
+    /// counted whole** — the reason added to the joint's reasons and to the
+    /// layout record ([`crate::not_whole`]). Changes no steel, bolt or
+    /// plate: the counts only. On by default; off: a joint written with no
+    /// end left counts whole whatever its plates and clashes (as before
+    /// L34).
+    pub whole_honest: bool,
 }
 
 /// How a search over the pull-back or the shift range finds the least
@@ -718,6 +728,7 @@ impl Default for LayoutSettings {
             bent_offset_analysed: true,
             range_search: RangeSearch::default(),
             guard_taken_back: true,
+            whole_honest: true,
         }
     }
 }

@@ -73,13 +73,20 @@ pub enum LeftReason {
     /// member's angles too thin, a level plate not held, a splice's place
     /// unknown, a welded plate the detailing practice does not make.
     Form,
+    /// (L34) Written, but a plate there is held by nothing: no bolts of its
+    /// own onto a member, no member's end bolts holding it — the ends on it
+    /// pass no force into the joint ([`crate::not_whole`]).
+    PlateNotHeld,
+    /// (L34) Written, but parts still run into each other there (parts the
+    /// run does not lay out: [`crate::not_whole`]).
+    ClashLeft,
     /// None of the above (the words kept).
     Other,
 }
 
 impl LeftReason {
     /// Every class, in order.
-    pub const ALL: [LeftReason; 15] = [
+    pub const ALL: [LeftReason; 17] = [
         LeftReason::Clash,
         LeftReason::NotFitAfter,
         LeftReason::LegOffFlange,
@@ -94,6 +101,8 @@ impl LeftReason {
         LeftReason::BoltsJoinNothing,
         LeftReason::GivenByHand,
         LeftReason::Form,
+        LeftReason::PlateNotHeld,
+        LeftReason::ClashLeft,
         LeftReason::Other,
     ];
 
@@ -114,6 +123,8 @@ impl LeftReason {
             LeftReason::BoltsJoinNothing => "bolts-join-nothing",
             LeftReason::GivenByHand => "given-by-hand",
             LeftReason::Form => "form",
+            LeftReason::PlateNotHeld => "plate-not-held",
+            LeftReason::ClashLeft => "clash-left",
             LeftReason::Other => "other",
         }
     }
@@ -140,6 +151,8 @@ impl LeftReason {
             LeftReason::BoltsJoinNothing => "its bolts join nothing",
             LeftReason::GivenByHand => "a value given by hand",
             LeftReason::Form => "a form the layout does not make here",
+            LeftReason::PlateNotHeld => "a plate that nothing holds",
+            LeftReason::ClashLeft => "a clash left at a joint written",
             LeftReason::Other => "other",
         }
     }
@@ -195,6 +208,16 @@ impl LeftReason {
                 "the value given by hand: keep it, or let the layout replace it"
             }
             LeftReason::Form => "the form named: detail it by hand",
+            LeftReason::PlateNotHeld => {
+                "the plate named: bolts of its own onto the member it lies on (as many as the \
+                 ends on it need), the end lapped onto the flange instead, or a detail by hand \
+                 — until then the ends on it pass no force into the joint"
+            }
+            LeftReason::ClashLeft => {
+                "the two parts named (the close-up shows where they meet): parts the layout \
+                 does not lay out there — Solve the clashes, a level offset or a filler, or a \
+                 detail by hand"
+            }
             LeftReason::Other => "the words given",
         }
     }
@@ -204,6 +227,15 @@ impl LeftReason {
     pub fn of(words: &str) -> Self {
         let w = words;
         let has = |p: &str| w.contains(p);
+        // (L34) What the look at the joint as written found: its own words
+        // first (a clash's words name parts as the clashes after writing
+        // do).
+        if w.starts_with(crate::not_whole::NOT_HELD) {
+            return LeftReason::PlateNotHeld;
+        }
+        if w.starts_with(crate::not_whole::CLASH_LEFT) {
+            return LeftReason::ClashLeft;
+        }
         // (After writing: "laid out, …" — the words of a clash may also
         // follow another end's.)
         if has("would then not fit onto it")
@@ -358,13 +390,17 @@ pub fn joints_whole(text: &str) -> Result<BTreeSet<String>, String> {
 
 /// The ends' words of a record's `hand` row (joined by "; ", a member's
 /// own words may hold "; " too): split where the next words start with a
-/// member of the joint (`members`) and ": ".
+/// member of the joint (`members`) and ": ", or (L34) with what the look
+/// at the joint as written found ([`crate::not_whole::NOT_HELD`],
+/// [`crate::not_whole::CLASH_LEFT`]).
 pub fn split_row(row: &str, members: &BTreeSet<&str>) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for part in row.split("; ") {
         let starts = part
             .split_once(": ")
-            .is_some_and(|(m, _)| members.contains(m));
+            .is_some_and(|(m, _)| members.contains(m))
+            || part.starts_with(crate::not_whole::NOT_HELD)
+            || part.starts_with(crate::not_whole::CLASH_LEFT);
         match out.last_mut() {
             Some(last) if !starts => {
                 last.push_str("; ");

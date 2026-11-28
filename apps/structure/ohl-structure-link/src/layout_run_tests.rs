@@ -536,7 +536,7 @@ fn a_crossing_diagonal_is_laid_out_whatever_its_roll() {
         assert!(c.written, "{deg}°: {:?} {:?}", c.hand, r.notes);
         let ends: BTreeSet<&str> = c.plan.ends.iter().map(|e| e.member.as_str()).collect();
         assert_eq!(ends, BTreeSet::from(["X2a", "X2b"]), "{deg}°: {:?}", c.plan);
-        assert!(c.hand.is_empty(), "{deg}°: {:?}", c.hand);
+        assert!(c.ends_left().is_empty(), "{deg}°: {:?}", c.hand);
         let d = joint_details(&r.text, &library(), &Default::default()).unwrap();
         let j = d.joint("C").unwrap();
         assert!(j.clashes.is_empty(), "{deg}°: {:?}", j.clashes);
@@ -1717,7 +1717,7 @@ fn an_end_left_bolts_onto_another_member_where_that_lays_it_out() {
     let r = go(&text, &s);
     let n2 = r.joints.iter().find(|o| o.joint == "N2").unwrap();
     assert!(
-        n2.written && n2.hand.is_empty(),
+        n2.written && n2.ends_left().is_empty(),
         "{:?} {:?}",
         n2.hand,
         n2.plan

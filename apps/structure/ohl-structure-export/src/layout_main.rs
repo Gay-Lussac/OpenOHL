@@ -85,6 +85,11 @@ struct RunArgs {
     /// O44 L33: no second plate on any end (one plate each, as before).
     #[arg(long)]
     no_two_plates: bool,
+    /// O44 L34: count a joint written with no end left as whole whatever
+    /// its plates and clashes, as before (by default a joint with a plate
+    /// that nothing holds or with a clash left is not counted whole).
+    #[arg(long)]
+    whole_as_before: bool,
     /// The file written.
     #[arg(short, long)]
     output: PathBuf,
@@ -128,6 +133,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         clash_tries: true,
         solve_left: a.solve_left,
         two_plates: !a.no_two_plates,
+        whole_honest: !a.whole_as_before,
         ..Default::default()
     };
     let ask = ohl_structure_link::RunAsk {
@@ -210,7 +216,7 @@ fn left(a: &LeftArgs) -> Result<(), String> {
     for j in left.iter().filter(|j| only.is_none_or(|c| j.main() == c)) {
         let classes: Vec<&str> = j.classes().into_iter().map(LeftReason::key).collect();
         println!(
-            "{}  {}  {}  [{}]  {} end(s)",
+            "{}  {}  {}  [{}]  {} reason(s)",
             j.joint,
             if j.written {
                 "laid out"

@@ -372,6 +372,21 @@ pub fn weigh_turns(
 /// reach; their rows written, so that a run of the settled file weighs
 /// them no more).
 pub fn settle_turns(text: &str, ask: &RunAsk<'_>) -> Result<Option<(String, LayoutRun)>, String> {
+    // (L34 step 1) The run it returns counted honestly, as [`crate::lay_out`]'s.
+    match settle(text, ask)? {
+        Some((settled, run)) => {
+            let whole = RunAsk {
+                joints: None,
+                ..ask.clone()
+            };
+            Ok(Some((settled, crate::not_whole::after_run(run, &whole)?)))
+        }
+        None => Ok(None),
+    }
+}
+
+/// [`settle_turns`]'s work.
+fn settle(text: &str, ask: &RunAsk<'_>) -> Result<Option<(String, LayoutRun)>, String> {
     let whole = RunAsk {
         joints: None,
         ..ask.clone()
