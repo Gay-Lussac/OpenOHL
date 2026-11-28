@@ -876,6 +876,29 @@ pub struct JointOutcome {
     pub plates: Vec<String>,
 }
 
+impl JointOutcome {
+    /// Laid out whole: written, and nothing said against it — no end left
+    /// for a hand detail and (O44 L34, [`crate::not_whole`]) no plate that
+    /// nothing holds, no clash left.
+    pub fn whole(&self) -> bool {
+        self.written && self.hand.is_empty()
+    }
+
+    /// Its reasons that are member ends left for a hand detail (the
+    /// plan's, or a clash after writing): `hand` without what the look at
+    /// the joint as written found (O44 L34: a plate that nothing holds, a
+    /// clash left).
+    pub fn ends_left(&self) -> Vec<&String> {
+        self.hand
+            .iter()
+            .filter(|w| {
+                !w.starts_with(crate::not_whole::NOT_HELD)
+                    && !w.starts_with(crate::not_whole::CLASH_LEFT)
+            })
+            .collect()
+    }
+}
+
 /// A run of the layout on a structure file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LayoutRun {
@@ -983,6 +1006,9 @@ pub fn lay_out_loads(
     }
     // (L33) A second plate where an end fails by the bolt shear at it.
     run = crate::two_plates::after_run(run, ask, loads)?;
+    // (L34 step 1) Honest counts: a joint written with a plate that nothing
+    // holds or with a clash left is not whole — looked at last, as written.
+    run = crate::not_whole::after_run(run, ask)?;
     if let Some(n) = &ask.settings.practice_refused {
         run.notes.insert(0, n.clone());
     }
@@ -1195,7 +1221,7 @@ const CHORD_ROUNDS: usize = 4;
 /// result, slower on a large tower; for the comparison of the two.
 #[doc(hidden)]
 pub fn lay_out_whole(text: &str, ask: &RunAsk<'_>) -> Result<LayoutRun, String> {
-    lay_out_with(text, ask, false)
+    crate::not_whole::after_run(lay_out_with(text, ask, false)?, ask)
 }
 
 /// [`lay_out`]; `cut`: a few joints of a large tower in detail from the

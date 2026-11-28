@@ -254,7 +254,7 @@ fn bolts_that_join_nothing_leave_the_joint_not_whole() {
     };
     let r0 = run(&text, &off, Some(&["M"]));
     let n2 = r0.joints.iter().find(|j| j.joint == "M").unwrap();
-    assert!(n2.written && n2.hand.is_empty(), "{:?}", n2.hand);
+    assert!(n2.written && n2.ends_left().is_empty(), "{:?}", n2.hand);
 }
 
 /// L10 (L9's question 6): a plate on a leg's flange whose members lie
@@ -366,7 +366,10 @@ fn a_plate_stopping_short_of_the_work_point_gets_its_own_bolts() {
         };
         let r = run_in(&lib, &text, &s, Some(&["N2"]));
         let o = r.joints.iter().find(|o| o.joint == "N2").unwrap().clone();
-        assert!(o.written && o.hand.is_empty(), "{:?}", o.hand);
+        assert!(o.written && o.ends_left().is_empty(), "{:?}", o.hand);
+        // (L34) Held by its own bolts the joint is whole; without them
+        // nothing holds the plate: not whole, said.
+        assert_eq!(o.whole(), on, "{:?}", o.hand);
         assert_eq!(o.plan.plates.len(), 1, "{:?}", o.plan);
         o
     };

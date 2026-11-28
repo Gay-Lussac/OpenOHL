@@ -275,7 +275,7 @@ fn the_layout_before_and_after_confirming() {
     let text = confirm_text(&text, &in_line_pieces(&parse(&text), None)).unwrap();
     let r = run(&text);
     let m = r.joints.iter().find(|o| o.joint == "M").unwrap();
-    assert!(m.written && m.hand.is_empty(), "{m:?}");
+    assert!(m.written && m.ends_left().is_empty(), "{m:?}");
     assert!(
         m.plan
             .left

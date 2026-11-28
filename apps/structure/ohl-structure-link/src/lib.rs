@@ -99,6 +99,7 @@ mod layout_run;
 #[cfg(test)]
 mod layout_run_tests;
 pub mod left_reasons;
+pub mod not_whole;
 #[cfg(test)]
 mod left_reasons_tests;
 pub mod leg_roll;
