@@ -5095,19 +5095,22 @@ the joint checks say a plate's holding is not given.
 **Measured** on the eight private towers (a run again on the files
 oriented and laid out; ASCE 10-97):
 
-| Three of the eight towers (2 193 joints asked, 1 939 written) | Counted before | Counted honestly |
+| The eight towers (6 852 joints asked, 5 967 written) | Counted before | Counted honestly |
 |---|---|---|
-| Joints whole | 1 387 | **763** |
-| of the 1 387: with a plate that nothing holds | — | 619 |
-| of the 1 387: with a clash left | — | 24 |
-| Plates (parts) that nothing holds, at all written joints | — | 1 511 of 2 828 plates |
+| Joints whole | 4 234 | **2 410** |
+| of the 4 234: with a plate that nothing holds | — | 1 778 |
+| of the 4 234: with a clash left | — | 142 |
+| Plates (parts) that nothing holds, at all written joints | — | 4 462 of 8 499 plates |
 
-(The other five towers' runs were still going when this was written; their
-numbers are kept with the private results. The engineering review counted
-the same on all eight before this was built: 2 423 of 4 234 joints whole
-with an unheld plate, 142 with a clash.) The look costs the joint details
-of the file once more: about 2 s on a tower of about 1 000 joints,
-measured; the run itself takes 15 to 45 minutes on these towers.
+(96 joints have both. The engineering review counted plates, by its own
+look before this was built: 4 711 of 7 251 plate assemblies — a plate
+with those welded to it or bent from it — fastened to nothing, 2 423 of
+them at joints counted whole; rules 4 and 5 above count a packing under a
+bolt through a flange and a plate that is the joint itself as held too.)
+The look costs the joint
+details of the file once more: about 2 s on a tower of about 1 000
+joints, measured; the run itself took 15 to 45 minutes on these towers
+when this was measured (before L35 made it faster).
 
 ### Lap first (step 2, the owner's answer 1)
 
@@ -5245,21 +5248,20 @@ shear through its leg and the flange: one shear plane, from the geometry).
 
 **Measured** on the eight private towers (a run again; ASCE 10-97):
 
-| Three of the eight towers (2 193 joints asked) | Step 1 (no lap) | Lap first |
+| The eight towers (6 852 joints asked) | Step 1 (no lap) | Lap first |
 |---|---|---|
-| Joints whole (honest count) | 763 | **845** (85 gained, 3 lost) |
-| Joints whole as counted before L34 | 1 387 | 1 386 |
-| Member ends bolted directly | 1 488 | 1 689 |
-| Member ends on plates | 3 631 | 3 429 |
-| One-bolt ends on plates | 2 669 | 2 480 |
-| Plates | 2 828 | 2 640 (−6.6 %) |
-| Plates (parts) that nothing holds | 1 511 | 1 327 |
-| Ends lapped | — | 297 (206 with their steel past the work point; 268 one-bolt ends) |
-| Joints better / worse (more ends laid out, or as many on fewer plates) | — | 196 / 17 |
-| CPU time (user) | 5 453 s | 4 730 s (−13 %: fewer plates to make) |
+| Joints whole (honest count) | 2 410 | **2 581** (183 gained, 12 lost) |
+| Joints whole as counted before L34 | 4 234 | 4 227 |
+| Member ends bolted directly | 4 823 | 5 268 |
+| Member ends on plates | 10 704 | 10 244 |
+| One-bolt ends on plates | 7 183 | 6 801 |
+| Plates | 8 499 | 8 108 (−4.6 %) |
+| Plates (parts) that nothing holds | 4 462 | 4 050 |
+| Ends lapped | — | 803 (462 with their steel past the work point; 703 one-bolt ends) |
+| Joints better / worse (more ends laid out, or as many on fewer plates) | — | 423 / 75 |
+| CPU time (user) | 14 219 s | 14 193 s (the same) |
 
-(The other five towers' runs were still going when this was written; their
-numbers are kept with the private results.) Twenty of the lapped joints
+(Measured before the fix of the joints written worse, below.) Twenty of the lapped joints
 were looked at one by one, before and after (rendered from the joint
 details): the plate under a single light end gone, the end run across the
 flange with its bolt on it; where two ends share a face, one lapped and
@@ -5282,7 +5284,7 @@ away, not the whole of it.
 
 ### The joints lap first wrote worse, traced
 
-(Built 2026-11-29. The code: `PlanCtx::unlapped`, set by the run's rounds
+(Built 2026-11-28. The code: `PlanCtx::unlapped`, set by the run's rounds
 after writing; no setting of its own — part of lap first.)
 
 Lap first laid out more ends at most joints and fewer at some (measured
@@ -5333,7 +5335,7 @@ point: there a drag stops at the work point, as before.
 
 ### Plates that are real (step 3)
 
-(Built 2026-11-29, in active development, not approved yet — and **off
+(Built 2026-11-28, in active development, not approved yet — and **off
 until measured**: the owner approved the four rules on by default; they
 are built and tested on invented joints, and are turned on once their
 effect on the eight private towers is measured, as every step of L34 is.
@@ -5549,8 +5551,8 @@ the same towers:
 | How far out of today's choice's flange an end must lie to be named onto a member ending at the joint by its plane (L13) | 10° | measured on the 78 private towers: the ends 5° to 10° out made 250 joints worse and 137 better (a bent plate lays many out); those farther out 1 to 4 times more better than worse |
 | Passes planning a joint again with the members named but not laid out where the file draws them (L8) | 2 | a bound on the extra work: on six private real towers the second pass found 3 more joints (of about 1 190 in the first), one plate more |
 | How finely the searches over the pull-back or the shift range step (L32, `RANGE_PRECISION`, `RangeSearch::Scan`) | every 5 mm | the owner's value ("within 5mm more precision is not needed"); measured on the eight private towers: no joint worse than a millimetre at a time, 14 better, the run's time within 1 % ([the searches to 5 mm](#the-pull-back-and-shift-searches-to-5-mm-l32)) |
-| A joint written with a plate that nothing holds or a clash left not counted whole (L34 step 1, `LayoutSettings::whole_honest`) | on | the owner's answer 10; changes the counts only, no steel, bolt or plate; measured on the eight private towers: on three of the eight towers 763 joints whole instead of 1 387 (619 of those had a plate that nothing holds, 24 a clash left); the same steel, bolts and plates ([honest counts](#honest-counts-step-1)); off: counted as before |
-| A light end lapped onto the flange it bolts onto before a plate (L34 step 2, `LayoutSettings::lap_first`) | on | the owner's answer 1; measured on the eight private towers: on three of the eight towers 297 ends lapped, 188 plates fewer (2 828 to 2 640), 85 joints more whole (763 to 845, 3 lost), 196 joints better and 17 worse ([lap first](#lap-first-step-2-the-owners-answer-1)); off: an end's steel never passes the work point |
+| A joint written with a plate that nothing holds or a clash left not counted whole (L34 step 1, `LayoutSettings::whole_honest`) | on | the owner's answer 10; changes the counts only, no steel, bolt or plate; measured on the eight private towers: 2 410 joints whole instead of 4 234 (1 778 of those had a plate that nothing holds, 142 a clash left); the same steel, bolts and plates ([honest counts](#honest-counts-step-1)); off: counted as before |
+| A light end lapped onto the flange it bolts onto before a plate (L34 step 2, `LayoutSettings::lap_first`) | on | the owner's answer 1; measured on the eight private towers: 803 ends lapped, 391 plates fewer (8 499 to 8 108), 171 joints more whole (2 410 to 2 581: 183 gained, 12 lost), 423 joints better and 75 worse before the fix of the joints written worse ([lap first](#lap-first-step-2-the-owners-answer-1)); off: an end's steel never passes the work point |
 | The most bolts of an end that may be lapped (L34, `LayoutSettings::lap_bolts_max`) | 2 | the program's default (light bracing and redundants), not a standard's; 0: none lapped |
 | A plate's holding bolts as many as its members' bolts on the larger side, a plate without them not planned (L34 step 3, `LayoutSettings::holds_required`) | off until measured (approved: on) | the owner's answer 7; on the invented K joints five and eight holding bolts instead of two, the plate grown along the leg; not measured on the private towers yet ([plates that are real](#plates-that-are-real-step-3)) |
 | An end's first bolt on a plate at most this many plate thicknesses from the work point (L34 step 3, `LayoutSettings::plate_free_ratio`) | 0 (none) until measured (approved: 200 / (2 √12) ≈ 28.9) | the owner's answer 8; ASCE 10-97 3.4's KL/r < 200 with the plate buckling check's strut (K = 2, r = t/√12); not measured yet |

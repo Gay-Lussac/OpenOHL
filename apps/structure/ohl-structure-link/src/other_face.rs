@@ -104,8 +104,10 @@ pub(crate) struct MemberAsk<'a> {
 
 /// The ends to try on their flange's other face, per face of a leg's (or
 /// chord's) flange: a flat plate on it with two or more ends
-/// (they would need no plate if one of them lay on the other face), or an
-/// end left for want of room beside another end of that face. With
+/// (they would need no plate if one of them lay on the other face), an
+/// end left for want of room beside another end of that face, or (O44 L34
+/// step 3) an end the plates' rules left — its plate too long for its
+/// thickness, or held by nothing — with the other ends on that face. With
 /// `pattern`, every end of the face following the photographs' pattern (a
 /// diagonal from the outer face onto the inner one, a horizontal from the
 /// inner face onto the outer one) where one end at least stays; else one
@@ -149,6 +151,38 @@ pub(crate) fn face_tries(
             if ax.onto.value.is_some() && ax.onto.value == ay.onto.value {
                 let host = ax.onto.value.clone().unwrap_or_default();
                 faces.push((host, vec![x.to_owned(), y.to_owned()]));
+            }
+        }
+        // (O44 L34 step 3) An end the plates' rules left for a hand detail
+        // — its plate too long for its thickness (the owner's answer 8),
+        // or held by nothing (answer 7): the face it lies on with the
+        // other ends flat on that face (before those rules they stood
+        // together on one plate, the face found by it above).
+        for h in &p.hand {
+            if !h.contains(crate::joint_layout::PLATE_TOO_LONG)
+                && !h.contains(crate::joint_layout::NOT_HELD_PLAN)
+            {
+                continue;
+            }
+            let Some(x) = h.split_once(": ").and_then(|(m, _)| find(m)) else {
+                continue;
+            };
+            let (Some(host), Some(face)) = (x.onto.value.clone(), x.sits.value) else {
+                continue;
+            };
+            let ends: Vec<String> = j
+                .arrivals
+                .iter()
+                .filter(|a| {
+                    a.continuous.is_none()
+                        && a.onto.value.as_deref() == Some(host.as_str())
+                        && a.sits.value == Some(face)
+                        && a.flat.is_some_and(|f| f.off <= crate::FLAT_OFF)
+                })
+                .map(|a| a.member.clone())
+                .collect();
+            if ends.len() >= 2 && !faces.iter().any(|f| f.0 == host && f.1 == ends) {
+                faces.push((host, ends));
             }
         }
         for (host, ends) in faces {

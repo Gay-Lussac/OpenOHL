@@ -450,9 +450,11 @@ pub struct LayoutSettings {
     pub flange_quarter: bool,
     /// O44 L24 (the detailing practice's fabrication order without
     /// `welded`): an end no roll lays flat may go onto a plate in its own
-    /// plane welded to the flat plate (step 4). On by default; off: such an
-    /// end only on a plate bent by a few degrees (L3), else left for a hand
-    /// detail, said.
+    /// plane welded to the flat plate (step 4). **Off by default** since
+    /// O44 L34 step 3 (the owner's answer 6 of 2026-11-28: a galvanised
+    /// bolted tower has no welded gussets; the detailing practice's
+    /// `welded` turns it on): such an end only on a plate bent by a few
+    /// degrees (L3), else left for a hand detail, said.
     pub own_plane_welded: bool,
     /// O44 L30 (the owner, 2026-11-26: "go ahead with the second run"):
     /// after the run, *Solve the clashes* on every joint the run left not
@@ -512,8 +514,9 @@ pub struct LayoutSettings {
     pub practice_refused: Option<String>,
     /// O44 L29 (the practice's thickness rules): the least thickness of a
     /// plate the layout makes, m (0: none — as thick as the thickest leg on
-    /// it, as before); a plate is never made thinner than the thickest leg
-    /// on it ([`LayoutSettings::plate_thickness`]).
+    /// it, as before L34); a plate is never made thinner than the thickest
+    /// leg on it ([`LayoutSettings::plate_thickness`]). The default since
+    /// O44 L34 step 3: [`PLATE_LEAST_START`] (6 mm, the owner's answer 3).
     pub plate_least: f64,
     /// O44 L29: the plate thicknesses the shop makes, m, ascending (empty:
     /// any — the thickness worked out, as before): a plate takes the
@@ -598,9 +601,9 @@ pub struct LayoutSettings {
     pub lap_bolts_max: usize,
     /// O44 L34 step 3 (the owner's answer 7 of 2026-11-28: a plate's
     /// holding bolts *"at least the members' bolts on the larger side"*; a
-    /// plate that cannot get them is not planned). **Built, off until it
-    /// is measured on the private towers** (approved on by default:
-    /// [`LayoutSettings::plates_real_l34`] turns step 3's rules on). A flat
+    /// plate that cannot get them is not planned). On by default since it
+    /// was measured on eight private towers (2026-11-29;
+    /// [`LayoutSettings::plates_before_l34`] turns step 3's rules off). A flat
     /// plate that needs bolts of its own onto the member it lies on (none
     /// of the joint's legs nor that member's own end on it) gets **as many
     /// as its members' bolts on the larger side** — the members leaving
@@ -621,10 +624,10 @@ pub struct LayoutSettings {
     /// flat plate at most this many plate thicknesses from the work point
     /// ([`PLATE_FREE_RATIO`]; the end's own planned plate thickness, on the
     /// safe side where a thicker leg shares the plate) — beyond, the end is
-    /// left for a hand detail, said. 0: no bound (only the longest
-    /// pull-back, as before) — **the default until the rule is measured**
-    /// (an invented joint of L10's showed an end left by it that was
-    /// bolted directly on the flange's other face without it).
+    /// left for a hand detail, said (the pass that bolts an end on the
+    /// flange's other face, L10, takes the face of such an end too). The
+    /// default since it was measured on eight private towers (2026-11-29).
+    /// 0: no bound (only the longest pull-back, as before L34).
     pub plate_free_ratio: f64,
 }
 
@@ -759,7 +762,7 @@ impl Default for LayoutSettings {
             holds_clear: true,
             flange_half: true,
             flange_quarter: true,
-            own_plane_welded: true,
+            own_plane_welded: false,
             solve_left: false,
             host_flat: true,
             flat_off: FLAT_OFF,
@@ -771,7 +774,7 @@ impl Default for LayoutSettings {
             weld_before_bend: false,
             class_bolts: BTreeMap::new(),
             practice_refused: None,
-            plate_least: 0.0,
+            plate_least: PLATE_LEAST_START,
             plate_thicknesses: Vec::new(),
             own_turns_weighed: true,
             turns_without_own: false,
@@ -781,8 +784,8 @@ impl Default for LayoutSettings {
             whole_honest: true,
             lap_first: true,
             lap_bolts_max: LAP_BOLTS_MAX,
-            holds_required: false,
-            plate_free_ratio: 0.0,
+            holds_required: true,
+            plate_free_ratio: PLATE_FREE_RATIO,
         }
     }
 }
@@ -797,7 +800,6 @@ impl LayoutSettings {
     /// ([`LayoutSettings::plate_free_ratio`] 0); no least plate thickness
     /// ([`LayoutSettings::plate_least`] 0); plates welded in a member's own
     /// plane ([`LayoutSettings::own_plane_welded`] on).
-    /// (The defaults are these until step 3 is measured.)
     #[must_use]
     pub fn plates_before_l34(self) -> Self {
         Self {
@@ -811,14 +813,14 @@ impl LayoutSettings {
 }
 
 impl LayoutSettings {
-    /// These settings with the plates' rules of O44 L34 step 3 **on**, as
-    /// the owner approved them (answers 7, 3, 8 and 6 of 2026-11-28):
+    /// These settings with the plates' rules of O44 L34 step 3 **on** (the
+    /// defaults since 2026-11-29), as the owner approved them (answers 7,
+    /// 3, 8 and 6 of 2026-11-28):
     /// holding bolts as many as the members' bolts on the larger side, a
     /// plate without them not planned ([`LayoutSettings::holds_required`]);
     /// an end's first bolt on a plate bounded by the plate's thickness
     /// ([`PLATE_FREE_RATIO`]); a least plate thickness of 6 mm
     /// ([`PLATE_LEAST_START`]); no plates welded in a member's own plane.
-    /// Not the default yet: to be measured on the private towers first.
     /// (A detailing practice applied afterwards sets the least thickness
     /// and the welding from its own values.)
     #[must_use]
@@ -858,6 +860,11 @@ pub const PLATE_FREE_RATIO: f64 = 28.867_513_459_481_29;
 /// Said of an end left because the plate it would go onto cannot be held
 /// (O44 L34 step 3, [`LayoutSettings::holds_required`]).
 pub const NOT_HELD_PLAN: &str = "the plate it would go onto would be held by nothing";
+
+/// The words of an end left because its first bolt on a plate would lie
+/// farther from the work point than the plate's thickness allows (O44 L34
+/// step 3, [`LayoutSettings::plate_free_ratio`]).
+pub const PLATE_TOO_LONG: &str = "the plate's free length in compression";
 
 /// The most bolts of an end that may be lapped onto the flange it bolts
 /// onto (O44 L34, [`LayoutSettings::lap_bolts_max`]): the program's
@@ -4329,8 +4336,7 @@ fn plan_avoiding(
                             format!(
                                 "{}: on a plate on {} its first bolt would lie {} from the work \
                                  point, more than {:.0} times the plate's thickness ({}: {} — \
-                                 the plate's free length in compression, L34; a thicker plate, \
-                                 or lay it out by hand)",
+                                 {PLATE_TOO_LONG}, L34; a thicker plate, or lay it out by hand)",
                                 x.member,
                                 x.host,
                                 mm_text(first),

@@ -5218,7 +5218,7 @@ only where it helps):
   ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-joint-layout-made-physically-sound-l34)).
   **Step 1 and the first rule of step 2 built 2026-11-28; lap first's
   worse joints traced and fixed, a lapped end edited by hand, and step
-  3's four rules built but off until measured, 2026-11-29 — in active
+  3's four rules built but off until measured, 2026-11-28 — in active
   development, not approved yet; the rest open.**
   - [x] Step 1, **honest counts** (answer 10): after every run each joint
     written is looked at as written; one with a plate that nothing holds
@@ -5229,7 +5229,10 @@ only where it helps):
     the review of the joints left and `ohl-structure-layout left`
     (classes *plate-not-held*, *clash-left*). The counts only: no steel,
     bolt or plate changed. `LayoutSettings::whole_honest` (on),
-    `--whole-as-before`. Measured on the eight private towers: on three of them so far (2 193 joints; the other five still running, their numbers with the private results) 763 joints whole instead of 1 387 — 619 of those had a plate that nothing holds, 24 a clash left; the look takes about 2 s per tower.
+    `--whole-as-before`. Measured on the eight private towers (6 852 joints asked, 5 967
+    written): 2 410 joints whole instead of 4 234 — 1 778 of those had a
+    plate that nothing holds, 142 a clash left; the look takes about 2 s
+    per tower.
   - [ ] Step 2, **lap first**:
     - [x] (answer 1, its first half) a light end (not a leg, at most two
       bolts) whose bolts do not land on the flange it bolts onto is slid
@@ -5240,7 +5243,10 @@ only where it helps):
       Not moved sideways: no eccentricity added. Said in the notes,
       marked `lap` in the record; a `cut` below 0 is **structure file
       version 32**. `LayoutSettings::lap_first` (on), `lap_bolts_max`
-      (2). Measured on the eight private towers: on three of them so far 297 ends lapped (206 past the work point), plates 2 828 to 2 640, joints whole (honest) 763 to 845 (85 gained, 3 lost), 196 joints better and 17 worse (not traced yet), the run 13 % shorter. Most one-bolt ends stay on plates: for 44 % of the ends not lapped the bolt's nut would sit in a member on the flange's other face (the shared bolt of answer 2), for 25 % other steel is in the way, for 18 % another end of the face, for 14 % a bolt already there (shares counted on one tower).
+      (2). Measured on the eight private towers: 803 ends lapped (462 past
+      the work point), plates 8 499 to 8 108, joints whole (honest) 2 410
+      to 2 581 (183 gained, 12 lost), 423 joints better and 75 worse
+      (traced and fixed, below), the run's time the same. Most one-bolt ends stay on plates: for 44 % of the ends not lapped the bolt's nut would sit in a member on the flange's other face (the shared bolt of answer 2), for 25 % other steel is in the way, for 18 % another end of the face, for 14 % a bolt already there (shares counted on one tower).
     - [ ] (answer 1, its second half) the end's work point moved onto the
       gauge line of the member bolted onto (a sideways move: a shift, an
       eccentricity the level 4 analysis reads) where sliding does not
@@ -5260,7 +5266,7 @@ only where it helps):
       hand: the face view's drag keeps its place past the work point down
       to the heel rule, the table's cut takes a value below 0 (file
       version 32), the pull-back fix starts from the real cut.
-  - [ ] Step 3, **plates that are real**. **Built 2026-11-29, off until
+  - [ ] Step 3, **plates that are real**. **Built 2026-11-28, off until
     measured** (`LayoutSettings::plates_real_l34` turns them on): (7)
     holding bolts as many as the members' bolts on the larger side of
     the member the plate lies on (a K: both; at least two), none fewer,
@@ -5313,7 +5319,7 @@ only where it helps):
   > step 2 and step 3 → Recommended: next, in this order: the plates'
   > rules (7, 3, 8, 6: they decide which plates are left at all), then
   > the gauge-line move with the shared bolt (1b, 2), clips (9), ends
-  > bolted flat (5), the one basis for distances (4). (9, 2026-11-29)
+  > bolted flat (5), the one basis for distances (4). (9, 2026-11-28)
   > "The larger side" for the holding bolts taken as the side of the
   > line of the member the plate lies on, a K's two diagonals together,
   > the count a floor also where loads exist → Recommended: accept; the

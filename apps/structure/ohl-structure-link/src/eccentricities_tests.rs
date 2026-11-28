@@ -175,23 +175,46 @@ fn the_planned_shift_is_estimated_and_the_laid_out_one_taken() {
     }
 }
 
-/// L20 item 2: D1 30° off, its welded plate putting its axis more than a
-/// plate's thickness (but at most `OWN_OUT_MAX`) out: estimated from its
-/// plan with that plate's offset (either sign), no longer an upper bound.
+/// L20 item 2 and O44 L34 step 3: D1 30° off, on a welded plate putting
+/// its axis more than a plate's thickness out, was estimated from its plan
+/// with that plate's offset. Since step 3 the default makes no plate
+/// welded in a member's own plane: the upper bound, said why. With a
+/// practice that welds, this plate's flat gets no holding bolts of its own
+/// on the narrow leg and is not planned either (the rule of the owner's
+/// answer 7): the upper bound still. (The estimate from a welded plate
+/// laid out — with the plates' rules as before — is tested with the
+/// analysis, `estimated_eccentricities.rs`.)
 #[test]
-fn a_welded_plate_far_out_is_estimated_with_its_offset() {
-    let e = estimates(&d1_spoiled(30.0));
-    let d1 = e
-        .ends
-        .iter()
-        .find(|x| x.member == "D1" && x.joint == "N2")
-        .unwrap_or_else(|| panic!("{e:?}"));
-    assert_eq!(d1.source, Source::Estimated, "{d1:?}");
+fn a_welded_plate_far_out_is_an_upper_bound_since_the_plates_rules() {
+    let d1_of = |e: &Estimates| {
+        e.ends
+            .iter()
+            .find(|x| x.member == "D1" && x.joint == "N2")
+            .unwrap_or_else(|| panic!("{e:?}"))
+            .clone()
+    };
+    let d1 = d1_of(&estimates(&d1_spoiled(30.0)));
+    assert_eq!(d1.source, Source::UpperBound, "{d1:?}");
     assert!(
-        d1.plate > 0.007 && d1.plate <= crate::joint_layout::OWN_OUT_MAX + 1e-9,
+        d1.why
+            .as_deref()
+            .is_some_and(|w| w.contains("the detailing practice makes no welds")),
         "{d1:?}"
     );
-    assert!(d1.either_sign());
+    assert!((d1.plate - crate::joint_layout::OWN_OUT_MAX).abs() < 1e-9, "{d1:?}");
+    let welds = d1_of(&estimates(&format!(
+        "{}\n[layout_practice]\nfabrication = [\"direct\", \"plate\", \"bend\", \"bends\", \
+         \"welded\"]\n",
+        d1_spoiled(30.0)
+    )));
+    assert_eq!(welds.source, Source::UpperBound, "{welds:?}");
+    assert!(
+        welds
+            .why
+            .as_deref()
+            .is_some_and(|w| !w.contains("makes no welds")),
+        "{welds:?}"
+    );
 }
 
 /// No layout fits D1 (80° off: on the inner face, no welded plate fits):
