@@ -2613,7 +2613,8 @@ fn lay_out_once(
                       except: &BTreeMap<String, String>,
                       floors: &BTreeMap<String, (f64, String)>,
                       plated: &BTreeSet<String>,
-                      direct: &BTreeSet<String>|
+                      direct: &BTreeSet<String>,
+                      unlapped: &BTreeSet<String>|
          -> Option<JointPlan> {
             let j = details.joint(joint)?;
             let edge = edge_rule(model);
@@ -2628,8 +2629,7 @@ fn lay_out_once(
                     &settings,
                     &order,
                     joint,
-                    plated,
-                    direct,
+                    (plated, direct, unlapped),
                     guard.borrow().plain.contains(joint),
                     guard.borrow().no_l11.contains(joint),
                     guard.borrow().no_between.contains(joint),
@@ -3621,8 +3621,7 @@ fn plans_of(
             settings,
             order,
             j,
-            &BTreeSet::new(),
-            &BTreeSet::new(),
+            (&BTreeSet::new(), &BTreeSet::new(), &BTreeSet::new()),
             plain,
             no_l11,
             no_between,
@@ -3842,8 +3841,7 @@ fn ctx_of(
     settings: &LayoutSettings,
     order: &JointOrder,
     j: &str,
-    plated: &BTreeSet<String>,
-    direct: &BTreeSet<String>,
+    (plated, direct, unlapped): (&BTreeSet<String>, &BTreeSet<String>, &BTreeSet<String>),
     plain: bool,
     no_l11: bool,
     no_between: bool,
@@ -3857,6 +3855,7 @@ fn ctx_of(
         no_l11,
         no_between,
         no_level,
+        unlapped: unlapped.clone(),
     }
 }
 
@@ -4187,6 +4186,7 @@ type Replan<'a> = dyn Fn(
         &BTreeMap<String, (f64, String)>,
         &BTreeSet<String>,
         &BTreeSet<String>,
+        &BTreeSet<String>,
     ) -> Option<JointPlan>
     + 'a;
 
@@ -4289,6 +4289,9 @@ fn write_rounds(
     // L2 (c): the members at each joint bolted directly for a clash instead
     // of on their plate.
     let mut directed: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    // (L34, traced) The members at each joint lapped whose lap ran into
+    // something after writing: not lapped there again.
+    let mut unlapped: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     // The plates' outlines cut at the heel, by joint and plate (kept while
     // the joint's plan stays).
     let mut outlines: BTreeMap<(String, usize), Vec<[f64; 3]>> = BTreeMap::new();
@@ -4312,6 +4315,7 @@ fn write_rounds(
         floors.insert(o.joint.clone(), c.floors.clone());
         plated.insert(o.joint.clone(), c.plated.clone());
         directed.insert(o.joint.clone(), c.directed.clone());
+        unlapped.insert(o.joint.clone(), c.unlapped.clone());
         for (k, x) in &c.outlines {
             outlines.insert((o.joint.clone(), *k), x.clone());
         }
@@ -4977,9 +4981,64 @@ fn write_rounds(
                     bad.push(format!("{h}: {why}"));
                 }
             }
+            // O44 L34 step 3 (the owner's answer 7,
+            // [`LayoutSettings::holds_required`]): a plate this plan made
+            // that nothing holds **as written** (the honest count's own
+            // look, [`crate::not_whole::unheld`]) is not kept — the ends on
+            // it left as they were, said (first tried bolted directly where
+            // their bolts land, L2 c below), and the joint planned again.
+            if ask.settings.holds_required {
+                for u in crate::not_whole::unheld(j) {
+                    let Some(k) = u
+                        .plates
+                        .iter()
+                        .find_map(|id| o.plates.iter().position(|p| p == id))
+                    else {
+                        continue;
+                    };
+                    let why = format!(
+                        "a plate on {} for it would be held by nothing as written (no bolts of \
+                         its own onto a member, no member's end bolts holding it, none of the \
+                         bolts on it through a flange)",
+                        o.plan.plates[k].on
+                    );
+                    for m in &u.members {
+                        if out.contains_key(m) || !o.plan.ends.iter().any(|e| &e.member == m) {
+                            continue;
+                        }
+                        out.insert(m.clone(), format!("laid out, {why} (left as it was)"));
+                        bad.push(format!("{m}: {why}"));
+                    }
+                }
+            }
             if bad.is_empty() {
                 continue;
             }
+            // O44 L34 (lap first, the joints it wrote worse traced on the
+            // private towers, 2026-11-29): an end lapped onto its flange
+            // that the checks after writing would pull back, put onto a
+            // plate or leave is first **not lapped** — the joint planned
+            // again as it is planned without the lap for that end (L5's
+            // sideways move, a plate with its holding bolts…), nothing else
+            // asked of it. Before, the lap kept its place in the plan (it
+            // comes before those) while the rounds pulled it back three
+            // times and then put it onto a plate: joints bolted directly
+            // or whole without the lap ended on plates or not whole.
+            let ul = unlapped.entry(o.joint.clone()).or_default();
+            let laps: Vec<String> = o
+                .plan
+                .ends
+                .iter()
+                .filter(|e| e.lapped && !ul.contains(&e.member))
+                .filter(|e| out.contains_key(&e.member) || pull.contains_key(&e.member))
+                .map(|e| e.member.clone())
+                .collect();
+            for m in &laps {
+                out.remove(m);
+                pull.remove(m);
+                ul.insert(m.clone());
+            }
+            let ul = ul.clone();
             for m in out.keys() {
                 pull.remove(m);
             }
@@ -5051,7 +5110,7 @@ fn write_rounds(
                             pl: &BTreeSet<String>,
                             dl: &BTreeSet<String>| {
                 (round + 1 < CLASH_ROUNDS)
-                    .then(|| (r.replan)(&o.joint, ex, fl, pl, dl))
+                    .then(|| (r.replan)(&o.joint, ex, fl, pl, dl, &ul))
                     .flatten()
             };
             let mut again = plan_now(ex, fl, &pl, &dl);
@@ -5178,6 +5237,7 @@ fn write_rounds(
                 floors: floors.get(&o.joint).cloned().unwrap_or_default(),
                 plated: plated.get(&o.joint).cloned().unwrap_or_default(),
                 directed: directed.get(&o.joint).cloned().unwrap_or_default(),
+                unlapped: unlapped.get(&o.joint).cloned().unwrap_or_default(),
                 outlines: outlines
                     .iter()
                     .filter(|((j, _), _)| j == &o.joint)
@@ -5263,6 +5323,9 @@ struct Checked {
     plated: BTreeSet<String>,
     /// The members its clashes bolted directly instead of on a plate (L2 c).
     directed: BTreeSet<String>,
+    /// The members lapped whose lap ran into something after writing: not
+    /// lapped at this joint (L34).
+    unlapped: BTreeSet<String>,
     /// Its plates' outlines cut at the heel, by plate.
     outlines: Vec<(usize, Vec<[f64; 3]>)>,
     /// Its clashes after.

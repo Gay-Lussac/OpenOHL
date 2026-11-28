@@ -172,9 +172,11 @@ fn ask<'a>(
 #[test]
 fn a_run_counts_no_joint_whole_with_an_unheld_plate_or_a_clash() {
     let bolts = Default::default();
+    // (As before step 3: since it, a plate that nothing would hold is not
+    // planned.)
     let on = LayoutSettings {
         bolt: Some(BoltArea::picked(None, 0.016, None)),
-        ..Default::default()
+        ..LayoutSettings::default().plates_before_l34()
     };
     let off = LayoutSettings {
         whole_honest: false,

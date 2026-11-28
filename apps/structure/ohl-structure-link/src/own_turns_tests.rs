@@ -27,7 +27,7 @@ fn settings(weighed: bool) -> LayoutSettings {
         // them, one kind only.)
         range_search: crate::joint_layout::RangeSearch::Millimetre,
         guard_taken_back: false,
-        ..Default::default()
+        ..LayoutSettings::default().plates_before_l34()
     }
 }
 

@@ -2108,3 +2108,25 @@ joint = "N2"
         .unwrap();
     assert_eq!(doc.to_string(), again.to_string());
 }
+
+/// A member end's `cut` set below 0 (O44 L34: its steel past the work
+/// point, the end lapped onto what it bolts onto) raises the file to
+/// structure file version 32; a cut of 0 or more leaves the version.
+#[test]
+fn a_cut_below_zero_raises_the_file_to_version_32() {
+    use crate::connection_edits::{self as ce, FieldValue};
+    let text = "format = \"ohl-structure\"\nversion = 31\n";
+    let mut doc: DocumentMut = text.parse().unwrap();
+    ce::set_connection_field(&mut doc, "D1", "N2", "cut", Some(&FieldValue::Length(0.04))).unwrap();
+    assert_eq!(doc["version"].as_integer(), Some(31));
+    ce::set_connection_field(
+        &mut doc,
+        "D1",
+        "N2",
+        "cut",
+        Some(&FieldValue::SignedLength(-0.03)),
+    )
+    .unwrap();
+    assert_eq!(doc["version"].as_integer(), Some(32));
+    assert!(doc.to_string().contains("cut = \"-30 mm\""), "{doc}");
+}

@@ -235,6 +235,16 @@ pub fn set_connection_field(
         Some(v) => {
             let t = find_or_make(doc, member, joint);
             t.insert(field, Item::Value(v.value()));
+            // A cut below 0 (the end's steel past the work point, lapped
+            // onto what it bolts onto) is structure file version 32.
+            if field == "cut"
+                && matches!(v, FieldValue::Length(c) | FieldValue::SignedLength(c) if *c < 0.0)
+            {
+                crate::edits::raise_version(
+                    doc,
+                    i64::from(ohl_structures::connections::CUT_BELOW_ZERO_VERSION),
+                );
+            }
         }
         None => {
             if let Some(t) = find(doc, member, joint) {

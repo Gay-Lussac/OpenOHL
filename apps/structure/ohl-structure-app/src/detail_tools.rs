@@ -38,7 +38,7 @@ use crate::joint_tools::Act;
 
 /// A member's drawn axis in the face view: its start and its direction
 /// per metre along it.
-type DrawnLine<'a> = dyn Fn(&Arrival) -> ([f64; 2], [f64; 2]) + 'a;
+pub(crate) type DrawnLine<'a> = dyn Fn(&Arrival) -> ([f64; 2], [f64; 2]) + 'a;
 
 /// A tool of the Detail view.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -852,7 +852,8 @@ pub fn face_act(
                 d.now = fit.back(q);
                 let a = j.arrivals.iter().find(|a| a.member == d.member);
                 if let Some(a) = a {
-                    let (s_along, s_across) = moved(a, d, &line, [r, u], steps.end);
+                    let floor = ohl_structure_link::hand_cut_floor(j, a);
+                    let (s_along, s_across) = moved(a, d, &line, [r, u], (steps.end, floor));
                     let text = format!(
                         "{}: steel stops {:.0} mm from the work point, shift {:+.0} mm",
                         a.member,
@@ -876,7 +877,8 @@ pub fn face_act(
                 && let Some(d) = drag.take()
                 && let Some(a) = j.arrivals.iter().find(|a| a.member == d.member)
             {
-                let (cut, shift) = moved(a, &d, &line, [r, u], steps.end);
+                let floor = ohl_structure_link::hand_cut_floor(j, a);
+                let (cut, shift) = moved(a, &d, &line, [r, u], (steps.end, floor));
                 acts.push(Act::CutShift(d.member.clone(), d.joint.clone(), cut, shift));
             }
         }
@@ -1044,18 +1046,23 @@ pub fn face_act(
 /// face view seen along `axes` (right, up): along it the cut moves by the
 /// drag's part along the member; the shift by its part along the shift's
 /// direction as the face shows it (none when that direction is square to
-/// the face).
-fn moved(
+/// the face). The cut never below `floor` (0, or for an end that may be
+/// lapped onto the flange it bolts onto — O44 L34 — down to that flange's
+/// heel: [`ohl_structure_link::hand_cut_floor`]; a lapped end dragged keeps
+/// its place past the work point instead of jumping back to it).
+pub(crate) fn moved(
     a: &Arrival,
     d: &EndDrag,
     line: &DrawnLine<'_>,
     axes: [[f64; 3]; 2],
-    step: f64,
+    (step, floor): (f64, f64),
 ) -> (f64, f64) {
     let (_, dir) = line(a);
     let delta = sub2(d.now, d.from);
     let ds = dot2(delta, dir) / dot2(dir, dir).max(1e-12);
-    let cut = round_to((a.cut.value.unwrap_or(0.0) + ds).max(0.0), step);
+    // (Rounded to the step, then kept at the floor: the heel is never
+    // passed by rounding.)
+    let cut = round_to(a.cut.value.unwrap_or(0.0) + ds, step).max(floor);
     let shift = match a.shift.1 {
         Some(u) => {
             let dot3 = |x: [f64; 3], y: [f64; 3]| x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
@@ -1259,6 +1266,10 @@ pub fn member_act(
             ) {
                 d.now = v;
                 let end = end_at(d.from[0]);
+                // (The member's view shows it from work point to work
+                // point: the steel stops where the pointer is, never past
+                // a work point — an end lapped past it, O44 L34, is
+                // dragged in the face view, which keeps its place there.)
                 let cut = round_to(from_joint(end, v[0]).max(0.0), steps.end);
                 painter.text(
                     egui::pos2(fit.x_of(v[0]), fit.y_of(leg.width) - 6.0),

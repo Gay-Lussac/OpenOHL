@@ -83,10 +83,33 @@ fn tower() -> String {
 #[test]
 fn a_one_bolt_bracing_is_lapped_onto_the_legs_flange_instead_of_a_plate() {
     let text = tower();
+    // (Before L34: no lap, and a plate planned without its holding bolts.)
     let off = LayoutSettings {
         lap_first: false,
-        ..settings()
+        ..settings().plates_before_l34()
     };
+    // Without the lap, step 3 on (plates that are real): the plate is
+    // planned only with its holding bolts — two (one one-bolt member on
+    // it), the plate grown along the leg for them, said; held, the joint
+    // whole.
+    let no_lap = run(
+        &text,
+        &LayoutSettings {
+            lap_first: false,
+            ..settings().plates_real_l34()
+        },
+    );
+    let n = no_lap.joints.iter().find(|o| o.joint == "N2").unwrap();
+    assert_eq!(n.plan.plates.len(), 1, "{:?}", n.plan);
+    let hold = n.plan.plates[0].hold.as_ref().expect("held");
+    assert_eq!(hold.points.len(), 2, "{hold:?}");
+    assert!((n.plan.plates[0].thickness - 0.006).abs() < 1e-9);
+    assert!(
+        n.plan.notes.iter().any(|w| w.contains("grown along it")),
+        "{:?}",
+        n.plan.notes
+    );
+    assert!(n.whole(), "{:?}", n.hand);
     let before = run(&text, &off);
     let b = before.joints.iter().find(|o| o.joint == "N2").unwrap();
     assert!(b.written, "{:?}", b.hand);
@@ -190,4 +213,119 @@ fn a_cut_below_zero_is_read() {
         .unwrap()
         .clone();
     assert!((a.cut.value.unwrap() + 0.012).abs() < 1e-9, "{:?}", a.cut);
+}
+
+/// A hand edit of a lapped end (O44 L34): the least cut it may take is
+/// below 0 — down to where its square end's corners reach the heel (here:
+/// the toe, the end leaving over the heel) of the flange it bolts onto —,
+/// the lap's own cut within it; the leg it bolts onto, 0 as before. With
+/// the end at that least cut the joint has no clash (its steel still on
+/// the flange).
+#[test]
+fn a_hand_edit_of_a_lapped_end_goes_down_to_the_heel_rule() {
+    let after = run(&tower(), &settings());
+    let d = joint_details(&after.text, &lib(), &Default::default()).unwrap();
+    let j = d.joint("N2").unwrap();
+    let a = j.arrivals.iter().find(|a| a.member == "D1").unwrap();
+    let cut = a.cut.value.unwrap();
+    let floor = crate::joint_layout::hand_cut_floor(j, a);
+    assert!(floor < 0.0 && floor <= cut + 1e-9, "{floor} {cut}");
+    // No farther than the flange is wide along the end's own line.
+    let h = j.arrivals.iter().find(|a| a.member == "L2").unwrap();
+    let f = crate::joints::host_flange(a, h).unwrap();
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let slope = dot(a.direction, f.across).abs();
+    assert!(-floor <= f.width / slope + 1e-9, "{floor} {f:?}");
+    assert!(crate::joint_layout::hand_cut_floor(j, h).abs() < 1e-12);
+    // At the floor: read, and no clash.
+    let mut doc: toml_edit::DocumentMut = after.text.parse().unwrap();
+    ohl_structure_edit::connection_edits::set_connection_field(
+        &mut doc,
+        "D1",
+        "N2",
+        "cut",
+        Some(&ohl_structure_edit::connection_edits::FieldValue::SignedLength(floor)),
+    )
+    .unwrap();
+    let d2 = joint_details(&doc.to_string(), &lib(), &Default::default()).unwrap();
+    let j2 = d2.joint("N2").unwrap();
+    assert!(j2.clashes.is_empty(), "{:?}", j2.clashes);
+}
+
+/// The fix of a clash that pulls an end back (Joint details' "steel stops
+/// at…") starts from where a lapped end's steel really stops — below 0 —,
+/// not from the work point (before: a lapped end 66 mm past the work point
+/// with a 10 mm clash was offered a cut of 15 mm, said as "pulled back 15
+/// mm" — 81 mm in truth).
+#[test]
+fn the_pull_back_fix_starts_from_a_lapped_ends_real_cut() {
+    let after = run(&tower(), &settings());
+    let d = joint_details(&after.text, &lib(), &Default::default()).unwrap();
+    let j = d.joint("N2").unwrap();
+    let a = j.arrivals.iter().find(|a| a.member == "D1").unwrap();
+    let cut = a.cut.value.unwrap();
+    assert!(cut < -0.020, "{cut}");
+    let t =
+        ohl_structures::StructureType::parse(std::path::Path::new("t.ohls"), &after.text).unwrap();
+    let p = crate::joints::Problem::Clash {
+        with: "something".into(),
+        depth: 0.010,
+    };
+    let fixes = crate::joint_fixes::candidates(&t, j, a, &p);
+    assert_eq!(fixes.len(), 1, "{fixes:?}");
+    let to = ((cut + 0.015) * 1000.0).ceil() / 1000.0;
+    assert!(
+        fixes[0].label.contains(&format!(
+            "steel stops at {:.0} mm (pulled back {:.0} mm)",
+            to * 1000.0,
+            (to - cut) * 1000.0
+        )),
+        "{} (cut {cut})",
+        fixes[0].label
+    );
+    assert!(to < 0.0);
+}
+
+/// A lap the checks after writing would not keep is not planned again
+/// (O44 L34, the joints lap first wrote worse traced): with the member
+/// named in the plan's context as not lapped at this joint, the joint is
+/// planned as without the lap — the end onto a plate, its cut not below 0
+/// —, the same plan as with lap first off.
+#[test]
+fn an_end_named_as_not_lapped_is_planned_as_without_the_lap() {
+    let text = tower();
+    let d = joint_details(&text, &lib(), &Default::default()).unwrap();
+    let j = d.joint("N2").unwrap();
+    let s = settings();
+    let plan = |ctx: &crate::joint_layout::PlanCtx, s: &LayoutSettings| {
+        crate::joint_layout::plan_joint_ctx(
+            j,
+            s,
+            &|_, _| None,
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+            crate::joint_layout::NODE_LIMIT,
+            ctx,
+        )
+    };
+    let lapped = plan(&Default::default(), &s);
+    let e = lapped.ends.iter().find(|e| e.member == "D1").unwrap();
+    assert!(e.lapped && matches!(e.onto, Onto::Member(_)), "{e:?}");
+    let ctx = crate::joint_layout::PlanCtx {
+        unlapped: std::collections::BTreeSet::from(["D1".to_owned()]),
+        ..Default::default()
+    };
+    let not = plan(&ctx, &s);
+    assert!(not.ends.iter().all(|e| !e.lapped), "{not:?}");
+    let off = LayoutSettings {
+        lap_first: false,
+        ..settings()
+    };
+    assert_eq!(not, plan(&Default::default(), &off));
+    // (With the plates as before step 3: onto a plate, its cut not below 0.)
+    let before = s.clone().plates_before_l34();
+    let not = plan(&ctx, &before);
+    let e = not.ends.iter().find(|e| e.member == "D1").unwrap();
+    assert!(!e.lapped && e.cut.unwrap() >= 0.0, "{e:?}");
+    assert!(matches!(e.onto, Onto::Plate(_)), "{e:?}");
 }

@@ -297,9 +297,13 @@ fn a_welded_plate_far_out_is_carried_by_the_estimates_or_said() {
     assert!(text.contains("roll = \"30 deg\""));
     let lib = library();
     let bolts = ohl_structures::bolts::BoltLibrary::default();
+    // (The plates as before O44 L34's step 3: welded plates are off by
+    // default since it, and this plate's flat gets no holding bolts of its
+    // own on the narrow leg — with step 3 on it is not planned and D1
+    // keeps its upper bound, see the link crate's own test.)
     let settings = ohl_structure_link::LayoutSettings {
         bolt: Some(ohl_structure_link::BoltArea::picked(None, 0.016, None)),
-        ..Default::default()
+        ..ohl_structure_link::LayoutSettings::default().plates_before_l34()
     };
     let laid = ohl_structure_link::lay_out(
         &text,

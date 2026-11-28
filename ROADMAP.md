@@ -5216,7 +5216,9 @@ only where it helps):
   [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-28-owner-answers-the-joint-layout-made-physically-sound-the-reviews-ten-recommendations-l34)).
   In three steps, each measured before the next
   ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-joint-layout-made-physically-sound-l34)).
-  **Step 1 and the first rule of step 2 built 2026-11-28, in active
+  **Step 1 and the first rule of step 2 built 2026-11-28; lap first's
+  worse joints traced and fixed, a lapped end edited by hand, and step
+  3's four rules built but off until measured, 2026-11-29 — in active
   development, not approved yet; the rest open.**
   - [x] Step 1, **honest counts** (answer 10): after every run each joint
     written is looked at as written; one with a plate that nothing holds
@@ -5248,7 +5250,34 @@ only where it helps):
       checked); (5) ends a few degrees off their flange bolted flat (the
       joint details must draw such an end pulled in flat, else the clash
       check sees its leg in the flange).
-  - [ ] Step 3, **plates that are real**: holding bolts as many as the
+    - [x] **the joints lap first wrote worse traced** (39 on five towers
+      by the old measure: 28 not worse by the honest count — the ends
+      "lost" stood on plates that nothing held —, 11 a lap written, then
+      refused by the checks after writing and pulled back and plated by
+      the run's rounds): an end lapped that those checks would pull back,
+      plate or leave is first planned again not lapped (`PlanCtx::unlapped`).
+      **To be measured on the eight towers.** A lapped end edited by
+      hand: the face view's drag keeps its place past the work point down
+      to the heel rule, the table's cut takes a value below 0 (file
+      version 32), the pull-back fix starts from the real cut.
+  - [ ] Step 3, **plates that are real**. **Built 2026-11-29, off until
+    measured** (`LayoutSettings::plates_real_l34` turns them on): (7)
+    holding bolts as many as the members' bolts on the larger side of
+    the member the plate lies on (a K: both; at least two), none fewer,
+    the plate grown along that member for them, a plate without them not
+    planned (its ends by hand, said; a bent plate's flat: at most two
+    member bolts; after writing, a plate that nothing holds taken back);
+    (3) a least plate thickness of 6 mm; (8) an end's first bolt on a
+    plate at most 200 / (2 √12) ≈ 28.9 plate thicknesses from the work
+    point; (6) no plates welded in a member's own plane. **Open**: the
+    measurement on the eight towers and then the defaults (the settings'
+    and the detailing practice's); the bent plates' rule (the bend check
+    with the member's force or its bolts' capacity); the checks at 100 /
+    20 / 10 % of bolt capacity before and after; where the bound of (8)
+    is applied (it keeps an end from the pass that bolts it on the
+    flange's other face) and the second plate's room beside more holding
+    bolts. As approved:
+    holding bolts as many as the
     members' bolts on the larger side (7); a least gusset thickness (3);
     the pull-back onto a plate bounded by its thickness (8); welded
     gussets off by default (6); the code's force-free minimum distances
@@ -5284,7 +5313,21 @@ only where it helps):
   > step 2 and step 3 → Recommended: next, in this order: the plates'
   > rules (7, 3, 8, 6: they decide which plates are left at all), then
   > the gauge-line move with the shared bolt (1b, 2), clips (9), ends
-  > bolted flat (5), the one basis for distances (4).
+  > bolted flat (5), the one basis for distances (4). (9, 2026-11-29)
+  > "The larger side" for the holding bolts taken as the side of the
+  > line of the member the plate lies on, a K's two diagonals together,
+  > the count a floor also where loads exist → Recommended: accept; the
+  > joint checks decide on top with the forces. (10) Step 3's rules are
+  > built but off until measured, although approved on → Recommended:
+  > measure on the eight towers next and turn them on with the
+  > detailing practice's defaults in the same step. (11) A flat plate
+  > with nothing on it but welded or bent plates rarely finds room for
+  > its holding bolts beside their seams: with the rule on such plates
+  > are not planned → Recommended: accept; build the ends bolted flat up
+  > to 5° (answer 5) next for the small bends this takes away. (12) The
+  > bound of answer 8 is measured from the work point (the check itself
+  > measures to the plate's edge or a leg's bolt) → Recommended: accept
+  > as the layout's bound; the check decides with the forces.
 - [x] L35. **The run made faster** (the owner, 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not
