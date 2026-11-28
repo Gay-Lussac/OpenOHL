@@ -227,6 +227,11 @@ fn a_run_counts_no_joint_whole_with_an_unheld_plate_or_a_clash() {
                     .iter()
                     .all(|w| !w.starts_with(NOT_HELD) && !w.starts_with(CLASH_LEFT))
             );
+            // (With ends left already: the plates only.)
+            let found: Vec<String> = found
+                .into_iter()
+                .filter(|w| b.hand.is_empty() || w.starts_with(NOT_HELD))
+                .collect();
             for w in &found {
                 assert!(o.hand.contains(w), "{}: {w} not in {:?}", o.joint, o.hand);
                 seen += 1;

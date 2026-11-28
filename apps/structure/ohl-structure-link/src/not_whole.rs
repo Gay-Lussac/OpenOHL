@@ -30,6 +30,9 @@
 //! - **a clash left** at the joint (every clash the joint details list
 //!   there).
 //!
+//! (At a joint with ends left already only the plates are added: its
+//! clashes are those of the ends left as they were, said by them; at most
+//! [`CLASH_ROWS_MAX`] clashes are said one by one, the rest counted.)
 //! Each is added to the joint's reasons ([`crate::JointOutcome::hand`], the
 //! layout record's `hand` row) in words [`crate::left_reasons`] sorts into
 //! the classes [`crate::left_reasons::LeftReason::PlateNotHeld`] and
@@ -240,14 +243,28 @@ pub fn unheld(j: &JointDetail) -> Vec<Unheld> {
 /// left are sorted by ([`NOT_HELD`], [`CLASH_LEFT`]). Empty: nothing.
 pub fn found_at(j: &JointDetail) -> Vec<String> {
     let mut out: Vec<String> = unheld(j).iter().map(Unheld::words).collect();
+    let mut clashes: Vec<String> = Vec::new();
     for c in &j.clashes {
         let w = format!("{CLASH_LEFT}{}", c.words());
-        if !out.contains(&w) {
-            out.push(w);
+        if !clashes.contains(&w) {
+            clashes.push(w);
         }
+    }
+    // The first few said one by one, the rest counted (the record stays
+    // short: the joint details list every one).
+    let more = clashes.len().saturating_sub(CLASH_ROWS_MAX);
+    clashes.truncate(CLASH_ROWS_MAX);
+    out.extend(clashes);
+    if more > 0 {
+        out.push(format!("{CLASH_LEFT}{more} more at this joint"));
     }
     out
 }
+
+/// The most clashes left at one joint said one by one in its reasons
+/// ([`found_at`]): the rest are counted in one more row (the program's
+/// bound on the record's length, not a standard's).
+pub const CLASH_ROWS_MAX: usize = 5;
 
 /// [`found_at`] for the joints `only` of the structure file `text` (none:
 /// every joint the file's layout record lists as laid out): joint → its
@@ -363,6 +380,19 @@ pub fn after_run(mut run: LayoutRun, ask: &RunAsk<'_>) -> Result<LayoutRun, Stri
             newly += 1;
         } else {
             already += 1;
+        }
+        // A joint with ends left already says why (a clash after writing
+        // among its reasons: its clashes are those of the ends left as they
+        // were): only its plates that nothing holds are added. A joint with
+        // no end left gets every reason.
+        let ends_left = !o.hand.is_empty();
+        let f: Vec<&String> = f
+            .iter()
+            .filter(|w| !ends_left || w.starts_with(NOT_HELD))
+            .collect();
+        if f.is_empty() {
+            already -= 1;
+            continue;
         }
         let p = f.iter().filter(|w| w.starts_with(NOT_HELD)).count();
         let c = f.iter().filter(|w| w.starts_with(CLASH_LEFT)).count();
