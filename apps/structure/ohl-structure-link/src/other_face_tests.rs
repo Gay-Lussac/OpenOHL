@@ -159,6 +159,59 @@ fn the_diagonals_go_onto_the_inner_face_where_that_saves_the_plate() {
     assert_eq!(again.text, r.text);
 }
 
+/// O44 L34 step 3 (the plates' rules on): the same joint is laid out the
+/// same way — the bound of the owner's answer 8 (an end's first bolt on a
+/// plate within the plate's free length) and the holding bolts of answer 7
+/// leave an end of the face for a hand detail in the first plan, and the
+/// pass that bolts an end on the flange's other face takes such a face
+/// too.
+#[test]
+fn the_diagonals_go_onto_the_inner_face_with_the_plates_rules_on() {
+    let lib = lib_wide();
+    let text = face_joint(1.5, 2, true);
+    let on = settings().plates_real_l34();
+    let off = LayoutSettings {
+        other_face: false,
+        ..on.clone()
+    };
+    // Without the pass: D1's plate would be too long for its thickness.
+    let r0 = run_in(&lib, &text, &off, Some(&["N2"]));
+    let n0 = r0.joints.iter().find(|o| o.joint == "N2").unwrap();
+    assert!(
+        n0.hand
+            .iter()
+            .any(|h| h.starts_with("D1: ") && h.contains(crate::joint_layout::PLATE_TOO_LONG)),
+        "{:?}",
+        n0.hand
+    );
+    // With it: the three ends bolted directly, the diagonals on the inner
+    // face, no plate — as with the plates' rules off.
+    let r = run_in(&lib, &text, &on, Some(&["N2"]));
+    let n2 = r.joints.iter().find(|o| o.joint == "N2").unwrap();
+    assert!(n2.written && n2.hand.is_empty(), "{:?}", n2.hand);
+    assert_eq!(
+        (n2.plan.ends.len(), n2.plan.plates.len()),
+        (3, 0),
+        "{:?}",
+        n2.plan
+    );
+    for m in ["D1", "D2"] {
+        assert!(
+            r.notes
+                .iter()
+                .any(|x| x.starts_with(&format!("{m}: half a turn onto the inner face of L"))),
+            "{:?}",
+            r.notes
+        );
+    }
+    let d = crate::joints::joint_details(&r.text, &lib, &Default::default()).unwrap();
+    assert!(d.joint("N2").unwrap().clashes.is_empty());
+    let before = run_in(&lib, &text, &settings(), Some(&["N2"]));
+    assert_eq!(r.text, before.text);
+    let again = run_in(&lib, &r.text, &on, Some(&["N2"]));
+    assert_eq!(again.text, r.text);
+}
+
 /// `text` with every node moved by (dx, dy, dz) metres.
 fn moved(text: &str, d: [f64; 3]) -> String {
     let mut out = String::new();

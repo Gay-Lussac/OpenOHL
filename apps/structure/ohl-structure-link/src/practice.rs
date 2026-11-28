@@ -242,11 +242,17 @@ pub struct ClassPractice {
 pub const CLASSES: [&str; 4] = ["leg", "bracing", "redundant", "crossing"];
 
 impl Default for DetailingPractice {
-    /// The layout as it was before L24, exactly.
+    /// The layout's own defaults: as it was before L24, and since O44 L34
+    /// step 3 (the owner's answers 6 and 3 of 2026-11-28) no plates welded
+    /// in a member's own plane (a galvanised bolted tower) and a least
+    /// plate thickness of 6 mm ([`crate::PLATE_LEAST_START`]).
     fn default() -> Self {
         Self {
             name: String::new(),
-            fabrication: Fabrication::ALL.iter().map(|f| (*f, true)).collect(),
+            fabrication: Fabrication::ALL
+                .iter()
+                .map(|f| (*f, *f != Fabrication::Welded))
+                .collect(),
             face_pattern: FacePattern::DiagonalInner,
             both_sides_of_flange: true,
             both_faces_of_plate: true,
@@ -259,7 +265,7 @@ impl Default for DetailingPractice {
             bend_radius: BEND_RADIUS_RATIO,
             between_least: BETWEEN_LEAST,
             short_plates: true,
-            least_thickness: 0.0,
+            least_thickness: crate::PLATE_LEAST_START,
             thicknesses: Vec::new(),
             bolt_count: 2,
             bolt_lines: 1,
@@ -934,7 +940,9 @@ impl DetailingPractice {
         s.bend_facing &= bend;
         s.bend_back &= bend;
         let welded = self.makes(Fabrication::Welded);
-        s.own_plane_welded &= welded;
+        // (O44 L34 step 3: off in the settings by default — the practice
+        // decides; its `welded` allowed turns it on.)
+        s.own_plane_welded = welded;
         s.welded &= welded;
         s.weld_before_bend = self.place(Fabrication::Welded) < self.place(Fabrication::Bend);
         s.face_pattern &= self.face_pattern == FacePattern::DiagonalInner;

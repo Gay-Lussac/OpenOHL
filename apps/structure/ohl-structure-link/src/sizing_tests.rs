@@ -567,7 +567,10 @@ fn summary_in_lines() {
 /// fits as before.
 #[test]
 fn the_practice_plates_limit_the_choice() {
-    let text = format!("{TRUSS}\n[layout_practice.plates]\nthicknesses = [\"4 mm\", \"5 mm\"]\n");
+    let text = format!(
+        "{TRUSS}\n[layout_practice.plates]\nleast_thickness = \"0 mm\"\nthicknesses = [\"4 mm\", \
+         \"5 mm\"]\n"
+    );
     let s = size(&text, &Settings::default());
     let free = size(TRUSS, &Settings::default());
     let by =

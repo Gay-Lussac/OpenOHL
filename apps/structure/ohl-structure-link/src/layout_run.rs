@@ -5015,7 +5015,7 @@ fn write_rounds(
                 continue;
             }
             // O44 L34 (lap first, the joints it wrote worse traced on the
-            // private towers, 2026-11-29): an end lapped onto its flange
+            // private towers, 2026-11-28): an end lapped onto its flange
             // that the checks after writing would pull back, put onto a
             // plate or leave is first **not lapped** — the joint planned
             // again as it is planned without the lap for that end (L5's

@@ -432,7 +432,7 @@ than before** on a file with many plates (measured: the theory page).
 
 | Setting | Where | Default | Effect on the results | Time |
 |---|---|---|---|---|
-| A joint with a plate that nothing holds or a clash left is not whole | `ohl-structure-layout run --whole-as-before` turns it off | on | on three of the eight towers 763 joints whole instead of 1 387 (619 of those had a plate that nothing holds, 24 a clash left); the same steel, bolts and plates | about 2 s per tower of about 1 000 joints (the joint details read once more), measured |
+| A joint with a plate that nothing holds or a clash left is not whole | `ohl-structure-layout run --whole-as-before` turns it off | on | on eight private towers 2 410 joints whole instead of 4 234 (1 778 of those had a plate that nothing holds, 142 a clash left); the same steel, bolts and plates | about 2 s per tower of about 1 000 joints (the joint details read once more), measured |
 
 **Lap first.** A light bracing or redundant member whose bolts do not land
 on the flange it bolts onto is now **lapped** onto it before a plate is
@@ -451,7 +451,7 @@ with a lapped end is written at structure file version 32 (a `cut` below
 
 | Setting | Where | Default | Effect on the results | Time |
 |---|---|---|---|---|
-| Lap a light end onto the flange before a plate | the layout's settings (`lap_first`) | on | on three of the eight towers 297 ends lapped, 188 plates fewer (2 828 to 2 640), 85 joints more whole (763 to 845, 3 lost), 196 joints better and 17 worse | the run 13 % shorter (5 453 to 4 730 s of CPU on the three towers), measured |
+| Lap a light end onto the flange before a plate | the layout's settings (`lap_first`) | on | on eight private towers 803 ends lapped, 391 plates fewer (8 499 to 8 108), 171 joints more whole (2 410 to 2 581: 183 gained, 12 lost), 423 joints better and 75 worse (those traced and fixed: the theory page) | none (14 219 and 14 193 s of CPU on the eight towers), measured |
 | The most bolts of an end that may be lapped | the layout's settings (`lap_bolts_max`) | 2 | 0: no end lapped; a larger value laps heavier ends too (not measured) | — |
 
 Not built yet of the review's ten recommendations (roadmap O44 L34): one

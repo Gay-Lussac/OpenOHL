@@ -53,9 +53,11 @@ fn refused(text: &str) -> String {
     DetailingPractice::parse(text).expect_err(text)
 }
 
-/// The default practice is every constant the layout had, and applying it
-/// leaves the engine's settings exactly as they were — for the defaults
-/// and for settings with switches off (a practice only restricts).
+/// The default practice is every constant the layout had — and since O44
+/// L34 step 3 no welded plates and a least plate thickness of 6 mm —, and
+/// applying it leaves the engine's settings exactly as they were — for
+/// the defaults and for settings with switches off (a practice only
+/// restricts; the plates welded in a member's own plane it decides).
 #[test]
 fn the_default_practice_is_the_layout_as_before() {
     let p = DetailingPractice::default();
@@ -68,17 +70,35 @@ fn the_default_practice_is_the_layout_as_before() {
     assert_eq!(p.own_plane_offset, crate::joint_layout::OWN_OUT_MAX);
     assert_eq!(p.bend_radius, crate::BEND_RADIUS_RATIO);
     assert_eq!(p.between_least, crate::joint_layout::BETWEEN_LEAST);
-    assert_eq!(p.fabrication, forms_without(&[]));
+    assert_eq!(p.fabrication, forms_without(&[Fabrication::Welded]));
+    assert_eq!(p.least_thickness, crate::PLATE_LEAST_START);
     assert!(p.refusals().is_empty(), "{:?}", p.refusals());
-    assert!(p.notes().is_empty(), "{:?}", p.notes());
+    // Said with it: no welding, and a plate thicker than the thickest leg
+    // on it (the least thickness) not on the safe side.
+    let notes = p.notes();
+    assert_eq!(notes.len(), 2, "{notes:?}");
+    assert!(notes[0].starts_with("no welding"), "{notes:?}");
+    assert_eq!(notes[1], crate::practice::THICKER_NOTE);
+    let picked = LayoutSettings {
+        bolt: settings().bolt,
+        ..LayoutSettings::default()
+    };
     let off = LayoutSettings {
         small_bends: false,
         other_face: false,
         short_plates: false,
-        welded: true,
-        ..settings()
+        ..picked.clone()
     };
-    for s in [LayoutSettings::default(), settings(), off] {
+    // A practice that welds turns the welded plates on.
+    let welds = with_practice(
+        picked.clone(),
+        Some(&recorded(DetailingPractice {
+            fabrication: forms_without(&[]),
+            ..Default::default()
+        })),
+    );
+    assert!(welds.own_plane_welded && !picked.own_plane_welded);
+    for s in [LayoutSettings::default(), picked, off] {
         let with = with_practice(s.clone(), Some(&recorded(p.clone())));
         assert_eq!(
             LayoutSettings {
@@ -316,12 +336,19 @@ fn the_fabrication_forms_and_their_order_change_the_layout_as_they_say() {
 #[test]
 fn a_smaller_offset_limit_leaves_the_far_end_by_hand() {
     let text = d1_spoiled(30.0);
-    let r = run(&text, &settings(), Some(&["N2"]), false);
+    // (A practice that welds: the default makes no welded plates since O44
+    // L34 step 3.)
+    let welds = DetailingPractice {
+        fabrication: forms_without(&[]),
+        ..Default::default()
+    };
+    let s = with_practice(settings(), Some(&recorded(welds.clone())));
+    let r = run(&text, &s, Some(&["N2"]), false);
     let o = r.joints.iter().find(|j| j.joint == "N2").unwrap();
     assert!(o.plan.ends.iter().any(|e| e.member == "D1"), "{:?}", o.hand);
     let p = DetailingPractice {
         own_plane_offset: 0.0,
-        ..Default::default()
+        ..welds
     };
     let s = with_practice(settings(), Some(&recorded(p)));
     let r = run(&text, &s, Some(&["N2"]), false);
@@ -527,10 +554,18 @@ fn the_thickness_rules_read_back_and_are_checked() {
         p.thickness_text(),
         "at least 6 mm, in 6 mm, 8 mm, 10 mm, 12.5 mm"
     );
-    // Without them: version 1, as before L29.
-    let d = DetailingPractice::default();
+    // Without them: version 1, as before L29. (The default gives a least
+    // thickness since O44 L34 step 3: version 2.)
+    let d = DetailingPractice {
+        least_thickness: 0.0,
+        ..Default::default()
+    };
     assert_eq!(d.to_table()["version"].as_integer(), Some(1));
     assert!(!d.to_text().contains("thickness"));
+    assert_eq!(
+        DetailingPractice::default().to_table()["version"].as_integer(),
+        Some(2)
+    );
     // Refused, each with why.
     assert!(refused("[plates]\nleast_thickness = \"60 mm\"").contains("0 (none) to 50 mm"));
     assert!(refused("[plates]\nthicknesses = [\"1 mm\"]").contains("give each 2 mm to 100 mm"));

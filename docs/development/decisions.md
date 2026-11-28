@@ -8,7 +8,7 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
-## 2026-11-29 (joint layout: lap first's worse joints traced and fixed, a lapped end edited by hand, the plates' rules built — off until measured, L34)
+## 2026-11-28 (joint layout: lap first's worse joints traced and fixed, a lapped end edited by hand, the plates' rules built — off until measured, L34)
 
 Built, in active development, not approved yet
 ([theory](../theory/joint-layout.md#the-joints-lap-first-wrote-worse-traced)).
@@ -66,7 +66,10 @@ roadmap O44 L34):
   it; looked at as written after every run (`not_whole`), two new reason
   classes for the joints left (*plate-not-held*, *clash-left*). The
   counts and the record's reasons only — no steel, bolt or plate changed.
-  A setting, on by default (`whole_honest`). Measured: on three of them so far (2 193 joints; the other five still running, their numbers with the private results) 763 joints whole instead of 1 387 — 619 of those had a plate that nothing holds, 24 a clash left; the look takes about 2 s per tower.
+  A setting, on by default (`whole_honest`). Measured on the eight private towers (6 852 joints asked, 5 967
+  written): 2 410 joints whole instead of 4 234 — 1 778 of those had a
+  plate that nothing holds, 142 a clash left; the look takes about 2 s
+  per tower.
 - **Lap first** (answer 1, its first half): a light end (not a leg, at
   most two bolts — the program's default) whose bolts do not land on the
   flange it bolts onto is slid along its own line, its steel past the
@@ -77,7 +80,10 @@ roadmap O44 L34):
   changes for the analysis; the sideways move onto the gauge line of the
   member bolted onto (the answer's second half, an eccentricity) is left
   for the cases sliding does not solve. A setting, on by default
-  (`lap_first`, `lap_bolts_max` = 2). Measured: on three of them so far 297 ends lapped (206 past the work point), plates 2 828 to 2 640, joints whole (honest) 763 to 845 (85 gained, 3 lost), 196 joints better and 17 worse (not traced yet), the run 13 % shorter. Most one-bolt ends stay on plates: for 44 % of the ends not lapped the bolt's nut would sit in a member on the flange's other face (the shared bolt of answer 2), for 25 % other steel is in the way, for 18 % another end of the face, for 14 % a bolt already there (shares counted on one tower).
+  (`lap_first`, `lap_bolts_max` = 2). Measured on the eight private towers: 803 ends lapped (462 past the
+  work point), plates 8 499 to 8 108, joints whole (honest) 2 410 to
+  2 581 (183 gained, 12 lost), 423 joints better and 75 worse (traced
+  and fixed: the entry above), the run's time the same. Most one-bolt ends stay on plates: for 44 % of the ends not lapped the bolt's nut would sit in a member on the flange's other face (the shared bolt of answer 2), for 25 % other steel is in the way, for 18 % another end of the face, for 14 % a bolt already there (shares counted on one tower).
 - **File format**: structure file **version 32** — a member end's `cut`
   may lie below 0 (its steel past the work point; refused before);
   written at 32 only when an end has such a cut
