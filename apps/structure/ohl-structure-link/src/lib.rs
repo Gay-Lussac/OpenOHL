@@ -111,6 +111,10 @@ pub mod leg_splices;
 mod leg_splices_tests;
 #[cfg(test)]
 mod level_plate_tests;
+mod memo;
+#[cfg(test)]
+mod memo_tests;
+pub use memo::set_threads as set_layout_threads;
 mod member_solids;
 #[cfg(test)]
 mod member_solids_tests;

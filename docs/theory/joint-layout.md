@@ -2139,6 +2139,40 @@ towers: the same. The time per tower (six private towers, back to back)
 went from 45 s (L8) to 42.5 s with L9's other changes and to 33 s with
 these (the median; the largest 50 → 45 → 34.5 s): below.
 
+### Faster again, the same results (L35, 2026-11-28)
+
+(Built 2026-11-28, in active development, not approved yet. The code:
+`ohl_structure_link::memo`, `layout_run` (`plans_of`, `take_out_all`),
+`connection_edits` (`remove_plates`). **No format change, no setting but the
+tool's `--threads`.**)
+
+The method is unchanged; only work done more than once is done once. A run
+lays the tower out several times (each weighing of turns lays it out again),
+and most joints are then planned with exactly what they were planned with
+before. Three things follow from the plan of a joint being **a function of
+what it is given only** (the joint in detail, the settings, the context of
+the pass, the code's edge distances it asks for):
+
+- a plan given exactly the same is the same plan, so within one run it is
+  kept and given again. "Exactly" is checked, not assumed: every value is
+  compared again with what was kept (every digit of every number), and the
+  edge distances the plan asked the code for are asked again and compared;
+- the plans of a pass can be worked out on several cores at once and are the
+  same on any core; the pass itself — which joint takes which plan, in which
+  order — stays as it was;
+- nothing is kept beyond the run, so a plan never outlives a change of the
+  tower, the libraries or the plugin.
+
+Taking the layout of an earlier run out of the file is done in one pass
+instead of plate by plate; each removal only takes values and emptied
+connections out, so the file is the same in any order.
+
+*No assumption, nothing rounded:* the written files of eight real towers, as
+imported and laid out before, are the same byte for byte before and after,
+and a test lays an invented body out with nothing kept, on one thread and on
+four, and compares the files
+([what was measured](../development/performance.md#automatic-joint-layout-the-runs-repeated-work-kept-several-cores-the-old-layout-taken-out-in-one-pass-2026-11-28)).
+
 ## Members on either side of a leg's flange; bolts that join nothing; a plate in its flange's plane (L10)
 
 (The owner, 2026-11-21: L9's questions answered "Keep what's built and

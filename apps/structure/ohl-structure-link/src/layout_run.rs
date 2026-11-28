@@ -1002,6 +1002,8 @@ pub fn lay_out_loads(
     ask: &RunAsk<'_>,
     loads: Option<&crate::two_plates::Loads<'_>>,
 ) -> Result<LayoutRun, String> {
+    // (The run's repeated work kept while it lasts: [`crate::memo`].)
+    let _kept = crate::memo::Scope::enter();
     // (L24) A detailing practice refused: said in the run's notes (the
     // default used).
     let mut run = lay_out_turns(text, ask)?;
@@ -1258,6 +1260,7 @@ fn lay_out_with(text: &str, ask: &RunAsk<'_>, cut: bool) -> Result<LayoutRun, St
 /// ([`crate::eccentricities::estimate`]); never shown as a laid-out joint.
 /// Deterministic: the same file and settings give the same plans.
 pub fn plan_relaxed(text: &str, ask: &RunAsk<'_>) -> Result<LayoutRun, String> {
+    let _kept = crate::memo::Scope::enter();
     let start = std::time::Instant::now();
     let t = StructureType::parse(std::path::Path::new("structure.ohls"), text)
         .map_err(|e| e.message)?;
@@ -1410,8 +1413,11 @@ fn lay_out_once(
             restored.insert(m.clone(), r.clone());
         }
     }
+    // (Speed only, 2026-11-28: the members found by id once for the rolls
+    // set one after another, here and below.)
+    let members_of = ohl_structure_edit::edits::Members::of(&planning);
     for (m, r) in &restored {
-        put_roll(&mut planning, m, r);
+        members_of.put_roll(&mut planning, m, r);
     }
     // O44 L25: a member turned for its outstanding leg pointing into the
     // flange (weighed over every joint it reaches): its roll kept, never
@@ -1609,7 +1615,7 @@ fn lay_out_once(
             changed = false;
             let mut d = planning.borrow().clone();
             for (m, turn) in &turned {
-                ohl_structure_edit::edits::set_member_roll(&mut d, m, roll_of(m) + turn);
+                members_of.set_roll(&mut d, m, roll_of(m) + turn);
             }
             stage_details = Some(
                 crate::joints::joint_details_and_model(
@@ -1858,7 +1864,7 @@ fn lay_out_once(
      -> Result<Planned, String> {
         let mut d = planning.borrow().clone();
         for (m, turn) in turns {
-            ohl_structure_edit::edits::set_member_roll(&mut d, m, roll_of(m) + turn);
+            members_of.set_roll(&mut d, m, roll_of(m) + turn);
         }
         let (details, model) = crate::joints::joint_details_and_model(
             &text_of(&d, &keep_targets),
@@ -2363,7 +2369,7 @@ fn lay_out_once(
                 }
             }
             for (m, turn) in &turns {
-                ohl_structure_edit::edits::set_member_roll(&mut d, m, roll_of(m) + turn);
+                members_of.set_roll(&mut d, m, roll_of(m) + turn);
             }
             let affected: BTreeSet<String> = alt.keys().cloned().collect();
             let (dd, mm) = crate::joints::joint_details_and_model(
@@ -3610,30 +3616,96 @@ fn plans_of(
     let mut out: BTreeMap<String, JointPlan> = BTreeMap::new();
     let mut g = guard.borrow_mut();
     let in_plan = settings.more_plates;
+    let ctx_with = |j: &str, plain: bool, no_l11: bool, no_between: bool, no_level: bool| {
+        ctx_of(
+            settings,
+            order,
+            j,
+            &BTreeSet::new(),
+            &BTreeSet::new(),
+            plain,
+            no_l11,
+            no_between,
+            no_level,
+        )
+    };
+    // (Speed only, 2026-11-28: the plans the pass below asks for at every
+    // joint — its own, and today's for the guard — worked out side by side
+    // on the machine's cores first and kept ([`crate::memo::warm`]); the
+    // pass itself in its order, as before, finds them. Which joints take a
+    // plan of their kind is known without planning: the first of a kind in
+    // the order plans.)
+    let warmed: BTreeMap<(&str, [bool; 4]), crate::memo::Key> = {
+        let mut will_plan: BTreeSet<&str> = BTreeSet::new();
+        let mut items: Vec<(&crate::JointDetail, Vec<crate::joint_layout::PlanCtx>)> = Vec::new();
+        let mut flags: Vec<Vec<[bool; 4]>> = Vec::new();
+        for j in &joints {
+            let f = [
+                g.plain.contains(&j.id),
+                g.no_l11.contains(&j.id),
+                g.no_between.contains(&j.id),
+                g.no_level.contains(&j.id),
+            ];
+            let any = f.iter().any(|x| *x);
+            let mapped = !any
+                && kinds
+                    .get(&j.id)
+                    .is_some_and(|l| will_plan.contains(l.of.as_str()));
+            let mut fs = Vec::new();
+            if !mapped {
+                fs.push(f);
+                if !any {
+                    will_plan.insert(j.id.as_str());
+                }
+            }
+            if in_plan && !f[0] {
+                fs.push([true, f[1], f[2], f[3]]);
+            }
+            if !fs.is_empty() {
+                items.push((
+                    *j,
+                    fs.iter()
+                        .map(|f| ctx_with(&j.id, f[0], f[1], f[2], f[3]))
+                        .collect(),
+                ));
+                flags.push(fs);
+            }
+        }
+        let keys = crate::joint_layout::warm_plans(
+            &items,
+            settings,
+            &edge,
+            crate::joint_layout::NODE_LIMIT,
+        );
+        items
+            .iter()
+            .zip(&flags)
+            .zip(keys)
+            .flat_map(|(((j, _), fs), ks)| {
+                fs.iter()
+                    .zip(ks)
+                    .map(|(f, k)| ((j.id.as_str(), *f), k))
+                    .collect::<Vec<_>>()
+            })
+            .collect()
+    };
     for j in &joints {
         let plain = g.plain.contains(&j.id);
         let no_l11 = g.no_l11.contains(&j.id);
         let no_between = g.no_between.contains(&j.id);
         let no_level = g.no_level.contains(&j.id);
         let own_with4 = |plain: bool, no_l11: bool, no_between: bool, no_level: bool| {
-            crate::joint_layout::plan_joint_ctx(
+            crate::joint_layout::plan_joint_ctx_keyed(
+                warmed
+                    .get(&(j.id.as_str(), [plain, no_l11, no_between, no_level]))
+                    .copied(),
                 j,
                 settings,
                 &edge,
                 &BTreeMap::new(),
                 &BTreeMap::new(),
                 crate::joint_layout::NODE_LIMIT,
-                &ctx_of(
-                    settings,
-                    order,
-                    &j.id,
-                    &BTreeSet::new(),
-                    &BTreeSet::new(),
-                    plain,
-                    no_l11,
-                    no_between,
-                    no_level,
-                ),
+                &ctx_with(&j.id, plain, no_l11, no_between, no_level),
             )
         };
         let own_with3 = |plain: bool, no_l11: bool, no_between: bool| {
@@ -3985,6 +4057,33 @@ fn ids_in(doc: &DocumentMut) -> std::collections::HashSet<String> {
 /// plate; a splice (step 1c) as it made it — one changed by hand since
 /// (its covers not those written) is kept, the user's, its members' ends
 /// onto it with it. Whether it was taken out.
+/// [`take_out_made`] of each of `ids` (those taken out no longer in
+/// `w.taken`), `w`'s index of the connections the file's again after it.
+/// (Speed only, 2026-11-28: the plates among them taken out of the file in
+/// one pass, [`connection_edits::remove_plates`] — the same file as one
+/// after another: each removal only takes values and empty connections
+/// out, whatever the order; a splice is taken out as before. The index is
+/// read again only where a connection was dropped.)
+fn take_out_all(doc: &mut DocumentMut, rec: &mut LayoutRecord, ids: &[String], w: &mut Writing) {
+    if ids.is_empty() {
+        return;
+    }
+    let before = connection_edits::connection_count(doc);
+    let mut plates: Vec<&str> = Vec::new();
+    for id in ids {
+        if rec.made.get(id).is_some_and(|(_, f)| !f.contains(SPLICE)) {
+            // (A plate: [`take_out_made`]'s first case.)
+            rec.made.remove(id);
+            plates.push(id);
+            w.taken.remove(id);
+        } else if take_out_made(doc, rec, id) {
+            w.taken.remove(id);
+        }
+    }
+    connection_edits::remove_plates(doc, &plates);
+    w.conns.after_tidy(doc, before);
+}
+
 fn take_out_made(doc: &mut DocumentMut, rec: &mut LayoutRecord, id: &str) -> bool {
     let Some((joint, fields)) = rec.made.remove(id) else {
         return false;
@@ -4042,12 +4141,37 @@ fn take_out_made(doc: &mut DocumentMut, rec: &mut LayoutRecord, id: &str) -> boo
 /// of a thickness, from `model` (none: no model, or no rule).
 fn edge_rule(
     model: Option<&ohl_structures_fe::model::Model>,
-) -> impl Fn(&crate::Arrival, f64) -> Option<(f64, f64)> + '_ {
+) -> impl Fn(&crate::Arrival, f64) -> Option<(f64, f64)> + Sync + '_ {
+    // (The same member end and thickness asked again: the same answer, the
+    // code plugin not asked again — a joint's plan asks each many times.
+    // Asked from several threads where the plans are worked out side by
+    // side, [`crate::memo::warm`].)
+    type Answers = std::collections::HashMap<(usize, usize, u64), Option<(f64, f64)>>;
+    let index: std::sync::OnceLock<std::collections::HashMap<&str, usize>> =
+        std::sync::OnceLock::new();
+    let answers: std::sync::RwLock<Answers> = std::sync::RwLock::new(Answers::new());
     move |a: &crate::Arrival, thick: f64| -> Option<(f64, f64)> {
         let m = model?;
-        let idx = m.members.iter().position(|x| x.id == a.member)?;
-        crate::member_view::rules_in(m, idx, a.end, None, Some((thick, None)))
-            .map(|r| (r.edge, r.end))
+        // (The first member of that id, as before.)
+        let idx = *index
+            .get_or_init(|| {
+                let mut ix = std::collections::HashMap::new();
+                for (k, x) in m.members.iter().enumerate() {
+                    ix.entry(x.id.as_str()).or_insert(k);
+                }
+                ix
+            })
+            .get(a.member.as_str())?;
+        let key = (idx, a.end, thick.to_bits());
+        if let Some(r) = answers.read().ok().and_then(|g| g.get(&key).copied()) {
+            return r;
+        }
+        let r = crate::member_view::rules_in(m, idx, a.end, None, Some((thick, None)))
+            .map(|r| (r.edge, r.end));
+        if let Ok(mut g) = answers.write() {
+            g.insert(key, r);
+        }
+        r
     }
 }
 
@@ -4214,12 +4338,14 @@ fn write_rounds(
         );
         // The rolls (the members of the joints asked): those turned before
         // back, then the turns of this run.
+        // (Speed only, 2026-11-28: the members found by id once.)
+        let members_of = ohl_structure_edit::edits::Members::of(&doc);
         for (m, roll) in r.restored {
-            put_roll(&mut doc, m, roll);
+            members_of.put_roll(&mut doc, m, roll);
             rec.rolled.remove(m);
         }
         for (m, turn) in r.turns {
-            ohl_structure_edit::edits::set_member_roll(&mut doc, m, (r.roll_of)(m) + turn);
+            members_of.set_roll(&mut doc, m, (r.roll_of)(m) + turn);
             rec.rolled.insert((*m).clone(), (r.roll_text)(m));
         }
         let mut w = Writing::of(&doc, r.t);
@@ -4239,14 +4365,7 @@ fn write_rounds(
             })
             .map(|(id, _)| id.clone())
             .collect();
-        for id in &going {
-            if take_out_made(&mut doc, &mut rec, id) {
-                w.taken.remove(id);
-            }
-        }
-        if !going.is_empty() {
-            w.conns = connection_edits::Connections::of(&doc);
-        }
+        take_out_all(&mut doc, &mut rec, &going, &mut w);
         for o in outcomes.iter_mut() {
             o.written = false;
             o.plates.clear();
@@ -5334,14 +5453,8 @@ fn strip_joint(
         // (A plate's own bolts the layout gave: provisional as (plate,
         // joint), J2b.)
         rec.provisional.remove(&(id.clone(), j.to_owned()));
-        if take_out_made(doc, rec, id) {
-            w.taken.remove(id);
-        }
     }
-    // (Removing a plate tidies the connections: their places change.)
-    if !made.is_empty() {
-        w.conns = connection_edits::Connections::of(doc);
-    }
+    take_out_all(doc, rec, &made, w);
     for c in t.connections.iter().filter(|c| c.joint == j) {
         let key = (c.member.clone(), c.joint.clone());
         let auto = rec.ends.remove(&key).unwrap_or_default();
@@ -5397,20 +5510,12 @@ fn strip_joint(
     // A connection left with nothing in it goes now (as the edit crate's
     // own edits do: where the ones written again then stand in the file
     // does not hang on a run before; a run again identical).
-    let empty = doc
-        .get("connection")
-        .and_then(Item::as_array_of_tables)
-        .is_some_and(|a| {
-            a.iter().any(|t| {
-                // (L9, speed only) More than two fields: not empty, without
-                // looking its joint up.
-                t.len() <= 2
-                    && t.get("joint").and_then(Item::as_str) == Some(j)
-                    && t.iter().all(|(k, _)| k == "member" || k == "joint")
-            })
-        });
+    // (Speed only, 2026-11-28: looked for among the connections a value was
+    // cleared in, not among all of the file's.)
+    let empty = w.conns.gives_nothing_at(doc, j);
     if empty {
-        w.conns.tidy(doc);
+        // (The index is the file's here: moved along, not read again.)
+        w.conns.tidy_in_place(doc);
     }
 }
 

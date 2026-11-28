@@ -1797,6 +1797,106 @@ whole about 27 % less than L8 (45 → 33 s). Still open: the joint details
 drawn again after each round (about a third of what is left), their
 model built from the file's text every time.
 
+## Automatic joint layout: the run's repeated work kept, several cores, the old layout taken out in one pass (2026-11-28)
+
+The owner, 2026-11-28: the layout "takes a long time to run" on real towers.
+Measured before any change (the `ohl-structure-layout` tool, one large private
+tower, the bundled ASCE 10-97 plugin, an Apple M-series with 10 cores): about
+3.5 to 5.5 minutes on a tower as imported, and 20 to 43 minutes on a tower
+laid out before (run again) — all of it on one core.
+
+Profiled with the system's sampler (`sample`) and with counters put into the
+run for the purpose (taken out again):
+
+- **The tower is laid out several times in one run** — 5 times on a tower as
+  imported, 9 times on one laid out before: every turn weighed with and
+  without (L19, L25, L28). Each of those layouts plans every joint again,
+  most of them with exactly what an earlier layout planned them with: **65 %
+  of the calls of the joint's planner on a tower as imported, 92 % on one
+  laid out before, were given exactly what an earlier call was given**
+  (111 771 calls, 39 247 different ones; 268 124 and 21 166).
+- The code plugin's edge distances were asked 4.7 million times for 62 048
+  different questions.
+- **On a tower laid out before, three quarters of the time went into taking
+  the old layout out of the file**: each plate removed by going through
+  every plate and every connection of the file (and a tower has about a
+  thousand plates the layout made), the index of the connections read again
+  from the file for every joint, the connections that give nothing looked
+  for among all of them for every joint; and a member's roll set by going
+  through the members to find it.
+- The joints in detail were worked out from the file's text 560 to 1 230
+  times a run, a quarter of them (as imported) for a text read before; each
+  one went through every member for every joint to find the members there.
+
+Made faster, **every result the same**:
+
+- `ohl_structure_link::memo` — within one run, a joint's plan made of
+  exactly the same joint in detail, settings and context is given again, not
+  planned again. What a plan asks the code's edge rule and what it is
+  answered are kept with it: it is given again only where the same questions
+  get the same answers now. "The same" is exact: a key of 128 bits over every
+  digit of every number (`0.0` and `-0.0` differ), and every value compared
+  again with what was kept. The joints in detail of a text read before are
+  given again too (the same text, joints asked and libraries). Nothing is
+  kept beyond the run.
+- The plans a pass over the joints is about to ask for are worked out **side
+  by side on the machine's cores** and kept; the pass itself stays in its
+  order and finds them. A plan is a function of what it is given only, so it
+  is the same plan on any thread. `ohl-structure-layout run --threads N` (0,
+  the default: one per core; 1: one after another). The joints in detail of
+  a whole tower are worked out side by side too (each joint from the file
+  alone), the file read as a structure and its model built at the same time.
+- The edge rule answers the same member end and thickness from what it
+  answered before, within one model.
+- `connection_edits::remove_plates`: the plates the layout made before taken
+  out of the file in one pass — the same file as one after another (each
+  removal only takes values and empty connections out, whatever the order);
+  `Connections::after_tidy`, `tidy_in_place`, `gives_nothing_at`: the index of
+  the connections moved along instead of read again, and only the
+  connections a value was cleared in looked at. `edits::Members`: the members
+  found by id once for the rolls set one after another.
+- The members at each joint found once, in the file's order.
+
+Checked: the written file of each of the eight private towers, as imported
+and laid out before (16 runs), **the same byte for byte** before and after,
+and the run's notes the same but their measured seconds;
+`memo_tests::a_run_keeping_its_repeated_work_is_the_run_without` lays an
+invented body out with nothing kept, kept on one thread and kept on four —
+the same file, outcomes and notes, also run again on the file laid out; the
+edit crate's test compares the one-pass removal and the index moved along
+with the edits one after another; in debug builds every moved index is
+compared with the index read again (the whole test suite).
+
+Measured (seconds; the `ohl-structure-layout run` of each tower, default
+settings, the eight private towers; other work running on the machine):
+
+| Tower (joints asked) | As imported: before | after | after, CPU | Laid out before: before | after | after, CPU |
+|---|---:|---:|---:|---:|---:|---:|
+| A (213) | 41 | 17 | 29 | 15 | 6 | 9 |
+| B (1 006) | 248 | 120 | 198 | 2 166 | 317 | 463 |
+| C (970) | 258 | 128 * | 202 | 2 199 | 376 * | 494 |
+| D (922) | 257 | 166 * | 213 | 2 207 | 460 * | 545 |
+| E (1 058) | 317 | 181 * | 239 | 2 316 | 473 * | 543 |
+| F (899) | 202 | 88 | 153 | 1 156 | 219 | 320 |
+| G (884) | 198 | 98 * | 158 | 1 183 | 282 * | 354 |
+| H (900) | 222 | 123 * | 187 | 2 554 | 433 * | 559 |
+
+"Before" ran on one core, so its CPU time is its wall time on a free
+machine (given here; the wall times measured with other runs alongside were
+up to a third longer). "After" is the wall time measured; the rows marked \*
+were measured with three other runs on the machine at the same time, the
+others with two. A tower as imported: about **2 times faster** by the clock
+(1.2 to 1.4 times less CPU time — the planning itself is the same work, done
+once and on several cores). A tower laid out before, run again: **5 to 7
+times faster** by the clock (4 to 4.7 times less CPU time).
+
+
+Still open (not done here): the joints in detail are still made from the
+file's text after every round of writing (the file written to text, read
+twice — as a structure and as a model — about a third of what is left); the
+plans' keys are made by writing every value as text (a tenth); the weighing
+still lays the whole tower out for every candidate set of turns.
+
 ## Time budgets and exit clauses
 
 Nothing may run forever (see the design goals). In code:

@@ -96,6 +96,35 @@ the next. Nothing is changed silently: every lap, shared bolt, clip,
 pull-in and plate dropped is said in the run's notes and kept in the
 layout's record.
 
+## 2026-11-28 (joint layout: the run made faster — its repeated work kept, several cores, the old layout taken out in one pass)
+
+**Speed only: every result the same.** The owner, 2026-11-28: *"review the
+joint automatic layout process, find ways to make it better and mostly
+faster as it takes a long time to run on the private examples"*. Built the
+same day, in active development, not approved yet
+([measurements](performance.md#automatic-joint-layout-the-runs-repeated-work-kept-several-cores-the-old-layout-taken-out-in-one-pass-2026-11-28)).
+
+- Within one run, a joint's plan made of exactly the same joint in detail,
+  settings and context is given again instead of planned again
+  (`ohl_structure_link::memo`); the joints in detail of a text read before
+  too. Exact: a 128-bit key over every digit of every value, every value
+  compared again, and the code's edge distances a plan asked for asked again
+  and compared. Nothing kept beyond the run.
+- The plans of a pass and the joints in detail of a tower are worked out side
+  by side on the machine's cores; the pass itself stays in its order. New:
+  `ohl-structure-layout run --threads N`.
+- The old layout is taken out of the file in one pass (the plates together,
+  the connections' index moved along, the members found by id once): the
+  same file as before.
+- Quality before speed kept: the written file of each of the eight private
+  towers, as imported and laid out before, is the same byte for byte, and
+  the notes but their measured seconds. No setting, no file format change.
+- Measured on those towers: as imported about 2 times faster by the clock
+  (3.5 to 5.5 minutes → 1.5 to 3), laid out before and run again 5 to 7
+  times faster (20 to 43 minutes → 4 to 8).
+- Not done: the joints in detail still made from the file's text after
+  every round; the weighing still laying the whole tower out per candidate
+  set of turns (both listed in the performance page).
 ## 2026-11-28 (OHL-Server, the admin app: stages C to F built)
 
 Started the same day (the owner: "go with the admin app"), with the

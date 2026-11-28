@@ -401,6 +401,10 @@ ohl-structure-layout left tower-laid.ohls --class leg-off-flange --words
 ohl-structure-layout left tower-laid.ohls --csv tower-left.csv
 ```
 
+`run` plans the joints side by side on every core of the machine;
+`--threads N` gives another number (1: one after another). The result is
+the same on any number.
+
 `left` reads only the file's layout record (no run, no libraries), so it
 is quick on any laid-out file. A whole tower with `--solve-left` takes as
 long as a run and the pass together (see *Time* above): run it in a batch,
