@@ -5593,7 +5593,17 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
   there, said. No core, interface or file format change. Validation
   `structsize-006` (the first choice by hand, the final choice by brute
   force over 216 combinations). Measured on the eight private towers
-  stripped to outlines (kept privately): MEASURED-ROADMAP
+  stripped to outlines (kept privately; the table in the theory page):
+  every member created and passing in both variants (the towers' groups
+  kept: 2 353 groups, 197.5 t; groups proposed: 3 859 groups, 205.0 t;
+  as built 259.5 t), none above the target, none left without a section;
+  but 43 to 49 % heavier than stage 1 reaches from the towers' real
+  sections (137.8 t) — 510 to 520 groups went back to the heavy first
+  choice where the structure did not solve with a lighter one (three
+  towers end heavier than as built), and every role is chosen from one
+  steel by default; 978 and 1 001 s of CPU time (stage 1: 571 s). A
+  passing level 3 design to start from, not yet the lightest (owner
+  questions 9 and 10).
 - [ ] Stage 3 (M): the joint layout's "bigger member" option calling the
   sizer for the member (one group, its joint's members' fit as the
   target).
@@ -5640,6 +5650,23 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
    about x and y; the transverse and the longitudinal faces of a square
    tower stay two groups (different forces). *Recommended: keep; a
    setting "the four faces alike" if the owner wants the repetition.*
+9. (Stage 2, measured) A choice the structure does not solve with goes
+   back to the first choice, which is heavy (its buckling length runs
+   between the points held in two directions — a start by the pieces'
+   own lengths did not solve on three of the five towers tried): on three
+   towers 155 to 177 groups ended there and the result is heavier than
+   as built. *Recommended: build next a take-back that steps a group
+   back section by section (half-way to its start each time) instead of
+   all the way, in stage 1 and stage 2 alike — the "finer take-back"
+   already noted for stage 1 —, measured on the same towers before it
+   replaces today's rule.*
+10. (Stage 2, measured) Every role is chosen from one family by default
+   (the library's equal angles of its most numerous steel); the towers'
+   own groups use several steels, which alone leaves the result up to
+   19 % above stage 1. *Recommended: keep the default (the program
+   cannot know the steels a builder stocks) and let the detailing
+   practice name the steel per role, so that a utility's practice file
+   carries it.*
 
 ### Done and taken out of this list
 Built, in active development (not approved yet).

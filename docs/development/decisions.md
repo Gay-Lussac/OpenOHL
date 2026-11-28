@@ -105,7 +105,16 @@ report only".
 - **No core, interface or file format change** (the structure file stays
   at version 32): `section`, `group` and `design.class` are existing
   fields. The link crate's sizer got a second entry taking the forces
-  already solved (`size_from`), nothing else.
+  already solved and how fine a choice that does not solve is taken back
+  (`size_from`; the nearer eighth of the groups made lighter instead of
+  the nearer half when it starts from an outline); Choose the members is
+  unchanged.
+- **Found by measuring, said**: from an outline the result on real
+  towers is a passing level 3 design but heavier than the member sizer
+  reaches from the towers' real sections — a choice the structure does
+  not solve with goes back to the first choice, the program's heavy
+  start (the numbers are with the private results; the questions in the
+  roadmap).
 - Validation `structsize-006` (the first choice by hand, the final
   choice by brute force over 216 combinations). Measured on the eight
   private towers stripped to outlines (kept privately).

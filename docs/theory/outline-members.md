@@ -156,11 +156,18 @@ it). The window shows both choices side by side.
 
 ## 4. The member sizer
 
-Stage 1, unchanged, from the first choice: per group the lightest
-section of its family passing the code's check at the target, the code's
-limits (`member-limits`) and the joint-fit limits; the forces solved
-again until the choice settles; the proposal a full run with the chosen
-sections ([the member sizer](member-sizing.md)). Groups whose sections
+Stage 1 from the first choice: per group the lightest section of its
+family passing the code's check at the target, the code's limits
+(`member-limits`) and the joint-fit limits; the forces solved again until
+the choice settles; the proposal a full run with the chosen sections
+([the member sizer](member-sizing.md)). One value differs: where the
+structure does not solve with a choice and the solver names no group,
+the nearer **eighth** of the groups made lighter goes back each time
+(from sections given by hand: the nearer half), at most 40 times before
+every group goes back — finer, because a group taken back here returns
+to the program's first choice, which is heavy, not to a designer's
+section. **What this costs is measured below**: on real towers many
+groups end at their first choice. Groups whose sections
 were given by hand are **kept** unless the designer names them. A member
 without bolts is checked for its joint fit with OpenOHL's default bolt
 (the largest of the structure's bolt library its leg takes); without a
@@ -221,7 +228,60 @@ measured in the last run.
 | Section families per role | the library's equal angles | another shape or steel is chosen from | grows with the family's size |
 | Target, joint-fit limits, rounds | 100 %, on, 10 | as in the member sizer (80 %: 136 kg instead of 129 kg) | as there |
 
-MEASURED-TOWERS
+**Measured on eight real lattice towers** (580 to 2 700 members each,
+17 175 in all; kept privately), their sections stripped to make outlines
+(the members that are not design-checked kept theirs), one vertical load
+case, the bundled ASCE 10-97 plugin, the default settings. Masses are
+those of the sized members (leg widths and thickness × 7 850 kg/m³, the
+root fillets left out — the same for every row):
+
+| | Groups | Mass | Above the target | Left without a section | Groups taken back | CPU time |
+|---|---|---|---|---|---|---|
+| the towers as built | 2 353 | 259.5 t | | | | |
+| the member sizer from the towers' real sections (stage 1) | 2 353 | 137.8 t | 0 | | 148 | 571 s |
+| from the outlines, the towers' groups kept | 2 353 | 197.5 t | 0 | 0 | 510 (12 more started heavier) | 978 s |
+| from the outlines, the groups dropped and proposed | 3 859 | 205.0 t | 0 | 0 | 520 (12 more started heavier) | 1 001 s |
+
+- **Every member is created and passes**: none above the target, none
+  left an outline member, on all eight towers and in both variants; the
+  joint-fit problems left: 8 on one tower with the groups kept, none
+  otherwise.
+- **Lighter than as built, heavier than stage 1 from the real
+  sections**: 24 % (groups kept) and 21 % (groups proposed) below the
+  towers as built — one vertical case says nothing of a real design —
+  but 43 % and 49 % above what the member sizer reaches when it starts
+  from the towers' real sections. Two causes, both measured:
+  1. **A choice the structure does not solve with goes back to the first
+     choice**, the program's heavy start (stage 1's rule, said per
+     group). On three towers 155 to 177 groups each went back and the
+     result is 17 to 21 % *heavier than as built*; on a fourth 34 groups
+     went back (10 % above stage 1). From the real sections the same
+     towers took back 10, 0, 0 and 138 groups — to a designer's sections.
+  2. **One family per role**: every created member is an equal angle of
+     the library's most numerous steel, where the towers' own groups use
+     several steels. The four towers on which no group was taken back end
+     0 to 19 % above stage 1 for this reason alone.
+- **Per member** (groups kept): against stage 1, 10 445 members get the
+  same section, 1 007 a lighter one, 5 723 a heavier one; against the
+  towers as built, 2 049 the same, 10 141 lighter, 4 985 heavier.
+- **Proposed groups**: 3 859 instead of the towers' 2 353 — the towers'
+  own groups also join members that are not mirror images of each other
+  (one section over several panels); the mass differs by 4 %.
+- **Time**: 8 s to 4.7 min of CPU time per tower (three to seven
+  rounds), 1.7 times stage 1's in all: the first choice's two solves and,
+  where groups are taken back, the solves that did not succeed.
+- A start by the pieces' own lengths (instead of the run between the
+  points held in two directions) did not solve on three of the five
+  towers it was tried on — on one of them also with the groups the solver
+  names made heavier twelve times: the reason for the first choice's
+  buckling length.
+
+What this says: from an outline the proposal is a **passing level 3
+design to start from**, not yet the lightest one. Choosing the steel per
+role (the families) and running Choose the members again after the first
+Apply are the designer's levers today; a start nearer to the final
+choice, so that a group taken back loses little, is the open work (the
+questions in the roadmap).
 
 ## Validation and tests
 
