@@ -5208,6 +5208,25 @@ only where it helps):
    joint checks and the second plate on the first plate's leg bolts (or
    stopped short of them) — O49 stage 1c; its own bolts the joint's bolt
    size (the owner: one bolt size per joint).
+- [ ] L34. **The joint layout made physically sound** (the owner,
+  2026-11-28: *"Can you please also review the physical aspects of the
+  joint layout so that what's done make sense"*; an engineering review of
+  the results on real towers, kept privately, with ten questions each
+  with a recommendation; the owner: *"Go ahead with recommendations"* —
+  [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-28-owner-answers-the-joint-layout-made-physically-sound-the-reviews-ten-recommendations-l34)).
+  In three steps, each measured before the next:
+  - Step 1, **honest counts**: a joint is never counted whole with a
+    plate that nothing holds or with a clash left at it (answer 10).
+  - Step 2, **lap first**: secondary members lapped onto the flange they
+    bolt onto, their work point on its gauge line (1); one bolt through
+    two redundants and the member they bolt onto (2); clipped corners
+    (9); ends a few degrees off their flange bolted flat (5). A plate
+    only where lapping does not fit.
+  - Step 3, **plates that are real**: holding bolts as many as the
+    members' bolts on the larger side (7); a least gusset thickness (3);
+    the pull-back onto a plate bounded by its thickness (8); welded
+    gussets off by default (6); the code's force-free minimum distances
+    plus a fabrication tolerance, one basis everywhere (4).
 - Not built yet, J6's rest: built-up members arriving (as the end, not
   what it bolts onto), holding bolts onto a built-up member's angle (a
   plate on its outer face).

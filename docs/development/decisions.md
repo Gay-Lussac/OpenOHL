@@ -8,6 +8,55 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-11-28 (owner answers: the joint layout made physically sound, the review's ten recommendations, L34)
+
+The owner (2026-11-28): *"Can you please also review the physical aspects
+of the joint layout so that what's done make sense"*. An engineering
+review of the layout's results on real towers followed (kept privately;
+the capacity method ASCE 10-97, every member taken at its own end bolts'
+capacity because no load cases were run). Its short answer: the joints
+bolted directly on big legs look like what a detailer builds; most of the
+rest does not — most ends sit on a gusset plate where a detailer laps the
+end onto the flange and bolts it, two thirds of the plates are bolted to
+nothing, and the plates, bends and holding bolts are as thin and as few
+as the rules allow. It asked ten questions, each with a recommendation.
+The owner, the same day: ***"Go ahead with recommendations"***. Recorded
+here before anything is built (roadmap O44 L34); each rule becomes a
+setting or a value of the detailing practice, on by default as approved:
+
+1. **The work point of secondary members**: light bracing and redundants
+   may lap onto the flange of the member they bolt onto — the end's work
+   point on that member's gauge line instead of its centroid line, its
+   steel run past the centroid line to the heel or the root fillet. Lap
+   first, a plate only where lapping does not fit; the offset is the
+   usual framing eccentricity (what the codes' rules for angles bolted by
+   one leg cover is said in the theory page, the rest marked).
+2. **One bolt through two redundants and the member they bolt onto**
+   (three plies): yes.
+3. **A least gusset thickness**: 6 mm for stressed plates by default (a
+   value of the detailing practice, with its stock list of thicknesses).
+4. **The minimum distances where no forces are known**: the code's
+   force-free minimum plus a fabrication tolerance (about 2 mm, a value of
+   the practice) for laying out; the checks with forces afterwards, as
+   today. One basis everywhere.
+5. **Ends a few degrees off their flange**: bolted flat (pulled in by
+   their bolts) for light one- and two-bolt members up to an angle the
+   practice gives, instead of a plate folded by that little.
+6. **Welded gussets in a galvanised bolted tower**: off by default.
+7. **Holding bolts**: at least the members' bolts on the larger side;
+   from the forces where loads exist.
+8. **The longest pull-back onto a plate**: bounded by the plate's
+   thickness too, not only by the fixed length.
+9. **Clipped corners on member ends**: yes, the standard clip.
+10. **"Whole"**: a joint is not counted whole with a plate that nothing
+    holds or with a clash left at it.
+
+Order approved with them: the honest counts first (10), then lap first
+(1, 2, 9, 5), then the plates (7, 3, 8, 6, 4); each step measured before
+the next. Nothing is changed silently: every lap, shared bolt, clip,
+pull-in and plate dropped is said in the run's notes and kept in the
+layout's record.
+
 ## 2026-11-28 (OHL-Server, the admin app: stages C to F built)
 
 Started the same day (the owner: "go with the admin app"), with the
