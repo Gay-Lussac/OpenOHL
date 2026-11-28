@@ -465,6 +465,19 @@ default, one basis for the minimum distances).
 
 ![The same joint after Lay out joint with lap first: D1's steel run past the work point across the flange, its bolt through the flange between the root fillet and the toe's edge distance, no plate; one undo step, no clash](../images/structure-tools/lap-first-after.png)
 
+
+### A lapped end edited by hand
+
+A lapped end's steel stops *past* the work point: its **Where the steel
+stops** in the joint's connections table is below 0 (for example
+−66 mm). Type another value there, or drag the end with **Member end** in
+the joint's face view: the end moves from where it lies and stops at the
+heel of the flange it is lapped onto (on the inner face: at the root
+fillet; for an end leaving over the heel: at the toe) — it does not jump
+back to the work point. In the member's own view the drag stops at the
+work point (that view shows the member from work point to work point).
+A value below 0 writes the file at structure file version 32.
+
 ## Leg or chord turned against its joints
 
 (2026-11-21, O44 L11; chords and the ticks 2026-11-22, L13; built, in

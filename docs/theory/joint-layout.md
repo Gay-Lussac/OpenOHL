@@ -5263,8 +5263,8 @@ numbers are kept with the private results.) Twenty of the lapped joints
 were looked at one by one, before and after (rendered from the joint
 details): the plate under a single light end gone, the end run across the
 flange with its bolt on it; where two ends share a face, one lapped and
-the other often still on its plate. The 17 joints worse (13 on one tower)
-are not traced yet.
+the other often still on its plate. The joints worse are traced
+[below](#the-joints-lap-first-wrote-worse-traced).
 
 **Why not more.** Most one-bolt ends stay on their plates. Counted on one
 tower why an end that could be lapped was not (each try of the planner
@@ -5279,6 +5279,205 @@ of three or four bolts (not lapped by rule) and ends off their flange come
 on top. Lap first is therefore the first of the rules that take the plates
 away, not the whole of it.
 
+
+### The joints lap first wrote worse, traced
+
+(Built 2026-11-29. The code: `PlanCtx::unlapped`, set by the run's rounds
+after writing; no setting of its own — part of lap first.)
+
+Lap first laid out more ends at most joints and fewer at some (measured
+above on three towers: 17; on the five towers whose runs were done when
+this was traced: 39 joints "worse" by the old measure — fewer ends, or
+as many on more plates). Each was looked at before and
+after (the file's connections, plates and reasons at the joint). Two
+classes:
+
+- **The before state was not real** (28 of the 39): the ends it "lost" stood on plates that nothing held
+  (step 1's count), or the joint has one plate more *and one end more
+  bolted directly* (a lapped end, the others on a new plate with its own
+  holding bolts). By the honest count these joints are no worse; by the
+  count of ends and plates they are. Nothing to fix: step 3 below no
+  longer plans the plates that made the old count look better.
+- **A lap written, then refused by the checks after writing**
+  (11: 7 joints whole before and not after, 4 bolted directly
+  before and on a plate after — none of them has a lapped end in the
+  result). The plan lapped an end; written, its steel or its nut ran into
+  something the plan does not see in its plane. The run's rounds then did
+  what they do with any end in a clash: pulled it back (up to three
+  times — it stayed lapped, a little shorter, and clashed again), then
+  put it onto a plate. But lap first comes *before* L5's sideways move and
+  before the shared plate in the plan, so those — which laid the joint
+  out whole without the lap — were never reached. **A defect, fixed:** an
+  end lapped that the checks after writing would pull back, put onto a
+  plate or leave is first **planned again not lapped** at that joint
+  (once per end; the joint then goes the way it went without the lap).
+  A lap is kept only where it is written clear.
+
+**Not measured yet**: the fix is tested on an invented joint (the plan
+with the end named as not lapped is the plan without lap first) and by
+the run's own tests; its effect on the eight private towers is the next
+measurement (the runs it needs were still to be made when this was
+written).
+
+**A lapped end edited by hand** (the same step): Member end's drag in a
+joint's face view moves a lapped end from where it lies, past the work
+point, down to the heel rule of the lap (the corners of its square end on
+the flange's side of the heel — inner face: the root fillet —, or the toe
+for an end leaving over the heel: `hand_cut_floor`); before, the drag
+clamped the cut at 0 and a lapped end jumped back to the work point. The
+connections table's *Where the steel stops* takes a value below 0, and
+writes structure file version 32 with it. The fix "steel stops at … mm
+(pulled back … mm)" of Joint details starts from where the steel really
+stops. The member's own view shows a member from work point to work
+point: there a drag stops at the work point, as before.
+
+### Plates that are real (step 3)
+
+(Built 2026-11-29, in active development, not approved yet — and **off
+until measured**: the owner approved the four rules on by default; they
+are built and tested on invented joints, and are turned on once their
+effect on the eight private towers is measured, as every step of L34 is.
+The code: `LayoutSettings::holds_required`, `hold_need`,
+`plate_free_ratio` (`PLATE_FREE_RATIO`), `plate_least`
+(`PLATE_LEAST_START`), `own_plane_welded`;
+`LayoutSettings::plates_real_l34` turns the four on,
+`plates_before_l34` off. **No format change.**)
+
+Step 1 counted the plates that nothing holds; this step, turned on, no
+longer plans them, and gives the plates it plans what a detailer gives a gusset. Four
+rules, the owner's answers 7, 3, 8 and 6:
+
+**Holding bolts: as many as the members' bolts on the larger side
+(answer 7).** A flat plate that none of the joint's legs bolts onto, and
+not the end of the member it lies on, is joined to that member by bolts of
+its own through the flange (`[plate.leg_bolts]`, L5o). Before: two, or as
+many as the one member on it with most, and fewer where they did not fit
+— or none, the plate planned all the same. Now:
+
+- **how many**: the members on the plate are split by the side of the
+  line of the member it lies on they leave the joint on — towards the
+  flange's toe, or over its heel. The plate needs as many holding bolts
+  as **the bolts of the members on the side that has more**, at least
+  two. Two diagonals on one side (a K) count together: one may pull
+  while the other pushes, and their parts along the member then add.
+  Members on opposite sides pass part of their forces to each other
+  through the plate: the larger side's bolts are asked. The members on
+  plates welded to it or bent from it count with it (their forces pass
+  through it). *An assumption of the program on the safe side by count —
+  not a code's rule*: the bolts are the plate's members' own size, and
+  the joint checks check the holding bolts with the forces where load
+  cases exist, as before ([Joint bolt groups](joint-groups.md));
+- **none fewer**: first inside the plate's outline as planned (as
+  before); where they do not all fit there, the **plate is grown along
+  the member** it lies on, across the flange, as far as that many bolts
+  at the default spacing need (as a plate between a built-up member's
+  angles grows), and the bolts placed on it — kept where the grown
+  outline runs into nothing. Said in the notes: *"a plate on L2: grown
+  along it for its holding bolts (as many as its members' bolts on the
+  larger side, L34)"*;
+- **else not planned**: a plate that does not get them is not made. Its
+  ends are left for a hand detail, each with why: *"D1: the plate it
+  would go onto would be held by nothing (4 holding bolts asked: as many
+  as its members' bolts on the larger side, L34) — a plate on L2: no
+  provisional bolts of its own onto L2 — no room on L2's flange …"*.
+  Held without bolts of its own, as before: a plate a leg of the joint or
+  the end of the member it lies on bolts onto, a plate with an end whose
+  bolts pass through the flange under it too (a packing), a plate between
+  a built-up member's angles;
+- **a bent plate's flat** (J2b: round the heel) is held by two bolts: it
+  is made only where the members on it have at most two bolts together;
+- **after writing**: a plate of the plan that nothing holds *as written*
+  (step 1's own look) is taken back — its ends first tried bolted
+  directly (L2 c), else left as they were, said, and the joint planned
+  again.
+
+A flat plate with nothing on it but plates welded to it or bent from it
+(every end off the flange) is asked for its holding bolts too. On the
+invented joints tried, the seams of those plates leave no room for them
+on a narrow flange: such plates are then not planned (before: planned,
+held by nothing). The ends a few degrees off their flange that lose their
+bent plate this way are the ones the owner's answer 5 bolts flat (not
+built yet).
+
+**A least thickness of 6 mm (answer 3).** A plate is as thick as the
+thickest leg on it, and at least the detailing practice's least thickness
+— **6 mm** with this step on (`PLATE_LEAST_START`; today's default:
+none), *the program's value, a practice value*: ASCE 10-97 3.3 says "Minimum thicknesses of
+1/8 in. (3 mm) for members and 3/16 in. (5 mm) for connection plates are
+suggested"; the owner chose 6 mm for stressed plates. The practice's list
+of thicknesses (the shop's stock) applies as before
+([L29](#the-practice-measured-its-plate-thicknesses-and-its-editor-l29)).
+A plate thicker than the thickest leg on it puts its members farther out
+of the flange: said per plate and marked NOT ON THE SAFE SIDE as L29
+does.
+
+**The pull-back onto a plate bounded by the plate's thickness
+(answer 8).** Before, an end on a plate could be pulled back as far as the
+longest pull-back (300 mm) whatever the plate's thickness: a 4 mm plate
+300 mm long in compression. Now the **first bolt** of an end on a flat
+plate lies at most
+
+\\[ L \;\le\; \frac{200}{K \sqrt{12}}\; t \;\approx\; 28.9\, t \qquad (K = 2) \\]
+
+from the work point (\\(t\\): the plate's thickness as planned for that
+end — the thicker of its own leg and the least thickness; 173 mm on a
+6 mm plate, 231 mm on 8 mm). The plate between the work point and the
+bolt is taken as the strut the plate buckling check takes — the bundled
+ASCE 10-97 plugin's own assumption, neither ASCE 10-97 nor SIA 263 giving
+a rule for a gusset: radius of gyration \\(t/\sqrt{12}\\), \\(K = 2\\) —
+at the largest slenderness ASCE 10-97 3.4 allows a member "carrying
+calculated compressive stress" other than a leg: "other members: KL/r <
+200". Beyond it the end is left for a hand detail, said (*"… its first
+bolt would lie 212 mm from the work point, more than 29 times the
+plate's thickness (6 mm: 173 mm — the plate's free length in compression,
+L34; a thicker plate, or lay it out by hand)"*). **A bound for the layout
+before any force is known, not a check**: *conservative* in taking the
+whole length from the work point as free (the flange under the plate and
+its holding bolts hold it nearer the bolt), *not conservative against the
+check* in one respect, said: the plate buckling check measures the free
+length to the plate's edge or to a leg's bolt, which can be longer than
+to the work point — the check, with the forces, decides afterwards as
+before. Ends on plates in their own plane (welded, bent) and on a plate
+between a built-up member's angles are not bounded by this rule.
+
+**Welded gussets off by default (answer 6).** A galvanised bolted tower
+has no shop welds on its gussets: with this step on, no plate is welded
+in a member's own plane (step 4) unless the practice allows it. (The
+detailing practice's own default still allows `welded` today; its
+default changes with the practice's step, when the rules are turned
+on.)
+An end off its flange that would have got a welded plate is tried on a
+plate bent by as much (L3), else left for a hand detail, said (*"no plate
+welded in its own plane (the detailing practice makes no welds)"*).
+
+**An interplay found on an invented joint** (L10's: members on either
+side of a flange): with the bound of answer 8 on, an end whose plate
+would be too long is left for a hand detail in the first plan — and the
+later pass that bolts such an end directly on the flange's other face no
+longer reaches it (it starts from the ends on plates). The bound is to
+be applied after that pass, or that pass to take such ends too: decided
+with the measurement. Likewise a second plate (L33) beside a first plate
+whose holding bolts are now more: one invented case then clashes.
+
+**Not built of step 3**: the bent plates' rule (a plate bent only where
+the bend check passes with the member's force, or with its bolts'
+capacity where there are no loads), and the checks at 100 / 20 / 10 % of
+the members' bolt capacity measured before and after.
+
+**Conservative.** Every rule can only take a plate or an end out of the
+plan or make a plate thicker or longer, never add an end that was not
+laid out before; what is taken out is left for a hand detail with its
+reason. The count of holding bolts is by number, not by force: where the
+members' bolts on the plate are larger than the holding bolts could be
+(they are the same size here: one bolt size per joint) or where prying
+governs, the joint checks say so with the forces.
+
+**Not measured yet** on the eight private towers (the reason the rules
+are off): on the invented K joints a plate with a three-bolt and a
+two-bolt diagonal gets five holding bolts (before: the two that fit
+inside it), one with a six-bolt diagonal eight, the plate grown along
+the leg; with 24 mm bolts on a 61 mm leg no holding bolt has room and
+the plate is not planned.
 
 ## The clash check
 
@@ -5353,6 +5552,10 @@ the same towers:
 | A joint written with a plate that nothing holds or a clash left not counted whole (L34 step 1, `LayoutSettings::whole_honest`) | on | the owner's answer 10; changes the counts only, no steel, bolt or plate; measured on the eight private towers: on three of the eight towers 763 joints whole instead of 1 387 (619 of those had a plate that nothing holds, 24 a clash left); the same steel, bolts and plates ([honest counts](#honest-counts-step-1)); off: counted as before |
 | A light end lapped onto the flange it bolts onto before a plate (L34 step 2, `LayoutSettings::lap_first`) | on | the owner's answer 1; measured on the eight private towers: on three of the eight towers 297 ends lapped, 188 plates fewer (2 828 to 2 640), 85 joints more whole (763 to 845, 3 lost), 196 joints better and 17 worse ([lap first](#lap-first-step-2-the-owners-answer-1)); off: an end's steel never passes the work point |
 | The most bolts of an end that may be lapped (L34, `LayoutSettings::lap_bolts_max`) | 2 | the program's default (light bracing and redundants), not a standard's; 0: none lapped |
+| A plate's holding bolts as many as its members' bolts on the larger side, a plate without them not planned (L34 step 3, `LayoutSettings::holds_required`) | off until measured (approved: on) | the owner's answer 7; on the invented K joints five and eight holding bolts instead of two, the plate grown along the leg; not measured on the private towers yet ([plates that are real](#plates-that-are-real-step-3)) |
+| An end's first bolt on a plate at most this many plate thicknesses from the work point (L34 step 3, `LayoutSettings::plate_free_ratio`) | 0 (none) until measured (approved: 200 / (2 √12) ≈ 28.9) | the owner's answer 8; ASCE 10-97 3.4's KL/r < 200 with the plate buckling check's strut (K = 2, r = t/√12); not measured yet |
+| The least plate thickness (L34 step 3, `LayoutSettings::plate_least`, the practice's `plates.least_thickness`) | none until measured (approved: 6 mm) | the owner's answer 3; ASCE 10-97 3.3 suggests 3/16 in. (5 mm) for connection plates; not measured yet |
+| Plates welded in a member's own plane (L34 step 3, `LayoutSettings::own_plane_welded`, the practice's `welded`) | on until measured (approved: off) | the owner's answer 6 (a galvanised bolted tower); not measured yet |
 | L1's guard's fallback taken back where it writes the joint worse (L32, `LayoutSettings::guard_taken_back`) | on | measured on the eight private towers (a run without L28 item 1): 65 joints better, 2 worse, the run 11 % longer ([item 2's joints traced](#item-2s-joints-laid-out-worse-traced-l32)); off: as before |
 
 ## The detailing practice (L24)

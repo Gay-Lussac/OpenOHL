@@ -186,6 +186,36 @@ fn a_light_end_is_lapped_instead_of_a_plate_that_nothing_holds() {
     assert!(t.connection("D1", "N2").unwrap().cut.unwrap().si() < 0.0);
     assert!(f.text().contains("version = 32"));
     shot(&mut h, "lap-first-after");
+    // A hand drag of the lapped end (Member end in the face view): it
+    // moves from where it lies — past the work point —, never past the
+    // heel rule; an end that is not lapped stops at the work point as
+    // before.
+    {
+        let details = h.state_mut().joint_details().unwrap();
+        let details = details.as_ref().as_ref().unwrap().clone();
+        let j = details.joint("N2").unwrap();
+        let d1 = j.arrivals.iter().find(|a| a.member == "D1").unwrap();
+        let cut = d1.cut.value.unwrap();
+        let floor = ohl_structure_link::hand_cut_floor(j, d1);
+        assert!(floor <= cut && cut < 0.0, "{floor} {cut}");
+        let along = |_: &ohl_structure_link::Arrival| ([0.0, 0.0], [1.0, 0.0]);
+        let drag = |by: f64| crate::detail_tools::EndDrag {
+            member: "D1".into(),
+            joint: "N2".into(),
+            from: [0.0, 0.0],
+            now: [by, 0.0],
+            bolt: None,
+        };
+        let axes = [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
+        let moved = |by: f64, floor: f64| {
+            crate::detail_tools::moved(d1, &drag(by), &along, axes, (0.001, floor)).0
+        };
+        assert!((moved(0.010, floor) - (cut + 0.010)).abs() < 1e-9);
+        assert!((moved(-1.0, floor) - floor).abs() < 1e-12);
+        assert!(moved(-1.0, 0.0).abs() < 1e-12);
+        let l2 = j.arrivals.iter().find(|a| a.member == "L2").unwrap();
+        assert!(ohl_structure_link::hand_cut_floor(j, l2).abs() < 1e-12);
+    }
     // One undo step takes it back.
     h.state_mut().file.as_mut().unwrap().undo();
     assert_eq!(h.state().file.as_ref().unwrap().text(), before);

@@ -102,7 +102,7 @@ pub(crate) fn settings(level: bool) -> LayoutSettings {
             ..BoltArea::picked(None, 0.016, None)
         }),
         level_plates: level,
-        ..Default::default()
+        ..LayoutSettings::default().plates_before_l34()
     }
 }
 

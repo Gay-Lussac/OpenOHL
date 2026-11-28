@@ -18,7 +18,7 @@ fn settings(solve_left: bool) -> LayoutSettings {
     LayoutSettings {
         bolt: Some(BoltArea::picked(None, 0.016, None)),
         solve_left,
-        ..Default::default()
+        ..LayoutSettings::default().plates_before_l34()
     }
 }
 

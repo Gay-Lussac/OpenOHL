@@ -8,6 +8,52 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-11-29 (joint layout: lap first's worse joints traced and fixed, a lapped end edited by hand, the plates' rules built — off until measured, L34)
+
+Built, in active development, not approved yet
+([theory](../theory/joint-layout.md#the-joints-lap-first-wrote-worse-traced)).
+
+- **The joints lap first wrote worse, traced** (39 on five of the eight
+  private towers by the old measure). 28 were not worse by the honest
+  count: the ends "lost" stood on plates that nothing held, or one plate
+  more came with one end more bolted directly. 11 were (7 whole before
+  and not after, 4 bolted directly before and on a plate after): a lap
+  written, refused by the checks after writing, then pulled back and put
+  onto a plate by the run's rounds — the plan's later choices (the
+  sideways move, the shared plate) never reached. **Decision**: an end
+  lapped that the checks after writing would pull back, put onto a plate
+  or leave is first planned again *not lapped* at that joint; a lap is
+  kept only where it is written clear. No setting of its own (part of lap
+  first). To be measured on the eight towers.
+- **A lapped end edited by hand**: the face view's drag keeps a lapped
+  end's place past the work point, down to the lap's own heel rule
+  (`hand_cut_floor`); the connections table's cut takes a value below 0;
+  such an edit writes structure file version 32; the "steel stops at"
+  fix starts from the real cut. The member's own view stops at the work
+  point (it shows the member from work point to work point).
+- **Step 3's four rules built, off by default until measured** (the
+  owner approved them on): holding bolts as many as the members' bolts
+  on the larger side, the plate grown along the member for them, a plate
+  without them not planned (answer 7); a least plate thickness of 6 mm
+  (answer 3; ASCE 10-97 3.3 suggests 3/16 in. (5 mm) for connection
+  plates); an end's first bolt on a plate at most 200 / (2 √12) ≈ 28.9
+  plate thicknesses from the work point (answer 8; ASCE 10-97 3.4's KL/r
+  < 200 with the plate buckling check's strut); no plates welded in a
+  member's own plane (answer 6). **Why off**: every step of L34 is
+  measured before it changes what a run writes, and the eight-tower runs
+  were not yet possible; two interplays showed on invented joints (the
+  bound of answer 8 keeps an end from the pass that bolts it on the
+  flange's other face; more holding bolts take a second plate's room).
+  `LayoutSettings::plates_real_l34` turns them on for the measurement.
+- **Decided while building**: "the larger side" is the side of the line
+  of the member the plate lies on (towards the flange's toe, or over its
+  heel) whose members have more bolts together — a K's two diagonals
+  count together; at least two bolts; the count is a floor also where
+  loads exist (the joint checks decide on top). A bent plate's flat (two
+  holding bolts) carries at most two member bolts. The bound of answer 8
+  is measured from the work point with the end's own planned plate
+  thickness.
+
 ## 2026-11-28 (joint layout: honest counts and lap first built, L34 steps 1 and 2's first rule)
 
 Built the same day, in active development, not approved yet
