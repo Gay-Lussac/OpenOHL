@@ -325,8 +325,12 @@ pub const STRUCTURE_FILE_FORMAT: &str = "ohl-structure";
 /// joint layout's L33) adds the second plate of a member end lying between
 /// two plates (`[plate.paired]`: [`crate::connections::PlatePaired`],
 /// [`crate::connections::PLATE_PAIRED_VERSION`]); a file is written at 31
-/// only when a plate gives one.
-pub const STRUCTURE_FILE_VERSION: u32 = 31;
+/// only when a plate gives one. Version 32 (2026-11-28, the automatic
+/// joint layout's L34, lap first) lets a member end's `cut` lie below 0 —
+/// its steel past the work point, lapped onto the flange of the member it
+/// bolts onto ([`crate::connections::CUT_BELOW_ZERO_VERSION`]); a file is
+/// written at 32 only when an end has such a cut.
+pub const STRUCTURE_FILE_VERSION: u32 = 32;
 
 /// The structure file version of a joint's review tick (`reviewed` on a
 /// `[[node]]`, O44 L31, 2026-11-26).

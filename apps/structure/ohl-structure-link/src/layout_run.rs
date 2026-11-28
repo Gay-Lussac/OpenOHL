@@ -105,6 +105,12 @@ pub const SHORT: &str = "short";
 /// values given by hand are replaced), so a run again keeps it.
 pub const ONTO_HAND: &str = "onto=";
 
+/// An end's mark in the record: lapped onto the flange it bolts onto (O44
+/// L34, lap first, [`crate::EndPlan::lapped`]) — slid along its own axis so
+/// that its bolts land there, its `cut` then possibly below 0. A mark only:
+/// no field of the file.
+pub const LAP: &str = "lap";
+
 /// The `onto` given by hand at member `m`'s end at joint `j` before a run
 /// (the file `t`, its record `record`): the record's [`ONTO_HAND`] mark,
 /// else the file's value where the record does not take it as the
@@ -5356,7 +5362,7 @@ fn strip_joint(
             }
         }
         for f in go {
-            if f == "gauge" {
+            if f == "gauge" || f == LAP {
                 continue;
             }
             // (An `onto` given by hand the layout kept: back to it, unless
@@ -5742,9 +5748,21 @@ fn write_plan(
         if e.on_gauge {
             fields.insert("gauge".into());
         }
+        // (L34) Lapped onto the flange it bolts onto: the record's mark
+        // only; a cut below 0 (its steel past the work point) is structure
+        // file version 32.
+        if e.lapped {
+            fields.insert(LAP.into());
+        }
         if let Some(c) = e.cut {
-            set(w, doc, "cut", FieldValue::Length(c));
+            set(w, doc, "cut", FieldValue::SignedLength(c));
             fields.insert("cut".into());
+            if c < 0.0 {
+                ohl_structure_edit::edits::raise_version(
+                    doc,
+                    i64::from(ohl_structures::connections::CUT_BELOW_ZERO_VERSION),
+                );
+            }
         }
         if let Some(s) = e.shift {
             if s.abs() >= 5e-5 {
@@ -6022,6 +6040,8 @@ fn follow_parsed(
                 "gauge_lines" => a.map(|c| &c.gauge_lines) == b.map(|c| &c.gauge_lines),
                 // The drawing's mark: the user's once the shift is.
                 "gauge" => a.map(|c| &c.shift) == b.map(|c| &c.shift),
+                // (L34) The lap's mark: the user's once the cut is.
+                LAP => a.map(|c| &c.cut) == b.map(|c| &c.cut),
                 // (An `onto` given by hand the layout kept: the user's
                 // again once the edit changes it.)
                 x if x.starts_with(ONTO_HAND) => a.map(|c| &c.onto) == b.map(|c| &c.onto),
