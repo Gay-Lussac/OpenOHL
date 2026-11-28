@@ -2712,6 +2712,53 @@ pub(crate) fn plan_joint_ctx(
     limit: usize,
     ctx: &PlanCtx,
 ) -> JointPlan {
+    plan_joint_ctx_keyed(None, j, s, edge, except, floors, limit, ctx)
+}
+
+/// [`plan_joint_ctx`]; `key`: the plan's key where [`warm_plans`] gave it.
+/// (Within a run, a plan made of exactly the same is given again:
+/// [`crate::memo`].)
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn plan_joint_ctx_keyed(
+    key: Option<crate::memo::Key>,
+    j: &JointDetail,
+    s: &LayoutSettings,
+    edge: EdgeRule<'_>,
+    except: &BTreeMap<String, String>,
+    floors: &BTreeMap<String, (f64, String)>,
+    limit: usize,
+    ctx: &PlanCtx,
+) -> JointPlan {
+    crate::memo::plan(key, j, s, edge, except, floors, limit, ctx, |edge| {
+        plan_joint_ctx_work(j, s, edge, except, floors, limit, ctx)
+    })
+}
+
+/// The plans of `items` ([`plan_joint_ctx`] of each joint with each of its
+/// contexts, no member left out, no least cuts) worked out side by side on
+/// the machine's cores and kept for the run ([`crate::memo::warm`]); their
+/// keys for [`plan_joint_ctx_keyed`]. The same plans as one after another.
+pub(crate) fn warm_plans(
+    items: &[(&JointDetail, Vec<PlanCtx>)],
+    s: &LayoutSettings,
+    edge: crate::memo::SharedEdge<'_>,
+    limit: usize,
+) -> Vec<Vec<crate::memo::Key>> {
+    crate::memo::warm(items, s, edge, limit, &|j, edge, ctx| {
+        plan_joint_ctx_work(j, s, edge, &BTreeMap::new(), &BTreeMap::new(), limit, ctx)
+    })
+}
+
+/// [`plan_joint_ctx`]'s work.
+fn plan_joint_ctx_work(
+    j: &JointDetail,
+    s: &LayoutSettings,
+    edge: EdgeRule<'_>,
+    except: &BTreeMap<String, String>,
+    floors: &BTreeMap<String, (f64, String)>,
+    limit: usize,
+    ctx: &PlanCtx,
+) -> JointPlan {
     // L11: planned as before (the run's guard, [`PlanCtx::plain`]): without
     // the end moved to pass the flange and the plates' both faces — so that
     // a joint laid out with fewer ends after writing than the plan without
