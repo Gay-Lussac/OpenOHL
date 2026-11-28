@@ -635,18 +635,81 @@ pub fn member_roll(m: &ohl_structures::structures::TypeMember) -> f64 {
 /// member's cross-section about its axis — after its `orientation` when
 /// it has one — and so its axes for the analysis too.
 pub fn set_member_roll(doc: &mut DocumentMut, id: &str, roll: f64) {
+    let deg = roll_degrees(roll);
+    if let Some(e) = entry(doc, "member", "id", id) {
+        if deg == 0.0 {
+            e.remove("roll");
+        } else {
+            e.insert("roll", toml_edit::value(format!("{deg} deg")));
+        }
+    }
+}
+
+/// A roll (radians) as the file writes it: degrees to 0.01°, within ±180°.
+fn roll_degrees(roll: f64) -> f64 {
     let mut deg = roll.to_degrees() % 360.0;
     if deg > 180.0 {
         deg -= 360.0;
     } else if deg <= -180.0 {
         deg += 360.0;
     }
-    let deg = (deg * 100.0).round() / 100.0;
-    if let Some(e) = entry(doc, "member", "id", id) {
-        if deg == 0.0 {
-            e.remove("roll");
-        } else {
-            e.insert("roll", toml_edit::value(format!("{deg} deg")));
+    (deg * 100.0).round() / 100.0
+}
+
+/// The members of a file by id, for many edits of members one after
+/// another (speed only, 2026-11-28: each edit of a member otherwise goes
+/// through the members to find it — the automatic layout sets hundreds of
+/// rolls again and again on a large tower). The first member of an id, as
+/// the edits find it. Valid while no member is added, removed or moved.
+#[derive(Debug, Clone, Default)]
+pub struct Members {
+    at: std::collections::HashMap<String, usize>,
+}
+
+impl Members {
+    /// The members of `doc`.
+    pub fn of(doc: &DocumentMut) -> Self {
+        let mut at = std::collections::HashMap::new();
+        if let Some(a) = doc.get("member").and_then(Item::as_array_of_tables) {
+            for (k, t) in a.iter().enumerate() {
+                if let Some(id) = t.get("id").and_then(Item::as_str) {
+                    at.entry(id.to_owned()).or_insert(k);
+                }
+            }
+        }
+        Self { at }
+    }
+
+    /// Member `id`'s table.
+    fn table<'a>(&self, doc: &'a mut DocumentMut, id: &str) -> Option<&'a mut Table> {
+        let t = doc
+            .get_mut("member")?
+            .as_array_of_tables_mut()?
+            .get_mut(*self.at.get(id)?)?;
+        debug_assert_eq!(t.get("id").and_then(Item::as_str), Some(id));
+        Some(t)
+    }
+
+    /// [`set_member_roll`] of member `id`.
+    pub fn set_roll(&self, doc: &mut DocumentMut, id: &str, roll: f64) {
+        let deg = roll_degrees(roll);
+        if let Some(e) = self.table(doc, id) {
+            if deg == 0.0 {
+                e.remove("roll");
+            } else {
+                e.insert("roll", toml_edit::value(format!("{deg} deg")));
+            }
+        }
+    }
+
+    /// Member `id`'s roll as the text given (empty: none).
+    pub fn put_roll(&self, doc: &mut DocumentMut, id: &str, text: &str) {
+        if let Some(e) = self.table(doc, id) {
+            if text.is_empty() {
+                e.remove("roll");
+            } else {
+                e.insert("roll", toml_edit::value(text));
+            }
         }
     }
 }

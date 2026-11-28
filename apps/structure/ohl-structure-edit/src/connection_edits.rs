@@ -187,11 +187,16 @@ fn tidy(doc: &mut DocumentMut) {
         .get_mut("connection")
         .and_then(Item::as_array_of_tables_mut)
     {
-        a.retain(|t| t.iter().any(|(k, _)| k != "member" && k != "joint"));
+        a.retain(gives_something);
         if a.is_empty() {
             doc.remove("connection");
         }
     }
+}
+
+/// A connection gives something beyond its member and joint.
+fn gives_something(t: &Table) -> bool {
+    t.iter().any(|(k, _)| k != "member" && k != "joint")
 }
 
 /// Sets where a run's self-weight comes from once every joint is defined
@@ -252,13 +257,24 @@ pub fn set_connection_field(
 #[derive(Debug, Clone, Default)]
 pub struct Connections {
     at: std::collections::HashMap<(String, String), usize>,
+    /// Every connection of the file is in `at`, each under its own member
+    /// and joint (none given twice, none without them): what
+    /// [`Connections::tidy_in_place`] needs.
+    each_once: bool,
+    /// The places of the connections a value was cleared in through this
+    /// index since every connection of the file was last known to give
+    /// something (the only ones that may give nothing now); none: not
+    /// known, any may.
+    cleared: Option<Vec<usize>>,
 }
 
 impl Connections {
     /// The connections of `doc`.
     pub fn of(doc: &DocumentMut) -> Self {
         let mut at = std::collections::HashMap::new();
+        let mut tables = 0;
         if let Some(a) = doc.get("connection").and_then(Item::as_array_of_tables) {
+            tables = a.len();
             for (k, t) in a.iter().enumerate() {
                 if let (Some(m), Some(j)) = (
                     t.get("member").and_then(Item::as_str),
@@ -268,7 +284,110 @@ impl Connections {
                 }
             }
         }
-        Self { at }
+        let each_once = at.len() == tables;
+        Self {
+            at,
+            each_once,
+            cleared: None,
+        }
+    }
+
+    /// The places of the connections that give nothing (their member and
+    /// joint only), in the file's order: looked for among those a value
+    /// was cleared in where that is known, else among all — and known from
+    /// then on (these, and no others).
+    fn giving_nothing(&mut self, doc: &DocumentMut) -> Vec<usize> {
+        let Some(a) = doc.get("connection").and_then(Item::as_array_of_tables) else {
+            return Vec::new();
+        };
+        let all = || -> Vec<usize> {
+            a.iter()
+                .enumerate()
+                .filter(|(_, t)| !gives_something(t))
+                .map(|(k, _)| k)
+                .collect()
+        };
+        let found = match self.cleared.take() {
+            None => all(),
+            Some(mut list) => {
+                list.sort_unstable();
+                list.dedup();
+                list.into_iter()
+                    .filter(|k| a.get(*k).is_some_and(|t| !gives_something(t)))
+                    .collect()
+            }
+        };
+        debug_assert_eq!(found, all(), "a connection emptied behind the index");
+        self.cleared = Some(found.clone());
+        found
+    }
+
+    /// Whether a connection of `joint` gives nothing (its member and joint
+    /// only) — for an index that is the file's as it stands (see
+    /// [`Connections::tidy_in_place`]).
+    pub fn gives_nothing_at(&mut self, doc: &DocumentMut, joint: &str) -> bool {
+        let Some(a) = doc.get("connection").and_then(Item::as_array_of_tables) else {
+            return false;
+        };
+        self.giving_nothing(doc).into_iter().any(|k| {
+            a.get(k)
+                .is_some_and(|t| t.get("joint").and_then(Item::as_str) == Some(joint))
+        })
+    }
+
+    /// [`Connections::tidy`] for an index that is the file's as it stands
+    /// (every edit of its connections since it was read made through it,
+    /// or followed by [`Connections::after_tidy`]): the same file and the
+    /// same index, the index moved along instead of read again, and only
+    /// the connections a value was cleared in looked at (speed only,
+    /// 2026-11-28: on a large tower the automatic layout tidies thousands
+    /// of times).
+    pub fn tidy_in_place(&mut self, doc: &mut DocumentMut) {
+        debug_assert_eq!(self.at, Self::of(doc).at, "the index is not the file's");
+        if !self.each_once {
+            self.tidy(doc);
+            return;
+        }
+        let gone = self.giving_nothing(doc);
+        self.cleared = Some(Vec::new());
+        let Some(a) = doc
+            .get_mut("connection")
+            .and_then(Item::as_array_of_tables_mut)
+        else {
+            return;
+        };
+        if !gone.is_empty() {
+            let mut k = 0;
+            a.retain(|_| {
+                k += 1;
+                gone.binary_search(&(k - 1)).is_err()
+            });
+            self.at.retain(|_, at| match gone.binary_search(at) {
+                Ok(_) => false,
+                // (As many dropped before it: moved up by that.)
+                Err(before) => {
+                    *at -= before;
+                    true
+                }
+            });
+        }
+        if a.is_empty() {
+            doc.remove("connection");
+        }
+    }
+
+    /// [`Connections::of`] after an edit that may have tidied the file's
+    /// connections behind this index, which was the file's before it and
+    /// had `before` connections then: read again only where one was
+    /// dropped (none dropped: nothing moved, the index still the file's).
+    pub fn after_tidy(&mut self, doc: &DocumentMut, before: usize) {
+        if connection_count(doc) != before {
+            *self = Self::of(doc);
+            // (Tidied just now: every connection gives something.)
+            self.cleared = Some(Vec::new());
+        } else {
+            debug_assert_eq!(self.at, Self::of(doc).at, "the index is not the file's");
+        }
     }
 
     /// Gives (`Some`) or clears (`None`) `field` of `member`'s end at
@@ -316,6 +435,9 @@ impl Connections {
                         .and_then(|a| a.get_mut(*k))
                 }) {
                     t.remove(field);
+                    if let (Some(list), Some(k)) = (&mut self.cleared, self.at.get(&key)) {
+                        list.push(*k);
+                    }
                 }
             }
         }
@@ -328,6 +450,7 @@ impl Connections {
     pub fn tidy(&mut self, doc: &mut DocumentMut) {
         tidy(doc);
         *self = Self::of(doc);
+        self.cleared = Some(Vec::new());
     }
 }
 
@@ -966,6 +1089,79 @@ pub fn set_plate(
         }
     }
     Ok(())
+}
+
+/// How many connections the file has.
+pub fn connection_count(doc: &DocumentMut) -> usize {
+    doc.get("connection")
+        .and_then(Item::as_array_of_tables)
+        .map_or(0, toml_edit::ArrayOfTables::len)
+}
+
+/// Removes the plates `ids`: the same file as [`remove_plate`] of each,
+/// one after another, in one pass over the file (speed only, 2026-11-28:
+/// the automatic layout takes out every plate it made before, and each
+/// [`remove_plate`] goes through every plate and connection). None: the
+/// file as it is (not tidied).
+pub fn remove_plates(doc: &mut DocumentMut, ids: &[&str]) {
+    match ids {
+        [] => return,
+        [id] => return remove_plate(doc, id),
+        _ => {}
+    }
+    let going: std::collections::HashSet<&str> = ids.iter().copied().collect();
+    if let Some(a) = doc.get_mut("plate").and_then(Item::as_array_of_tables_mut) {
+        a.retain(|t| {
+            !t.get("id")
+                .and_then(Item::as_str)
+                .is_some_and(|x| going.contains(x))
+        });
+        for t in a.iter_mut() {
+            let empty = match t.get_mut("welded_to").and_then(Item::as_array_mut) {
+                Some(w) => {
+                    w.retain(|v| !v.as_str().is_some_and(|x| going.contains(x)));
+                    w.is_empty()
+                }
+                None => false,
+            };
+            if empty {
+                t.remove("welded_to");
+            }
+            let empty = match t.get_mut("weld").and_then(Item::as_array_of_tables_mut) {
+                Some(w) => {
+                    w.retain(|x| {
+                        !x.get("to")
+                            .and_then(Item::as_str)
+                            .is_some_and(|x| going.contains(x))
+                    });
+                    w.is_empty()
+                }
+                None => false,
+            };
+            if empty {
+                t.remove("weld");
+            }
+        }
+        if a.is_empty() {
+            doc.remove("plate");
+        }
+    }
+    if let Some(a) = doc
+        .get_mut("connection")
+        .and_then(Item::as_array_of_tables_mut)
+    {
+        for t in a.iter_mut() {
+            for k in ["onto", "other_onto"] {
+                if t.get(k)
+                    .and_then(Item::as_str)
+                    .is_some_and(|x| going.contains(x))
+                {
+                    t.remove(k);
+                }
+            }
+        }
+    }
+    tidy(doc);
 }
 
 /// Removes plate `id`; the connections onto it lose their `onto`, the

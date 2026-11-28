@@ -85,6 +85,11 @@ struct RunArgs {
     /// O44 L33: no second plate on any end (one plate each, as before).
     #[arg(long)]
     no_two_plates: bool,
+    /// How many threads plan joints side by side (0: one per core of the
+    /// machine; 1: one after another). The result is the same on any
+    /// number.
+    #[arg(long, default_value_t = 0)]
+    threads: usize,
     /// The file written.
     #[arg(short, long)]
     output: PathBuf,
@@ -108,6 +113,7 @@ struct LeftArgs {
 }
 
 fn run(a: &RunArgs) -> Result<(), String> {
+    ohl_structure_link::set_layout_threads(a.threads);
     let text =
         std::fs::read_to_string(&a.file).map_err(|e| format!("{}: {e}", a.file.display()))?;
     let (library, left_out) = ohl_structure_export::load_sections(&a.sections)?;
