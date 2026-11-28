@@ -190,3 +190,6 @@ its own beside `ohl-structure-report` and `ohl-structure-layout`.
 - **Undo** takes the whole Apply back in one step.
 - The joint layout is not run in the loop (a later stage): lay the joints
   out again after Apply.
+- A structure whose members have no section yet (an outline, level 2):
+  [Create the members from the outline](outline-members.md) gives them a
+  first section and then runs this sizer.

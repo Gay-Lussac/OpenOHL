@@ -126,6 +126,9 @@ mod orient_tests;
 mod other_face;
 #[cfg(test)]
 mod other_face_tests;
+pub mod outline_members;
+#[cfg(test)]
+mod outline_members_tests;
 pub mod own_turns;
 #[cfg(test)]
 mod own_turns_tests;
