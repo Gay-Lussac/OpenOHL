@@ -1979,3 +1979,132 @@ fn a_plates_own_bolts_onto_the_leg_are_written() {
     crate::connection_edits::set_plate_leg_bolts(&mut doc, &t2, "G1", None).unwrap();
     assert!(read(&doc).plates[0].leg_bolts.is_none());
 }
+
+/// The plates taken out in one pass leave the file `remove_plate` of each
+/// leaves, and the connections' index moved along is the index read again
+/// (speed only, 2026-11-28: the automatic layout on a tower laid out
+/// before).
+#[test]
+fn plates_removed_in_one_pass_and_the_index_moved_along_are_the_same() {
+    use crate::connection_edits as ce;
+    use ce::FieldValue;
+    let text = r#"
+[[plate]]
+id = "G1"
+joint = "N1"
+thickness = "6 mm"
+
+[[plate]]
+id = "G2"
+joint = "N1"
+thickness = "6 mm"
+welded_to = ["G1"]
+
+[[plate]]
+id = "G3"
+joint = "N2"
+thickness = "8 mm"
+welded_to = ["G1", "G4"]
+
+[[plate.weld]]
+to = "G2"
+size = "4 mm"
+
+[[plate]]
+id = "G4"
+joint = "N2"
+thickness = "8 mm"
+
+[[connection]]
+member = "M1"
+joint = "N1"
+onto = "G1"
+
+[[connection]]
+member = "M2"
+joint = "N1"
+onto = "G2"
+cut = "30 mm"
+
+[[connection]]
+member = "M3"
+joint = "N2"
+onto = "G4"
+other_onto = "G3"
+
+[[connection]]
+member = "M4"
+joint = "N2"
+"#;
+    for ids in [
+        vec![],
+        vec!["G1"],
+        vec!["G1", "G2"],
+        vec!["G2", "G3"],
+        vec!["G1", "G2", "G3", "G4"],
+        vec!["G9", "G1"],
+    ] {
+        let mut one_by_one: DocumentMut = text.parse().unwrap();
+        for id in &ids {
+            ce::remove_plate(&mut one_by_one, id);
+        }
+        let mut at_once: DocumentMut = text.parse().unwrap();
+        ce::remove_plates(&mut at_once, &ids);
+        assert_eq!(at_once.to_string(), one_by_one.to_string(), "{ids:?}");
+    }
+    // The index moved along: connections emptied through it, then tidied.
+    let mut doc: DocumentMut = text.parse().unwrap();
+    let mut conns = ce::Connections::of(&doc);
+    conns.set(&mut doc, "M1", "N1", "onto", None).unwrap();
+    conns.set(&mut doc, "M3", "N2", "onto", None).unwrap();
+    conns
+        .set(
+            &mut doc,
+            "M5",
+            "N3",
+            "shift",
+            Some(&FieldValue::SignedLength(0.01)),
+        )
+        .unwrap();
+    let mut again = doc.clone();
+    let mut read_again = conns.clone();
+    read_again.tidy(&mut again);
+    conns.tidy_in_place(&mut doc);
+    assert_eq!(doc.to_string(), again.to_string());
+    // (The same places: the next edits land in the same connections.)
+    for (m, j) in [("M2", "N1"), ("M3", "N2"), ("M5", "N3"), ("M1", "N1")] {
+        conns
+            .set(&mut doc, m, j, "cut", Some(&FieldValue::Length(0.02)))
+            .unwrap();
+        read_again
+            .set(&mut again, m, j, "cut", Some(&FieldValue::Length(0.02)))
+            .unwrap();
+    }
+    assert_eq!(doc.to_string(), again.to_string());
+    // Read again only where a connection was dropped.
+    let before = ce::connection_count(&doc);
+    ce::remove_plates(&mut doc, &["G4", "G3"]);
+    conns.after_tidy(&doc, before);
+    conns
+        .set(
+            &mut doc,
+            "M2",
+            "N1",
+            "shift",
+            Some(&FieldValue::SignedLength(0.0)),
+        )
+        .unwrap();
+    ce::remove_plate(&mut again, "G4");
+    ce::remove_plate(&mut again, "G3");
+    let mut fresh = ce::Connections::of(&again);
+    fresh
+        .set(
+            &mut again,
+            "M2",
+            "N1",
+            "shift",
+            Some(&FieldValue::SignedLength(0.0)),
+        )
+        .unwrap();
+    assert_eq!(doc.to_string(), again.to_string());
+}

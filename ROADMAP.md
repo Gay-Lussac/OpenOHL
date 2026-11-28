@@ -5285,6 +5285,31 @@ only where it helps):
   > rules (7, 3, 8, 6: they decide which plates are left at all), then
   > the gauge-line move with the shared bolt (1b, 2), clips (9), ends
   > bolted flat (5), the one basis for distances (4).
+- [x] L35. **The run made faster** (the owner, 2026-11-28: *"find ways to
+  make it better and mostly faster as it takes a long time to run on the
+  private examples"*). **Built 2026-11-28, in active development, not
+  approved yet; speed only, every result the same.** A run lays the tower
+  out 5 to 9 times (the turns weighed) and planned most joints again with
+  exactly what it planned them with before; on a tower laid out before,
+  three quarters of the time went into taking the old layout out of the
+  file plate by plate. Now: a plan made of exactly the same is given again
+  within a run, the plans of a pass and the joints in detail are worked out
+  side by side on the machine's cores (`ohl-structure-layout run --threads`),
+  the old layout is taken out in one pass
+  ([what was measured](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/performance.md#automatic-joint-layout-the-runs-repeated-work-kept-several-cores-the-old-layout-taken-out-in-one-pass-2026-11-28)).
+  The written files of the eight private towers, as imported and laid out
+  before, are the same byte for byte. Measured on them: a tower as imported
+  about 2 times faster by the clock (3.5 to 5.5 minutes → 1.5 to 3), a tower
+  laid out before run again 5 to 7 times faster (20 to 43 minutes → 4 to 8).
+  > **Owner:** (to answer; the recommendation after the arrow) 1. The run
+  > uses every core of the machine by default (the window too) → keep; a
+  > setting in the window only if wanted. 2. Next for speed: the joints in
+  > detail kept up to date instead of made from the file's text after every
+  > round (a larger change in how the run holds the tower: about a third of
+  > what is left) → after L34 (the layout made physically sound), measured
+  > again then. 3. The weighing lays the whole tower out for every candidate
+  > set of turns; laying out only the joints a turn can reach would need
+  > proof that the others cannot change → not now.
 - Not built yet, J6's rest: built-up members arriving (as the end, not
   what it bolts onto), holding bolts onto a built-up member's angle (a
   plate on its outer face).

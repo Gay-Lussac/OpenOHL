@@ -59,7 +59,7 @@ fn roll(text: &str, m: &str) -> String {
 /// their axis more than a plate's thickness out (measured: nine such
 /// plates; seven members whose turn they change, kept with them at three,
 /// without them at four).
-fn body() -> String {
+pub(crate) fn body() -> String {
     crate::orient_tests::body(
         &[
             (0.0, 7.0, 7.0),

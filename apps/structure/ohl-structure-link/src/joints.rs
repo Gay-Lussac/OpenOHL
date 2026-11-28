@@ -720,8 +720,40 @@ pub(crate) fn joint_details_and_model(
     bolts: &ohl_structures::bolts::BoltLibrary,
     only: Option<&std::collections::BTreeSet<String>>,
 ) -> Result<(JointDetails, Option<Model>), String> {
-    let t = StructureType::parse(std::path::Path::new("structure.ohls"), text)
-        .map_err(|e| e.message)?;
+    // (Within a run of the layout, the same text's details are given
+    // again: [`crate::memo`].)
+    crate::memo::details(text, library, bolts, only, || {
+        joint_details_and_model_work(text, library, bolts, only)
+    })
+}
+
+/// [`joint_details_and_model`]'s work.
+fn joint_details_and_model_work(
+    text: &str,
+    library: &SectionLibrary,
+    bolts: &ohl_structures::bolts::BoltLibrary,
+    only: Option<&std::collections::BTreeSet<String>>,
+) -> Result<(JointDetails, Option<Model>), String> {
+    // (Speed only, 2026-11-28: the file read as a structure and its model
+    // built side by side — each from the text alone; a small file one after
+    // the other.)
+    let model_of = || Model::from_structure_type_with_joint_details(text, library, bolts, None);
+    let read = || {
+        StructureType::parse(std::path::Path::new("structure.ohls"), text).map_err(|e| e.message)
+    };
+    let (t, built) = if text.len() >= (64 << 10) && crate::memo::threads() > 1 {
+        std::thread::scope(|sc| {
+            let h = sc.spawn(model_of);
+            let t = read();
+            match h.join() {
+                Ok(m) => (t, m),
+                Err(e) => std::panic::resume_unwind(e),
+            }
+        })
+    } else {
+        (read(), model_of())
+    };
+    let t = t?;
     let mut notes = t.connection_notes();
     // The member ends the automatic layout drew with their gauge line
     // through the work point (2026-11-18, its record's `gauge` mark).
@@ -752,22 +784,21 @@ pub(crate) fn joint_details_and_model(
         .collect();
     // Level 3: the model (design data, sections) and the members' axes and
     // profiles as the exports take them.
-    let (model, export) =
-        match Model::from_structure_type_with_joint_details(text, library, bolts, None) {
-            Ok(m) if !m.members.is_empty() => {
-                // The members' axes and sections as the exports take them,
-                // from this model (built once).
-                let e = crate::export::export_of(&t, &m, library, None, &[]).ok();
-                (Some(m), e)
+    let (model, export) = match built {
+        Ok(m) if !m.members.is_empty() => {
+            // The members' axes and sections as the exports take them,
+            // from this model (built once).
+            let e = crate::export::export_of(&t, &m, library, None, &[]).ok();
+            (Some(m), e)
+        }
+        Ok(_) => (None, None),
+        Err(e) => {
+            if t.members.iter().any(|m| m.section.is_some()) {
+                notes.push(format!("the model is not built ({e}): the arrivals only"));
             }
-            Ok(_) => (None, None),
-            Err(e) => {
-                if t.members.iter().any(|m| m.section.is_some()) {
-                    notes.push(format!("the model is not built ({e}): the arrivals only"));
-                }
-                (None, None)
-            }
-        };
+            (None, None)
+        }
+    };
     // Each member's end conditions as the check takes them.
     let conditions: BTreeMap<&str, member_ends::EndConditions> = model
         .as_ref()
@@ -808,318 +839,339 @@ pub(crate) fn joint_details_and_model(
                 .collect()
         })
         .unwrap_or_default();
-    let mut joints = Vec::new();
-    for n in &t.nodes {
-        if only.is_some_and(|o| !o.contains(&n.id)) {
-            continue;
+    // (Speed only, 2026-11-28.) The members at each joint, in the file's
+    // order, each with its end there (its first end at a joint it both
+    // starts and ends at) — found once, not by going through every member
+    // for every joint.
+    let mut members_at: std::collections::HashMap<&str, Vec<(usize, usize)>> =
+        std::collections::HashMap::new();
+    for (k, m) in t.members.iter().enumerate() {
+        members_at
+            .entry(m.nodes[0].as_str())
+            .or_default()
+            .push((k, 0));
+        if m.nodes[1] != m.nodes[0] {
+            members_at
+                .entry(m.nodes[1].as_str())
+                .or_default()
+                .push((k, 1));
         }
-        let at = position[n.id.as_str()];
-        let mut arrivals = Vec::new();
-        for m in &t.members {
-            let Some(end) = m.nodes.iter().position(|x| *x == n.id) else {
-                continue;
-            };
-            let other = &m.nodes[1 - end];
-            let Some(&p) = position.get(other.as_str()) else {
-                continue;
-            };
-            let d = sub(p, at);
-            let length = norm(d);
-            if length <= 0.0 {
-                continue;
+    }
+    // (Each joint in detail is worked out from the file alone, none from
+    // another joint's: side by side on the machine's cores where there are
+    // enough of them, listed in the file's order as before.)
+    let asked: Vec<&ohl_structures::structures::TypeNode> = t
+        .nodes
+        .iter()
+        .filter(|n| only.is_none_or(|o| o.contains(&n.id)))
+        .collect();
+    let one =
+        |n: &&ohl_structures::structures::TypeNode| -> JointDetail {
+            let n: &ohl_structures::structures::TypeNode = n;
+            let at = position[n.id.as_str()];
+            let mut arrivals = Vec::new();
+            for &(k, end) in members_at.get(n.id.as_str()).map_or(&[][..], Vec::as_slice) {
+                let m = &t.members[k];
+                let other = &m.nodes[1 - end];
+                let Some(&p) = position.get(other.as_str()) else {
+                    continue;
+                };
+                let d = sub(p, at);
+                let length = norm(d);
+                if length <= 0.0 {
+                    continue;
+                }
+                let design = designs.get(m.id.as_str());
+                let class = design
+                    .and_then(|(d, _, _)| d.class)
+                    .map(|c| c.as_str().to_owned());
+                arrivals.push(Arrival {
+                    member: m.id.clone(),
+                    end,
+                    other: other.clone(),
+                    direction: scale(d, 1.0 / length),
+                    length,
+                    class,
+                    group: m.group.clone(),
+                    face: face(at, scale(d, 1.0 / length), p),
+                    angle: None,
+                    kind: Valued::none(),
+                    onto: Valued::none(),
+                    joint_leg: None,
+                    leg: Valued::none(),
+                    bolts: Valued::none(),
+                    planes: (Valued::none(), None),
+                    gauge_lines: Valued::none(),
+                    gauges: Valued::none(),
+                    pitch: Valued::none(),
+                    end_distance: Valued::none(),
+                    edge_distance: Valued::none(),
+                    eccentric: Valued::none(),
+                    restrained: Valued::none(),
+                    eccentricity: Valued::none(),
+                    profile: profiles.get(m.id.as_str()).cloned(),
+                    bolt_points: Vec::new(),
+                    bolt_axis: [0.0, 0.0, 1.0],
+                    grip: [0.0, 0.0],
+                    leg_y: true,
+                    offset: [0.0; 3],
+                    cut: Valued::none(),
+                    shift: (0.0, None),
+                    bolt_flat: Vec::new(),
+                    other_points: Vec::new(),
+                    other_flat: Vec::new(),
+                    other_axis: [0.0, 1.0, 0.0],
+                    other_onto: None,
+                    other_grip: [0.0, 0.0],
+                    modelling: design.is_some_and(|(_, _, check)| !check),
+                    flat: None,
+                    sits: Valued::none(),
+                    continuous: t.continuous_with(&m.id, &n.id).map(str::to_owned),
+                    through: None,
+                    misfit: false,
+                    notes: Vec::new(),
+                    problems: Vec::new(),
+                });
             }
-            let design = designs.get(m.id.as_str());
-            let class = design
-                .and_then(|(d, _, _)| d.class)
-                .map(|c| c.as_str().to_owned());
-            arrivals.push(Arrival {
-                member: m.id.clone(),
-                end,
-                other: other.clone(),
-                direction: scale(d, 1.0 / length),
-                length,
-                class,
-                group: m.group.clone(),
-                face: face(at, scale(d, 1.0 / length), p),
-                angle: None,
-                kind: Valued::none(),
-                onto: Valued::none(),
-                joint_leg: None,
-                leg: Valued::none(),
-                bolts: Valued::none(),
-                planes: (Valued::none(), None),
-                gauge_lines: Valued::none(),
-                gauges: Valued::none(),
-                pitch: Valued::none(),
-                end_distance: Valued::none(),
-                edge_distance: Valued::none(),
-                eccentric: Valued::none(),
-                restrained: Valued::none(),
-                eccentricity: Valued::none(),
-                profile: profiles.get(m.id.as_str()).cloned(),
-                bolt_points: Vec::new(),
-                bolt_axis: [0.0, 0.0, 1.0],
-                grip: [0.0, 0.0],
-                leg_y: true,
-                offset: [0.0; 3],
-                cut: Valued::none(),
-                shift: (0.0, None),
-                bolt_flat: Vec::new(),
-                other_points: Vec::new(),
-                other_flat: Vec::new(),
-                other_axis: [0.0, 1.0, 0.0],
-                other_onto: None,
-                other_grip: [0.0, 0.0],
-                modelling: design.is_some_and(|(_, _, check)| !check),
-                flat: None,
-                sits: Valued::none(),
-                continuous: t.continuous_with(&m.id, &n.id).map(str::to_owned),
-                through: None,
-                misfit: false,
-                notes: Vec::new(),
-                problems: Vec::new(),
-            });
-        }
-        let plates_here: Vec<&ohl_structures::connections::TypePlate> =
-            t.plates.iter().filter(|p| p.joint == n.id).collect();
-        let level3 = model.is_some();
-        let areas: BTreeMap<String, f64> = arrivals
-            .iter()
-            .filter_map(|a| {
-                designs
-                    .get(a.member.as_str())
-                    .map(|d| (a.member.clone(), d.1))
-            })
-            .collect();
-        let snapshot = arrivals.clone();
-        let seats = plate_seats(&t, &n.id, &plates_here, &snapshot, &areas, &own_plane);
-        // The members nested in another here (a lap joint, `face =
-        // "nested"`): by the member they nest in.
-        let nested = nested_here(&t, &n.id, &snapshot);
-        // The code's minimums of a member end's bolts in a part of
-        // `thickness` and `fu` (none: the member's own leg).
-        let rules_in = |a: &Arrival, part: Option<(f64, Option<f64>)>| {
-            let m = model.as_ref()?;
-            let idx = m.members.iter().position(|x| x.id == a.member)?;
-            crate::member_view::rules_in(m, idx, a.end, None, part)
-        };
-        // (L7, 2026-11-20) Each end seated where the member it bolts onto
-        // is drawn: that member's own seat, shift and drawing offset taken
-        // across the face it lies on (before, the face as if that member
-        // lay on its work line — an end on a member seated on a third was
-        // drawn off it by that member's seat, and what the automatic
-        // layout planned onto it ran into steel or lay off its flat). The
-        // ends worked out again with the members' offsets of the pass
-        // before, until they no longer change (a chain of members each on
-        // the next; at most [`SEAT_PASSES`]).
-        let before = arrivals.clone();
-        let mut drawn = snapshot.clone();
-        for pass in 0..SEAT_PASSES {
-            if pass > 0 {
-                arrivals = before.clone();
-            }
-            for a in &mut arrivals {
-                let c = t.connection(&a.member, &n.id);
-                let design = designs.get(a.member.as_str()).map(|d| d.0);
-                let ends = conditions.get(a.member.as_str());
-                condition(
-                    a,
-                    c,
-                    design,
-                    &snapshot,
-                    &areas,
-                    &plates_here,
-                    level3,
-                    bolts,
-                    ends,
-                    &seats,
-                    &t.default_bolt_minimums.unwrap_or_default(),
-                );
-                if level3 {
-                    let host = a
-                        .onto
-                        .value
-                        .as_ref()
-                        .is_some_and(|o| nested.get(&a.member).is_some_and(|v| v.contains(o)));
-                    let gauge = on_gauge.contains(&(a.member.clone(), n.id.clone()));
-                    place_bolts(a, at, c, &drawn, &seats, host, gauge);
-                    a.grip = grip(a, &snapshot, &plates_here, &t.splices, &n.id);
-                    // O44 J7: onto a spliced member's leg where the splice's
-                    // outer cover lies: seated on the cover, its bolts through
-                    // it, the member's leg and the inner covers.
-                    if let Some(c) = through_cover(a, &snapshot, &t.splices, &n.id) {
-                        let lift = scale(a.bolt_axis, c.outer);
-                        a.offset = add(a.offset, lift);
-                        for q in a.bolt_points.iter_mut().chain(a.other_points.iter_mut()) {
-                            *q = add(*q, lift);
+            let plates_here: Vec<&ohl_structures::connections::TypePlate> =
+                t.plates.iter().filter(|p| p.joint == n.id).collect();
+            let level3 = model.is_some();
+            let areas: BTreeMap<String, f64> = arrivals
+                .iter()
+                .filter_map(|a| {
+                    designs
+                        .get(a.member.as_str())
+                        .map(|d| (a.member.clone(), d.1))
+                })
+                .collect();
+            let snapshot = arrivals.clone();
+            let seats = plate_seats(&t, &n.id, &plates_here, &snapshot, &areas, &own_plane);
+            // The members nested in another here (a lap joint, `face =
+            // "nested"`): by the member they nest in.
+            let nested = nested_here(&t, &n.id, &snapshot);
+            // The code's minimums of a member end's bolts in a part of
+            // `thickness` and `fu` (none: the member's own leg).
+            let rules_in = |a: &Arrival, part: Option<(f64, Option<f64>)>| {
+                let m = model.as_ref()?;
+                let idx = m.members.iter().position(|x| x.id == a.member)?;
+                crate::member_view::rules_in(m, idx, a.end, None, part)
+            };
+            // (L7, 2026-11-20) Each end seated where the member it bolts onto
+            // is drawn: that member's own seat, shift and drawing offset taken
+            // across the face it lies on (before, the face as if that member
+            // lay on its work line — an end on a member seated on a third was
+            // drawn off it by that member's seat, and what the automatic
+            // layout planned onto it ran into steel or lay off its flat). The
+            // ends worked out again with the members' offsets of the pass
+            // before, until they no longer change (a chain of members each on
+            // the next; at most [`SEAT_PASSES`]).
+            let before = arrivals.clone();
+            let mut drawn = snapshot.clone();
+            for pass in 0..SEAT_PASSES {
+                if pass > 0 {
+                    arrivals = before.clone();
+                }
+                for a in &mut arrivals {
+                    let c = t.connection(&a.member, &n.id);
+                    let design = designs.get(a.member.as_str()).map(|d| d.0);
+                    let ends = conditions.get(a.member.as_str());
+                    condition(
+                        a,
+                        c,
+                        design,
+                        &snapshot,
+                        &areas,
+                        &plates_here,
+                        level3,
+                        bolts,
+                        ends,
+                        &seats,
+                        &t.default_bolt_minimums.unwrap_or_default(),
+                    );
+                    if level3 {
+                        let host =
+                            a.onto.value.as_ref().is_some_and(|o| {
+                                nested.get(&a.member).is_some_and(|v| v.contains(o))
+                            });
+                        let gauge = on_gauge.contains(&(a.member.clone(), n.id.clone()));
+                        place_bolts(a, at, c, &drawn, &seats, host, gauge);
+                        a.grip = grip(a, &snapshot, &plates_here, &t.splices, &n.id);
+                        // O44 J7: onto a spliced member's leg where the splice's
+                        // outer cover lies: seated on the cover, its bolts through
+                        // it, the member's leg and the inner covers.
+                        if let Some(c) = through_cover(a, &snapshot, &t.splices, &n.id) {
+                            let lift = scale(a.bolt_axis, c.outer);
+                            a.offset = add(a.offset, lift);
+                            for q in a.bolt_points.iter_mut().chain(a.other_points.iter_mut()) {
+                                *q = add(*q, lift);
+                            }
+                            a.grip = [a.grip[0], c.outer + c.leg_t + c.inner];
+                            a.through = Some((c.splice, c.leg));
                         }
-                        a.grip = [a.grip[0], c.outer + c.leg_t + c.inner];
-                        a.through = Some((c.splice, c.leg));
-                    }
-                    a.other_grip = match a
-                        .other_onto
-                        .as_ref()
-                        .and_then(|o| plates_here.iter().find(|p| &p.id == o))
-                    {
-                        Some(p) => [a.grip[0], p.thickness.si()],
-                        None => a.grip,
-                    };
-                    a.flat = flat_of(a, &snapshot, &seats);
-                    if let Some(f) = a.flat
-                        && f.off > FLAT_OFF
-                        && let Some(o) = a.onto.value.as_ref()
-                        && a.continuous.is_none()
-                    {
-                        let what = if seats.contains_key(o) {
-                            "plate"
-                        } else {
-                            "leg of"
+                        a.other_grip = match a
+                            .other_onto
+                            .as_ref()
+                            .and_then(|o| plates_here.iter().find(|p| &p.id == o))
+                        {
+                            Some(p) => [a.grip[0], p.thickness.si()],
+                            None => a.grip,
                         };
-                        let text = format!(
-                            "{}: bolted face {:.0}° off the {what} {o} — turn it",
-                            a.member, f.off
-                        );
-                        a.problems.push((
-                            Problem::NotFlat {
-                                onto: o.clone(),
-                                turn: f.turn,
-                            },
-                            text.clone(),
-                        ));
-                        a.notes.push(text);
+                        a.flat = flat_of(a, &snapshot, &seats);
+                        if let Some(f) = a.flat
+                            && f.off > FLAT_OFF
+                            && let Some(o) = a.onto.value.as_ref()
+                            && a.continuous.is_none()
+                        {
+                            let what = if seats.contains_key(o) {
+                                "plate"
+                            } else {
+                                "leg of"
+                            };
+                            let text = format!(
+                                "{}: bolted face {:.0}° off the {what} {o} — turn it",
+                                a.member, f.off
+                            );
+                            a.problems.push((
+                                Problem::NotFlat {
+                                    onto: o.clone(),
+                                    turn: f.turn,
+                                },
+                                text.clone(),
+                            ));
+                            a.notes.push(text);
+                        }
                     }
                 }
+                // Again only where a member some end bolts onto moved — or the
+                // member a plate some end bolts onto lies on (L9, 2026-11-21:
+                // an end on a plate is seated on that member where it is drawn,
+                // as one lapped on it directly; before, such a member's own
+                // offset was not followed when nothing bolted onto it directly,
+                // and the plate and the ends on it were drawn where that member
+                // would lie on its work line — off it).
+                let bears = |m: &str| {
+                    arrivals.iter().any(|b| {
+                        b.onto.value.as_deref().is_some_and(|o| {
+                            o == m || seats.get(o).is_some_and(|s| s.leg.as_deref() == Some(m))
+                        })
+                    })
+                };
+                let moved = level3
+                    && arrivals.iter().zip(&drawn).any(|(a, d)| {
+                        norm(sub(a.offset, d.offset)) > SEAT_STILL && bears(&a.member)
+                    });
+                if !moved {
+                    break;
+                }
+                for (d, a) in drawn.iter_mut().zip(&arrivals) {
+                    d.offset = a.offset;
+                }
             }
-            // Again only where a member some end bolts onto moved — or the
-            // member a plate some end bolts onto lies on (L9, 2026-11-21:
-            // an end on a plate is seated on that member where it is drawn,
-            // as one lapped on it directly; before, such a member's own
-            // offset was not followed when nothing bolted onto it directly,
-            // and the plate and the ends on it were drawn where that member
-            // would lie on its work line — off it).
-            let bears = |m: &str| {
-                arrivals.iter().any(|b| {
-                    b.onto.value.as_deref().is_some_and(|o| {
-                        o == m || seats.get(o).is_some_and(|s| s.leg.as_deref() == Some(m))
+            if level3 {
+                nest_fit(&mut arrivals, &nested, &|a, part| rules_in(a, part));
+            }
+            // The code's minimums of each member end onto a plate (its bolts'
+            // shear capacity as the force: no analysis here, on the safe
+            // side), for the plates' edges.
+            // A plate's edges by the plate's own thickness and steel (owner
+            // 2026-11-03; its material's ultimate strength, else the member's).
+            let fu_of = |material: Option<&str>| {
+                material
+                    .and_then(|id| library.material(id))
+                    .and_then(|m| m.ultimate)
+            };
+            let mut plates: Vec<PlateDetail> = plates_here
+                .iter()
+                .map(|p| {
+                    let fu = fu_of(p.material.as_deref());
+                    let rules = |a: &Arrival| rules_in(a, Some((p.thickness.si(), fu)));
+                    let short = short_plates.contains(&p.id);
+                    let mut d = plate(p, at, &arrivals, seats.get(&p.id), &rules, short);
+                    // (L15) Said between the angles, but not on a built-up
+                    // member of angles: drawn as any plate on it.
+                    if p.between && !d.between {
+                        d.notes.push(format!(
+                            "{}: between the angles of {}, but it is no built-up member of angles \
+                         (drawn on the member it is on, as any plate)",
+                            p.id,
+                            p.on.as_deref().unwrap_or("the member it is on")
+                        ));
+                    }
+                    if !level3 || (p.leg_bolts.is_none() && p.also_bolts.is_none()) {
+                        return d;
+                    }
+                    // Its own bolts onto the leg (2026-11-19) and (L20) onto a
+                    // second member: drawn round them too (their edge distances
+                    // kept), as those members' ends bolted onto it.
+                    let mut with = arrivals.clone();
+                    let mut own: [Option<Box<Arrival>>; 2] = [None, None];
+                    let mut errs = Vec::new();
+                    for (k, lb) in [&p.leg_bolts, &p.also_bolts].into_iter().enumerate() {
+                        let Some(lb) = lb else { continue };
+                        match plate_leg_arrival(p, lb, at, &arrivals, &d, bolts) {
+                            Ok(a) => {
+                                with.push(a.clone());
+                                own[k] = Some(Box::new(a));
+                            }
+                            Err(w) => errs.push(w),
+                        }
+                    }
+                    if own.iter().all(Option::is_none) {
+                        let mut d = d;
+                        d.notes.extend(errs);
+                        return d;
+                    }
+                    let mut d2 = plate(p, at, &with, seats.get(&p.id), &rules, short);
+                    let [legs, also] = own;
+                    d2.leg_bolts = legs;
+                    d2.also_bolts = also;
+                    if p.between && !d2.between {
+                        d2.notes = d.notes;
+                    }
+                    d2.notes.extend(errs);
+                    d2
+                })
+                .collect();
+            let splices: Vec<SpliceDetail> = t
+                .splices
+                .iter()
+                .filter(|s| s.joint == n.id)
+                .map(|s| {
+                    splice(s, at, &arrivals, &|a, c| {
+                        rules_in(a, Some((c.thickness.si(), fu_of(c.material.as_deref()))))
                     })
                 })
+                .collect();
+            weld_plates(&mut plates, &t.welded_assemblies(&n.id), &plates_here);
+            bend_plates(&mut plates, &t.bent_pairs(&n.id), &plates_here);
+            // (L33) The second plates of the ends lying between two plates.
+            crate::two_plates::detail_pairs(&t, &n.id, &mut arrivals, &mut plates, bolts);
+            // Steel in the same place (2026-11-18): each clash a problem of
+            // the member ends in it, a note of the plates.
+            let clashes = if level3 {
+                crate::clash::clashes(
+                    at,
+                    &arrivals,
+                    &plates,
+                    &splices,
+                    crate::clash::CLASH_TOLERANCE,
+                )
+            } else {
+                Vec::new()
             };
-            let moved = level3
-                && arrivals
-                    .iter()
-                    .zip(&drawn)
-                    .any(|(a, d)| norm(sub(a.offset, d.offset)) > SEAT_STILL && bears(&a.member));
-            if !moved {
-                break;
+            note_clashes(&clashes, &mut arrivals, &mut plates);
+            let completeness = completeness(&arrivals, level3);
+            JointDetail {
+                id: n.id.clone(),
+                position: at,
+                arrivals,
+                plates,
+                splices,
+                completeness,
+                clashes,
             }
-            for (d, a) in drawn.iter_mut().zip(&arrivals) {
-                d.offset = a.offset;
-            }
-        }
-        if level3 {
-            nest_fit(&mut arrivals, &nested, &|a, part| rules_in(a, part));
-        }
-        // The code's minimums of each member end onto a plate (its bolts'
-        // shear capacity as the force: no analysis here, on the safe
-        // side), for the plates' edges.
-        // A plate's edges by the plate's own thickness and steel (owner
-        // 2026-11-03; its material's ultimate strength, else the member's).
-        let fu_of = |material: Option<&str>| {
-            material
-                .and_then(|id| library.material(id))
-                .and_then(|m| m.ultimate)
         };
-        let mut plates: Vec<PlateDetail> = plates_here
-            .iter()
-            .map(|p| {
-                let fu = fu_of(p.material.as_deref());
-                let rules = |a: &Arrival| rules_in(a, Some((p.thickness.si(), fu)));
-                let short = short_plates.contains(&p.id);
-                let mut d = plate(p, at, &arrivals, seats.get(&p.id), &rules, short);
-                // (L15) Said between the angles, but not on a built-up
-                // member of angles: drawn as any plate on it.
-                if p.between && !d.between {
-                    d.notes.push(format!(
-                        "{}: between the angles of {}, but it is no built-up member of angles \
-                         (drawn on the member it is on, as any plate)",
-                        p.id,
-                        p.on.as_deref().unwrap_or("the member it is on")
-                    ));
-                }
-                if !level3 || (p.leg_bolts.is_none() && p.also_bolts.is_none()) {
-                    return d;
-                }
-                // Its own bolts onto the leg (2026-11-19) and (L20) onto a
-                // second member: drawn round them too (their edge distances
-                // kept), as those members' ends bolted onto it.
-                let mut with = arrivals.clone();
-                let mut own: [Option<Box<Arrival>>; 2] = [None, None];
-                let mut errs = Vec::new();
-                for (k, lb) in [&p.leg_bolts, &p.also_bolts].into_iter().enumerate() {
-                    let Some(lb) = lb else { continue };
-                    match plate_leg_arrival(p, lb, at, &arrivals, &d, bolts) {
-                        Ok(a) => {
-                            with.push(a.clone());
-                            own[k] = Some(Box::new(a));
-                        }
-                        Err(w) => errs.push(w),
-                    }
-                }
-                if own.iter().all(Option::is_none) {
-                    let mut d = d;
-                    d.notes.extend(errs);
-                    return d;
-                }
-                let mut d2 = plate(p, at, &with, seats.get(&p.id), &rules, short);
-                let [legs, also] = own;
-                d2.leg_bolts = legs;
-                d2.also_bolts = also;
-                if p.between && !d2.between {
-                    d2.notes = d.notes;
-                }
-                d2.notes.extend(errs);
-                d2
-            })
-            .collect();
-        let splices: Vec<SpliceDetail> = t
-            .splices
-            .iter()
-            .filter(|s| s.joint == n.id)
-            .map(|s| {
-                splice(s, at, &arrivals, &|a, c| {
-                    rules_in(a, Some((c.thickness.si(), fu_of(c.material.as_deref()))))
-                })
-            })
-            .collect();
-        weld_plates(&mut plates, &t.welded_assemblies(&n.id), &plates_here);
-        bend_plates(&mut plates, &t.bent_pairs(&n.id), &plates_here);
-        // (L33) The second plates of the ends lying between two plates.
-        crate::two_plates::detail_pairs(&t, &n.id, &mut arrivals, &mut plates, bolts);
-        // Steel in the same place (2026-11-18): each clash a problem of
-        // the member ends in it, a note of the plates.
-        let clashes = if level3 {
-            crate::clash::clashes(
-                at,
-                &arrivals,
-                &plates,
-                &splices,
-                crate::clash::CLASH_TOLERANCE,
-            )
-        } else {
-            Vec::new()
-        };
-        note_clashes(&clashes, &mut arrivals, &mut plates);
-        let completeness = completeness(&arrivals, level3);
-        joints.push(JointDetail {
-            id: n.id.clone(),
-            position: at,
-            arrivals,
-            plates,
-            splices,
-            completeness,
-            clashes,
-        });
-    }
+    let joints = crate::memo::side_by_side(&asked, 24, one);
     let level3 = model.is_some();
     Ok((
         JointDetails {
