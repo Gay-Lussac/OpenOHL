@@ -496,3 +496,75 @@ fn what_cannot_be_created_is_refused_in_words() {
     let e = create_with(&cable, &s, 40e3).unwrap_err();
     assert!(e.contains("cables or not design-checked (AD)"), "{e}");
 }
+
+/// The first choice's buckling length runs along the member's line
+/// between the points held in two directions: a column of two pieces of
+/// 1 m whose middle joint is held along x only (one horizontal member)
+/// buckles over 2 m; held along x and y (two members) over 1 m. (The
+/// first value is the piece's own length.)
+#[test]
+fn the_buckling_length_runs_between_points_held_in_two_directions() {
+    let column = |with_y: bool| {
+        let mut s = String::from(
+            r#"format = "ohl-structure"
+version = 21
+id = "C"
+name = "column"
+kind = "lattice"
+
+[[node]]
+id = "A"
+point = ["0 m", "0 m", "0 m"]
+support = "pinned"
+
+[[node]]
+id = "M"
+point = ["0 m", "0 m", "1 m"]
+
+[[node]]
+id = "B"
+point = ["0 m", "0 m", "2 m"]
+support = ["x", "y"]
+
+[[node]]
+id = "X"
+point = ["1 m", "0 m", "1 m"]
+support = "pinned"
+
+[[node]]
+id = "Y"
+point = ["0 m", "1 m", "1 m"]
+support = "pinned"
+
+[[member]]
+id = "AM"
+nodes = ["A", "M"]
+section = "L80x8"
+
+[[member]]
+id = "MB"
+nodes = ["M", "B"]
+section = "L80x8"
+
+[[member]]
+id = "MX"
+nodes = ["M", "X"]
+section = "L80x8"
+"#,
+        );
+        if with_y {
+            s.push_str("\n[[member]]\nid = \"MY\"\nnodes = [\"M\", \"Y\"]\nsection = \"L80x8\"\n");
+        }
+        s
+    };
+    for (with_y, euler) in [(false, 2.0), (true, 1.0)] {
+        let text = column(with_y);
+        let t = parsed(&text);
+        let model = crate::model_of(&t, &text, None, &library()).unwrap();
+        let l = outline::buckling_lengths(&t, &model);
+        for piece in l.iter().take(2) {
+            assert!((piece[0] - 1.0).abs() < 1e-9, "{l:?}");
+            assert!((piece[1] - euler).abs() < 1e-9, "{with_y}: {l:?}");
+        }
+    }
+}
