@@ -1934,14 +1934,18 @@ fn row(
     ) {
         acts.push(field("eccentricity", x.map(FieldValue::Length)));
     }
-    if let Some(x) = length_cell(
+    // (Signed since O44 L34: below 0 the steel runs past the work point,
+    // the end lapped onto what it bolts onto.)
+    if let Some(x) = length_cell_signed(
         ui,
         buffers,
         format!("jc-{m}-{jid}"),
         &a.cut,
-        "Where the steel stops",
+        "Where the steel stops from the work point (below 0: past it, the end lapped onto the \
+         flange it bolts onto)",
+        true,
     ) {
-        acts.push(field("cut", x.map(FieldValue::Length)));
+        acts.push(field("cut", x.map(FieldValue::SignedLength)));
     }
     let shift = Valued {
         value: (a.shift.0 != 0.0).then_some(a.shift.0),

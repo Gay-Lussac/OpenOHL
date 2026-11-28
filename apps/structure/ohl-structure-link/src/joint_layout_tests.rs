@@ -17,7 +17,7 @@ use crate::joints_tests::library;
 fn settings() -> LayoutSettings {
     LayoutSettings {
         bolt: Some(BoltArea::picked(None, 0.016, None)),
-        ..Default::default()
+        ..LayoutSettings::default().plates_before_l34()
     }
 }
 
@@ -1076,4 +1076,134 @@ fn an_end_naming_nothing_has_its_flatness_measured_on_its_planned_host() {
     };
     let before = plan_joint(&j, &off, &|_, _| None);
     assert!(!on_own(&before), "{before:?}");
+}
+
+/// O44 L34 step 3 (plates that are real, the owner's answers 7, 3 and 8)
+/// on the invented K brace. Two diagonals on one side of the leg's line
+/// (a K: both count): a plate gets **as many holding bolts as its members'
+/// bolts on the larger side** — D1's three and D2's two: five —, the plate
+/// grown along the leg for them, said; before step 3: the two that fit
+/// inside the plate as planned.
+#[test]
+fn a_plate_gets_as_many_holding_bolts_as_its_members_bolts_on_the_larger_side() {
+    let text = K.replacen(
+        "design = { class = \"bracing\" }",
+        "design = { class = \"bracing\", bolts = { diameter = \"16 mm\", count = 3 } }",
+        1,
+    );
+    let j = joint(&text, "N2");
+    let now = LayoutSettings {
+        bolt: Some(BoltArea::picked(None, 0.016, None)),
+        ..Default::default()
+    }
+    .plates_real_l34();
+    let p = plan_joint(&j, &now, &|_, _| None);
+    assert_eq!(p.plates.len(), 1, "{p:?}");
+    let hold = p.plates[0].hold.as_ref().expect("held");
+    assert_eq!(hold.points.len(), 5, "{hold:?}");
+    assert!(
+        p.notes.iter().any(|n| n.contains("grown along it")),
+        "{:?}",
+        p.notes
+    );
+    // One gauge line along the leg, the default spacing (3 d) apart.
+    for w in hold.points.windows(2) {
+        assert!((w[1][0] - w[0][0] - 0.048).abs() < 1e-6 && (w[1][1] - w[0][1]).abs() < 1e-9);
+    }
+    // The least plate thickness (6 mm) does not thin a plate: the thickest
+    // leg on it (7 mm).
+    assert!((p.plates[0].thickness - 0.007).abs() < 1e-9);
+    let w = written(&text, &p);
+    assert!(
+        clashes(&w, "N2", &p).is_empty(),
+        "{:?}",
+        clashes(&w, "N2", &p)
+    );
+    // Before step 3: as many as fit inside the plate as planned (two;
+    // three were asked, the one member with most), the plate not grown.
+    let before = plan_joint(&j, &settings(), &|_, _| None);
+    let h0 = before.plates[0].hold.as_ref().expect("held");
+    assert_eq!(h0.points.len(), 2, "{h0:?}");
+}
+
+/// Two six-bolt diagonals ask eight holding bolts (D1's six and the two
+/// picked for D2): the plate grown along the leg for all eight. And a
+/// plate that cannot get them is **not planned**: with 24 mm bolts no
+/// holding bolt has room on the 61 mm flange (its nut clear of the root,
+/// its edge distance from the toe) — both ends left for a hand detail,
+/// said with why; before step 3 that plate was planned without them.
+#[test]
+fn a_plate_that_cannot_get_its_holding_bolts_is_not_planned() {
+    let now = LayoutSettings {
+        bolt: Some(BoltArea::picked(None, 0.016, None)),
+        ..Default::default()
+    }
+    .plates_real_l34();
+    let six = K.replacen(
+        "design = { class = \"bracing\" }",
+        "design = { class = \"bracing\", bolts = { diameter = \"16 mm\", count = 6 } }",
+        1,
+    );
+    let p = plan_joint(&joint(&six, "N2"), &now, &|_, _| None);
+    assert_eq!(p.plates.len(), 1, "{:?}", p.hand);
+    assert_eq!(p.plates[0].hold.as_ref().expect("held").points.len(), 8);
+    let big = K.replace(
+        "design = { class = \"bracing\" }",
+        "design = { class = \"bracing\", bolts = { diameter = \"24 mm\", count = 2 } }",
+    );
+    let j = joint(&big, "N2");
+    let p = plan_joint(&j, &now, &|_, _| None);
+    assert!(p.plates.is_empty() && p.ends.is_empty(), "{p:?}");
+    for m in ["D1", "D2"] {
+        assert!(
+            p.hand.iter().any(|h| h.starts_with(&format!("{m}: "))
+                && h.contains(crate::joint_layout::NOT_HELD_PLAN)
+                && h.contains("4 holding bolts asked")),
+            "{:?}",
+            p.hand
+        );
+    }
+    assert!(!p.notes.iter().any(|n| n.contains("no provisional bolts")));
+    let before = plan_joint(&j, &settings(), &|_, _| None);
+    assert_eq!(before.plates.len(), 1, "{:?}", before.hand);
+    assert!(before.plates[0].hold.is_none());
+}
+
+/// The first bolt of an end on a plate no farther from the work point than
+/// the plate's thickness allows (answer 8: 200 / (2 √12) ≈ 28.9
+/// thicknesses — ASCE 10-97 3.4's KL/r < 200 with the plate buckling
+/// check's strut): with the bound at 5 thicknesses (35 mm on a 7 mm plate)
+/// the K's diagonals, their first bolts about 105 mm out, are left for a
+/// hand detail, said; with no bound, as before.
+#[test]
+fn an_ends_first_bolt_is_bounded_by_the_plates_thickness() {
+    assert!((crate::joint_layout::PLATE_FREE_RATIO - 200.0 / (2.0 * 12f64.sqrt())).abs() < 1e-12);
+    let text = K.replacen(
+        "design = { class = \"bracing\" }",
+        "design = { class = \"bracing\", bolts = { diameter = \"16 mm\", count = 3 } }",
+        1,
+    );
+    let j = joint(&text, "N2");
+    let tight = LayoutSettings {
+        plate_free_ratio: 5.0,
+        ..LayoutSettings {
+            bolt: Some(BoltArea::picked(None, 0.016, None)),
+            ..Default::default()
+        }
+        .plates_real_l34()
+    };
+    let p = plan_joint(&j, &tight, &|_, _| None);
+    assert!(
+        p.hand.iter().any(|h| h.starts_with("D1: ")
+            && h.contains("more than 5 times the plate's thickness")),
+        "{:?} {:?}",
+        p.hand,
+        p.ends
+    );
+    let none = LayoutSettings {
+        plate_free_ratio: 0.0,
+        ..tight
+    };
+    let q = plan_joint(&j, &none, &|_, _| None);
+    assert!(q.ends.iter().any(|e| e.member == "D1"), "{:?}", q.hand);
 }

@@ -315,7 +315,11 @@ pub fn candidates(t: &StructureType, j: &JointDetail, a: &Arrival, p: &Problem) 
             if a.profile.is_none() || runs_on(j, a) {
                 return Vec::new();
             }
-            let now = a.cut.value.unwrap_or(0.0).max(0.0);
+            // (O44 L34: from where its steel really stops — below 0 for an
+            // end lapped onto what it bolts onto, its steel past the work
+            // point; before, such an end's pull-back started at 0 and
+            // said a pull-back shorter than it was.)
+            let now = a.cut.value.unwrap_or(0.0);
             let to = ((now + depth + 0.005) * 1000.0).ceil() / 1000.0;
             if to > a.length / 2.0 {
                 return Vec::new();

@@ -18,7 +18,7 @@ use crate::layout_run::{LayoutRecord, RunAsk, follow, lay_out, provisional_bolts
 pub(crate) fn settings() -> LayoutSettings {
     LayoutSettings {
         bolt: Some(BoltArea::picked(None, 0.016, None)),
-        ..Default::default()
+        ..LayoutSettings::default().plates_before_l34()
     }
 }
 
