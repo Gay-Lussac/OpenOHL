@@ -24,11 +24,12 @@
 //!    running on in line (within the core's 1° for one part) one part,
 //!    mirror images about the structure's x and y planes one group (the
 //!    fabrication's repetition). A proposal: shown, written only by Apply.
-//! 3. **The first choice** ([`first_choice`]) — the program's own starting
+//! 3. **The first choice** (`first_choice`) — the program's own starting
 //!    rule, not a design code's: per group the lightest section of its
 //!    role's family with every member's slenderness L_k / r_min at most the
 //!    role's starting value (L_k along its run between the points held in
-//!    two directions, [`buckling_lengths`]) and, with the forces of a first solve on the
+//!    two directions, `buckling_lengths`) and, with the forces of a first
+//!    solve on the
 //!    slenderness choice (first order), its largest tension at most the
 //!    starting share of A·f_y and its largest compression at most that
 //!    share of the smaller of A·f_y and its Euler load. Where the structure
