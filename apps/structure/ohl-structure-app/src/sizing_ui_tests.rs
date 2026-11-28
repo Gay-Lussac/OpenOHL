@@ -15,7 +15,7 @@ use crate::app::StructureApp;
 use crate::tests::harness;
 
 /// Invented equal angles, one steel.
-const LIBRARY: &str = r#"format = "ohl-sections"
+pub(crate) const LIBRARY: &str = r#"format = "ohl-sections"
 version = 1
 name = "Sizing angles (invented)"
 default_material = "s355"

@@ -38,6 +38,9 @@ mod bolt_grade_window;
 mod case_editor;
 mod close_up;
 mod context_menu;
+#[cfg(test)]
+mod create_ui_tests;
+mod create_window;
 mod detail_tools;
 mod detail_view;
 mod export_menu;

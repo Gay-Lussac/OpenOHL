@@ -239,7 +239,9 @@ fn the_members_are_created_from_the_first_choice_by_hand() {
     // The first choice, by hand (r_v: L70×7 13.7 mm, L80×8 15.6 mm, L90×9
     // 17.6 mm): the legs 1.5 m at L_k/r ≤ 100 need r ≥ 15 mm — L80×8; the
     // horizontal 2 m at 150 needs 13.3 mm — L70×7; the diagonal 2.5 m at
-    // 150 needs 16.7 mm — L90×9. Half of A·f_y is far above every force.
+    // 150 needs 16.7 mm — L90×9. Half of A·f_y and of each Euler load
+    // (the L80×8 on 1.5 m: 276 kN; the L70×7 on 2 m: 92 kN) is above
+    // every force.
     let (leg, leg_x) = group(&c, "leg-1");
     assert_eq!(
         (leg.role, leg.role_from, leg.proposed),
