@@ -7680,11 +7680,13 @@ fn land_lapped(
     // The middle of its bolts on the middle of the band.
     let want = round_to(((lo_y + hi_y) / 2.0 - mid) / x.u[1], 0.001);
     let cut = want.clamp(lo, hi.max(lo));
-    partner_misfit(x, cut, p.moved, s).is_none().then_some(Placed {
-        k: p.k,
-        cut,
-        moved: p.moved,
-    })
+    partner_misfit(x, cut, p.moved, s)
+        .is_none()
+        .then_some(Placed {
+            k: p.k,
+            cut,
+            moved: p.moved,
+        })
 }
 
 /// The least slope of an end across the flange it bolts onto (the sine of

@@ -131,7 +131,8 @@ fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 #[test]
 fn a_lapped_one_bolt_end_lies_where_the_hand_calculation_puts_it() {
     let example = std::fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../libraries/sections/example-sections.ohlsec"),
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../libraries/sections/example-sections.ohlsec"),
     )
     .unwrap();
     let lib = ohl_structure_link::SectionLibrary::parse(&format!("{example}{SECTIONS}")).unwrap();
@@ -188,7 +189,11 @@ fn a_lapped_one_bolt_end_lies_where_the_hand_calculation_puts_it() {
     // Slid along its own line: the bolt lies on the line through the work
     // point — no sideways offset in the face.
     let side = [a.direction[2], 0.0, -a.direction[0]];
-    assert!(dot(q, side).abs() < 1e-6, "off its line by {}", dot(q, side));
+    assert!(
+        dot(q, side).abs() < 1e-6,
+        "off its line by {}",
+        dot(q, side)
+    );
     // The steel past the work point by x = −cut; the bolt 24 mm (1.5 d)
     // from the steel's end, so (x − 24) past the work point.
     let x = -cut;
@@ -233,5 +238,9 @@ fn a_lapped_one_bolt_end_lies_where_the_hand_calculation_puts_it() {
     // One bolt through two plies: one shear plane, the grip its leg and
     // the flange.
     assert_eq!(a.planes.0.value, Some(1), "{:?}", a.planes);
-    assert!((a.grip[0] - 0.005).abs() < 1e-9 && (a.grip[1] - 0.010).abs() < 1e-9, "{:?}", a.grip);
+    assert!(
+        (a.grip[0] - 0.005).abs() < 1e-9 && (a.grip[1] - 0.010).abs() < 1e-9,
+        "{:?}",
+        a.grip
+    );
 }
