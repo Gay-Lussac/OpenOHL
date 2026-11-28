@@ -1666,7 +1666,7 @@ fn a_level_plate_across_two_horizontals_in_the_window() {
         let w = h.state().layout_window.as_ref().unwrap();
         let p = w.preview.as_ref().unwrap();
         let o = p.run.joints.iter().find(|o| o.joint == "P").unwrap();
-        assert!(o.written && o.hand.is_empty(), "{:?}", o.hand);
+        assert!(o.written && o.ends_left().is_empty(), "{:?}", o.hand);
         let pl = o
             .plan
             .plates

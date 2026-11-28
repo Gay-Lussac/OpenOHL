@@ -33,7 +33,8 @@
 //! #   leg bolts onto, when not the same as onto — a second plate at 90°,
 //! #   or a plate welded to the first (none: both legs onto `onto`)
 //! # eccentric = true / restrained = false   # given instead of worked out
-//! # cut = "40 mm"   # where the steel stops from the work point (none:
+//! # cut = "40 mm"   # where the steel stops from the work point (below 0,
+//! #                 # version 32: past it, the end lapped onto what it bolts onto; none:
 //! #   worked out so it fits); the axis still runs to the work point
 //! # shift = "15 mm"  # the end moved sideways to fit (none: 0); its force
 //! #   then passes beside the work point: an eccentricity, analysed
@@ -689,6 +690,15 @@ pub const PLATE_ALSO_BOLTS_VERSION: u32 = 26;
 /// joint layout's L33): a file is written at 31 only when a plate gives
 /// one.
 pub const PLATE_PAIRED_VERSION: u32 = 31;
+
+/// The structure file version of a member end's `cut` **below 0**
+/// (2026-11-28, the automatic joint layout's L34, lap first): the end's
+/// steel runs past the work point by that much along the member — a light
+/// bracing or redundant member lapped onto the flange of the member it
+/// bolts onto (to its heel or root fillet), its bolts on that flange.
+/// Before, a cut below 0 was refused. The member's axis still runs to the
+/// work point (the analysis is unchanged by it).
+pub const CUT_BELOW_ZERO_VERSION: u32 = 32;
 
 /// The second plate of a member end lying between two plates
 /// (`[plate.paired]`, 2026-11-27, structure file version 31, the
@@ -1496,13 +1506,7 @@ impl StructureType {
                     return Err(format!("{at}: one gauge per gauge line"));
                 }
             }
-            let sizes = [
-                c.pitch,
-                c.end_distance,
-                c.edge_distance,
-                c.eccentricity,
-                c.cut,
-            ];
+            let sizes = [c.pitch, c.end_distance, c.edge_distance, c.eccentricity];
             if sizes
                 .iter()
                 .flatten()
@@ -1511,6 +1515,12 @@ impl StructureType {
                 || c.shift.is_some_and(|s| !s.si().is_finite())
             {
                 return Err(format!("{at}: distances not below 0"));
+            }
+            // (Version 32, [`CUT_BELOW_ZERO_VERSION`]) A cut may lie below
+            // 0: the end's steel past the work point (lapped onto what it
+            // bolts onto); it must be a number.
+            if c.cut.is_some_and(|v| !v.si().is_finite()) {
+                return Err(format!("{at}: cut must be a number"));
             }
         }
         let mut plates = std::collections::BTreeSet::new();

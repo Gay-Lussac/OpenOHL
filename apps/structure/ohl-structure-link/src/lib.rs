@@ -102,6 +102,8 @@ pub mod left_reasons;
 pub mod not_whole;
 #[cfg(test)]
 mod left_reasons_tests;
+#[cfg(test)]
+mod lap_first_tests;
 pub mod leg_roll;
 #[cfg(test)]
 mod leg_roll_tests;

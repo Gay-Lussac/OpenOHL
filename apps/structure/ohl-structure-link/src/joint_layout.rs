@@ -576,6 +576,26 @@ pub struct LayoutSettings {
     /// end left counts whole whatever its plates and clashes (as before
     /// L34).
     pub whole_honest: bool,
+    /// O44 L34 step 2 (the owner's answer 1 to the engineering review of
+    /// 2026-11-28: **lap first**): on a face that would go onto a plate
+    /// because an end's bolts do not land on the flange, a secondary
+    /// member's end (not a leg; at most [`LayoutSettings::lap_bolts_max`]
+    /// bolts) is slid along its own axis until its bolts lie on the
+    /// flange's band between the root fillet (the nut clear of it) and the
+    /// toe's edge distance — its steel run **past the work point**, at most
+    /// to the flange's heel (on the inner face: to the root fillet), never
+    /// past the flange's toe; where every end of the face then lands, the
+    /// face is bolted directly: no plate. The end's line stays through the
+    /// work point (no shift: no eccentricity added); said in the notes,
+    /// marked `lap` in the record. Tried before a plate and before L5's
+    /// sideways move. On by default; off: an end's steel never passes the
+    /// work point (as before L34).
+    pub lap_first: bool,
+    /// O44 L34: the most bolts an end may have to be lapped
+    /// ([`LayoutSettings::lap_first`]): the program's default 2 — light
+    /// bracing and redundants (the review's evidence: one- and two-bolt
+    /// ends are nine tenths of the ends on plates); not a standard's value.
+    pub lap_bolts_max: usize,
 }
 
 /// How a search over the pull-back or the shift range finds the least
@@ -729,9 +749,20 @@ impl Default for LayoutSettings {
             range_search: RangeSearch::default(),
             guard_taken_back: true,
             whole_honest: true,
+            lap_first: true,
+            lap_bolts_max: LAP_BOLTS_MAX,
         }
     }
 }
+
+/// The most bolts of an end that may be lapped onto the flange it bolts
+/// onto (O44 L34, [`LayoutSettings::lap_bolts_max`]): the program's
+/// default, not a standard's.
+pub const LAP_BOLTS_MAX: usize = 2;
+
+/// Said in the notes of an end lapped onto the flange it bolts onto (O44
+/// L34, [`LayoutSettings::lap_first`]).
+pub const LAPPED: &str = "lapped onto";
 
 /// The inside bend radius of a bent plate the layout makes, in the plate's
 /// thicknesses (J2b, 2026-11-19): **the program's starting value, not a
@@ -859,6 +890,10 @@ pub struct EndPlan {
     pub onto: Onto,
     /// The provisional bolts to give it (none: it has its own).
     pub bolts: Option<BoltArea>,
+    /// O44 L34 (lap first): slid along its own axis so that its bolts land
+    /// on the flange it bolts onto (the record's `lap` mark; its `cut` may
+    /// lie below 0: its steel past the work point). False: as before.
+    pub lapped: bool,
 }
 
 /// A plate the layout makes.
@@ -3375,6 +3410,8 @@ fn plan_avoiding(
     // The cut of each member laid out so far (where its steel now starts).
     let mut laid_cut: BTreeMap<String, f64> = BTreeMap::new();
     let mut placed_all: Vec<Placed> = Vec::new();
+    // (L34) The ends lapped onto the flange they bolt onto (strip indices).
+    let mut lapped_ks: BTreeSet<usize> = BTreeSet::new();
     let mut plate_of: BTreeMap<usize, usize> = BTreeMap::new();
     let mut bent_wait: BTreeMap<PlaneKey, Vec<Placed>> = BTreeMap::new();
     let mut budget = limit;
@@ -3611,6 +3648,73 @@ fn plan_avoiding(
         // every bolt lands on the flange, clear of the others as they lie.
         // Where every end of the face then lands, the face is bolted
         // directly: no plate.
+        // L34 (the owner's answer 1, 2026-11-28: lap first): on a face that
+        // would go onto a plate, each secondary end whose bolts do not land
+        // slid along its own axis — pulled back, or its steel run past the
+        // work point to the flange's heel (inner face: its root fillet) —
+        // until they do, clear of the others as they lie. Where every end
+        // of the face then lands, the face is bolted directly: no plate.
+        // Before L5's sideways move (no shift: no eccentricity added).
+        if !direct && s.lap_first && !plated && !ctx.plain {
+            let mut cur = placed.clone();
+            let mut lap_ks: BTreeSet<usize> = BTreeSet::new();
+            for i in 0..cur.len() {
+                if landed.contains(&cur[i].k) {
+                    continue;
+                }
+                let x = &strips[cur[i].k];
+                let others: Vec<Placed> = cur
+                    .iter()
+                    .enumerate()
+                    .filter(|(j, _)| *j != i)
+                    .map(|(_, q)| q.clone())
+                    .collect();
+                let from = laid_cut.get(&x.host).copied().unwrap_or(x.host_cut);
+                if let Some(q) = land_lapped(&strips, &cur[i], &others, s, from) {
+                    lap_ks.insert(q.k);
+                    cur[i] = q;
+                }
+            }
+            let all = cur
+                .iter()
+                .all(|p| landed.contains(&p.k) || lap_ks.contains(&p.k));
+            if !lap_ks.is_empty() && all {
+                for p in cur.iter().filter(|p| lap_ks.contains(&p.k)) {
+                    let x = &strips[p.k];
+                    let past = if p.cut < -1e-9 {
+                        format!(
+                            "its steel run {} past the work point (onto the flange towards its \
+                             {}, not beyond it)",
+                            mm_text(-p.cut),
+                            if x.u[1] < 0.0 {
+                                "toe"
+                            } else if x.inside {
+                                "root fillet"
+                            } else {
+                                "heel"
+                            }
+                        )
+                    } else {
+                        format!("pulled back {}", mm_text(p.cut))
+                    };
+                    plan.notes.push(format!(
+                        "{}: {LAPPED} {}'s flange (L34, lap first) — {past}, its bolt(s) on the \
+                         flange between the root fillet and the toe's edge distance: bolted \
+                         directly, no plate; its line still through the work point (not moved \
+                         sideways: no eccentricity added)",
+                        x.member, x.host
+                    ));
+                }
+                lapped_ks.extend(lap_ks.iter().copied());
+                laid3.extend(solids_of(&strips, &cur, 0.0, s, None));
+                for p in &cur {
+                    laid_cut.insert(strips[p.k].member.clone(), cut_of(&strips[p.k], p));
+                }
+                placed_all.extend(cur);
+                direct_planes.push(*plane_key);
+                continue;
+            }
+        }
         if !direct && s.direct_moved && !plated {
             let tp = placed.iter().map(|p| strips[p.k].own_t).fold(0.0, f64::max);
             let most = s.shift_limit.min(tp);
@@ -4568,6 +4672,7 @@ fn plan_avoiding(
                 None => Onto::Member(x.host.clone()),
             },
             bolts: x.give.clone(),
+            lapped: lapped_ks.contains(&p.k),
         });
     }
     // L10 (the owner, 2026-11-21: "here there are 2 bolts not used in the
@@ -7391,6 +7496,24 @@ fn cut_need(
     s: &LayoutSettings,
     moved: f64,
 ) -> (f64, Option<String>) {
+    let (need, by) = cut_need_lap(strips, k, placed, s, moved, false);
+    (need.max(0.0), by)
+}
+
+/// [`cut_need`] without its floor at the work point where `lap` (O44 L34,
+/// lap first): the least cut — below 0: the steel past the work point —
+/// that keeps strip `k` on the flange's side of its heel (on the inner
+/// face: of its root fillet), clear of everything [`cut_need`] keeps it
+/// clear of, and, for an end leaving the joint over the heel, not past the
+/// flange's toe.
+fn cut_need_lap(
+    strips: &[Strip],
+    k: usize,
+    placed: &[Placed],
+    s: &LayoutSettings,
+    moved: f64,
+    lap: bool,
+) -> (f64, Option<String>) {
     let x = &strips[k];
     let lat = [x.lat[0] + moved, x.lat[1] + moved];
     // Its leg on the flange's side of the heel (a member leaving the
@@ -7428,6 +7551,15 @@ fn cut_need(
         if c > need {
             need = c;
             by = Some(format!("the heel of {}", x.host));
+        }
+        // (L34) Lapped, an end leaving over the heel: its steel not past
+        // the flange's toe.
+        if lap && x.u[1] < -1e-6 {
+            let c = (x.width - x.at(0.0, l)[1]) / x.u[1];
+            if c > need {
+                need = c;
+                by = Some(format!("the toe of {}", x.host));
+            }
         }
     }
     // The bolts not laid out on this face: each a disc to keep clear of.
@@ -7480,8 +7612,86 @@ fn cut_need(
             }
         }
     }
-    (need.max(0.0), by)
+    (need, by)
 }
+
+/// O44 L34 (lap first, [`LayoutSettings::lap_first`]): end `p` of a face
+/// that would go onto a plate **slid along its own axis** — pulled back, or
+/// run past the work point (a cut below 0) — so that every bolt lands on
+/// the flange: clear of its heel's leg and root by the nut, the edge
+/// distance from its toe, on the steel of what it bolts onto past where
+/// that starts (`from`) by the end distance; its steel on the flange's side
+/// of the heel (inner face: of the root fillet), not past the toe, clear of
+/// the ends `others` as they lie and of the fixed steel. Of the cuts that
+/// fit, the one that puts the middle of its bolts nearest the middle of
+/// that band (about the usual back mark). Not moved sideways: its line
+/// stays through the work point. None: nothing fits, or it is not such an
+/// end (a leg, more bolts than [`LayoutSettings::lap_bolts_max`], near
+/// parallel to what it bolts onto, a cut given by hand, off its flange,
+/// over the heel onto a bent plate, between a built-up member's angles).
+fn land_lapped(
+    strips: &[Strip],
+    p: &Placed,
+    others: &[Placed],
+    s: &LayoutSettings,
+    from: f64,
+) -> Option<Placed> {
+    let x = &strips[p.k];
+    if x.hand_cut.is_some()
+        || x.tilted.is_some()
+        || x.over.is_some()
+        || x.between.is_some()
+        || x.through.is_some()
+        || x.rank.0 == ClassRank::Leg as u8
+        || x.bolts.is_empty()
+        || x.bolts.len() > s.lap_bolts_max
+        || x.u[1].abs() < LAP_SLOPE_MIN
+    {
+        return None;
+    }
+    let limit = s.pull_back.min(x.half - bolt_run(x));
+    let floor = x.floor.as_ref().map(|f| f.0);
+    let (need, _) = cut_need_lap(strips, p.k, others, s, p.moved, true);
+    // (A clash after writing asked a least cut: never below it.)
+    let mut lo = floor.map_or(need, |f| need.max(f)).max(-limit);
+    let mut hi = limit;
+    let (lo_y, hi_y) = (x.t + x.r + x.nut, x.width - x.edge);
+    let mut mid = 0.0;
+    for (along, line) in &x.bolts {
+        let l = x.gauges.get(*line).copied().unwrap_or(0.0) + p.moved;
+        let q = x.at(*along, l);
+        mid += q[1] / x.bolts.len() as f64;
+        narrow(&mut lo, &mut hi, q[1], x.u[1], lo_y, hi_y);
+        if x.host_ends {
+            narrow(
+                &mut lo,
+                &mut hi,
+                (q[0] - x.w[0]) * x.host_along,
+                x.u[0] * x.host_along,
+                from + x.host_end,
+                f64::INFINITY,
+            );
+        }
+    }
+    let (lo, hi) = (ceil_to(lo, 0.001), (hi * 1000.0 + 1e-6).floor() / 1000.0);
+    if !(lo.is_finite() && hi.is_finite()) || lo > hi + 1e-9 {
+        return None;
+    }
+    // The middle of its bolts on the middle of the band.
+    let want = round_to(((lo_y + hi_y) / 2.0 - mid) / x.u[1], 0.001);
+    let cut = want.clamp(lo, hi.max(lo));
+    partner_misfit(x, cut, p.moved, s).is_none().then_some(Placed {
+        k: p.k,
+        cut,
+        moved: p.moved,
+    })
+}
+
+/// The least slope of an end across the flange it bolts onto (the sine of
+/// the angle between them) for it to be lapped (O44 L34): below it (about
+/// 15°) sliding it along its axis hardly moves its bolts across the flange.
+/// The program's value, not a standard's.
+const LAP_SLOPE_MIN: f64 = 0.26;
 
 /// The words of an end left because the bolts of a member left as it is
 /// bolting onto it would not stay on it (L8, [`LayoutSettings::partner_bolts`]).
@@ -7727,6 +7937,7 @@ pub(crate) fn hold_by_base(
             off: 0.0,
             on_gauge: false,
             onto: Onto::Plate(k),
+            lapped: false,
             bolts,
         });
         let head = format!("{m}: ");
