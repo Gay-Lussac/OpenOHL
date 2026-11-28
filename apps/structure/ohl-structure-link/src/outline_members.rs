@@ -581,9 +581,10 @@ fn buckling_length(m: &ohl_structures::structures::TypeMember, length: f64) -> f
 /// more than this apart, degrees (the core's in-line angle).
 const TWO_WAYS_DEG: f64 = ohl_structures_fe::bracing::IN_LINE_DEG;
 
-/// Per member of `t` its two lengths for the first choice, m: its own
-/// ([`buckling_length`]: its `lk`, else `k` × its length — the slenderness
-/// rule's) and the Euler rule's, along
+/// Per member of `t` two lengths, m: its own ([`buckling_length`]: its
+/// `lk`, else `k` × its length) and its buckling length for the first
+/// choice (the slenderness rule's and the Euler rule's: measured on real
+/// towers, a start by the pieces' own lengths did not solve), along
 /// its run — the members continuing it in line, [`ohl_structures_fe::bracing`]
 /// — from the nearest point **held in two directions** square to the run
 /// (two members not in one plane with it, or a support) on one side to the
@@ -724,7 +725,7 @@ pub(crate) fn first_choice(
         .map(|&k| {
             let of = |v: &[f64]| v.get(k).copied().unwrap_or(0.0);
             (
-                lk[k][0],
+                lk[k][1],
                 s.start_slenderness[roles[k].0.place()],
                 forces.map_or(0.0, |f| of(f.tension)),
                 forces.map_or(0.0, |f| of(f.compression)),
@@ -1406,7 +1407,7 @@ pub fn create(
             .unwrap_or(RoleFrom::Shape);
         let longest = ks
             .iter()
-            .map(|&k| lk.get(k).map_or(0.0, |l| l[0]))
+            .map(|&k| lk.get(k).map_or(0.0, |l| l[1]))
             .fold(0.0, f64::max);
         let passes =
             !c.over_target && (c.not_sized || matches!(c.basis, Basis::Passes | Basis::FitNotMet));
