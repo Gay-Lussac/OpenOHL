@@ -314,26 +314,26 @@ pub struct Sizing {
 
 /// A section of the library a group may take.
 #[derive(Debug, Clone, PartialEq)]
-struct Candidate {
-    id: String,
+pub(crate) struct Candidate {
+    pub(crate) id: String,
     /// kg/m.
-    mass: f64,
+    pub(crate) mass: f64,
     /// m².
-    area: f64,
+    pub(crate) area: f64,
     /// Pa.
-    fy: Option<f64>,
+    pub(crate) fy: Option<f64>,
 }
 
 /// The mass per metre of library section `s`, kg/m (none: no material
 /// density known).
-fn mass_per_metre(lib: &SectionLibrary, s: &ohl_sections::Section) -> Option<f64> {
+pub(crate) fn mass_per_metre(lib: &SectionLibrary, s: &ohl_sections::Section) -> Option<f64> {
     let m = lib.material_of(s)?;
     let a = s.properties().area;
     (m.density > 0.0 && a > 0.0).then_some(a * m.density)
 }
 
 /// The family of library section `s`: its shape's kind and its material.
-fn family(lib: &SectionLibrary, s: &ohl_sections::Section) -> (String, Option<String>) {
+pub(crate) fn family(lib: &SectionLibrary, s: &ohl_sections::Section) -> (String, Option<String>) {
     (
         s.shape.as_str().to_owned(),
         lib.material_of(s).map(|m| m.id.clone()),
@@ -346,11 +346,20 @@ fn family(lib: &SectionLibrary, s: &ohl_sections::Section) -> (String, Option<St
 fn candidates(lib: &SectionLibrary, id: &str) -> Option<Vec<Candidate>> {
     let s = lib.section(id)?;
     mass_per_metre(lib, s)?;
-    let f = family(lib, s);
+    Some(family_candidates(lib, &family(lib, s)))
+}
+
+/// The sections of the library of family `f` (a shape's name in files, a
+/// material's id), the lightest first (then the smaller area, then the
+/// id); those without a known mass left out.
+pub(crate) fn family_candidates(
+    lib: &SectionLibrary,
+    f: &(String, Option<String>),
+) -> Vec<Candidate> {
     let mut out: Vec<Candidate> = lib
         .sections
         .iter()
-        .filter(|x| family(lib, x) == f)
+        .filter(|x| family(lib, x) == *f)
         .filter_map(|x| {
             Some(Candidate {
                 id: x.id.clone(),
@@ -367,7 +376,7 @@ fn candidates(lib: &SectionLibrary, id: &str) -> Option<Vec<Candidate>> {
             .then(a.id.cmp(&b.id))
     });
     out.dedup_by(|a, b| a.id == b.id);
-    Some(out)
+    out
 }
 
 /// The member groups of `t` the sizer takes (members with a section,
@@ -484,7 +493,10 @@ pub fn sizing_groups(t: &StructureType, model: &Model, split: &[String]) -> Vec<
 pub const SECTION_FIELDS: [&str; 2] = ["thickness", "width_thickness"];
 
 /// The `[[member]]` table of `id` in `doc`.
-fn member_table<'a>(doc: &'a mut DocumentMut, id: &str) -> Option<&'a mut toml_edit::Table> {
+pub(crate) fn member_table<'a>(
+    doc: &'a mut DocumentMut,
+    id: &str,
+) -> Option<&'a mut toml_edit::Table> {
     doc.get_mut("member")?
         .as_array_of_tables_mut()?
         .iter_mut()
@@ -493,7 +505,7 @@ fn member_table<'a>(doc: &'a mut DocumentMut, id: &str) -> Option<&'a mut toml_e
 
 /// Member `id`'s section set to `section` in `doc`, the design data fields
 /// describing the old section removed; the fields removed.
-fn set_section(doc: &mut DocumentMut, id: &str, section: &str) -> Vec<&'static str> {
+pub(crate) fn set_section(doc: &mut DocumentMut, id: &str, section: &str) -> Vec<&'static str> {
     let Some(t) = member_table(doc, id) else {
         return Vec::new();
     };
@@ -551,20 +563,20 @@ fn with_choice(
 
 /// The forces of one structure: its model (sections as in the text) and
 /// each case solved.
-struct Forces {
-    model: Model,
+pub(crate) struct Forces {
+    pub(crate) model: Model,
     /// The cases solved (the light count's where it applies).
     cases: Vec<CaseToRun>,
     /// Per case its solution.
     solutions: Vec<Solution>,
     /// Per member the largest |N| / strength over the cases, N.
-    axial: Vec<f64>,
+    pub(crate) axial: Vec<f64>,
     /// Per member: compressed in a case.
     compressed: Vec<bool>,
     /// Per member its largest tension over the strength factor, N.
-    tension: Vec<f64>,
+    pub(crate) tension: Vec<f64>,
     /// Per member its largest compression over the strength factor, N.
-    compression: Vec<f64>,
+    pub(crate) compression: Vec<f64>,
 }
 
 /// A fresh budget for one case: 200 iterations, 30 s, `budget`'s cancel.
@@ -589,10 +601,10 @@ fn cancelled(budget: &Budget) -> bool {
 /// a refusal names as moving most, with those joints' places (empty for
 /// any other refusal).
 #[derive(Debug, Clone)]
-struct NotSolved {
-    words: String,
-    members: Vec<String>,
-    around: Vec<String>,
+pub(crate) struct NotSolved {
+    pub(crate) words: String,
+    pub(crate) members: Vec<String>,
+    pub(crate) around: Vec<String>,
     places: Vec<[f64; 3]>,
 }
 
@@ -637,7 +649,11 @@ fn members_at(model: &Model, joints: &[String]) -> Vec<String> {
 /// The structure of `text` (its model, the counted self-weight as the run
 /// takes it) with every case solved. Err: the model does not build, or a
 /// case does not solve (named, with the members its buckling mode names).
-fn forces(input: &SizingInput, text: &str, budget: &Budget) -> Result<Forces, NotSolved> {
+pub(crate) fn forces(
+    input: &SizingInput,
+    text: &str,
+    budget: &Budget,
+) -> Result<Forces, NotSolved> {
     use ohl_structures::LibraryItem as _;
     let t = StructureType::parse(Path::new("structure.ohls"), text).map_err(|e| e.message)?;
     let mut model = crate::model_of(&t, text, input.dir, input.sections)?;
@@ -1348,6 +1364,22 @@ pub fn size_with(
     budget: &Budget,
     progress: &(dyn Fn(&str) + Sync),
 ) -> Result<Sizing, String> {
+    size_from(input, budget, progress, None, (2, MAX_REPAIRS))
+}
+
+/// [`size_with`], the forces of the structure as it is given where they
+/// are worked out already (`first`: of `input.text`, by [`forces`]), and
+/// how a choice the structure does not solve with is taken back where the
+/// solver names no group (`take_back`: the nearer 1/n of the groups made
+/// lighter each time, and the most times before every group goes back —
+/// [`size_with`]: the nearer half, [`MAX_REPAIRS`]).
+pub(crate) fn size_from(
+    input: &SizingInput,
+    budget: &Budget,
+    progress: &(dyn Fn(&str) + Sync),
+    first: Option<Forces>,
+    take_back: (usize, usize),
+) -> Result<Sizing, String> {
     let started = Instant::now();
     let s = input.settings;
     if !(s.target > 0.0 && s.target <= 1.0) {
@@ -1371,8 +1403,13 @@ pub fn size_with(
     progress("the detailing practice in force");
     let rules = FitRules::for_structure(input.structure, input.text, input.dir);
     let mut cache = FitCache::default();
-    progress("the structure as it is: forces");
-    let f0 = forces(input, input.text, budget).map_err(|e| e.words)?;
+    let f0 = match first {
+        Some(f) => f,
+        None => {
+            progress("the structure as it is: forces");
+            forces(input, input.text, budget).map_err(|e| e.words)?
+        }
+    };
     let groups = sizing_groups(input.structure, &f0.model, &s.split);
     if groups.is_empty() {
         return Err("no member with a section to size (a level 3 structure is needed)".into());
@@ -1521,7 +1558,7 @@ pub fn size_with(
                             (0..groups.len()).filter(|&g| is_lighter(g)).collect();
                         repairs += 1;
                         let mut back = Vec::new();
-                        if repairs < MAX_REPAIRS {
+                        if repairs < take_back.1 {
                             back = lighter(&e.members);
                             if back.is_empty() {
                                 back = lighter(&e.around);
@@ -1554,7 +1591,11 @@ pub fn size_with(
                                 let mut by: Vec<(f64, usize)> =
                                     all.iter().map(|&g| (near(g), g)).collect();
                                 by.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-                                back = by.iter().take(all.len().div_ceil(2)).map(|x| x.1).collect();
+                                back = by
+                                    .iter()
+                                    .take(all.len().div_ceil(take_back.0.max(1)))
+                                    .map(|x| x.1)
+                                    .collect();
                             }
                         }
                         if back.is_empty() {

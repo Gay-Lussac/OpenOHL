@@ -5568,8 +5568,48 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
   leg bolts shared: β_p by hand). Measured on eight private towers (kept
   privately): with the quarter-capacity bolts 83 bolt proposals and no
   group left above the target (stage 1b: 7), CPU 510 s (stage 1b 698 s).
-- [ ] Stage 2 (M): level 3 members created from a level 2 outline (a
+- [x] Stage 2 (M): level 3 members created from a level 2 outline (a
   first section per member from its role and length, then stage 1).
+  **Built 2026-11-28, in active development, not approved yet**
+  ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/outline-members.md),
+  [user guide](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/outline-members.md),
+  [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-28-o49-stage-2-level-3-members-created-from-a-level-2-outline)).
+  **The role** of each member: its class, else the body generator's leg
+  and redundant groups, else the shape (a leg within 30° of the vertical
+  in line from a foot; within 5° of the horizontal a horizontal; else a
+  diagonal; never a redundant from the shape — said NOT ON THE SAFE SIDE
+  with its three parts). **The groups**: the file's kept; proposed for
+  members with neither a group nor a section (the same role, pieces in
+  line within 1° one part, mirror images about x and y one group; named
+  `leg-1`, `diagonal-3`… bottom up). **The first choice**, the program's
+  own starting rule (not a code's): per group the lightest section of the
+  role's family (the library's equal angles by default, a family per role
+  as a setting) with L_k/r at most 100 / 150 / 150 / 200 (L_k along the
+  member's run between the points held in two directions) and the largest
+  force — a first-order solve — at most 50 % of A·f_y and, in compression,
+  of the Euler load; where the structure then does not solve, the groups
+  the solver names start two sections up (said). **Then stage 1** from
+  that start. Proposals only: Design › Create the members from the
+  outline… (the proposal table per group with role, longest member, first
+  and final choice, usage, mass, joint fit; Apply one undo step writing
+  section, proposed group and class; Escape cancels) and
+  `ohl-structure-size --create`. A section given by hand is kept unless
+  its group is ticked; a group no section of the library passes for is
+  not written — its members stay outline members, the structure level 2
+  there, said. No core, interface or file format change. Validation
+  `structsize-006` (the first choice by hand, the final choice by brute
+  force over 216 combinations). Measured on the eight private towers
+  stripped to outlines (kept privately; the table in the theory page):
+  every member created and passing in both variants (the towers' groups
+  kept: 2 353 groups, 197.5 t; groups proposed: 3 859 groups, 205.0 t;
+  as built 259.5 t), none above the target, none left without a section;
+  but 43 to 49 % heavier than stage 1 reaches from the towers' real
+  sections (137.8 t) — 510 to 520 groups went back to the heavy first
+  choice where the structure did not solve with a lighter one (three
+  towers end heavier than as built), and every role is chosen from one
+  steel by default; 978 and 1 001 s of CPU time (stage 1: 571 s). A
+  passing level 3 design to start from, not yet the lightest (owner
+  questions 9 and 10).
 - [ ] Stage 3 (M): the joint layout's "bigger member" option calling the
   sizer for the member (one group, its joint's members' fit as the
   target).
@@ -5590,6 +5630,49 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
    side, said per group); revisit with stage 4.*
 3. Groups whose members carry capacities written by hand are left as
    they are. *Recommended: keep (they describe the old section).*
+4. (Stage 2) A leg running straight from the foot to the top is
+   proposed as one group, one section: an outline does not say where the
+   leg is spliced, and the owner's rule makes pieces in line of one
+   section one part. Real towers step their legs down two or three
+   times. *Recommended: a "splice here" mark on a joint (or a longest
+   piece length as a detailing-practice value, e.g. the shop's bar
+   length) that ends a proposed leg group there — the next step if the
+   owner wants lighter legs from an outline; until then the designer
+   splits the proposed leg group by hand.*
+5. (Stage 2) The starting values (slenderness 100 / 150 / 150 / 200, 50 %
+   of A·f_y and of the Euler load) are the program's own. *Recommended:
+   keep them as defaults; a code plugin could give its own through an
+   additive optional export later (not needed: the final choice is the
+   plugin's already).*
+6. (Stage 2) A member without a class is never taken as a redundant from
+   the shape (said NOT ON THE SAFE SIDE). *Recommended: keep; a body
+   generator's redundants are known and classed. A geometric rule (a
+   member whose ends lie inside two other members' runs) could propose
+   the class later, as a proposal the designer confirms.*
+7. (Stage 2) Supports are never guessed: an outline without a supported
+   joint is refused. *Recommended: keep (Design › Support the feet is one
+   click).*
+8. (Stage 2) The mirror images that make one proposed group are those
+   about x and y; the transverse and the longitudinal faces of a square
+   tower stay two groups (different forces). *Recommended: keep; a
+   setting "the four faces alike" if the owner wants the repetition.*
+9. (Stage 2, measured) A choice the structure does not solve with goes
+   back to the first choice, which is heavy (its buckling length runs
+   between the points held in two directions — a start by the pieces'
+   own lengths did not solve on three of the five towers tried): on three
+   towers 155 to 177 groups ended there and the result is heavier than
+   as built. *Recommended: build next a take-back that steps a group
+   back section by section (half-way to its start each time) instead of
+   all the way, in stage 1 and stage 2 alike — the "finer take-back"
+   already noted for stage 1 —, measured on the same towers before it
+   replaces today's rule.*
+10. (Stage 2, measured) Every role is chosen from one family by default
+   (the library's equal angles of its most numerous steel); the towers'
+   own groups use several steels, which alone leaves the result up to
+   19 % above stage 1. *Recommended: keep the default (the program
+   cannot know the steels a builder stocks) and let the detailing
+   practice name the steel per role, so that a utility's practice file
+   carries it.*
 
 ### Done and taken out of this list
 Built, in active development (not approved yet).

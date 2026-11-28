@@ -18,6 +18,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use ohl_sections::SectionLibrary;
+use ohl_structure_link::outline_members as outline;
 use ohl_structure_link::plugin_check;
 use ohl_structure_link::sizing::{self, Settings, SizingInput};
 use ohl_structure_loads::{LoadCaseRecipe, LoadTable};
@@ -77,10 +78,28 @@ fn sized(text: &str, lib: &SectionLibrary) -> Result<sizing::Sizing, String> {
 /// every member's usage ≤ 1 in a full run, the code's limits (compression
 /// ones on members compressed), no joint-fit problem.
 fn passes(text: &str, lib: &SectionLibrary) -> Result<bool, String> {
+    passes_in(text, lib, &dir())
+}
+
+/// A folder as [`dir`] with the repository's example bolts (invented)
+/// beside the structure: the bolts a member without bolts is checked with.
+fn dir_with_bolts() -> PathBuf {
+    let d = std::env::temp_dir().join(format!("ohl-outline-members-{}", std::process::id()));
+    std::fs::create_dir_all(d.join("Bolts")).unwrap();
+    std::fs::write(
+        d.join("Bolts/example-bolts.ohlb"),
+        include_str!("../../../../libraries/bolts/example-bolts.ohlb"),
+    )
+    .unwrap();
+    d
+}
+
+/// [`passes`] for a structure in folder `d` (its bolt library beside it).
+fn passes_in(text: &str, lib: &SectionLibrary, d: &Path) -> Result<bool, String> {
+    let d = d.to_path_buf();
     let t = StructureType::parse(Path::new("t.ohls"), text).map_err(|e| e.message)?;
     let (table, recipes) = own_table(text, lib);
     let cases = ohl_structure_link::cases_to_run(&table, &recipes, None);
-    let d = dir();
     let run = ohl_structure_link::analyse_structure(
         &ohl_structure_link::RunInput {
             structure: &t,
@@ -111,7 +130,7 @@ fn passes(text: &str, lib: &SectionLibrary) -> Result<bool, String> {
             *compressed.entry(m.id.clone()).or_default() |= m.axial < 0.0;
         }
     }
-    let bolts = ohl_structures::bolts::BoltLibrary::default();
+    let bolts = ohl_structures::bolts::BoltLibrary::beside(&d).0;
     let model = ohl_structures_fe::Model::from_structure_type_with_bolts(text, lib, &bolts, None)?;
     let model = plugin_check::find(model, Some(&d))?;
     if let plugin_check::limits::Limits::Given { limits, .. } =
@@ -222,6 +241,138 @@ impl Calculation for SizeCalculation {
             .collect();
         out.insert("same_choice".into(), f64::from(u8::from(chosen == choice)));
         Ok(out)
+    }
+}
+
+/// The answer of Create the members from the outline for `text`.
+fn created(text: &str, lib: &SectionLibrary) -> Result<outline::Creation, String> {
+    let t = StructureType::parse(Path::new("t.ohls"), text).map_err(|e| e.message)?;
+    let (table, recipes) = own_table(text, lib);
+    let cases = ohl_structure_link::cases_to_run(&table, &recipes, None);
+    let d = dir_with_bolts();
+    outline::create(
+        &outline::Input {
+            structure: &t,
+            text,
+            dir: Some(&d),
+            sections: lib,
+            table: &table,
+            recipes: &recipes,
+            cases: &cases,
+            settings: &outline::Settings::default(),
+        },
+        &ohl_core::budget::Budget::new(),
+        &|_| {},
+    )
+}
+
+/// The leg width of equal angle `id`, mm.
+fn leg_width(lib: &SectionLibrary, id: &str) -> f64 {
+    match lib.section(id).map(|s| &s.shape) {
+        Some(ohl_sections::Shape::EqualAngle { h, .. }) => (h * 1e3).round(),
+        _ => f64::NAN,
+    }
+}
+
+/// `structure.create` for the validation case `structsize-006`: the
+/// first and final choice of Create the members from the outline, and the
+/// brute force's lightest passing combination for its three groups.
+struct CreateCalculation;
+
+const CREATED_GROUPS: [&str; 3] = ["leg-1", "horizontal-1", "diagonal-1"];
+
+impl Calculation for CreateCalculation {
+    fn id(&self) -> &'static str {
+        "structure.create"
+    }
+
+    fn description(&self) -> &'static str {
+        "OHL-Structure's Create the members from the outline on a level 2 structure (its own \
+         [[load]]s), with a brute force over every combination of the library's sections for \
+         its proposed groups (leg-1, horizontal-1, diagonal-1)"
+    }
+
+    fn run(&self, i: &Inputs) -> Result<Outputs, String> {
+        let (text, lib) = inputs(i)?;
+        let c = created(&text, &lib)?;
+        let mut out = Outputs::new();
+        let of = |name: &str| {
+            c.groups
+                .iter()
+                .position(|g| g.name == name)
+                .ok_or(format!("no group {name}"))
+        };
+        for (name, key) in CREATED_GROUPS.iter().zip(["leg", "horizontal", "diagonal"]) {
+            let k = of(name)?;
+            out.insert(format!("first_{key}"), leg_width(&lib, &c.groups[k].first));
+            out.insert(
+                format!("final_{key}"),
+                leg_width(&lib, &c.sizing.groups[k].to),
+            );
+        }
+        out.insert("left_bare".into(), c.left_bare() as f64);
+        out.insert("over_target".into(), c.sizing.over_target.len() as f64);
+        out.insert("mass_total".into(), c.sizing.mass[1]);
+        let applied = outline::apply(&text, &c, &c.takeable())?;
+        let t = StructureType::parse(Path::new("t.ohls"), &applied).map_err(|e| e.message)?;
+        out.insert(
+            "level_after".into(),
+            match t.detail() {
+                ohl_structures::Detail::Stick => 1.0,
+                ohl_structures::Detail::Outline => 2.0,
+                ohl_structures::Detail::Design => 3.0,
+                ohl_structures::Detail::Joints => 4.0,
+            },
+        );
+        // Brute force on the applied structure (its groups and classes):
+        // every combination, the lightest passing.
+        let with = |choice: [&str; 3]| -> String {
+            let mut doc: toml_edit::DocumentMut = applied.parse().unwrap();
+            for m in doc["member"].as_array_of_tables_mut().unwrap().iter_mut() {
+                let g = m["group"].as_str().unwrap().to_owned();
+                let k = CREATED_GROUPS.iter().position(|n| *n == g).unwrap();
+                m["section"] = toml_edit::value(choice[k]);
+            }
+            doc.to_string()
+        };
+        let ids: Vec<String> = lib.sections.iter().map(|x| x.id.clone()).collect();
+        let mut best: Option<(f64, [String; 3])> = None;
+        for a in &ids {
+            for b in &ids {
+                for d in &ids {
+                    let t = with([a, b, d]);
+                    let m = mass(&t, &lib);
+                    if best.as_ref().is_some_and(|x| x.0 <= m) {
+                        continue;
+                    }
+                    if passes_in(&t, &lib, &dir_with_bolts())? {
+                        best = Some((m, [a.clone(), b.clone(), d.clone()]));
+                    }
+                }
+            }
+        }
+        let (m, choice) = best.ok_or("no combination passes")?;
+        out.insert("brute_mass_total".into(), m);
+        let chosen: Vec<String> = CREATED_GROUPS
+            .iter()
+            .map(|n| of(n).map(|k| c.sizing.groups[k].to.clone()))
+            .collect::<Result<_, _>>()?;
+        out.insert("same_choice".into(), f64::from(u8::from(chosen == choice)));
+        Ok(out)
+    }
+}
+
+/// The validation case of stage 2 (`benchmarks/outline-members.toml`).
+#[test]
+fn validation_case_structsize_006() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("benchmarks");
+    let cases = ohl_validation::load_cases(&root).unwrap();
+    assert!(cases.iter().any(|c| c.case.id == "structsize-006"));
+    let mut registry = Registry::new();
+    registry.register(Box::new(CreateCalculation));
+    for c in cases.into_iter().filter(|c| c.case.id == "structsize-006") {
+        let r = ohl_validation::run_case(&registry, c);
+        assert!(r.passed(), "{:#?}", r.outcome);
     }
 }
 

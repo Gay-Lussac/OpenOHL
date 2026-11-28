@@ -54,6 +54,72 @@ Built, in active development, not approved yet
   is measured from the work point with the end's own planned plate
   thickness.
 
+## 2026-11-28 (O49 stage 2: level 3 members created from a level 2 outline)
+
+Built, in active development, not approved yet
+([theory](../theory/outline-members.md),
+[user guide](../user-guide/outline-members.md), roadmap O49 stage 2), on
+the owner's go-ahead of 2026-11-26 for the member sizer's plan ("Okay go
+ahead with the builder") and the standing "continue the structure plans,
+report only".
+
+- **What it does**: Design › Create the members from the outline… and
+  `ohl-structure-size --create` propose a section for every member
+  without one — the role of each member, groups for the members without
+  one, a first choice per group, then the member sizer (stage 1) from
+  that start. Proposals only: Apply writes the ticked groups (section,
+  proposed group, class where the file had none) as one undo step.
+- **Decided while building** (each a question for the owner in the
+  roadmap where it is a choice):
+  - *The first choice is the program's own starting rule, not a code's*:
+    slenderness at most 100 (legs), 150 (diagonals, horizontals), 200
+    (redundants), the largest force at most 50 % of A·f_y and, in
+    compression, of the Euler load. The values are below the bundled
+    codes' limits so that the start meets them; the final choice is
+    always the code plugin's.
+  - *The first choice's buckling length* is measured along the member's
+    run between the points held in two directions, not the piece between
+    two joints: found on the private towers, where a start by the pieces'
+    lengths buckled in the second-order solve at joints braced in one
+    plane only.
+  - *The forces for the first choice come from a first-order solve*; the
+    structure must then solve as its file says. Where it does not, the
+    groups of the members the solver names start two sections up (at
+    most 12 times) — said; never silently.
+  - *Roles*: the class, else the body generator's leg and redundant
+    groups, else the shape. The shape never makes a member a redundant:
+    said NOT ON THE SAFE SIDE with its three parts. The class worked out
+    is written with Apply (the code's limits depend on it), shown in the
+    Role column.
+  - *Groups*: existing groups kept; proposed for members with neither a
+    group nor a section — the same role, pieces in line within the
+    core's 1° one part (the owner's rule of 2026-11-19: the same section
+    is one part), mirror images about x and y one group.
+  - *No section passes*: the group is not written by Apply, whatever is
+    ticked; its members stay outline members and the structure stays
+    level 2 (its level is worked out from the file).
+  - *Hand-given sections kept* unless the group is ticked to be sized
+    too; members of such a group without a section take the group's own.
+  - *Supports are never guessed*: an outline without a supported joint is
+    refused, said.
+- **No core, interface or file format change** (the structure file stays
+  at version 32): `section`, `group` and `design.class` are existing
+  fields. The link crate's sizer got a second entry taking the forces
+  already solved and how fine a choice that does not solve is taken back
+  (`size_from`; the nearer eighth of the groups made lighter instead of
+  the nearer half when it starts from an outline); Choose the members is
+  unchanged.
+- **Found by measuring, said**: from an outline the result on real
+  towers is a passing level 3 design but heavier than the member sizer
+  reaches from the towers' real sections — a choice the structure does
+  not solve with goes back to the first choice, the program's heavy
+  start (the numbers are with the private results; the questions in the
+  roadmap).
+- Validation `structsize-006` (the first choice by hand, the final
+  choice by brute force over 216 combinations). Measured on the eight
+  private towers stripped to outlines (kept privately).
+
+
 ## 2026-11-28 (joint layout: honest counts and lap first built, L34 steps 1 and 2's first rule)
 
 Built the same day, in active development, not approved yet
