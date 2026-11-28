@@ -32,8 +32,8 @@
 //!
 //! Each is added to the joint's reasons ([`crate::JointOutcome::hand`], the
 //! layout record's `hand` row) in words [`crate::left_reasons`] sorts into
-//! the classes [`crate::LeftReason::PlateNotHeld`] and
-//! [`crate::LeftReason::ClashLeft`]: the joint is then *not whole* in the
+//! the classes [`crate::left_reasons::LeftReason::PlateNotHeld`] and
+//! [`crate::left_reasons::LeftReason::ClashLeft`]: the joint is then *not whole* in the
 //! run's counts, the run's notes, Lay out joints, the review of the joints
 //! left and `ohl-structure-layout left`. Nothing in the file's steel, bolts
 //! or plates is changed by this: only the count and the record's reasons.
@@ -41,7 +41,7 @@
 //! **On the safe side**: the look is at the file as written and can only
 //! take a joint out of the whole ones, never put one in. Which plates are
 //! held is read from what the file gives — whether the holding bolts given
-//! are *enough* is the joint checks' question ([`crate::joint_groups`]),
+//! are *enough* is the joint checks' question (the joint bolt groups' checks),
 //! not this one.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -52,11 +52,11 @@ use crate::joints::{Arrival, JointDetail, PlateDetail};
 use crate::layout_run::{LayoutRecord, LayoutRun, RunAsk};
 
 /// The words of a plate that nothing holds start with this (then the
-/// plate's id; [`crate::LeftReason::PlateNotHeld`]).
+/// plate's id; [`crate::left_reasons::LeftReason::PlateNotHeld`]).
 pub const NOT_HELD: &str = "nothing holds plate ";
 
 /// The words of a clash left at a joint written start with this (then the
-/// clash's own words; [`crate::LeftReason::ClashLeft`]).
+/// clash's own words; [`crate::left_reasons::LeftReason::ClashLeft`]).
 pub const CLASH_LEFT: &str = "a clash left: ";
 
 /// How far a bolt on a plate may lie from a flange's face, beyond the
