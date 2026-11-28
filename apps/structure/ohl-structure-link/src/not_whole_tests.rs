@@ -222,7 +222,11 @@ fn a_run_counts_no_joint_whole_with_an_unheld_plate_or_a_clash() {
                 Vec::new()
             };
             // Before L34's count: the plan's reasons only.
-            assert!(b.hand.iter().all(|w| !w.starts_with(NOT_HELD) && !w.starts_with(CLASH_LEFT)));
+            assert!(
+                b.hand
+                    .iter()
+                    .all(|w| !w.starts_with(NOT_HELD) && !w.starts_with(CLASH_LEFT))
+            );
             for w in &found {
                 assert!(o.hand.contains(w), "{}: {w} not in {:?}", o.joint, o.hand);
                 seen += 1;
@@ -242,11 +246,15 @@ fn a_run_counts_no_joint_whole_with_an_unheld_plate_or_a_clash() {
             classes(&joints_left_of_run(&after)),
             classes(&joints_left(&after.text).unwrap())
         );
-        let said = after.notes.iter().any(|n| n.starts_with("honest counts (L34)"));
-        let any = after
-            .joints
+        let said = after
+            .notes
             .iter()
-            .any(|o| o.hand.iter().any(|w| w.starts_with(NOT_HELD) || w.starts_with(CLASH_LEFT)));
+            .any(|n| n.starts_with("honest counts (L34)"));
+        let any = after.joints.iter().any(|o| {
+            o.hand
+                .iter()
+                .any(|w| w.starts_with(NOT_HELD) || w.starts_with(CLASH_LEFT))
+        });
         assert_eq!(said, any, "{:?}", after.notes);
         assert!(!before.notes.iter().any(|n| n.starts_with("honest counts")));
         // A run again on the result: as a run again without the count,
@@ -258,5 +266,8 @@ fn a_run_counts_no_joint_whole_with_an_unheld_plate_or_a_clash() {
             assert_eq!(again.text, after.text);
         }
     }
-    assert!(seen > 0, "none of the invented joints has an unheld plate or a clash left");
+    assert!(
+        seen > 0,
+        "none of the invented joints has an unheld plate or a clash left"
+    );
 }

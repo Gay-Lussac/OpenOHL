@@ -95,15 +95,14 @@ mod joint_sheet;
 mod joints;
 #[cfg(test)]
 mod joints_tests;
+#[cfg(test)]
+mod lap_first_tests;
 mod layout_run;
 #[cfg(test)]
 mod layout_run_tests;
 pub mod left_reasons;
-pub mod not_whole;
 #[cfg(test)]
 mod left_reasons_tests;
-#[cfg(test)]
-mod lap_first_tests;
 pub mod leg_roll;
 #[cfg(test)]
 mod leg_roll_tests;
@@ -116,6 +115,7 @@ mod member_solids;
 #[cfg(test)]
 mod member_solids_tests;
 mod member_view;
+pub mod not_whole;
 mod orient;
 #[cfg(test)]
 mod orient_tests;
@@ -174,8 +174,8 @@ pub use in_line::{InLine, in_line_pieces};
 pub use joint_groups::{DOES_NOT_FIT, DOES_NOT_FIT_ASSUMED};
 pub use joint_layout::{
     BEND_RADIUS_RATIO, BEND_SMALL_MAX, BendPlan, BoltArea, CUT_TRIES, EdgeRule, EndPlan, GAP_START,
-    HoldPlan, Join, JoinKind, JointPlan, LayoutSettings, NODE_LIMIT, Onto, OwnPlane,
-    PULL_BACK_START, PlatePlan, RANGE_PRECISION, RangeSearch, Reach, SHIFT_LIMIT_START,
+    HoldPlan, Join, JoinKind, JointPlan, LAP_BOLTS_MAX, LAPPED, LayoutSettings, NODE_LIMIT, Onto,
+    OwnPlane, PULL_BACK_START, PlatePlan, RANGE_PRECISION, RangeSearch, Reach, SHIFT_LIMIT_START,
     SPLICE_UNKNOWN, TILT_MAX, bend_radius, flat_turns, hosts_to_name, hosts_to_name_by, joins_of,
     mm_text, plan_joint, plan_joint_except, plan_joint_with, splice_unknown, weld_throat,
 };

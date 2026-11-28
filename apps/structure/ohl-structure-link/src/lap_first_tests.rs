@@ -107,15 +107,15 @@ fn a_one_bolt_bracing_is_lapped_onto_the_legs_flange_instead_of_a_plate() {
     assert!(o.plan.plates.is_empty() && o.plates.is_empty());
     assert!(o.whole(), "{:?}", o.hand);
     assert!(
-        o.plan
-            .notes
-            .iter()
-            .any(|n| n.starts_with("D1: ") && n.contains(LAPPED) && n.contains("past the work point")),
+        o.plan.notes.iter().any(|n| n.starts_with("D1: ")
+            && n.contains(LAPPED)
+            && n.contains("past the work point")),
         "{:?}",
         o.plan.notes
     );
     // The record's mark; the file's version.
-    let t = ohl_structures::StructureType::parse(std::path::Path::new("t.ohls"), &after.text).unwrap();
+    let t =
+        ohl_structures::StructureType::parse(std::path::Path::new("t.ohls"), &after.text).unwrap();
     let rec = LayoutRecord::of(&t);
     assert!(rec.ends[&("D1".to_owned(), "N2".to_owned())].contains(LAP));
     assert!(after.text.contains("version = 32"), "{}", after.text);
@@ -162,7 +162,11 @@ fn only_light_ends_are_lapped() {
         ..settings()
     };
     let r = run(&tower(), &s);
-    assert!(r.joints.iter().all(|o| o.plan.ends.iter().all(|e| !e.lapped)));
+    assert!(
+        r.joints
+            .iter()
+            .all(|o| o.plan.ends.iter().all(|e| !e.lapped))
+    );
     assert!(!r.text.contains("version = 32"));
 }
 
@@ -177,6 +181,13 @@ fn a_cut_below_zero_is_read() {
     let t = ohl_structures::StructureType::parse(std::path::Path::new("t.ohls"), &text).unwrap();
     assert!((t.connection("D1", "N2").unwrap().cut.unwrap().si() + 0.012).abs() < 1e-12);
     let d = joint_details(&text, &lib(), &Default::default()).unwrap();
-    let a = d.joint("N2").unwrap().arrivals.iter().find(|a| a.member == "D1").unwrap().clone();
+    let a = d
+        .joint("N2")
+        .unwrap()
+        .arrivals
+        .iter()
+        .find(|a| a.member == "D1")
+        .unwrap()
+        .clone();
     assert!((a.cut.value.unwrap() + 0.012).abs() < 1e-9, "{:?}", a.cut);
 }

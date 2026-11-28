@@ -126,7 +126,12 @@ fn parts(j: &JointDetail) -> Vec<Vec<&PlateDetail>> {
     }
     let mut out: Vec<Vec<&PlateDetail>> = groups
         .iter()
-        .map(|g| j.plates.iter().filter(|p| g.contains(p.id.as_str())).collect())
+        .map(|g| {
+            j.plates
+                .iter()
+                .filter(|p| g.contains(p.id.as_str()))
+                .collect()
+        })
         .collect();
     // In the joint's order of each part's first plate.
     let place = |v: &Vec<&PlateDetail>| {
@@ -279,7 +284,12 @@ pub fn found_in(
 
 /// The run's note on the joints [`after_run`] took out of the whole ones:
 /// how many, by what, and the plates counted. None: none.
-fn note(newly: usize, already: usize, plates: (usize, usize), clashes: (usize, usize)) -> Option<String> {
+fn note(
+    newly: usize,
+    already: usize,
+    plates: (usize, usize),
+    clashes: (usize, usize),
+) -> Option<String> {
     if newly + already == 0 {
         return None;
     }
@@ -310,9 +320,7 @@ fn note(newly: usize, already: usize, plates: (usize, usize), clashes: (usize, u
         s(newly),
         if newly == 1 { "is" } else { "are" },
         if already > 0 {
-            format!(
-                " ({already} more with ends left already have the same said of them)"
-            )
+            format!(" ({already} more with ends left already have the same said of them)")
         } else {
             String::new()
         },

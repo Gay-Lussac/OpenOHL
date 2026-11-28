@@ -108,6 +108,8 @@ mod joint_lap_ui_tests;
 #[cfg(test)]
 mod joint_ui_tests;
 #[cfg(test)]
+mod lap_ui_tests;
+#[cfg(test)]
 mod layout_tests;
 #[cfg(test)]
 mod layout_ui_tests;
