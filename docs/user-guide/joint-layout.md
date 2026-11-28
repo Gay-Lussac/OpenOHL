@@ -373,7 +373,7 @@ get [Solve the clashes](#solve-the-clashes) without you opening each one
 
 (2026-11-26, O44 L30; built, in active development, not approved yet.)
 Every member end the layout leaves for a hand detail has its reason; the
-reasons are sorted into fifteen classes, each with what to look at (the
+reasons are sorted into classes, each with what to look at (the
 [theory's table](../theory/joint-layout.md#the-joints-left-by-reason)):
 a clash after laying out, what it bolts onto not fitting after, its leg
 off the flange, its axis out of the flange's face, its outstanding leg
@@ -381,6 +381,11 @@ into the flange, the flange's inner face, its bolts off the flange, its
 plate running into another part, more pull-back than the longest, too
 short for its bolts, a member left losing a bolt, its bolts joining
 nothing, a value given by hand, a form the layout does not make, other.
+Since 2026-11-28 (O44 L34) two more classes say why a joint the layout
+*wrote* is still not whole: **a plate that nothing holds** (no bolts of
+its own onto the member it lies on: the ends on it pass no force into the
+joint) and **a clash left** between parts the layout does not lay out
+there. See [Joints counted honestly, ends lapped](#joints-counted-honestly-ends-lapped).
 
 From the command line, on a laid-out file (`ohl-structure-layout`, a tool
 of its own beside `ohl-structure-export`):
@@ -400,6 +405,61 @@ ohl-structure-layout left tower-laid.ohls --csv tower-left.csv
 is quick on any laid-out file. A whole tower with `--solve-left` takes as
 long as a run and the pass together (see *Time* above): run it in a batch,
 then check the joints class by class.
+
+## Joints counted honestly, ends lapped
+
+(2026-11-28, O44 L34; built, in active development, not approved yet.
+After an engineering review of the layout's results on real towers and
+the owner's "Go ahead with recommendations"; the first two of three
+steps. [Theory](../theory/joint-layout.md#the-joint-layout-made-physically-sound-l34).)
+
+**A joint is whole only when its plates are held and nothing clashes.**
+After every run each joint the layout wrote is looked at as written. One
+with a **plate that nothing holds** — no bolts of its own onto the member
+it lies on, no member's end bolts holding it, not between a built-up
+member's angles, none of its bolts through a flange — or with a **clash
+left** is no longer counted as laid out whole. It is listed with the
+joints left, with its reason (*"nothing holds plate G3: … — D1 on it
+passes no force into the rest of the joint"*, *"a clash left: … and … run
+… mm into each other"*) and what to look at; the run's notes say how many
+("honest counts (L34): …"). Nothing of the steel, bolts or plates is
+changed by this — only what is counted, so expect **fewer joints whole
+than before** on a file with many plates (measured: the theory page).
+
+| Setting | Where | Default | Effect on the results | Time |
+|---|---|---|---|---|
+| A joint with a plate that nothing holds or a clash left is not whole | `ohl-structure-layout run --whole-as-before` turns it off | on | on three of the eight towers 763 joints whole instead of 1 387 (619 of those had a plate that nothing holds, 24 a clash left); the same steel, bolts and plates | about 2 s per tower of about 1 000 joints (the joint details read once more), measured |
+
+**Lap first.** A light bracing or redundant member whose bolts do not land
+on the flange it bolts onto is now **lapped** onto it before a plate is
+tried: slid along its own line — its steel run past the work point, at
+most to the flange's heel (on the inner face to the root fillet), never
+past its toe — until its bolts lie on the flange between the root fillet
+(the nut clear of it) and the toe's edge distance, about on the usual back
+mark. Where every end of that face then lands, the face is bolted
+directly: **no plate**. The end is not moved sideways (its line still runs
+through the work point: no eccentricity added, nothing new for the
+analysis). Each lapped end is said in the run's notes (*"D1: lapped onto
+L2's flange (L34, lap first) — its steel run 66 mm past the work point …
+bolted directly, no plate"*) and marked in the layout's record; a file
+with a lapped end is written at structure file version 32 (a `cut` below
+0). Legs are never lapped; an end with a cut given by hand keeps it.
+
+| Setting | Where | Default | Effect on the results | Time |
+|---|---|---|---|---|
+| Lap a light end onto the flange before a plate | the layout's settings (`lap_first`) | on | on three of the eight towers 297 ends lapped, 188 plates fewer (2 828 to 2 640), 85 joints more whole (763 to 845, 3 lost), 196 joints better and 17 worse | the run 13 % shorter (5 453 to 4 730 s of CPU on the three towers), measured |
+| The most bolts of an end that may be lapped | the layout's settings (`lap_bolts_max`) | 2 | 0: no end lapped; a larger value laps heavier ends too (not measured) | — |
+
+Not built yet of the review's ten recommendations (roadmap O44 L34): one
+bolt through two redundants and the member they bolt onto, clipped
+corners, ends a few degrees off their flange bolted flat, and the plates'
+own rules (as many holding bolts as the members' bolts, a least thickness,
+the pull-back bounded by the plate's thickness, welded gussets off by
+default, one basis for the minimum distances).
+
+![Joint details on an invented joint as the layout left it before L34: a light one-bolt diagonal D1 arriving over the heel of a leg's flange, on a plate G1 that nothing holds — the panel says the joint needs a hand detail because nothing holds the plate](../images/structure-tools/lap-first-before.png)
+
+![The same joint after Lay out joint with lap first: D1's steel run past the work point across the flange, its bolt through the flange between the root fillet and the toe's edge distance, no plate; one undo step, no clash](../images/structure-tools/lap-first-after.png)
 
 ## Leg or chord turned against its joints
 

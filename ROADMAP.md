@@ -5214,19 +5214,77 @@ only where it helps):
   the results on real towers, kept privately, with ten questions each
   with a recommendation; the owner: *"Go ahead with recommendations"* —
   [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-28-owner-answers-the-joint-layout-made-physically-sound-the-reviews-ten-recommendations-l34)).
-  In three steps, each measured before the next:
-  - Step 1, **honest counts**: a joint is never counted whole with a
-    plate that nothing holds or with a clash left at it (answer 10).
-  - Step 2, **lap first**: secondary members lapped onto the flange they
-    bolt onto, their work point on its gauge line (1); one bolt through
-    two redundants and the member they bolt onto (2); clipped corners
-    (9); ends a few degrees off their flange bolted flat (5). A plate
-    only where lapping does not fit.
-  - Step 3, **plates that are real**: holding bolts as many as the
+  In three steps, each measured before the next
+  ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-joint-layout-made-physically-sound-l34)).
+  **Step 1 and the first rule of step 2 built 2026-11-28, in active
+  development, not approved yet; the rest open.**
+  - [x] Step 1, **honest counts** (answer 10): after every run each joint
+    written is looked at as written; one with a plate that nothing holds
+    (no bolts of its own onto a member, no member's end bolts holding it,
+    not between a built-up member's angles, none of its bolts through a
+    flange, not the joint itself) or with a clash left is **not counted
+    whole** — its reason in the run's notes, the record, Lay out joints,
+    the review of the joints left and `ohl-structure-layout left`
+    (classes *plate-not-held*, *clash-left*). The counts only: no steel,
+    bolt or plate changed. `LayoutSettings::whole_honest` (on),
+    `--whole-as-before`. Measured on the eight private towers: on three of them so far (2 193 joints; the other five still running, their numbers with the private results) 763 joints whole instead of 1 387 — 619 of those had a plate that nothing holds, 24 a clash left; the look takes about 2 s per tower.
+  - [ ] Step 2, **lap first**:
+    - [x] (answer 1, its first half) a light end (not a leg, at most two
+      bolts) whose bolts do not land on the flange it bolts onto is slid
+      along its own line — its steel past the work point, to the heel or
+      the root fillet at most, never past the toe — until its bolts lie
+      on the flange between the root fillet and the toe's edge distance;
+      where every end of the face then lands, bolted directly, no plate.
+      Not moved sideways: no eccentricity added. Said in the notes,
+      marked `lap` in the record; a `cut` below 0 is **structure file
+      version 32**. `LayoutSettings::lap_first` (on), `lap_bolts_max`
+      (2). Measured on the eight private towers: on three of them so far 297 ends lapped (206 past the work point), plates 2 828 to 2 640, joints whole (honest) 763 to 845 (85 gained, 3 lost), 196 joints better and 17 worse (not traced yet), the run 13 % shorter. Most one-bolt ends stay on plates: for 44 % of the ends not lapped the bolt's nut would sit in a member on the flange's other face (the shared bolt of answer 2), for 25 % other steel is in the way, for 18 % another end of the face, for 14 % a bolt already there (shares counted on one tower).
+    - [ ] (answer 1, its second half) the end's work point moved onto the
+      gauge line of the member bolted onto (a sideways move: a shift, an
+      eccentricity the level 4 analysis reads) where sliding does not
+      fit; (2) one bolt through two redundants and the member they bolt
+      onto — it needs that move; (9) clipped corners (the heel rule of
+      the lap is what a clip relaxes; the clip drawn, its net section
+      checked); (5) ends a few degrees off their flange bolted flat (the
+      joint details must draw such an end pulled in flat, else the clash
+      check sees its leg in the flange).
+  - [ ] Step 3, **plates that are real**: holding bolts as many as the
     members' bolts on the larger side (7); a least gusset thickness (3);
     the pull-back onto a plate bounded by its thickness (8); welded
     gussets off by default (6); the code's force-free minimum distances
-    plus a fabrication tolerance, one basis everywhere (4).
+    plus a fabrication tolerance, one basis everywhere (4); a list after
+    writing of nuts on a fillet, toe edges below the minimum, bolts off
+    the flange and member bolts too near a plate's outline. The new
+    values into the detailing practice (now settings of the run only).
+  > Questions for the owner, each with a recommendation. (1) Honest
+  > counts make the share of joints whole fall a great deal on files with
+  > many plates (the plates were never held; nothing got worse) →
+  > Recommended: keep on; judge the layout by the new count only. (2) A
+  > plate with at least one holding bolt counts as held (whether the
+  > bolts are enough is the joint checks' question until step 3 gives as
+  > many as the members' bolts) → Recommended: accept until step 3. (3)
+  > Where every member end of a joint is on one plate the plate counts as
+  > the joint itself (held) → Recommended: accept (nothing else to be
+  > held to); say if such joints should be listed for review all the
+  > same. (4) Lapping slides the end along its own line and puts the
+  > middle of its bolts on the middle of the flange's usable band (about
+  > the usual back mark), not at the least distances → Recommended: keep;
+  > give the shop's gauge table in the detailing practice later (the
+  > review's C5). (5) An end may be lapped with at most two bolts, never
+  > a leg (the program's default) → Recommended: keep 2 until the shared
+  > bolt and the clip are built, then measure 3. (6) A lapped end's steel
+  > stops at the heel on the outer face (no overhang past the heel) →
+  > Recommended: keep until clipped corners are built; an overhang of the
+  > heel on the outer face then as a practice setting. (7) The bending of
+  > the member bolted onto from bolts lying off its centroid line is not
+  > in the analysis (true of every end bolted directly, before L34 too;
+  > said in the theory and the safe-side page with its three parts) →
+  > Recommended: accept as the codes' usual framing condition for light
+  > ends; a hand check where one end's force is large. (8) The rest of
+  > step 2 and step 3 → Recommended: next, in this order: the plates'
+  > rules (7, 3, 8, 6: they decide which plates are left at all), then
+  > the gauge-line move with the shared bolt (1b, 2), clips (9), ends
+  > bolted flat (5), the one basis for distances (4).
 - Not built yet, J6's rest: built-up members arriving (as the end, not
   what it bolts onto), holding bolts onto a built-up member's angle (a
   plate on its outer face).

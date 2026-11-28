@@ -4357,7 +4357,8 @@ and no clash, as a run counts it.
 `LeftReason::of(words)`, `joints_left(text)` from a laid-out file's
 record, `joints_left_of_run(run)`, `counts`; the command line's
 `ohl-structure-layout left`. The layout says for every end it leaves why;
-the words are sorted into fifteen classes, each with what a person
+the words are sorted into seventeen classes (fifteen for an end left; two more since L34 for a joint
+written that is not whole: [honest counts](#honest-counts-step-1)), each with what a person
 checking the joint looks at:
 
 | Class | The layout's words | What to look at |
@@ -4376,6 +4377,8 @@ checking the joint looks at:
 | bolts-join-nothing | its design data's bolts drawn where it bolts onto nothing | the member's data |
 | given-by-hand | a value given by hand keeps it | keep or replace it |
 | form | a form the layout does not make here | by hand |
+| plate-not-held | (L34) written, but nothing holds a plate there | the plate's own bolts onto the member it lies on, the end lapped instead, or by hand |
+| clash-left | (L34) written, but parts still run into each other there | the two parts named: Solve the clashes, a level offset or a filler, by hand |
 | other | none of the above | the words |
 
 The classes are read from the words (the layout's own, unchanged); every
@@ -4963,6 +4966,286 @@ checked to load before every run; time as CPU time; 6 852 joints):
   least, each place checked; the shift is carried into the analysis as
   every shift.
 
+## The joint layout made physically sound (L34)
+
+(Built 2026-11-28, in active development, not approved yet. The owner,
+2026-11-28: *"Can you please also review the physical aspects of the joint
+layout so that what's done make sense"*; an engineering review of the
+layout's results on eight private real towers followed, with ten questions
+each with a recommendation; the owner: *"Go ahead with recommendations"*
+([decision log](../development/decisions.md)). Built in steps, each
+measured before the next. The capacity method of the review and of the
+measurements here: ASCE 10-97.)
+
+What the review found, in short: the joints bolted directly on big legs
+look like what a detailer builds; most of the rest did not. About two
+thirds of the laid-out ends sat on a gusset plate, three quarters of all
+laid-out ends are one-bolt ends, and about two thirds of the plates were
+bolted to nothing — where a detailer laps the end onto the flange and
+bolts it. The reasons were all in the layout's own rules, not in the
+towers.
+
+### Honest counts (step 1)
+
+(The code: `not_whole`, `LayoutSettings::whole_honest` — on by default —,
+`LeftReason::PlateNotHeld`, `LeftReason::ClashLeft`,
+`JointOutcome::whole`; the command line's `--whole-as-before`. **No
+format change**: the layout record's `hand` rows get two more kinds of
+words.)
+
+**The rule before.** A joint the layout wrote counted as *laid out whole*
+when no member end was left for a hand detail. That count took no notice
+of two things the file itself shows:
+
+- **a plate bolted to nothing.** A plate carries its members' bolts past
+  the flange's toe or heel by design; what joins it to the member it lies
+  on is its *own* bolts onto that member (`[plate.leg_bolts]`, L5o). Those
+  are not given on a plate stopping short of the work point without room
+  for them, on a built-up member, where two do not fit, or where a guard
+  takes them back. Such a plate hangs on its members only: it passes no
+  force into the joint, and a one-bolt member on it is a mechanism. The
+  joint checks said so per plate ("NOT CHECKED, NOT ON THE SAFE SIDE: how
+  plate … is held") — the count did not.
+- **a clash left** between parts the run does not lay out there (a
+  built-up member through a chord, pieces in line each drawing a bolt at
+  the work point, two members running through one another in one layer).
+
+**The rule now** (the owner's answer 10: a joint is whole *"not with an
+unheld plate or a clash left"*). After the run — after Solve the clashes
+and the second plates — every joint it wrote is looked at **as written**:
+the joint details of the file after the run, the one clash check.
+
+*A plate is held* when it, or a plate welded to it, bent from it or paired
+with it (one part), has at least one of:
+
+1. bolts of its own onto a member (`[plate.leg_bolts]`,
+   `[plate.also_bolts]`);
+2. a member whose end bolts are said to hold it (`held_by`, L14) and whose
+   end is bolted onto it;
+3. its place between a built-up member's angles (`between`, L15);
+4. a bolt of a member on it that also passes through another member's
+   flange — within that flange's width with its hole whole, along that
+   member's steel, and no farther from the flange's face than the steel
+   between them (the leg, the plate, the flange) and 5 mm (the program's
+   tolerance for the drawing's seat, not a standard's): the plate is then
+   a packing under a bolt that joins the two members;
+5. every member end of the joint on it (at least two members): the plate
+   is the joint itself, with nothing else to be held to.
+
+A plate with none of these is said: *"nothing holds plate G3: … — D1 on
+it passes no force into the rest of the joint"*. At a joint with no end
+left, the clashes the joint details list there are said: *"a clash left: …
+and … run … mm into each other"* (the first five one by one, the rest
+counted in one more row — the program's bound on the record's length; at
+a joint with ends left already the ends' own reasons say its clashes, and
+only its plates are added). Both are added to the joint's reasons (the run's outcome and
+the record's `hand` row): the joint is then **not whole** in the run's
+counts, the run's notes ("honest counts (L34): …"), Lay out joints, the
+review of the joints left and `ohl-structure-layout left`, under two new
+reason classes — *plate-not-held* and *clash-left* — each with what a
+person looks at. Nothing of the file's steel, bolts or plates is changed
+by this: the counts and the record's reasons only.
+
+**What it does not say.** Whether the holding bolts a plate *has* are
+enough is the joint checks' question ([Joint bolt
+groups](joint-groups.md)), not this one: a plate with one holding bolt
+counts as held here. (Step 3 gives a plate as many holding bolts as its
+members' bolts on the larger side.)
+
+**Conservative.** The look can only take a joint out of the whole ones,
+never put one in. Rule 4 reads the drawing's geometry with a 5 mm
+tolerance along the bolt: a plate counted as held by it that is not is the
+one way this count could be too kind — it is the reader's to check where
+the joint checks say a plate's holding is not given.
+
+**Measured** on the eight private towers (a run again on the files
+oriented and laid out; ASCE 10-97):
+
+| Three of the eight towers (2 193 joints asked, 1 939 written) | Counted before | Counted honestly |
+|---|---|---|
+| Joints whole | 1 387 | **763** |
+| of the 1 387: with a plate that nothing holds | — | 619 |
+| of the 1 387: with a clash left | — | 24 |
+| Plates (parts) that nothing holds, at all written joints | — | 1 511 of 2 828 plates |
+
+(The other five towers' runs were still going when this was written; their
+numbers are kept with the private results. The engineering review counted
+the same on all eight before this was built: 2 423 of 4 234 joints whole
+with an unheld plate, 142 with a clash.) The look costs the joint details
+of the file once more: about 2 s on a tower of about 1 000 joints,
+measured; the run itself takes 15 to 45 minutes on these towers.
+
+### Lap first (step 2, the owner's answer 1)
+
+(The code: `LayoutSettings::lap_first` — on by default —,
+`LayoutSettings::lap_bolts_max` (2), `joint_layout::land_lapped`,
+`cut_need_lap`, `EndPlan::lapped`, the record's mark `lap`. **Structure
+file version 32**: a member end's `cut` may lie below 0.)
+
+**What a detailer does, and what the layout did.** A light bracing or
+redundant member is lapped onto the flange of the member it bolts onto:
+its end runs across the flange to the heel or to the root fillet, and its
+bolt goes through the flange on the usual back mark. The layout stopped
+every end's steel at the work point — the point where the members' lines
+meet, on the centroid line of the member bolted onto, which lies only
+about 0.28 of the leg's width from the heel. Two consequences, both from
+that one rule:
+
+- an end **arriving over the heel** could never reach the flange: its
+  steel stopped at the centroid line, its bolt beyond the heel — onto a
+  plate;
+- an end **leaving towards the toe** with its bolts farther along than the
+  toe's edge distance allows could not be drawn back over the third of the
+  flange between heel and centroid — onto a plate.
+
+**The rule.** On a face that would go onto a plate because an end's bolts
+do not land on the flange, each end that is
+
+- not a leg (class rank diagonal, secondary or redundant),
+- of at most `lap_bolts_max` bolts (the program's default 2: light
+  bracing and redundants; not a standard's value),
+- crossing the flange at more than about 15° (below it, sliding the end
+  along its axis hardly moves its bolts across the flange: sine 0.26, the
+  program's value),
+- with no cut given by hand, lying flat on the flange (not on a bent or
+  welded plate, not between a built-up member's angles, not on a splice's
+  cover)
+
+is **slid along its own axis** — pulled back, or its steel run *past the
+work point* (a cut below 0) — until every bolt lies on the flange's band:
+
+\\[ t + r + r_{nut} \;\le\; y_{bolt} \;\le\; b - e_{edge} \\]
+
+(from the heel across the flange: the flange's thickness \\(t\\), its root
+radius \\(r\\), the nut's corner radius \\(r_{nut}\\) — the nut and washer
+clear of the fillet, never on it —, the leg's width \\(b\\), the edge
+distance \\(e_{edge}\\) the bolt keeps from the toe) and on the steel of
+the member bolted onto past where that starts by the end distance. Its
+steel stays
+
+- on the flange's side of the **heel** (on the inner face: of the **root
+  fillet**, \\(t + r\\) and half the gap) — the corners of its square end
+  too;
+- for an end leaving the joint over the heel, not past the flange's
+  **toe**;
+- clear of the face's other ends as they lie, of the bolts already there
+  and of the fixed steel, by the gap — everything the cut already kept it
+  clear of;
+- no farther past the work point than the longest pull-back.
+
+Of the cuts that fit, the one that puts **the middle of the end's bolts
+nearest the middle of that band** — about the usual back mark of the
+flange (for a 100 × 10 angle and M16 bolts: between 36 mm and the toe's
+edge distance) — is taken, to the millimetre. Where every end of the face
+then lands (as it lay, or lapped), the face is **bolted directly: no
+plate**. Tried before L5's sideways move and before a plate; where it does
+not fit, as before. The clash check after writing sees the lapped end as
+any other (an end that then runs into something is pulled back, or goes
+onto a plate, in the run's rounds). L1's guard keeps its fallback: its
+plain plan does not lap.
+
+**Never silent.** Each lapped end is said in its joint's notes — *"D1:
+lapped onto L2's flange (L34, lap first) — its steel run 66 mm past the
+work point (onto the flange towards its toe, not beyond it), its bolt(s)
+on the flange between the root fillet and the toe's edge distance: bolted
+directly, no plate; its line still through the work point (not moved
+sideways: no eccentricity added)"* — and marked `lap` at the end in the
+layout's record; its `cut` is the layout's automatic value as any other
+(a run again takes it out and plans afresh; turned off, the lap goes).
+
+**The eccentricity: none added.** The end is slid **along its own line**,
+which still runs through the work point: the member's force acts where it
+acted before. Nothing is moved sideways, so no shift is written and
+nothing new enters or is left out of the analysis — at level 3 and at
+level 4 alike (level 4 reads the end's real sideways offset, its `shift`:
+0 for a lapped end). What changes is only *where along that line* the
+bolt sits: on the flange, off the centroid line of the member bolted onto
+by up to the flange's band. That is the condition of every member bolted
+directly onto a flange, lapped or not:
+
+- for the **lapped member itself** the codes' rules for an angle bolted by
+  one leg apply unchanged: ASCE 10-97 3.7.4.2 (the effective slenderness
+  of a member with *normal framing eccentricity* at one or both ends, Eqs.
+  3.7-6 and 3.7-7), 3.10.2 and 3.10.3 (tension on the net area of an angle
+  connected by one leg at 0.9 F<sub>y</sub>: "eccentricity of load on
+  angle members is provided for in Section 3.10.2"), 3.12 (in compression
+  it "is provided for in Sections 3.7.4.2 and 3.8.3"). Its commentary
+  C3.7.4 says what *normal* means: "the centroid of the bolt pattern is
+  located between the heel of the angle and the centerline of the
+  connected leg" — a statement about the member's **own** gauge, which
+  lapping does not change. SIA 263: as [Angles bolted by one
+  leg](sia263.md#angles-bolted-by-one-leg-the-eccentricity) gives it;
+- for the **member bolted onto**, the force enters its flange at the bolt
+  instead of at its centroid line. The component of the lapped member's
+  force along that member then acts off its centroid by the bolt's
+  distance from it across the flange (at most the flange's band), and out
+  of its plane by the flange's own offset — as for every bracing bolted
+  onto a leg's flange. **NOT ON THE SAFE SIDE, said here because it is
+  true of every end bolted directly, before L34 too:** *left out* — the
+  bending of the member bolted onto from the bolts lying off its centroid
+  line (level 3 takes every member's force at the work point; level 4
+  takes the ends' sideways shifts, not the bolts' places along the
+  flange); *why it can be unsafe* — the leg's or chord's stress is larger
+  by that moment over its section modulus, most where one heavy bracing
+  frames in alone; *what makes it safe* — the codes treat it as the usual
+  framing condition of a latticed tower for legs with bracing on both
+  faces (ASCE 10-97 3.7.4.1 and Figure 3.2 give the leg's slenderness
+  with the bracing framing in), a lapped end is light by this rule (at
+  most two bolts), and the moment can be checked by hand from the bolt's
+  place in the joint details where a single end's force is large.
+
+**What is not built of answer 1.** The answer allows the end's work point
+on the **gauge line** of the member bolted onto instead of its centroid
+line — a move of the end sideways, which *is* an eccentricity (a shift,
+read by the level 4 analysis). Sliding along the axis needs none and was
+built first; the sideways move to the gauge line is left for the cases
+sliding does not solve (two ends of one face that both want the place at
+the work point — the shared bolt of answer 2), with its own measurement.
+
+**Conservative.** The band is the layout's own landing rule (the nut clear
+of the fillet, the toe's edge distance as the code plugin or the defaults
+give it) — a lapped end keeps exactly the distances an end bolted directly
+kept before. The steel never passes the heel or the toe. A lapped end is
+checked by the joint checks as any end bolted directly (its bolt in single
+shear through its leg and the flange: one shear plane, from the geometry).
+
+**Measured** on the eight private towers (a run again; ASCE 10-97):
+
+| Three of the eight towers (2 193 joints asked) | Step 1 (no lap) | Lap first |
+|---|---|---|
+| Joints whole (honest count) | 763 | **845** (85 gained, 3 lost) |
+| Joints whole as counted before L34 | 1 387 | 1 386 |
+| Member ends bolted directly | 1 488 | 1 689 |
+| Member ends on plates | 3 631 | 3 429 |
+| One-bolt ends on plates | 2 669 | 2 480 |
+| Plates | 2 828 | 2 640 (−6.6 %) |
+| Plates (parts) that nothing holds | 1 511 | 1 327 |
+| Ends lapped | — | 297 (206 with their steel past the work point; 268 one-bolt ends) |
+| Joints better / worse (more ends laid out, or as many on fewer plates) | — | 196 / 17 |
+| CPU time (user) | 5 453 s | 4 730 s (−13 %: fewer plates to make) |
+
+(The other five towers' runs were still going when this was written; their
+numbers are kept with the private results.) Twenty of the lapped joints
+were looked at one by one, before and after (rendered from the joint
+details): the plate under a single light end gone, the end run across the
+flange with its bolt on it; where two ends share a face, one lapped and
+the other often still on its plate. The 17 joints worse (13 on one tower)
+are not traced yet.
+
+**Why not more.** Most one-bolt ends stay on their plates. Counted on one
+tower why an end that could be lapped was not (each try of the planner
+counted, so shares only): for 44 % the nut of its bolt through the flange
+would sit in the steel of **a member on the flange's other face** — the
+place where a detailer puts *one bolt through both members and the flange*
+(the owner's answer 2, not built yet: it needs the two ends' lines to meet
+on the flange's band, the gauge-line move above); for 25 % other steel of
+the joint lies in its way on the flange; for 18 % another end of the same
+face keeps it from the work point; for 14 % a bolt is already there. Ends
+of three or four bolts (not lapped by rule) and ends off their flange come
+on top. Lap first is therefore the first of the rules that take the plates
+away, not the whole of it.
+
+
 ## The clash check
 
 Every solid at a joint — each member's steel as placed from its cut to
@@ -5033,6 +5316,9 @@ the same towers:
 | How far out of today's choice's flange an end must lie to be named onto a member ending at the joint by its plane (L13) | 10° | measured on the 78 private towers: the ends 5° to 10° out made 250 joints worse and 137 better (a bent plate lays many out); those farther out 1 to 4 times more better than worse |
 | Passes planning a joint again with the members named but not laid out where the file draws them (L8) | 2 | a bound on the extra work: on six private real towers the second pass found 3 more joints (of about 1 190 in the first), one plate more |
 | How finely the searches over the pull-back or the shift range step (L32, `RANGE_PRECISION`, `RangeSearch::Scan`) | every 5 mm | the owner's value ("within 5mm more precision is not needed"); measured on the eight private towers: no joint worse than a millimetre at a time, 14 better, the run's time within 1 % ([the searches to 5 mm](#the-pull-back-and-shift-searches-to-5-mm-l32)) |
+| A joint written with a plate that nothing holds or a clash left not counted whole (L34 step 1, `LayoutSettings::whole_honest`) | on | the owner's answer 10; changes the counts only, no steel, bolt or plate; measured on the eight private towers: on three of the eight towers 763 joints whole instead of 1 387 (619 of those had a plate that nothing holds, 24 a clash left); the same steel, bolts and plates ([honest counts](#honest-counts-step-1)); off: counted as before |
+| A light end lapped onto the flange it bolts onto before a plate (L34 step 2, `LayoutSettings::lap_first`) | on | the owner's answer 1; measured on the eight private towers: on three of the eight towers 297 ends lapped, 188 plates fewer (2 828 to 2 640), 85 joints more whole (763 to 845, 3 lost), 196 joints better and 17 worse ([lap first](#lap-first-step-2-the-owners-answer-1)); off: an end's steel never passes the work point |
+| The most bolts of an end that may be lapped (L34, `LayoutSettings::lap_bolts_max`) | 2 | the program's default (light bracing and redundants), not a standard's; 0: none lapped |
 | L1's guard's fallback taken back where it writes the joint worse (L32, `LayoutSettings::guard_taken_back`) | on | measured on the eight private towers (a run without L28 item 1): 65 joints better, 2 worse, the run 11 % longer ([item 2's joints traced](#item-2s-joints-laid-out-worse-traced-l32)); off: as before |
 
 ## The detailing practice (L24)
