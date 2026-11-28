@@ -426,6 +426,7 @@ and the rounds' times measured in the last run.
 
 ## Later stages (ROADMAP O49)
 
-Level 3 members created from a level 2 outline; the joint layout's
-"bigger member" option calling the sizer; sizing with the joint layout in
-the loop.
+Level 3 members created from a level 2 outline: built as stage 2
+(2026-11-28, [Members created from an outline](outline-members.md)).
+Still to come: the joint layout's "bigger member" option calling the
+sizer; sizing with the joint layout in the loop.

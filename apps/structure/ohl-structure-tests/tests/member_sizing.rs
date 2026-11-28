@@ -78,10 +78,28 @@ fn sized(text: &str, lib: &SectionLibrary) -> Result<sizing::Sizing, String> {
 /// every member's usage ≤ 1 in a full run, the code's limits (compression
 /// ones on members compressed), no joint-fit problem.
 fn passes(text: &str, lib: &SectionLibrary) -> Result<bool, String> {
+    passes_in(text, lib, &dir())
+}
+
+/// A folder as [`dir`] with the repository's example bolts (invented)
+/// beside the structure: the bolts a member without bolts is checked with.
+fn dir_with_bolts() -> PathBuf {
+    let d = std::env::temp_dir().join(format!("ohl-outline-members-{}", std::process::id()));
+    std::fs::create_dir_all(d.join("Bolts")).unwrap();
+    std::fs::write(
+        d.join("Bolts/example-bolts.ohlb"),
+        include_str!("../../../../libraries/bolts/example-bolts.ohlb"),
+    )
+    .unwrap();
+    d
+}
+
+/// [`passes`] for a structure in folder `d` (its bolt library beside it).
+fn passes_in(text: &str, lib: &SectionLibrary, d: &Path) -> Result<bool, String> {
+    let d = d.to_path_buf();
     let t = StructureType::parse(Path::new("t.ohls"), text).map_err(|e| e.message)?;
     let (table, recipes) = own_table(text, lib);
     let cases = ohl_structure_link::cases_to_run(&table, &recipes, None);
-    let d = dir();
     let run = ohl_structure_link::analyse_structure(
         &ohl_structure_link::RunInput {
             structure: &t,
@@ -112,7 +130,7 @@ fn passes(text: &str, lib: &SectionLibrary) -> Result<bool, String> {
             *compressed.entry(m.id.clone()).or_default() |= m.axial < 0.0;
         }
     }
-    let bolts = ohl_structures::bolts::BoltLibrary::default();
+    let bolts = ohl_structures::bolts::BoltLibrary::beside(&d).0;
     let model = ohl_structures_fe::Model::from_structure_type_with_bolts(text, lib, &bolts, None)?;
     let model = plugin_check::find(model, Some(&d))?;
     if let plugin_check::limits::Limits::Given { limits, .. } =
@@ -231,7 +249,7 @@ fn created(text: &str, lib: &SectionLibrary) -> Result<outline::Creation, String
     let t = StructureType::parse(Path::new("t.ohls"), text).map_err(|e| e.message)?;
     let (table, recipes) = own_table(text, lib);
     let cases = ohl_structure_link::cases_to_run(&table, &recipes, None);
-    let d = dir();
+    let d = dir_with_bolts();
     outline::create(
         &outline::Input {
             structure: &t,
@@ -327,7 +345,7 @@ impl Calculation for CreateCalculation {
                     if best.as_ref().is_some_and(|x| x.0 <= m) {
                         continue;
                     }
-                    if passes(&t, &lib)? {
+                    if passes_in(&t, &lib, &dir_with_bolts())? {
                         best = Some((m, [a.clone(), b.clone(), d.clone()]));
                     }
                 }

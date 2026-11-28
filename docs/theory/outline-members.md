@@ -1,0 +1,258 @@
+# Members created from an outline
+
+(2026-11-28, roadmap O49 stage 2; **built, in active development, not
+approved yet**.) The owner asked on 2026-11-26: *"Would it maybe help the
+joints to also automate the level 3? (choice of members) where there
+would be a basic choice and then plugins can adapt the values based on
+norms"*, then *"Okay go ahead with the builder"*. Stage 1 is
+[the member sizer](member-sizing.md): it chooses the sections of a
+structure that already has some. This page says how OHL-Structure gives
+a first section to the members of a **level 2 outline** — sticks without
+a section ([the levels](../development/structure-detail.md)) — so that
+the sizer can start, what that first choice is and is not, and what is
+assumed. The window is
+[Create the members from the outline](../user-guide/outline-members.md).
+
+## What it answers
+
+For every member without a section: a section of the project's section
+library, such that the structure with the proposal applied is a level 3
+design whose every member passes the design code's check, the code's
+limits and the joint-fit limits — or, where the library has no such
+section for a group, the plain statement that it has none (the members
+stay outline members; the structure stays level 2 there).
+
+Four steps, in this order: the roles, the groups, the first choice, the
+member sizer. The first three are the **program's own** (no design code
+enters); the fourth is stage 1 unchanged, where the code's plugin
+decides. The same outline gives the same proposal (no random choice, no
+order of a hash map).
+
+## 1. The role of a member
+
+A role decides the family a member is chosen from, its starting
+slenderness and — where the file gives none — the class written with its
+section (the code's limits depend on the class).
+
+| Role | From the file's class | From the generator | From the shape (no class) |
+|---|---|---|---|
+| leg | `leg` | the group `<generator>-leg` of the body generator that made it | within 30° of the vertical, and in line (within 10° per joint) from a **foot** — a joint whose support holds it up (`fixed`, `pinned`, or directions with z) |
+| diagonal | `bracing` or `crossing`, not horizontal | | everything else |
+| horizontal | `bracing` or `crossing`, within 5° of the horizontal (plan and hip members with them) | | within 5° of the horizontal |
+| redundant | `redundant` | the groups `<generator>-redundant-…` | **never** |
+
+The angles are the program's values, those the joint layout already uses
+(a body leg within 30° of the vertical; a taper change of a few degrees
+still in line; horizontal within 5°), not a standard's. The class
+written: `leg` for a leg, `bracing` for a diagonal or horizontal,
+`redundant` only for a generator's redundant.
+
+- **Conservative**: a member the shape takes as a leg gets the class
+  `leg`, the stricter slenderness limit of the bundled codes (ASCE 10-97
+  3.4: L/r < 150 instead of 200).
+- **NOT ON THE SAFE SIDE** — redundants not known from the shape:
+  (1) the check of redundant members' nominal force
+  ([`[analysis] redundant_force`](structures-fe.md#optional-checks-redundant-members-force-climbing-load),
+  where the structure asks for it) takes the members of class `redundant`
+  only, so it leaves out a member that only braces another but carries no
+  class; (2) such a member is then sized by its computed force (about
+  nothing in a truss model) and its slenderness alone and can be too weak
+  to hold the member it braces; (3) give those members the class
+  `redundant` and create again. Said in the window and on the command
+  line whenever a role comes from the shape. (Its slenderness limit is
+  then the stricter one of a bracing member: conservative there.)
+- **Said, not a safety question**: a leg the shape does not find (an
+  arm's chord, a leg not running up from a foot) is a diagonal or a
+  horizontal — it is then held to 200 instead of 150 by ASCE 10-97;
+  the Role column shows it, the designer gives the class.
+
+## 2. The groups
+
+One group gets one section: the fabrication's repetition. A member's
+`group` in the file is kept as it is. Members with **neither a group nor
+a section** are proposed groups, by three rules:
+
+1. **the same role** only;
+2. **pieces in line one part**: two members running on through a shared
+   joint within 1° (the core's angle for one part, as the joint fit and
+   Continuous members take it) are one group — a bar is one piece of
+   steel; a change of section would be a splice, which an outline does
+   not show;
+3. **mirror images one group**: members whose two ends are mirror images
+   about the structure's x = 0 plane, its y = 0 plane or both (ends
+   within a millimetre) — the structure's own axes are at its centre.
+
+The groups are named by role and numbered bottom up (`leg-1`,
+`diagonal-3`…; the lowest end first, a name in use skipped). They are a
+**proposal**: shown in the table, written with Apply, the designer's to
+change. With the proposal off, each such member is sized alone.
+
+**What follows from rule 2**: a leg running straight from the foot to
+the top is one group, one section — heavier than a real tower whose leg
+is spliced and stepped down two or three times. The outline does not say
+where the splices are (a question for the owner in the roadmap). Rule 3
+does not join the transverse and the longitudinal faces of a square
+tower: they carry different forces.
+
+## 3. The first choice
+
+The sizer needs a structure that solves: a section on every member. The
+first choice gives one — **the program's own starting rule, not a design
+code's**. Per group, from its role's **family** (a shape and a steel of
+the library; by default the library's equal angles of the steel most of
+them have, the lower yield strength first where as many), the sections
+taken from the lightest:
+
+1. **Slenderness**: every member's L_k / r_min at most its role's
+   starting value, r_min the section's least radius of gyration.
+   **L_k for the first choice** is measured along the member's *run* —
+   the members continuing it in line through its joints
+   (`ohl_structures_fe::bracing`, the geometry the code plugins get their
+   buckling lengths from) — between the nearest points **held in two
+   directions** square to the run (by two members not in one plane with
+   it, or by a support) on either side, the run's ends counting as held;
+   never below the member's own (`lk`, else `k` × its length between its
+   joints). A joint braced in one plane only does not shorten it: the
+   least radius is taken with the longest of the lengths — on the safe
+   side, and what keeps a second-order solve from buckling there.
+   Defaults: legs 100, diagonals and horizontals 150, redundants 200 —
+   the program's own, each below the slenderness limits of the bundled
+   codes (ASCE 10-97 3.4: 150, 200, 250; SIA 263 4.5.1.7: 200, 250), so
+   the start itself meets them.
+2. **Forces**: the outline is solved once with the slenderness choice,
+   **in first order** (so that a member chosen without its force cannot
+   buckle and stop the solve); then every member's largest tension must
+   be at most the starting share of A·f_y, and its largest compression at
+   most that share of the smaller of A·f_y and its Euler load
+   π² E A r_min² / L_k² (the same L_k). Default share: 50 % — room for the buckling
+   reduction and the net section that the code's check then works out;
+   half the Euler load also keeps the structure's own second-order solve
+   stable.
+
+The lightest section meeting both is the first choice; where none of the
+family does, the heaviest, said. The structure is then solved as its
+file says (second order by default). **Where it does not solve** — a
+joint's buckling mode that members stiffer in bending would hold —, the
+groups of the members the solver names (in compression at the joint
+moving most, straining most in the mode; else those meeting at the
+joints it moves most) start **two sections up** in their family, and it
+is solved again, at most 12 times (the program's bound); where the
+solver names no group that can still go up, every group starts heavier
+(the share halved). Said in the notes and on each group. Not solving
+even then, the creation stops with the solver's words (the outline's
+bracing, not its sections, is the question).
+
+Members of a group in which other members have a section given by hand
+take that section (the most used one of the group): a group has one
+section.
+
+**What the first choice is not.** It is not checked by a design code and
+is never proposed for itself: the sizer starts at it, a group goes back
+to it when the structure does not solve with a lighter choice (stage 1's
+rule), and where the forces depend on the members' stiffness the first
+round's forces come from it. In a statically determinate structure the
+final choice does not depend on it at all (the validation case shows
+it). The window shows both choices side by side.
+
+## 4. The member sizer
+
+Stage 1, unchanged, from the first choice: per group the lightest
+section of its family passing the code's check at the target, the code's
+limits (`member-limits`) and the joint-fit limits; the forces solved
+again until the choice settles; the proposal a full run with the chosen
+sections ([the member sizer](member-sizing.md)). Groups whose sections
+were given by hand are **kept** unless the designer names them. A member
+without bolts is checked for its joint fit with OpenOHL's default bolt
+(the largest of the structure's bolt library its leg takes); without a
+bolt library it cannot be checked, said.
+
+**No section passes**: a group that ends above the target, or for which
+no section meets the code's limits, is **not created** — Apply does not
+write it, whatever is ticked; its members stay without a section and the
+structure stays level 2 (its level is worked out from the file: every
+member with a section). Said per group, with the sizer's reason.
+
+## Conservative assumptions
+
+- **Conservative**: the first choice's share of the Euler load (half)
+  and of A·f_y; its buckling length along the run between the points held
+  in two directions, with the least radius of gyration; a start made
+  heavier where the structure does not solve, never lighter.
+- **Conservative**: a member the shape takes as a leg is held to the
+  code's leg limits; a member of a group takes its own role's starting
+  slenderness (a group mixing roles is held to each).
+- **Conservative**: everything [the member sizer](member-sizing.md#conservative-assumptions)
+  assumes — a member without a class as one of ASCE 10-97's "other
+  members", the heavier choice of a cycle, a choice that does not solve
+  taken back.
+- **Assumed, not a safety question** (they decide the proposal's shape,
+  the code's check decides its strength): the angles of the roles from
+  the shape; pieces in line one part; the mirror images within a
+  millimetre; the first-order solve for the first forces; the default
+  family (equal angles).
+
+## NOT ON THE SAFE SIDE, and what makes it safe
+
+- **Redundants not known from the shape** (above, step 1): class them
+  `redundant` and create again.
+- **Everything the member sizer says** where it applies: the core's
+  simple check, no code limits known, height extensions
+  ([there](member-sizing.md#not-on-the-safe-side-and-what-makes-it-safe)).
+
+Said, not a safety question: no bolt library (the joint fit of created
+members not checked); a created angle's roll (Orient angles, then Lay
+out joints); height extensions' own members not created.
+
+## Settings: effect and time
+
+Measured on the invented outline of the user guide's pictures (a square
+tower of two panels, 32 members, the bundled ASCE 10-97 plugin; the
+whole run about 0.8 s of CPU time, most of it the program's start and
+the plugin's loading) and on eight real towers stripped to outlines
+(kept privately; below). The window shows each setting's effect and time
+measured in the last run.
+
+| Setting | Default | Effect (invented outline) | Time |
+|---|---|---|---|
+| Starting slenderness per role | 100, 150, 150, 200 | 60/100/100: 391 kg at the start; 150/250/250: 194 kg; the default: 234 kg — 129 kg at the end every time | none |
+| Starting share of A·f_y and the Euler load | 50 % | 10 %: 351 kg at the start, 129 kg at the end; 100 %: as the default (the slenderness governs there) | one first-order solve of every case, whatever its value |
+| Propose groups | on | off: 32 members each alone, 117 kg instead of 129 kg (9 groups) | off: 1.3 s instead of 0.8 s (more groups, three rounds instead of two) |
+| Sections given by hand: replace | none | a named group is sized too | a little more |
+| Section families per role | the library's equal angles | another shape or steel is chosen from | grows with the family's size |
+| Target, joint-fit limits, rounds | 100 %, on, 10 | as in the member sizer (80 %: 136 kg instead of 129 kg) | as there |
+
+MEASURED-TOWERS
+
+## Validation and tests
+
+- The validation case `structsize-006`
+  (`apps/structure/ohl-structure-tests/benchmarks/outline-members.toml`,
+  run by the integration test `member_sizing.rs`): a plane frame of four
+  members without sections, groups or classes. **The first choice by
+  hand** — the legs' slenderness would take the L70×7, half of its A·f_y
+  (167.7 kN) is below the leg's 175 kN, so the L80×8; the horizontal and
+  the diagonal by their slenderness (137 and 146 at most 150). **The
+  final choice by brute force** over every combination of the library's
+  six angles for the three proposed groups (216 full runs, the bundled
+  ASCE 10-97 plugin, its limits and the joint fit): the lightest passing
+  one, the same sections. Applied, the structure is level 3.
+- Unit tests (`ohl-structure-link` `outline_members_tests`, the core's
+  simple check, each value by hand): the roles from the class, the
+  generator and the shape (a leg only from a foot, on in line); the
+  groups by role, pieces in line and mirror images, only for members
+  without one; the first choice by slenderness, by the forces and where
+  no section reaches the starting values; Apply of the ticked groups
+  only (section, group, class — the level 3 after it, level 2 with a
+  part); a group no section passes for left an outline member; a section
+  given by hand kept unless asked; members of a group with a section
+  taking it; no groups proposed; a family per role; the refusals in
+  words.
+- OHL-Structure's window (`create_ui_tests`): the run on the invented
+  outline tower, the proposal (one group of legs, four of diagonals, four
+  of horizontals), Apply as one undo step making it level 3, Escape,
+  nothing to create said.
+
+## Later stages (ROADMAP O49)
+
+The joint layout's "bigger member" option calling the sizer; sizing with
+the joint layout in the loop.

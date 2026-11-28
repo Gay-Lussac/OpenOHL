@@ -120,9 +120,8 @@ fn role_value(text: &str) -> Result<(Role, &str), String> {
     let (role, value) = text
         .split_once('=')
         .ok_or_else(|| format!("\"{text}\": expected role=value"))?;
-    let role = Role::named(role.trim()).ok_or_else(|| {
-        format!("\"{role}\": no role (leg, diagonal, horizontal, redundant)")
-    })?;
+    let role = Role::named(role.trim())
+        .ok_or_else(|| format!("\"{role}\": no role (leg, diagonal, horizontal, redundant)"))?;
     Ok((role, value.trim()))
 }
 

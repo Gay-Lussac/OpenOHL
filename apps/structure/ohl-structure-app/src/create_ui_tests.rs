@@ -68,7 +68,11 @@ pub(crate) fn outline() -> String {
                 format!("J{level}{n}"),
                 format!("J{up}{k}"),
             );
-            member(format!("H{up}{k}"), format!("J{up}{k}"), format!("J{up}{n}"));
+            member(
+                format!("H{up}{k}"),
+                format!("J{up}{k}"),
+                format!("J{up}{n}"),
+            );
         }
     }
     for k in 0..4 {
@@ -142,7 +146,11 @@ fn the_members_are_created_in_one_undo_step() {
     {
         let w = h.state().create_window.as_ref().unwrap();
         let c = &w.result.as_ref().unwrap().creation;
-        assert!(c.sizing.over_target.is_empty(), "{:?}", c.sizing.over_target);
+        assert!(
+            c.sizing.over_target.is_empty(),
+            "{:?}",
+            c.sizing.over_target
+        );
         assert_eq!(c.left_bare(), 0, "{:?}", c.groups);
         assert_eq!(c.sizing.fit[1], 0, "{:?}", c.sizing.notes);
         // One group of legs (their pieces in line and their mirror
@@ -177,15 +185,16 @@ fn the_members_are_created_in_one_undo_step() {
     crate::tool_window_tests::window_shot(&mut h, CREATE_TITLE, "outline-members");
     // Nothing written before Apply.
     assert_eq!(h.state().file.as_ref().unwrap().text(), before);
-    h.get_all_by_label_contains("Apply (")
-        .next()
-        .unwrap()
-        .click();
+    // (The notes say "Apply (" too: the button by its whole label.)
+    h.get_by_label("Apply (9 group(s))").click();
     h.run_steps(2);
     assert!(
         h.state().create_window.is_none(),
         "{:?}",
-        h.state().create_window.as_ref().and_then(|w| w.error.clone())
+        h.state()
+            .create_window
+            .as_ref()
+            .and_then(|w| w.error.clone())
     );
     let f = h.state().file.as_ref().unwrap();
     assert_ne!(f.text(), before);
