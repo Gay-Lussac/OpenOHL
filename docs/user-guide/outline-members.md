@@ -102,7 +102,19 @@ asks to create again before Apply.
 How long it takes, measured: under a second on the invented outline of
 the pictures (32 members, 9 groups; most of it the program's start and
 the plugin's loading); on real towers of 580 to 2 700 members stripped to
-outlines, MEASURED-TIME.
+outlines, 8 s to 4.7 min of CPU time per tower (three to seven rounds),
+about 1.7 times what Choose the members takes on the same towers with
+their real sections.
+
+**What to expect on a real tower** (measured, the
+[theory page](../theory/outline-members.md#settings-effect-and-time) has
+the table): every member created and passing, but not the lightest
+design — on the eight towers the result was about 45 % heavier than
+Choose the members reaches from the towers' real sections, because a
+choice the structure does not solve with goes back to the heavy first
+choice, and because every role is chosen from one steel by default. Set
+the families (3.) to the steels you build with, and run Choose the
+members on the result.
 
 ## What is and is not on the safe side
 
