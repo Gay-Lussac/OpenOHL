@@ -596,6 +596,36 @@ pub struct LayoutSettings {
     /// bracing and redundants (the review's evidence: one- and two-bolt
     /// ends are nine tenths of the ends on plates); not a standard's value.
     pub lap_bolts_max: usize,
+    /// O44 L34 step 3 (the owner's answer 7 of 2026-11-28: a plate's
+    /// holding bolts *"at least the members' bolts on the larger side"*; a
+    /// plate that cannot get them is not planned). **Built, off until it
+    /// is measured on the private towers** (approved on by default:
+    /// [`LayoutSettings::plates_real_l34`] turns step 3's rules on). A flat
+    /// plate that needs bolts of its own onto the member it lies on (none
+    /// of the joint's legs nor that member's own end on it) gets **as many
+    /// as its members' bolts on the larger side** — the members leaving
+    /// the joint towards the flange's toe, or those leaving over its heel,
+    /// whichever have more bolts together (two members on one side, a K:
+    /// both; at least two) —, first inside its outline as planned, else
+    /// with the plate grown along that member round them where that runs
+    /// into nothing; **fewer are not accepted**. A plate that does not get
+    /// them is not planned: its ends are left for a hand detail, said with
+    /// why — also a bent plate whose flat (two holding bolts) would carry
+    /// more member bolts, and, after writing, any plate the plan made that
+    /// nothing holds as written ([`crate::not_whole::unheld`]). Off: as
+    /// before L34 (two, or as many as the one member with most, fewer where
+    /// they do not fit; a plate without them still planned, how it is held
+    /// said not checked).
+    pub holds_required: bool,
+    /// O44 L34 step 3 (the owner's answer 8): the first bolt of an end on a
+    /// flat plate at most this many plate thicknesses from the work point
+    /// ([`PLATE_FREE_RATIO`]; the end's own planned plate thickness, on the
+    /// safe side where a thicker leg shares the plate) — beyond, the end is
+    /// left for a hand detail, said. 0: no bound (only the longest
+    /// pull-back, as before) — **the default until the rule is measured**
+    /// (an invented joint of L10's showed an end left by it that was
+    /// bolted directly on the flange's other face without it).
+    pub plate_free_ratio: f64,
 }
 
 /// How a search over the pull-back or the shift range finds the least
@@ -751,9 +781,83 @@ impl Default for LayoutSettings {
             whole_honest: true,
             lap_first: true,
             lap_bolts_max: LAP_BOLTS_MAX,
+            holds_required: false,
+            plate_free_ratio: 0.0,
         }
     }
 }
+
+impl LayoutSettings {
+    /// These settings with the plates' rules of O44 L34 step 3 off — as
+    /// the layout made plates before it, for the comparison and for the
+    /// tests of what was built before: holding bolts two or as many as
+    /// the one member with most, fewer where they do not fit, a plate
+    /// without them still planned ([`LayoutSettings::holds_required`]
+    /// off); no bound on an end's first bolt by the plate's thickness
+    /// ([`LayoutSettings::plate_free_ratio`] 0); no least plate thickness
+    /// ([`LayoutSettings::plate_least`] 0); plates welded in a member's own
+    /// plane ([`LayoutSettings::own_plane_welded`] on).
+    /// (The defaults are these until step 3 is measured.)
+    #[must_use]
+    pub fn plates_before_l34(self) -> Self {
+        Self {
+            holds_required: false,
+            plate_free_ratio: 0.0,
+            plate_least: 0.0,
+            own_plane_welded: true,
+            ..self
+        }
+    }
+}
+
+impl LayoutSettings {
+    /// These settings with the plates' rules of O44 L34 step 3 **on**, as
+    /// the owner approved them (answers 7, 3, 8 and 6 of 2026-11-28):
+    /// holding bolts as many as the members' bolts on the larger side, a
+    /// plate without them not planned ([`LayoutSettings::holds_required`]);
+    /// an end's first bolt on a plate bounded by the plate's thickness
+    /// ([`PLATE_FREE_RATIO`]); a least plate thickness of 6 mm
+    /// ([`PLATE_LEAST_START`]); no plates welded in a member's own plane.
+    /// Not the default yet: to be measured on the private towers first.
+    /// (A detailing practice applied afterwards sets the least thickness
+    /// and the welding from its own values.)
+    #[must_use]
+    pub fn plates_real_l34(self) -> Self {
+        Self {
+            holds_required: true,
+            plate_free_ratio: PLATE_FREE_RATIO,
+            plate_least: self.plate_least.max(PLATE_LEAST_START),
+            own_plane_welded: false,
+            ..self
+        }
+    }
+}
+
+/// The least thickness of a plate the layout makes, to start with (O44 L34
+/// step 3, the owner's answer 3 of 2026-11-28: *"6 mm for stressed
+/// plates"*), m: **the program's default, a practice value** (the detailing
+/// practice's `plates.least_thickness`), not a standard's — ASCE 10-97 3.3
+/// says: "Minimum thicknesses of 1/8 in. (3 mm) for members and 3/16 in.
+/// (5 mm) for connection plates are suggested."
+pub const PLATE_LEAST_START: f64 = 0.006;
+
+/// How far from the work point the first bolt of an end on a plate may
+/// lie, in thicknesses of the plate (O44 L34 step 3, the owner's answer 8:
+/// the pull-back onto a plate *"bound by plate thickness as well as 300
+/// mm"*): the plate between the work point and that bolt taken as the
+/// strut the plate buckling check takes (the bundled ASCE 10-97 plugin's:
+/// r = t / √12, K = 2 — its own assumption, on the safe side, neither
+/// ASCE 10-97 nor SIA 263 giving a rule for a gusset plate) at the
+/// slenderness ASCE 10-97 3.4 allows a member "carrying calculated
+/// compressive stress" other than a leg: KL/r < 200. So L / t ≤ 200 /
+/// (2 √12) ≈ 28.9. **The program's value** (a bound for the layout before
+/// any force is known, not a check: the joint checks check the plate with
+/// the forces afterwards as before).
+pub const PLATE_FREE_RATIO: f64 = 28.867_513_459_481_29;
+
+/// Said of an end left because the plate it would go onto cannot be held
+/// (O44 L34 step 3, [`LayoutSettings::holds_required`]).
+pub const NOT_HELD_PLAN: &str = "the plate it would go onto would be held by nothing";
 
 /// The most bolts of an end that may be lapped onto the flange it bolts
 /// onto (O44 L34, [`LayoutSettings::lap_bolts_max`]): the program's
@@ -1430,6 +1534,25 @@ fn bent_over(
         Ok(t) => t,
         Err(e) => return Err(group.iter().map(|p| (p.k, why(p.k, &e))).collect()),
     };
+    // (L34, [`LayoutSettings::holds_required`]) Its flat is held by two
+    // bolts: no more member bolts on it than that.
+    if s.holds_required {
+        let need: usize = group.iter().map(|p| strips[p.k].bolts.len()).sum::<usize>()
+            + if into.is_some() {
+                on_face.iter().map(|q| strips[q.k].bolts.len()).sum()
+            } else {
+                0
+            };
+        if need > 2 {
+            let e = format!(
+                "its flat on {}'s other leg is held by two bolts and would carry {need} member \
+                 bolts (a plate's holding bolts at least as many as its members' bolts on the \
+                 larger side, L34)",
+                first.host
+            );
+            return Err(group.iter().map(|p| (p.k, why(p.k, &e))).collect());
+        }
+    }
     let r = bend_radius_by(tp, s.bend_radius_ratio);
     // (J2b fix) The member it bolts onto as it will be drawn: where its own
     // end is laid out in this plan, moved across by its move and lifted onto
@@ -1916,7 +2039,9 @@ fn plate_holds(
     room: &HoldRoom<'_>,
     s: &LayoutSettings,
     from: Option<f64>,
-    n: usize,
+    // As many as asked, and the fewest accepted (L34: all of them where
+    // [`LayoutSettings::holds_required`]; before: two).
+    (n, least): (usize, usize),
     ring_min: f64,
 ) -> Result<Vec<[f64; 2]>, String> {
     let nut = x0.nut;
@@ -2030,7 +2155,7 @@ fn plate_holds(
         .filter(|g| (lo_y - 1e-9..=hi_y + 1e-9).contains(g))
         .collect();
     let mut last = format!("no place for two on {}'s flange", x0.host);
-    for m in (2..=n.max(2)).rev() {
+    for m in (least.clamp(2, n.max(2))..=n.max(2)).rev() {
         let span = (m - 1) as f64 * spacing;
         if span > x_hi - x_lo {
             continue;
@@ -2073,6 +2198,7 @@ fn plate_holds(
 /// of the work point (none: round it), the seams of the plates bent or
 /// welded from it (a point of each, 3D from the work point, and square to
 /// it towards the flat plate), the cuts laid out so far.
+#[derive(Clone, Copy)]
 struct HoldAt<'a> {
     poly: Option<&'a [[f64; 2]]>,
     seams3: &'a [([f64; 3], [f64; 3])],
@@ -2097,6 +2223,12 @@ struct HoldAt<'a> {
 /// none of the ends on it is one of the joint's legs and that member's own
 /// end is not on it — said in `notes`, with why where they do not fit
 /// (the plate then laid out without them: how it is held not checked).
+///
+/// O44 L34 ([`LayoutSettings::holds_required`]): as many as the members'
+/// bolts on the larger side ([`hold_need`]), none fewer — first inside the
+/// plate's outline as planned; else the plate grown along the member it
+/// lies on round them (as a plate between a built-up member's angles
+/// grows), its grown outline clear of what it could run into, said.
 #[allow(clippy::too_many_arguments)]
 fn hold_flat(
     flat: &mut PlatePlan,
@@ -2108,11 +2240,75 @@ fn hold_flat(
     s: &LayoutSettings,
     at: HoldAt<'_>,
 ) -> Option<(usize, Vec<[f64; 2]>)> {
+    let mut said = Vec::new();
+    let as_planned = hold_flat_as(flat, &mut said, strips, placed, placed_all, j, s, at, false);
+    if as_planned.is_some() || !s.holds_required || flat.short || flat.between {
+        notes.extend(said);
+        return as_planned;
+    }
+    let mut grown = Vec::new();
+    let got = hold_flat_as(flat, &mut grown, strips, placed, placed_all, j, s, at, true);
+    if got.is_some() {
+        grown.push(format!(
+            "a plate on {}: grown along it for its holding bolts (as many as its members' \
+             bolts on the larger side, L34)",
+            flat.on
+        ));
+        notes.extend(grown);
+    } else {
+        notes.extend(said);
+    }
+    got
+}
+
+/// How many bolts of its own a flat plate of the ends `placed` needs onto
+/// the member it lies on (O44 L34, the owner's answer 7): its members'
+/// bolts **on the larger side** — the ends leaving the joint towards the
+/// flange's toe together, or those leaving over its heel together,
+/// whichever have more (the ends on plates welded to it or bent from it
+/// with them: their forces pass through it) —, at least two. *On the safe
+/// side*: two members on one side may pull one way (a K joint: one in
+/// tension, one in compression, their parts along the member adding);
+/// members on opposite sides pass part of their forces to each other
+/// through the plate — the larger side's are asked.
+fn hold_need(strips: &[Strip], placed: &[Placed]) -> usize {
+    let side = |toe: bool| -> usize {
+        placed
+            .iter()
+            .map(|p| &strips[p.k])
+            .filter(|x| (x.u[1] >= 0.0) == toe)
+            .map(|x| x.bolts.len())
+            .sum()
+    };
+    side(true).max(side(false)).max(2)
+}
+
+/// [`hold_flat`] with the plate as planned, or (`grow`) grown along the
+/// member it lies on.
+#[allow(clippy::too_many_arguments)]
+fn hold_flat_as(
+    flat: &mut PlatePlan,
+    notes: &mut Vec<String>,
+    strips: &[Strip],
+    placed: &[Placed],
+    placed_all: &[Placed],
+    j: &JointDetail,
+    s: &LayoutSettings,
+    at: HoldAt<'_>,
+    grow: bool,
+) -> Option<(usize, Vec<[f64; 2]>)> {
     let flats: Vec<&Placed> = placed
         .iter()
         .filter(|p| strips[p.k].tilted.is_none())
         .collect();
-    let k0 = flats.first().map(|p| p.k)?;
+    // (L34, [`LayoutSettings::holds_required`]: a flat with nothing on it
+    // but plates welded to it or bent from it — every end off the flange —
+    // is held too: the flange's plane as its first end's strip gives it.
+    // Before: no bolts of its own, how it is held not checked.)
+    let k0 = flats
+        .first()
+        .map(|p| p.k)
+        .or_else(|| placed.first().filter(|_| s.holds_required).map(|p| p.k))?;
     let x0 = &strips[k0];
     let legs: Vec<&str> = crate::welds::joint_legs(j)
         .iter()
@@ -2164,7 +2360,24 @@ fn hold_flat(
     let poly = match at.poly {
         Some(p) => p,
         None => {
-            round = plate_outline2(strips, placed, s.gap, Outline::Round);
+            let mut pts = plate_outline2(strips, placed, s.gap, Outline::Round);
+            // (L34) Nothing flat on it: round what it must cover (the
+            // seams of the plates welded to it or bent from it and the
+            // flange under them).
+            if pts.len() < 3
+                && let Some(rc) = &flat.reach
+            {
+                pts = crate::joint_sheet::hull(
+                    rc.points
+                        .iter()
+                        .map(|q| {
+                            let d = sub(sub(*q, j.position), x0.heel3);
+                            [dot(d, x0.x3), dot(d, x0.y3)]
+                        })
+                        .collect(),
+                );
+            }
+            round = pts;
             &round
         }
     };
@@ -2195,10 +2408,16 @@ fn hold_flat(
                         .is_some()
                 })
             });
-    let grows = flat.between || level;
+    let grows = flat.between || level || grow;
     let poly = if grows && poly.len() >= 3 {
         let [_, spacing, _] = s.defaults.of(x0.d);
-        let reach = 4.0 * spacing + 2.0 * keep_ring;
+        // (L34, grown for its holding bolts: room for as many as asked.)
+        let rows = if grow {
+            hold_need(strips, placed).max(4) as f64
+        } else {
+            4.0
+        };
+        let reach = rows * spacing + 2.0 * keep_ring;
         let (lo, hi) = poly
             .iter()
             .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), q| {
@@ -2279,12 +2498,20 @@ fn hold_flat(
     let from = x0
         .host_ends
         .then(|| at.laid_cut.get(&x0.host).copied().unwrap_or(x0.host_cut));
-    let n = flats
-        .iter()
-        .map(|p| strips[p.k].bolts.len())
-        .max()
-        .unwrap_or(2)
-        .max(2);
+    let (n, least) = if s.holds_required {
+        let n = hold_need(strips, placed);
+        (n, n)
+    } else {
+        (
+            flats
+                .iter()
+                .map(|p| strips[p.k].bolts.len())
+                .max()
+                .unwrap_or(2)
+                .max(2),
+            2,
+        )
+    };
     let d = x0.d;
     // (L9) A plate stopping short of the work point, cut straight: its
     // holding bolts kept from its edge by the larger of their own end and
@@ -2303,7 +2530,7 @@ fn hold_flat(
     let first = if room.avoid.is_empty() {
         None
     } else {
-        match plate_holds(strips, x0, &room, s, from, n, ring_min) {
+        match plate_holds(strips, x0, &room, s, from, (n, least), ring_min) {
             Ok(p) => {
                 clear_words = "; placed clear of the plates, ends and bolts laid out after it \
                                at this joint"
@@ -2320,7 +2547,9 @@ fn hold_flat(
             }
         }
     };
-    let pts = match first.unwrap_or_else(|| plate_holds(strips, x0, &room, s, from, n, ring_min)) {
+    let pts = match first
+        .unwrap_or_else(|| plate_holds(strips, x0, &room, s, from, (n, least), ring_min))
+    {
         Ok(p) => p,
         Err(e) => {
             notes.push(format!(
@@ -2351,8 +2580,10 @@ fn hold_flat(
         if let Some(by) = (at.clear)(&grown) {
             let what = if flat.between {
                 format!("a plate between {}'s angles", x0.host)
-            } else {
+            } else if level {
                 format!("a level plate on {}", x0.host)
+            } else {
+                format!("a plate on {} grown along it", x0.host)
             };
             notes.push(format!(
                 "{what}: no provisional bolts of its own onto {} (round them its outline would \
@@ -2737,6 +2968,12 @@ pub(crate) struct PlanCtx {
     /// out with fewer ends after writing with them than without, or as
     /// many on more plates.
     pub no_level: bool,
+    /// Members not lapped at this joint (O44 L34, lap first, traced on the
+    /// private towers): lapped, their steel or bolts ran into something
+    /// after writing — the joint is planned again as without the lap
+    /// first, before the run's rounds pull the end back or put it onto a
+    /// plate (a lap is kept only where it is written clear).
+    pub unlapped: BTreeSet<String>,
 }
 
 /// How many faces bolted directly are tried on a plate per joint (L1 b,
@@ -3706,7 +3943,7 @@ fn plan_avoiding(
             let mut cur = placed.clone();
             let mut lap_ks: BTreeSet<usize> = BTreeSet::new();
             for i in 0..cur.len() {
-                if landed.contains(&cur[i].k) {
+                if landed.contains(&cur[i].k) || ctx.unlapped.contains(&strips[cur[i].k].member) {
                     continue;
                 }
                 let x = &strips[cur[i].k];
@@ -4073,6 +4310,42 @@ fn plan_avoiding(
             }
             kept.retain(|p| !dropped.contains(&p.k));
             let mut placed = kept;
+            // (L34 step 3, the owner's answer 8) The first bolt of an end
+            // on a flat plate no farther from the work point than the
+            // plate's thickness allows ([`PLATE_FREE_RATIO`]); beyond: a
+            // hand detail, said.
+            if s.plate_free_ratio > 0.0 {
+                let mut far: Vec<(usize, String)> = Vec::new();
+                for p in &placed {
+                    let x = &strips[p.k];
+                    if x.tilted.is_some() || x.between.is_some() || x.hand_cut.is_some() {
+                        continue;
+                    }
+                    let tp = s.plate_planned(x.own_t);
+                    let first = p.cut + x.bolts.iter().map(|b| b.0).fold(f64::INFINITY, f64::min);
+                    if first.is_finite() && first > s.plate_free_ratio * tp + 1e-9 {
+                        far.push((
+                            p.k,
+                            format!(
+                                "{}: on a plate on {} its first bolt would lie {} from the work \
+                                 point, more than {:.0} times the plate's thickness ({}: {} — \
+                                 the plate's free length in compression, L34; a thicker plate, \
+                                 or lay it out by hand)",
+                                x.member,
+                                x.host,
+                                mm_text(first),
+                                s.plate_free_ratio,
+                                mm_text(tp),
+                                mm_text(s.plate_free_ratio * tp)
+                            ),
+                        ));
+                    }
+                }
+                for (k, why) in far {
+                    plan.by_hand(&strips[k].member.clone(), why);
+                    placed.retain(|p| p.k != k);
+                }
+            }
             if placed.is_empty() {
                 continue;
             }
@@ -4534,14 +4807,21 @@ fn plan_avoiding(
             // it lies on, where nothing of the joint's legs bolts onto it.
             // (Not where the run's guard plans the joint as before: the
             // after-writing checks found it laid out worse.)
-            if s.hold_plates && !ctx.plain {
+            let notes_before = plan.notes.len();
+            if s.hold_plates && (!ctx.plain || s.holds_required) {
                 let excused: BTreeSet<String> = plan.hand_members.iter().cloned().collect();
                 let on: BTreeSet<&str> =
                     placed.iter().map(|p| strips[p.k].member.as_str()).collect();
                 let x0 = placed
                     .iter()
                     .map(|p| &strips[p.k])
-                    .find(|x| x.tilted.is_none());
+                    .find(|x| x.tilted.is_none())
+                    .or_else(|| {
+                        placed
+                            .first()
+                            .filter(|_| s.holds_required)
+                            .map(|p| &strips[p.k])
+                    });
                 let tp = flat.thickness;
                 let clear = |poly: &[[f64; 2]]| -> Option<String> {
                     let x0 = x0?;
@@ -4578,6 +4858,69 @@ fn plan_avoiding(
                         tp,
                         own: laid3.len()..laid3.len(),
                     });
+                }
+            }
+            // (L34 step 3, the owner's answer 7) A plate that needs bolts
+            // of its own onto the member it lies on and does not get them
+            // is not planned: its ends (those on plates welded to it or
+            // bent from it too) left for a hand detail, with why. Held
+            // without them: a leg of the joint or that member's own end on
+            // it, an end on it whose bolts pass through the flange under it
+            // too (the plate a packing under bolts that join the two), a
+            // plate between a built-up member's angles.
+            if s.holds_required && s.hold_plates && flat.hold.is_none() && !flat.between {
+                let legs: Vec<&str> = crate::welds::joint_legs(j)
+                    .iter()
+                    .map(|a| a.member.as_str())
+                    .collect();
+                let through = placed.iter().any(|p| {
+                    let x = &strips[p.k];
+                    let from = laid_cut.get(&x.host).copied().unwrap_or(x.host_cut);
+                    x.tilted.is_none()
+                        && !x.bolts.is_empty()
+                        && bolt_ys(x, p)
+                            .iter()
+                            .all(|&y| y >= x.t + x.r + x.nut - 1e-9 && y <= x.width - x.edge + 1e-9)
+                        && (!x.host_ends
+                            || bolt_along(x, p)
+                                .iter()
+                                .all(|&s| s >= from + x.host_end - 1e-9))
+                });
+                if !through
+                    && !flat
+                        .members
+                        .iter()
+                        .any(|m| legs.contains(&m.as_str()) || *m == flat.on)
+                {
+                    let said: Vec<String> = plan.notes.drain(notes_before..).collect();
+                    let why = said
+                        .iter()
+                        .rev()
+                        .find(|n| n.contains("no provisional bolts"))
+                        .map(|n| {
+                            n.replace(
+                                "; how it is held not checked (lay them out by hand)",
+                                " (lay it out by hand)",
+                            )
+                        })
+                        .unwrap_or_else(|| {
+                            format!(
+                                "a plate on {}: no bolts of its own onto it can be given",
+                                flat.on
+                            )
+                        });
+                    let need = hold_need(&strips, &placed);
+                    for p in &placed {
+                        let m = strips[p.k].member.clone();
+                        plan.by_hand(
+                            &m,
+                            format!(
+                                "{m}: {NOT_HELD_PLAN} ({need} holding bolts asked: as many as \
+                                 its members' bolts on the larger side, L34) — {why}"
+                            ),
+                        );
+                    }
+                    continue;
                 }
             }
             let own_from = laid3.len();
@@ -5076,7 +5419,7 @@ fn level_holds(
             avoid: Vec::new(),
         };
         let n = hold.points.len().max(2);
-        let got = match plate_holds(&sb, &xb, &room, s, from, n, 0.0) {
+        let got = match plate_holds(&sb, &xb, &room, s, from, (n, 2), 0.0) {
             Ok(q) => q,
             Err(e) => {
                 plan.notes.push(why(e));
@@ -7547,6 +7890,88 @@ fn cut_need(
     (need.max(0.0), by)
 }
 
+/// The least cut that keeps strip `x`'s leg (its edges at `lat` across it)
+/// on the flange's side of the heel of what it bolts onto — on the inner
+/// face: of its root fillet and half the `gap` — and, where `lap` (O44
+/// L34), an end leaving the joint over the heel not past the flange's toe;
+/// with what bounds it. Below 0: its steel may run past the work point by
+/// that much. No bound: minus infinity.
+fn heel_need(x: &Strip, lat: [f64; 2], gap: f64, lap: bool) -> (f64, Option<String>) {
+    let mut need = f64::NEG_INFINITY;
+    let mut by: Option<String> = None;
+    for l in lat {
+        // Inside: clear of the angle's other leg and its root too.
+        let floor = if x.inside { x.t + x.r + gap / 2.0 } else { 0.0 };
+        let y0 = x.at(0.0, l)[1] - floor;
+        let c = if x.u[1] > 1e-6 {
+            -y0 / x.u[1]
+        } else if x.u[1] >= -1e-6 && y0 < 0.0 {
+            f64::INFINITY
+        } else {
+            f64::NEG_INFINITY
+        };
+        if c > need {
+            need = c;
+            by = Some(format!("the heel of {}", x.host));
+        }
+        // (L34) Lapped, an end leaving over the heel: its steel not past
+        // the flange's toe.
+        if lap && x.u[1] < -1e-6 {
+            let c = (x.width - x.at(0.0, l)[1]) / x.u[1];
+            if c > need {
+                need = c;
+                by = Some(format!("the toe of {}", x.host));
+            }
+        }
+    }
+    (need, by)
+}
+
+/// The least `cut` a hand edit may give member end `a` of joint `j` (O44
+/// L34, lap first: a cut below 0 is the end's steel past the work point):
+/// 0, as before L34, unless the end lies flat on a flange of the member it
+/// bolts onto and crosses it at more than about 15° (the lap's own rule,
+/// [`LayoutSettings::lap_first`]) — then down to where the corners of its
+/// square end reach that flange's heel (on the inner face: its root
+/// fillet), or, for an end leaving the joint over the heel, the flange's
+/// toe. A drag of a lapped end thus keeps its place past the work point
+/// instead of jumping back to it, and never passes the heel. Geometry
+/// only: the clash check and the joint checks say the rest, as for every
+/// hand edit.
+pub fn hand_cut_floor(j: &JointDetail, a: &Arrival) -> f64 {
+    let lapped = || -> Option<f64> {
+        a.profile.as_ref()?.angle?;
+        let host = match a.onto.value.as_deref() {
+            Some(o) => j.arrivals.iter().find(|h| h.member == o && o != a.member)?,
+            None => through_member(j, a)?,
+        };
+        host.profile.as_ref()?.angle?;
+        if flat_on(a, host).is_some_and(|f| f.off > crate::joints::FLAT_OFF) {
+            return None;
+        }
+        let s = LayoutSettings::default();
+        let x = strip_of(
+            j,
+            a,
+            host,
+            &s,
+            &|_, _| None,
+            (&[], &BTreeMap::new()),
+            None,
+            false,
+            None,
+        )
+        .ok()?;
+        if x.over.is_some() || x.between.is_some() || x.u[1].abs() < LAP_SLOPE_MIN {
+            return None;
+        }
+        let (need, _) = heel_need(&x, x.lat, s.gap, true);
+        need.is_finite().then_some(need)
+    };
+    // (To the millimetre, towards 0: never past the heel by rounding.)
+    lapped().map_or(0.0, |c| ((c * 1000.0 - 1e-6).ceil() / 1000.0).min(0.0))
+}
+
 /// [`cut_need`] without its floor at the work point where `lap` (O44 L34,
 /// lap first): the least cut — below 0: the steel past the work point —
 /// that keeps strip `k` on the flange's side of its heel (on the inner
@@ -7577,36 +8002,11 @@ fn cut_need_lap(
         need = c;
         by = Some(w.to_owned());
     }
-    for l in lat {
-        if x.over.is_some() {
-            break;
-        }
-        // Inside: clear of the angle's other leg and its root too.
-        let floor = if x.inside {
-            x.t + x.r + s.gap / 2.0
-        } else {
-            0.0
-        };
-        let y0 = x.at(0.0, l)[1] - floor;
-        let c = if x.u[1] > 1e-6 {
-            -y0 / x.u[1]
-        } else if x.u[1] >= -1e-6 && y0 < 0.0 {
-            f64::INFINITY
-        } else {
-            f64::NEG_INFINITY
-        };
+    if x.over.is_none() {
+        let (c, w) = heel_need(x, lat, s.gap, lap);
         if c > need {
             need = c;
-            by = Some(format!("the heel of {}", x.host));
-        }
-        // (L34) Lapped, an end leaving over the heel: its steel not past
-        // the flange's toe.
-        if lap && x.u[1] < -1e-6 {
-            let c = (x.width - x.at(0.0, l)[1]) / x.u[1];
-            if c > need {
-                need = c;
-                by = Some(format!("the toe of {}", x.host));
-            }
+            by = w;
         }
     }
     // The bolts not laid out on this face: each a disc to keep clear of.
@@ -9235,7 +9635,7 @@ mod hold_clear_tests {
     fn settings() -> LayoutSettings {
         LayoutSettings {
             bolt: Some(BoltArea::picked(None, 0.016, None)),
-            ..Default::default()
+            ..LayoutSettings::default().plates_before_l34()
         }
     }
 

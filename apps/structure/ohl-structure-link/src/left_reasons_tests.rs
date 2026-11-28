@@ -136,7 +136,7 @@ fn the_joints_left_by_a_run_are_listed_alike_from_the_file() {
     let bolts = Default::default();
     let s = LayoutSettings {
         bolt: Some(BoltArea::picked(None, 0.016, None)),
-        ..Default::default()
+        ..LayoutSettings::default().plates_before_l34()
     };
     for text in [
         crate::solve_tests::ANGLES,
