@@ -493,7 +493,10 @@ pub fn sizing_groups(t: &StructureType, model: &Model, split: &[String]) -> Vec<
 pub const SECTION_FIELDS: [&str; 2] = ["thickness", "width_thickness"];
 
 /// The `[[member]]` table of `id` in `doc`.
-pub(crate) fn member_table<'a>(doc: &'a mut DocumentMut, id: &str) -> Option<&'a mut toml_edit::Table> {
+pub(crate) fn member_table<'a>(
+    doc: &'a mut DocumentMut,
+    id: &str,
+) -> Option<&'a mut toml_edit::Table> {
     doc.get_mut("member")?
         .as_array_of_tables_mut()?
         .iter_mut()
@@ -600,8 +603,8 @@ fn cancelled(budget: &Budget) -> bool {
 #[derive(Debug, Clone)]
 pub(crate) struct NotSolved {
     pub(crate) words: String,
-    members: Vec<String>,
-    around: Vec<String>,
+    pub(crate) members: Vec<String>,
+    pub(crate) around: Vec<String>,
     places: Vec<[f64; 3]>,
 }
 
@@ -1361,16 +1364,21 @@ pub fn size_with(
     budget: &Budget,
     progress: &(dyn Fn(&str) + Sync),
 ) -> Result<Sizing, String> {
-    size_from(input, budget, progress, None)
+    size_from(input, budget, progress, None, (2, MAX_REPAIRS))
 }
 
 /// [`size_with`], the forces of the structure as it is given where they
-/// are worked out already (`first`: of `input.text`, by [`forces`]).
+/// are worked out already (`first`: of `input.text`, by [`forces`]), and
+/// how a choice the structure does not solve with is taken back where the
+/// solver names no group (`take_back`: the nearer 1/n of the groups made
+/// lighter each time, and the most times before every group goes back —
+/// [`size_with`]: the nearer half, [`MAX_REPAIRS`]).
 pub(crate) fn size_from(
     input: &SizingInput,
     budget: &Budget,
     progress: &(dyn Fn(&str) + Sync),
     first: Option<Forces>,
+    take_back: (usize, usize),
 ) -> Result<Sizing, String> {
     let started = Instant::now();
     let s = input.settings;
@@ -1550,7 +1558,7 @@ pub(crate) fn size_from(
                             (0..groups.len()).filter(|&g| is_lighter(g)).collect();
                         repairs += 1;
                         let mut back = Vec::new();
-                        if repairs < MAX_REPAIRS {
+                        if repairs < take_back.1 {
                             back = lighter(&e.members);
                             if back.is_empty() {
                                 back = lighter(&e.around);
@@ -1583,7 +1591,11 @@ pub(crate) fn size_from(
                                 let mut by: Vec<(f64, usize)> =
                                     all.iter().map(|&g| (near(g), g)).collect();
                                 by.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-                                back = by.iter().take(all.len().div_ceil(2)).map(|x| x.1).collect();
+                                back = by
+                                    .iter()
+                                    .take(all.len().div_ceil(take_back.0.max(1)))
+                                    .map(|x| x.1)
+                                    .collect();
                             }
                         }
                         if back.is_empty() {

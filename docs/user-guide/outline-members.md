@@ -1,0 +1,181 @@
+# Create the members from the outline
+
+![The Create the members from the outline window after a run on an invented outline of a small square tower: the setup with each setting's measured effect under it, the totals (members created, mass, largest usage, joint-fit problems, the time measured), the notes with what is not on the safe side, and the table of the groups — a tick to take each, its proposed group, its role, how many members, its longest member, its first and final choice, its usage, mass and joint-fit problems](../images/structure-tools/tool-outline-members.png)
+
+(2026-11-28, roadmap O49 stage 2; **built, in active development, not
+approved yet**.) **What it answers:** for an outline — a level 2
+structure whose members are sticks, some or all without a section —
+which section each member gets, so that the structure becomes a level 3
+design that passes its design check. **Design › Create the members from
+the outline…** proposes; you accept. Nothing in the structure changes
+before **Apply**, and Apply is one undo step. How it is worked out, and
+what it assumes: [Members created from an outline](../theory/outline-members.md).
+
+## How it is solved
+
+1. **The role** of each member: its `class` where the file gives one;
+   else what the body generator that made it says (its legs and
+   redundants); else **the shape** — a leg runs within 30° of the
+   vertical in line from a foot (a joint held up), a member within 5° of
+   the horizontal is a horizontal, the rest are diagonals. The shape
+   never says that a member is a redundant (said, below).
+2. **The groups**: a member's group in the file is kept. Members without
+   one are **proposed** groups — the same role, pieces running on in line
+   through a joint (within 1°) one part, mirror images about the
+   structure's x and y planes one group — named `leg-1`, `diagonal-3`,
+   `horizontal-2`… bottom up. One group gets one section (the
+   fabrication's repetition).
+3. **The first choice** per group — the program's own starting rule, not
+   a design code's: the lightest section of the role's family (the
+   library's equal angles by default) whose slenderness L_k/r is at most
+   the role's starting value and whose largest forces — from a first
+   solve of the outline — stay within the starting share of A·f_y and, in
+   compression, of the member's Euler load.
+4. **The member sizer** from that start, exactly as
+   [Choose the members](member-sizing.md): per group the lightest section
+   passing the design code's check, the code's limits and the joint-fit
+   limits; the forces solved again until the choice settles; a full run
+   with the chosen sections.
+
+A section **given by hand is kept** unless you tick its group to be
+sized too. A group for which **no section of the library passes** is not
+created: its members stay outline members and the structure stays
+level 2 there, said in its row.
+
+## Setting it up
+
+1. Draw the outline (the Body tab's generators, or joints and members by
+   hand), **set the supports** (Design › Support the feet) and have a
+   **load case** in the load table. Put the project's sections beside the
+   structure (`Sections/`) and its bolts (`Bolts/`): the joint fit takes
+   the largest bolt a created member's leg takes.
+2. Open **Design › Create the members from the outline…** (greyed while
+   every member has a section: use Choose the members then).
+3. **1. Starting rule**: the starting slenderness per role and the
+   starting share of A·f_y (the defaults are usually fine: they decide
+   where the sizer starts, seldom where it ends).
+4. **2. Groups**: propose groups for the members without one (on by
+   default); under *Sections given by hand*, tick a group to have it
+   sized too.
+5. **3. Section families** (folded): the shape and steel each role is
+   chosen from.
+6. **4. Check and limits** (folded): the member sizer's target, joint-fit
+   limits and rounds.
+7. Press **Create the members**: the window shows each step while it
+   works (a thread of its own; Escape stops it).
+8. Read the proposal — the **Role** column first where it says
+   *(shape)* —; untick a group you do not want; **Apply**.
+
+Under each setting, after a run, a small line says its effect and time
+measured in that run (*Last run: …*).
+
+![The window before a run: the starting rule, the groups, the section families and the check folded](../images/structure-tools/tool-outline-members-setup.png)
+
+## The window
+
+| Field | Default | What it does | Effect on the result | Time |
+|---|---|---|---|---|
+| 1. L_k/r at most: legs, diagonals, horizontals, redundants | 100, 150, 150, 200 (the program's own) | the first choice's largest slenderness: the buckling length — along the member's line between the joints held in two directions — over the section's least radius of gyration | lower: a heavier start; the final choice changes only where the forces depend on the stiffness or a group is taken back to its start — on the invented outline of the pictures 194 to 391 kg at the start, 129 kg at the end every time; the line under it gives the masses and how many groups end at their first choice, lighter or heavier | none |
+| 1. Force at most (% of A·f_y) | 50 % (the program's own) | the first choice's largest tension over A·f_y, and largest compression over the smaller of A·f_y and the Euler load | as above (10 %: 351 kg at the start, 129 kg at the end) | one first-order solve of every case |
+| 2. Propose groups for the members without one | on | groups by role, pieces in line and mirror images; written with Apply | off: each member its own section — 117 kg instead of 129 kg on the invented outline, 32 different members instead of 9 groups | off: more (1.3 s instead of 0.8 s there: more groups, a round more) |
+| 2. Sections given by hand: Replace *group* | none | the group is sized by the member sizer from its own section's family | its section may change | a little more |
+| 3. Section families: per role | the library's equal angles of the steel most of them have | the shape and steel a role's members are chosen from | another shape or steel | grows with the family's size (one check per section tried) |
+| 4. Target usage (%) | 100 % (the most) | the largest usage of a chosen section, as in Choose the members | lower: heavier (80 %: 136 kg instead of 129 kg on the invented outline) | about the same |
+| 4. Keep to the joint-fit limits | on | as in Choose the members; a member without bolts is checked with the largest bolt of the bolt library its leg takes | off: the check alone | none extra |
+| 4. Rounds at most | 10 (at least 2) | as in Choose the members | not settled: the heavier of the last two choices, said | one solve of every case and one trial per section tried, per round |
+| **Create the members** | | runs the creation | | shown when done (measured) |
+| The totals | | members that can be created, in how many groups; their mass, the largest usage, the joint-fit problems with the final choice; the time and rounds; in the warning colour how many members stay outline members | | |
+| The notes | | NOT ON THE SAFE SIDE notes in the warning colour, in a box of their own; the rest (the starting rule, the roles from the shape, the groups proposed, the sizer's notes) in a box that scrolls; members above the target in a box of their own | | |
+| The table | | per group: **Take** (ticked where it can be created; greyed with why on hover where not), the group (*proposed* where it is not in the file; its members on hover), its role and where it comes from (*shape*, *generator*), how many members, its longest member's buckling length (m), the first choice (why on hover), the final choice (why on hover; *none passes* in the warning colour), the usage with the final choice (with the first on hover), the mass (kg), the joint-fit problems (in words on hover) | | |
+| **Apply (n group(s))** | | writes the ticked groups, one undo step | | |
+| Create again | | runs again with the settings above | | |
+| Cancel, Escape | | closes the window, a run going on stopped; nothing changes | | |
+
+**What Apply writes**, for each ticked group: every member's `section`;
+the proposed `group` of a member that had none; the `class` (`leg`,
+`bracing`, a generator's `redundant`) of a member that had none — the
+design code's limits depend on it. Nothing else: no work point, no roll,
+no kind, no bolt of a member that had bolts. The proposal is for the
+structure and the settings it was worked out with: a change to either
+asks to create again before Apply.
+
+How long it takes, measured: under a second on the invented outline of
+the pictures (32 members, 9 groups; most of it the program's start and
+the plugin's loading); on real towers of 580 to 2 700 members stripped to
+outlines, MEASURED-TIME.
+
+## What is and is not on the safe side
+
+- The proposal's usage is a full run of the structure with the chosen
+  sections, by the structure's design code: on the safe side as
+  OHL-Structure's run is.
+- The first choice is **not a design**: it is where the member sizer
+  starts. The starting values are the program's own, not a code's; no
+  section is proposed because of them alone.
+- **NOT ON THE SAFE SIDE**, said in the window when it applies, each with
+  what is left out, why it can be unsafe and what makes it safe:
+  - **redundants not known from the shape**: no member without a class
+    is taken as a redundant — the check of redundant members' nominal
+    force (`[analysis] redundant_force`, where the structure asks for it)
+    leaves them out, so a member that only braces another is sized by its
+    computed force (about nothing) and its slenderness alone and can be
+    too weak to hold the member it braces — give those members the class
+    `redundant` (their design data) and create again;
+  - everything [Choose the members](member-sizing.md#what-is-and-is-not-on-the-safe-side)
+    says: the core's simple check, no code limits known, height
+    extensions.
+- A role worked out from the shape is written as the member's class:
+  read the **Role** column before Apply. A member taken as a leg is held
+  to the code's stricter slenderness (conservative); a leg the shape does
+  not find (not running up from a foot) is taken as bracing — give it the
+  class `leg` first.
+
+## The command line
+
+```bash
+ohl-structure-size outline.ohls --create --sections Sections --loads loads.csv
+ohl-structure-size outline.ohls --create -o tower.ohls
+ohl-structure-size outline.ohls --create --start-slenderness leg=80 --start-stress 0.4
+ohl-structure-size outline.ohls --create --family leg=equal_angle:s355 --no-groups
+ohl-structure-size outline.ohls --create --replace body-leg -o tower.ohls --accept leg-1
+```
+
+`--create` turns `ohl-structure-size` to an outline. One line per group
+(`+` can be created, `!` no section passes: stays an outline member):
+its role and where it comes from, whether its group is proposed, its
+members and longest member, the first and final choice, mass, usage and
+governing case, joint-fit problems, and why for each choice; then the
+member sizer's own lines. `-o` writes the structure with every group
+that can be created (or those of `--accept`). Exit status 2 where a
+member stays without a section or is above the target. Options beside
+those of [Choose the members](member-sizing.md#the-command-line):
+`--start-slenderness role=value` (repeatable; roles `leg`, `diagonal`,
+`horizontal`, `redundant`), `--start-stress`, `--no-groups`,
+`--family role=shape:material` (repeatable), `--replace group`
+(repeatable). For many outlines, call it once per file from a script.
+
+## Good to know
+
+- **Refused, said**: no member without a section (use Choose the
+  members); no supported joint (the supports are yours to give, never
+  guessed); no load case; a member without a section that is a cable or
+  not design-checked (give it a section by hand); a family with no
+  section in the library; a structure analysed from a model file of its
+  own; an outline that does not solve — it must stand as a truss, every
+  joint held.
+- Where the structure does not solve with the first choice (a joint's
+  buckling mode in the second-order solve), the groups of the members the
+  solver names start two sections up in their family and it is solved
+  again, at most 12 times — said in the notes and in each such group's
+  First choice (hover).
+- A group with some members given a section by hand and others not: the
+  others take **the group's own section** (said in the row).
+- Height extensions' own members are not created here.
+- No bolt library beside the structure: a created member has no bolt to
+  check its joint fit with — every group is then shown with joint-fit
+  problems, said in the notes.
+- After Apply: **Design › Orient angles**, then **Lay out joints** (a
+  created angle lies as the file's roll says), and Results for the
+  structure's usage. Choose the members sizes it again whenever the loads
+  change.
+- **Undo** takes the whole Apply back in one step.

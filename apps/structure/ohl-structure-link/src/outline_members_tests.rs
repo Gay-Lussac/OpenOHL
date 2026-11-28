@@ -270,7 +270,12 @@ fn the_members_are_created_from_the_first_choice_by_hand() {
             .iter()
             .any(|n| n.starts_with("NOT ON THE SAFE SIDE") && n.contains("redundant"))
     );
-    assert!(c.sizing.notes.iter().any(|n| n == crate::sizing::SIMPLE_NOTE));
+    assert!(
+        c.sizing
+            .notes
+            .iter()
+            .any(|n| n == crate::sizing::SIMPLE_NOTE)
+    );
     // Apply: every member its section, its proposed group and its class;
     // the structure is level 3. Nothing but those three fields per member.
     let new = outline::apply(&text, &c, &c.takeable()).unwrap();
@@ -343,7 +348,10 @@ fn a_group_no_section_passes_stays_an_outline_member() {
     let (leg, _) = group(&c, "leg-1");
     assert!(!leg.takeable);
     assert!(
-        leg.said.as_deref().unwrap().contains("stay outline members"),
+        leg.said
+            .as_deref()
+            .unwrap()
+            .contains("stay outline members"),
         "{:?}",
         leg.said
     );
@@ -403,7 +411,12 @@ fn bare_members_of_a_group_with_a_section_take_it() {
     assert_eq!(legs.bare, ["BD"]);
     assert!(legs.takeable && !legs.proposed);
     assert_eq!((x.from.as_str(), x.to.as_str()), ("L90x9", "L90x9"));
-    assert!(legs.said.as_deref().unwrap().contains("group's own section"));
+    assert!(
+        legs.said
+            .as_deref()
+            .unwrap()
+            .contains("group's own section")
+    );
     let t = parsed(&outline::apply(&text, &c, &c.takeable()).unwrap());
     assert_eq!(t.detail(), Detail::Design);
     assert_eq!(
@@ -446,7 +459,10 @@ fn a_family_per_role() {
     let c = create(&text, &s);
     assert_eq!(group(&c, "diagonal-1").1.to, "T60");
     assert_eq!(group(&c, "leg-1").1.to, "L60x6");
-    assert!(c.families_effect.contains("diagonals: circular_hollow · s355 (1 section(s))"));
+    assert!(
+        c.families_effect
+            .contains("diagonals: circular_hollow · s355 (1 section(s))")
+    );
     // A family the library does not have: refused, said.
     s.families[Role::Leg.place()] = Some(outline::Family {
         shape: "channel".into(),
