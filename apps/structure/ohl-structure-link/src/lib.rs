@@ -121,6 +121,9 @@ mod member_solids_tests;
 mod member_view;
 pub mod not_whole;
 mod orient;
+pub mod outline_members;
+#[cfg(test)]
+mod outline_members_tests;
 #[cfg(test)]
 mod orient_tests;
 mod other_face;

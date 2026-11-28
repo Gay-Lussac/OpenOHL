@@ -1,0 +1,480 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! Level 3 members created from a level 2 outline (O49 stage 2) on an
+//! invented plane frame, statically determinate: A (−1, 0, 0) and
+//! B (1, 0, 0) pinned, C (−1, 0, 1.5 m) and D (1, 0, 1.5 m) held across the
+//! plane; the legs AC and BD, the horizontal CD, the diagonal AD; 20 kN
+//! along x and 40 kN down at C, 40 kN down at D. By hand: CD 20 kN in
+//! compression; AD (2.5 m, 0.8 along x, 0.6 along z) 25 kN in tension; BD
+//! 40 + 15 = 55 kN and AC 40 kN in compression. The core's simple check
+//! (tension A f_y, compression the smaller of A f_y and π² E I_v / L²); no
+//! bolt library beside it (the joint fit has no bolt to check with).
+
+use ohl_structure_loads::{At, LoadRow, LoadTable, Source};
+use ohl_structures::{Detail, LibraryItem, StructureType};
+
+use crate::outline_members::{self as outline, Creation, Input, Role, RoleFrom, Settings};
+use crate::sizing_tests::{cases, library};
+
+const HEAD: &str = r#"format = "ohl-structure"
+version = 21
+id = "O"
+name = "outline"
+kind = "lattice"
+
+[analysis]
+nonlinear = false
+self_weight = false
+capacity = "simple"
+
+[[node]]
+id = "A"
+point = ["-1 m", "0 m", "0 m"]
+support = "pinned"
+
+[[node]]
+id = "B"
+point = ["1 m", "0 m", "0 m"]
+support = "pinned"
+
+[[node]]
+id = "C"
+point = ["-1 m", "0 m", "1.5 m"]
+support = ["y"]
+
+[[node]]
+id = "D"
+point = ["1 m", "0 m", "1.5 m"]
+support = ["y"]
+"#;
+
+/// The outline: `extra` per member id written into its table.
+fn outline_text(extra: &[(&str, &str)]) -> String {
+    let mut s = HEAD.to_owned();
+    for (id, a, b) in [
+        ("AC", "A", "C"),
+        ("BD", "B", "D"),
+        ("CD", "C", "D"),
+        ("AD", "A", "D"),
+    ] {
+        s.push_str(&format!(
+            "\n[[member]]\nid = \"{id}\"\nnodes = [\"{a}\", \"{b}\"]\n"
+        ));
+        for (_, x) in extra.iter().filter(|x| x.0 == id) {
+            s.push_str(x);
+            s.push('\n');
+        }
+    }
+    s
+}
+
+fn row(label: &str, force: [f64; 3]) -> LoadRow {
+    LoadRow {
+        case: "down".into(),
+        load: None,
+        at: At::Joint,
+        label: label.into(),
+        force,
+        source: Source::Typed,
+        evaluated: None,
+        missing: None,
+        note: String::new(),
+        area: None,
+        moment: [0.0; 3],
+    }
+}
+
+/// 20 kN along x and `down` at C, `down` at D.
+fn loads(down: f64) -> LoadTable {
+    LoadTable {
+        rows: vec![row("C", [20e3, 0.0, down]), row("D", [0.0, 0.0, down])],
+    }
+}
+
+fn create_with(text: &str, s: &Settings, down: f64) -> Result<Creation, String> {
+    let t = StructureType::parse(std::path::Path::new("o.ohls"), text).unwrap();
+    let (lib, table, cases) = (library(), loads(down), cases());
+    outline::create(
+        &Input {
+            structure: &t,
+            text,
+            dir: None,
+            sections: &lib,
+            table: &table,
+            recipes: &[],
+            cases: &cases,
+            settings: s,
+        },
+        &ohl_core::budget::Budget::new(),
+        &|_| {},
+    )
+}
+
+fn create(text: &str, s: &Settings) -> Creation {
+    create_with(text, s, 40e3).unwrap()
+}
+
+fn parsed(text: &str) -> StructureType {
+    StructureType::parse(std::path::Path::new("o.ohls"), text).unwrap()
+}
+
+/// The group named `name` of `c` with the sizer's change.
+fn group<'a>(
+    c: &'a Creation,
+    name: &str,
+) -> (&'a outline::Created, &'a crate::sizing::GroupChange) {
+    let k = c
+        .groups
+        .iter()
+        .position(|g| g.name == name)
+        .unwrap_or_else(|| panic!("no group {name}: {:?}", c.groups));
+    (&c.groups[k], &c.sizing.groups[k])
+}
+
+#[test]
+fn roles_from_the_class_the_generator_and_the_shape() {
+    let t = parsed(&outline_text(&[]));
+    let r = outline::roles(&t);
+    // AC, BD: steep from a pinned joint; CD lies horizontal; AD neither.
+    assert_eq!(
+        r,
+        vec![
+            (Role::Leg, RoleFrom::Shape),
+            (Role::Leg, RoleFrom::Shape),
+            (Role::Horizontal, RoleFrom::Shape),
+            (Role::Diagonal, RoleFrom::Shape),
+        ]
+    );
+    // A class wins over the shape; a generator's leg and redundant groups
+    // are read where the member has no class.
+    let t = parsed(&outline_text(&[
+        ("AC", "design = { class = \"bracing\" }"),
+        ("CD", "design = { class = \"redundant\" }"),
+        ("AD", "group = \"body-redundant-1\"\nmade_by = \"body\""),
+        ("BD", "group = \"body-leg\"\nmade_by = \"body\""),
+    ]));
+    assert_eq!(
+        outline::roles(&t),
+        vec![
+            (Role::Diagonal, RoleFrom::Class),
+            (Role::Leg, RoleFrom::Generator),
+            (Role::Redundant, RoleFrom::Class),
+            (Role::Redundant, RoleFrom::Generator),
+        ]
+    );
+}
+
+#[test]
+fn a_leg_from_the_shape_runs_on_in_line_from_a_foot_only() {
+    // A second panel: CE, DF run on in line (legs); a steep member from a
+    // joint held across the plane only (no foot) is no leg.
+    let mut s = outline_text(&[]);
+    s.push_str(
+        r#"
+[[node]]
+id = "E"
+point = ["-1 m", "0 m", "3 m"]
+support = ["y"]
+
+[[node]]
+id = "F"
+point = ["1 m", "0 m", "3 m"]
+support = ["y"]
+
+[[node]]
+id = "G"
+point = ["0.2 m", "0 m", "3 m"]
+support = ["y"]
+
+[[member]]
+id = "CE"
+nodes = ["C", "E"]
+
+[[member]]
+id = "DF"
+nodes = ["D", "F"]
+
+[[member]]
+id = "CG"
+nodes = ["C", "G"]
+"#,
+    );
+    let t = parsed(&s);
+    let r = outline::roles(&t);
+    let of = |id: &str| r[t.members.iter().position(|m| m.id == id).unwrap()].0;
+    assert_eq!(of("CE"), Role::Leg);
+    assert_eq!(of("DF"), Role::Leg);
+    // CG: 1.2 m along x over 1.5 m up — 38.7° off the vertical.
+    assert_eq!(of("CG"), Role::Diagonal);
+    // The groups: the legs' pieces in line and their mirror images one.
+    let g = outline::proposed_groups(&t, &r);
+    for id in ["AC", "BD", "CE", "DF"] {
+        assert_eq!(g[id], "leg-1", "{id}");
+    }
+    assert_eq!(g["CD"], "horizontal-1");
+    assert_eq!(g["AD"], "diagonal-1");
+    assert_eq!(g["CG"], "diagonal-2");
+}
+
+#[test]
+fn groups_are_proposed_only_for_members_without_one() {
+    let t = parsed(&outline_text(&[
+        ("AC", "group = \"leg-1\""),
+        ("CD", "section = \"L80x8\""),
+    ]));
+    let g = outline::proposed_groups(&t, &outline::roles(&t));
+    // AC has a group, CD a section: neither is proposed one; BD's name
+    // skips the one in use.
+    assert_eq!(g.len(), 2, "{g:?}");
+    assert_eq!(g["BD"], "leg-2");
+    assert_eq!(g["AD"], "diagonal-1");
+}
+
+#[test]
+fn the_members_are_created_from_the_first_choice_by_hand() {
+    let text = outline_text(&[]);
+    let c = create(&text, &Settings::default());
+    // The first choice, by hand (r_v: L70×7 13.7 mm, L80×8 15.6 mm, L90×9
+    // 17.6 mm): the legs 1.5 m at L_k/r ≤ 100 need r ≥ 15 mm — L80×8; the
+    // horizontal 2 m at 150 needs 13.3 mm — L70×7; the diagonal 2.5 m at
+    // 150 needs 16.7 mm — L90×9. Half of A·f_y is far above every force.
+    let (leg, leg_x) = group(&c, "leg-1");
+    assert_eq!(
+        (leg.role, leg.role_from, leg.proposed),
+        (Role::Leg, RoleFrom::Shape, true)
+    );
+    assert_eq!(leg.bare, ["AC", "BD"]);
+    assert_eq!(leg.first, "L80x8");
+    assert!((leg.longest - 1.5).abs() < 1e-9);
+    assert_eq!(group(&c, "horizontal-1").0.first, "L70x7");
+    assert_eq!(group(&c, "diagonal-1").0.first, "L90x9");
+    // The final choice, the simple check by hand: the legs' 55 kN on
+    // 1.5 m — π² E I_v / L² of the L50×5 is 41.9 kN, of the L60×6 87 kN;
+    // the horizontal's 20 kN on 2 m — L45×4 14 kN, L50×5 23.5 kN; the
+    // diagonal's 25 kN in tension — the L40×4's A f_y is 109 kN.
+    assert_eq!(leg_x.to, "L60x6");
+    assert_eq!(group(&c, "horizontal-1").1.to, "L50x5");
+    assert_eq!(group(&c, "diagonal-1").1.to, "L40x4");
+    assert!(c.sizing.over_target.is_empty());
+    assert!(c.groups.iter().all(|g| g.takeable), "{:?}", c.groups);
+    assert_eq!(c.left_bare(), 0);
+    // Said: the starting rule is the program's own, the simple check and
+    // the roles from the shape are not on the safe side.
+    assert!(c.notes[0].contains("program's own starting rule"));
+    assert!(
+        c.notes
+            .iter()
+            .any(|n| n.starts_with("NOT ON THE SAFE SIDE") && n.contains("redundant"))
+    );
+    assert!(c.sizing.notes.iter().any(|n| n == crate::sizing::SIMPLE_NOTE));
+    // Apply: every member its section, its proposed group and its class;
+    // the structure is level 3. Nothing but those three fields per member.
+    let new = outline::apply(&text, &c, &c.takeable()).unwrap();
+    let t = parsed(&new);
+    assert_eq!(t.detail(), Detail::Design);
+    let of = |id: &str| t.members.iter().find(|m| m.id == id).unwrap();
+    assert_eq!(of("AC").section.as_deref(), Some("L60x6"));
+    assert_eq!(of("BD").group.as_deref(), Some("leg-1"));
+    let class = |id: &str| {
+        of(id)
+            .design
+            .as_ref()
+            .and_then(|d| d.get("class"))
+            .and_then(|v| v.as_str())
+            .map(str::to_owned)
+    };
+    assert_eq!(class("AC").as_deref(), Some("leg"));
+    assert_eq!(class("CD").as_deref(), Some("bracing"));
+    // Only the ticked groups: the others stay outline members (level 2).
+    let part = outline::apply(&text, &c, &["leg-1".to_owned()]).unwrap();
+    let t = parsed(&part);
+    assert_eq!(t.detail(), Detail::Outline);
+    assert!(
+        t.members
+            .iter()
+            .all(|m| m.section.is_some() == (m.group.as_deref() == Some("leg-1")))
+    );
+    // Deterministic: the same outline, the same proposal.
+    let again = create(&text, &Settings::default());
+    assert_eq!(again.sizing.text, c.sizing.text);
+}
+
+#[test]
+fn the_first_choice_takes_the_forces() {
+    // A tenth of A·f_y: the legs' 55 kN need A ≥ 55 / 35.5 = 15.5 cm² —
+    // the L90×9 (15.5 cm² by its legs, a little more with its root) or the
+    // next; the final choice does not depend on the start (a determinate
+    // frame).
+    let text = outline_text(&[]);
+    let s = Settings {
+        start_stress: 0.1,
+        ..Settings::default()
+    };
+    let c = create(&text, &s);
+    let lib = library();
+    let (leg, leg_x) = group(&c, "leg-1");
+    let area = |id: &str| lib.section(id).unwrap().properties().area;
+    assert!(area(&leg.first) * 355e6 * 0.1 >= 55e3, "{}", leg.first);
+    assert!(area("L80x8") * 355e6 * 0.1 < 55e3);
+    assert_ne!(leg.first, "L80x8");
+    assert!(leg.first_why.contains("10 % of A·f_y"), "{}", leg.first_why);
+    assert_eq!(leg_x.to, "L60x6");
+    // A starting slenderness no section reaches: the heaviest, said.
+    let s = Settings {
+        start_slenderness: [20.0, 150.0, 150.0, 200.0],
+        ..Settings::default()
+    };
+    let c = create(&text, &s);
+    let (leg, leg_x) = group(&c, "leg-1");
+    assert_eq!(leg.first, "L100x10");
+    assert!(leg.first_why.contains("heaviest"), "{}", leg.first_why);
+    assert_eq!(leg_x.to, "L60x6");
+}
+
+#[test]
+fn a_group_no_section_passes_stays_an_outline_member() {
+    // 4 000 kN down: no angle of the library carries the legs.
+    let text = outline_text(&[]);
+    let c = create_with(&text, &Settings::default(), 4000e3).unwrap();
+    let (leg, _) = group(&c, "leg-1");
+    assert!(!leg.takeable);
+    assert!(
+        leg.said.as_deref().unwrap().contains("stay outline members"),
+        "{:?}",
+        leg.said
+    );
+    assert_eq!(c.left_bare(), 2);
+    assert!(c.notes.iter().any(|n| n.contains("not created")));
+    // Apply with every group named: the legs are not written, level 2.
+    let all: Vec<String> = c.groups.iter().map(|g| g.name.clone()).collect();
+    let t = parsed(&outline::apply(&text, &c, &all).unwrap());
+    assert_eq!(t.detail(), Detail::Outline);
+    assert!(
+        t.members
+            .iter()
+            .filter(|m| ["AC", "BD"].contains(&m.id.as_str()))
+            .all(|m| m.section.is_none() && m.group.is_none())
+    );
+}
+
+#[test]
+fn a_section_given_by_hand_is_kept_unless_asked() {
+    let text = outline_text(&[("CD", "section = \"L80x8\"")]);
+    let c = create(&text, &Settings::default());
+    let (cd, cd_x) = group(&c, "CD");
+    assert!(!cd.takeable && cd.bare.is_empty());
+    assert_eq!((cd_x.from.as_str(), cd_x.to.as_str()), ("L80x8", "L80x8"));
+    assert!(cd.said.as_deref().unwrap().contains("given by hand"));
+    let new = outline::apply(&text, &c, &c.takeable()).unwrap();
+    assert!(new.contains("section = \"L80x8\""));
+    // Asked: sized as the member sizer does, from its own section.
+    let s = Settings {
+        replace: vec!["CD".into()],
+        ..Settings::default()
+    };
+    let c = create(&text, &s);
+    let (cd, cd_x) = group(&c, "CD");
+    assert!(cd.takeable);
+    assert_eq!(cd_x.to, "L50x5");
+    let t = parsed(&outline::apply(&text, &c, &c.takeable()).unwrap());
+    assert_eq!(
+        t.members
+            .iter()
+            .find(|m| m.id == "CD")
+            .unwrap()
+            .section
+            .as_deref(),
+        Some("L50x5")
+    );
+}
+
+#[test]
+fn bare_members_of_a_group_with_a_section_take_it() {
+    let text = outline_text(&[
+        ("AC", "group = \"legs\"\nsection = \"L90x9\""),
+        ("BD", "group = \"legs\""),
+    ]);
+    let c = create(&text, &Settings::default());
+    let (legs, x) = group(&c, "legs");
+    assert_eq!(legs.bare, ["BD"]);
+    assert!(legs.takeable && !legs.proposed);
+    assert_eq!((x.from.as_str(), x.to.as_str()), ("L90x9", "L90x9"));
+    assert!(legs.said.as_deref().unwrap().contains("group's own section"));
+    let t = parsed(&outline::apply(&text, &c, &c.takeable()).unwrap());
+    assert_eq!(t.detail(), Detail::Design);
+    assert_eq!(
+        t.members
+            .iter()
+            .find(|m| m.id == "BD")
+            .unwrap()
+            .section
+            .as_deref(),
+        Some("L90x9")
+    );
+}
+
+#[test]
+fn without_proposed_groups_each_member_is_sized_alone() {
+    let text = outline_text(&[]);
+    let s = Settings {
+        propose_groups: false,
+        ..Settings::default()
+    };
+    let c = create(&text, &s);
+    assert!(c.proposed.is_empty());
+    // AC's 40 kN: the L50×5's 41.9 kN is enough; BD's 55 kN: the L60×6.
+    assert_eq!(group(&c, "AC").1.to, "L50x5");
+    assert_eq!(group(&c, "BD").1.to, "L60x6");
+    let new = outline::apply(&text, &c, &c.takeable()).unwrap();
+    assert!(!new.contains("group ="), "{new}");
+    assert!(c.groups_effect.contains("no group proposed"));
+}
+
+#[test]
+fn a_family_per_role() {
+    // The diagonal as a tube: the library's only one.
+    let text = outline_text(&[]);
+    let mut s = Settings::default();
+    s.families[Role::Diagonal.place()] = Some(outline::Family {
+        shape: "circular_hollow".into(),
+        material: Some("s355".into()),
+    });
+    let c = create(&text, &s);
+    assert_eq!(group(&c, "diagonal-1").1.to, "T60");
+    assert_eq!(group(&c, "leg-1").1.to, "L60x6");
+    assert!(c.families_effect.contains("diagonals: circular_hollow · s355 (1 section(s))"));
+    // A family the library does not have: refused, said.
+    s.families[Role::Leg.place()] = Some(outline::Family {
+        shape: "channel".into(),
+        material: Some("s355".into()),
+    });
+    let e = create_with(&text, &s, 40e3).unwrap_err();
+    assert!(e.contains("no section of channel · s355"), "{e}");
+    // The default family: the equal angles of the library's steel.
+    assert_eq!(
+        outline::default_family(&library()).unwrap().words(),
+        "equal_angle · s355"
+    );
+}
+
+#[test]
+fn what_cannot_be_created_is_refused_in_words() {
+    let s = Settings::default();
+    let all = outline_text(&[
+        ("AC", "section = \"L80x8\""),
+        ("BD", "section = \"L80x8\""),
+        ("CD", "section = \"L80x8\""),
+        ("AD", "section = \"L80x8\""),
+    ]);
+    let e = create_with(&all, &s, 40e3).unwrap_err();
+    assert!(e.contains("every member has a section"), "{e}");
+    let free = outline_text(&[]).replace("support = \"pinned\"\n", "");
+    let free = free.replace("support = [\"y\"]\n", "");
+    let e = create_with(&free, &s, 40e3).unwrap_err();
+    assert!(e.contains("no supported joint"), "{e}");
+    let cable = outline_text(&[("AD", "kind = \"cable\"")]);
+    let e = create_with(&cable, &s, 40e3).unwrap_err();
+    assert!(e.contains("cables or not design-checked (AD)"), "{e}");
+}

@@ -11,9 +11,18 @@
 //! sections. Prints the proposal, one line per group; `-o` writes the
 //! structure file with every change (or those of `--accept`) taken.
 //!
+//! `--create` (stage 2, 2026-11-28) works on a **level 2 outline**
+//! (members without a section): a first section per member from its role
+//! and length (the program's own starting rule), groups proposed for the
+//! members without one, then the sizer from that start
+//! ([`ohl_structure_link::outline_members`]). `-o` then writes the
+//! structure with the created members (those of `--accept`); a group no
+//! section passes for stays an outline member, said (exit status 2).
+//!
 //! ```bash
 //! ohl-structure-size tower.ohls --sections Sections --loads tower-loads.csv
 //! ohl-structure-size tower.ohls --target 0.9 --split web -o tower-sized.ohls
+//! ohl-structure-size outline.ohls --create --loads loads.csv -o tower.ohls
 //! ```
 //!
 //! A tool of its own beside `ohl-structure-report`: the command line
@@ -24,6 +33,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use clap::Parser;
+use ohl_structure_link::outline_members::{self as outline, Family, Role};
 use ohl_structure_link::sizing::{self, Settings, SizingInput};
 use ohl_structure_loads::LoadTable;
 use ohl_structures::LibraryItem as _;
@@ -32,7 +42,8 @@ use ohl_structures::LibraryItem as _;
 #[derive(Parser)]
 #[command(name = "ohl-structure-size", version)]
 struct Args {
-    /// Structure file (.ohls), level 3 (members with sections).
+    /// Structure file (.ohls), level 3 (members with sections); with
+    /// --create a level 2 outline (members without a section).
     file: PathBuf,
     /// Section library files (.ohlsec) or folders, the only sections
     /// proposed; the first one giving an id wins (default: the `Sections`
@@ -74,6 +85,74 @@ struct Args {
     /// change).
     #[arg(long, requires = "output")]
     accept: Vec<String>,
+    /// Create the members of a level 2 outline: a first section for every
+    /// member without one (from its role and length), groups proposed for
+    /// the members without one, then the sizer from that start.
+    #[arg(long)]
+    create: bool,
+    /// With --create: the first choice's largest slenderness L_k/r of a
+    /// role, as `leg=100` (roles: leg, diagonal, horizontal, redundant;
+    /// repeatable; defaults 100, 150, 150, 200 — the program's own).
+    #[arg(long, requires = "create", value_name = "ROLE=VALUE")]
+    start_slenderness: Vec<String>,
+    /// With --create: the first choice's largest axial force as a share of
+    /// A·f_y (the program's own starting value).
+    #[arg(long, requires = "create", default_value_t = outline::START_STRESS)]
+    start_stress: f64,
+    /// With --create: propose no groups (each member without a group is
+    /// sized alone).
+    #[arg(long, requires = "create")]
+    no_groups: bool,
+    /// With --create: the section family of a role, as
+    /// `leg=equal_angle:s355` (a shape's name in files and a material's id;
+    /// repeatable; default: the library's equal angles of its most used
+    /// steel).
+    #[arg(long, requires = "create", value_name = "ROLE=SHAPE:MATERIAL")]
+    family: Vec<String>,
+    /// With --create: size this group too although its section is given by
+    /// hand (repeatable; default: sections given by hand are kept).
+    #[arg(long, requires = "create")]
+    replace: Vec<String>,
+}
+
+/// `role=value` split, the role known.
+fn role_value(text: &str) -> Result<(Role, &str), String> {
+    let (role, value) = text
+        .split_once('=')
+        .ok_or_else(|| format!("\"{text}\": expected role=value"))?;
+    let role = Role::named(role.trim()).ok_or_else(|| {
+        format!("\"{role}\": no role (leg, diagonal, horizontal, redundant)")
+    })?;
+    Ok((role, value.trim()))
+}
+
+/// The settings of `--create` from the arguments.
+fn create_settings(args: &Args, sizing: Settings) -> Result<outline::Settings, String> {
+    let mut s = outline::Settings {
+        sizing,
+        start_stress: args.start_stress,
+        propose_groups: !args.no_groups,
+        replace: args.replace.clone(),
+        ..outline::Settings::default()
+    };
+    for x in &args.start_slenderness {
+        let (role, v) = role_value(x)?;
+        s.start_slenderness[role.place()] = v
+            .parse()
+            .map_err(|_| format!("\"{x}\": the slenderness is not a number"))?;
+    }
+    for x in &args.family {
+        let (role, v) = role_value(x)?;
+        let (shape, material) = match v.split_once(':') {
+            Some((a, b)) => (a, Some(b.to_owned())),
+            None => (v, None),
+        };
+        s.families[role.place()] = Some(Family {
+            shape: shape.to_owned(),
+            material,
+        });
+    }
+    Ok(s)
 }
 
 fn run(args: &Args) -> Result<bool, String> {
@@ -112,6 +191,44 @@ fn run(args: &Args) -> Result<bool, String> {
         split: args.split.clone(),
         keep: args.keep.clone(),
     };
+    if args.create {
+        let set = create_settings(args, settings)?;
+        let c = outline::create(
+            &outline::Input {
+                structure: &structure,
+                text: &text,
+                dir,
+                sections: &library,
+                table: &table,
+                recipes: &recipes,
+                cases: &cases,
+                settings: &set,
+            },
+            &ohl_core::budget::Budget::new(),
+            &|step| eprintln!("… {step}"),
+        )?;
+        for line in outline::summary(&c) {
+            println!("{line}");
+        }
+        if args.problems {
+            for g in &c.sizing.groups {
+                for p in &g.problems[1] {
+                    println!("joint fit after: {} · {p}", g.group.name);
+                }
+            }
+        }
+        if let Some(out) = &args.output {
+            let accepted: Vec<String> = if args.accept.is_empty() {
+                c.takeable()
+            } else {
+                args.accept.clone()
+            };
+            let created = outline::apply(&text, &c, &accepted)?;
+            std::fs::write(out, created).map_err(|e| format!("{}: {e}", out.display()))?;
+            println!("→ {}", out.display());
+        }
+        return Ok(c.left_bare() == 0 && c.sizing.over_target.is_empty());
+    }
     let s = sizing::size_with(
         &SizingInput {
             structure: &structure,
@@ -155,7 +272,8 @@ fn main() -> ExitCode {
     let args = Args::parse();
     match run(&args) {
         Ok(true) => ExitCode::SUCCESS,
-        // A member above the target in the final run: said, exit 2.
+        // A member above the target in the final run, or (--create) a
+        // member left without a section: said, exit 2.
         Ok(false) => ExitCode::from(2),
         Err(e) => {
             eprintln!("error: {e}");
