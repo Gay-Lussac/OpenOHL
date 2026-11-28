@@ -8,6 +8,45 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-11-28 (joint layout: honest counts and lap first built, L34 steps 1 and 2's first rule)
+
+Built the same day, in active development, not approved yet
+([theory](../theory/joint-layout.md#the-joint-layout-made-physically-sound-l34),
+[user guide](../user-guide/joint-layout.md#joints-counted-honestly-ends-lapped),
+roadmap O44 L34):
+
+- **Honest counts** (the owner's answer 10): a joint the layout wrote is
+  not counted whole with a plate that nothing holds or a clash left at
+  it; looked at as written after every run (`not_whole`), two new reason
+  classes for the joints left (*plate-not-held*, *clash-left*). The
+  counts and the record's reasons only — no steel, bolt or plate changed.
+  A setting, on by default (`whole_honest`). Measured: on three of them so far (2 193 joints; the other five still running, their numbers with the private results) 763 joints whole instead of 1 387 — 619 of those had a plate that nothing holds, 24 a clash left; the look takes about 2 s per tower.
+- **Lap first** (answer 1, its first half): a light end (not a leg, at
+  most two bolts — the program's default) whose bolts do not land on the
+  flange it bolts onto is slid along its own line, its steel past the
+  work point to the heel or root fillet at most and never past the toe,
+  until its bolts lie on the flange; then bolted directly, no plate.
+  **Decided while building**: the end is *not* moved sideways — its line
+  stays through the work point, so no eccentricity is added and nothing
+  changes for the analysis; the sideways move onto the gauge line of the
+  member bolted onto (the answer's second half, an eccentricity) is left
+  for the cases sliding does not solve. A setting, on by default
+  (`lap_first`, `lap_bolts_max` = 2). Measured: on three of them so far 297 ends lapped (206 past the work point), plates 2 828 to 2 640, joints whole (honest) 763 to 845 (85 gained, 3 lost), 196 joints better and 17 worse (not traced yet), the run 13 % shorter. Most one-bolt ends stay on plates: for 44 % of the ends not lapped the bolt's nut would sit in a member on the flange's other face (the shared bolt of answer 2), for 25 % other steel is in the way, for 18 % another end of the face, for 14 % a bolt already there (shares counted on one tower).
+- **File format**: structure file **version 32** — a member end's `cut`
+  may lie below 0 (its steel past the work point; refused before);
+  written at 32 only when an end has such a cut
+  (`connections::CUT_BELOW_ZERO_VERSION`). The layout record gets the
+  end mark `lap` and, in its `hand` rows, the two new kinds of words (no
+  version change for those).
+- **Said, not changed**: the bending of the member bolted onto from bolts
+  lying off its centroid line (every end bolted directly, before L34
+  too) is not in the analysis — NOT ON THE SAFE SIDE with its three
+  parts in the theory page and the safe-side page.
+- **Not built** of the ten answers: 1's second half, 2, 9, 5 (step 2)
+  and 7, 3, 8, 6, 4 (step 3); the new values are settings of the run,
+  not yet values of the detailing practice. Owner questions with
+  recommendations: roadmap O44 L34.
+
 ## 2026-11-28 (owner answers: the joint layout made physically sound, the review's ten recommendations, L34)
 
 The owner (2026-11-28): *"Can you please also review the physical aspects
