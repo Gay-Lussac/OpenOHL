@@ -22,7 +22,7 @@
 //! once per pair; the check keeps the margin.
 //!
 //! The closest approach is exact: the shortest distance between the two
-//! wires' polylines, segment against segment (owner, 2026-10-24: not at
+//! wires' polylines, segment against segment (decided 2026-10-24: not at
 //! stations). Fast: the line is solved once per level for every wire
 //! (the levels shared by all pairs); per pair the combinations are taken
 //! nearest first by the wires' boxes and those whose boxes are farther
@@ -386,7 +386,7 @@ pub fn check<E: Evaluator>(
 }
 
 /// How far [`check_with_progress`] is: the pairs measured of how many
-/// (owner 2026-11-04: a progress bar, not only the time since the start).
+/// (decided 2026-11-04: a progress bar, not only the time since the start).
 #[derive(Debug, Default)]
 pub struct PairProgress {
     /// Pairs measured.
@@ -773,7 +773,7 @@ mod tests {
 
     /// The same pair mirrored (the second conductor 6 m on the other
     /// side): the same closest approach, 3.2 m, now with the wind from the
-    /// left — both sides are checked (owner question 2026-10-26).
+    /// left — both sides are checked (question of 2026-10-26).
     #[test]
     fn the_mirrored_pair_is_found_from_the_other_side() {
         let mirrored: Vec<WindLevel> = solved(500.0, 100.0)
@@ -824,7 +824,7 @@ mod tests {
 
     /// Bundles of two (0.4 m apart across): the closest approach between
     /// the nearest subconductors, exact (3.2 m less the two half widths at
-    /// mid-span), its points on the wires handed back to draw (owner,
+    /// mid-span), its points on the wires handed back to draw (decided
     /// 2026-10-24: the wires drawn went beside the line measured).
     #[test]
     fn the_points_are_on_the_wires_drawn() {

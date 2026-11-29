@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The **wire tension check** (owner, 2026-10-22): the largest tension a
+//! The **wire tension check** (decided 2026-10-22): the largest tension a
 //! wire may carry, by rules — Checks › Wire tensions… and `ohl tensions`.
 //!
 //! Each rule ([`TensionRule`], a `[[tension_rule]]` table of a rule file
@@ -423,7 +423,7 @@ impl TensionRow {
 
 /// The report of the rigid solves (`rigid`) and of the level-3 solves of
 /// the same cases (`level`) merged (calculation level 3, plan of
-/// 2026-11-15, phase 5; owner: never less safe than rigid): each span,
+/// 2026-11-15, phase 5; decided: never less safe than rigid): each span,
 /// case and rule once, with the larger tension of the two and both kept
 /// ([`TensionRow::levels`]); a row of one solve only (a case without a
 /// level-3 solve, a section that did not solve) as it is. The notes of
@@ -1114,7 +1114,7 @@ mod tests {
         );
         let spans: usize = shapes.iter().map(|s| s.spans.len()).sum();
         assert_eq!(report.rows.len(), 2 * spans);
-        // The section override (owner, 2026-10-25): the first section's
+        // The section override (decided 2026-10-25): the first section's
         // groups lack "everyday": its spans left out; the structure
         // override with a structure's groups lacking it: the spans at it.
         let groups = vec![ohl_weather::CaseGroup {

@@ -81,7 +81,7 @@ pub struct VegetationParams {
     pub fall_allowance: f64,
     /// A falling trunk goes on turning through the ground (down to
     /// straight below its hinge) instead of resting on it — as some
-    /// programs do (owner 2026-11-05: "a toggle in the model to ignore the
+    /// programs do (decided 2026-11-05: "a toggle in the model to ignore the
     /// ground and continue the rotation … switched off by default"). On:
     /// a larger sector, more trees found below a steep slope; off (the
     /// default): the trunk rests on the ground.
@@ -116,7 +116,7 @@ pub struct VegetationParams {
     pub structures: ohl_line::StructuresInSolve,
 }
 
-// The danger-tree defaults (the owner, 2026-10-20): the utility
+// The danger-tree defaults (the decided 2026-10-20): the utility
 // practice, the same in the application and the command line; a
 // design-code plugin's preset may give others, and a user may set any
 // (k = 0, A = 0 and no limit give the check as before 2026-10-20).
@@ -249,7 +249,7 @@ impl NoBase {
     }
 }
 
-/// A **questionable** vegetation point (owner, 2026-11-11): one without a
+/// A **questionable** vegetation point (decided 2026-11-11): one without a
 /// tree base — so its fall cannot be worked out — standing where a tree
 /// of the tallest height checked could reach a span. Not a finding and
 /// not cleared: it is listed so that it is looked at.
@@ -582,7 +582,7 @@ impl VegetationCheck {
         let required = by(&params.clearance_by_voltage, params.clearance);
         let allowance = by(&params.allowance_by_voltage, params.fall_allowance);
         // A voltage above a table's last row takes the last row's distance
-        // (owner, 2026-10-27: checked, with a warning in the report — on the
+        // (decided 2026-10-27: checked, with a warning in the report — on the
         // unsafe side, the table does not reach the voltage).
         let mut beyond = Vec::new();
         for (what, rule) in [
@@ -1536,7 +1536,7 @@ mod tests {
             "{:?}",
             falling.warnings()
         );
-        // A table ending at 220 kV (owner, 2026-10-27): the 380 kV span
+        // A table ending at 220 kV (decided 2026-10-27): the 380 kV span
         // takes the last row's 7 m, with a warning in the report.
         let short = VegetationParams {
             clearance_by_voltage: Some(crate::rules::Requirement::ByVoltage(vec![(220.0, 7.0)])),
@@ -1934,7 +1934,7 @@ mod tests {
         r
     }
 
-    /// Questionable points (owner, 2026-11-11): a vegetation point without
+    /// Questionable points (decided 2026-11-11): a vegetation point without
     /// a tree base is listed — where, near which span, why — when a tree
     /// of the tallest height checked could reach a span from there, and
     /// only counted beyond that; with a base it is checked and not listed;

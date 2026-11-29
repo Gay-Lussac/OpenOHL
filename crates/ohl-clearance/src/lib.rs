@@ -55,7 +55,7 @@ pub fn rigid_structures(line: &ohl_line::Line) -> String {
 }
 
 /// The rigid-structures note of a clearance report at the calculation
-/// level `level` (owner, 2026-11-24: at level 3 keep the note and say
+/// level `level` (decided 2026-11-24: at level 3 keep the note and say
 /// exactly what is not covered; at level 4 drop it only where that level
 /// really takes the structures' flexibility in the check). The clearance
 /// checks (clearance zones, internal clearances, safety volumes,
@@ -127,7 +127,7 @@ mod tests {
     use super::*;
     use ohl_core::units::Temperature;
 
-    /// The rigid-structures note per calculation level (owner, 2026-11-24):
+    /// The rigid-structures note per calculation level (decided 2026-11-24):
     /// levels 1–2 the note as before (without the claim that levels 3 and 4
     /// take the flexibility here); levels 3 and 4 kept — the clearance
     /// checks solve rigid at every level — naming the level and what is left
@@ -204,7 +204,7 @@ mod tests {
     }
 
     /// l_k is 0 at a section's end even when its strings are not marked
-    /// as tension strings (an import without tension insulators, owner
+    /// as tension strings (an import without tension insulators, decided
     /// 2026-11-12), and the same with them marked.
     #[test]
     fn lk_is_zero_at_a_sections_end_whatever_the_strings_are_marked() {
