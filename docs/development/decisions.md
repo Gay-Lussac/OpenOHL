@@ -2114,8 +2114,8 @@ development, not approved yet;
 
 ## 2026-11-24 (bolt distances: ASCE 10-97's force per bolt without an analysis capped by its bearing, O44 L16 question 4)
 
-**The owner's answer** to O44 L16's question 4 (approved 2026-11-24, "go
-ahead with recommendations"): the plugin's force basis without an
+**Decision (2026-11-24)** on O44 L16's question 4: "go ahead with
+recommendations" — the plugin's force basis without an
 analysis is the smaller of the bolt's shear capacity and its bearing in
 the part (a code plugin change, the source cited; the joint checks still
 check the bearing), and the toe of a rolled angle is taken as a rolled
@@ -2124,7 +2124,7 @@ change; built, in active development, not approved yet;
 [theory](../theory/asce10.md#minimum-distances-of-bolts)). **Not built:
 the rolled toe** — which edge is sheared is decided by OpenOHL's core
 (`ohl_structures_fe::bolt_rules::basis`: sheared unless the connection
-says `rolled_edge = true`, the owner's rule of 2026-11-03) and sent to
+says `rolled_edge = true`, the rule decided 2026-11-03) and sent to
 the plugin as `sheared-edge`; the plugin cannot tell an angle's toe from a
 plate's edge, so taking the toe as rolled is a core change, asked first
 (the rule that plugins stay independent of the core; roadmap O44 L16).
@@ -2147,8 +2147,8 @@ plate's edge, so taking the toe as rolled is a core change, asked first
 
 ## 2026-11-24 (member checks: a built-up member's bearing on one ply until the plate between is defined, O19 stage 5)
 
-**The owner's answer** to stage 5's question 2 of 2026-11-23 (approved
-2026-11-24, "go ahead with recommendations"): at member level a built-up
+**Decision (2026-11-24)** on stage 5's question 2 of 2026-11-23: "go
+ahead with recommendations" — at member level a built-up
 member's bearing takes the thickness of one ply until the plate between
 is known — on the safe side; a change of both code plugins. Built (no
 core or interface change; built, in active development, not approved
@@ -2177,8 +2177,8 @@ yet; [ASCE 10-97](../theory/asce10.md#connections),
 
 ## 2026-11-24 (member checks: a bolt hole in each leg of a member without bolts in its data, O19 stage 5)
 
-**The owner's answer** to stage 5's question 1 of 2026-11-23 (approved
-2026-11-24, "go ahead with recommendations"): a member whose design data
+**Decision (2026-11-24)** on stage 5's question 1 of 2026-11-23: "go
+ahead with recommendations" — a member whose design data
 gives no bolts or holes takes a hole in each leg until the bolts are known
 — on the safe side, said. Built in both bundled code plugins (`asce10`,
 `sia263`; no core or interface change; built, in active development, not
@@ -2212,7 +2212,7 @@ approved yet;
 
 ## 2026-11-24 (every "not on the safe side" says why)
 
-**The owner's rule** (verbatim): *"with the 'not on the safe side' please
+**Decision (2026-11-24):** *"with the 'not on the safe side' please
 always explain why it's written"*. Every NOT ON THE SAFE SIDE text says
 **what** is left out or assumed, **why** that can make the result unsafe
 (which quantity can be larger in reality, or the capacity smaller) and
@@ -2247,7 +2247,7 @@ always explain why it's written"*. Every NOT ON THE SAFE SIDE text says
 
 **The plan places a plate's own holding bolts clear of the plates, ends
 and bolts it lays out at the joint after that plate** (roadmap O44 L22,
-L21's question 4; the owner busy: built on its own, reported; built, in
+L21's question 4; built and reported; built, in
 active development, not approved yet;
 [theory](../theory/joint-layout.md#a-plates-own-holding-bolts-placed-clear-of-what-the-plan-lays-out-l22)).
 
@@ -2277,8 +2277,7 @@ active development, not approved yet;
 ## 2026-11-24 (joint layout: a plate's own holding bolts in the clash check, L21 item 2)
 
 **A plate's own bolts onto the member holding it are pieces of the clash
-check** (roadmap O44 L21, L20's question 3; the owner busy: built on its
-own, reported; built, in active development, not approved yet;
+check** (roadmap O44 L21, L20's question 3; built and reported; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#a-plates-own-holding-bolts-in-the-clash-check-l21-item-2)).
 
 - **Before**: `[plate.leg_bolts]` (L5o) and `[plate.also_bolts]` (L20)
@@ -2297,8 +2296,8 @@ own, reported; built, in active development, not approved yet;
 ## 2026-11-24 (joint checks: the force a level plate passes between its two holders, L21)
 
 **Each holder of a level plate takes the force the plate may pass from
-the other holder** (roadmap O44 L21, L20's question 2; the owner busy:
-built on its own, reported; built, in active development, not approved
+the other holder** (roadmap O44 L21, L20's question 2; built and
+reported; built, in active development, not approved
 yet; [theory](../theory/joint-groups.md#the-force-a-level-plate-passes-between-its-two-holders-l21)).
 
 - **Before** (L20): each holder's holding bolts carried the other ends'
@@ -2319,7 +2318,7 @@ yet; [theory](../theory/joint-groups.md#the-force-a-level-plate-passes-between-i
   force through the plate; a force circulating round the joint from its
   own deformation is not counted (the joint one point in the analysis;
   the lower-bound theorem, the bolts' deformation capacity taken as
-  enough, as everywhere a group's force is shared elastically) — an owner
+  enough, as everywhere a group's force is shared elastically) — an open
   question.
 - **Measured** (private towers): in the roadmap block.
 
@@ -2327,9 +2326,10 @@ yet; [theory](../theory/joint-groups.md#the-force-a-level-plate-passes-between-i
 
 **The electric field with other lines: the network's check and
 OHL-Design's Electric field window on an offline file** (ROADMAP O17,
-the second follow-up's "left" and its owner question 4, recommended
+the second follow-up's "left" and its question 4, recommended
 "solved together … the worst over the relative angles found without
-sampling"; owner, 2026-11-23: "go ahead with the server too"; built, in
+sampling"; **Decision (2026-11-23):** "go ahead with the server too";
+built, in
 active development, not approved yet;
 [theory](../theory/electric-field.md#other-lines-solved-together),
 [checks on a working set](../theory/scoped-checks.md#electric-field),
@@ -2354,7 +2354,7 @@ active development, not approved yet;
   electric field's quick ground model); \\( Pq = V \\) by faer's LU on all
   cores. The jumpers are left out of the system (this line alone keeps
   them).
-- **The phase angles** (the owner question's recommendation): the system
+- **The phase angles** (the question's recommendation): the system
   is linear, so it is solved **by parts** (one line's phases of one
   frequency, every other wire at zero; one LU, two right-hand sides per
   part), and the worst over the parts' unknown angles is
@@ -2364,7 +2364,7 @@ active development, not approved yet;
   result), never above the parts added by size (Cauchy–Schwarz).
 - **The result at a point**: the larger of this line alone in its own
   model and the lines together (decided here: neither model may lower the
-  other; owner question 1).
+  other; question 1).
 - **The network's check**: a new scoped check `electric_field` (`case`,
   `distance`?, `limit_kv_m`?; the protocol's `check` message gains the
   kind, no schema change) → `ohl_scope::electric::electric_field`; the
@@ -2406,7 +2406,7 @@ active development, not approved yet;
 
 **OHL-Design's Magnetic field window adds the field of an offline
 working set's other lines** (ROADMAP O17: the 2026-11-23 follow-up's
-last "left" but one; its owner question 1 recommended "next, those two
+last "left" but one; its question 1 recommended "next, those two
 computed with them in the windows themselves by the network's code";
 built, in active development, not approved yet;
 [the user guide](../user-guide/magnetic-field.md#other-lines-on-an-offline-working-sets-file)).
@@ -2447,8 +2447,8 @@ built, in active development, not approved yet;
   CHECKED** (red) for a reach beyond the export (spans of the read-only
   parts around the working set reach farther than it holds), neighbours
   left out of the export, a neighbour not solved or not read, and **the
-  volumes** (their surfaces are this line's field alone, decided: the
-  owner's question below); **NOT ON THE SAFE SIDE** for the wires beyond
+  volumes** (their surfaces are this line's field alone, decided for now:
+  question 2 below); **NOT ON THE SAFE SIDE** for the wires beyond
   500 m, a given point far from the spans computed, a circuit at 0 A.
 - **The electric field** stays as on 2026-11-23 (the lines within 500 m
   named, NOT ALL CHECKED): the network computes no electric field with
@@ -2464,23 +2464,26 @@ built, in active development, not approved yet;
   summed at five times more points.
 - **The desktop format unchanged** (the current typed is not kept).
 
-> **Owner:** (to answer, 2026-11-24; the recommendation after the arrow)
-> 1. The other lines taken within 500 m of the sections whose spans the
-> window computes (not of each output point)? → yes: the network's
-> selection; spans beyond the working set say NOT ALL CHECKED when the
-> export does not reach.
-> 2. The volumes' surfaces without the other lines (NOT ALL CHECKED)? →
-> yes for now; the surfaces from the summed field next.
-> 3. The other lines' current typed in the window, not kept with the
-> project? → yes for now; kept with the window's inputs if used.
+**Open questions (asked 2026-11-24)**, each with its recommendation:
+
+1. **Which other lines.** The other lines taken within 500 m of the
+   sections whose spans the window computes (not of each output point)?
+   **Recommended:** yes: the network's selection; spans beyond the
+   working set say NOT ALL CHECKED when the export does not reach.
+2. **The volumes.** The volumes' surfaces without the other lines (NOT
+   ALL CHECKED)? **Recommended:** yes for now; the surfaces from the
+   summed field next.
+3. **The other lines' current.** The other lines' current typed in the
+   window, not kept with the project? **Recommended:** yes for now; kept
+   with the window's inputs if used.
 
 ## 2026-11-24 (country server: Structure loads with the shared towers' other lines)
 
 **OHL-Design's Structure loads window computes an offline working set's
 shared towers with the export's other lines** (ROADMAP O17: the
-follow-up of 2026-11-23's "left"; its owner question 1 recommended
+follow-up of 2026-11-23's "left"; its question 1 recommended
 "next, those two computed with them in the windows themselves by the
-network's code"; the owner, 2026-11-23: "go ahead with the server too";
+network's code"; **Decision (2026-11-23):** "go ahead with the server too";
 built, in active development, not approved yet;
 [the user guide](../user-guide/structure-loads-window.md#shared-towers-offline-working-set)).
 
@@ -2513,8 +2516,7 @@ built, in active development, not approved yet;
   the file: the network computes it for a working set holding it), the
   result's own reasons (a line's sections not read or not solved, its
   cases not read), a check reaching beyond the export, neighbours left
-  out of the export. **Decided as conservative** (the owner's question
-  below): the Loads and Usage views keep this line's own loads; the
+  out of the export. **Decided as conservative** (question 1 below): the Loads and Usage views keep this line's own loads; the
   Usage view says in red that the usage of the shared towers is this
   line's loads alone (NOT ALL CHECKED for them) — the combined loads are
   not fed into the usage check yet. **Found**: the window's notes were
@@ -2529,15 +2531,18 @@ built, in active development, not approved yet;
   it solved in every case of every line on it.
 - **The desktop format unchanged.**
 
-> **Owner:** (to answer, 2026-11-24; the recommendation after the arrow)
-> 1. The shared towers in a view of their own (the Loads and Usage views
-> keep this line's own loads, the usage of the shared towers NOT ALL
-> CHECKED)? → yes for now; next, the usage check of a shared tower on
-> the combined loads (each line's case its own, the worst kept).
-> 2. The shared towers computed with every Run (seconds per tower on a
-> shared machine), not on a button? → yes: a run without them would be
-> incomplete on such a file; a tick to leave them out (said NOT ALL
-> CHECKED) if they prove slow.
+**Open questions (asked 2026-11-24)**, each with its recommendation:
+
+1. The shared towers in a view of their own (the Loads and Usage views
+   keep this line's own loads, the usage of the shared towers NOT ALL
+   CHECKED)? **Recommended:** yes for now; next, the usage check of a
+   shared tower on the combined loads (each line's case its own, the
+   worst kept). That next step was built on 2026-11-25 (the usage of a
+   shared tower on every line's loads).
+2. The shared towers computed with every Run (seconds per tower on a
+   shared machine), not on a button? **Recommended:** yes: a run without
+   them would be incomplete on such a file; a tick to leave them out
+   (said NOT ALL CHECKED) if they prove slow.
 
 ## 2026-11-24 (structure analysis: the joint options' taking back where it failed, O19 stage 4.4 follow-up)
 
@@ -2576,16 +2581,16 @@ both — traced; built, in active development, not approved yet;
   to 43 % of their joints, 11 s to 64 s a case; still failing: releases 3,
   slip 2, both 4 (2 of them P-Delta not converging) — joints held out of a
   face only by members in that face, which the model without the options
-  carries only through the joints' stabilisation. Owner questions (5) and
+  carries only through the joints' stabilisation. Open questions (5) and
   (6) in the roadmap.
 
 ## 2026-11-24 (structure analysis: the joint options never lower a usage, O19 stage 4.4 follow-up)
 
 **With the end releases or the bolt slip on, each member's and joint
 check's usage is the larger of with and without them** (roadmap O19 stage
-4.4, the owner's question 2 of 2026-11-23 — "build it before the slip is
-used in design"; the owner's "go ahead … so the work goes through the
-night"; built, in active development, not approved yet;
+4.4, question 2 of 2026-11-23 — "build it before the slip is used in
+design"; **Decision (2026-11-23):** "go ahead … so the work goes through
+the night"; built, in active development, not approved yet;
 [theory](../theory/structures-fe.md#end-releases-and-bolt-slip-from-the-joints-bolts-options);
 no file format change):
 
@@ -2653,23 +2658,23 @@ hand calculation written out in
 `benchmarks/structures-fe/reference_joint_capacities.py`, all to 10⁻⁹. The
 private comparison with a tower program's capacities on the real towers found
 two kinds of members ours rates higher (no holes given; a built-up member's
-bearing on both its angles) — owner questions in the roadmap; nothing
+bearing on both its angles) — open questions in the roadmap; nothing
 changed in the plugins (they are independent of the core, and a change of
-what they check is the owner's).
+what they check needs a decision).
 
 ## 2026-11-23 (structure analysis: end releases and bolt slip as options, O19 stage 4.4)
 
 **End releases and bolt slip from the joints' bolts, options of the analysis
 measured before any default** (roadmap O19 stage 4.4, queue item C8 of
-2026-11-18; the owner's "Go ahead" on the queue, 2026-11-23 "go ahead … so
-the work goes through the night"; built, in active development, not
+2026-11-18; **Decision** on the queue: "Go ahead"; **Decision
+(2026-11-23):** "go ahead … so the work goes through the night"; built, in active development, not
 approved yet; [theory](../theory/structures-fe.md#end-releases-and-bolt-slip-from-the-joints-bolts-options);
 no file format change):
 
 - **Both off by default, stored in no file**: OHL-Structure's Results ticks
   (for the session), `ohl structures fe --end-releases --bolt-slip`, the
-  validation's `structures.fe` inputs. A file field (and its version) waits
-  for the owner's answer below — a version bump now would also have met
+  validation's `structures.fe` inputs. A file field (and its version)
+  awaits a decision — a version bump now would also have met
   the joint layout's format work running at the same time.
 - **End releases**: one bolt → both bending rotations of the end released
   (a member so at both ends is a bar); one row of bolts in one leg of an
@@ -2818,13 +2823,15 @@ export"; built, in active development, not approved yet;
   revision by `network:server` naming her, in the audit under her name;
   her next export records nothing first.
 
-> **Owner:** (to answer, 2026-11-23; the recommendation after the arrow)
-> 1. The server's revision also on a protected main (it records what main
-> holds; no review)? → yes: it changes nothing a review would look at.
-> 2. Always the server's revision, even when the exporter could record
-> every change themselves? → yes: one author for main's bookkeeping,
-> the exporter named in the message and the audit.
-> 3. Its author `network:server` (not a user)? → yes.
+**Open questions (asked 2026-11-23)**, each with its recommendation:
+
+1. The server's revision also on a protected main (it records what main
+   holds; no review)? **Recommended:** yes: it changes nothing a review
+   would look at.
+2. Always the server's revision, even when the exporter could record
+   every change themselves? **Recommended:** yes: one author for main's
+   bookkeeping, the exporter named in the message and the audit.
+3. Its author `network:server` (not a user)? **Recommended:** yes.
 
 ## 2026-11-23 (country server: the check windows with an offline file's neighbours)
 
@@ -2893,23 +2900,24 @@ line --other-line`").
 - **The desktop format unchanged**: one application setting key added
   (the settings are free keys, documented in the data model).
 
-> **Owner:** (to answer, 2026-11-23; the recommendation after the arrow)
-> 1. Structure loads, the fields and plugins name the export's
-> neighbours (NOT ALL CHECKED) instead of adding them; the Offline
-> working set window adds them for the loads on shared towers and the
-> magnetic field? → yes for now; next, those two computed with them in
-> the windows themselves by the network's code.
-> 2. The server's answer on the export kept in the exported file as an
-> application setting (not in the line, its revisions or a bundle)? →
-> yes.
-> 3. The neighbours solved in the weather case and wind position of this
-> line's check (the same weather at the same place), each with its own
-> settings and wires? → yes, as the network's checks.
-> 4. Rules to other lines across weather cases still not in the window,
-> NOT ALL CHECKED when the export's neighbours are there? → yes, until
-> the network's checks take case pairs.
-> 5. The verdict NOT ALL CHECKED whenever a reason holds, also on a
-> network's working set joined? → yes.
+**Open questions (asked 2026-11-23)**, each with its recommendation:
+
+1. Structure loads, the fields and plugins name the export's neighbours
+   (NOT ALL CHECKED) instead of adding them; the Offline working set
+   window adds them for the loads on shared towers and the magnetic
+   field? **Recommended:** yes for now; next, those two computed with
+   them in the windows themselves by the network's code.
+2. The server's answer on the export kept in the exported file as an
+   application setting (not in the line, its revisions or a bundle)?
+   **Recommended:** yes.
+3. The neighbours solved in the weather case and wind position of this
+   line's check (the same weather at the same place), each with its own
+   settings and wires? **Recommended:** yes, as the network's checks.
+4. Rules to other lines across weather cases still not in the window,
+   NOT ALL CHECKED when the export's neighbours are there?
+   **Recommended:** yes, until the network's checks take case pairs.
+5. The verdict NOT ALL CHECKED whenever a reason holds, also on a
+   network's working set joined? **Recommended:** yes.
 
 ## 2026-11-23 (joint layout: turns weighed over every joint they reach, L19)
 
@@ -3756,29 +3764,30 @@ built, in active development, not approved yet;
   (the members' axes', as before L9). This agrees with the comment L9
   wrote; no behaviour changed.
 
-> **Owner:** (to answer, 2026-11-21; the recommendation after the arrow)
-> 1. The web viewer's tokens in the page's memory only, a reload signing
-> in again? → yes, as built (a session storage of tokens only if users
-> ask).
-> 2. The page's `connect-src` names the issuer's origin only; a provider
-> splitting its token endpoint onto another origin not reached from the
-> page? → yes, as built; a server setting naming that origin if a real
-> provider needs it.
-> 3. The desktop and the web viewer the same OIDC client (the audience),
-> both redirects registered with it? → yes, as built (one audience the
-> server checks).
-> 4. The Offline working set window under Versions › Offline copy, its
-> four steps in one window? → yes, as built.
-> 5. An export answered after its window stopped waiting writes no file
-> (the export stays recorded on the server)? → yes, as built; export
-> again.
-> 6. An existing file never replaced by an export or a bundle? → yes, as
-> built.
-> 7. `ohl-server`'s `offline-checks` feature, the desktop without a
-> PostgreSQL client? → yes, as built.
-> 8. Schema 8 deletes the old branch rows in the migration's own
-> transaction (no `VACUUM`: the database's administrators or autovacuum
-> give the space back)? → yes, as built.
+**Open questions (asked 2026-11-21)**, each with its recommendation:
+
+1. The web viewer's tokens in the page's memory only, a reload signing
+   in again? **Recommended:** yes, as built (a session storage of tokens
+   only if users ask).
+2. The page's `connect-src` names the issuer's origin only; a provider
+   splitting its token endpoint onto another origin not reached from the
+   page? **Recommended:** yes, as built; a server setting naming that
+   origin if a real provider needs it.
+3. The desktop and the web viewer the same OIDC client (the audience),
+   both redirects registered with it? **Recommended:** yes, as built
+   (one audience the server checks).
+4. The Offline working set window under Versions › Offline copy, its
+   four steps in one window? **Recommended:** yes, as built.
+5. An export answered after its window stopped waiting writes no file
+   (the export stays recorded on the server)? **Recommended:** yes, as
+   built; export again.
+6. An existing file never replaced by an export or a bundle?
+   **Recommended:** yes, as built.
+7. `ohl-server`'s `offline-checks` feature, the desktop without a
+   PostgreSQL client? **Recommended:** yes, as built.
+8. Schema 8 deletes the old branch rows in the migration's own
+   transaction (no `VACUUM`: the database's administrators or autovacuum
+   give the space back)? **Recommended:** yes, as built.
 
 ## 2026-11-21 (joint layout: a plate read in its own plane, plates planned as written, L9)
 
