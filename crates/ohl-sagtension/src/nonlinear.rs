@@ -262,7 +262,7 @@ impl NonlinearSection {
     }
 
     /// Solves the section in the blocks over frictionless sheaves under
-    /// `state` with the material in `material` ([`crate::sheaves`], owner
+    /// `state` with the material in `material` ([`crate::sheaves`], the
     /// decision 2026-10-25): the same unstressed length, shared so that
     /// the wire's tension is equal on both sides of every sheave.
     ///

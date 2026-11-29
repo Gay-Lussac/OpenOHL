@@ -1319,7 +1319,7 @@ mod tests {
         Vector3::new(0.0, 0.0, -W)
     }
 
-    /// Ice per metre of the stretched cable (owner decision 2026-10-21):
+    /// Ice per metre of the stretched cable (decision 2026-10-21):
     /// the span carries its own weight per unstressed metre and its ice per
     /// stretched metre, so the supports carry W L0 + q_i L with the span's
     /// real length L (hand check: the vertical reactions); the fixed point

@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The mouse part of the navigation schemes both applications offer
-//! (owner, 2026-11-12: "a way to control the view similarly as in [a
+//! (decided 2026-11-12: "a way to control the view similarly as in [a
 //! common CAD program] so that people used to it can also switch the
 //! controls to them"): what a drag of each button does (Shift + middle
 //! apart), whether turning and zooming go about the cursor, whether a

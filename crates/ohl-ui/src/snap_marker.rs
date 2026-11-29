@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The snap marker (owner, 2026-11-12): while the pointer moves over a
+//! The snap marker (decided 2026-11-12): while the pointer moves over a
 //! view, a semi-transparent red dot with a ring at the point a click there
 //! would pick — the point itself, or the nearest point of a line as drawn.
 //! Each view finds that point with the same search its click runs; this

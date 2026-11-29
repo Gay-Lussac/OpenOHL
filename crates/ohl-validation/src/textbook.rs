@@ -186,7 +186,7 @@ impl Calculation for LineSection {
 }
 
 /// `line.jumper_pivot`: a pivoting post holding jumpers only, solved
-/// together with them (owner, 2026-11-15; [`ohl_line::post::JumperPivot`]):
+/// together with them (decided 2026-11-15; [`ohl_line::post::JumperPivot`]):
 /// the line (`.ohl.json` text; its sections solved first, as the jumpers
 /// are), its wire types (`library`, `.ohlw` text) and one weather case.
 ///

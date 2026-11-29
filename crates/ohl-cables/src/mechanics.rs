@@ -36,7 +36,7 @@
 //! Beyond the curves' validity (`max_strain`, when the cable gives one)
 //! the polynomial is still evaluated; [`Mechanics::beyond_range`] says
 //! when a state gets there, for the warnings of the results. Without a
-//! `max_strain` there is no range and no warning (owner, 2026-10-22).
+//! `max_strain` there is no range and no warning (decided 2026-10-22).
 //!
 //! Components without curves are linear (\\( P = EA\,\varepsilon \\)) in every state.
 //! Coefficients are data supplied with the cable (see `docs/theory`); OpenOHL
@@ -120,7 +120,7 @@ struct Curves {
     max_strain: Option<f64>,
     /// Without a range given: where the initial / creep curve stops
     /// rising before 1 % strain, unit strain — the curve held flat beyond
-    /// (owner, 2026-10-27; conservative: the layer takes no more load,
+    /// (decided 2026-10-27; conservative: the layer takes no more load,
     /// the wire stretches more).
     flat: [Option<f64>; 2],
 }
@@ -371,7 +371,7 @@ impl Mechanics {
     /// The own weight per metre of unstressed cable at `at` over the data
     /// sheet's at `reference`, in the additive strain form of the curves:
     /// \( (1 + \varepsilon(0, t_{ref})) / (1 + \varepsilon(0, t)) \), the
-    /// zero-tension lengths of the initial state (owner decision
+    /// zero-tension lengths of the initial state (decision
     /// 2026-10-21; [`crate::Cable::weight_factor_at`] is the
     /// multiplicative form's).
     pub fn weight_factor(
@@ -646,7 +646,7 @@ pub fn curve_offset(cable: &Cable) -> Option<f64> {
 }
 
 /// One line on the cables whose curves stop rising before 1 % strain and
-/// are held flat from there (no range given; owner, 2026-10-27), or
+/// are held flat from there (no range given; decided 2026-10-27), or
 /// `None`.
 pub fn curve_turn_warning(library: &crate::Library) -> Option<String> {
     let mut found = Vec::new();
@@ -743,7 +743,7 @@ fn convert(
             "the initial curve needs at least two coefficients".into(),
         ));
     }
-    // The range given (none: no range warning, owner 2026-10-22). The
+    // The range given (none: no range warning, decided 2026-10-22). The
     // curves must rise over it, or up to 1 % strain when none is given,
     // whatever unit the coefficients use, or tension cannot be inverted.
     let given = data.max_strain.map(|m| m / strain_scale);
@@ -763,7 +763,7 @@ fn convert(
     }
     // Curves must rise over their validity range, or tension cannot be
     // inverted to strain. Without a range given (as some programs export it):
-    // a curve that stops rising before 1 % is held flat from there (owner,
+    // a curve that stops rising before 1 % is held flat from there (decided
     // 2026-10-27) — near the top of a strong core's range, an aluminium
     // layer's fit may turn — and said ([`curve_turn_warning`]); from
     // zero it is refused.
@@ -995,7 +995,7 @@ mod tests {
     fn strains_beyond_the_curves_range_are_reported() {
         let m = Mechanics::from_cable(&cable()).unwrap();
         // Outer valid to 0.9 %, the core without a range: never warned
-        // (owner, 2026-10-22: no 1 % default).
+        // (decided 2026-10-22: no 1 % default).
         assert!(m.beyond_range(0.005, t(20.0)).is_empty());
         let beyond = m.beyond_range(0.0095, t(20.0));
         assert_eq!(beyond.len(), 1);
@@ -1285,7 +1285,7 @@ mod tests {
     }
 
     /// Without a range given (as some programs export it): a curve that turns
-    /// before 1 % is held flat from there (owner, 2026-10-27), said, and
+    /// before 1 % is held flat from there (decided 2026-10-27), said, and
     /// a state beyond it warned about.
     #[test]
     fn a_curve_turning_without_a_range_is_held_flat() {
