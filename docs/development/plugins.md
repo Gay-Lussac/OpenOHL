@@ -877,7 +877,7 @@ the interface (host test, CLI test).
 
 ## Member checks
 
-*Built 2026-11-11, in active development (not approved yet). Owner: "the
+*Built 2026-11-11, in active development (not approved yet). **Decision:** "the
 code check should actually be moved out of the core in plugins that can
 access the infos they need. Same as for the rules in the clearances";
 "Go ahead with the interface first once done we'll move the codes into
@@ -1156,7 +1156,7 @@ further optional export carries them:
 - `member-limits` (2026-11-27, `code.wit`, additive: found by its export
   name; it takes `member-check-full`'s and `member-check-bracing`'s
   records, the four member exports bound together in the world
-  `member-limits-export`; roadmap O49, the owner's words of 2026-11-26:
+  `member-limits-export`; roadmap O49, **Request (2026-11-26):**
   "there would be a basic choice and then plugins can adapt the values
   based on norms"): `member-limits(method, full-input,
   list<member-bracing>) -> result<list<member-limit>, string>`. **The
@@ -1427,10 +1427,10 @@ further optional export carries them:
 ## Detailing practice
 
 *2026-11-25, roadmap O44 L24; built, in active development, not approved
-yet. The owner, 2026-11-24, approved making the joint layout's detailing
+yet. Approved 2026-11-24: making the joint layout's detailing
 rules pluggable as data, the engine that builds, checks and validates
 the layout staying in the program, with six design questions answered by
-their recommendations (built so, awaiting the owner's confirmation).* A
+their recommendations (built so, awaiting confirmation).* A
 code plugin may give the **detailing practice** OHL-Structure's
 automatic joint layout follows — a shop's or a utility's preferences, as
 data. The layout engine, its clash checks, joint checks and the guard
@@ -1543,8 +1543,8 @@ gives an invented one (no welding, plates always round the work point, a
 
 ## Field presets
 
-*2026-10-31; built, in active development, not approved yet.* The owner
-approved core extension points for a future building plugin (it finds
+*2026-10-31; built, in active development, not approved yet.* Core
+extension points approved for a future building plugin (it finds
 the buildings near the line in the point cloud and the survey, decides
 where the magnetic and electric fields are needed, and exports 2D cuts
 and a summary). A plugin gives **field presets** — vertical cuts across
