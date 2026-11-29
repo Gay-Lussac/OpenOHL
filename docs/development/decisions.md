@@ -10083,9 +10083,10 @@ should be another line with ground clearances and wire clearances").
 Checks › Clearances now has three lines: **Ground clearances**, **Wire
 clearances** and **Internal clearances** (a submenu holding
 *Internal clearances…*, as Ground clearances holds its two windows).
-This supersedes the placement of 2026-10-27 ("Internal clearances should
-be just under the wire clearance"), at the end of the Wire clearances
-submenu. The window then takes the check pages' treatment (section 6 of
+**Earlier decision (2026-10-27):** "Internal clearances should be just
+under the wire clearance", at the end of the Wire clearances submenu
+([check windows: Setup and Results tabs](#2026-10-27)); this placement
+replaces it. The window then takes the check pages' treatment (section 6 of
 [Check pages](check-pages.md)): a user guide page of its own,
 [Internal clearances](../user-guide/internal-clearances.md) — what it
 answers, the check in six steps with a new drawing
@@ -14143,7 +14144,9 @@ explained** (decided 2026-10-29)
   - "Internal clearances should be just under the wire clearance":
     Checks › **Wire clearances** › … Show results, then **Internal
     clearances…** (a clearance within the model: the wires to the
-    structure); no more among the Analyses.
+    structure); no more among the Analyses. Superseded on 2026-11-12: a
+    line of the Clearances group of its own, see [internal clearances: a
+    line of the Clearances group of its own](#2026-11-12).
   - Earlier today: Vegetation needs a **circuit choice** ("some of them
     we will model but we don't need them checked"); results lists big;
     nothing cramped.
@@ -15846,7 +15849,8 @@ app."
 - **To OHL-Structure:** a line result like the weather cases' — Criteria
   › Loads for structures › **Broken-wire cases sent** ticks the line's
   load cases with a broken wire (`structure_loads.broken_cases`, line file
-  9); each is sent as its weather case with that wire broken, unfactored,
+  9; Superseded on 2026-11-15: Line › Criteria › Loads for structures is gone, see [load cases made simple](#2026-11-15): the broken-wire cases sent are read, kept and no longer used);
+  each is sent as its weather case with that wire broken, unfactored,
   in the menu's wire condition, named `<weather case> — S3 span 2
   broken` (a wind case twice, `… — wind from the left`), after the
   weather cases; its factors are the structure load case's (one place for
@@ -16222,7 +16226,7 @@ decided within it:
   condition, factors and description on hover, each weather case's
   values; "weather cases on their own" explained (every factor 1, the
   wires as strung). Asked (2026-10-25): what a load case of an imported
-  project was and where it came from.
+  project was and where it came from. Superseded on 2026-11-15: Line › Criteria › Loads for structures is gone, see [load cases made simple](#2026-11-15).
 
 **The Edit tool opens the line's structure in OHL-Structure** (decided 2026-10-25)
 
@@ -17973,9 +17977,10 @@ sheet height — the goal is that the drawing fits.
   `[vegetation]`. ([plugins](plugins.md#presets-per-check), [data
   model](data-model.md))
 - **A preset's weather cases are matched by physics first, then by
-  name** (**Decision (2026-10-21):** "if the ones needed already exist,
-  do not recreate them, but use the existing ones"). **Replaces** the name-only rule of
-  2026-10-20, which filled projects with duplicates ("80 °C" next to
+  name.** **Earlier decision (2026-10-20):** matched by name only (the
+  requests left it open). **Decision (2026-10-21):** "if the ones needed
+  already exist, do not recreate them, but use the existing ones". It
+  **replaces** the name-only rule of 2026-10-20, which filled projects with duplicates ("80 °C" next to
   "Utility vegetation 80 °C" of the same weather). Wherever a preset is
   applied (the rule editor's Load preset…, the Vertical / Radial
   clearance windows, the vegetation panel): a preset case equivalent to
@@ -18398,7 +18403,10 @@ and 103 s for the points, radial 264 s and 101 s; after: 65 s, 12 s,
   grouped by plugin, in the rule editor, the clearance windows and the
   vegetation panel. Decided here (the requests left it open): a preset's
   weather case is matched **by name** (one of the same name with other
-  values is kept as the project's, and the preview says so); a saved run
+  values is kept as the project's, and the preview says so; superseded on
+  2026-10-21: matched by physics first, then by name, see
+  [2026-10-21](#2026-10-21), *A preset's weather cases are matched by
+  physics first*); a saved run
   tells the points changed when a point edit was logged after it (an undo
   counts: **conservative**); isoclearance lines are not saved with a run;
   plan and profile draw one mark a pixel (display only). ([user
