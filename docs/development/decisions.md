@@ -8,7 +8,7 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
-## 2026-11-29 (joint layout: small repairs, the count of the joints not whole, answer 19's first part — L34)
+## 2026-11-29 (joint layout: small repairs, the count of the joints not whole, decision 19's first part — L34)
 
 Built, in active development, not approved yet (roadmap O44 L34).
 
@@ -116,7 +116,7 @@ words rather than the words themselves, it is marked so.
   plates and ends it takes out before Apply; one undo step; a flag on
   the command line. Never silently. Not built yet.
 - **The rest — Decision (2026-11-29):** "Rest as recommended." 24: the half turn of a member weighed once
-  more where a lap is refused after writing — to build (in work).
+  more where a lap is refused after writing — to build.
   26: the common bolt as built (both ends moved, the larger shift made
   least), its limit a practice value. 27: no extra bearing row. 14 and
   18: accepted. 13, 15, 17: as taken on 2026-11-29. 1, 3 to 7, 9, 11,
@@ -348,7 +348,7 @@ roadmap O44 L34).
   6 mm or more.
 - **Decision: step 3's four rules on by default**, as approved
   (2026-11-28) — holding bolts as many as the members' bolts on the larger side
-  and a plate without them not planned (answer 7), a least plate
+  and a plate without them not planned (decision 7), a least plate
   thickness of 6 mm (3), the first bolt on a plate at most 28.9 plate
   thicknesses from the work point (8), no plates welded in a member's
   own plane (6). **Why**: the joints whole rise by a fifth, and what is
@@ -2985,7 +2985,7 @@ built, in active development, not approved yet;
   plates. Nothing built: a flap in the member's plane does not free an
   outstanding leg pointing into the flange, and a joggle does not take out
   a tilt (most of the second kind are more than 15° off); the axis offset
-  taken into the analysis recommended first (owner question in the
+  taken into the analysis recommended first (open question in the
   roadmap).
 - **Not built**: a level or bent plate across two horizontals (L17's
   question 5, the roadmap's item 2) — counted only: 6 793 plan and hip
@@ -3127,7 +3127,7 @@ no format change).
   4.5-1 and 4.5.3 Eq. 4.5-7) with the force per bolt, without an analysis,
   the bolt's own design shear capacity (4.3.2); more conservative than the
   code needs where the bearing limit of 4.4 caps the force a bolt can pass
-  into the thin part (owner question; a plugin's value, not changed).
+  into the thin part (open question; a plugin's value, not changed).
 - **Measured** on the 78 private towers (L15 main → items 1 and 2 → with
   the face as drawn): joints whole 37 059 → 37 031 → 37 100, member ends
   133 015 → 133 060 → 133 075, plates 69 226 → 69 197 → 69 391, members
@@ -3271,7 +3271,7 @@ only when a plate names one.
 
 **Where an end is bolted onto a member that ends at the joint, that
 member's own end bolts carry the end's force with its own** (roadmap O44
-L14, the owner's answer of 2026-11-22 to L13's question 3; built, in
+L14, the decision of 2026-11-22 on L13's question 3; built, in
 active development, not approved yet;
 [theory](../theory/joint-groups.md#the-force-through-a-members-own-end-bolts-l14)).
 No format change; the code plugins' interface unchanged (`joint-check-groups`
@@ -3316,7 +3316,7 @@ takes the new group as any bearing group).
 **The leg and chord turns the joints ask for are offered in Lay out joints'
 preview with a tick each, and the chord turns in Solve the clashes; the
 disagreement of Orient angles' chord turn with the joints traced** (roadmap
-O44 L13, the owner's answers to L12's questions 4 and 5; built, in active
+O44 L13, the decisions on L12's questions 4 and 5; built, in active
 development, not approved yet;
 [theory](../theory/joint-layout.md#leg-and-chord-turns-offered-never-applied-silently),
 [user guide](../user-guide/joint-layout.md#leg-or-chord-turned-against-its-joints)).
@@ -3343,13 +3343,13 @@ No format change.
 
 **The joint details choose an end's leg bolted on a built-up member by the
 plane its axis lies in, and choose it against the member the layout plans
-it onto where it names nothing** (roadmap O44 L13, the owner's answer to
+it onto where it names nothing** (roadmap O44 L13, the decision on
 L12's question 2; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#an-end-on-a-built-up-member-seated-by-the-plane-its-axis-lies-in)).
 No format change; every file's joint details read it so.
 
 - Onto a built-up member whose angles' flanges' planes hold the end's axis
-  in one of them (within the owner's 2°): the leg lying in that plane.
+  in one of them (within the 2° rule): the leg lying in that plane.
 - Bolting onto nothing named: its leg chosen against the member running
   through the joint (what the layout plans it onto) — before, its long leg,
   so the layout measured such an end against the flange its other leg lay
@@ -3370,7 +3370,7 @@ No format change; every file's joint details read it so.
 
 **An end whose axis lies in no flange's plane of today's choice is named
 onto a member ending at the joint in whose flange's plane it lies** (roadmap
-O44 L13, the owner's answer to L12's question 2; the owner busy; built, in
+O44 L13, the decision on L12's question 2; built, in
 active development, not approved yet;
 [theory](../theory/joint-layout.md#an-ends-host-chosen-by-the-plane-its-axis-lies-in-l13)).
 No format change.
@@ -3379,7 +3379,7 @@ No format change.
   out of today's choice's flanges' planes (`PLANE_HOST_OFF`, the program's
   value, measured), held in no flange's plane of a member running through,
   is named onto a single angle **ending** at the joint whose flange's plane
-  holds its axis (within the owner's 2°) — of a class at least its own and
+  holds its axis (within the 2° rule) — of a class at least its own and
   as wide (the id between equals: never two named onto each other), the one
   its leg already lies flat on first; no chains of such names; where nothing
   runs through the joint, only a plan or hip member (the base of such a
@@ -3410,9 +3410,9 @@ No format change.
   their outstanding legs are not level): each end goes onto its own host's
   flange or a plate there.
 
-## 2026-11-22 (owner): joint layout L12 — questions 1 to 6 approved
+## 2026-11-22 (decided): joint layout L12 — questions 1 to 6 approved
 
-The owner, 2026-11-22, on the questions of the joint layout's
+**Decision (2026-11-22)** on the questions of the joint layout's
 [L12](#2026-11-21-joint-layout-the-joints-grouped-by-what-comes-in-and-how-it-lies-l12)
 (roadmap O44): "Ok with recommendations go ahead".
 
@@ -3433,16 +3433,15 @@ The owner, 2026-11-22, on the questions of the joint layout's
    traced.
 5. The leg turns L11 proposes offered with a tick in Lay out joints'
    preview, as Solve the clashes does per joint.
-6. The owner's 2° rule kept for the ends 2° to 5° out of their host's
+6. The 2° rule kept for the ends 2° to 5° out of their host's
    flange plane.
 
 ## 2026-11-21 (joint layout: the joints grouped by what comes in and how it lies, L12)
 
 **Every joint described and grouped; a chord turned against its joints as
-a setting, off** (roadmap O44 L12: the owner's words of 2026-11-21,
+a setting, off** (roadmap O44 L12: the request of 2026-11-21,
 "grouping the joints based on how they are laid out and what kind of
-members come in … see if we would need to apply per group methods"; the
-owner busy; built, in active development, not approved yet;
+members come in … see if we would need to apply per group methods"; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#the-joints-grouped-by-what-comes-in-and-how-it-lies-l12),
 [user guide](../user-guide/joint-layout.md#a-joints-group)). No format
 change.
@@ -3451,7 +3450,7 @@ change.
   host (what the other ends bolt onto — class first, as the layout ranks
   it, then the steel area as drawn), what runs through along it, its
   place, and per incoming end how far its axis runs out of the host's
-  flanges' planes (in within 2°, the owner's rule; a few degrees out within
+  flanges' planes (in within 2°, the rule decided before; a few degrees out within
   16°; out beyond — the program's values) and how far its leg lies off.
 - **The group: what the ends bolt onto · what comes in · how they lie.**
   Chosen on the 78 private real towers, as imported and after Orient
@@ -3471,7 +3470,7 @@ change.
   L11's leg turn read for a chord, turned in rounds before the members'
   own turns, kept per chord where its joints lay out more ends or as many
   on fewer plates and none fewer at any, until nothing flagged helps. Off:
-  a chord's roll is Orient angles' (as a leg's), the owner decides.
+  a chord's roll is Orient angles' (as a leg's), turned only by hand.
   Measured on the 78 private towers with it on: joints whole 35 656 →
   35 884, ends +846, plates +266, 858 joints better and 60 worse, the time
   per tower four times (median 41 → 164 s); a run again the same text on 5 of 6 towers tried (on the sixth some chords turned back: not stable there; off, as before). Its turns are
@@ -3482,9 +3481,9 @@ change.
 - `leg_roll::leg_rolls` now calls `piece_rolls` with the leg pieces (the
   same results, tested).
 
-## 2026-11-21 (owner): joint layout L11 — questions 1 and 2 approved
+## 2026-11-21 (decided): joint layout L11 — questions 1 and 2 approved
 
-The owner, 2026-11-21 (evening), on the questions of the joint layout's
+**Decision (2026-11-21, evening)** on the questions of the joint layout's
 [L11](#2026-11-21-joint-layout-solve-the-clashes-face-lining-steps-a-leg-turned-against-its-joints-l11)
 (roadmap O44):
 
@@ -3493,8 +3492,8 @@ The owner, 2026-11-21 (evening), on the questions of the joint layout's
 2. One-click **Apply** of a solution, including the layout's own proposals
    at the joint (pieces in line one part, a leg splice place), marked as
    such, one undo step: approved.
-3. to 8. Not answered yet; the owner asked first for the joints to be
-   grouped by how they are laid out and what comes in (L12).
+3. to 8. Not decided yet; the joints were asked first to be grouped by
+   how they are laid out and what comes in (L12).
 
 ## 2026-11-21: an older project's lines kept as differences upgraded on their whole state
 
@@ -3534,8 +3533,8 @@ No format change.
 **Joint details' problems grouped with one Solve the clashes; an end moved
 sideways to pass the flange on a plate; one plate per plane; both faces of
 one plate; a leg turned against its joints found from the joints** (roadmap
-O44 L11: the owner's four pictures of a real tower and their words of
-2026-11-21; the owner busy; built, in active development, not approved
+O44 L11: four pictures of a real tower and the words with them of
+2026-11-21; built, in active development, not approved
 yet; [theory](../theory/joint-layout.md#solve-the-clashes-an-end-moved-to-pass-the-flange-on-a-plate-both-faces-of-one-plate-a-leg-turned-against-its-joints-l11),
 [user guide](../user-guide/joint-layout.md#solve-the-clashes)). No format
 change.
@@ -3557,7 +3556,7 @@ change.
   plates. **Off in a run, tried by Solve the clashes per joint** (measured
   on a sample of six private towers: alone it laid out fewer ends at 11
   joints and more at 8, plates +2 — not better, so not on by default; the
-  owner's splice joint is laid out whole with it, one plate per leg plane).
+  splice joint of the pictures is laid out whole with it, one plate per leg plane).
 - **The run's guard extended** (`PlanCtx::no_l11`): a joint L11's steps
   changed that lays out fewer ends after writing than its plan without them
   is planned again without them.
@@ -3582,7 +3581,7 @@ change.
   worse, a run again identical 78/78; the time per tower (six towers, back
   to back) median 35 → 38.5 s. Leg pieces flagged after Orient angles 114 of
   9 429 (on 22 towers).
-- Approved orders as starting points (the owner): the new steps run after
+- Approved orders as starting points (decided): the new steps run after
   the plan's own (the shift where the pull-back would fail; both faces as a
   pass on the finished plan), measured joint by joint; a general per-joint
   procedure replacing the special passes was **not** rewritten — see the
@@ -3592,10 +3591,9 @@ change.
 
 **Members on either side of a leg's flange, bolts that join nothing, a
 plate drawn in its flange's plane, an end's own head and nut touching its
-own plate** (roadmap O44 L10: the owner's idea from photographs of real
-towers, the owner's picture of two bolts at a laid-out joint joining
-nothing, and L9's questions 6 to 8 as the owner answered them; the owner
-busy; built, in active development, not approved yet;
+own plate** (roadmap O44 L10: an idea from photographs of real
+towers, a picture of two bolts at a laid-out joint joining
+nothing, and L9's questions 6 to 8 as decided; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#members-on-either-side-of-a-legs-flange-bolts-that-join-nothing-a-plate-in-its-flanges-plane-l10),
 [user guide](../user-guide/joint-layout.md),
 [joint details](joint-details.md)). No format change.
@@ -3607,7 +3605,7 @@ busy; built, in active development, not approved yet;
   a turn of the member, the same leg bolted —, the diagonals onto the inner
   face first (the photographs' pattern). Kept for a member only where its
   joints then lay out more ends, or as many on fewer plates, joint by joint
-  none worse (the owner's weighing rule); applied only where every end so
+  none worse (the weighing rule decided before); applied only where every end so
   moved lies no farther from the work point across the flange than it lies
   now (on its plate or on the flange) — onto the inner face it lies nearer;
   the other way only proposed in the run's notes, with the bending stress
@@ -3615,7 +3613,7 @@ busy; built, in active development, not approved yet;
   turned already in the run, legs and chords, rolls given by hand: not
   tried.
 - **The move across the flange is a seat, not a `shift`** (a departure from
-  the brief, which asked for the shift): the format's `shift` moves an end
+  the request, which asked for the shift): the format's `shift` moves an end
   in the face (towards what it bolts onto) and the analysis takes it so;
   written there the member would be drawn and analysed beside its place.
   The analysis leaves out every seat across a flange (outer face, inner
@@ -3623,19 +3621,21 @@ busy; built, in active development, not approved yet;
   for every end, as before; an end moved onto the inner face lies nearer
   the work point than before, so less is left out.
 - **Bolts that join nothing** (`LayoutSettings::nothing_joined`, on; the
-  owner's picture, traced): an end left as it is that bolts onto nothing at
+  picture, traced): an end left as it is that bolts onto nothing at
   the joint (two pieces in line not confirmed one part, their splice not
   given) is drawn with its bolts — given, or its member's design data,
   often on both legs —, which join nothing. Such a joint was counted as
   laid out whole; now that member is by hand, said with why. Its bolts are
   not moved onto the layout's plate as the plate's holding bolts (they are
-  the end's own, checked as such): a question to the owner.
+  the end's own, checked as such): an open question (decided 2026-11-22
+  with L12's question 3: allowed, see
+  [the L12 decisions](#2026-11-22-decided-joint-layout-l12--questions-1-to-6-approved)).
 - **A plate in its flange's plane** (the joint details; every file; L9's
   question 6): a plate without an outline given, on a single angle's
   flange, its members all within 2° of that flange, is drawn in the
   flange's plane (before: in its first member's plane, up to 2° off).
   **An end's own head and nut on its own plate** (the clash check): within
-  2° of the plate they touch it (the owner's 2° rule), as on a flange.
+  2° of the plate they touch it (the 2° rule), as on a flange.
   Measured first: the plate's plane alone laid out less; with the heads and
   nuts touching, the most.
 - **L9's question 7 traced, not fixed**: of the plates into steel after
@@ -3646,7 +3646,7 @@ busy; built, in active development, not approved yet;
 - **L9's question 8**: tests from invented joints for the bolts already
   there far from the origin and a short plate's own bolts; an end keeping
   its partner's bolts still not (no invented joint reaches it).
-- **The owner's second picture** (two diagonals on both faces of one plate
+- **The second picture** (two diagonals on both faces of one plate
   instead of a flat and a bent plate): traced — on the same tower laid out
   as the measurements run, that joint lays out both diagonals directly, no
   plate; ends on both faces of one plate not built (L11).
@@ -3657,11 +3657,11 @@ busy; built, in active development, not approved yet;
   78/78; the face step alone (ends +145, joints whole −28, plates +25); the time per tower (six towers, back
   to back) median 33 → 35 s, the largest 34.5 → 38 s (load 2 to 3).
 
-## 2026-11-21 (owner): joint layout L9 — kept, move forward
+## 2026-11-21 (decided): joint layout L9 — kept, move forward
 
-The owner, 2026-11-21, on the eight questions of the joint layout's
+**Decision (2026-11-21)** on the eight questions of the joint layout's
 [L9](#2026-11-21-joint-layout-a-plate-read-in-its-own-plane-plates-planned-as-written-l9)
-(roadmap O44; the owner: "Keep what's built and move forward"):
+(roadmap O44): "Keep what's built and move forward":
 
 1. A plate's plane read from all its corners: kept as built.
 2. An end on a plate seated on the plate's member where that member is drawn: kept as built.
@@ -3795,7 +3795,7 @@ built, in active development, not approved yet;
 where the plate's member is drawn, a welded plate's flat plate planned as
 written, holding bolts on plates stopping short of the work point, the
 run faster** (roadmap O44 L9, L8's questions 4 to 6 in L8's recommended
-order, the owner busy; built, in active development, not approved yet;
+order; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#a-plate-read-in-its-own-plane-plates-planned-as-written-short-plates-held-l9),
 [user guide](../user-guide/joint-layout.md),
 [joint details](joint-details.md),
@@ -3831,7 +3831,7 @@ No format change.
   nothing bolted on it was nobody's and its clashes were written unsaid —
   **not on the safe side before L9**; fixed.
 - **Holding bolts on a plate stopping short of the work point**
-  (`LayoutSettings::short_holds`, on; the owner's answer to L6's question
+  (`LayoutSettings::short_holds`, on; the decision on L6's question
   2): given (as L5o's) where the plate's outline, grown round them as the
   joint details draw it, still runs into nothing and keeps each of them
   its distances (the largest its plane's ends keep, and the code's for the
@@ -3857,8 +3857,8 @@ No format change.
 **A member the run named but does not lay out planned where the file
 draws it, the bolts of a member left as it is kept on the end it bolts
 onto, the bolts already there found wherever the structure lies**
-(roadmap O44 L8, L7's proposals 3 to 6 in L7's recommended order, the
-owner busy; built, in active development, not approved yet;
+(roadmap O44 L8, L7's proposals 3 to 6 in L7's recommended order;
+built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#a-joint-planned-where-its-members-are-drawn-the-partners-bolts-kept-l8),
 [user guide](../user-guide/joint-layout.md),
 [joint details](joint-details.md)). No format change.
@@ -3882,7 +3882,7 @@ owner busy; built, in active development, not approved yet;
   hand detail in the plan, said, its place not kept free — before, laid
   out and then taken back after writing. A member left by the run's own
   rounds is not asked. Kept although it lays out slightly fewer ends in
-  all (the owner's question in the roadmap); tried and not kept: a
+  all (an open question in the roadmap); tried and not kept: a
   per-joint guard planning without it.
 - **Found measuring, fixed**: the bolts already there on a face (of the
   members not laid out) were placed with the joint's position added once
