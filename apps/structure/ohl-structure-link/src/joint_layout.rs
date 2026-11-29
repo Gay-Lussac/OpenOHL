@@ -3871,13 +3871,9 @@ fn plan_avoiding(
         .iter()
         .map(|x| match (&x.give, find(&x.member)) {
             (Some(b), _) => (b.diameter, None, b.bolt.clone()),
-            (None, Some(a)) => a
-                .bolts
-                .value
-                .as_ref()
-                .map_or((x.d, None, None), |b| {
-                    (b.diameter, b.grade.clone(), b.bolt.clone())
-                }),
+            (None, Some(a)) => a.bolts.value.as_ref().map_or((x.d, None, None), |b| {
+                (b.diameter, b.grade.clone(), b.bolt.clone())
+            }),
             (None, None) => (x.d, None, None),
         })
         .collect();
@@ -8710,8 +8706,7 @@ fn land_shared(
             && limit > 0.0
             && cut.abs() <= limit + 1e-9
             && z.floor.as_ref().is_none_or(|f| cut >= f.0 - 1e-9)
-            && cut
-                >= heel_need(z, [z.lat[0] + moved, z.lat[1] + moved], s.gap, true).0 - 1e-4
+            && cut >= heel_need(z, [z.lat[0] + moved, z.lat[1] + moved], s.gap, true).0 - 1e-4
             && g[1] >= z.t + z.r + z.nut - 1e-4
             && g[1] <= z.width - z.edge + 1e-4
             && (!z.host_ends || (g[0] - z.w[0]) * z.host_along >= from + z.host_end - 1e-4);
@@ -8730,10 +8725,7 @@ fn land_shared(
     let ny = ((hi_y - lo_y) / SHARE_STEP).floor().max(0.0) as i64;
     for i in -nx..=nx {
         for k in 0..=ny {
-            points.push([
-                x.w[0] + i as f64 * SHARE_STEP,
-                lo_y + k as f64 * SHARE_STEP,
-            ]);
+            points.push([x.w[0] + i as f64 * SHARE_STEP, lo_y + k as f64 * SHARE_STEP]);
         }
     }
     let mut fits: Vec<(i64, i64, usize, Placed, Placed)> = Vec::new();

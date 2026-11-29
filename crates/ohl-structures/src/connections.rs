@@ -1547,13 +1547,13 @@ impl StructureType {
                 return Err(format!("{at}: cut must be a number"));
             }
             // (Version 33, [`SHARED_BOLT_VERSION`]) The bolt shared with
-            // another member's end: a member of the structure, not itself.
-            if let Some(o) = &c.shares_bolt
-                && (o == &c.member || !self.members.iter().any(|m| &m.id == o))
+            // another member's end: not its own (whether that member has
+            // an end at the joint, the joint details say).
+            if c.shares_bolt
+                .as_deref()
+                .is_some_and(|o| o.is_empty() || o == c.member)
             {
-                return Err(format!(
-                    "{at}: shares_bolt names another member of the structure"
-                ));
+                return Err(format!("{at}: shares_bolt names another member"));
             }
         }
         let mut plates = std::collections::BTreeSet::new();

@@ -144,9 +144,7 @@ fn pair(a: &Arrival, b: &Arrival, names_back: bool) -> Result<bool, String> {
         return Err("what they bolt onto is not known".to_owned());
     };
     if ha != hb {
-        return Err(format!(
-            "they bolt onto different parts ({ha} and {hb})"
-        ));
+        return Err(format!("they bolt onto different parts ({ha} and {hb})"));
     }
     let (Some(da), Some(db)) = (a.bolts.value.as_ref(), b.bolts.value.as_ref()) else {
         return Err("their bolts are not known".to_owned());
