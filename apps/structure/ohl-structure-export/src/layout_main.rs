@@ -111,8 +111,9 @@ struct RunArgs {
     /// may run out of the flange's face, degrees, and the end still be
     /// bolted flat (only a twist is pulled in; above it the end goes onto
     /// a plate bent by as much or is left, said). As large as --pull-flat:
-    /// no limit of the line's own, as before 2026-11-29.
-    #[arg(long, default_value_t = ohl_structure_link::PULL_FLAT_LINE)]
+    /// no limit of the line's own, as before 2026-11-29 — the default,
+    /// while the rule is built in part (2 is the value meant).
+    #[arg(long, default_value_t = ohl_structure_link::PULL_FLAT_START)]
     pull_flat_line: f64,
     /// O44 L34: a joint written with a lapped end is not weighed against
     /// its plan without the lap, as before 2026-11-29 (by default a joint

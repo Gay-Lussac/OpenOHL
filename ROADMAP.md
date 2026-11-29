@@ -5437,8 +5437,11 @@ only where it helps):
     the plates' holding bolts.
   - [ ] (2026-11-29) **An end whose own line runs out of the flange's
     face gets a plate, not a pull-in** (the owner's answer 19; **built
-    in part**, in active development): `LayoutSettings::pull_flat_line`
-    (2°, the flatness: the program's default, a practice value),
+    in part, off by default**, in active development):
+    `LayoutSettings::pull_flat_line` (by default as wide as the pull-in,
+    5°: no limit of the line's own, the run as before; 2°, the flatness,
+    is the value measured below and the one meant once the rule reaches
+    every end — the program's value, a practice value),
     `ohl-structure-layout run --pull-flat-line`. A light end a few
     degrees off its flange is pulled in only where its own line runs at
     most that far out of the face (a twist); else onto a plate bent by

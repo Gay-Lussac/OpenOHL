@@ -455,7 +455,7 @@ with a lapped end is written at structure file version 32 (a `cut` below
 | The most bolts of an end that may be lapped | the layout's settings (`lap_bolts_max`) | 2 | 0: no end lapped; a larger value laps heavier ends too (not measured) | — |
 | A joint written with its laps weighed against its plan without them | the layout's settings (`lap_weighed`; `ohl-structure-layout run --laps-unweighed` turns it off) | on | on eight private towers 58 joints better and none worse, 54 plates fewer (5 095 to 5 041, 56 of them bent plates), about 60 laps taken back; the joints laid out worse with lap first than in a run without it 94 to 36 | the run 4 % longer (2 774 to 2 887 s of CPU on the eight towers), measured |
 | A member's half turn weighed once more where its lapped end is refused after writing | `ohl-structure-layout run --lap-turn-again`; the layout's settings (`lap_turn_again`) | off | on eight private towers none: the turn is weighed and chosen, then taken back by the run (the files the same on and off; not traced yet) | none measurable (2 979 and 2 983 s of CPU on the eight towers) |
-| The most a light end's own line may run out of the flange's face and the end still be bolted flat | `ohl-structure-layout run --pull-flat-line DEG`; the layout's settings (`pull_flat_line`) | 2° | on eight private towers, run again on files laid out with the pull-in: ends pulled in 512 to 414 (171 already marked stay), joints whole 3 473 to 3 420 (6 gained, 59 lost), 33 joints better and 248 worse, plates 4 999 to 5 072 (bent 479 to 585); as wide as the pull-in (5°): as before | the run 3 % shorter (2 978 to 2 888 s of CPU on the eight towers), measured |
+| The most a light end's own line may run out of the flange's face and the end still be bolted flat | `ohl-structure-layout run --pull-flat-line DEG`; the layout's settings (`pull_flat_line`) | 5° (off) | at 2°, on eight private towers, run again on files laid out with the pull-in: ends pulled in 512 to 414 (171 already marked stay), joints whole 3 473 to 3 420 (6 gained, 59 lost), 33 joints better and 248 worse, plates 4 999 to 5 072 (bent 479 to 585); as wide as the pull-in (5°): as before | the run 3 % shorter (2 978 to 2 888 s of CPU on the eight towers), measured |
 | One bolt through two light one-bolt ends on the two faces of one flange | the layout's settings (`shared_bolt`; `ohl-structure-layout run --no-shared-bolt` turns it off) | on | on eight private towers 51 pairs of ends share a bolt, 42 plates fewer (5 041 to 4 999), 8 more joints whole (3 465 to 3 473), 50 joints better and none worse; each shift said in the notes (NOT ON THE SAFE SIDE at level 3 without the estimated eccentricities) | about 3 % more (2 886 to 2 983 s of CPU on the eight towers, measured) |
 
 **A lap is kept only where the joint is no worse with it** (since
@@ -607,10 +607,10 @@ member, give a bent plate by hand, or set the angle to 0 to get the bent
 plate of before. A joint is planned both ways, and the plan without the
 pull-in is kept where it lays out more.
 
-**Only a twist is pulled in** (since 2026-11-29, the owner's answer;
-in active development): an end whose **own line** runs more than 2° out
-of the flange's face — the program's default, a practice value — is not
-pulled in. It goes onto a plate bent by as much, or is left for a hand
+**Only a twist is pulled in** (the owner's answer of 2026-11-29; built
+in part and **off by default**, in active development). Turned on with
+`ohl-structure-layout run --pull-flat-line 2`, an end whose **own line**
+runs more than 2° out of the flange's face is not pulled in. It goes onto a plate bent by as much, or is left for a hand
 detail, and the joint's notes say why (*"D1: not bolted flat: its own
 line runs 2.6° out of the face of L2's flange …"*). Not yet for an end
 that a file laid out before already marks as pulled in: it stays so

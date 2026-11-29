@@ -10,8 +10,8 @@
 //! plate bent by as much, as before. Since the owner's answer 19
 //! (2026-11-29, [`crate::LayoutSettings::pull_flat_line`]) only a twist is
 //! pulled in: the invented joint's leg is rolled, so the bracing's own
-//! line runs 2.6° out of the flange's face — with the line's limit at its
-//! default (2°) the end goes onto the bent plate again, said; the tests of
+//! line runs 2.6° out of the flange's face — with the line's limit at
+//! 2° the end goes onto the bent plate again, said; the tests of
 //! the pull-in itself give the limit the pull-in's angle (as before).
 
 use crate::joint_layout::{LayoutSettings, NOT_PULLED_LINE, PULLED_FLAT};
@@ -31,19 +31,21 @@ fn settings() -> LayoutSettings {
 
 /// The owner's answer 19: the same end — its leg 4° off the flange, its
 /// own line 2.6° out of the flange's face — is **not** pulled in with the
-/// line's limit at its default (the flatness, 2°): onto a plate bent by as
+/// line's limit at the flatness (2°, not the default yet): onto a plate bent by as
 /// much, as before the pull-in, and the notes say why. A limit above the
 /// line's angle: pulled in.
 #[test]
 fn an_end_whose_own_line_runs_out_of_the_face_gets_a_plate() {
     let text = d1_spoiled(4.0);
-    assert!((LayoutSettings::default().pull_flat_line - crate::FLAT_OFF).abs() < 1e-12);
-    let r = run(
-        &text,
-        &crate::layout_run_tests::settings(),
-        Some(&["N2"]),
-        false,
-    );
+    // (Off by default while the rule is built in part: the default is as
+    // wide as the pull-in; the value meant is the flatness.)
+    assert!((LayoutSettings::default().pull_flat_line - crate::PULL_FLAT_START).abs() < 1e-12);
+    assert!((crate::PULL_FLAT_LINE - crate::FLAT_OFF).abs() < 1e-12);
+    let on = LayoutSettings {
+        pull_flat_line: crate::PULL_FLAT_LINE,
+        ..crate::layout_run_tests::settings()
+    };
+    let r = run(&text, &on, Some(&["N2"]), false);
     let o = r.joints.iter().find(|j| j.joint == "N2").unwrap();
     assert!(o.written, "{:?} {:?}", o.hand, r.notes);
     assert!(
@@ -67,16 +69,7 @@ fn an_end_whose_own_line_runs_out_of_the_face_gets_a_plate() {
             .all(|f| f.iter().all(|x| !x.starts_with(PULLED)))
     );
     // A run again: the same file.
-    assert_eq!(
-        run(
-            &r.text,
-            &crate::layout_run_tests::settings(),
-            Some(&["N2"]),
-            false
-        )
-        .text,
-        r.text
-    );
+    assert_eq!(run(&r.text, &on, Some(&["N2"]), false).text, r.text);
     // The limit at 3°: above the line's 2.6° — pulled in.
     let s = LayoutSettings {
         pull_flat_line: 3.0,
