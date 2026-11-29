@@ -124,6 +124,7 @@ themselves are not chosen here (that comes with the design codes).
 | Plates at a corner | each bolted to its flange (usual lattice practice) · welded together |
 | Replace values given by hand | off: a cut, shift, roll or what a member bolts onto given by hand is kept (the layout works round it); on: replaced |
 | Solve the clashes at the joints left after the run | off by default: after the run, [Solve the clashes](#solve-the-clashes-at-the-joints-left-after-the-run) at every joint it leaves not whole, kept only where better; every turn and move said (marked). Slow: about 20 s per joint left, more on a busy machine — hours on a large tower (measured) |
+| Take the earlier layout out at the joints this run leaves | off by default (since 2026-11-29, O44 L34): a joint this run does not lay out keeps what an earlier run made there, listed as left with why. On: with Apply the plates that earlier run made there and the values it set at the member ends are taken out (values given by hand stay), in the same undo step. The preview lists what would go, either way: [the earlier layout at the joints a run leaves](#the-earlier-layout-at-the-joints-a-run-leaves) |
 | Pieces in line: **Confirm all (n)**, *Each joint* › **Confirm** | writes the pieces proposed one part (`kind = "continuous"` at both ends; a little apart in roll: one roll half-way, the pieces already one part with them included), one undo step; the preview is worked out again. Those not proposed are listed with why |
 | **Apply (n joints)** | writes the preview, one undo step; greyed while the preview is worked out |
 | Cancel, Escape | closes the window, nothing changes |
@@ -405,6 +406,15 @@ ohl-structure-layout left tower-laid.ohls --csv tower-left.csv
 `--threads N` gives another number (1: one after another). The result is
 the same on any number.
 
+`run --take-out-left` takes the earlier layout out at the joints the run
+leaves ([below](#the-earlier-layout-at-the-joints-a-run-leaves)); without
+it the result says how much of an earlier layout is kept there.
+`--pull-back MM` gives the longest pull-back (the window's setting; 300 mm
+by default). Both
+commands give **the share of joints whole of the joints the layout can lay
+out**, the joints with nothing to lay out counted apart
+([below](#the-share-of-joints-whole)).
+
 `left` reads only the file's layout record (no run, no libraries), so it
 is quick on any laid-out file. A whole tower with `--solve-left` takes as
 long as a run and the pass together (see *Time* above): run it in a batch,
@@ -477,6 +487,73 @@ rule.
 
 ![The same joint after Lay out joint with lap first: D1's steel run past the work point across the flange, its bolt through the flange between the root fillet and the toe's edge distance, no plate; one undo step, no clash](../images/structure-tools/lap-first-after.png)
 
+
+### The share of joints whole
+
+(2026-11-29, O44 L34, decision 28; built, in active development, not
+approved yet.) The preview of Lay out joints, **Review the joints left**
+and `ohl-structure-layout` give the joints laid out whole as a share **of
+the joints the layout can lay out**: those whole and those left for a
+person to check. A joint with **nothing to lay out** — every member runs
+on through it, none bolts there, or only members the layout does not lay
+out (built-up members ending there) — is counted apart and said, neither
+whole nor left: *"312 of the 400 joint(s) the layout can lay out laid out
+whole (78.0 %), 88 left for a person to check; 25 more with nothing to lay
+out, counted apart"*. A count only: nothing of the layout changes, and a
+joint counted apart is still in the review's list (its group *no reason
+recorded*) — it may well need a detail by hand.
+
+### The earlier layout at the joints a run leaves
+
+(2026-11-29, O44 L34, decision 16; built, in active development, not
+approved yet. [Theory](../theory/joint-layout.md#the-earlier-layout-at-the-joints-a-run-leaves-decision-16).)
+
+![Lay out joints on an invented joint laid out before and now left by the run (with a longest pull-back of 10 mm the diagonal's six bolts no longer fit): under the counts the preview says that one joint this run leaves was laid out by an earlier run — one plate and its values at one member end, kept — and lists it: N2: plate G1; the end of D1](../images/structure-tools/tool-lay-out-joints-earlier-kept.png)
+
+**What it is for:** a run writes the joints it lays out and leaves every
+other joint exactly as it was. On a file laid out before — by an older
+version, or with other settings — a joint the run now leaves so keeps
+what the **earlier** run made there: plates today's rules would not lay
+out (not held, too thin, too long), still drawn, counted and checked.
+The window shows them, and takes them out when you ask.
+
+**How to use it:**
+
+1. Open **Design › Lay out joints…** and let the preview run. Where the
+   run leaves joints an earlier run laid out, a line under the counts
+   says how many, with how many plates and member ends, and a list (it
+   scrolls) names each joint with its plates and members: *"N7: plates G3,
+   G4; the ends of D1, D2"*.
+2. By default they are **kept**: Apply changes nothing at those joints.
+3. To take them out, tick **Take the earlier layout out at the joints
+   this run leaves**. The line turns to the warning colour and says
+   *taken out when you apply*; nothing is worked out again.
+4. **Apply**: the run's layout and the take-out are one undo step. The
+   message says how many plates and ends went.
+
+![The same window with the tick set: the line in the warning colour, "taken out when you apply (values given by hand stay; the same undo step)", Apply enabled though the run lays out no joint](../images/structure-tools/tool-lay-out-joints-earlier-out.png)
+
+| Setting | Where | Default | Effect on the results | Time |
+|---|---|---|---|---|
+| The earlier layout taken out at the joints the run leaves | Lay out joints' tick; `ohl-structure-layout run --take-out-left`; the layout's settings (`take_out_left`) | off | on eight private towers laid out before and run again: 579 joints the run leaves had an earlier layout — 999 plates and the layout's values at 1 052 member ends; off, the files of before byte for byte; on, those plates and values gone, the joints whole and the ends laid out at the joints written the same | the run's time the same within the measurement (three towers: 1 461 s against 1 517 s of CPU, the clashes counted once more) |
+
+**Good to know:**
+
+- **What goes**: the plates (and splices) the earlier run made at those
+  joints and the values it set at their member ends — cut, shift, what
+  the end bolts onto, its provisional bolts. **What stays**: every value
+  given by hand (a cut you typed, a plate you made, a splice you changed),
+  the members' rolls (a roll is the whole member's), and the joint's place
+  in the list of joints left, with why. The joint is then as never laid
+  out: its members drawn to the work point.
+- **Never unasked**: the tick is off each time the window opens; from the
+  command line `--take-out-left` must be given. Without it the run's notes
+  and the result line say how much of an earlier layout is kept.
+- **The clashes** at the joints asked are counted again on the file as it
+  is after the take-out (members drawn to the work point run into each
+  other: the count can rise at those joints — they need a hand detail
+  either way).
+- **Undo**: one step takes back the run and the take-out together.
 
 ### One bolt through two light ends
 

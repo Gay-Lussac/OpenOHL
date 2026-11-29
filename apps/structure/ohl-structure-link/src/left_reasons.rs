@@ -349,6 +349,71 @@ pub fn joints_left_of_run(run: &LayoutRun) -> Vec<LeftJoint> {
         .collect()
 }
 
+/// **The share of joints laid out whole** (O44 L34, decision 28 of
+/// 2026-11-29): of the joints the layout can lay out — those whole and
+/// those left for a person to check —, the joints with nothing to lay out
+/// (every member running on, none bolting there, or only members the
+/// layout does not lay out) counted apart and said, neither whole nor
+/// left. A count only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct WholeShare {
+    /// The joints laid out whole.
+    pub whole: usize,
+    /// The joints left for a person to check (written with something
+    /// left, or not written though the layout had ends there).
+    pub left: usize,
+    /// The joints with nothing to lay out, counted apart.
+    pub nothing: usize,
+}
+
+impl WholeShare {
+    /// The share of run `run`: its joints asked.
+    pub fn of_run(run: &LayoutRun) -> Self {
+        let whole = run.joints.iter().filter(|o| o.whole()).count();
+        let left = joints_left_of_run(run).len();
+        Self {
+            whole,
+            left,
+            nothing: run.joints.len().saturating_sub(whole + left),
+        }
+    }
+
+    /// The joints the layout can lay out: whole and left.
+    pub fn can(&self) -> usize {
+        self.whole + self.left
+    }
+
+    /// The joints whole as a percentage of those the layout can lay out
+    /// (none of them: none).
+    pub fn percent(&self) -> Option<f64> {
+        (self.can() > 0).then(|| 100.0 * self.whole as f64 / self.can() as f64)
+    }
+
+    /// In words: "312 of the 400 joints the layout can lay out are laid
+    /// out whole (78.0 %), 88 left for a person to check; 25 more with
+    /// nothing to lay out, counted apart".
+    pub fn words(&self) -> String {
+        let pct = self
+            .percent()
+            .map_or(String::new(), |p| format!(" ({p:.1} %)"));
+        let apart = if self.nothing > 0 {
+            format!(
+                "; {} more with nothing to lay out, counted apart",
+                self.nothing
+            )
+        } else {
+            String::new()
+        };
+        format!(
+            "{} of the {} joint(s) the layout can lay out laid out whole{pct}, {} left for a \
+             person to check{apart}",
+            self.whole,
+            self.can(),
+            self.left
+        )
+    }
+}
+
 /// The joints the layout record of the laid-out file `text` keeps as left
 /// for a hand detail (its `hand` rows), each with its ends' classes; in
 /// the record's order. Read from the file alone (no layout run).

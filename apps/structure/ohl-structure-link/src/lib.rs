@@ -55,6 +55,9 @@ mod built_up_seat_tests;
 mod clash;
 #[cfg(test)]
 mod clash_tests;
+pub mod earlier_layout;
+#[cfg(test)]
+mod earlier_layout_tests;
 pub mod eccentricities;
 #[cfg(test)]
 mod eccentricities_tests;

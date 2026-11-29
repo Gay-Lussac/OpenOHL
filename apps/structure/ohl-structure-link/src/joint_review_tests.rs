@@ -218,8 +218,10 @@ fn the_list_counts_the_joints_whole_and_left_and_groups_them() {
     assert_eq!(by, ["J2", "J1", "J3"]);
     assert_eq!(
         list.summary(),
-        "0 of 3 joints laid out whole, 3 left (0 reviewed)"
+        "0 of the 2 joints the layout can lay out laid out whole (0 %), 2 left; 1 more with \
+         nothing to lay out, counted apart — 3 in the list (0 reviewed)"
     );
+    assert_eq!((list.nothing(), list.can()), (1, 2));
     // J1 laid out whole once its reason is gone.
     let whole = BODY.replace(
         "[\"J1\", \"B1: its axis runs 4° out of the face of A1's flange it bolts onto\"], ",
@@ -400,7 +402,10 @@ fn the_list_as_text_and_csv() {
         lines[3]
     );
     let text = list.text();
-    assert!(text.contains("0 of 3 joints laid out whole, 3 left (0 reviewed)"));
+    assert!(text.contains(
+        "0 of the 2 joints the layout can lay out laid out whole (0 %), 2 left; 1 more with \
+         nothing to lay out, counted apart — 3 in the list (0 reviewed)"
+    ));
     assert!(text.contains("By reason:"));
     assert!(text.contains("J2\tits bolts join nothing\t-"));
     assert!(text.contains("the reviewer's mark only"));

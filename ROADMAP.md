@@ -5499,11 +5499,33 @@ only where it helps):
     private towers 535 members so turned, joints whole 3 414 → 3 399
     (13 gained, 28 lost), joints better / worse 113 / 134. Fewer joints whole, so not
     on: open question 34.
-  - [ ] **Decision 16, not built yet**: the tick in Lay out joints that
-    takes the earlier layout out at the joints the run now leaves (off
-    by default; the window saying before the run how many plates and
-    ends go and where; one undo step; a flag on the command line; the
-    run's notes saying what went).
+  - [x] (2026-11-29) **Decision 16: the earlier layout taken out at the
+    joints the run leaves, on a tick**
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-earlier-layout-at-the-joints-a-run-leaves-decision-16);
+    `LayoutSettings::take_out_left`, off; `LayoutRun::earlier`;
+    `ohl-structure-layout run --take-out-left`; in active development).
+    After every run the joints it leaves that an earlier run laid out
+    are listed with the plates that run made and the member ends it set
+    — in the run's notes, on the command line's result and in Lay out
+    joints' preview (the counts and a list that scrolls), before Apply.
+    Kept by default. With the tick **Take the earlier layout out at the
+    joints this run leaves** (off each time the window opens) Apply takes
+    those plates and values out in the run's own undo step; values given
+    by hand, a splice changed by hand and the members' rolls stay; the
+    joints stay listed for a hand detail with why; the clashes are
+    counted again. Measured on the eight private towers run again:
+    579 joints left with an earlier layout (999 plates,
+    the layout's values at 1 052 member ends); off, the files of
+    before byte for byte; on, those gone and nothing else changed
+    (on the three towers run both ways: each joint's outcome the same, the files with 413 plates fewer — the earlier ones); the run's time the same within the measurement (three towers: 1 461 s against 1 517 s of CPU, the clashes counted once more).
+  - [x] (2026-11-29) **Decision 28 in the windows and the command
+    line**: Lay out joints' preview, Review the joints left and
+    `ohl-structure-layout run` / `left` give the joints whole as a share
+    of the joints the layout can lay out, the joints with nothing to lay
+    out counted apart and said (`left_reasons::WholeShare`,
+    `ReviewList::nothing`): on the eight private towers 3 420 of
+    6 365 (53.7 %), 487 apart. A test now covers
+    `first_end_flat` (decision 20's setting, off).
   - [x] (2026-11-29) **The count read again with decisions 19, 20 and
     28** (the eight private towers, 6 852 joints): **3 420 joints whole
     of the 6 365 the layout can lay out** (decision 28: the 487 with
@@ -5515,8 +5537,8 @@ only where it helps):
     ends at built-up members: decision 31 reaches them); the ranking of
     the families is unchanged — a leg off the flange, built-up members,
     a plate that cannot be held, refused after writing, the inner face.
-    In the windows and the command line the share is still shown of all
-    joints asked: to change with the next part.
+    (The windows and the command line show this share since 2026-11-29:
+    the item above.)
   - [x] (2026-11-29) **Where the missing half is, counted** (no code;
     the eight private towers as the shared bolt left them: 6 852 joints,
     3 473 whole). Of the 3 379 not whole, 487 have nothing the layout
@@ -5680,7 +5702,7 @@ only where it helps):
       layout may be taken out when the user approves it: a tick in Lay
       out joints, off by default, the window saying how many plates and
       ends it takes out before Apply, one undo step, a flag on the command
-      line; never silently. Not built yet.
+      line; never silently. Built 2026-11-29 (above).
   17. **A refused lap planned again.** The reaction "a lap refused after
       writing is planned again not lapped" measured useless (5 joints, 4
       worse, none of the 11) and is off. Recommended: build the
@@ -5805,7 +5827,7 @@ only where it helps):
       layout lays out and count as "not whole" among the 6 852 asked.
       **Decision (2026-11-29):** as recommended — counted apart ("nothing
       to lay out"), the share of joints whole then 3 473 of 6 365; a count
-      only.
+      only. Built 2026-11-29 (the windows and the command line too).
   29. **A level plate for a horizontal plan's members.** Members of a
       horizontal plan arriving more than 20° off at a leg or a face member
       are the only cause at 233 joints. **Decision (2026-11-29):** as
@@ -5859,13 +5881,12 @@ only where it helps):
     (decisions 15 and 23; a plate bent only where the bend check passes
     with the member's force, else by hand), with the bend row's P·e bound
     (21) and the holding bolts in the buckling row (22).
-  - Stacking as a practice option (25, at most 430 joints); the earlier
-    layout taken out on a tick (16); the shared bolt's limit a practice
-    value (26). (One end flat, plates at the other, 20: read and
+  - Stacking as a practice option (25, at most 430 joints); the shared
+    bolt's limit a practice value (26). (The earlier layout taken out on
+    a tick, 16: built 2026-11-29.) (One end flat, plates at the other, 20: read and
     measured 2026-11-29, the item above — open question 34.)
-  - The joints with nothing to lay out counted apart (28: in the
-    roadmap's numbers since 2026-11-29 — 3 420 whole of 6 365 —, in the
-    windows and the command line still to do); a level plate
+  - (The joints with nothing to lay out counted apart, 28: built
+    2026-11-29, the windows and the command line too.) A level plate
     for a plan's members (29, 233 joints); a refused half turn weighed
     over the member's joints (30, about 300); built-up members (31, J6's
     rest: 576), then a plate joining ends where nothing runs through

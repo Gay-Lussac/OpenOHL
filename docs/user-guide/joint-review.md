@@ -19,8 +19,9 @@ sessions.
 2. Open **Design › Review the joints left…** (or **Review the joints
    left…** in Joint details at a joint left). The window opens at the
    joint of Joint details when it is left.
-3. Read the counts at the top ("312 of 400 joints laid out whole, 88 left
-   (0 reviewed)") and the groups: each reason with its joints and how many
+3. Read the counts at the top ("312 of the 400 joints the layout can lay
+   out laid out whole (78 %), 88 left; 25 more with nothing to lay out,
+   counted apart — 113 in the list (0 reviewed)") and the groups: each reason with its joints and how many
    are reviewed. A click on a group's heading closes or opens it.
 4. **Click a joint**: it is selected with its members in the 3D view and
    opens in the **Detail view** (on top of the 3D view), its details on
@@ -46,7 +47,7 @@ sessions.
 
 | Field | What it does |
 |---|---|
-| (the counts) | the joints laid out whole of the joints counted, the joints left and how many of them are reviewed; how many are still to go; how long reading the list took (measured, in ms) |
+| (the counts) | the joints laid out whole **of the joints the layout can lay out** (since 2026-11-29, O44 L34: a joint with nothing to lay out — nothing laid out there and no reason recorded — is counted apart and said; it stays in the list, in the group *no reason recorded*), the joints left, how many are in the list and how many of them are reviewed; how many are still to go; how long reading the list took (measured, in ms) |
 | NOT ON THE SAFE SIDE | always shown: what a tick is and is not (below) |
 | Order (?) | **by reason** (default): the groups in their order, each heading with its joints and how many are reviewed; **by joint**: the file's order. The view only: nothing is worked out again |
 | Hide reviewed | the joints ticked reviewed left out of the list and of Previous / Next (the view only; off by default) |

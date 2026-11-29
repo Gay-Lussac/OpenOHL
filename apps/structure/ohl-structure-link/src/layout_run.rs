@@ -959,6 +959,14 @@ pub struct LayoutRun {
     /// ([`LayoutSettings::solve_left`], [`crate::solve_pass`]), each with
     /// what it changed (turns and moves marked); empty: off, or none.
     pub solved: Vec<crate::solve_pass::SolvedJoint>,
+    /// O44 L34 (decision 16): what an earlier layout left at the joints
+    /// this run leaves (not written) — its plates and the member ends
+    /// whose values it set ([`crate::earlier_layout`]); empty: none.
+    pub earlier: Vec<crate::earlier_layout::EarlierLeft>,
+    /// Whether [`LayoutRun::earlier`] was taken out of [`LayoutRun::text`]
+    /// ([`LayoutSettings::take_out_left`], or
+    /// [`crate::earlier_layout::take_out`] since); false: kept, as before.
+    pub earlier_out: bool,
 }
 
 impl LayoutRun {
@@ -1030,6 +1038,9 @@ pub fn lay_out_loads(
     // (L34 step 1) Honest counts: a joint written with a plate that nothing
     // holds or with a clash left is not whole — looked at last, as written.
     run = crate::not_whole::after_run(run, ask)?;
+    // (L34, decision 16) What an earlier layout left at the joints this
+    // run leaves: listed; taken out where asked, said.
+    run = crate::earlier_layout::after_run(run, ask)?;
     if let Some(n) = &ask.settings.practice_refused {
         run.notes.insert(0, n.clone());
     }
@@ -2769,6 +2780,8 @@ fn lay_out_once(
                 leg_rolls: leg_rolls.clone(),
                 weighed: Vec::new(),
                 solved: Vec::new(),
+                earlier: Vec::new(),
+                earlier_out: false,
             });
         }
         let mut done = None;
@@ -3606,6 +3619,8 @@ fn lay_out_once(
             leg_rolls: leg_rolls.clone(),
             weighed: Vec::new(),
             solved: Vec::new(),
+            earlier: Vec::new(),
+            earlier_out: false,
         });
     }
 }
@@ -5746,6 +5761,38 @@ fn strip(
     // The record without them (its marks, `gauge`, read by the drawing).
     rec.write(doc);
     old
+}
+
+/// The automatic values at `joints` taken out of the file `text` for good
+/// (O44 L34, decision 16: [`crate::earlier_layout`]) — the plates the
+/// layout made there and the values it set at the member ends, as a run
+/// takes them out before it writes a joint anew ([`strip_joint`]; values
+/// given by hand stay, a splice changed by hand since stays) —, the
+/// joints no longer among the record's joints laid out; their reasons
+/// (the record's `hand`) stay. The file after.
+pub(crate) fn take_out_joints(text: &str, joints: &BTreeSet<String>) -> Result<String, String> {
+    let t = StructureType::parse(std::path::Path::new("structure.ohls"), text)
+        .map_err(|e| e.message)?;
+    let mut doc: DocumentMut = text.parse().map_err(|e| format!("{e}"))?;
+    let mut rec = LayoutRecord::of(&t);
+    let mut w = Writing::of(&doc, &t);
+    for j in joints {
+        strip_joint(&mut doc, &t, &mut rec, j, false, &mut w);
+        rec.joints.remove(j);
+    }
+    w.conns.tidy(&mut doc);
+    rec.write(&mut doc);
+    Ok(doc.to_string())
+}
+
+/// The clashes at the joints `targets` of the file `text` as it is.
+pub(crate) fn clashes_at(
+    text: &str,
+    ask: &RunAsk<'_>,
+    targets: &BTreeSet<String>,
+) -> Result<usize, String> {
+    let d = joint_details_at(text, ask.library, ask.bolts, Some(targets))?;
+    Ok(count_clashes(&d, targets))
 }
 
 fn old_plates(
