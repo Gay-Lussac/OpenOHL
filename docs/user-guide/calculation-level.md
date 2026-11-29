@@ -172,6 +172,20 @@ per solve — on the example line about 0.6 s (setup 0.1 s, the case's
 coupled solve 0.5 s in three passes, the deflected bodies 15 ms, an
 unoptimised build); every later rigid solve as fast as before.
 
+**No weather case is solved at the click.** Keeping a state, removing
+it, or undoing or redoing either changes every wire solution, so none
+is solved then: every weather case is solved again **when it is
+needed** — the cases the views draw in the background (the status bar
+says *solving …*, the 3D view *Being solved: weather case "…" — the
+wires drawn once solved*; the window never waits on them), any other case when it
+is shown, picked, or asked for by a check, a table or a report. The
+cases not needed stay unsolved (a table says *Not solved in N weather
+cases*, with **Solve all**); none is shown or used from before the
+change. With many weather cases this is what makes Solve and keep
+cost only its own case: on a real line of 554 sections and 187 weather
+cases, every case solved again took about 1.5 s each (286 s in all),
+which the program did before in the background right after the click.
+
 **Out of date.** The state keeps a fingerprint of what it was solved
 from: the line (its structures, sections, jumpers, settings), the wires'
 library entries, the structure types with their models and poles and the

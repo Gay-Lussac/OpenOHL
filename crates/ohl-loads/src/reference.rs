@@ -401,7 +401,7 @@ pub fn solve_reference(
         seconds: 0.0,
     };
     let drawing = Instant::now();
-    let analyses = Analyses::load(types, sections);
+    let analyses = Analyses::load(&types_moved(line, types, &state), sections);
     let (bodies, bodies_failed) = bodies_of(line, types, &analyses, &state, Some(w));
     let drawing_time = drawing.elapsed();
     state.seconds = (setup_time + solve_time).as_secs_f64();
@@ -431,7 +431,7 @@ pub fn reference_bodies(
     state: &ReferenceState,
     weather: &[WeatherCase],
 ) -> (BTreeMap<String, BodyDeflection>, Vec<String>) {
-    let analyses = Analyses::load(types, sections);
+    let analyses = Analyses::load(&types_moved(line, types, state), sections);
     if state.level == FEET_LEVEL {
         return bodies_of(line, types, &analyses, state, None);
     }
@@ -442,6 +442,28 @@ pub fn reference_bodies(
         );
     };
     bodies_of(line, types, &analyses, state, Some(&as_shown(w)))
+}
+
+/// The types of the structures `state` moves (those with a point in
+/// it), as in `types`: the only models [`bodies_of`] reads (a real
+/// library's others are not read; a state moving nothing reads none).
+fn types_moved(
+    line: &Line,
+    types: &ohl_structures::StructureLibrary,
+    state: &ReferenceState,
+) -> ohl_structures::StructureLibrary {
+    let mut needed = ohl_structures::StructureLibrary::default();
+    for p in &state.points {
+        if let Some(id) = line
+            .structure(&p.structure)
+            .and_then(|s| s.structure_type.as_deref())
+            && needed.get(id).is_none()
+            && let (Some(t), Some(path)) = (types.get(id), types.path(id))
+        {
+            let _ = needed.insert(path, t.clone());
+        }
+    }
+    needed
 }
 
 /// [`reference_bodies`] with the models read; `w` none: the foot
