@@ -466,11 +466,13 @@ fn reference_keep_timing() {
 
 /// The reference check of every edit keeps the structures' part of the
 /// fingerprint with the libraries as read (decided 2026-11-29): a model
-/// file changed on the disk behind the program's back is not read again
-/// by the check of the next edit (before, every check read every placed
-/// type's model file: 0.65 s on a real line of 78 structures), but is
-/// once the libraries are read again; the status is always the one a
-/// check without anything kept gives with the libraries as read.
+/// file is not read again by the check of the next edit while it is on
+/// the disk as it was — its modified time and length — (before, every
+/// check read every placed type's model file: 0.65 s on a real line of
+/// 78 structures); a model changed on the disk by another program is
+/// read again at the next check, and so is every model once the
+/// libraries are read again; the status is then the one a check without
+/// anything kept gives.
 #[test]
 fn the_reference_check_reads_the_models_once_per_reading_of_the_libraries() {
     let mut m = typed_project("reference-kept");
@@ -522,25 +524,60 @@ fn the_reference_check_reads_the_models_once_per_reading_of_the_libraries() {
         Some(f) => own.parent().unwrap().join(f),
         None => own.to_path_buf(),
     };
-    let mut bytes = std::fs::read(&file).unwrap();
-    bytes.extend_from_slice(b"\n# changed\n");
-    std::fs::write(&file, &bytes).unwrap();
-    // A check without anything kept reads it: out of date.
-    let mut fresh = m.line.clone();
+    // The check of an edit makes the part (the models read) and keeps it.
+    let mut line = m.line.clone();
+    crate::structure_reference::check(&m, &mut line);
+    assert_eq!(status(&line), ohl_line::reference::ReferenceStatus::Current);
+    // Not read again while the file is as it was by time and length: the
+    // same length of other bytes written and the time set back (only
+    // this test does that — it shows the file is not read) is not seen
+    // by the check of an edit; a check without anything kept reads it.
+    let before = std::fs::read(&file).unwrap();
+    let time = std::fs::metadata(&file).unwrap().modified().unwrap();
+    let mut other = before.clone();
+    let last = other.len() - 1;
+    other[last] = if other[last] == b'\n' { b' ' } else { b'\n' };
+    std::fs::write(&file, &other).unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(&file)
+        .unwrap()
+        .set_modified(time)
+        .unwrap();
     let folder = m.sections_folder();
+    let mut fresh = m.line.clone();
     crate::structure_reference::check_with(&mut fresh, &m.library, Some(&types), &folder, &weather);
     assert!(
         matches!(status(&fresh), ohl_line::reference::ReferenceStatus::Stale(why) if why.contains("structure")),
         "{:?}",
         status(&fresh)
     );
-    // The check of an edit keeps what it read: current still.
     let mut line = m.line.clone();
     crate::structure_reference::check(&m, &mut line);
     assert_eq!(
         status(&line),
         ohl_line::reference::ReferenceStatus::Current,
         "kept, not read again"
+    );
+    // The model changed on the disk by another program (another length,
+    // another time): the check of the next edit reads it — out of date,
+    // as a check without anything kept says.
+    let mut bytes = before.clone();
+    bytes.extend_from_slice(b"\n# changed\n");
+    std::fs::write(&file, &bytes).unwrap();
+    let mut fresh = m.line.clone();
+    crate::structure_reference::check_with(&mut fresh, &m.library, Some(&types), &folder, &weather);
+    assert!(
+        matches!(status(&fresh), ohl_line::reference::ReferenceStatus::Stale(why) if why.contains("structure")),
+        "{:?}",
+        status(&fresh)
+    );
+    let mut line = m.line.clone();
+    crate::structure_reference::check(&m, &mut line);
+    assert_eq!(
+        status(&line),
+        status(&fresh),
+        "changed on the disk: read again"
     );
     // The libraries read again: read again, as a check without anything
     // kept gives it.

@@ -1919,7 +1919,7 @@ The reference check of every edit while a reference state is set
 (`lazy_cases::reference_check_timing`: a state kept in the first case,
 three structures moved), on the window's thread:
 
-| Line | before | now (the structures' part kept with the libraries read) |
+| Line | before | now (the structures' part kept with the libraries read, while the model files have the same time and length) |
 |---|---|---|
 | example | 0.67 ms | 0.13–0.18 ms |
 | the real line above | 0.65 s (the line's part 38 ms) | 38 ms; 0.63 s once after the libraries are read |

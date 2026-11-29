@@ -1422,7 +1422,8 @@ pub struct ModelKept {
     >,
     /// The reference fingerprint's structures' part, by the libraries'
     /// revision ([`Model::reference_part`]: the model files and poles read
-    /// once per reading of the libraries, not at every edit).
+    /// once per reading of the libraries and when one changed on the
+    /// disk, not at every edit).
     pub reference_part: ReferencePart,
 }
 
