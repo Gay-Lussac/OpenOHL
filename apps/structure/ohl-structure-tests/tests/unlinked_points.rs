@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Linked and unlinked attachment points on one 3D structure (owner
+//! Linked and unlinked attachment points on one 3D structure (decided
 //! 2026-11-15): an invented frame column C (4 m, fixed at its foot N1) with
 //! a point A1 linked to its top N2 at an offset of 0.5 m along x, and a
 //! point "N2" — the same name as the joint — standing alone (unlinked) at

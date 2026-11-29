@@ -240,7 +240,7 @@ fn advice(t: &StructureType) -> Vec<Missing> {
     {
         let hangs = t.strings.iter().any(|s| s.top == p.label);
         let reason = if p.unlinked {
-            // Allowed (owner 2026-11-15): a point of the level-1
+            // Allowed (decided 2026-11-15): a point of the level-1
             // description; its strings' loads do not reach the members.
             format!(
                 "point {} is linked to no joint: {} — link it (its joint in the list, or the \

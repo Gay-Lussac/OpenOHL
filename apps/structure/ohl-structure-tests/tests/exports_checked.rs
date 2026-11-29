@@ -199,7 +199,7 @@ const FORMATS: [(Format, &str); 4] = [
     (Format::Saf, "saf.xlsx"),
 ];
 
-/// The sample files for the owner (examples/exports/README.md).
+/// The sample files (examples/exports/README.md).
 const SAMPLES: [(Format, &str); 3] = [
     (Format::Ifc, "every-profile-ifc4.ifc"),
     (Format::Ifc2x3, "every-profile-ifc2x3.ifc"),

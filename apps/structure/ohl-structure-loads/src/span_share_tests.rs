@@ -4,7 +4,7 @@
 
 //! Line forces taking a share of the back and ahead spans' pull (`back`,
 //! `ahead`, percent; `.ohlslc` version 4, line-values file version 6;
-//! owner 2026-11-10), against values worked out by hand. Every value is
+//! decided 2026-11-10), against values worked out by hand. Every value is
 //! invented.
 
 use std::path::Path;

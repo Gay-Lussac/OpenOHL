@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The option "estimated eccentricities" (O45 A2, owner 2026-11-19) run
+//! The option "estimated eccentricities" (O45 A2, decided 2026-11-19) run
 //! through the link as OHL-Structure runs it, on an invented K-brace (two
 //! diagonals and a shallow redundant meeting a leg at N2, the example
 //! sections): off, the members as before; on, the joint layout's planner
@@ -10,7 +10,7 @@
 //! bound at N ends"; every member's usage at least that without them (the
 //! larger of the two solves), the same every run; an upper bound's offset
 //! (its sign not known) only in its member's own check, at a frame joint
-//! too (2026-11-19, the owner's decision on A1); at level 4 with the joint
+//! too (2026-11-19, the decision on A1); at level 4 with the joint
 //! details taken, not used, said.
 
 use std::path::Path;

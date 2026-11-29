@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The edits of the members' connections and the plates (owner
+//! The edits of the members' connections and the plates (decided
 //! 2026-11-02, stage 3 of the joint details): a field of a member end
 //! given or cleared, a member end's connection copied to others (the
 //! similar joints, a member group or class), cleared, saved as a preset
@@ -588,7 +588,7 @@ pub fn copy_ends(doc: &mut DocumentMut, t: &StructureType, ends: &[CopyEnd]) -> 
         };
         given += 1;
         let fields = carried(doc, &e.from_member, &e.from_joint);
-        // The end's own fit too (owner 2026-11-04: "the end parameter is
+        // The end's own fit too (decided 2026-11-04: "the end parameter is
         // not really being copied"): where its steel stops, its shift
         // (+ towards what it bolts onto: the same on a mirror joint) and
         // its rolled edge — the joints alike, so the same fit.
@@ -1024,7 +1024,7 @@ pub fn set_weld(
     Ok(())
 }
 
-/// A welded plate at `joint` (owner 2026-11-04: "multiple plates are
+/// A welded plate at `joint` (decided 2026-11-04: "multiple plates are
 /// welded to be able to reach every member bolts that come on the
 /// joint"): the joint's plates replaced by one plate per group of
 /// `groups` (members lying in one plane, `ohl_structure_link::welded_plan`),

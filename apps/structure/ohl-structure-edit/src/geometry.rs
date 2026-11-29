@@ -326,7 +326,7 @@ pub fn pick(
 }
 
 /// [`pick`], with the point on the screen it snapped to (the snap
-/// marker's place, owner 2026-11-12): a joint's or point's own place, the
+/// marker's place, decided 2026-11-12): a joint's or point's own place, the
 /// nearest point of a rigid link or a member as projected. The one search
 /// of the click and the marker, so the two never disagree.
 pub fn pick_at(
