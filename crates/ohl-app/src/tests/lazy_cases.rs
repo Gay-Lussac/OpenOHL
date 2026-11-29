@@ -215,7 +215,9 @@ fn edit_catch_up_timing() {
 /// (a copy: it is changed; else the example line with structure types):
 /// a reference state solved and kept in its first case (`OHL_REF_CASE`),
 /// then three structures moved one after another, each edit's reference
-/// check printed, and the fingerprint's parts.
+/// check printed, and the fingerprint's parts; with `OHL_REF_EACH=N` the
+/// same for a state of each section's own case (the sections given the
+/// first N cases in turn), and a display case changed.
 #[test]
 #[ignore = "times the reference check of every edit on the project OHL_PROJECT (a copy: it is changed)"]
 fn reference_check_timing() {
@@ -320,7 +322,8 @@ fn reference_check_timing() {
     let n = n.clamp(1, m.cases.len());
     let ids: Vec<String> = m.line.sections.iter().map(|s| s.id.clone()).collect();
     for (i, id) in ids.iter().enumerate() {
-        m.display_cases.insert(id.clone(), vec![i * n / ids.len().max(1)]);
+        m.display_cases
+            .insert(id.clone(), vec![i * n / ids.len().max(1)]);
     }
     let own = crate::structure_reference::own_cases(&m);
     let t = Instant::now();
@@ -362,7 +365,10 @@ fn reference_check_timing() {
         m.line.reference.as_ref().map(|r| &r.status)
     );
     let ns = m.line.structures.len();
-    for (i, k) in [ns / 4 + 1, ns / 2 + 1, 3 * ns / 4 + 1].into_iter().enumerate() {
+    for (i, k) in [ns / 4 + 1, ns / 2 + 1, 3 * ns / 4 + 1]
+        .into_iter()
+        .enumerate()
+    {
         let k = k.min(ns - 1);
         let id = m.line.structures[k].id.clone();
         let p = m.line.structure(&id).unwrap().position;

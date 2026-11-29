@@ -124,7 +124,15 @@ fn each_section_in_its_own_case_solved_kept_and_stale() {
         .map(|s| (s.id.clone(), "high wind".to_owned()))
         .collect();
     let one = solve_reference(
-        &line, &library, &types, &sections, &weather, "high wind", &budget, None, None,
+        &line,
+        &library,
+        &types,
+        &sections,
+        &weather,
+        "high wind",
+        &budget,
+        None,
+        None,
     )
     .unwrap();
     let same = solve_reference_each_section(
@@ -141,12 +149,23 @@ fn each_section_in_its_own_case_solved_kept_and_stale() {
         &line, &library, &types, &sections, &weather, &short, &budget, None, None,
     )
     .unwrap_err();
-    assert!(refused.contains("no display case for section(s) S3"), "{refused}");
+    assert!(
+        refused.contains("no display case for section(s) S3"),
+        "{refused}"
+    );
 
     // Each in its own.
     let started = Instant::now();
     let solved = solve_reference_each_section(
-        &line, &library, &types, &sections, &weather, &own(), &budget, None, None,
+        &line,
+        &library,
+        &types,
+        &sections,
+        &weather,
+        &own(),
+        &budget,
+        None,
+        None,
     )
     .unwrap();
     eprintln!(
@@ -162,10 +181,7 @@ fn each_section_in_its_own_case_solved_kept_and_stale() {
     assert!(state.each_section());
     assert_eq!(state.sections, own());
     assert!(state.case.is_empty());
-    assert_eq!(
-        state.named(),
-        "each section's own case (3 different cases)"
-    );
+    assert_eq!(state.named(), "each section's own case (3 different cases)");
     // T2 and T4 hold S1 (high wind) and S2 (everyday): the wind deflects
     // them most; T6 holds S3 alone.
     assert_eq!(state.structure_cases["T2"], "high wind");
@@ -181,7 +197,11 @@ fn each_section_in_its_own_case_solved_kept_and_stale() {
     );
     // Not the state of one case.
     assert_ne!(state.points, one.state.points);
-    assert!(solved.bodies_failed.is_empty(), "{:?}", solved.bodies_failed);
+    assert!(
+        solved.bodies_failed.is_empty(),
+        "{:?}",
+        solved.bodies_failed
+    );
     assert_eq!(solved.bodies.len(), 3);
     // Its bodies made again from the stored state: the same.
     let (bodies, failed) = reference_bodies(&line, &types, &sections, state, &weather);
@@ -205,7 +225,10 @@ fn each_section_in_its_own_case_solved_kept_and_stale() {
             own,
         )
     };
-    assert_eq!(check(&mut kept, &weather, None), Some(ReferenceStatus::Current));
+    assert_eq!(
+        check(&mut kept, &weather, None),
+        Some(ReferenceStatus::Current)
+    );
     assert_eq!(
         check(&mut kept, &weather, Some(&own())),
         Some(ReferenceStatus::Current)
@@ -248,9 +271,15 @@ fn each_section_in_its_own_case_solved_kept_and_stale() {
     let Some(ReferenceStatus::Stale(why)) = check(&mut kept, &warmer, None) else {
         panic!("not out of date");
     };
-    assert_eq!(why, "the weather of case \"everyday\" changed since it was solved");
+    assert_eq!(
+        why,
+        "the weather of case \"everyday\" changed since it was solved"
+    );
     // Back: current again.
-    assert_eq!(check(&mut kept, &weather, None), Some(ReferenceStatus::Current));
+    assert_eq!(
+        check(&mut kept, &weather, None),
+        Some(ReferenceStatus::Current)
+    );
     // The setting now one case: out of date, said.
     let mut one_case = kept.clone();
     one_case.reference.as_mut().unwrap().each_section = false;
@@ -258,7 +287,10 @@ fn each_section_in_its_own_case_solved_kept_and_stale() {
     let Some(ReferenceStatus::Stale(why)) = check(&mut one_case, &weather, None) else {
         panic!("not out of date");
     };
-    assert!(why.starts_with("solved in each section's own case"), "{why}");
+    assert!(
+        why.starts_with("solved in each section's own case"),
+        "{why}"
+    );
 
     // Written as line file version 24, read back current.
     let text = kept.to_json();
@@ -268,7 +300,10 @@ fn each_section_in_its_own_case_solved_kept_and_stale() {
     let mut back = Line::from_json(&text).unwrap();
     assert_eq!(back.reference, kept.reference);
     assert_eq!(back.reference_in_use(), None, "unchecked when read");
-    assert_eq!(check(&mut back, &weather, None), Some(ReferenceStatus::Current));
+    assert_eq!(
+        check(&mut back, &weather, None),
+        Some(ReferenceStatus::Current)
+    );
     assert_eq!(back.to_json(), text, "written again bit for bit");
 
     // A reference of one case: written as before (no new field), read and

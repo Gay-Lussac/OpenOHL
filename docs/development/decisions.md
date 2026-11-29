@@ -55,9 +55,12 @@ What was built ([user guide](../user-guide/calculation-level.md#each-sections-ow
   different cases)*; the As-built wires window compares each span with
   the model in its own section's case (before: still air at the model
   temperature for every span).
-- **Time**: the check of every edit as before (one hash more per
-  different case); the solve as for one case with one more substitution
-  per different case.
+- **Time** (measured): the check of every edit as before (one hash more
+  per different case: on a real line of 78 structures and 554 sections
+  in 10 cases 47 ms against 46 ms for one case); the solve as for one
+  case with one more substitution per different case (that line 11.5 s
+  against 11.8 s; the example line, three sections in three cases, the
+  coupled solve 18 ms against 5 ms).
 
 **Open questions** (also in the roadmap, under the structures'
 flexibility):

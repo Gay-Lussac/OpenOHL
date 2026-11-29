@@ -4031,10 +4031,9 @@ impl Line {
             .iter()
             .any(|s| s.strings.iter().any(|x| x.hinge_friction_nm.is_some()));
         let written = match (sheaves, winds, shapes) {
-            _ if self
-                .reference
-                .as_ref()
-                .is_some_and(|r| r.each_section || r.state.as_ref().is_some_and(|s| s.each_section())) =>
+            _ if self.reference.as_ref().is_some_and(|r| {
+                r.each_section || r.state.as_ref().is_some_and(|s| s.each_section())
+            }) =>
             {
                 LINE_FILE_VERSION
             }
