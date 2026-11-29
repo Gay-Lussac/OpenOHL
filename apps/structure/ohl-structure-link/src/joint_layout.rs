@@ -611,6 +611,20 @@ pub struct LayoutSettings {
     /// writing refuse stays in the plan while the rounds pull its end back
     /// or put it onto a plate (as before 2026-11-29).
     pub lap_weighed: bool,
+    /// O44 L34 (question 24 as recommended, 2026-11-29): where the checks
+    /// after writing refuse a lap ([`LayoutSettings::lap_first`]) at a
+    /// joint of a member the run may turn half a turn (not a leg, a chord,
+    /// a member held or one part through a joint, nor one whose roll is
+    /// given by hand), **that member's half turn is weighed once more**
+    /// with its joints planned without the lap first — the plans that
+    /// weigh the turns count a lapped end as laid out, so the turn that
+    /// would have bolted it on the flange's other face was never weighed.
+    /// By the half turns' own rule (more of the member's ends planned laid
+    /// out, its joints no fewer); kept so, the member is turned, said in
+    /// the run's notes and recorded as every turn the run makes, and taken
+    /// back as any turn that then helps no joint. Each member once. On by
+    /// default; off: as before.
+    pub lap_turn_again: bool,
     /// O44 L34 (the owner's answer 2 of 2026-11-28: *"one bolt through two
     /// redundants and the host"*, with answer 1's second half; built
     /// 2026-11-29): where a light one-bolt end of a face that would go onto
@@ -845,6 +859,7 @@ impl Default for LayoutSettings {
             lap_first: true,
             lap_bolts_max: LAP_BOLTS_MAX,
             lap_weighed: true,
+            lap_turn_again: true,
             shared_bolt: true,
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,

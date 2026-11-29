@@ -8,8 +8,9 @@
 //! step 3 (the plate held by as many bolts as the one member with most:
 //! three), then Lay out joint: the plate held by as many bolts as its
 //! members' bolts on the larger side (five); Apply writes it in one
-//! undo step. (No picture: the joint's close-up does not draw a plate's
-//! own bolts onto the member it lies on.)
+//! undo step. With `OHL_RENDER_PNG`, the user guide's pictures (before
+//! and after): the joint's close-up draws a plate's own bolts onto the
+//! member it lies on since 2026-11-29.
 
 use std::collections::BTreeMap;
 
@@ -122,6 +123,21 @@ fn a_plate_is_held_by_as_many_bolts_as_its_members_bolts() {
     menu(&mut h, "Design", "Joint details");
     h.state_mut().selected = vec![Handle::Joint("N2".into())];
     h.run_steps(3);
+    let shot = |h: &mut egui_kittest::Harness<'static, crate::app::StructureApp>, name: &str| {
+        if ohl_core::env::var_os("OHL_RENDER_PNG").is_none() {
+            return;
+        }
+        h.state_mut().open_in_detail(Handle::Joint("N2".into()));
+        h.state_mut().focus(crate::layout::Panel::JointView);
+        // (Square to the plate's face: the plate, its two members and its
+        // own bolts along the leg.)
+        h.state_mut().joints.yaw = 0.3;
+        h.state_mut().joints.pitch = 0.1;
+        h.state_mut().joints.zoom = 0.33;
+        h.run_steps(4);
+        crate::tool_window_tests::panel_shot(h, name);
+    };
+    shot(&mut h, "plates-real-before");
     let before = h.state().file.as_ref().unwrap().text();
     menu(&mut h, "Design", "Joint details");
     h.state_mut().selected = vec![Handle::Joint("N2".into())];
@@ -165,6 +181,42 @@ fn a_plate_is_held_by_as_many_bolts_as_its_members_bolts() {
             j.clashes.is_empty(),
             "{:?}",
             j.clashes.iter().map(|c| c.words()).collect::<Vec<_>>()
+        );
+    }
+    shot(&mut h, "plates-real-after");
+    // The close-up draws the plate's own holding bolts (2026-11-29): the
+    // five, each a head, a shank and a nut, beside the members' five.
+    {
+        let details = h.state_mut().joint_details().unwrap();
+        let details = details.as_ref().as_ref().unwrap().clone();
+        let j = details.joint("N2").unwrap();
+        let holding: usize = j
+            .plates
+            .iter()
+            .flat_map(|p| p.holding_ends())
+            .map(|a| a.bolts_with_axes().count())
+            .sum();
+        assert_eq!(holding, 5);
+        let members: usize = j.arrivals.iter().map(|a| a.bolts_with_axes().count()).sum();
+        let heads = |with: bool| {
+            let mut k = j.clone();
+            if !with {
+                for p in &mut k.plates {
+                    p.leg_bolts = None;
+                    p.also_bolts = None;
+                }
+            }
+            crate::close_up::pieces_with(&k, true, 0.01, 0.04)
+                .iter()
+                .filter(|x| x.bolt == Some(ohl_structure_link::BoltPart::Head))
+                .count()
+        };
+        assert!(members > 0 && heads(false) > 0);
+        assert!(
+            heads(true) > heads(false),
+            "{} {}",
+            heads(true),
+            heads(false)
         );
     }
     // One undo step takes it back.
