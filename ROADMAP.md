@@ -192,7 +192,7 @@ shedding](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/ice-sheddi
 One span shedding holds its iced tension (conservative); every span
 shedding solves the bare case. No rebound factor was found in the
 reference documents at hand: 2 by default (the undamped rebound, an
-upper bound from mechanics; decided 2026-11-02: to be decided later), a
+upper bound from mechanics; the value to be decided later, 2026-11-02), a
 rule may give its own.
 Still open: the dynamic time-domain solve (a second method beside the
 simplified one).*
@@ -1023,7 +1023,7 @@ change; a display by catenary constant or swing angle; two attachments of
 a strung section swapped. (S each)
 
 ### O40. Post insulators and rigid connections
-From the plan of 2026-11-14 (decided: "put post insulators on structures
+From the plan of 2026-11-14 (asked: "put post insulators on structures
 or on the ground so that we can make connections to a rigid piece").
 Built, in active development, not approved yet
 ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/post-insulators.md)):
@@ -1062,7 +1062,7 @@ Built, in active development, not approved yet
 > by default: built so; the deflection not yet.)
 
 ### O41. LiDAR editing tools
-From the plan of 2026-11-14 (decided: "make a plan of tools to edit the
+From the plan of 2026-11-14 (asked: "make a plan of tools to edit the
 lidar … mass selection based on a surface … delete what's in or out of the
 selection … also a duplicate detection then I'll validate it before
 moving forward with it"). **Nothing built: it waits on the answers
@@ -5854,7 +5854,7 @@ no shift data); the welded plate's extra offset (not analysed).
   solve with the upper bounds does not settle (the case fails, said); the
   level 4 offsets of laid-out joints equal the estimates' for them.
   **Proposed: stays off by default** until the questions below.
-  Decided 2026-11-19 (decided: "Okay go with recommendations"; [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-19-owner-22-recommendations-approved)):
+  **Decision (2026-11-19):** "Okay go with recommendations" ([decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-19-owner-22-recommendations-approved)):
   (1) **an offset of unknown sign taken only in its member's own check**
   — built the same day, in active development, not approved yet: the core's
   `Member::free_offsets`, never in the solve, the moment N·e whole and
@@ -6542,7 +6542,7 @@ or three, L four or more. The phases, in order:
   set pull no neighbours in (phase 10); the extent worked out per change
   costs the model's size (an index by route next; matters for a country
   as one model).
-  Decided 2026-11-19 (decided: "Okay go with recommendations"; [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-19-owner-22-recommendations-approved)):
+  **Decision (2026-11-19):** "Okay go with recommendations" ([decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-19-owner-22-recommendations-approved)):
   other sections on a working set's structures are read-only context
   (E17); one line per working set until phase 11 (E18); the 64-bit FNV
   hash for joining again, for now (E19); protocol 3 (E20); 5 × 5 context
@@ -7463,11 +7463,11 @@ milestone (a country in the database, users moving about and editing
 their routes, checks on the working set said "neighbours not pulled in")
 comes after phase 6 with 7 and 8; phase 10 brings the full checks.
 
-**OHL-Server, an app for admins** (plan of 2026-11-18; decided: "Can we
+**OHL-Server, an app for admins** (plan of 2026-11-18; asked: "Can we
 have the server running in its own app which would allow for the gestion
 of the roles and an overview map of the model inside but very simplified
 mostly oriented for admin? This is a plan to define and not already start
-on"). **Answered 2026-11-28** (decided: "go with the admin app i'll build a
+on"). **Decision (2026-11-28):** ("go with the admin app i'll build a
 physical server first before we test it"): the seven questions below
 taken as recommended. **Stages A and B built
 2026-11-28, in active development, not approved yet**
