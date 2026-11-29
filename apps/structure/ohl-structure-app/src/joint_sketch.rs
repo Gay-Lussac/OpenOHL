@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! What the values of the connections table mean, drawn (owner
+//! What the values of the connections table mean, drawn (decided
 //! 2026-11-04: "with gauge, pitch, End, EDGE, e, stops, it's hard to
 //! understand exactly what does what on a joint can you make it clearer ?
 //! like make an explanatory illustration"; built, in active development,

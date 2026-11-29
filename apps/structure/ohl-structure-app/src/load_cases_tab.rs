@@ -27,7 +27,7 @@
 //! (`--sections`, else `Sections/` beside the file).
 //!
 //! **The line's cases**: since 2026-11-15 the line sends the placed
-//! structure's library cases only (owner: Loads for structures is gone),
+//! structure's library cases only (decided: Loads for structures is gone),
 //! each rebuilt here as a load case with the member wind
 //! ([`library_cases`]). An **older line-values file** may still hold line
 //! cases of its own (unfactored weather cases, or cases from before the
@@ -192,7 +192,7 @@ impl LoadCasesTab {
         let order = self.info.as_ref().map_or(&[][..], |i| &i.cases[..]);
         let missing = self.info.as_ref().map_or(&[][..], |i| &i.missing[..]);
         // The placed structure's cases of the line's load case library
-        // (owner 2026-11-03: "The library's cases"): its load cases, the
+        // (decided 2026-11-03: "The library's cases"): its load cases, the
         // structure's own recipes extra; their line cases are taken by
         // them (no rows or body wind of their own).
         let library = library_cases(self.info.as_ref(), &names);
@@ -1186,7 +1186,7 @@ pub fn line_rows(
 }
 
 /// The placed structure's load cases from the line's load case library
-/// ([`PlacedValues::library_cases`], owner 2026-11-03: "The library's
+/// ([`PlacedValues::library_cases`], decided 2026-11-03: "The library's
 /// cases"), each renamed `<name> (library)` when one of the structure's
 /// own recipes (`own`, its extra cases) has its name.
 pub fn library_cases(info: Option<&PlacedValues>, own: &[String]) -> Vec<LoadCaseRecipe> {
@@ -1414,7 +1414,7 @@ impl LoadCasesTab {
             )
         });
         // The placed structure's measured foot movements (line-values
-        // version 11, owner 2026-11-16): shown, and the results solve it on
+        // version 11, decided 2026-11-16): shown, and the results solve it on
         // its moved feet.
         if let Some(f) = &info.feet {
             out.push((
@@ -1587,7 +1587,7 @@ impl StructureApp {
     pub fn line_status_ui(&mut self, ui: &mut egui::Ui) {
         let mut lines = self.loads.line_status();
         // Opened on its own: one short line that may be closed (its ×),
-        // the whole sentence on hover (owner: UI review step 1,
+        // the whole sentence on hover (UI review step 1,
         // 2026-10-26).
         if let [(text, Tone::Info)] = lines.as_slice()
             && text.starts_with(NO_LINE_VALUES)

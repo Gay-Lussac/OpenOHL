@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The 3D view's right-click menu (owner 2026-11-03, the menu cleanup):
+//! The 3D view's right-click menu (decided 2026-11-03, the menu cleanup):
 //! on a joint, member or point (selected with the click) what can be done
 //! to it — its Inspector, a tower's joint or member in the Detail view,
 //! a point on the joint, a joint inserted on the member, the point linked

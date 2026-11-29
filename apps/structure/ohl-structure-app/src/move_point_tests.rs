@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Attachment points moved from joint to joint (owner 2026-11-15): the
+//! Attachment points moved from joint to joint (decided 2026-11-15): the
 //! joint chosen in the Points & strings list, the Move attachment point
 //! tool (a chooser with several points on the joint, Escape at each
 //! step), the question when the point is not on the joint (onto it or
@@ -108,7 +108,7 @@ fn the_move_tool_chooses_among_the_points_on_a_joint() {
         ohl_structure_edit::links::points_on(&structure(&h), "A1"),
         ["A1", "A11"]
     );
-    // Joint A2, left with no point, is no attach joint any more (owner
+    // Joint A2, left with no point, is no attach joint any more (decided
     // 2026-11-16): made one again to take A1.
     assert_eq!(structure(&h).joint("A2").unwrap().kind, None);
     h.state_mut()
@@ -294,7 +294,7 @@ fn kind_in(text: &str, id: &str) -> Option<String> {
 }
 
 /// A joint is an attach joint only while attachment points are on it
-/// (owner 2026-11-16: "if no attach points are left on the joint then no
+/// (decided 2026-11-16: "if no attach points are left on the joint then no
 /// it shouldn't be attach anymore"), on every path: joints A1 and A2 of
 /// type-02 given the kind attach in the Joints table; the list moves
 /// point A1 off joint A1 — joint A1 plain (nothing written, no attach

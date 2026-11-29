@@ -206,7 +206,7 @@ fn a_second_plate_is_laid_out_drawn_and_said() {
     std::fs::remove_dir_all(dir).ok();
 }
 
-/// O49 stage 1c (2026-11-27, the owner's answer to stage 1b's question 4):
+/// O49 stage 1c (2026-11-27, the decision on stage 1b's question 4):
 /// the second plate's room. The same tower with D1's steel stopping near
 /// the joint: its own bolts nearer the joint would fall on the first
 /// plate's leg bolts, so those become its own (one bolt group), or it goes

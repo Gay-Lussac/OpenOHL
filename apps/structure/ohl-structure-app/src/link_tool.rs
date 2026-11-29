@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Attachment points linked to joints (2026-10-21; owner 2026-11-15): the
+//! Attachment points linked to joints (2026-10-21; decided 2026-11-15): the
 //! **Link** tool, the **Move attachment point** tool, the joint chosen in
 //! the Points & strings list, and the question asked when a point is
 //! linked to a joint it is not on.
@@ -18,14 +18,14 @@
 //!
 //! All three end the same way ([`StructureApp::request_link`]): on the
 //! joint (within [`ohl_structures::ON_JOINT`], 1 mm), linked onto it;
-//! farther, a window asks (owner 2026-11-15) **Move the point onto the
+//! farther, a window asks (decided 2026-11-15) **Move the point onto the
 //! joint** (the default: the point and the strings hanging from it move
 //! there, no offset) or **Keep its position** (an offset from the joint:
 //! a rigid link, whose moment the structure analysis applies at the
 //! joint). The answer is part of the one edit (one undo step). Only
 //! attach joints of the structure (`[[node]]`s) take a link — an
 //! attachment point and a joint are separate objects, even of the same
-//! name (owner 2026-11-15); another point's own place is no joint.
+//! name (decided 2026-11-15); another point's own place is no joint.
 //! Escape (or a right-click in the view) cancels at any step: the window,
 //! then the point chosen, then the tool.
 //!
@@ -90,7 +90,7 @@ pub struct LinkTool {
     pub choose: Option<(String, Vec<String>)>,
 }
 
-/// A link waiting for its answer: the point is not on the joint (owner
+/// A link waiting for its answer: the point is not on the joint (decided
 /// 2026-11-15: "ask if we want to move it on the joint or create an
 /// offset").
 #[derive(Debug, Clone, PartialEq)]
@@ -644,7 +644,7 @@ impl StructureApp {
 /// structure check. None: no link differs (solved as written). Err: a
 /// link that cannot be applied (the point or joint gone from the type,
 /// a joint that takes no link): the run is refused rather than leaving
-/// the point's loads on the type's joint (owner 2026-11-15: a moved point
+/// the point's loads on the type's joint (decided 2026-11-15: a moved point
 /// never leaves loads silently on its old joint).
 pub fn with_placed_links(
     t: &StructureType,

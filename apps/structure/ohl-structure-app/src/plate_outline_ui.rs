@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! A gusset plate corrected by hand (owner 2026-11-04: "the user should
+//! A gusset plate corrected by hand (decided 2026-11-04: "the user should
 //! be able to access the gusset plate details if needed to correct some
 //! of the joint in case the automatic sizing fails"): in the plate's box
 //! (a plate picked in the Detail view) its corners as u, v in its own

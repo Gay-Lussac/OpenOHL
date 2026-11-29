@@ -120,7 +120,7 @@ pub const NOT_SAFE_COLOUR: [u8; 4] = [200, 120, 230, 255];
 pub const DOES_NOT_FIT_COLOUR: [u8; 4] = [235, 70, 60, 255];
 
 /// The colour of a joint that does not fit only where its placements were
-/// assumed — "does not fit as assumed — not detailed" (D14, the owner's
+/// assumed — "does not fit as assumed — not detailed" (D14, the
 /// decision of 2026-11-19): failing too, a colour of its own (orange) to
 /// count it apart from a joint that does not fit as given.
 pub const DOES_NOT_FIT_ASSUMED_COLOUR: [u8; 4] = [240, 150, 40, 255];
@@ -318,7 +318,7 @@ const JOINT_DETAILS_TIP: &str = "Off (the default): every member is checked in i
      restrained): run again to see.\n\nThe plates', covers' and welds' own checks and the \
      drawings do not depend on this. Stored in the file (joint_details = true).";
 
-/// The option "estimated eccentricities" (O45, owner 2026-11-19): its
+/// The option "estimated eccentricities" (O45, decided 2026-11-19): its
 /// effect, and its time measured on real towers (the theory page).
 const END_RELEASES_TIP: &str = "Off (the default): every frame member's ends rigid at their \
      joints.\n\nOn: a frame end bolted with one bolt is pinned; one with a single row of bolts in \
@@ -387,7 +387,7 @@ impl StructureApp {
             return false;
         };
         // A placed structure: the line's links of its points (sent by
-        // OHL-Design) over the type's (owner 2026-11-15); one that cannot
+        // OHL-Design) over the type's (decided 2026-11-15); one that cannot
         // be applied refuses the run, said.
         let (structure, text) =
             match crate::link_tool::with_placed_links(f.structure(), &f.text(), &self.placed_links)
@@ -632,7 +632,7 @@ impl StructureApp {
                 .on_disabled_hover_text("Run the cases first (results of the file as it is)")
                 .clicked();
         });
-        // The joints in the calculation (owner 2026-11-11): a lattice's,
+        // The joints in the calculation (decided 2026-11-11): a lattice's,
         // honoured at level 4 only.
         let mut joints: Option<bool> = None;
         if t.model.is_none() && t.pole.is_none() && !t.members.is_empty() {
@@ -1253,7 +1253,7 @@ fn case_ui(ui: &mut egui::Ui, r: &CaseResult, shown: (u64, usize)) {
                 c.cell(|ui| ui.label(&m.governs));
             });
         });
-    // The optional climbing check (owner 2026-11-15): a list of its own —
+    // The optional climbing check (decided 2026-11-15): a list of its own —
     // the climbing load alone, the same in every case, not in the usage.
     if !r.climbing.is_empty() {
         egui::CollapsingHeader::new(format!(

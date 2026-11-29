@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The Analysis row's switch of what the tension-only members carry in
-//! compression (Design › Member cross-sections, owner 2026-11-15):
+//! compression (Design › Member cross-sections, decided 2026-11-15):
 //! ticking "tension-only: no compression" writes `[analysis]
 //! tension_compression = "none"` and raises the file to version 14 in one
 //! undo step; undone, the file is as before.

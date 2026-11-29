@@ -672,7 +672,7 @@ orientation = "y-x+"
 design = { class = "redundant" }
 "#;
 
-/// Leg splices (O44 J7, the owner's decisions of 2026-11-19): a leg in two
+/// Leg splices (O44 J7, the decisions of 2026-11-19): a leg in two
 /// pieces of other sections (C1 an L 150 × 12, C2 an L 150 × 15) through J
 /// with a brace D on it (an invented tower). The preview proposes the
 /// splice and writes nothing of it; *Confirm all* writes it in one undo
@@ -962,7 +962,7 @@ kind = "continuous"
 onto = "L2"
 "#;
 
-/// L10 (2026-11-21, the owner's photographs of real towers): the window
+/// L10 (2026-11-21, photographs of real towers): the window
 /// turns the two diagonals of the invented joint half a turn onto the leg
 /// flange's inner face, the horizontal staying on its outer face — all
 /// three bolted directly, no plate (all on the outer face: one plate); its
@@ -1326,7 +1326,7 @@ pub(crate) fn apply_solved(h: &mut Harness<'static, StructureApp>) {
     assert!(h.state().solve_window.is_none(), "{:?}", h.state().message);
 }
 
-/// O44 L11 (the owner, 2026-11-21): Joint details' Problems closed until
+/// O44 L11 (decided 2026-11-21): Joint details' Problems closed until
 /// opened, grouped by kind with counts, no button per problem; **Solve the
 /// clashes…** works out one whole solution for the invented joint (D1 and H1
 /// running into each other at N2) — fewer clashes, what changes said, the
@@ -1397,7 +1397,7 @@ fn the_clashes_of_a_joint_are_solved_in_one_click() {
     std::fs::remove_dir_all(dir).ok();
 }
 
-/// O44 L13 (the owner's answers to L12's questions 4 and 5): an invented
+/// O44 L13 (the decisions on L12's questions 4 and 5): an invented
 /// K-brace whose chord (bracing running on, not a leg) is turned 5° against
 /// its joint. The preview lists the chord's turn, not ticked, and (O44 L18)
 /// beside it the run's turn from its joints' planes, not ticked either (the

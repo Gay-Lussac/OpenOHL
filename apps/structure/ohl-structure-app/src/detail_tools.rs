@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The Detail view's tools (owner 2026-11-02: "the toolbar should also be
+//! The Detail view's tools (decided 2026-11-02: "the toolbar should also be
 //! active on the joint and member view with the toolkit reduced to the
 //! ones of the view (edit, add and remove bolts; if necessary move the
 //! member to adapt where it lands on the joint)"), acting in the face
@@ -21,7 +21,7 @@
 //! - **Member end**: a member dragged: where its steel stops (along) and
 //!   its end's sideways shift (across, in the face view: an eccentricity
 //!   the analysis takes) — the forces meet at the work point until it is
-//!   shifted (owner 2026-11-02);
+//!   shifted (decided 2026-11-02);
 //! - **Plate around the bolts**: a plate without an outline gets the one
 //!   it is drawn with, written into the file.
 //!
@@ -153,7 +153,7 @@ impl DetailTool {
     }
 }
 
-/// The steps the Detail view's drag tools snap to (owner 2026-11-07: "the
+/// The steps the Detail view's drag tools snap to (decided 2026-11-07: "the
 /// rotation should be 5 degrees by default and for the end 5 mm as today
 /// but there should be a tool parameter somewhere in the app where it can
 /// be changed"): set in the strip above the drawing while the tool is
@@ -223,7 +223,7 @@ pub fn round_to(x: f64, step: f64) -> f64 {
     }
 }
 
-/// What Member end or Move bolt has picked (owner 2026-11-07: "with a
+/// What Member end or Move bolt has picked (decided 2026-11-07: "with a
 /// simple click highlight the member clicked and then click and drag edits
 /// the end of the member; same for the tools that move bolts").
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -249,7 +249,7 @@ pub enum ToolPick {
 
 /// The act that puts `a`'s bolts at `joint` as `bolted` (on the leg
 /// bolted) and `other` (on the other leg), with the leg it then bolts by
-/// (owner, 2026-11-08: "moving single bolts to the other leg"): both
+/// (decided 2026-11-08: "moving single bolts to the other leg"): both
 /// legs when each has bolts; one leg only: that leg (the other leg's
 /// bolts then those of the leg bolted).
 pub(crate) fn leg_bolts(
@@ -1580,7 +1580,7 @@ mod pick_tests {
         })
     }
 
-    /// Pick before drag (owner 2026-11-07): a click picks what is under the
+    /// Pick before drag (decided 2026-11-07): a click picks what is under the
     /// pointer (nothing: nothing picked); a drag moves only what is picked;
     /// one started on something else picks it and moves nothing; one
     /// started on nothing keeps the pick and moves nothing.

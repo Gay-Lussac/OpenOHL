@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The tools of the 3D view, the hotbar and the inventory, as in
-//! OHL-Design (owner, 2026-10-26: "make a toolbar as is the case in the
+//! OHL-Design (decided 2026-10-26: "make a toolbar as is the case in the
 //! OHL design app"): every tool is in the inventory (E); the hotbar at the
 //! bottom of the view holds nine of them (keys 1–9 or a click hold one);
 //! the tool held acts on a click in the view, its options in a strip
@@ -11,7 +11,7 @@
 //!
 //! A click in the view only selects with Select (and with every tool
 //! that does not act on a click); a joint or point moves only with the
-//! Move tool held (owner, 2026-10-26: no drag straight away). The menus
+//! Move tool held (decided 2026-10-26: no drag straight away). The menus
 //! keep their entries; the hotbar is the same actions at hand.
 //!
 //! The arrangement of the slots and the slot held are kept between runs
@@ -50,7 +50,7 @@ pub enum Tool {
     /// A point, then its joint: linked.
     Link,
     /// A joint carrying attachment points (one chosen when several),
-    /// then another joint: the point moved there (owner 2026-11-15).
+    /// then another joint: the point moved there (decided 2026-11-15).
     MovePoint,
     /// The symmetry of the body (its options), Make symmetric.
     Symmetry,
@@ -58,7 +58,7 @@ pub enum Tool {
     InsertJoint,
     /// What is clicked is deleted (asked first).
     Delete,
-    /// What is clicked opens where it is edited (owner 2026-11-02): the
+    /// What is clicked opens where it is edited (decided 2026-11-02): the
     /// Inspector with its fields, its table's row, a tower's joint or
     /// member, once asked, in the Detail view with its details below.
     Edit,
@@ -707,10 +707,10 @@ impl StructureApp {
     /// The Edit tool on `h`: selected, its fields in the Inspector (in
     /// front), its table's row shown; a tower's joint or member: asked
     /// first whether to open it in the Detail view, its details below it
-    /// (owner 2026-11-03; [`StructureApp::detail_question`]) — not asked
+    /// (decided 2026-11-03; [`StructureApp::detail_question`]) — not asked
     /// when the Detail view is open already (in front, or the tab behind
     /// the 3D view): it shows the joint or member at once, in front, its
-    /// details in front on the left (owner 2026-11-04: "if i
+    /// details in front on the left (decided 2026-11-04: "if i
     /// click with edit and the detailed view is already open it should not
     /// ask to open it again").
     pub fn edit_clicked(&mut self, h: Handle) {

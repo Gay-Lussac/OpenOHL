@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Defining a tower's joints (owner 2026-11-02, stage 3 of the joint
+//! Defining a tower's joints (decided 2026-11-02, stage 3 of the joint
 //! details), in the Joint details panel:
 //!
 //! - every value of the connections table edited in place (given at that
@@ -86,7 +86,7 @@ pub enum Act {
     /// A welded plate made at a joint: a plate per plane of the members
     /// arriving, welded together, every member bolted onto one.
     WeldedPlate(String),
-    /// A member's roll, radians (owner 2026-11-04: its correction angle).
+    /// A member's roll, radians (decided 2026-11-04: its correction angle).
     Roll(String, f64),
     /// A bolt picked with the Detail view's Edit tool: its properties
     /// below (member, joint, its place among the end's bolts).

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Solve the clashes** (O44 L11, the owner, 2026-11-21: not "this huge
+//! **Solve the clashes** (O44 L11, decided 2026-11-21: not "this huge
 //! list that's a bit unreadable and where buttons don't seem to do much",
 //! but "all the errors in a menu that can be opened and the automatic
 //! layout should find the best solution to offer to solve all of it and
