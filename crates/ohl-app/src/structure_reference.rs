@@ -101,10 +101,12 @@ pub fn check_kept(
 /// structures' part kept with the libraries as read
 /// ([`Model::reference_part`]; decided 2026-11-29: an edit fingerprints
 /// the line, the types' model files and poles read again only when a
-/// library is read again or written).
+/// library is read again or written, or when one of those files has
+/// another modified time or length on the disk).
 ///
 /// Expected cost: the line's part of the fingerprint (tens of ms on a
-/// long line); the first check after the libraries are read, as
+/// long line) and a look at each model file's entry; the first check
+/// after the libraries are read or a model file changed, as
 /// [`check_with`].
 pub fn check(model: &Model, line: &mut Line) {
     let weather: Vec<WeatherCase> = model.cases.iter().map(|c| c.case.clone()).collect();

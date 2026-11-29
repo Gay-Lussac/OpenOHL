@@ -89,10 +89,12 @@ depend on the number of weather cases.
   (`ohl_loads::reference::StructuresPart`, kept by the model per
   revision of the libraries: `Model::reference_part`) and made again only
   when a library is read again or written, when the line places another
-  set of types, or when the cross-sections differ. A model file changed
-  on the disk without the program reading the libraries again is taken
-  at the next reading (before: at the next edit); what the program
-  writes itself reads the libraries again.
+  set of types, when the cross-sections differ, or when a model or pole
+  file it read has another modified time or length on the disk. A model
+  file changed by another program (a structure saved in OHL-Structure)
+  is therefore noticed at the next edit, as before — a state never stays
+  marked current over a model that changed; each check looks at the
+  files' entries, it does not read them.
 - **The fingerprint is identical** (the same hash, so every state stored
   before stays current): the new path equals the old function on the
   example line in every weather case, with and without cross-sections and
@@ -100,7 +102,8 @@ depend on the number of weather cases.
   example's part made by that code is pinned (test
   `the_fingerprint_kept_is_the_fingerprint_of_before`). The app test
   `the_reference_check_reads_the_models_once_per_reading_of_the_libraries`
-  fails before (the check read the changed file at once).
+  fails before (the check read the file at every edit): a file of the
+  same length and time is not read again, a file changed on the disk is.
 - **Measured after** (the same line and edits): the reference check of
   every edit 38 ms (the line's part; from 0.65 s); the first check after
   the libraries are read 0.63 s, as before (the part made). The example

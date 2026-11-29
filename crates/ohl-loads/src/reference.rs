@@ -132,7 +132,9 @@ pub fn fingerprint(
 /// made and kept there): the same fingerprint, the model files and poles
 /// read only when the part is made. `part` holds for one reading of the
 /// libraries: its holder makes a new one (or [`StructuresPart::forget`])
-/// whenever it reads the structure library or its files again.
+/// whenever it reads the structure library or its files again; a model
+/// or pole file with another modified time or length on the disk makes
+/// the part anew by itself.
 ///
 /// Expected cost: a pass over the line as JSON (tens of ms on a long
 /// line); the structures' part as [`fingerprint`]'s when made.
@@ -169,14 +171,94 @@ pub fn fingerprint_kept(
 
 /// The structures' part of a reference fingerprint, kept for one reading
 /// of the structure library ([`fingerprint_kept`], [`check_reference_kept`]):
-/// made again only when the line places another set of types or the
-/// cross-sections differ. A new one (or one [`StructuresPart::forget`]
-/// made forget) makes it at its first use.
+/// made again only when the line places another set of types, the
+/// cross-sections differ, or a file it read (a model, a pole) has another
+/// modified time or length on the disk — so a model changed by another
+/// program is noticed at the next check, as when nothing is kept. A new
+/// one (or one [`StructuresPart::forget`] made forget) makes it at its
+/// first use.
 #[derive(Debug, Clone, Default)]
 pub struct StructuresPart {
-    /// The types placed (sorted, each once), the cross-sections and the
-    /// part made from them.
-    kept: Option<(Vec<String>, ohl_sections::SectionLibrary, String)>,
+    /// What the part was made from and the part.
+    kept: Option<KeptPart>,
+}
+
+/// A structures' part kept ([`StructuresPart`]).
+#[derive(Debug, Clone)]
+struct KeptPart {
+    /// The types placed (sorted, each once).
+    used: Vec<String>,
+    /// The cross-sections.
+    sections: ohl_sections::SectionLibrary,
+    /// The files read, each as it was just before the part was made.
+    files: Vec<(std::path::PathBuf, FileStamp)>,
+    /// The part.
+    part: String,
+}
+
+/// A file as found on the disk: its modified time and length (none: not
+/// there, or not to be read).
+type FileStamp = Option<(std::time::SystemTime, u64)>;
+
+/// The stamp of the file at `path` now.
+fn file_stamp(path: &std::path::Path) -> FileStamp {
+    let m = std::fs::metadata(path).ok()?;
+    Some((m.modified().ok()?, m.len()))
+}
+
+/// The files [`fingerprint_structures`] reads for the types `used`, each
+/// with its stamp now: a type's model file (its own file for a design
+/// with members), its pole's file — or every pole file of its folder
+/// where it names the pole by id — in the order read. Kept beside
+/// [`fingerprint_structures`]: what that reads, this lists.
+///
+/// Expected cost: one look at each file's entry (no file read); far below
+/// 1 ms for a hundred types.
+fn files_read(
+    used: &[&str],
+    types: &ohl_structures::StructureLibrary,
+) -> Vec<(std::path::PathBuf, FileStamp)> {
+    use ohl_structures_fe::pole::POLE_FILE_EXTENSION;
+    let mut files: Vec<std::path::PathBuf> = Vec::new();
+    for &id in used {
+        let Some(t) = types.get(id) else { continue };
+        let dir = types
+            .path(id)
+            .and_then(std::path::Path::parent)
+            .map(std::path::Path::to_path_buf)
+            .unwrap_or_default();
+        if let Some(file) = &t.model {
+            files.push(dir.join(file));
+        } else if t.members_designed()
+            && let Some(path) = types.path(id)
+        {
+            files.push(path.to_path_buf());
+        }
+        match &t.pole {
+            Some(ohl_structures::PoleRef::File(name))
+                if ohl_core::files::has_extension(
+                    std::path::Path::new(name),
+                    POLE_FILE_EXTENSION,
+                ) =>
+            {
+                files.push(dir.join(name));
+            }
+            Some(ohl_structures::PoleRef::File(_)) => {
+                files.extend(ohl_core::files::files_with_extension(
+                    &dir,
+                    POLE_FILE_EXTENSION,
+                ));
+            }
+            Some(ohl_structures::PoleRef::Inline(_)) | None => {}
+        }
+    }
+    files
+        .into_iter()
+        .map(|f| {
+            let stamp = file_stamp(&f);
+            (f, stamp)
+        })
+        .collect()
 }
 
 impl StructuresPart {
@@ -187,8 +269,9 @@ impl StructuresPart {
 
     /// The structures' part of `line`'s fingerprint with `types` and
     /// `sections`: the one kept when made for the same types placed and
-    /// cross-sections, else made (the model files and poles read) and
-    /// kept.
+    /// cross-sections and every file it read is on the disk as it was
+    /// (modified time and length), else made (the model files and poles
+    /// read) and kept.
     pub fn of(
         &mut self,
         line: &Line,
@@ -196,18 +279,23 @@ impl StructuresPart {
         sections: &ohl_sections::SectionLibrary,
     ) -> String {
         let used = used_types(line);
-        if let Some((u, s, part)) = &self.kept
-            && u.iter().map(String::as_str).eq(used.iter().copied())
-            && s == sections
+        // The files as they are before anything is read: a file changed
+        // while the part is made has another stamp at the next check.
+        let files = files_read(&used, types);
+        if let Some(k) = &self.kept
+            && k.used.iter().map(String::as_str).eq(used.iter().copied())
+            && &k.sections == sections
+            && k.files == files
         {
-            return part.clone();
+            return k.part.clone();
         }
         let part = fingerprint_structures(&used, types, sections);
-        self.kept = Some((
-            used.iter().map(|u| (*u).to_owned()).collect(),
-            sections.clone(),
-            part.clone(),
-        ));
+        self.kept = Some(KeptPart {
+            used: used.iter().map(|u| (*u).to_owned()).collect(),
+            sections: sections.clone(),
+            files,
+            part: part.clone(),
+        });
         part
     }
 }
@@ -297,10 +385,11 @@ pub fn check_reference(
 /// [`check_reference`] with the fingerprint's structures' part kept in
 /// `part` ([`fingerprint_kept`]: the same status; the model files and
 /// poles read only when the part is made — once per reading of the
-/// libraries while the line places the same types).
+/// libraries while the line places the same types and the files are on
+/// the disk as they were).
 ///
-/// Expected cost: a pass over the line as JSON when `part` holds; else as
-/// [`check_reference`].
+/// Expected cost: a pass over the line as JSON and a look at each file's
+/// entry when `part` holds; else as [`check_reference`].
 pub fn check_reference_kept(
     line: &mut Line,
     library: &ohl_cables::Library,

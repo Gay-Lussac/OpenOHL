@@ -205,11 +205,12 @@ solved; one that cannot be checked (the weather cases not given) is not
 used, said. Every edit checks it again; the structure types' part of the
 fingerprint (their model files and poles, the cross-sections) is read
 once per reading of the libraries and kept until a library is read again
-or saved (decided 2026-11-29: on a real line of 78 structures the check
+or saved, or one of those files has another modified time or length on
+the disk (decided 2026-11-29: on a real line of 78 structures the check
 of every edit took 0.65 s on the window's thread, nearly all of it
-reading the models again). A model file changed outside the program is
-therefore noticed when the libraries are next read (a library saved, the
-project opened), not at the next edit.
+reading the models again). A model file changed outside the program — a
+structure saved in OHL-Structure, say — is noticed at the next edit, as
+before.
 
 **What the results say:** *structures as deflected in case "…"
 (calculation level 3): each flexible structure's attachment points moved
