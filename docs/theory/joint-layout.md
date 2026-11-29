@@ -6027,6 +6027,172 @@ become 12 to 20 mm thick and every bent plate would be refused; whether
 that, or a share of the capacity, or the member's own capacity is the
 measure without loads is the owner's to say.
 
+### One bolt through two light ends and the flange (the owner's answer 2)
+
+Built 2026-11-29, in active development, not approved yet
+(`LayoutSettings::shared_bolt`, on; `joint_layout::land_shared`; the
+module `shared_bolt`; structure file version 33).
+
+**What the review found, and the owner's answer.** Where two light ends
+meet on one flange, each wants the same few centimetres of the flange's
+band, and the layout before gave each end a bolt of its own: the second
+end's nut would sit in the first end's leg on the flange's other face, so
+the second went onto a plate (with two holding bolts) or was left. The
+owner's answer 2 (2026-11-28): *one bolt through two redundants and the
+host*, with answer 1's second half — the ends' lines through the common
+bolt point on the flange's gauge band.
+
+**The rule.** On a face that would go onto a plate, an end that cannot be
+lapped ([lap first](#lap-first-step-2-the-owners-answer-1)) is paired with
+an end already placed in the same plan where all of this holds:
+
+- both are single angles lying flat, **not legs, with one bolt each**, not
+  pulled in flat, not on a bent plate, a splice's cover or between a
+  built-up member's angles, and nothing of the joint bolts onto the end
+  already placed;
+- they bolt onto the **same member**, on the **two faces of one flange**
+  (the faces back to back, the flange's thickness apart);
+- the end already placed is **bolted directly** (not on a plate) and does
+  not share its bolt yet;
+- **their bolts are the same** — diameter, grade, library bolt (the
+  owner's rule of 2026-11-27, one bolt size per joint; a member's own bolt
+  is never changed by the layout): where they differ the pair is left
+  unshared and the note says so, with both sizes.
+
+Both ends are then **placed anew with one common bolt point** G on the
+flange's band (between the root fillet, the nut clear of it, and the toe's
+edge distance, as for a lapped end). Each end's line is moved sideways so
+that it runs through G — its `shift`, at most the shift limit — and the
+end is slid along itself so that its one bolt is at G (its cut, within the
+longest pull-back either way, below 0 where its steel runs past the work
+point; never below a least cut a clash asked). Each end keeps a lapped
+end's rules: its steel on the flange's side of the heel (inner face: of
+the root fillet), not past the toe, clear of the ends of its own face and
+of everything else laid out or fixed — only the *other end of the pair*
+behind the face and its bolt are not in the way: they are the shared
+bolt's own plies. Of the points that fit — a 2 mm grid over the band and
+the first end's bolt where it lay — the one that makes **the larger of the
+two shifts least** (then their sum) is taken; at most 80 points are
+worked out in full, the nearest first (the program's bound on the time).
+Where nothing fits, nothing is shared: the end goes on as before (a
+sideways move, a plate, or left).
+
+**Two ends on the same face are not stacked on one bolt.** That needs a
+pack or a joggle and puts both forces through the plane next to the
+flange (a changed bolt check) — not built; an owner question
+([roadmap](https://github.com/Gay-Lussac/OpenOHL/blob/main/ROADMAP.md),
+O44 L34 question 25). Instead the run's pass that bolts an end on a
+flange's **other face** (L10: half a turn of its member, weighed on the
+whole tower, kept only where its joints lay out more ends or as many on
+fewer plates and none fewer anywhere, and applied only where the end's leg
+then lies no farther from the work point across the flange) now takes
+such a face of **any single angle's flange**, not only a leg's or a
+chord's, where every end of the face is a light one-bolt end: one of them
+is tried on the other face and the two may then share.
+
+**What it is physically.** One bolt through three plies: the first end's
+leg, the flange, the second end's leg; head on one leg, nut on the other.
+
+- *The bolt's shear.* At the first end's face of the flange the bolt is
+  sheared by that end's force, at the second end's face by the second
+  end's force: **one shear plane for each end's own force**. Each end's
+  check is its own, as before, with its own force, one plane, its own
+  bearing and its own end and edge distances. (It is not a bolt in double
+  shear: the two planes carry different forces.)
+- *The flange's bearing at the one hole* is under **both forces
+  together**. The joint checks' group of the bolts onto a member
+  ([joint groups](joint-groups.md)) sums, case by case, the forces of
+  bolts that are one physical bolt and checks the member's bearing and
+  distances under the resultant: the shared bolt is one bolt of that
+  group, carrying both ends (the group's note says so). The same-case
+  vector sum is the true load on the hole — nothing is added or changed
+  in that check.
+- *The grip* is the three plies; the bolt is longer by the second leg.
+  Drawn once (by the end on the flange's outer face, else the first by
+  id), counted once in the bill of material with that grip; the other
+  end keeps its hole.
+- *Not checked, said:* the bolt's bending over the longer grip (as for
+  every bolt here: the codes' shear and bearing rules for packs this thin
+  take it as covered); the leg under the head and the nut is 5 to 8 mm
+  steel as at any lapped end.
+
+**The eccentricity.** A lapped end's bolt lies off the centroid line of
+the member bolted onto — the normal framing eccentricity of an angle
+bolted by one leg, which the codes' rules for such angles cover (ASCE
+10-97 3.7.4.2's curves with C3.7.4's condition; SIA 263:2013 6.3.5.2:
+the eccentricity taken into account in the angle's section or in the
+other piece). The **shift** is more than that: the member's line no
+longer passes through the work point. ASCE 10-97 5.1.3 asks for members
+connected with minimum eccentricity and C2.4 leaves only the normal
+framing eccentricities out of the analysis; SIA 263:2013 6.5.1 asks for
+the moments where the centroid lines do not meet. So the shift's moment
+(force × shift) belongs in the analysis: it **is** there at level 4 (the
+end's `shift`, a rigid end offset) and at level 3 with *Estimated
+eccentricities* on; at level 3 without that option it is **NOT ON THE
+SAFE SIDE**, said in each end's note with its three parts — *left out*:
+the moment of the end's force times its shift in the member bolted onto
+and in the end's own member; *why it can be unsafe*: a slender host or a
+member near its capacity gets a bending no check sees; *what makes it
+safe*: that option or level 4, or both members having that reserve. The
+shift limit (the layout's setting, 30 mm to start with) bounds it.
+*Conservative choices, marked:* the larger of the two shifts made least
+(not their sum, not the plate saved); the first end moved only together
+with the second.
+
+**Written and read.** Each end's `shares_bolt` names the other
+(structure file **version 33**, written only where an end shares; the
+layout's automatic value as its `cut` and `shift`: a run again takes it
+out and plans afresh; a user may give it by hand). The joint details take
+the pair as one bolt only where it still holds — both ends naming each
+other, one bolt each, onto the same member, the bolts' axes opposite,
+their places within 1 mm across the axis (the program's value), the same
+size and grade; else **the mark is void and said** in the end's notes,
+and the two bolts are drawn, counted and tested as two (in one place:
+the clash check shows it). The clash check takes the shared bolt as
+bolted through both ends; the run's check that two ends' holes in one
+member do not overlap takes the pair as one hole.
+
+**Measured on the eight private towers** (6 852 joints; the run without
+it is the run before, byte for byte on all eight):
+
+| | before | with the shared bolt |
+|---|---|---|
+| joints written | 5 547 | 5 547 |
+| joints whole (honestly counted) | 3 465 | 3 473 |
+| clashes left at written joints | 182 | 182 |
+| ends laid out | 12 929 | 12 941 |
+| ends bolted directly / on plates | 5 508 / 7 448 | 5 589 / 7 379 |
+| one-bolt ends on plates | 5 211 | 5 142 |
+| plates (bent) | 5 041 (479) | 4 999 (479) |
+| unheld plates | 0 | 0 |
+| ends sharing a bolt (pairs) | — | 102 (51, at 51 joints) |
+| CPU time (user), s | 2 886 | 2 983 |
+
+Joint by joint: **50 better, none worse**, 8 more whole, none lost. The 51
+pairs bolt onto legs (16), bracing members (31) and redundants (4); their
+shifts are 4.7 to 23.3 mm, the median 13.8 mm, nine in ten at most
+19.3 mm; 72 of the 102 ends run past the work point. The checks of the
+review at the members' bolt capacity (100 / 20 / 10 %), at the joints
+written: the bend rows 479 / 424 / 389 of 479 and the plate buckling rows
+2 263 / 1 369 / 633 of 2 269 as before (no bent plate and no plate with a
+Whitmore width went); the holding bolts 3 149 / 276 / 21 of 4 579 before,
+3 126 / 276 / 21 of 4 537 after (42 plates fewer).
+
+**Reading.** The effect is small, as counted before building: of the
+light ends that could not be lapped, 1 117 had the nut in a light end on
+the flange's other face, but for only 114 was that the only thing in the
+way, and a pair shares only where both ends then fit at one point within
+the shift limit with the same bolt. The large group — 4 598 light ends
+with a light end of the joint in the **same** face in the way, the only
+blocker for 1 747 — is reached only through the other face (38 member
+turns differ from the run before) or by stacking, which is not built
+(question 25). Looked at, 21 of the 50 joints before and after: two light
+ends at a chord, each on its own small plate with two holding bolts,
+become two ends on one bolt with no plate; a K of two light ends on one
+plate becomes the same; two light ends in line on the two faces, each
+with its own bolt 25 to 50 mm apart, come onto one bolt; at one joint two
+clashes go with the second bolt.
+
 ## The clash check
 
 Every solid at a joint — each member's steel as placed from its cut to
@@ -6105,6 +6271,7 @@ the same towers:
 | The least plate thickness (L34 step 3, `LayoutSettings::plate_least`, the practice's `plates.least_thickness`) | 6 mm | the owner's answer 3; ASCE 10-97 3.3 suggests 3/16 in. (5 mm) for connection plates; measured with the others: no plate under 6 mm (6 082 of 8 081 before), 96 joints no longer whole whose plate between a built-up member's angles is a thinner gap; 0: none |
 | Plates welded in a member's own plane (L34 step 3, `LayoutSettings::own_plane_welded`, the practice's `welded`) | off | the owner's answer 6 (a galvanised bolted tower); measured with the others: 15 joints no longer whole that had a welded plate; on (a practice that welds): as before |
 | A joint written with its laps weighed against its plan without them (L34, `LayoutSettings::lap_weighed`) | on | question 17 as recommended; measured on the eight private towers: 58 joints better, none worse, 54 plates fewer (5 095 to 5 041), the joints laid out worse with lap first than without it 94 to 36, the run 4 % longer ([the lap weighed joint by joint](#the-lap-weighed-joint-by-joint)); off: as before 2026-11-29 |
+| One bolt through two light ends and the flange (L34, `LayoutSettings::shared_bolt`; the grid of the common point 2 mm, at most 80 points worked out in full, the bolts within 1 mm to count as one: the program's values) | on | the owner's answer 2; measured on the eight private towers: 51 pairs share a bolt, 50 joints better, none worse, 42 plates fewer (5 041 to 4 999), 8 more joints whole (3 465 to 3 473); off: the files of before, byte for byte; the run 3 % longer (2 886 to 2 983 s of CPU) |
 | L1's guard's fallback taken back where it writes the joint worse (L32, `LayoutSettings::guard_taken_back`) | on | measured on the eight private towers (a run without L28 item 1): 65 joints better, 2 worse, the run 11 % longer ([item 2's joints traced](#item-2s-joints-laid-out-worse-traced-l32)); off: as before |
 
 ## The detailing practice (L24)

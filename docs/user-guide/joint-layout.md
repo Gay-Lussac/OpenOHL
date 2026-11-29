@@ -454,6 +454,7 @@ with a lapped end is written at structure file version 32 (a `cut` below
 | Lap a light end onto the flange before a plate | the layout's settings (`lap_first`) | on | on eight private towers 803 ends lapped, 391 plates fewer (8 499 to 8 108), 171 joints more whole (2 410 to 2 581: 183 gained, 12 lost), 423 joints better and 75 worse (those traced and fixed: the theory page) | none (14 219 and 14 193 s of CPU on the eight towers), measured |
 | The most bolts of an end that may be lapped | the layout's settings (`lap_bolts_max`) | 2 | 0: no end lapped; a larger value laps heavier ends too (not measured) | — |
 | A joint written with its laps weighed against its plan without them | the layout's settings (`lap_weighed`; `ohl-structure-layout run --laps-unweighed` turns it off) | on | on eight private towers 58 joints better and none worse, 54 plates fewer (5 095 to 5 041, 56 of them bent plates), about 60 laps taken back; the joints laid out worse with lap first than in a run without it 94 to 36 | the run 4 % longer (2 774 to 2 887 s of CPU on the eight towers), measured |
+| One bolt through two light one-bolt ends on the two faces of one flange | the layout's settings (`shared_bolt`; `ohl-structure-layout run --no-shared-bolt` turns it off) | on | on eight private towers 51 pairs of ends share a bolt, 42 plates fewer (5 041 to 4 999), 8 more joints whole (3 465 to 3 473), 50 joints better and none worse; each shift said in the notes (NOT ON THE SAFE SIDE at level 3 without the estimated eccentricities) | about 3 % more (2 886 to 2 983 s of CPU on the eight towers, measured) |
 
 **A lap is kept only where the joint is no worse with it** (since
 2026-11-29). A lap takes one end off a plate — but the other ends of
@@ -474,6 +475,49 @@ rule.
 
 ![The same joint after Lay out joint with lap first: D1's steel run past the work point across the flange, its bolt through the flange between the root fillet and the toe's edge distance, no plate; one undo step, no clash](../images/structure-tools/lap-first-after.png)
 
+
+### One bolt through two light ends
+
+Built 2026-11-29, in active development, not approved yet
+([theory](../theory/joint-layout.md#one-bolt-through-two-light-ends-and-the-flange-the-owners-answer-2)).
+
+Where two light ends — not legs, **one bolt each, the same bolt** — lie on
+the **two faces of one flange** and the second cannot be lapped because
+its nut would sit in the first, *Lay out joints* gives them **one bolt
+through both and the flange** instead of putting the second onto a plate:
+
+1. Both ends are placed anew with one common bolt on the flange's band;
+   each end's line is moved sideways to it (its *shift*, at most the shift
+   limit) and the end slid along itself. The common point is the one that
+   makes the larger of the two shifts least.
+2. The run's notes say it for both ends, with each shift and what it
+   means: the shift is an eccentricity the analysis takes at level 4 and
+   at level 3 with *Estimated eccentricities* on; at level 3 without, the
+   note says **NOT ON THE SAFE SIDE** with what is left out, why that can
+   be unsafe and what makes it safe.
+3. In *Joint details* the bolt is drawn once, through the three plies; the
+   end's bolt panel says *Shares this bolt with …*; the bill of material
+   counts one bolt with the longer grip. Each end keeps its own check (its
+   own force, one shear plane); the flange's bearing at the hole is
+   checked under both forces together (the joint checks' bolts onto that
+   member).
+4. Ends whose bolts differ are **not** given one bolt — a member's own
+   bolt is never changed; the note says so with both sizes. Give both
+   ends the same bolt and run again to share it.
+5. Two ends on the **same** face are not stacked on one bolt; where every
+   end of such a face is a light one-bolt end, the run tries one of them
+   on the flange's other face (half a turn of its member, kept only where
+   its joints are laid out no worse) and the two may then share.
+
+The file is written at structure file version 33 where an end shares its
+bolt (each end's `shares_bolt` names the other; you may give it by hand
+in the file). Move one of the two ends by hand afterwards and the mark no
+longer holds: the end's notes say *not taken as one bolt* with why, and
+both bolts are drawn again — run the layout again, or take the mark out.
+
+![Joint details on an invented joint laid out without the shared bolt: a light horizontal H1 on the outer face of a leg's flange on a plate G1 with its holding bolts, because its nut would sit in the diagonal D1 on the flange's inner face](../images/structure-tools/shared-bolt-before.png)
+
+![The same joint after Lay out joint: H1 bolted directly onto the flange, one bolt through H1's leg, the flange and D1's leg behind it — no plate](../images/structure-tools/shared-bolt-after.png)
 
 ### A lapped end edited by hand
 
