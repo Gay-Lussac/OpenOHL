@@ -8,6 +8,84 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-11-29 (OHL-Design: Solve and keep solves only its own case; every weather case when it is needed)
+
+Built, in active development (not approved yet).
+
+**Decision (2026-11-29):** "in the calculation options of the ohl design
+and the reference state of the structure, when i choose one and click
+solve and keep it seems to solve all the cases which takes way too long.
+only the chose one should be solved there"
+
+**Decision (2026-11-29):** "maybe we should keep the resolve to when it's
+actually needed and not at the moment we click the solve and keep as we
+might have hundreds of cases"
+
+What follows:
+
+- **Measured before** (a real line of 78 structures, 554 sections, 187
+  weather cases; `bench-fast`; the ignored timing test
+  `reference_keep_timing`): the reference solve itself on its own
+  thread (20.4 s: setup 10.1 s, the case's solve 0.63 s, the deflected
+  bodies 8.8 s; 1 482 points of 71 structures moved, 7 rigid; timed
+  with the bodies' change below, which saves little there); then the
+  keep, on the window's thread: the reference check 0.66 s and every
+  case drawn solved again whole (0.08–1.5 s per case);
+  then, 2 s later, the background catch-up of every other case — 186
+  cases at about 1.5 s each, 286 s of solving (four at a time, every
+  core busy for over a minute). That catch-up was the "solves all the
+  cases". No open table or check window asks for every case each
+  frame (read: only the views, the plan windows and the Properties
+  table's **Solve all** ask for cases).
+- **Now** (`Model::sync`): a change of the reference state in use made
+  by its own setting — Solve and keep, Remove, the undo or redo of
+  either — solves no weather case at the click. Every case becomes
+  pending; the cases the views draw are solved in the background as
+  they ask for them (the status bar says *solving …*, the 3D view
+  *Being solved: weather case "…" — the wires drawn once solved*); any other when
+  shown, picked, or asked for by a check, a table or a report
+  (`Model::ensure_solved`, as before). No background catch-up for this
+  change (also not of cases an edit just before left). Results are the
+  same bit for bit: a case solved when needed equals the eager re-solve
+  of before and a fresh solve (test
+  `solve_and_keep_leaves_every_case_to_when_it_is_needed`).
+- **The deflected bodies read only the models of the structures the
+  state moves** (`ohl_loads::reference`, `types_moved`): before, every
+  type's model of the library was read for them, also when the state
+  moved nothing (3.6 s for nothing on the line above with its code
+  plugins not built, every structure then rigid); the same bodies. Where
+  nearly every type is moved, as on that line, it saves little.
+- **Measured after** (the same line and case): the reference solve as
+  before (20.4 s, on its own thread: the structures' setup and their
+  bodies, open question below); the keep 0.69 s on the window's thread,
+  of which the reference check 0.64 s and the solving 6 ms; every one of
+  the 187 cases pending, no catch-up armed; a case asked for afterwards
+  about 0.2 s; the undo 0.72 s (the check again). What remains on the
+  window's thread is the reference check (open question below).
+- **Unchanged:** an ordinary edit (the rule of 2026-11-18: the cases
+  drawn re-solved at once, the others in the background once the edits
+  settle), also one that makes a state in use out of date.
+- **Open question:** ordinary edits' catch-up with hundreds of weather
+  cases (every case solved in the background 2 s after an edit: on the
+  line above about 286 s of solving after each edit that changes every
+  section, e.g. one that makes the reference state out of date).
+  **Recommended:** make it lazy as here (pending, solved when needed,
+  **Solve all** in the tables for whoever wants every case), or cap it
+  to a number of cases.
+- **Open question:** the reference check of every edit while a reference
+  state is set reads the cross-section library and every placed type's
+  model files to fingerprint them (0.6–1.0 s on the line above, on the
+  window's thread, at every edit). **Recommended:** keep the
+  structures' part of the fingerprint with the libraries read (made again only when a library
+  is read again), so an edit fingerprints only the line.
+- **Open question:** the reference solve's own time on a real line
+  (20 s: one condensation per structure, 10 s, and the deflected bodies,
+  9 s, on its own thread with a spinner and Stop). **Recommended:**
+  measure where the bodies' time goes (each flexible structure's model
+  factorised again) before changing anything; the case's own solve is
+  0.6 s.
+- No file format, core, WIT or plugin change.
+
 ## 2026-11-29 (joint layout: decision 19 finished — a plate where an end's own line runs out of the face, on by default, a practice value; the half turn after a refused lap on; decision 20 read and measured; decisions 28 to 31 — L34)
 
 Built, in active development, not approved yet (roadmap O44 L34).
