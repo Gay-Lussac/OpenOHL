@@ -6,7 +6,13 @@
 //! 2026-11-15, phase 5b; decided 2026-11-16; in active development):
 //!
 //! - **Chosen** in Line › Criteria › Calculation options under the
-//!   calculation level ([`ui`]): a weather case, **Solve and keep** (the
+//!   calculation level ([`ui`]): first **each section's own case** (the
+//!   Sections table's display cases, the first of each section; decided
+//!   2026-11-29: "i would like to be able to choose the line's own as the
+//!   first choice so that if we implemented a thermal caluclation with
+//!   weather data corresponding to the survey data, we can show it":
+//!   [`ohl_loads::reference::solve_reference_each_section`]; a section
+//!   without one refuses the solve, listed), or a weather case, **Solve and keep** (the
 //!   case solved at calculation level 3 — 4 when the calculation level
 //!   chosen above is full structures — on its own thread,
 //!   [`ohl_loads::reference::solve_reference`], then kept with the line by
@@ -14,9 +20,13 @@
 //!   a weather case at the click (Decision 2026-11-29): every case is
 //!   solved again when it is needed ([`crate::edit`], `Model::sync`).
 //! - **Checked** whenever the line comes from the project (an edit, its
-//!   undo, a library read again, the project opened: [`check`]); a state
-//!   out of date is never used, and the views and results say so. A
-//!   structure dragged makes it out of date until let go.
+//!   undo, a library read again, the project opened: [`check`]), and for
+//!   each section's own case whenever the Sections table's display cases
+//!   change ([`display_cases_changed`]: the cases each section takes now,
+//!   [`own_cases`]); a state out of date is never used, and the views and
+//!   results say so. A structure dragged makes it out of date until let
+//!   go. The display cases are not saved with the project: a line read
+//!   takes them back from its state ([`restore_own_cases`]).
 //! - **Drawn**: the structures with a model drawn deflected in the 3D view
 //!   (and wherever their bodies are drawn: the sheets) while the state is
 //!   in use, the 3D view noting it ([`paint_note`]); their bodies are not
@@ -68,11 +78,15 @@ pub fn check_with(
         sections,
         weather,
         &mut Default::default(),
+        None,
     );
 }
 
 /// [`check_with`] with the fingerprint's structures' part kept in `part`
-/// ([`ohl_loads::reference::check_reference_kept`]: the same status).
+/// ([`ohl_loads::reference::check_reference_kept`]: the same status) and,
+/// for each section's own case, the case each section takes now (`own`,
+/// [`own_cases`]; none: those it was solved in —
+/// [`ohl_loads::reference::check_reference_own`]).
 pub fn check_kept(
     line: &mut Line,
     library: &ohl_cables::Library,
@@ -80,20 +94,128 @@ pub fn check_kept(
     sections: &Path,
     weather: &[WeatherCase],
     part: &mut ohl_loads::reference::StructuresPart,
+    own: Option<&BTreeMap<String, String>>,
 ) {
     if line.reference.is_none() && !line.has_foot_movements() {
         return;
     }
     let empty = ohl_structures::StructureLibrary::default();
     let sections = ohl_sections::SectionLibrary::load(sections).unwrap_or_default();
-    ohl_loads::reference::check_reference_kept(
+    ohl_loads::reference::check_reference_own(
         line,
         library,
         types.unwrap_or(&empty),
         &sections,
         weather,
         part,
+        own,
     );
+}
+
+/// The case each section of the line takes now for a reference of each
+/// section's own case: its first display case (Sections table), by name;
+/// sections without one left out.
+pub fn own_cases(model: &Model) -> BTreeMap<String, String> {
+    model
+        .line
+        .sections
+        .iter()
+        .filter_map(|s| {
+            let k = *model.display_cases.get(&s.id)?.first()?;
+            Some((s.id.clone(), model.cases.get(k)?.case.name.clone()))
+        })
+        .collect()
+}
+
+/// [`own_cases`] when the line's reference is each section's own case
+/// (none otherwise: the check needs no cases of the model).
+fn own_for(model: &Model, line: &Line) -> Option<BTreeMap<String, String>> {
+    line.reference
+        .as_ref()
+        .filter(|r| r.each_section)
+        .map(|_| own_cases(model))
+}
+
+/// The display cases the line's state of each section's own case was
+/// solved in, given back to the sections without one (they are not saved
+/// with the project: a line read takes them from its state). Returns how
+/// many were given back.
+pub fn restore_own_cases(model: &mut Model) -> usize {
+    let Some(state) = model
+        .line
+        .reference
+        .as_ref()
+        .filter(|r| r.each_section)
+        .and_then(|r| r.state.as_ref())
+    else {
+        return 0;
+    };
+    let mut given = Vec::new();
+    for (section, name) in &state.sections {
+        if model
+            .display_cases
+            .get(section)
+            .is_some_and(|v| !v.is_empty())
+        {
+            continue;
+        }
+        if let Some(k) = model.cases.iter().position(|c| c.case.name == *name) {
+            given.push((section.clone(), k));
+        }
+    }
+    let n = given.len();
+    for (section, k) in given {
+        model.display_cases.insert(section, vec![k]);
+    }
+    n
+}
+
+/// After the Sections table's display cases changed: a reference of each
+/// section's own case checked again against the cases each section takes
+/// now ([`own_cases`]); when the state in use changes (out of date, or
+/// current again), every weather case is solved again when it is needed,
+/// as after Solve and keep (none solved here). Returns whether it
+/// changed.
+///
+/// Expected cost: the reference check (tens of ms on a long line); none
+/// without that reference.
+pub fn display_cases_changed(model: &mut Model) -> bool {
+    if !model
+        .line
+        .reference
+        .as_ref()
+        .is_some_and(|r| r.each_section)
+    {
+        return false;
+    }
+    let before = model.line.reference_in_use().cloned();
+    let own = own_cases(model);
+    let weather: Vec<WeatherCase> = model.cases.iter().map(|c| c.case.clone()).collect();
+    let folder = model.sections_folder();
+    {
+        let mut part =
+            crate::model::reference_part_for(&model.kept.reference_part, model.revisions.libraries);
+        check_kept(
+            &mut model.line,
+            &model.library,
+            model.types.as_ref().map(|(t, _)| t),
+            &folder,
+            &weather,
+            &mut part.1,
+            Some(&own),
+        );
+    }
+    if model.line.reference_in_use() == before.as_ref() {
+        return false;
+    }
+    for c in &mut model.cases {
+        if c.ready {
+            *c = crate::model::Solved::pending(c.case.clone());
+        }
+    }
+    model.line_version += 1;
+    model.edited_at = None;
+    true
 }
 
 /// [`check_with`] with the model's libraries and weather cases (as
@@ -110,6 +232,7 @@ pub fn check_kept(
 /// [`check_with`].
 pub fn check(model: &Model, line: &mut Line) {
     let weather: Vec<WeatherCase> = model.cases.iter().map(|c| c.case.clone()).collect();
+    let own = own_for(model, line);
     check_kept(
         line,
         &model.library,
@@ -117,6 +240,7 @@ pub fn check(model: &Model, line: &mut Line) {
         &model.sections_folder(),
         &weather,
         &mut model.reference_part().1,
+        own.as_ref(),
     );
 }
 
@@ -134,12 +258,41 @@ fn key(state: &ReferenceState) -> String {
 /// structures whose body could not be made, with why.
 type Deflections = (BTreeMap<String, BodyDeflection>, Vec<String>);
 
+/// A choice of the window's list ([`ReferenceTool::chosen`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Choice {
+    /// Each section in its own case (the Sections table's display cases).
+    EachSection,
+    /// One weather case (its name).
+    Case(String),
+}
+
+/// The words of the list's first choice.
+pub const EACH_SECTION_CHOICE: &str = "Each section's own case (Sections table)";
+
+/// The window's list, in its order (decided 2026-11-29: each section's own
+/// case first), with the words of each: each section's own case, none,
+/// then the weather cases `names`.
+pub fn choices(names: &[String]) -> Vec<(Option<Choice>, String)> {
+    [
+        (Some(Choice::EachSection), EACH_SECTION_CHOICE.to_owned()),
+        (None, "— none —".to_owned()),
+    ]
+    .into_iter()
+    .chain(
+        names
+            .iter()
+            .map(|n| (Some(Choice::Case(n.clone())), n.clone())),
+    )
+    .collect()
+}
+
 /// What OHL-Design keeps of the reference state: the solve under way, the
 /// deflected bodies made for a state, the case chosen in the window.
 #[derive(Default)]
 pub struct ReferenceTool {
-    /// The case chosen in the window (none: the line's).
-    pub chosen: Option<String>,
+    /// The choice in the window (none: the line's).
+    pub chosen: Option<Choice>,
     /// The solve of a reference case.
     pub job: Job<ReferenceSolve>,
     /// The deflected bodies of a state (its key).
@@ -179,6 +332,37 @@ impl ReferenceTool {
             )
         });
     }
+
+    /// Starts the solve with each section in its own case (its first
+    /// display case, [`own_cases`]) on the model as it is; a section
+    /// without one refuses it (said).
+    pub fn start_each(&mut self, model: &Model, ctx: &egui::Context) {
+        let line = model.line.clone();
+        let library = model.library.clone();
+        let types = model
+            .types
+            .as_ref()
+            .map(|(t, _)| t.clone())
+            .unwrap_or_default();
+        let sections = model.section_library().unwrap_or_default();
+        let weather: Vec<WeatherCase> = model.cases.iter().map(|c| c.case.clone()).collect();
+        let own = own_cases(model);
+        let token = self.job.cancel_token();
+        self.said = None;
+        self.job.start_at(ctx, model.revision(), move || {
+            ohl_loads::reference::solve_reference_each_section(
+                &line,
+                &library,
+                &types,
+                &sections,
+                &weather,
+                &own,
+                &ohl_loads::default_budget(),
+                None,
+                Some(&token),
+            )
+        });
+    }
 }
 
 /// Every frame: a solve arrived is kept with the line (one command), its
@@ -196,11 +380,18 @@ pub fn frame(r: &mut crate::app::Ready, ctx: &egui::Context) {
                     k,
                     Arc::new((solved.bodies.clone(), solved.bodies_failed.clone())),
                 ));
-                let mut reference = StructureReference::new(&state.case);
+                let mut reference = if state.each_section() {
+                    StructureReference::each_section()
+                } else {
+                    StructureReference::new(&state.case)
+                };
                 let words = format!(
-                    "structures solved in case \"{}\" at calculation level {} in {:.1} s ({} \
-                     passes), kept as the line's reference state",
-                    state.case, state.level, state.seconds, state.passes
+                    "structures solved in {} at calculation level {} in {:.1} s ({} passes), \
+                     kept as the line's reference state",
+                    state.named(),
+                    state.level,
+                    state.seconds,
+                    state.passes
                 );
                 reference.state = Some(state);
                 let command = r
@@ -335,8 +526,8 @@ pub fn view_note(model: &Model) -> Option<(String, bool)> {
     Some(match in_use {
         Some(s) if feet.is_none() => (
             format!(
-                "Structures drawn as deflected in case \"{}\" (calculation level {}){}{making}",
-                s.case,
+                "Structures drawn as deflected in {} (calculation level {}){}{making}",
+                s.named(),
                 s.level,
                 if s.fingerprint.feet.is_empty() {
                     ""
@@ -347,12 +538,14 @@ pub fn view_note(model: &Model) -> Option<(String, bool)> {
             false,
         ),
         _ => {
+            let mut named = r.named();
+            named[..1].make_ascii_uppercase();
             let why = match (&r.state, &r.status) {
-                (None, _) => format!("Reference case \"{}\" not solved", r.case),
+                (None, _) => format!("{named} not solved"),
                 (_, ohl_line::reference::ReferenceStatus::Stale(why)) => {
-                    format!("Reference case \"{}\" out of date ({why})", r.case)
+                    format!("{named} out of date ({why})")
                 }
-                _ => format!("Reference case \"{}\" not in use", r.case),
+                _ => format!("{named} not in use"),
             };
             match feet {
                 Some(s) => (format!("{why}: {}", feet_words(s)), true),
@@ -433,22 +626,81 @@ pub fn ui(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
             .color(ui.visuals().warn_fg_color),
     );
     let names: Vec<String> = r.model.cases.iter().map(|c| c.case.name.clone()).collect();
-    let set = r.model.line.reference.as_ref().map(|x| x.case.clone());
+    let set = r.model.line.reference.as_ref().map(|x| {
+        if x.each_section {
+            Choice::EachSection
+        } else {
+            Choice::Case(x.case.clone())
+        }
+    });
+    let own = own_cases(&r.model);
+    let n_sections = r.model.line.sections.len();
     let tool = &mut r.structure_reference;
     let mut chosen = tool.chosen.clone().or_else(|| set.clone());
     ui.horizontal(|ui| {
         ui.label("Reference case");
+        let text = match &chosen {
+            None => "— none —",
+            Some(Choice::EachSection) => EACH_SECTION_CHOICE,
+            Some(Choice::Case(n)) => n.as_str(),
+        };
         egui::ComboBox::from_id_salt("reference-case")
-            .selected_text(chosen.as_deref().unwrap_or("— none —"))
-            .width(240.0)
+            .selected_text(text)
+            .width(280.0)
             .show_ui(ui, |ui| {
-                ui.selectable_value(&mut chosen, None, "— none —");
-                for n in &names {
-                    ui.selectable_value(&mut chosen, Some(n.clone()), n);
+                for (choice, words) in choices(&names) {
+                    let each = choice == Some(Choice::EachSection);
+                    let r = ui.selectable_value(&mut chosen, choice, words);
+                    if each {
+                        r.on_hover_text(
+                            "Each section in its own case: the first of its display cases in \
+                             the Sections table — e.g. the weather at the time its part of the \
+                             survey was flown",
+                        );
+                    }
                 }
             });
     });
     tool.chosen = chosen.clone();
+    let missing: Vec<&str> = r
+        .model
+        .line
+        .sections
+        .iter()
+        .filter(|s| !own.contains_key(&s.id))
+        .map(|s| s.id.as_str())
+        .collect();
+    if chosen == Some(Choice::EachSection) {
+        let mut different: Vec<&str> = own.values().map(String::as_str).collect();
+        different.sort_unstable();
+        different.dedup();
+        ui.label(
+            egui::RichText::new(format!(
+                "Display cases (Sections table): {} of {n_sections} sections have one, {} \
+                 different case(s).",
+                own.len(),
+                different.len()
+            ))
+            .small(),
+        );
+        if !missing.is_empty() {
+            let more = missing.len().saturating_sub(10);
+            ui.colored_label(
+                ui.visuals().warn_fg_color,
+                egui::RichText::new(format!(
+                    "No display case: {}{} — give each its own (Sections table: display cases); \
+                     Solve and keep refuses until then, no case is taken in its place.",
+                    missing[..missing.len().min(10)].join(", "),
+                    if more > 0 {
+                        format!(" and {more} more")
+                    } else {
+                        String::new()
+                    }
+                ))
+                .small(),
+            );
+        }
+    }
     // What the line has now.
     let note = r.model.line.reference_note();
     let in_use = r.model.line.reference_in_use().cloned();
@@ -477,10 +729,10 @@ pub fn ui(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
                 });
             ui.label(
                 egui::RichText::new(format!(
-                    "In use: case \"{}\" at calculation level {}, {} points of {} structures \
-                     moved{}; {} structure(s) as drawn (no model, or refused: listed in the \
-                     results). Solved in {:.1} s ({} passes) on the computer that solved it.",
-                    s.case,
+                    "In use: {} at calculation level {}, {} points of {} structures moved{}; {} \
+                     structure(s) as drawn (no model, or refused: listed in the results). \
+                     Solved in {:.1} s ({} passes) on the computer that solved it.",
+                    s.named(),
                     s.level,
                     s.points.len(),
                     {
@@ -529,16 +781,22 @@ pub fn ui(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
     let mut remove = false;
     let mut stop = false;
     ui.horizontal(|ui| {
+        let each_ready = chosen != Some(Choice::EachSection) || missing.is_empty();
         solve = ui
             .add_enabled(
-                can_edit && chosen.is_some() && !running,
+                can_edit && chosen.is_some() && each_ready && !running,
                 egui::Button::new("Solve and keep"),
             )
             .on_hover_text(
-                "Solve the structures in the chosen case at calculation level 3 (4 when Full \
-                 structures is chosen above) and keep the state with the line (one undoable \
-                 step)",
+                "Solve the structures in the chosen case — or each section in its own — at \
+                 calculation level 3 (4 when Full structures is chosen above) and keep the \
+                 state with the line (one undoable step)",
             )
+            .on_disabled_hover_text(if each_ready {
+                "Choose a case; editing needed"
+            } else {
+                "Every section needs a display case (Sections table) for each section's own case"
+            })
             .clicked();
         remove = ui
             .add_enabled(
@@ -566,11 +824,13 @@ pub fn ui(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
     ui.label(
         egui::RichText::new(format!(
             "Time: once per solve — the structures set up (one condensation per structure) and \
-             the case's coupled solve (2–5 line solves; on the example line 0.6 s). Kept, \
-             Removed or undone: no weather case is solved at the click — each is solved again \
-             when it is needed (the cases drawn in the background, the 3D view saying so; any \
-             other when shown, picked or asked for by a check, a table or a report), every \
-             later rigid solve as fast as before. {}",
+             the case's coupled solve (2–5 line solves; on the example line 0.6 s); each \
+             section's own case: the same, with one more substitution per different case for \
+             the structures' own wind and ice ({EACH_SECTION_TIME}). Kept, Removed or undone: no \
+             weather case is solved at the click — each is solved again when it is needed \
+             (the cases drawn in the background, the 3D view saying so; any other when shown, \
+             picked or asked for by a check, a table or a report), every later rigid solve as \
+             fast as before. {}",
             crate::calc_level::beside(ohl_line::StructuresInSolve::Linear)
         ))
         .small()
@@ -579,9 +839,12 @@ pub fn ui(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
     if stop {
         r.structure_reference.job.stop();
     }
-    if solve && let Some(case) = chosen {
+    if solve && let Some(choice) = chosen {
         let ctx = ui.ctx().clone();
-        r.structure_reference.start(&r.model, &ctx, &case);
+        match choice {
+            Choice::EachSection => r.structure_reference.start_each(&r.model, &ctx),
+            Choice::Case(case) => r.structure_reference.start(&r.model, &ctx, &case),
+        }
     }
     if remove {
         let command = r
@@ -609,6 +872,15 @@ pub const TOWERS_FROM_PLANS: &str = "Model the towers from their design plans, n
     placed from a scan already contain the lean: with a reference case it would be counted \
     twice.";
 
+/// The measured time of a solve with each section in its own case (said
+/// in the section's Time line; measured 2026-11-29 with
+/// `tests::lazy_cases::reference_check_timing`, `OHL_REF_EACH`).
+pub const EACH_SECTION_TIME: &str = "measured: on the example line, its three sections in \
+    three cases, the coupled solve 18 ms against 5 ms in one case, the structures set up as for \
+    one case; on a real line of 78 structures and 554 sections in 10 cases 11.5 s against 11.8 s \
+    in one case. A display case changed: the state checked at once, at most as an edit's check \
+    (about 50 ms on that line)";
+
 /// The (?) help of the section.
 const HELP: &str = "The structures solved once in a weather case at calculation level 3 \
     (each structure with a model a linear stiffness at its attachment points, condensed at the \
@@ -625,4 +897,14 @@ const HELP: &str = "The structures solved once in a weather case at calculation 
     clearances (the body is not deflected in the check), calculation level 3 (each case its own \
     deflection). An edit of the line, the wires, the structures or the case's weather makes it \
     out of date: it is then not used (the structures as drawn, said) until solved again. \
-    Structures without a model stay as drawn, listed.";
+    Structures without a model stay as drawn, listed.\n\nEach section's own case (the list's \
+    first choice): each section's wires in the first of its display cases (Sections table) — \
+    e.g. the weather and conductor temperature at the time its part of the survey was flown — \
+    in one coupled solve of the whole line. A structure between sections in different cases \
+    takes its own wind and ice of the one of their cases that deflects it most (the larger \
+    lean, said in the results). Sections solved together (a shared assembly or spacer) take \
+    their first section's case, a jumper solved with its own pull its first end's section's \
+    case (said). Every section needs a display case: a section without one refuses the solve \
+    (listed), no case is taken in its place. Changing a section's display case, or a case's \
+    weather, makes the state out of date (said with which). The display cases are not saved \
+    with the project: a line read takes them back from its state.";

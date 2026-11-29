@@ -119,26 +119,49 @@ pub(super) fn solve_sections_based(
     jumpers: &JumperLoadMap,
     base: &Coupling,
 ) -> Vec<Result<SectionShape, LineError>> {
+    solve_sections_cased(line, library, Cased::one(case), budget, jumpers, base)
+}
+
+/// [`solve_sections_based`] with each section in its case of `cases`
+/// (one case: the same calls), a group solved together in its first
+/// section's case ([`Cased::group`]).
+pub(super) fn solve_sections_cased(
+    line: &Line,
+    library: &ohl_cables::Library,
+    cases: Cased<'_>,
+    budget: &Budget,
+    jumpers: &JumperLoadMap,
+    base: &Coupling,
+) -> Vec<Result<SectionShape, LineError>> {
     let coupling = Coupling {
         jumpers: Some(jumpers.clone()),
         ..carried(base)
     };
     // Which sections run against the line: the routes made once.
     let views = line.alignment_views();
-    let all: Vec<(&Section, bool)> = line
+    let all: Vec<(usize, &Section, bool)> = line
         .sections
         .iter()
-        .map(|s| (s, against_in(line, s, &views)))
+        .enumerate()
+        .map(|(k, s)| (k, s, against_in(line, s, &views)))
         .collect();
-    let mut results = crate::jumper::in_parallel(&all, |&(section, against)| {
+    let mut results = crate::jumper::in_parallel(&all, |&(k, section, against)| {
         let cable = cable_of(library, section)?;
-        solve_section_coupled_side(line, section, cable, case, budget, &coupling, against)
+        solve_section_coupled_side(
+            line,
+            section,
+            cable,
+            cases.of(k),
+            budget,
+            &coupling,
+            against,
+        )
     });
     for group in coupled_groups(line) {
         solve_coupled_based(
             line,
             library,
-            case,
+            cases.group(&group),
             &group,
             &mut results,
             budget,
@@ -150,7 +173,7 @@ pub(super) fn solve_sections_based(
         solve_spacer_group_based(
             line,
             library,
-            case,
+            cases.group(&group),
             &group,
             &mut results,
             budget,
@@ -229,6 +252,33 @@ pub(super) fn jumper_pull_based(
     case: &WeatherCase,
     budget: &Budget,
     estimate: &JumperLoadMap,
+    used: JumperLoadMap,
+    results: &mut [Result<SectionShape, LineError>],
+    memo: Option<&crate::incremental::JumperMemo>,
+    base: &Coupling,
+) -> JumperLoadMap {
+    jumper_pull_cased(
+        line,
+        library,
+        Cased::one(case),
+        budget,
+        estimate,
+        used,
+        results,
+        memo,
+        base,
+    )
+}
+
+/// [`jumper_pull_based`] with each section in its case of `cases` and
+/// each jumper in its own ([`Cased::jumper`]; one case: the same calls).
+#[allow(clippy::too_many_arguments)]
+pub(super) fn jumper_pull_cased(
+    line: &Line,
+    library: &ohl_cables::Library,
+    cases: Cased<'_>,
+    budget: &Budget,
+    estimate: &JumperLoadMap,
     mut used: JumperLoadMap,
     results: &mut [Result<SectionShape, LineError>],
     memo: Option<&crate::incremental::JumperMemo>,
@@ -251,15 +301,7 @@ pub(super) fn jumper_pull_based(
             .iter()
             .filter_map(|r| r.as_ref().ok().cloned())
             .collect();
-        let solved = crate::jumper::solve_jumpers_memo(
-            line,
-            library,
-            case,
-            &shapes,
-            &used,
-            memo,
-            crate::jumper::WindPath::default(),
-        );
+        let solved = cases.solve_jumpers(line, library, &shapes, &used, memo);
         // The pull on each clamp or tap: the sum of its jumpers', where all
         // of them solved; else the estimate. Clamps pulled with the jumper
         // pull option, taps with the full loop.
@@ -368,7 +410,7 @@ pub(super) fn jumper_pull_based(
         let solved = crate::jumper::in_parallel(&again, |&k| {
             let section = &line.sections[k];
             cable_of(library, section).and_then(|cable| {
-                solve_section_coupled(line, section, cable, case, budget, &coupling)
+                solve_section_coupled(line, section, cable, cases.of(k), budget, &coupling)
             })
         });
         for (&k, r) in again.iter().zip(solved) {
@@ -378,12 +420,14 @@ pub(super) fn jumper_pull_based(
             .iter()
             .filter(|g| g.iter().any(|k| again.contains(k)))
         {
+            let case = cases.group(group);
             solve_coupled_based(line, library, case, group, results, budget, &used, base);
         }
         for group in spacer_groups(line)
             .iter()
             .filter(|g| g.iter().any(|k| again.contains(k)))
         {
+            let case = cases.group(group);
             solve_spacer_group_based(line, library, case, group, results, budget, &used, base);
         }
     }

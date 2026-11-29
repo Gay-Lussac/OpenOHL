@@ -137,6 +137,27 @@ impl FullSetup {
         ohl_line::solve::flexible::FullModels(Arc::new(FullCase {
             shared: self.0.clone(),
             case,
+            each: None,
+        }))
+    }
+
+    /// The provider with each structure's own wind and ice in its own
+    /// case: `cases` by structure id, each a load case's name (a structure
+    /// not listed, or a case not among the run's: no body loads) — the
+    /// reference state with each section in its own case
+    /// ([`crate::reference::solve_reference_each_section`]).
+    pub(crate) fn for_each(
+        &self,
+        cases: &std::collections::BTreeMap<String, String>,
+    ) -> ohl_line::solve::flexible::FullModels {
+        let each = cases
+            .iter()
+            .filter_map(|(s, c)| Some((s.clone(), self.0.cases.iter().position(|x| x.name == *c)?)))
+            .collect();
+        ohl_line::solve::flexible::FullModels(Arc::new(FullCase {
+            shared: self.0.clone(),
+            case: None,
+            each: Some(each),
         }))
     }
 }
@@ -145,6 +166,9 @@ impl FullSetup {
 struct FullCase {
     shared: Arc<FullShared>,
     case: Option<usize>,
+    /// Each structure in its own case (by id; [`FullSetup::for_each`]);
+    /// none: every structure in `case`.
+    each: Option<std::collections::BTreeMap<String, usize>>,
 }
 
 impl FullProvider for FullCase {
@@ -157,11 +181,15 @@ impl FullProvider for FullCase {
                     .structures
                     .iter()
                     .find(|s| s.placed.id == l.structure);
+                let case = match &self.each {
+                    Some(each) => each.get(&l.structure).copied(),
+                    None => self.case,
+                };
                 Box::new(Answering {
                     shared: &self.shared,
                     s,
                     linear: l,
-                    case: self.case,
+                    case,
                     state: Mutex::new(State::default()),
                 }) as Box<dyn FullAnswer + 'a>
             })

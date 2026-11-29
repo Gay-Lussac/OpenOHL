@@ -144,6 +144,12 @@ impl Model {
         let folder = self.sections_folder();
         // The structures' part of the fingerprint as kept for the
         // libraries read ([`crate::structure_reference::check`]).
+        let own = self
+            .line
+            .reference
+            .as_ref()
+            .is_some_and(|r| r.each_section)
+            .then(|| crate::structure_reference::own_cases(self));
         let mut part =
             crate::model::reference_part_for(&self.kept.reference_part, self.revisions.libraries);
         crate::structure_reference::check_kept(
@@ -153,6 +159,7 @@ impl Model {
             &folder,
             &cases,
             &mut part.1,
+            own.as_ref(),
         );
     }
 

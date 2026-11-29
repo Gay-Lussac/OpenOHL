@@ -881,6 +881,46 @@ impl LoadsSetup {
         out
     }
 
+    /// The structures with each flexible one's own wind and ice in its
+    /// own load case: `cases` by structure id, each a load case's name (a
+    /// structure not listed: none in its deflection) — the reference state
+    /// with each section in its own case (level 4: in its full solves
+    /// too).
+    pub fn structures_each(&self, cases: &BTreeMap<String, String>) -> Structures {
+        let mut out = self.setup.structures.clone();
+        out.body_loads = true;
+        for (k, s) in out.flexible.iter_mut().enumerate() {
+            match cases
+                .get(&s.structure)
+                .and_then(|c| self.body.get(c))
+                .and_then(|b| b.get(k))
+            {
+                Some(b) => s.body.clone_from(b),
+                None => s.body.clear(),
+            }
+        }
+        out.full = self.full.as_ref().map(|f| f.for_each(cases));
+        out
+    }
+
+    /// The largest deflection of flexible structure `structure`'s points
+    /// under its own wind and ice of load case `case` (m; none: not
+    /// flexible, or no such case).
+    pub fn body_deflection(&self, structure: &str, case: &str) -> Option<f64> {
+        let k = self
+            .setup
+            .structures
+            .flexible
+            .iter()
+            .position(|s| s.structure == structure)?;
+        let body = self.body.get(case)?.get(k)?;
+        Some(
+            body.iter()
+                .map(|p| (p[0] * p[0] + p[1] * p[1] + p[2] * p[2]).sqrt())
+                .fold(0.0, f64::max),
+        )
+    }
+
     /// The calculation level set up (3, or 4 with the full models).
     pub fn level(&self) -> CalculationLevel {
         if self.full.is_some() {

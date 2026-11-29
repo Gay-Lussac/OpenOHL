@@ -874,6 +874,91 @@ pub fn solve_line_staged(
     responses: &[&dyn StructureResponse],
     full: Option<FullStage<'_>>,
     rigid: &[RigidStructure],
+    notes: Vec<String>,
+    options: &FlexibleOptions,
+    broken: &[(&str, Vec<Break>)],
+) -> Result<FlexibleSolve, FlexibleFailure> {
+    staged(
+        line, library, case, None, budget, responses, full, rigid, notes, options, broken,
+    )
+}
+
+/// [`solve_line_flexible`] with each section in its own case of `cases`
+/// ([`super::LineCases`]: every pass's line solve
+/// [`super::solve_line_cases`]; one case for all: [`solve_line_flexible`]
+/// in it, bit for bit). The structures' own wind and ice are those of
+/// `structures` (the caller chooses each structure's case); the result is
+/// named after `cases.base`.
+///
+/// Expected cost: as [`solve_line_flexible`].
+pub fn solve_line_flexible_cases(
+    line: &Line,
+    library: &ohl_cables::Library,
+    cases: &super::LineCases,
+    budget: &Budget,
+    structures: &Structures,
+    options: &FlexibleOptions,
+) -> Result<FlexibleSolve, FlexibleFailure> {
+    if cases.is_uniform() {
+        return solve_line_flexible(line, library, &cases.base, budget, structures, options);
+    }
+    let responses: Vec<&dyn StructureResponse> = structures
+        .flexible
+        .iter()
+        .map(|s| s as &dyn StructureResponse)
+        .collect();
+    let mut notes = match &structures.full {
+        Some(full) => {
+            let mut n = level_four_notes(structures.body_loads);
+            n.extend(full.0.notes());
+            n
+        }
+        None => level_three_notes(structures.body_loads),
+    };
+    notes.extend(structures.notes.iter().cloned());
+    for s in &structures.flexible {
+        for n in &s.notes {
+            notes.push(format!("{}: {n}", s.structure));
+        }
+    }
+    let answers = structures
+        .full
+        .as_ref()
+        .map(|f| f.0.responses(&structures.flexible));
+    let full: Option<Vec<&dyn FullAnswer>> = answers
+        .as_ref()
+        .map(|a| a.iter().map(|b| b.as_ref()).collect());
+    let stage = full.as_deref().map(|answers| FullStage {
+        answers,
+        provider: structures.full.as_ref().map(|f| &*f.0),
+    });
+    staged(
+        line,
+        library,
+        &cases.base,
+        Some(cases),
+        budget,
+        &responses,
+        stage,
+        &structures.rigid,
+        notes,
+        options,
+        &[],
+    )
+}
+
+/// [`solve_line_staged`], each section in its case of `sections` when
+/// given (`case` then names the result; no broken wire).
+#[allow(clippy::too_many_arguments)]
+fn staged(
+    line: &Line,
+    library: &ohl_cables::Library,
+    case: &WeatherCase,
+    sections: Option<&super::LineCases>,
+    budget: &Budget,
+    responses: &[&dyn StructureResponse],
+    full: Option<FullStage<'_>>,
+    rigid: &[RigidStructure],
     mut notes: Vec<String>,
     options: &FlexibleOptions,
     broken: &[(&str, Vec<Break>)],
@@ -934,7 +1019,11 @@ pub fn solve_line_staged(
             stiffness: true,
             ..Coupling::default()
         };
-        if broken.is_empty() {
+        if let Some(cases) = sections {
+            Ok(super::solve_line_cases_based(
+                line, library, cases, budget, &base,
+            ))
+        } else if broken.is_empty() {
             Ok(solve_line_based(line, library, case, budget, &base))
         } else {
             solve_line_breaks_based(line, library, case, broken, budget, &base)

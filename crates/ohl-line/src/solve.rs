@@ -667,6 +667,249 @@ impl SpanCases {
     }
 }
 
+/// The weather case of each section of a line (decided 2026-11-29: the
+/// reference state of the structures with each section in its own case,
+/// as surveyed — [`crate::reference::StructureReference::each_section`]).
+/// A line solved with [`LineCases::uniform`] is solved exactly as with its
+/// one case, bit for bit ([`solve_line_cases`]).
+///
+/// Each section is solved in its own case: its wires, strings, objects
+/// and the jumpers' estimated loads on its clamps and span points. What
+/// one solve shares takes one case, said by the caller:
+/// - sections solved together (sharing an assembly, or joined by a
+///   spacer, [`coupled_groups`], [`spacer_groups`]): the case of the first
+///   of them in the line's order ([`LineCases::group_cases`] lists the
+///   groups whose sections differ);
+/// - a jumper solved with its own pull ([`crate::JumperLoads::Pull`], the
+///   taps' full loop, a taut jumper): the case of the section at its
+///   `from` end (else its `to` end).
+#[derive(Debug, Clone, PartialEq)]
+pub struct LineCases {
+    /// Every section without its own case; its name is the solve's.
+    pub base: WeatherCase,
+    /// Sections with their own case, by index in the line's sections.
+    pub sections: std::collections::BTreeMap<usize, WeatherCase>,
+}
+
+impl LineCases {
+    /// One case for every section.
+    pub fn uniform(case: WeatherCase) -> Self {
+        Self {
+            base: case,
+            sections: std::collections::BTreeMap::new(),
+        }
+    }
+
+    /// With section `k` (its index in the line) in `case`.
+    pub fn with_section(mut self, k: usize, case: WeatherCase) -> Self {
+        self.sections.insert(k, case);
+        self
+    }
+
+    /// The case of section `k`.
+    pub fn of(&self, k: usize) -> &WeatherCase {
+        self.sections.get(&k).unwrap_or(&self.base)
+    }
+
+    /// Every section in the base case.
+    pub fn is_uniform(&self) -> bool {
+        self.sections.values().all(|c| *c == self.base)
+    }
+
+    /// The groups of sections of `line` solved together whose sections
+    /// are in different cases, each with the section whose case they are
+    /// solved in (its id) and the ids of all of them.
+    pub fn group_cases(&self, line: &Line) -> Vec<(String, Vec<String>)> {
+        coupled_groups(line)
+            .into_iter()
+            .chain(spacer_groups(line))
+            .filter_map(|g| {
+                let first = *g.iter().min()?;
+                g.iter().any(|&k| self.of(k) != self.of(first)).then(|| {
+                    (
+                        line.sections[first].id.clone(),
+                        g.iter().map(|&k| line.sections[k].id.clone()).collect(),
+                    )
+                })
+            })
+            .collect()
+    }
+
+    fn borrowed(&self) -> Cased<'_> {
+        if self.is_uniform() {
+            Cased::one(&self.base)
+        } else {
+            Cased {
+                base: &self.base,
+                own: Some(&self.sections),
+            }
+        }
+    }
+}
+
+/// The cases of a line's sections, borrowed ([`LineCases`], or one case
+/// for all: then every call is the one case's, bit for bit).
+#[derive(Clone, Copy)]
+pub(crate) struct Cased<'a> {
+    base: &'a WeatherCase,
+    own: Option<&'a std::collections::BTreeMap<usize, WeatherCase>>,
+}
+
+impl<'a> Cased<'a> {
+    /// One case for every section.
+    pub(crate) fn one(case: &'a WeatherCase) -> Self {
+        Self {
+            base: case,
+            own: None,
+        }
+    }
+
+    /// The case of section `k`.
+    pub(crate) fn of(&self, k: usize) -> &'a WeatherCase {
+        self.own.and_then(|m| m.get(&k)).unwrap_or(self.base)
+    }
+
+    /// The case sections `group` are solved together in: its first
+    /// section's (in the line's order).
+    pub(crate) fn group(&self, group: &[usize]) -> &'a WeatherCase {
+        group.iter().min().map_or(self.base, |&k| self.of(k))
+    }
+
+    /// The section a jumper's end hangs on (its index), through taps on
+    /// other jumpers (at most as deep as there are jumpers).
+    fn section_of_end(line: &Line, end: &crate::JumperEnd, depth: usize) -> Option<usize> {
+        match end {
+            crate::JumperEnd::Wire(p) => line.sections.iter().position(|s| s.points.contains(p)),
+            crate::JumperEnd::Tap {
+                tap: crate::Tap::Span(r),
+            } => line.sections.iter().position(|s| s.id == r.section),
+            crate::JumperEnd::Tap {
+                tap: crate::Tap::Jumper { jumper, .. },
+            } => {
+                if depth > line.jumpers.len() {
+                    return None;
+                }
+                let j = line.jumpers.iter().find(|j| j.id == *jumper)?;
+                Self::section_of_end(line, &j.from, depth + 1)
+                    .or_else(|| Self::section_of_end(line, &j.to, depth + 1))
+            }
+        }
+    }
+
+    /// The case jumper `j` is solved in: its `from` end's section's, else
+    /// its `to` end's, else the base.
+    pub(crate) fn jumper(&self, line: &Line, j: &crate::Jumper) -> &'a WeatherCase {
+        Self::section_of_end(line, &j.from, 0)
+            .or_else(|| Self::section_of_end(line, &j.to, 0))
+            .map_or(self.base, |k| self.of(k))
+    }
+
+    /// The case a jumper's load at `at` is estimated in: the section's
+    /// it loads (a clamp, a span point), or the jumper's it hangs on.
+    fn load_case(&self, line: &Line, at: &LoadAt) -> &'a WeatherCase {
+        let k = match at {
+            LoadAt::Clamp(p) => line.sections.iter().position(|s| s.points.contains(p)),
+            LoadAt::Span(r) => line.sections.iter().position(|s| s.id == r.section),
+            LoadAt::Jumper(id, _) => {
+                return line
+                    .jumpers
+                    .iter()
+                    .find(|j| j.id == *id)
+                    .map_or(self.base, |j| self.jumper(line, j));
+            }
+        };
+        k.map_or(self.base, |k| self.of(k))
+    }
+
+    /// The different cases used, each once, in the order first met (the
+    /// sections', then the jumpers').
+    fn distinct(&self, line: &Line) -> Vec<&'a WeatherCase> {
+        let mut out: Vec<&'a WeatherCase> = Vec::new();
+        let all = (0..line.sections.len())
+            .map(|k| self.of(k))
+            .chain(line.jumpers.iter().map(|j| self.jumper(line, j)));
+        for c in all {
+            if !out.contains(&c) {
+                out.push(c);
+            }
+        }
+        out
+    }
+
+    /// The jumpers' estimated loads ([`crate::jumper::end_loads_of`]):
+    /// each where it loads in the case there ([`Cased::load_case`]).
+    pub(crate) fn end_loads(
+        &self,
+        line: &Line,
+        library: &ohl_cables::Library,
+    ) -> std::sync::Arc<JumperLoadMap> {
+        if self.own.is_none() {
+            return crate::jumper::end_loads_of(line, self.base, library);
+        }
+        let mut out = JumperLoadMap::new();
+        for c in self.distinct(line) {
+            let loads = crate::jumper::end_loads_of(line, c, library);
+            for (at, f) in loads.iter() {
+                if self.load_case(line, at) == c {
+                    out.insert(at.clone(), *f);
+                }
+            }
+        }
+        std::sync::Arc::new(out)
+    }
+
+    /// The jumpers solved between the solved clamps
+    /// ([`crate::jumper::solve_jumpers_memo`]), each in its case
+    /// ([`Cased::jumper`]).
+    pub(crate) fn solve_jumpers(
+        &self,
+        line: &Line,
+        library: &ohl_cables::Library,
+        shapes: &[SectionShape],
+        loads: &JumperLoadMap,
+        memo: Option<&crate::incremental::JumperMemo>,
+    ) -> Vec<Result<crate::jumper::JumperShape, LineError>> {
+        if self.own.is_none() {
+            return crate::jumper::solve_jumpers_memo(
+                line,
+                library,
+                self.base,
+                shapes,
+                loads,
+                memo,
+                crate::jumper::WindPath::default(),
+            );
+        }
+        let cases: Vec<&WeatherCase> = line.jumpers.iter().map(|j| self.jumper(line, j)).collect();
+        let mut out: Vec<Option<Result<crate::jumper::JumperShape, LineError>>> =
+            (0..line.jumpers.len()).map(|_| None).collect();
+        let mut done: Vec<&WeatherCase> = Vec::new();
+        for &c in &cases {
+            if done.contains(&c) {
+                continue;
+            }
+            done.push(c);
+            let solved = crate::jumper::solve_jumpers_memo(
+                line,
+                library,
+                c,
+                shapes,
+                loads,
+                None,
+                crate::jumper::WindPath::default(),
+            );
+            for (k, r) in solved.into_iter().enumerate() {
+                if cases.get(k) == Some(&c) {
+                    out[k] = Some(r);
+                }
+            }
+        }
+        out.into_iter()
+            .map(|r| r.unwrap_or_else(|| Err(LineError::Invalid("jumper not solved".to_owned()))))
+            .collect()
+    }
+}
+
 /// The cases of a section's spans, borrowed (the solver's view of
 /// [`SpanCases`], or one case for all), with the section's local winds
 /// ([`LocalWinds`]) and a broken span.
@@ -4620,6 +4863,55 @@ fn solve_line_based(
 ) -> Vec<Result<SectionShape, LineError>> {
     crate::lookups::indexed(line, Some(library), || {
         solve_line_indexed(line, library, case, budget, base)
+    })
+}
+
+/// Every section of `line` in its case of `cases` ([`LineCases`]): one
+/// result per section, in order. With one case for all
+/// ([`LineCases::is_uniform`]): [`solve_line_with`] bit for bit.
+///
+/// Expected cost: as [`solve_line_with`]; with jumpers, their estimate
+/// once per different case.
+pub fn solve_line_cases(
+    line: &Line,
+    library: &ohl_cables::Library,
+    cases: &LineCases,
+    budget: &Budget,
+) -> Vec<Result<SectionShape, LineError>> {
+    solve_line_cases_based(line, library, cases, budget, &Coupling::default())
+}
+
+/// [`solve_line_cases`] carrying `base` ([`solve_line_based`]; one case:
+/// that, bit for bit).
+pub(crate) fn solve_line_cases_based(
+    line: &Line,
+    library: &ohl_cables::Library,
+    cases: &LineCases,
+    budget: &Budget,
+    base: &Coupling,
+) -> Vec<Result<SectionShape, LineError>> {
+    let cased = cases.borrowed();
+    if cased.own.is_none() {
+        return solve_line_based(line, library, &cases.base, budget, base);
+    }
+    crate::lookups::indexed(line, Some(library), || {
+        let estimate = cased.end_loads(line, library);
+        let mut results =
+            coupled::solve_sections_cased(line, library, cased, budget, &estimate, base);
+        if needs_pull(line) || may_be_taut(line, &results) {
+            coupled::jumper_pull_cased(
+                line,
+                library,
+                cased,
+                budget,
+                &estimate,
+                (*estimate).clone(),
+                &mut results,
+                None,
+                base,
+            );
+        }
+        results
     })
 }
 
