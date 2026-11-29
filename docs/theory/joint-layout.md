@@ -5584,7 +5584,7 @@ as today.
 
 | Preference | Default | What the layout does with it |
 |---|---|---|
-| Fabrication order | direct → plate → bend → bends → welded, all allowed | a form not allowed is never made (an end needing it is left for a hand detail, said); the order decides only ties — the weighing keeps its rule, more ends or as many on fewer plates — today between a plate bent by a few degrees and one welded in the member's own plane (both fit an end: the earlier in the order is taken); "bends" (several bends) not built |
+| Fabrication order | direct → plate → bend → bends → welded; welded not allowed since L34 step 3 (before: all allowed) | a form not allowed is never made (an end needing it is left for a hand detail, said); the order decides only ties — the weighing keeps its rule, more ends or as many on fewer plates — today between a plate bent by a few degrees and one welded in the member's own plane (both fit an end: the earlier in the order is taken); "bends" (several bends) not built |
 | Faces of a leg's flange | a diagonal onto the inner face first | L10's order of the ends tried on the other face |
 | Members on either side of a flange | yes | L10's half turn onto the other face |
 | Both faces of one plate | yes | L11 |
@@ -5597,7 +5597,7 @@ as today.
 | Plates may stop short of the work point | yes | L2's follow-up (a) |
 | The picked bolt's pattern | 2 in one line | the provisional bolts of an end without bolts or a class preset |
 | Per member class | none | the picked bolt's pattern per class (as the connection presets are); per joint kind later |
-| Plate thickness (L29) | the thickest leg on it | a least thickness and the thicknesses the shop makes: the thinnest listed at least as thick as the thickest leg and the least, never thinner ([L29](#the-practice-measured-its-plate-thicknesses-and-its-editor-l29)) |
+| Plate thickness (L29) | the thickest leg on it, at least 6 mm since L34 step 3 (before: no least) | a least thickness and the thicknesses the shop makes: the thinnest listed at least as thick as the thickest leg and the least, never thinner ([L29](#the-practice-measured-its-plate-thicknesses-and-its-editor-l29)) |
 
 **On the safe side.** A practice only chooses among what the engine does
 already: it turns forms off, orders a tie and changes the program's

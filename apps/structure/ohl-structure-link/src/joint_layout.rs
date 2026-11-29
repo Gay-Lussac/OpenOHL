@@ -599,6 +599,17 @@ pub struct LayoutSettings {
     /// bracing and redundants (the review's evidence: one- and two-bolt
     /// ends are nine tenths of the ends on plates); not a standard's value.
     pub lap_bolts_max: usize,
+    /// O44 L34 (lap first's joints written worse, traced 2026-11-28): an
+    /// end lapped that the checks after writing would pull back, put onto
+    /// a plate or leave is first planned again **not lapped** at that
+    /// joint ([`PlanCtx::unlapped`]). **Off by default**: measured on eight
+    /// private towers (2026-11-29) it changed five joints — four of them
+    /// from whole to not whole (their plan without the lap has a plate
+    /// that nothing holds) — and none of the eleven joints it was built
+    /// for (there the lap is refused another way than through the lapped
+    /// end's own pull-back, plate or leave). Kept as a setting for the
+    /// next measurement of those joints.
+    pub lap_refused_unlapped: bool,
     /// O44 L34 step 3 (the owner's answer 7 of 2026-11-28: a plate's
     /// holding bolts *"at least the members' bolts on the larger side"*; a
     /// plate that cannot get them is not planned). On by default since it
@@ -784,6 +795,7 @@ impl Default for LayoutSettings {
             whole_honest: true,
             lap_first: true,
             lap_bolts_max: LAP_BOLTS_MAX,
+            lap_refused_unlapped: false,
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,
         }

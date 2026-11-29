@@ -1472,6 +1472,8 @@ name = "invented shop"         # shown with where it comes from
 # ends, or as many on fewer plates); the order decides only ties — today
 # a plate bent by a few degrees against one welded in the member's own
 # plane. "bends" (several bends) is not built yet.
+# (The default since 2026-11-29, O44 L34: welded not allowed —
+# ["direct", "plate", "bend", "bends", { form = "welded", allowed = false }].)
 fabrication = ["direct", "plate", "bend", "bends", "welded"]
 
 [faces]
@@ -1494,7 +1496,7 @@ short = true                   # plates may stop short of the work point
 # The plate thickness rules (O44 L29, 2026-11-26; version 2): a plate is the
 # thinnest listed at least as thick as the thickest leg on it and the least,
 # never thinner than that leg; none listed that thick: its ends by hand.
-least_thickness = "0 mm"       # 0: none (0 to 50 mm)
+least_thickness = "0 mm"       # 0: none (0 to 50 mm); the default since 2026-11-29: "6 mm"
 thicknesses = []               # the shop's stock, e.g. ["6 mm", "8 mm", "10 mm"]
 
 [bolts]

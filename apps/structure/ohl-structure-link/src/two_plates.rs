@@ -937,7 +937,18 @@ fn plan(
             };
             let (mut sr, mut xr) = rect_of(&chosen);
             // Every other bolt within it: a leg bolt joins it (one bolt
-            // group), another member's stops it.
+            // group), another member's stops it. (O44 L34 step 3, the
+            // plates' holding bolts as many as their members' bolts: a leg
+            // bolt just outside it whose nut would still sit on its edge
+            // joins it too — before, the plate was then refused for that
+            // clash after writing.)
+            let nut = crate::joint_groups::plate_holders(j, &g1.id)
+                .iter()
+                .find_map(|h| h.bolts.value.as_ref())
+                .map_or(hole / 2.0, |b| {
+                    b.drawn[0].unwrap_or(crate::BOLT_DRAWN[0] * b.diameter) / 3f64.sqrt() + 0.001
+                })
+                .max(hole / 2.0);
             loop {
                 let mut grew = false;
                 for o in &others {
@@ -947,7 +958,7 @@ fn plan(
                     {
                         continue;
                     }
-                    if inside_rect(o.0, sr, xr, hole / 2.0) {
+                    if inside_rect(o.0, sr, xr, if o.1 { nut } else { hole / 2.0 }) {
                         if !o.1 {
                             return Err(format!("{}'s bolts fall within it", o.2));
                         }

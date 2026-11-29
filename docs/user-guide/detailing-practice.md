@@ -1,6 +1,6 @@
 # Detailing practice
 
-![The Detailing practice window: the practice in force (the program's default here), five numbered sections — what the shop makes, faces, limits, plates, the picked bolt — each field with its (?), and Save in the structure file](../images/structure-tools/tool-detailing-practice.png)
+![The Detailing practice window: the practice in force (the program's default here: no welded plates, plates at least 6 mm, each said below the fields), five numbered sections — what the shop makes, faces, limits, plates, the picked bolt — each field with its (?), and Save in the structure file](../images/structure-tools/tool-detailing-practice.png)
 
 (2026-11-26, roadmap O44 L29, the owner's L24 question 5; built, in
 active development, not approved yet.) **What it is for:** shops and
@@ -53,7 +53,7 @@ numbers under *Measured* below):
 | Field | What it does | Default | Range |
 |---|---|---|---|
 | Name | shown with the practice | none | any text |
-| 1. What the shop makes | the forms an end may go onto, each allowed or not, in the shop's order | all five, direct → plate → bend → bends → welded | direct and plate always allowed; each form once |
+| 1. What the shop makes | the forms an end may go onto, each allowed or not, in the shop's order | direct → plate → bend → bends → welded, **welded not allowed** (since 2026-11-29, O44 L34: a galvanised bolted tower has no welded gussets; tick it for a shop that welds) | direct and plate always allowed; each form once |
 | Tried first on a leg's flange | which of a face's ends is tried on the flange's other face first (L10) | a diagonal onto the inner face | or the later class |
 | Members on either side of a flange | an end turned half a turn onto the flange's other face (L10) | yes | yes / no |
 | Ends on both faces of one plate | an end on the back of the flat plate past the heel (L11) | yes | yes / no |
@@ -66,14 +66,24 @@ numbers under *Measured* below):
 | Bend's inside radius (× thickness) | a bent plate's inside radius | 2 | 1 to 10 |
 | Plate between angles, least gap (× thickest leg) | the least gap of a built-up member a plate between its angles is laid out in | 0.5 | 0.5 to 4 |
 | Plates may stop short of the work point | a plate whose outline round the work point runs into something stops short | yes | yes / no |
-| Least plate thickness (mm, 0: none) | every plate the layout makes at least this thick | 0 (the thickest leg on it) | 0 to 50 |
+| Least plate thickness (mm, 0: none) | every plate the layout makes at least this thick | **6** (since 2026-11-29, O44 L34; the program's value for stressed plates — ASCE 10-97 3.3 suggests 3/16 in. (5 mm) for connection plates; 0: the thickest leg on it) | 0 to 50 |
 | Plate thicknesses made (mm, empty: any) | a plate takes the thinnest listed at least as thick as the thickest leg on it and the least | empty | 2 to 100 each, at most 30 |
 | Bolts per end, in one line | the provisional bolts of an end without bolts or a class preset | 2 | 2 to 8 |
 | … for leg, bracing, redundant, crossing | the same for ends of that class (ticked: its own) | not ticked | 2 to 8 |
 | **Save in the structure file** | writes the file's own `[layout_practice]`, one undo step | | |
 | Cancel, Escape | nothing changes | | |
 
-![The Detailing practice window with a shop's practice: welded plates not made, a 20 mm shift, plates at least 6 mm (the list of thicknesses further down), and the plate thicknesses' NOT ON THE SAFE SIDE mark](../images/structure-tools/tool-detailing-practice-after.png)
+![The Detailing practice window with a shop's practice: a 20 mm shift, plates at least 8 mm (the list of thicknesses 8, 10, 12 mm further down), welded plates not made as by default, and the plate thicknesses' NOT ON THE SAFE SIDE mark](../images/structure-tools/tool-detailing-practice-after.png)
+
+**The defaults changed on 2026-11-29** (O44 L34 step 3, measured on eight
+private towers — the [theory page](../theory/joint-layout.md#plates-that-are-real-step-3)):
+before, welded plates were allowed and there was no least thickness. A
+structure file that gives its own practice keeps what it gives; what it
+does not give follows the new defaults. A practice that lists plate
+thicknesses all thinner than 6 mm and gives no least thickness is now
+refused (the least is thicker than the thickest plate listed), said in
+the window and the run's notes: give `least_thickness = "0 mm"` (none),
+or list a plate of 6 mm or more.
 
 ## The plate thicknesses
 

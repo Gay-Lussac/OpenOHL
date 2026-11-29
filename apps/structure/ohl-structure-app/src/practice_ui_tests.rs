@@ -42,19 +42,21 @@ fn the_practice_is_saved_in_the_file_in_one_undo_step() {
         assert_eq!(w.under_from, "the program's default");
     }
     crate::tool_window_tests::window_shot(&mut h, "Detailing practice", "detailing-practice");
-    // A shop that never welds, a 20 mm shift, plates at least 6 mm in its
-    // stock thicknesses.
+    // The default since O44 L34 step 3: no welded plates, plates at least
+    // 6 mm.
+    {
+        let w = h.state().practice_window.as_ref().unwrap();
+        assert!(!w.edit.makes(ohl_structure_link::practice::Fabrication::Welded));
+        assert!((w.edit.least_thickness - 0.006).abs() < 1e-9);
+    }
+    // A shop with a 20 mm shift and plates at least 8 mm in its stock
+    // thicknesses.
     {
         let w = h.state_mut().practice_window.as_mut().unwrap();
         w.edit.name = "Example shop".into();
-        for f in &mut w.edit.fabrication {
-            if f.0 == ohl_structure_link::practice::Fabrication::Welded {
-                f.1 = false;
-            }
-        }
         w.edit.shift = 0.020;
-        w.edit.least_thickness = 0.006;
-        w.thicknesses = "6, 8, 10, 12 mm".into();
+        w.edit.least_thickness = 0.008;
+        w.thicknesses = "8, 10, 12 mm".into();
     }
     h.run_steps(2);
     assert!(
@@ -99,14 +101,14 @@ fn the_practice_is_saved_in_the_file_in_one_undo_step() {
     assert_eq!(p.name, "Example shop");
     assert!(!p.makes(ohl_structure_link::practice::Fabrication::Welded));
     assert!((p.shift - 0.020).abs() < 1e-9);
-    assert_eq!(p.thicknesses.len(), 4);
-    assert!((p.least_thickness - 0.006).abs() < 1e-9);
+    assert_eq!(p.thicknesses.len(), 3);
+    assert!((p.least_thickness - 0.008).abs() < 1e-9);
     // Opened again: the file's values.
     h.state_mut().open_practice_window();
     h.run_steps(1);
     assert_eq!(
         h.state().practice_window.as_ref().unwrap().thicknesses,
-        "6, 8, 10, 12"
+        "8, 10, 12"
     );
     // Lay out joints: its shift (the last run's or the practice's, 20 mm)
     // set to 40 mm goes beyond the practice — said, kept.

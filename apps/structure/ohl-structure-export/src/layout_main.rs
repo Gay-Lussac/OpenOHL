@@ -90,6 +90,16 @@ struct RunArgs {
     /// that nothing holds or with a clash left is not counted whole).
     #[arg(long)]
     whole_as_before: bool,
+    /// O44 L34 step 3: the plates as before it — holding bolts two or as
+    /// many as the one member with most (fewer where they do not fit, a
+    /// plate without them still planned), no bound on an end's first bolt
+    /// by the plate's thickness, no least plate thickness, plates welded
+    /// in a member's own plane (by default: as many holding bolts as the
+    /// members' bolts on the larger side and a plate without them not
+    /// planned, the first bolt at most 28.9 plate thicknesses from the
+    /// work point, plates at least 6 mm thick, no welded plates).
+    #[arg(long)]
+    plates_as_before: bool,
     /// How many threads plan joints side by side (0: one per core of the
     /// machine; 1: one after another). The result is the same on any
     /// number.
@@ -141,6 +151,11 @@ fn run(a: &RunArgs) -> Result<(), String> {
         two_plates: !a.no_two_plates,
         whole_honest: !a.whole_as_before,
         ..Default::default()
+    };
+    let settings = if a.plates_as_before {
+        settings.plates_before_l34()
+    } else {
+        settings
     };
     let ask = ohl_structure_link::RunAsk {
         library: &library,
