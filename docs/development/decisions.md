@@ -11130,9 +11130,9 @@ not just the export name given by the app."
 
 ## 2026-11-10
 
-**Built-up sections drawn as their parts; the member view draws every member (owner, 2026-11-10)**
+**Built-up sections drawn as their parts; the member view draws every member (decided 2026-11-10)**
 
-The owner, on a real lattice tower: "the double in X corners are not
+Reported (2026-11-10), on a real lattice tower: "the double in X corners are not
 well drafted as they go into another and the member view doesn't work".
 
 - **Each part drawn.** A built-up section (two angles in a star, four
@@ -11160,9 +11160,9 @@ well drafted as they go into another and the member view doesn't work".
   steel. The face view draws each part as the hull of its corners, so a
   part seen end on is not yet an L.
 
-**Field volumes: runs along the alignment, each place computed once; the run's progress in steps (owner, 2026-11-10)**
+**Field volumes: runs along the alignment, each place computed once; the run's progress in steps (decided 2026-11-10)**
 
-The owner saw surfaces of the electric and magnetic field volumes
+Reported (2026-11-10): surfaces of the electric and magnetic field volumes
 computed and shown several times, depending on the spans asked, and a
 progress bar always close to 100 % that then fell back.
 
@@ -11197,15 +11197,15 @@ progress bar always close to 100 % that then fell back.
   rounds (a surface followed into neighbouring cells) still add points
   to their step: the bar may step back a little there.
 
-**Where the profile's two side lines run: the corridor's edges, a distance from the axis, or under the outermost conductors of the lowest arm (owner, 2026-11-10)**
+**Where the profile's two side lines run: the corridor's edges, a distance from the axis, or under the outermost conductors of the lowest arm (decided 2026-11-10)**
 
 The two side terrain lines of the profile sheets ran only along the
-corridor's edges. The owner asked for a setting with three choices: the
+corridor's edges. Asked (2026-11-10): a setting with three choices: the
 corridor's edge (as before, the default); a fixed distance from the axis,
 independent of the corridor's width (the plan keeps, say, ±50 m for the
 parcels while the profile's side lines are at 10 m); and exactly under
 the outermost conductors of the lowest arm, following the wire along
-each span. The owner's answers to the three questions asked:
+each span. **Decision (2026-11-10)** on the three questions asked:
 
 - **(a) Still air.** The terrain directly below the conductor as it
   hangs without wind: no blowout, no extra distance.
@@ -11228,8 +11228,8 @@ So, as built:
   open. The export's choice goes over the template's. A template without
   the keys is read and drawn exactly as before (a test compares the
   sheets).
-- **The lowest arm, the outermost (chosen here, to be confirmed by the
-  owner).** Per side of the axis (the sign of the mean offset of the
+- **The lowest arm, the outermost (chosen here, awaiting
+  confirmation).** Per side of the axis (the sign of the mean offset of the
   wire's two ends) and per span along the alignment: of the counted
   wires leaving the span's first structure, those whose end there is
   within 0.5 m of the lowest one's height (the wire's own end, at its
@@ -11264,18 +11264,18 @@ So, as built:
   beside the alignment are not followed. The route and situation plans
   do not draw the lines.
 
-**The line transmits the spans' pulls; the unbalanced load case is made on the structure. A structure may take no load case (owner, 2026-11-10)**
+**The line transmits the spans' pulls; the unbalanced load case is made on the structure. A structure may take no load case (decided 2026-11-10)**
 
 Another program's load-case command "% longitudinal load = p" on the back
 or ahead spans of a structure was compared with that program's own
 results: the horizontal pull of the chosen wire side, along its span, is
 replaced by p/100 of its solved value; the vertical load from that span,
 the wind across the span and the jumper loads stay. Asked where this
-should live, the owner decided, in substance: **this is only in the
-structure. OHL-Design calculates the forces and transmits them to the
-structure; the load cases are then constructed on the structure from
-those forces and applied factors.** The unit chosen by the owner:
-percent (`back = 5.0`).
+should live, **Decision (2026-11-10)**, in substance: **this is only in
+the structure. OHL-Design calculates the forces and transmits them to
+the structure; the load cases are then constructed on the structure from
+those forces and applied factors.** The unit decided: percent
+(`back = 5.0`).
 
 So:
 
@@ -11328,13 +11328,13 @@ raised to version 14 only for a line with such a structure, so that an
 older program refuses it rather than computing loads for that structure;
 OHL XML: `no_load_cases="true"` on `<structure>`.
 
-**The weather case groups are read when the libraries change, not every frame; what else was worked out every frame (owner, 2026-11-10)**
+**The weather case groups are read when the libraries change, not every frame; what else was worked out every frame (decided 2026-11-10)**
 
 A review of what the applications do on every frame found the weather
 case file's modification time asked for on every frame a check window's
 Setup tab is shown, to see whether its groups changed outside the
-program. The owner decided, in the owner's words: **refresh on a library
-change, not every frame.** The groups are read when the model reads its
+program. **Decision (2026-11-10):** **refresh on a library change, not
+every frame.** The groups are read when the model reads its
 libraries (a file saved in the program, Reload, another project line, an
 undo of a library change) or uses another weather case file, and when the
 Weather case groups window is opened — the user's own way to see them as
@@ -11375,9 +11375,9 @@ drawing — with these points decided on the way:
   points: a case solved again to the same shapes makes the lines once
   more (the same lines).
 
-**The profile sheet: the plan between the profile and the tables, the elevations above (owner, 2026-11-10)**
+**The profile sheet: the plan between the profile and the tables, the elevations above (decided 2026-11-10)**
 
-The owner asked for the plan submission's profile sheet (the private LeV
+Asked (2026-11-10): the plan submission's profile sheet (the private LeV
 plugin's template) to show the situation under the profile, above the
 tables, with the pylons' silhouettes staying at the top. The sheet
 templates take a third panel order, `["profile", "plan", "bands"]`: the
@@ -11385,9 +11385,9 @@ band rows, which follow the profile's stations, then stand under the plan
 (before, always right under the profile), and the elevations drawn
 "above" stand in a strip of their own above the profile instead of on the
 plan. The other two orders are unchanged. A change of the drawing engine
-made for a plugin's template; the owner asked for the layout itself.
+made for a plugin's template; the layout itself was asked for.
 
-**Library files merged entry by entry, a structure's labelled parts part by part (owner, 2026-11-10)**
+**Library files merged entry by entry, a structure's labelled parts part by part (decided 2026-11-10)**
 
 Approved from the review's open points ("go ahead with 3 and 4"). A
 library file changed on both lines was one conflict; the three TOML texts
@@ -11401,7 +11401,7 @@ their order is the wire's way along the line, and a point inserted on one
 line has no certain place in the other's order — a wrong guess would be a
 wrong line.
 
-**Check windows: nothing rebuilt per frame (review, 2026-11-10; the owner agreed to the change)**
+**Check windows: nothing rebuilt per frame (review, 2026-11-10; the change approved)**
 
 A change of *when* things are computed only: the same rows, in the same
 order, with the same texts and numbers.
@@ -11444,7 +11444,7 @@ Built and in active development; not approved yet.
 
 **Merging: both kept under one id, the latest common revision, all or nothing, checked with its libraries (version-management review, 2026-11-10)**
 
-The owner asked to improve the version management, with one rule: nothing
+Asked (2026-11-10): improve the version management, with one rule: nothing
 is copied unnecessarily (loading time) and only changes are logged.
 
 - **An object each line made under the same id** (both added a structure
@@ -11511,7 +11511,7 @@ joined project shown in the app.
 
 **The Versions menu laid out by task; the line worked on always said (version-management review, 2026-11-10)**
 
-Follows the version-management review of 2026-11-10 (owner: "improve the
+Follows the version-management review of 2026-11-10 (asked: "improve the
 version management"). No command changed what it does; this is where
 each is found, what it is called and what state is visible.
 
@@ -11626,11 +11626,11 @@ Built and in active development; not approved yet.
 
 ## 2026-11-09
 
-**Clearance distances growing with the altitude (owner, 2026-11-09)**
+**Clearance distances growing with the altitude (decided 2026-11-09)**
 
-The owner asked for the LeV's internal distances (Annex 6, 1: C1 at
+Asked (2026-11-09): the LeV's internal distances (Annex 6, 1: C1 at
 rest, C3 in a brief approach) as a preset of the LeV plugin, and then
-for the altitude increase of Table 2.4.1 (+14 % per 1000 m above
+the altitude increase of Table 2.4.1 (+14 % per 1000 m above
 1000 m) to be a parameter of the rules rather than one value for the
 whole line: "All clearance rules". `[[rule]]` and `[[internal_rule]]`
 take an optional `altitude = { from, per_1000_m }`; the distances are
@@ -11663,7 +11663,7 @@ vertically, r / cos β (before radially). The thermal limit says, per
 section, the wire-to-wire rules it leaves out and, with a radial rule,
 that a failure between two scan steps is not found. A riser's ice and
 wind act per stretched metre at its largest stretch (a second solve).
-LiDAR voltages above a table keep the owner's rule of 2026-10-27 (checked
+LiDAR voltages above a table keep the rule decided on 2026-10-27 (checked
 with the last row, named as unsafe in the report).
 ([Clearances](../theory/clearances.md), [Thermal](../theory/thermal.md),
 [Jumpers](../theory/jumpers.md), [safe side](safe-side.md))
@@ -11677,7 +11677,7 @@ or worked out concentric is marked not on the safe side with what the
 rule cannot know (C3.7.4: members buckling in the same case, the plane of
 the stress, the bolts' centroid). Snow on members says, with every snow,
 that bridging between members and snow on plates are not counted. The
-load factors on components stay (owner's load cases), said in the theory.
+load factors on components stay (the load cases' own), said in the theory.
 
 **Clauses not covered named on the members and poles (safe-side audit, 2026-11-08)**
 
@@ -11719,7 +11719,7 @@ example tower gives an invented `drag = 1.8`.
 
 **Wind: solidity within bounds, gusset plates in the wind (safe-side audit, 2026-11-08)**
 
-Following the owner's safe-side rule: a lattice face's solidity ratio
+Following the safe-side rule: a lattice face's solidity ratio
 counted members' overlaps twice (more shelter behind it) and had no
 gusset plates. Now it is taken within bounds. The lower bound has the
 overlaps at most once less (each member's strip clipped against those
@@ -11733,64 +11733,64 @@ says, not on the safe side, that the plates' area is missing. Benchmark
 structwind-001 moved by hand derivation (Σ Fy 2906.73 → 2910.92 N).
 ([Wind on structures](../theory/structure-wind.md), [safe side](safe-side.md))
 
-**Staying on the safe side: checks not done are said, never passed (owner, 2026-11-08)**
+**Staying on the safe side: checks not done are said, never passed (decided 2026-11-08)**
 
-- Owner: "what's important to me is that we stay on the safe side and that it's explained why and where it has to be done so". An audit of every treatment the theory pages call not on the safe side is on [Staying on the safe side](safe-side.md), with each item's status; batches follow.
-- Owner's choices: a member end without bolts is **not checked, shown so** (no hole invented); single-angle end moments stay off by default (ASCE 10-97's curves include the eccentricity) but are **said where they would add**; the audit is worked through **structures first**.
+- **Decision (2026-11-08):** "what's important to me is that we stay on the safe side and that it's explained why and where it has to be done so". An audit of every treatment the theory pages call not on the safe side is on [Staying on the safe side](safe-side.md), with each item's status; batches follow.
+- **Decision (2026-11-08):** a member end without bolts is **not checked, shown so** (no hole invented); single-angle end moments stay off by default (ASCE 10-97's curves include the eccentricity) but are **said where they would add**; the audit is worked through **structures first**.
 - Batch 1a: a capacity method's notes that a part was not checked go into `[not on the safe side: …]` (`check::NOT_SAFE`), apart from `[assumed: …]`; such a member is `UsageClass::NotSafe` — violet in OHL-Structure, "notsafe" in the report, `UsageStatus::NotSafe` ("not all checked") in OHL-Design, never a pass. A welded, pinned or fixed end says its connection is not checked. Single angles as frames: their end moments said when they would add ≥ 1 %. A model without a dead-load factor says so in every run; holds to the ground above 1 N are said not on the safe side. SIA 263 bearing on the leg bolted onto: the smaller of the member's e₁ and Table 17's minimum. A polygonal pole's ice on its own perimeter.
-- The example towers gave no bolts and no dead-load factor: their checks said they were not on the safe side. Owner, same day: "fill the example towers with invented data" — type-02 (and its model file) now give every member invented design data (class, connected leg's thickness, bolts with their ultimate strength, end and edge distances, pitch), the steel's ultimate strength and a dead-load factor of 1.2, all marked invented, NOT a real design; their checks are complete.
+- The example towers gave no bolts and no dead-load factor: their checks said they were not on the safe side. Asked the same day: "fill the example towers with invented data" — type-02 (and its model file) now give every member invented design data (class, connected leg's thickness, bolts with their ultimate strength, end and edge distances, pitch), the steel's ultimate strength and a dead-load factor of 1.2, all marked invented, NOT a real design; their checks are complete.
 - Batch 1b, the moment along members: a frame is checked with its largest moment along it (from its end forces and its self-weight; the loads put on its joints as halves — member wind, ice, snow, surface loads — at q L² / 8, simply supported, conservative); `Loads::member` carries those loads per member from every place that halves them (the line's structure checks, the load table, an extension's own loads, `ohl structures fe --wind`); `MemberForces::{length, span_load, lumped_load}`; `check::moments_along`. A member checked axially only says what that bending would add (≥ 1 %), not on the safe side.
 - Batch 1b, continued: a bowed tension-only member carries the lower of N_cr and its design compression resistance (`check::design_compression`); a face whose solidity is outside the face drag table takes the table's largest face drag (or its shape's when larger); a half of a diagonal in compression through a crossing only the other diagonal holds says its buckling length may be the whole diagonal's (`check::unbraced_crossings`).
 - Plate block shear also towards the plate's side edge (one shear plane, the tension plane to the side edge), under ASCE 10-97 and SIA 263.
 - Built, in active development, not approved yet.
 
-**Bolts to the other leg, each leg onto its own plate, a joint's problems fixed (owner, 2026-11-08)**
+**Bolts to the other leg, each leg onto its own plate, a joint's problems fixed (decided 2026-11-08)**
 
-- Owner: "go ahead with moving single bolts to the other leg also for setting up nested connections, the joint is giving a lot of errors and i would like to have a tool to help resolve errors. and also it can happen that either with a welded plate or with 2 plates that the member is bolted to both with a 90° difference so we should be able to have it bolted on the same welded on both the faces of the member or on 2 different plates if not welded".
+- **Decision (2026-11-08):** "go ahead with moving single bolts to the other leg also for setting up nested connections, the joint is giving a lot of errors and i would like to have a tool to help resolve errors. and also it can happen that either with a welded plate or with 2 plates that the member is bolted to both with a 90° difference so we should be able to have it bolted on the same welded on both the faces of the member or on 2 different plates if not welded".
 - **To the other leg**: with Move bolt and a bolt picked, a button (key L) puts it on the angle's other leg where it was along and across; the end is then bolted by both legs (the last bolt off a leg: the other leg alone). The member view draws the other leg folded out below the heel: a bolt dragged across the heel line, or added or removed there, is on that leg (`ToolPick::Bolt`'s index: the leg bolted's bolts, then the other leg's; `Act::LegBolts`, one undo step). The code's distances are marked on the leg bolted only.
-- **`other_onto`** (connection, with `leg = "both"`): the plate the other leg bolts onto. That plate lies against the other leg, is drawn round its bolts, their grip takes its thickness, and the plate checks take each plate with its bolts and the member's **whole force** (owner, same day: "stay on the safe side" — the split between an angle's legs is not known; a share by bolts would not be on the safe side for the plate whose leg draws more). Two plates welded together: a welded plate holding both faces. Data-only: format version unchanged (an optional field).
+- **`other_onto`** (connection, with `leg = "both"`): the plate the other leg bolts onto. That plate lies against the other leg, is drawn round its bolts, their grip takes its thickness, and the plate checks take each plate with its bolts and the member's **whole force** (**Decision (2026-11-08):** "stay on the safe side" — the split between an angle's legs is not known; a share by bolts would not be on the safe side for the plate whose leg draws more). Two plates welded together: a welded plate holding both faces. Data-only: format version unchanged (an optional field).
 - **Problems**: the joint details record each misfit in a form a fix can be found for (`ohl_structure_link::Problem`); OHL-Structure's Joint details list them first with the fixes that worked when tried on a copy of the structure (in the background), each one undo step (`joint_fixes`). Nothing is changed by itself.
 - Built, in active development, not approved yet.
 
-**One window per plan; the sheets are the Profile sheets (owner, 2026-11-08)**
+**One window per plan; the sheets are the Profile sheets (decided 2026-11-08)**
 
-- Owner: "in plans and profile sheets i only have the profile sheets so it should just be named profile sheets. then the menu for route plan, situation plan or phase plan open the same window where i can shift between them which shouldn't be the purpose. i would like to have one menu per type that isn't opening the same window as others and have the window be similar in size and content".
+- Asked (2026-11-08): "in plans and profile sheets i only have the profile sheets so it should just be named profile sheets. then the menu for route plan, situation plan or phase plan open the same window where i can shift between them which shouldn't be the purpose. i would like to have one menu per type that isn't opening the same window as others and have the window be similar in size and content".
 - Plans & sheets lists **Profile sheets…**; **Route plan…** and **Situation plans…** together; **Phase plan…**; **Plan set…**. Each opens its own window (`plans_window::PlanWindows`) with no tabs to the others, keeping its own paper, scale, formats and folder; the phase plan alone keeps its alignments drawn together in the project, as before.
 - The sheets window, its menu item, the profile view's menu and button are now **Profile sheets** (before: Plan and profile sheets, 2026-11-07).
 - Every plan window is as wide (540 points) and first opens at the same place (top right); the plans offer their formats in the sheets window's order.
 - Built, in active development, not approved yet.
 
-**Each plan its own sheet template (owner, 2026-11-08)**
+**Each plan its own sheet template (decided 2026-11-08)**
 
-- Owner: "for the plans (phase plan, route plan etc.) they should all have their own template separate from the profile plan but defined in a similar way".
+- Asked (2026-11-08): "for the plans (phase plan, route plan etc.) they should all have their own template separate from the profile plan but defined in a similar way".
 - The Route plan, Situation plans and Phase plan windows each have a **Template** row as the Profile sheets window's (the template list, Load file…, Save as file…) and **Values of the template** (title block) and **Revisions** sections; each plan keeps its own template and values in the project (`app.plan_sheets.<plan>.<line>`, `PlanSheet`). None kept yet (a project from before): each plan starts on the sheets' template it took until now, then keeps its own.
 - A plan set's drawing takes its plan window's template and values, the profile sheets the Profile sheets window's; a template the set names wins, as before. The plans still take the sheets window's routes and weather cases.
 - Built, in active development, not approved yet.
 
 ## 2026-11-07
 
-**Joint tools pick before they drag; Rotate member in the close-up (owner, 2026-11-07)**
+**Joint tools pick before they drag; Rotate member in the close-up (decided 2026-11-07)**
 
-- Owner: "the tool to move the end of a member is difficult to use as it's not always understandable on which member it's active … with a simple click highlight the member clicked and then click and drag edits the end of the member. same for the tools that move bolts … a tool to rotate a member that would be directly seen in the 3d configuration of the joint".
+- Asked (2026-11-07): "the tool to move the end of a member is difficult to use as it's not always understandable on which member it's active … with a simple click highlight the member clicked and then click and drag edits the end of the member. same for the tools that move bolts … a tool to rotate a member that would be directly seen in the 3d configuration of the joint".
 - Member end and Move bolt (face view and member view): a click picks the member end or bolt under the pointer (drawn blue; a thin outline on what a click would pick); a drag moves only what is picked; a drag started on something else picks it and moves nothing. One rule for the three tools (`detail_tools::press`), unit-tested.
-- Rotate member, a tool of the Detail view's hotbar (owner: "the rotation tool should also go in the hotbar … not at the top"), acting in the joint's close-up: click picks a member (its axis blue, its Roll row shown); a sideways drag on it turns its roll, half a degree a point in steps, drawn turned while dragged (the member's section and bolts turned about its axis, `close_up::rolled`, pieces cut for that preview apart from the joint's); let go sets the roll (`Act::Roll`, one undo step). The plates and other members are worked out again once it is set, not during the drag. A tool taken from the hotbar in the other view switches the joint to the view it acts in (Rotate member: the close-up; the bolt and end tools: the face view; Edit stays).
-- Tool steps (owner: "the rotation should be 5 degrees by default and for the end 5 mm as today but there should be a tool parameter somewhere in the app where it can be changed"): a **step** field in the strip above the drawing while Member end (mm, 0.5–100) or Rotate member (degrees, 0.5–90) is held, kept between runs with the window's arrangement (`ToolSteps`). Add bolt and Move bolt keep their placement by the code's distances (along to 5 mm), unchanged.
+- Rotate member, a tool of the Detail view's hotbar (asked: "the rotation tool should also go in the hotbar … not at the top"), acting in the joint's close-up: click picks a member (its axis blue, its Roll row shown); a sideways drag on it turns its roll, half a degree a point in steps, drawn turned while dragged (the member's section and bolts turned about its axis, `close_up::rolled`, pieces cut for that preview apart from the joint's); let go sets the roll (`Act::Roll`, one undo step). The plates and other members are worked out again once it is set, not during the drag. A tool taken from the hotbar in the other view switches the joint to the view it acts in (Rotate member: the close-up; the bolt and end tools: the face view; Edit stays).
+- Tool steps (asked: "the rotation should be 5 degrees by default and for the end 5 mm as today but there should be a tool parameter somewhere in the app where it can be changed"): a **step** field in the strip above the drawing while Member end (mm, 0.5–100) or Rotate member (degrees, 0.5–90) is held, kept between runs with the window's arrangement (`ToolSteps`). Add bolt and Move bolt keep their placement by the code's distances (along to 5 mm), unchanged.
 - Built, in active development, not approved yet.
 
-**The plan windows laid out alike (owner, 2026-11-07)**
+**The plan windows laid out alike (decided 2026-11-07)**
 
-- Owner: "make sure that the menu for the plans look similar … to ease the user experience. But each keep their own parameters and functionality".
+- Asked (2026-11-07): "make sure that the menu for the plans look similar … to ease the user experience. But each keep their own parameters and functionality".
 - Plans & sheets › Plan and profile sheets… and Plans & sheets › Plans share one layout (`export_form`): the same frame (width, scrolled above 85 % of the window), an intro line, one settings grid with Template, Route, Paper, Scale first, each window's own rows, Formats (ticks in a row, each format's description on hover) and Folder (**Choose…**) last, the window's own sections, then the error and **Export**. The sheets window's rows Sheets/Scales are now Paper/Scale; its folder moved into the grid. The Plans window shows the template and route it takes (set in the sheets window, a button there). Settings unchanged in each.
 - The sheets window's scroll area now takes the height allowed (it stopped at egui's default minimum before).
 
-**One name for the plan-and-profile sheets window (owner, 2026-11-07)**
+**One name for the plan-and-profile sheets window (decided 2026-11-07)**
 
-- Owner: the menu Plans & sheets › Drawings… and the profile view's Sheets menu open the same window; the names should be the same.
+- Asked (2026-11-07): the menu Plans & sheets › Drawings… and the profile view's Sheets menu open the same window; the names should be the same.
 - Now **Plan and profile sheets** everywhere: the menu item (Plans & sheets › Plan and profile sheets…), the window's title, the profile view's menu above the view and its button to open the window. The docs and help texts that still said File › Export › Drawings… or Export › Plans (the menus before Plans & sheets) say Plans & sheets.
 
-**Theory and commands made clear and illustrated (owner, 2026-11-07)**
+**Theory and commands made clear and illustrated (decided 2026-11-07)**
 
-- Owner: "make sure the full theory is clear and illustrated and same for
+- Asked (2026-11-07): "make sure the full theory is clear and illustrated and same for
   the commands in the docs". After an audit of the 27 theory pages and
   the 98 commands: stale statements corrected (the wind on the structure
   bodies takes a direction; the member checks by code exist), a broken
@@ -11808,7 +11808,7 @@ structwind-001 moved by hand derivation (Σ Fy 2906.73 → 2910.92 N).
   catenary and ruling span (no textbook cited), the non-linear curves'
   practice, the jumpers' bending stiffness factor, the structure wind's
   solidity and shielding terms, Markt and Mengele's formula.
-- **An invented LiDAR tile** (owner: "add a small synthetic LAS tile for
+- **An invented LiDAR tile** (asked: "add a small synthetic LAS tile for
   the examples"): `examples/synthetic-line/synthetic-lidar.las` (39 000
   points, LAS 1.2), made by `make_synthetic_lidar.py` from the example's
   ground and its wires solved at 15 °C, with trees placed so that the
@@ -11818,9 +11818,9 @@ structwind-001 moved by hand derivation (Σ Fy 2906.73 → 2910.92 N).
   none of the parameter file's; `ohl sheet-templates` no longer lists the
   library's unchanged copy of the built-in template twice.
 
-**The plans take the template as the sheets do (owner, 2026-11-07)**
+**The plans take the template as the sheets do (decided 2026-11-07)**
 
-- Owner: "the template capabilities for the situation plans have to be
+- Asked (2026-11-07): "the template capabilities for the situation plans have to be
   similar as for the profiles (with plan head, logo, revision and so on)".
   The route, situation and phase plans now draw the template's revision
   and stringing tables, key map, notes and legend where it places them,
@@ -11835,25 +11835,25 @@ structwind-001 moved by hand derivation (Σ Fy 2906.73 → 2910.92 N).
   table unless the user gives the field a value (before: the field's
   default, "A", whatever the table).
 
-**The plugin SDK: templates, a check, versions kept (owner, 2026-11-07)**
+**The plugin SDK: templates, a check, versions kept (decided 2026-11-07)**
 
-- The owner chose four improvements: `ohl plugin new` (a plugin of any
+- **Decision (2026-11-07):** four improvements: `ohl plugin new` (a plugin of any
   kind from a template, building outside the repository), `ohl plugin
   check`, a compatibility guard, and the versioning rules written down
   ([ADR-0012](../adr/0012-plugin-interface-versions.md), proposed). The
-  interface's two numbers stay as they are (owner: "leave as is, document
-  it"): `sdk = "0.3"` is the version, the WIT package `ohl:plugin@0.1.0`
+  interface's two numbers stay as they are (**Decision (2026-11-07):**
+  "leave as is, document it"): `sdk = "0.3"` is the version, the WIT package `ohl:plugin@0.1.0`
   changes only with a breaking change.
 - Found on the way: `ohl plugin info` failed on a plugin offering only
   sheet templates, wire colours or member capacities (it fell back to the
   minimal world, which asks `span-load`); it now describes any world by
   its `describe`. The applications were not affected.
-- Every plugin of the repository and the owner's private ones pass `ohl
+- Every plugin of the repository and the private ones pass `ohl
   plugin check` unchanged; nothing a plugin implements changed.
 
-**A shared UI crate, `ohl-ui` (owner, 2026-11-07)**
+**A shared UI crate, `ohl-ui` (decided 2026-11-07)**
 
-- The owner approved the plan of 2026-10-27 and adding the crate to what
+- **Decision (2026-11-07):** the plan of 2026-10-27 approved, and adding the crate to what
   `ohl-structure-app` may use. Built: the look, messages, notices, long tables,
   the drawing of the artwork, the glyph test's helpers. Not moved yet: the
   hotbar's drawing, the check footer ([A shared UI crate](ui-shared.md)).
@@ -11861,7 +11861,7 @@ structwind-001 moved by hand derivation (Σ Fy 2906.73 → 2910.92 N).
   errors is now 160 points high as OHL-Design's (120 before), the small
   differences being kept as parameters.
 
-**The field windows share their setup (owner, 2026-11-07)**
+**The field windows share their setup (decided 2026-11-07)**
 
 - The Electric and the Magnetic field windows were two copies of about 2,300
   lines each. What they have word for word is now one module, `field_common`:
@@ -11871,7 +11871,7 @@ structwind-001 moved by hand derivation (Σ Fy 2906.73 → 2910.92 N).
   voltages and the floor, or currents, circuit ends and the cut-off; its
   settings, results and views. Meant to change nothing the user sees.
 
-**Plan headings and the scale bars' box (owner, 2026-11-07)**
+**Plan headings and the scale bars' box (decided 2026-11-07)**
 
 - `{heading}` on the route, situation and phase plans says what the plan is,
   in the template's words (`… : route plan`), no longer "plan and profile".
@@ -11881,7 +11881,7 @@ structwind-001 moved by hand derivation (Σ Fy 2906.73 → 2910.92 N).
   (the bar up, about 20 mm, overran the 16 mm box), so the bottom row of such
   sheets is a few millimetres taller and the panels that much lower.
 
-**The sheet templates explained with drawings** (owner, 2026-11-07: "make
+**The sheet templates explained with drawings** (asked 2026-11-07: "make
 sure the templates for the plans and all the parameters … are clearly
 explained and with graphical illustrations"). The guide
 [Sheet templates](../user-guide/sheet-templates.md) is rewritten: a section per
@@ -11909,7 +11909,7 @@ at a large scale overrun their 70 × 16 mm box in the bottom row.
 ## 2026-11-05
 
 **Radial ground clearances within the reach; `ohl zones` progress**
-(owner, 2026-11-05: the radial check of a real line with a design
+(reported 2026-11-05: the radial check of a real line with a design
 code's preset reached its time limit, fast at first, then slower).
 Measured, not a memory problem: the memory stayed flat (6–10 GB); the
 time went into the ground's swing-arc lines on spans 30–50 m above the
@@ -11926,7 +11926,7 @@ reported ("nothing within reach"). The vertical is unchanged.
 `ohl zones` writes its progress to the standard error every 30 s.
 Built, in active development, not approved yet.
 
-**Members seated in 3D, bolts on both legs, bolts in 3D** (owner,
+**Members seated in 3D, bolts on both legs, bolts in 3D** (asked
 2026-11-05: "draw them at the right place in 3d also give the
 possibility to define on which surface of the member are the bolts we
 might need them on both side of a corner"). Built, in active
@@ -11941,7 +11941,7 @@ cross-section (on the safe side; ends already given `leg = "both"` with
 gauge lines get twice the holes they had: a lower net-section capacity);
 both legs bolt onto the same `onto`.
 
-**Lap joints, double covers and continuous members** (owner, 2026-11-05:
+**Lap joints, double covers and continuous members** (asked 2026-11-05:
 "have a profile slide into the other … and be directly bolted to the
 other … and also have the possibility to have 2 plates on each side of
 the profile … 2 shear planes", "also add the continuous … it's just one
@@ -11970,14 +11970,14 @@ proposes the pairs, nothing sets it by itself). Decided on the way:
   hold the inner one's bolts.
 
 **Falling trees stop at the ground; the radial check keeps its precision**
-(owner, 2026-11-05: "Go ahead with trees until ground and keep precision
+(**Decision (2026-11-05):** "Go ahead with trees until ground and keep precision
 for the radial"). After the comparison with another program on a real
 line, which lets a falling trunk rotate on through a steep slope (a few
 hundred points on one steep connector span found by it only), the
 physical rule stays: the trunk sweeps down to its resting angle on the
 ground ([theory](../theory/lidar-analysis.md)) — marked there as not
-conservative against a rule ignoring the ground. Then (owner,
-2026-11-05: "for the tree falling part make a toggle in the model to
+conservative against a rule ignoring the ground. Then (**Decision
+(2026-11-05):** "for the tree falling part make a toggle in the model to
 ignore the ground and continue the rotation. this is switched off by
 default but can be added if decided"): `fall_through_ground` — the
 vegetation window's *the trunk turns on through the ground*, a rule
