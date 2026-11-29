@@ -2713,7 +2713,7 @@ no file format change):
 **An end on a plate in its own plane whose axis that plate puts more than
 a plate's thickness out of the flange is laid out up to 40 mm, the offset
 recorded and carried into the analysis by the estimated eccentricities**
-(roadmap O44 L20, L19's question 7a; the owner busy: built on its own,
+(roadmap O44 L20, L19's question 7a; built and
 reported; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#the-welded-plates-axis-offset-carried-into-the-analysis-l20-item-2)).
 
@@ -2743,8 +2743,8 @@ reported; built, in active development, not approved yet;
 **A level plan or hip end lying on no flange of what it bolts onto goes
 onto a plate lying on the level legs of two horizontals meeting at the
 joint, held by its own bolts onto both** (roadmap O44 L20, L19's question
-6 and the owner's "go ahead to improve" of 2026-11-23; the owner busy:
-built on its own, reported; built, in active development, not approved
+6 and **Decision (2026-11-23):** "go ahead to improve"; built and
+reported; built, in active development, not approved
 yet; [theory](../theory/joint-layout.md#a-level-plate-across-two-horizontals-l20)).
 
 - **Format** (structure file version 26, `PLATE_ALSO_BOLTS_VERSION`; older
@@ -2783,15 +2783,16 @@ yet; [theory](../theory/joint-layout.md#a-level-plate-across-two-horizontals-l20
   `[plate.leg_bolts]` since L5o — asked.
 - **Measured**: in the roadmap block and on the theory page (L20 docs).
 - **Not built** (time): L19's question 7a (the own-plane welded plate's
-  axis offset into the analysis) and 7b (the joggle); 7c waits for the
-  owner.
+  axis offset into the analysis) and 7b (the joggle); 7c awaiting a
+  decision (decided 2026-11-24, see
+  [the decisions on L19–L22](#2026-11-24-joint-layout-decisions-on-l19l22-the-joint-layout-and-plugins)).
 
 ## 2026-11-23 (country server: a revision of main made by the server so any designer can export)
 
 **Main's unrecorded changes recorded by the network's server itself
-before an offline export** (ROADMAP O17: phase 12's "left"; the owner's
-question 2 of phase 12, answered 2026-11-20 "go ahead with
-recommendations": "yes for now; a revision of main made by the server
+before an offline export** (ROADMAP O17: phase 12's "left"; question 2
+of phase 12, **Decision (2026-11-20):** "go ahead with
+recommendations" — "yes for now; a revision of main made by the server
 itself (audited) when someone exports, next — so any designer can
 export"; built, in active development, not approved yet;
 [the user guide](../user-guide/server.md#offline-working-sets-phase-12-in-active-development)).
@@ -2814,8 +2815,7 @@ export"; built, in active development, not approved yet;
   made); it moves nothing, gives the exporter nothing more (the file
   holds only what they may see), and is made **on a protected main too**
   (decided as recorded: the session's rule for a protected branch is for
-  changes; this revision changes nothing — the owner's question 1
-  below). The session sees the server's author as an admin of every
+  changes; this revision changes nothing — question 1 below). The session sees the server's author as an admin of every
   model (`ModelRoles`), for this one act.
 - **Tested** on PostgreSQL (`offline_working_sets_go_out_and_come_back`):
   the designer of one route exports while main has never been recorded
@@ -2836,8 +2836,8 @@ export"; built, in active development, not approved yet;
 ## 2026-11-23 (country server: the check windows with an offline file's neighbours)
 
 **OHL-Design's check windows read an offline working set's neighbours**
-(ROADMAP O17: phase 16's and phase 12's "left"; the owner, 2026-11-23:
-"go ahead with the server too"; built, in active development, not
+(ROADMAP O17: phase 16's and phase 12's "left"; **Decision
+(2026-11-23):** "go ahead with the server too"; built, in active development, not
 approved yet; [the user guide](../user-guide/offline-working-set.md#checks-with-the-exports-neighbours)).
 Before, the Offline working set window ran the network's checks with
 the neighbours an offline file holds, but the ordinary check windows ran
@@ -2879,7 +2879,7 @@ line --other-line`").
   CHECKED — no violation among what was checked* instead of *Every rule
   met* — also for a network's working set joined (its "neighbours not
   pulled in" was a note under a ✔ before: found and fixed).
-- **Decided as conservative** (the owner's questions below): **Structure
+- **Decided as conservative** (the questions below): **Structure
   loads, the fields and plugins name the neighbours instead of adding
   them** — the towers shared with another line of the export (the same
   type within 0.5 m, as the network finds twins), the lines within 500 m
@@ -2924,9 +2924,9 @@ line --other-line`").
 **The turns Orient angles sets from the joints' planes are weighed by the
 layout run: each kept only where every joint its members reach is laid
 out no worse and one better, else taken back and offered** (roadmap O44
-L19, L18's questions 1 and 2 and the owner's rule of 2026-11-22, "when
-turning a member both sides should be reverified"; the owner busy: built
-on its own, reported; built, in active development, not approved yet;
+L19, L18's questions 1 and 2 and **Decision (2026-11-22):** "when
+turning a member both sides should be reverified"; built and reported;
+built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#turns-weighed-over-every-joint-they-reach-l19)).
 
 - **Listed by Orient angles** (format: the layout record's `plane_turns`
@@ -2970,10 +2970,10 @@ on its own, reported; built, in active development, not approved yet;
   tower (six towers, twice, load 2.6–7.6): the layout after Orient angles
   median 45.0 / 70.9 s unweighed, 265.7 / 335.3 s weighed (about five and
   a half layouts), 426.7 / 433.9 s both weighed — once per imported tower.
-  Owner questions in the roadmap.
-- **The owner, 2026-11-23**: asked about plates with several bends and
-  welded assemblies of several plates — "go ahead to improve" (roadmap O44
-  L19, item 3). Measured first (an upper bound from the reasons the layout
+  Open questions in the roadmap.
+- **Plates with several bends and welded assemblies of several plates.
+  Decision (2026-11-23):** "go ahead to improve" (roadmap O44 L19, item
+  3). Measured first (an upper bound from the reasons the layout
   gives for the ends it leaves, the weighed column, 78 private towers):
   6 780 ends whose own-plane welded plate would have their outstanding leg
   stand on the flat plate (not freed by a flap in their plane), 5 674 whose
@@ -2996,8 +2996,8 @@ on its own, reported; built, in active development, not approved yet;
 
 ## 2026-11-23 (joint layout: lay out by planes first, rolls from the joints' planes, L18)
 
-**The owner's decisions of 2026-11-22** (roadmap O44 L18; the owner: "the
-axes of the incoming members into a joint define planes together and we
+**Decision (2026-11-22)** (roadmap O44 L18): "the axes of the incoming
+members into a joint define planes together and we
 should have the parts rotated accordingly and then shifted and either
 bolted to each other when possible and if not with a new plate, and if
 there are multiple planes … then we should go from high to low"):
@@ -3027,7 +3027,7 @@ no format change):
 
 - **The planes of a joint** (`joint_planes`): each other end's axis and the
   host's span a plane through the host's axis; ends within 2° (the tool's
-  value, the owner's flatness) one plane; listed high to low (the biggest
+  value, the flatness decided before) one plane; listed high to low (the biggest
   member, then the force where given — the structure file stores none —,
   then the number of ends).
 - **Orient angles v2** (`plane_rolls`, the default; the outline alone kept
@@ -3042,10 +3042,10 @@ no format change):
   L11's proposals applied 38 046 whole (plates 68 392, 2 776 / 1 414);
   both 38 317 (4 450 / 2 593); v2 with each run's turn kept only where every
   joint it reaches is laid out better 37 882 (ends 135 444, 1 935 / 293) —
-  owner questions in the roadmap.
+  open questions in the roadmap.
 - **Lay out joints' default tick** for a plane turn of a run whose roll is
   the program's: on only where every joint it reaches is laid out better
-  with it (the run's guard), else proposed — the owner's "both sides
+  with it (the run's guard), else proposed — the decision "both sides
   reverified" for the automatic case.
 - **Plane by plane, high to low** (step 3): the plan already lays a joint
   out plane by plane (directly where every bolt lands, else one plate per
@@ -3060,7 +3060,7 @@ no format change):
 **The ends across one gap between a built-up member's angles share one
 plate between them; a turn refused after writing is first tried with its
 joints planned without the plates between** (roadmap O44 L17, L16's
-questions 2 and 3; the owner busy: built on its own, reported; built, in
+questions 2 and 3; built and reported; built, in
 active development, not approved yet;
 [theory](../theory/joint-layout.md#one-plate-in-one-gap-a-turn-tried-as-before-the-plates-between-l17);
 no format change).
@@ -3084,7 +3084,7 @@ no format change).
   37 100 → 37 315, member ends 133 075 → 133 265, plates 69 391 → 69 295,
   members left after the clash rounds 11 366 → 11 179, not fitting as
   given 48 → 48, a run again identical 78 of 78; joint by joint 273 better
-  and 47 worse (owner question); against L14 main 1 761 better and 321
+  and 47 worse (open question); against L14 main 1 761 better and 321
   worse.
 
 ## 2026-11-22 (joint layout: the newest step never leaving a joint worse; the plan's face as drawn, L16)
@@ -3092,7 +3092,7 @@ no format change).
 **The plates between a built-up member's angles (L15) no longer change a
 member's roll nor leave a joint worse through the run's fallbacks; an end
 is planned on the face the joint details draw it on** (roadmap O44 L16,
-L15's questions 3 and 4 and its item 4; the owner busy: built on its own,
+L15's questions 3 and 4 and its item 4; built and
 reported; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#the-newest-step-never-leaving-a-joint-worse-the-plans-face-as-drawn-l16);
 no format change).
@@ -3134,16 +3134,16 @@ no format change).
   left after the clash rounds 11 670 → 11 744 → 11 366, not fitting as
   given 50 → 48 → 48, a run again identical 78 of 78; joint by joint
   against L14 main 218 worse → 81 (1 490 → 1 517 better); the face as
-  drawn alone 227 better and 221 worse (owner question); the time per
+  drawn alone 227 better and 221 worse (open question); the time per
   tower +2 % to +3 %.
 
 ## 2026-11-22 (joint checks: a member's own steel and its plate under the force followed through, L14's question 2)
 
-**The owner's answers of 2026-11-22**: L13's questions 1 to 7 approved as
-recommended ("for L13 go with recommendations"); L14's question 2 — **yes**
-("you should check the impact on the bolt on the other member to make it
-safe"); L14's other questions (1, 3 to 6) not answered explicitly: kept as
-built and recommended.
+**Decision (2026-11-22):** "for L13 go with recommendations" — L13's
+questions 1 to 7 approved as recommended. **Decision (2026-11-22)** on
+L14's question 2 — **yes**: "you should check the impact on the bolt on
+the other member to make it safe". L14's other questions (1, 3 to 6) not
+decided explicitly: kept as built and recommended.
 
 **At a member's own end bolts that carry ends laid onto it, its own steel
 there and a plate's own checks under those bolts now take the force followed
@@ -3184,7 +3184,7 @@ before).
 
 **An end across the gap between a built-up member's angles goes onto a plate
 between them, as thick as the gap** (roadmap O44 L15, L14's item 3 — J6's
-rest; the owner busy: built on its own, reported; built, in active
+rest; built and reported; built, in active
 development, not approved yet;
 [theory](../theory/joint-layout.md#a-plate-between-a-built-up-members-angles-l15)).
 **Format: structure file version 25**, a plate's `between` (it lies between
@@ -3197,7 +3197,7 @@ written at 25 only when a plate says so.
   pointing across it (L13's seat by the plane puts plan members there).
 - **The plate**: on that back, as thick as the gap (the section's), laid
   out only where the gap is at least half the thickest leg on it
-  (`BETWEEN_LEAST`, the program's value — owner question); a plane of its
+  (`BETWEEN_LEAST`, the program's value — open question); a plane of its
   own; the ends on its far face pulled back clear of the other angle (the
   member's own steel across the gap now in their way); never bolted
   directly in the gap.
@@ -3222,7 +3222,7 @@ written at 25 only when a plate says so.
   35 964 → 37 059, member ends 130 902 → 133 015, plates 67 928 → 69 226,
   members left after the clash rounds 12 260 → 11 670, joints that do not
   fit as given 50 → 50, a run again identical 78 of 78; joint by joint
-  1 490 better and 218 worse (owner question); 3 327 plates between the
+  1 490 better and 218 worse (open question); 3 327 plates between the
   angles; the joint checks of their members' bolts fail as often as the
   run's other plates' (5 % of rows against 6.9 %), checked as thick as
   they are.
@@ -3235,7 +3235,7 @@ written at 25 only when a plate says so.
 
 **Where nothing runs through a joint, the base member's own end bolts are
 bolted onto the gusset lying on its flange and hold it** (roadmap O44 L14,
-the owner's answer of 2026-11-22 to L12's question 3, also L10's question
+the decision of 2026-11-22 on L12's question 3, also L10's question
 5; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#the-base-members-end-bolts-as-the-gussets-holding-bolts-l14)).
 **Format: structure file version 24**, a plate's `held_by` (the member whose
@@ -3677,7 +3677,7 @@ The owner, 2026-11-21, on the eight questions of the joint layout's
 **The web viewer's "Sign in with your organisation", OHL-Design's
 Offline working set window for a network, and network schema 8
 deleting the branches' old rows of the spatial index** (ROADMAP O17:
-phase 15's "left" and its owner questions 2 and 8, phase 12's "left";
+phase 15's "left" and its open questions 2 and 8, phase 12's "left";
 built, in active development, not approved yet;
 [the web viewer's sign-in](../user-guide/sign-in.md#in-the-web-viewer),
 [the window](../user-guide/offline-working-set.md),
