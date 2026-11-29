@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Internal clearances** (roadmap O6, first part; owner, 2026-10-25):
+//! **Internal clearances** (roadmap O6, first part; decided 2026-10-25):
 //! the electrified parts at each structure against the structure's own
 //! body, as solved in each weather case — `ohl internal` (and the desktop
 //! application's window, written apart).
@@ -18,7 +18,7 @@
 //!   solved;
 //! - **the live end of each string** with an electrified volume: its
 //!   wire point as solved (the string's bottom, not in still air). A
-//!   string without one is left to the conductor (owner, 2026-10-27): its
+//!   string without one is left to the conductor (decided 2026-10-27): its
 //!   wire point is the conductor's clamp, already measured to the
 //!   conductor's surface;
 //! - **the volumes on the strings** (second part, 2026-10-25): each
@@ -56,7 +56,7 @@
 //! Rules ([`InternalRule`], `[[internal_rule]]` tables of a rule file
 //! `.ohlr`) give the weather cases, the voltages, the required distance (a
 //! distance or by voltage, as the clearance rules; optionally another in
-//! the cases with wind, `distance_wind`: owner, 2026-10-19) and which
+//! the cases with wind, `distance_wind`: decided 2026-10-19) and which
 //! parts. One row per rule, structure, case and part: its smallest
 //! distance to the body and the grounded shapes, the nearest member or
 //! shape and the required distance; the worst first.
@@ -71,7 +71,7 @@ use crate::geometry::{P3, closest_between_segments, closest_segment_triangle, di
 use crate::rules::Requirement;
 use crate::volumes::{Convex, StringAt, separation};
 
-/// The reach along a span from its clamp when a rule gives none, m (owner,
+/// The reach along a span from its clamp when a rule gives none, m (decided
 /// 2026-10-25).
 pub const DEFAULT_REACH: f64 = 20.0;
 
@@ -85,7 +85,7 @@ pub struct InternalRule {
     /// Nominal voltages of the parts checked, kV; empty: every
     /// electrified part (as the clearance windows' rules).
     pub voltages: Vec<f64>,
-    /// Only the parts of systems of this insulation level (owner,
+    /// Only the parts of systems of this insulation level (decided
     /// 2026-11-11; `insulation = "low"` / `"high"`;
     /// [`ohl_line::electrical::System::insulation`], high when the system
     /// gives none); none: every part, whatever its system's level.
@@ -327,7 +327,7 @@ impl RawInternalRule {
 }
 
 /// The circuits no rule takes because of the rules' insulation
-/// conditions (owner, 2026-11-11): an electrified section whose voltage a
+/// conditions (decided 2026-11-11): an electrified section whose voltage a
 /// rule takes, but only rules of the other insulation level — none
 /// without the condition, none of its own level. Not skipped silently:
 /// one note per circuit, "NOT CHECKED, NOT ON THE SAFE SIDE: …".
@@ -1352,7 +1352,7 @@ fn pieces_at(
             }
             if rule.string_ends {
                 for st in shape.strings.get(p).into_iter().flatten() {
-                    // Only a string with an electrified volume (owner,
+                    // Only a string with an electrified volume (decided
                     // 2026-10-27): without one its wire point is the
                     // conductor's clamp, measured with the conductor (to
                     // its surface, nearer than the bare point).
@@ -1521,7 +1521,7 @@ mod tests {
         assert_eq!(b.last().unwrap(), &[50.0, 0.0, 0.0]);
     }
 
-    /// The insulation condition of a rule (owner, 2026-11-11): a rule
+    /// The insulation condition of a rule (decided 2026-11-11): a rule
     /// with `insulation = "low"` / `"high"` takes only the parts of the
     /// systems of that level (a system that gives none is high); a rule
     /// without it takes every part, as before. Every rule that takes a
@@ -1776,7 +1776,7 @@ mod tests {
         .unwrap();
         assert!(r.rows.iter().all(|x| x.structure == sid));
         // No volumes on the strings: their ends are left to the
-        // conductors (owner, 2026-10-27).
+        // conductors (decided 2026-10-27).
         assert!(
             !r.rows
                 .iter()
@@ -2164,7 +2164,7 @@ mod tests {
             }
         );
         assert!(b.conductors && !b.jumpers && b.string_ends && !b.shapes);
-        // With wind its own distance (owner, 2026-10-19), else the one by
+        // With wind its own distance (decided 2026-10-19), else the one by
         // voltage; the first rule the same in both.
         assert_eq!(b.required(220.0, true, 0.0).unwrap(), 0.8);
         assert_eq!(b.required(220.0, false, 0.0).unwrap(), 2.0);

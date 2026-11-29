@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! A section in the blocks over frictionless sheaves (owner decision
+//! A section in the blocks over frictionless sheaves (decision
 //! 2026-10-25): the wire runs over a sheave at every suspension clamp, so
 //! its **tension along the wire** is the same on both sides of each sheave
 //! (not its horizontal tension). On an inclined span the two differ by

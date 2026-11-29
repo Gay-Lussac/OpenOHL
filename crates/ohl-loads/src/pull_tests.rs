@@ -4,7 +4,7 @@
 
 //! The spans' horizontal pulls sent with the loads
 //! ([`AttachmentLoad::pull_back`], [`AttachmentLoad::pull_ahead`]) and a
-//! structure that takes no load case (owner, 2026-11-10).
+//! structure that takes no load case (decided 2026-11-10).
 
 use std::path::Path;
 

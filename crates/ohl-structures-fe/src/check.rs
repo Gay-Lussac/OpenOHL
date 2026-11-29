@@ -36,7 +36,7 @@
 //! - **Tension-only members**: tension as trusses; their compression —
 //!   never above their own buckling load, which the solver caps
 //!   ([`crate::solve::buckling_loads`]; none at all when the model says
-//!   `[analysis] tension_compression = "none"`, owner 2026-11-15: then
+//!   `[analysis] tension_compression = "none"`, decided 2026-11-15: then
 //!   every shortened one is slack, "slack (no compression)") — against
 //!   the member's
 //!   `capacity_compression`, else the allowable compression, else area ×
@@ -51,7 +51,7 @@
 //!   while it is in the model (its moments too).
 //! - **Modelling members** (`check = false`, a tower program's fictitious
 //!   members): solved, not checked ([`NOT_CHECKED`], no usage).
-//! - **Optional, off by default** (owner 2026-11-15): redundant members
+//! - **Optional, off by default** (decided 2026-11-15): redundant members
 //!   also for a share of the compression in the member they brace
 //!   (`[analysis] redundant_force`, [`redundant_supports`],
 //!   [`REDUNDANT_FORCE`]); every member for a climbing load alone
@@ -159,7 +159,7 @@ pub fn marks_note(usage: &[MemberUsage]) -> String {
 pub const ASSUMED: &str = "[assumed:";
 
 /// The mark before what a member's check could not do, so that its usage
-/// may be too low (owner 2026-11-08: "stay on the safe side and … explain
+/// may be too low (decided 2026-11-08: "stay on the safe side and … explain
 /// why and where"): `[not on the safe side: connection not checked at N4
 /// (no bolts given), …]`. A member with it never passes plainly: the
 /// views show it apart ([`not_safe`]).
@@ -235,7 +235,7 @@ pub const PLUGIN_NOT_RUN: &str = "NOT CHECKED, NOT ON THE SAFE SIDE: the member 
      overloaded member would not be found; run the check with the design code's plugin";
 
 /// The largest bending moments along a member, about its local y and z
-/// (N·m), between its joints (2026-11-08, owner: "stay on the safe
+/// (N·m), between its joints (decided 2026-11-08: "stay on the safe
 /// side"): from its end forces and the load along it they include (a
 /// frame's self-weight), the moment at every point x — M_y(x) = M_y,i +
 /// x F_z,i + q_z x² / 2, M_z(x) = M_z,i − x F_y,i − q_y x² / 2 — its
@@ -416,7 +416,7 @@ pub fn member_usage_with(
 }
 
 /// The mark before a redundant member's nominal force check in what
-/// governs (`[analysis] redundant_force`, owner 2026-11-15): `[redundant
+/// governs (`[analysis] redundant_force`, decided 2026-11-15): `[redundant
 /// force: 2.5 % of 37.0 kN, the compression of L12 at N4 (the member it
 /// braces): 0.93 kN, 6 % — own force governs]`.
 pub const REDUNDANT_FORCE: &str = "[redundant force:";
@@ -589,7 +589,7 @@ pub fn redundant_supports(
 }
 
 /// A redundant member's usage `own` with its nominal force check
-/// (`[analysis] redundant_force`, owner 2026-11-15): `share` of the
+/// (`[analysis] redundant_force`, decided 2026-11-15): `share` of the
 /// compression in the member it braces (`supported`,
 /// [`redundant_supports`]), checked in compression and in tension (the
 /// direction of the bracing force is not known; a tension-only member or
@@ -724,7 +724,7 @@ pub struct Climbing {
     pub words: String,
 }
 
-/// The optional climbing-load check (`[analysis] climbing_load`, owner
+/// The optional climbing-load check (`[analysis] climbing_load`, decided
 /// 2026-11-15; every member whatever its slope since 2026-11-25). ASCE
 /// 10-97 commentary C2.2: members "that may be used for support by
 /// maintenance personnel when climbing" should carry a vertical load of
@@ -882,7 +882,7 @@ fn climbing_member(
 
 /// The climbing check in words, for the notes (none: off): how many
 /// members were checked, how many exceed first yield (the worst named),
-/// and those not checked — said apart from the load cases' usage (owner
+/// and those not checked — said apart from the load cases' usage (decided
 /// 2026-11-15: a separate result).
 pub fn climbing_note(model: &Model, climbing: &[Climbing]) -> Option<String> {
     let p = model.analysis.climbing_load?;
@@ -1340,7 +1340,7 @@ pub enum UsageClass {
     Over,
     /// Within its capacity, but part of the check not done
     /// ([`NOT_SAFE`]): its usage may be too low — never a plain pass
-    /// (owner 2026-11-08).
+    /// (decided 2026-11-08).
     NotSafe,
 }
 

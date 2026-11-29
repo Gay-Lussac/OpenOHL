@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! A library file changed on both sides of a merge, merged **entry by
-//! entry** (owner, 2026-11-10; before, the file was one conflict and one
+//! entry** (decided 2026-11-10; before, the file was one conflict and one
 //! side's work was redone by hand): two lines each adding a weather case,
 //! a rule or a cable to the same file, or changing different entries or
 //! different values of one entry, combine by themselves.

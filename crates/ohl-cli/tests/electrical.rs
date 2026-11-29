@@ -448,7 +448,7 @@ fn field_presets_from_a_plugin() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// `ohl electrical fields` (owner, 2026-10-31: "Ok for 1 but keep it
+/// `ohl electrical fields` (decided 2026-10-31: "Ok for 1 but keep it
 /// clean"): both fields in one run on the same cut (at an alignment
 /// station) and points, one results set holding both documents, one
 /// report of a preset plugin with both; a cut without a station or on an

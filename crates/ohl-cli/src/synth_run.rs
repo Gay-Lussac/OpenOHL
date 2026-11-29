@@ -13,7 +13,7 @@ use ohl_synth::{Settings, project};
 
 #[derive(Subcommand)]
 pub enum SynthCommand {
-    /// Generate a synthetic country (invented lines; the owner's size by
+    /// Generate a synthetic country (invented lines; the target size by
     /// default: 12 000 pylons, 2.5 systems each on average) into DIR:
     /// country.ohl (one project holding every route, as today's code
     /// would), summary.json (counts, the line's SHA-256, LiDAR samples

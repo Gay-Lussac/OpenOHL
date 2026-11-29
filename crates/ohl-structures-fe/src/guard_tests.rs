@@ -170,7 +170,7 @@ fn p_delta_stopped_just_above_the_tolerance_is_accepted() {
     }
 }
 
-/// A joint moving far relative to its own members (owner 2026-11-15): the
+/// A joint moving far relative to its own members (decided 2026-11-15): the
 /// star 2° off its plane under 150 kN moves J about 0.2 m down (3 EA/L
 /// sin² 2° ≈ 0.77 MN/m) — a fifth of its 1 m members, far below the
 /// structure's own limit (half of its 2.3 m): solved, and said in a

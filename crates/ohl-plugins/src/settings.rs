@@ -83,7 +83,7 @@ pub fn shared_storage_dir() -> Option<PathBuf> {
 /// For the command line: what the user allowed the plugins in the
 /// applications' plugin manager (the shared settings, [`shared_storage_dir`])
 /// applies here too, so that a plugin allowed once there is not held to the
-/// defaults by `ohl` (owner report 2026-10-27). Nothing read (no settings
+/// defaults by `ohl` (reported 2026-10-27). Nothing read (no settings
 /// yet, or unreadable: said in `Err`): nothing allowed.
 pub fn load_shared_consents() -> Result<(), String> {
     let Some(dir) = shared_storage_dir() else {
@@ -157,7 +157,7 @@ pub fn consent_key(name: &str, version: &str) -> String {
 
 /// Forgets what the user allowed plugin `name`, every version of it:
 /// when the plugin is removed or installed again, so that more time or
-/// memory is asked for again (owner, 2026-11-12). Whether anything was
+/// memory is asked for again (decided 2026-11-12). Whether anything was
 /// forgotten.
 pub fn forget_consents(allowed: &mut BTreeMap<String, Consent>, name: &str) -> bool {
     let before = allowed.len();

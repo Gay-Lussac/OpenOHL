@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Wire to wire on the swing arc** (owner, 2026-10-28): the line's own
+//! **Wire to wire on the swing arc** (decided 2026-10-28): the line's own
 //! wires checked against each other while the same wind swings them all
 //! together from still air to the full blowout of a side, every pressure
 //! between included (theory: Clearances › Wire to wire on the swing arc).

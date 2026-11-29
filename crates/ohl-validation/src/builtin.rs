@@ -237,7 +237,7 @@ fn own_weight(inputs: &Inputs, default_key: &str) -> Result<ForcePerLength, Stri
 /// With optional input `weight_temperature` (the data sheet's reference
 /// temperature of the own weight): `state` with its own weight taken per
 /// metre of unstressed cable at `known` instead,
-/// \\( w\\, e^{-\alpha (t_{known} - t_w)} \\) (owner decision
+/// \\( w\\, e^{-\alpha (t_{known} - t_w)} \\) (decision
 /// 2026-10-21), the load's own weight part with it (ice and wind as
 /// given). Without it the weight is the known state's, as given.
 fn weight_at_known(

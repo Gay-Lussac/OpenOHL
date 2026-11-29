@@ -78,12 +78,12 @@ mod scoped;
 // authority's models and tile index).
 #[path = "network_offline.rs"]
 mod offline;
-// Phase 13 (owner, 2026-11-20: phase 10's question 1): the checks'
+// Phase 13 (decided 2026-11-20: phase 10's question 1): the checks'
 // worker thread (a child module: it takes its snapshot of the
 // authority's models and tile index).
 #[path = "network_checks.rs"]
 mod checks;
-// Phase 14 (owner, 2026-11-20: phase 12's question 6): the exports'
+// Phase 14 (decided 2026-11-20: phase 12's question 6): the exports'
 // thread (a child module: it takes what an export holds on the authority).
 #[path = "network_exports.rs"]
 mod exports;
@@ -119,7 +119,7 @@ pub(crate) use exports::ExportGate;
 pub(crate) const HEAVY_MAX_WAIT: Duration = Duration::from_secs(2);
 
 /// The days a personal invitation printed by `ohl network serve` is valid
-/// by default (phase 13's question 4, the owner's recommendation: once
+/// by default (phase 13's question 4, the recommendation: once
 /// OHL-Design shows an expired invitation — its sign-in window does since
 /// 2026-11-20). `NetOptions::invite_days` none: until reissued.
 pub const DEFAULT_INVITE_DAYS: u32 = 90;
@@ -186,11 +186,11 @@ pub struct NetOptions {
     pub invite_days: Option<u32>,
     /// Phase 13: OIDC sign-in (none: personal invitations only).
     pub oidc: Option<Arc<crate::oidc::Oidc>>,
-    /// Phase 13 (owner, 2026-11-20): scoped checks computed on a worker
+    /// Phase 13 (decided 2026-11-20): scoped checks computed on a worker
     /// thread of their own, from a snapshot (false: on the authority, as
     /// before — measurements, tests of the same result).
     pub check_worker: bool,
-    /// Phase 14 (owner, 2026-11-20): offline working sets written on a
+    /// Phase 14 (decided 2026-11-20): offline working sets written on a
     /// thread of their own, decided on the authority (false: written on
     /// the authority, as before — measurements, tests of the same file).
     pub export_worker: bool,
@@ -2526,7 +2526,7 @@ impl NetHost {
             self.audit_refused(user, &format!("{code}/{line}: {}", op.describe()), &why);
             return Err(format!("refused: {why}"));
         }
-        // Phase 11, the owner's question 1 of phase 7: a designer of a
+        // Phase 11, decision on question 1 of phase 7: a designer of a
         // part of a route makes new objects inside the part as it is after
         // the command — their parts worked out again then.
         let parts: Vec<(String, String, String)> = if rights.has_route_parts(code) {
@@ -3797,7 +3797,7 @@ impl NetHost {
         .then(|| (self.last_busy + self.options.idle_after).max(Instant::now()))
     }
 
-    /// The idle solve (phase 6; owner, 2026-11-19: the context case solved
+    /// The idle solve (phase 6; decided 2026-11-19: the context case solved
     /// ahead when the server is idle, low priority, its memory bounded):
     /// while no client's job came for [`NetOptions::idle_after`] and no
     /// tile a client asked for is being made, the next tile not kept at

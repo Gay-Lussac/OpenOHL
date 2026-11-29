@@ -509,7 +509,7 @@ fn example_model_parses() {
 
 /// A point a file places along a member (`member`, `at`, written before
 /// 2026-10-21) is on a joint inserted there, the member split into two
-/// continuous pieces of its properties and buckling length (owner
+/// continuous pieces of its properties and buckling length (the
 /// decision 2026-10-21). An L frame (column fixed at the base, beam out
 /// along x) loaded at a quarter of the beam gives the reactions by hand
 /// (P up, −P·1 m about y) and the solution of the same frame with the
@@ -1181,7 +1181,7 @@ fn single_angles_are_checked_axially_by_default() {
         );
         assert!(a.usage.unwrap() < b.usage.unwrap());
         // Left out, the end moments are said with what they would add:
-        // not on the safe side (owner 2026-11-08).
+        // not on the safe side (decided 2026-11-08).
         assert!(
             crate::check::not_safe(&a.governs) && a.governs.contains("would add"),
             "{a:?}"

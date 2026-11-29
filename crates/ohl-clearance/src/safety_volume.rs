@@ -926,7 +926,7 @@ pub fn run(
     Ok(v)
 }
 
-/// What the volumes do not hold, said with every run (owner, 2026-11-12:
+/// What the volumes do not hold, said with every run (decided 2026-11-12:
 /// the safety volumes like the clearance windows — never silent): the
 /// structures rigid; a windy case without the arc and the steps; the
 /// jumpers' bands without a margin.

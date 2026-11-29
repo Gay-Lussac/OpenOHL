@@ -1799,7 +1799,7 @@ impl Session {
         Self::open_store(Box::new(SqliteStore::open(path)?), path, true)
     }
 
-    /// Opens an existing project file to read it only (2026-11-15, owner:
+    /// Opens an existing project file to read it only (decided 2026-11-15:
     /// commands that compute leave the file as it is): read-only
     /// (`SQLITE_OPEN_READ_ONLY`), no journal mode set, no table made, no
     /// upgrade written — its bytes and modification time stay as they
@@ -2490,7 +2490,7 @@ impl Session {
 
     /// A designer (or an admin) applies any command; a viewer only one
     /// that adds, changes or deletes annotations of their own — notes and
-    /// kept measurements (owner, 2026-11-14: a viewer may write notes).
+    /// kept measurements (decided 2026-11-14: a viewer may write notes).
     fn require_to_apply(&self, user: &str, command: &Command) -> Result<(), SessionError> {
         if self.role(user)? == Some(Role::Viewer) {
             let existing = |id: &str| {
@@ -2708,7 +2708,7 @@ impl Session {
                 ));
             }
             // A structure put by a user: its linked attachment points moved
-            // stay on their joints, their offsets following the move (owner
+            // stay on their joints, their offsets following the move (the
             // decision 2026-10-21; [`ohl_line::links::follow_moves`]).
             Command::Put {
                 kind: Kind::Structure,
@@ -3906,7 +3906,7 @@ impl Session {
             self.line.clone()
         };
         // Annotations attached to what the command deleted go with it, in
-        // the same entry (owner, 2026-10-25): one undo brings both back.
+        // the same entry (decided 2026-10-25): one undo brings both back.
         if cascade && objects_changed {
             let gone = annotations::orphaned(
                 objects

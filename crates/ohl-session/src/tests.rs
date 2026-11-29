@@ -2251,7 +2251,7 @@ fn the_routes_upgrade_keeps_library_files() {
     );
 }
 
-/// Annotations (owner, 2026-10-25): apart from the line (its export and
+/// Annotations (decided 2026-10-25): apart from the line (its export and
 /// its state unchanged), checked when put, and deleted with the object
 /// they are attached to in the same entry — one undo brings both back.
 #[test]
@@ -2336,7 +2336,7 @@ fn annotations_are_kept_apart_and_go_with_their_object() {
     assert!(s.line().structure("T3").is_some());
 }
 
-/// A viewer writes notes (owner, 2026-11-14): they add, change, delete,
+/// A viewer writes notes (decided 2026-11-14): they add, change, delete,
 /// undo and redo annotations of their own; another user's annotation and
 /// the line stay closed to them.
 #[test]
@@ -2449,7 +2449,7 @@ fn local_winds_are_one_command_each() {
 }
 
 /// How the spans take their structures' local conditions (Line ›
-/// Criteria › Calculation options, owner 2026-11-03): one command, kept
+/// Criteria › Calculation options, decided 2026-11-03): one command, kept
 /// in the project (read back), undone and redone; a structure's local
 /// conditions put like any edit of it.
 #[test]
@@ -2489,7 +2489,7 @@ fn the_span_rule_and_local_conditions_are_commands() {
     assert_eq!(s.line().solver.local_spans, ohl_line::local::SpanRule::Mean);
 }
 
-/// The in-the-blocks model and a jumper given by its tension (owner
+/// The in-the-blocks model and a jumper given by its tension (the
 /// decision 2026-10-25) are edits like any other: one command each,
 /// undone and redone, kept in the project (read back from it).
 #[test]

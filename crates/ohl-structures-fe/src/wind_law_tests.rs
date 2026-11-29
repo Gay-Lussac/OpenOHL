@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The member wind's force law (owner 2026-11-15): the inclination factor
+//! The member wind's force law (decided 2026-11-15): the inclination factor
 //! against SIA 261:2014 Tableau 74 (p. 112) at its angles and between
 //! them, tapered below θ = 30°, round against sharp-edged shapes, a curve
 //! given as data, the comparison law sin²θ reproducing the member wind
@@ -109,7 +109,7 @@ fn the_sharp_edged_factor_is_tableau_74() {
 }
 
 /// Below θ = 30° (β above 60°) SIA 261 gives nothing: the 60° factor is
-/// tapered with the projected area, k(60°) sin θ / sin 30° (owner
+/// tapered with the projected area, k(60°) sin θ / sin 30° (decided
 /// 2026-11-15) — sharp-edged 1.6 sin θ, round sin θ — continuous at 30°,
 /// 0 along the wind, never below sin θ.
 #[test]

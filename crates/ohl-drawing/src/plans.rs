@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The plans beside the plan-and-profile sheets (owner, 2026-10-23/24,
-//! roadmap O14). The **phase plan** (redrawn after a utility's, owner
+//! The plans beside the plan-and-profile sheets (decided 2026-10-23/24,
+//! roadmap O14). The **phase plan** (redrawn after a utility's, decided
 //! 2026-10-25): every wire a track along the page at its place across the
 //! line, in its phase's colour and its circuit's dashes; each run of
 //! structures with the same arrangement one column with the structure
@@ -354,7 +354,7 @@ fn arrow(
 }
 
 /// The phase plan of route `d` on pages of `page` (the template's frame
-/// and title block), after a utility's phase plan (owner, 2026-10-25):
+/// and title block), after a utility's phase plan (decided 2026-10-25):
 /// every wire a track along the page in its phase's colour and its
 /// circuit's dashes, at its place across the line; each run of
 /// structures with the same arrangement one column (its id, or
@@ -370,11 +370,11 @@ pub fn phase_plan(d: &RouteDrawing, o: &Options, page: &Page) -> Vec<Sheet> {
     phase_plan_of(&[d], o, page)
 }
 
-/// The phase plan of several routes' drawings in one (owner,
+/// The phase plan of several routes' drawings in one (decided
 /// 2026-11-03: "choose which routes and alignments are part of 1 plan"):
 /// their structures one after the other in the order given (a structure
 /// ending one and starting the next drawn once), framed and titled as the
-/// first. Each wire in its own colour (owner, 2026-11-03: the phases
+/// first. Each wire in its own colour (decided 2026-11-03: the phases
 /// "should also follow the colours of the circuits instead of having
 /// their own"), its circuit's dashes.
 pub fn phase_plan_of(ds: &[&RouteDrawing], o: &Options, page: &Page) -> Vec<Sheet> {
@@ -1429,7 +1429,7 @@ mod tests {
     }
 
     /// A wire under a V with a short string below hangs, for the phase
-    /// plan, at the middle of the V's tops on the arm (owner, 2026-10-25),
+    /// plan, at the middle of the V's tops on the arm (decided 2026-10-25),
     /// not at its clamp; a wire with no string near: at its clamp.
     #[test]
     fn a_wire_is_placed_where_its_strings_hang() {
@@ -1484,7 +1484,7 @@ mod tests {
         assert!(edges.1 >= axis.1 - on_paper, "{edges:?} {axis:?}");
     }
 
-    /// The automatic paper (owner, 2026-11-13: "an optimal selection of
+    /// The automatic paper (decided 2026-11-13: "an optimal selection of
     /// paper" for the route plan): the counted sheets are the drawn ones;
     /// the paper chosen holds the route on one sheet and no smaller paper
     /// does; at a scale where not even A0 holds it, A0 with the fewest

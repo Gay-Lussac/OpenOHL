@@ -252,7 +252,7 @@ fn ycbcr_jpeg_tiff(path: &Path, tiled: bool, geo: bool) {
     write_tiff(path, tags, &chunks, chunk_tags);
 }
 
-/// The image crate alone does not read them (the message the owner saw);
+/// The image crate alone does not read them (the message reported);
 /// read here, tiled and in strips: every block's colour within 6 levels
 /// (JPEG at quality 95; the blocks' middles 8 pixels from any edge, where
 /// the subsampled chroma is the block's own); imported with the GeoTIFF

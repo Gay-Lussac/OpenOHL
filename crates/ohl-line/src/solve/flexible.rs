@@ -42,7 +42,7 @@
 //!    limit ([`INTERFACE_TIME_LIMIT`], checked before each pass with the
 //!    last pass's time), the budget's cancel token, each section's own
 //!    budget. A case that does not converge **fails** with its reason
-//!    (owner 2026-11-15) — never the last pass returned as if converged;
+//!    (decided 2026-11-15) — never the last pass returned as if converged;
 //!    the rigid solve is kept with the failure, said rigid.
 //!
 //! Structures without a model, or refused, stay rigid and are listed
@@ -197,7 +197,7 @@ pub struct LinearStructure {
     /// the structure loads (plan phase 4).
     pub body: Vec<Point>,
     /// The move of each point by the structure's measured foot movements
-    /// (line axes, m; owner 2026-11-16, [`crate::feet`]): the structure as
+    /// (line axes, m; decided 2026-11-16, [`crate::feet`]): the structure as
     /// built from its plans and moved at its feet — its rigid-body motion
     /// and elastic distortion, in every case alike. Empty: none.
     pub feet: Vec<Point>,
@@ -409,7 +409,7 @@ pub struct ReferenceForces {
 /// line solved as in any case (jumpers, shared assemblies), once per
 /// distinct stringing temperature, each section's forces from the solve
 /// at its own — the state the structures are drawn in (geometry as
-/// strung, owner 2026-11-15). A case equal to it gives u = 0 exactly.
+/// strung, decided 2026-11-15). A case equal to it gives u = 0 exactly.
 ///
 /// Expected cost: one rigid line solve per distinct stringing temperature
 /// (usually one).

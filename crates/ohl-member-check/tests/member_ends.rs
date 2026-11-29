@@ -450,7 +450,7 @@ fn file(option: &str, all: bool) -> String {
 }
 
 /// The calculation's model takes the joint details only when the file
-/// asks for them at level 4 (owner 2026-11-11). Off (the default): the
+/// asks for them at level 4 (decided 2026-11-11). Off (the default): the
 /// model and every member's capacity are those of the same file without
 /// its connections. On at level 4: the connections read (the bolt, the
 /// shift as an end offset). On at level 3 (an end without its joint

@@ -809,7 +809,7 @@ fn the_ground_clearance_row_gives_the_reserve_to_the_limit() {
 }
 
 /// The route, situation and phase plans take the template as the sheets
-/// do (owner, 2026-11-07): the example template's revision table (its
+/// do (decided 2026-11-07): the example template's revision table (its
 /// newest revision in the title block), legend box, key map and notes on
 /// each plan's page; the route and situation plans with their scale bar
 /// and north arrow.

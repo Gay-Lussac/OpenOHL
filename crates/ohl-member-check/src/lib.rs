@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The member check of a structure by a plugin (the `member-check`
-//! interface, owner 2026-11-11; built, in active development, not
+//! interface, decided 2026-11-11; built, in active development, not
 //! approved yet): a structure file that names a plugin's method
 //! (`[analysis] capacity = "plugin:<plugin>/<method>"`,
 //! [`ohl_structures_fe::model::PluginMethod`]) has its members checked by
@@ -135,7 +135,7 @@ pub fn is_bundled(plugin: &str) -> bool {
 
 /// The bundled plugins checked as the applications start: each found,
 /// loading, giving its method through `member-check-full`. Err: which does
-/// not, and what that means — an error at start (owner 2026-11-17), never a
+/// not, and what that means — an error at start (decided 2026-11-17), never a
 /// fallback to another code.
 pub fn check_bundled() -> Result<(), String> {
     let refused = |what: &str, why: String| {

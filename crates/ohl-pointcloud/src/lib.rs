@@ -296,7 +296,7 @@ pub fn visit_around_with(
     source.visit_with(Some(&corridor), Some(classes), budget, progress, visit)
 }
 
-/// How far a read has got (owner, 2026-10-27: a progress bar in the
+/// How far a read has got (decided 2026-10-27: a progress bar in the
 /// clearance windows): the points of the blocks to read (known once they
 /// are listed, 0 before or when the source cannot tell) and of those
 /// decoded so far; the points handed on. Shared with the window showing

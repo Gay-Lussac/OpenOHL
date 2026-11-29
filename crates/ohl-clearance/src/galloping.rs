@@ -241,7 +241,7 @@ pub struct GallopingParams {
     pub stations: usize,
     /// Weather cases the check applies to (`*` `?` wildcards; empty: all).
     pub cases: Vec<String>,
-    /// How the wires are solved (owner, 2026-11-01: e.g. the final sag
+    /// How the wires are solved (decided 2026-11-01: e.g. the final sag
     /// after load; none: each section's own calculation).
     pub calculation: crate::calculation::Calc,
 }
@@ -420,7 +420,7 @@ pub struct GallopingWire {
 /// The sag of a wire in its swung plane, m: the largest distance of its
 /// points from the chord between its ends, measured square to the span
 /// in plan — across and vertically together — at the chord's point of the
-/// same place along the span (owner, 2026-11-15, "make it safe": in a
+/// same place along the span (decided 2026-11-15, "make it safe": in a
 /// case with wind the ellipse was sized from the swung wire's vertical
 /// sag, smaller by the cosine of its swing). Without wind (the wire in its
 /// vertical plane) it is the vertical sag below the chord.
@@ -613,7 +613,7 @@ pub fn ellipse_distance(a: &Ellipse, b: &Ellipse) -> f64 {
 /// The fractions of the span a method's ellipses are compared at, in
 /// order: the `stations − 1` evenly spaced inner points and the middle of
 /// each of the method's loops, t = (2k+1)/(2n), where its ellipse is
-/// largest (owner, 2026-11-15, "make it safe": before, only the even
+/// largest (decided 2026-11-15, "make it safe": before, only the even
 /// stations, and the middles of 3, 4, 6–9 loops fell between the 20
 /// default ones — the largest ellipse compared down to 95.1 % of its
 /// size). A middle that is a station is taken once.
@@ -705,7 +705,7 @@ fn unchecked_why(
         .then_some(Unchecked::NoDiameter)
 }
 
-/// The pairs × methods the check leaves out, and why (owner, 2026-11-15,
+/// The pairs × methods the check leaves out, and why (decided 2026-11-15,
 /// "make it safe"): a pair beyond a requirement table by voltage — not
 /// checked, as the internal clearances check does (before, the table's
 /// last row was taken); a pair with a wire without a conductor diameter by
@@ -1078,7 +1078,7 @@ mod tests {
         assert!(check(&p, &wires, &Budget::new()).unwrap().is_empty());
     }
 
-    /// Every loop's middle is a station (owner, 2026-11-15, "make it
+    /// Every loop's middle is a station (decided 2026-11-15, "make it
     /// safe"): 20 even stations hold the middles of 1, 2 and 5 loops, not
     /// those of 3 (t = 1/6 beside 0.15: sin(0.45 π) = 98.8 % of the size)
     /// or 4 (t = 1/8 between 0.10 and 0.15: sin(0.4 π) = 95.1 %). Two
@@ -1127,7 +1127,7 @@ mod tests {
         assert!(notes(&with(3), &wires).is_empty());
     }
 
-    /// The sag in the swung plane (owner, 2026-11-15, "make it safe"): a
+    /// The sag in the swung plane (decided 2026-11-15, "make it safe"): a
     /// wire of sag 10 m in its plane swung 30° sideways has a vertical sag
     /// of 10 cos 30° = 8.66 m; the ellipse is sized from 10 m. Without
     /// wind both are the vertical sag.
@@ -1189,7 +1189,7 @@ mod tests {
     }
 
     /// A pair beyond the requirement's table, or with a wire without a
-    /// diameter under a method using it, is not checked and said (owner,
+    /// diameter under a method using it, is not checked and said (decided
     /// 2026-11-15, "make it safe"; before: the table's last row, d = 0).
     #[test]
     fn pairs_not_checked_are_said() {

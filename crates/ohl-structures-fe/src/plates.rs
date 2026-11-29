@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Gusset plates and the welds between them (owner 2026-11-04: "add weld
+//! Gusset plates and the welds between them (decided 2026-11-04: "add weld
 //! size and length and the plate checks"): the resistances of a plate
 //! where a member bolts onto it and of a weld between two plates, by the
 //! model's capacity method. Built, in active development, not approved

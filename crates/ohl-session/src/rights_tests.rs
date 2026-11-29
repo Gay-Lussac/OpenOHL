@@ -187,7 +187,7 @@ fn a_deny_wins_whatever_the_order() {
     ]);
     let ann = d.compile("ann", &NoModels);
     assert!(!ann.allows(Permission::Edit, &t) && ann.allows(Permission::Lock, &t));
-    // The owner, 2026-11-20 (phase 9's question 10): a deny of one entry
+    // The decided 2026-11-20 (phase 9's question 10): a deny of one entry
     // of a line's file denies the file whole (until it is filtered per
     // entry); a grant of one entry does not give the file.
     let mut entry = Scope {

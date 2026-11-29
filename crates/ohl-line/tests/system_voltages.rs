@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! A system's highest operating voltage and insulation level (line file
-//! version 15, owner 2026-11-11): files without them read as before —
+//! version 15, decided 2026-11-11): files without them read as before —
 //! the nominal voltage only, the insulation high — and are written at
 //! their version; with one written at version 15 and read back; a highest
 //! operating voltage below the nominal refused.

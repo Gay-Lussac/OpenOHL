@@ -196,7 +196,7 @@ fn rules() -> Vec<ZoneRule> {
     ]
 }
 
-/// A screen (`SCREEN=1`, owner 2026-10-27): every point of class 6
+/// A screen (`SCREEN=1`, decided 2026-10-27): every point of class 6
 /// within 5 m + 0.01 m/kV of a wire in plan, at any height (a design
 /// code's horizontal distance).
 fn screen() -> ZoneRule {

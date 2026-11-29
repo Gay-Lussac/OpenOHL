@@ -180,7 +180,7 @@ fn a_crossing_joint_between_slack_halves_is_held_without_force() {
         .map(|h| h.force.abs())
         .fold(0.0, f64::max);
     assert!(largest < 1e-9 * H, "{largest}");
-    // Within the stabilisation's limits, not refused — but said (owner
+    // Within the stabilisation's limits, not refused — but said (decided
     // 2026-11-15): M is held where its shortened halves would hold it;
     // the corners held across the plane are not (no tension-only member
     // has a part across it).
@@ -251,7 +251,7 @@ fn p_delta_solves_the_active_members() {
 }
 
 /// The member check is made once, on the solved forces, never inside the
-/// solver's passes (2026-11-15, owner: "the code on the structure side
+/// solver's passes (decided 2026-11-15: "the code on the structure side
 /// should be checked only once at the end and not through every step of
 /// the calculations"): the X panel's active-set rounds and P-Delta pass
 /// (4 passes) make no check; `analyse` makes one, after the solve.
@@ -612,7 +612,7 @@ fn x_panel_compressed_diagonal_carries_its_buckling_load() {
     assert!((sum + H).abs() < 1e-6 * H, "{sum}");
 }
 
-/// Owner, 2026-11-08 ("stay on the safe side"): a bowed member carries
+/// Decided 2026-11-08 ("stay on the safe side"): a bowed member carries
 /// the lower of its elastic buckling load and its design compression
 /// resistance — here an allowable compression of 500 N given, below
 /// N_cr = 829 N: BD carries 500 N, and AC takes the rest (5H/4 − 500 N),
@@ -718,7 +718,7 @@ fn runs_split_ties_then_keep_members_as_the_last_resort() {
     assert_eq!(kinds.len(), 2);
 }
 
-/// Owner, 2026-11-08: the X panel's diagonals drawn in halves through a
+/// Decided 2026-11-08: the X panel's diagonals drawn in halves through a
 /// crossing joint M that nothing else holds: the compressed halves (BM,
 /// MD) say their buckling length is their own while out of the plane it
 /// may be the whole diagonal's — not on the safe side; the stretched
@@ -754,7 +754,7 @@ fn halves_through_an_unbraced_crossing_say_their_length() {
 }
 
 /// A model whose tension-only members carry no compression (`[analysis]
-/// tension_compression = "none"`, owner 2026-11-15).
+/// tension_compression = "none"`, decided 2026-11-15).
 fn no_compression(mut m: Model) -> Model {
     m.analysis.tension_compression = TensionCompression::None;
     m

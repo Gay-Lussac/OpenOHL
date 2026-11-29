@@ -862,7 +862,7 @@ impl Compiled {
                         (None, _) => true,
                         (Some(e), Some(t)) => e == t,
                         // A deny naming an entry denies the file holding it
-                        // whole (the owner, 2026-11-20: until a line's file
+                        // whole (the decided 2026-11-20: until a line's file
                         // is filtered per entry); a grant of an entry gives
                         // not the file.
                         (Some(_), None) => deny,

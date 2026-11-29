@@ -733,7 +733,7 @@ impl WireShape {
 
 /// The band's margin by default, m: every distance to a swing arc's band
 /// is taken this much smaller (as if the conductor were this much
-/// thicker), on every side. A parameter since 2026-10-21 (the owner's
+/// thicker), on every side. A parameter since 2026-10-21 (the
 /// decision; [`crate::rules::WindSteps::band_margin`],
 /// [`PositionOptions::band_margin`], [`SwingArc::with_margin`]): a smaller
 /// value is on the user's responsibility. **Conservative (measured)**
@@ -775,7 +775,7 @@ pub const STRAIGHT_RATIO: f64 = 0.5;
 pub const ON_AXIS: f64 = 1e-6;
 
 /// The swing band's levels by default: a solved level at least every
-/// this many pascals, Pa (2026-11-16, the owner's "go with spacing"; the
+/// this many pascals, Pa (decided 2026-11-16: "go with spacing"; the
 /// setting **band level every … Pa**, [`BandLevels`]). Measured on a
 /// real line of 930 spans with 10 Pa steps from both sides (across the
 /// line up to 1300 Pa, at 30° and 60°, along the line up to 1450 Pa,
@@ -990,7 +990,7 @@ pub fn band_levels(full: f64, n: usize) -> Vec<f64> {
 }
 
 /// The jumpers' band margin by default, m: **0, no widening** (the
-/// owner's decision of 2026-10-21: a value of its own, entered by the
+/// decision of 2026-10-21: a value of its own, entered by the
 /// user for their jumpers; [`crate::rules::WindSteps::jumper_band_margin`],
 /// [`PositionOptions::jumper_band_margin`], [`BandMargins::jumper`]).
 /// **NOT ON THE SAFE SIDE** (said in the results; on the user's
@@ -1011,7 +1011,7 @@ pub fn band_levels(full: f64, n: usize) -> Vec<f64> {
 pub const JUMPER_BAND_MARGIN: f64 = 0.0;
 
 /// The swing bands' margins, m: the spans' and the jumpers' (2026-10-21,
-/// the owner's decision: separate values). Every distance to a band is
+/// the decision: separate values). Every distance to a band is
 /// taken this much smaller.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BandMargins {
@@ -1898,7 +1898,7 @@ pub struct Positions {
 
 impl Positions {
     /// Only the positions the structure and section overrides let their
-    /// span take (owner, 2026-10-25): a span keeps a case's positions
+    /// span take (decided 2026-10-25): a span keeps a case's positions
     /// when its section's and its ends' groups give that case. The
     /// spans' bounds stay those of all their positions (bounds only: as
     /// wide or wider).
@@ -2100,7 +2100,7 @@ impl Default for PositionOptions {
     }
 }
 
-/// A jumper's swing band (2026-10-21, the owner's decision): its
+/// A jumper's swing band (decided 2026-10-21): its
 /// positions blown to the left, in still air and blown to the right as a
 /// span's ([`SwingArc`]), about the axis through its two end clamps — its
 /// first and last points blown to the left (else in still air) —, from
@@ -2163,7 +2163,7 @@ pub(crate) fn span_axis(shape: &SectionShape, k: usize) -> Option<Axis> {
 /// The case with its wind from `side` (the side it blows from, looking
 /// ahead along the line): a case without a direction, or with its own
 /// across the line, the across rule from that side. A wind at an angle
-/// θ (owner 2026-11-15/16, as the desktop application draws it): from
+/// θ (decided 2026-11-15/16, as the desktop application draws it): from
 /// the right θ when it comes from the right half (0° < θ < 180°), else
 /// its mirror about the line, 360° − θ; from the left the other one — so
 /// that the two sides are the direction and its mirror, each blowing the
@@ -2845,7 +2845,7 @@ fn jobs_of(cases: &[WeatherCase], options: &PositionOptions) -> Vec<Job> {
             // A case with its own direction (across the line or at an
             // angle), stepped from one side: its own side, the
             // direction alone (never turned to the side asked for;
-            // owner 2026-11-15); from both, the direction and its
+            // decided 2026-11-15); from both, the direction and its
             // mirror; along the line, once.
             let sides: Vec<WindSide> = match own_from(case) {
                 _ if one_side_only(case) => vec![WindSide::Right],
@@ -4171,7 +4171,7 @@ mod tests {
     /// blown 3.7 m against 6.0 m); its radius is the iced one. Extra ice
     /// as a thickness grows that radius by it.
     /// The overrides keep a span's positions of the cases its section
-    /// takes only, every span's position list renumbered (owner,
+    /// takes only, every span's position list renumbered (decided
     /// 2026-10-25).
     #[test]
     fn positions_keep_the_cases_their_spans_take() {

@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! Messages in a window: long ones scroll in a box of fixed height, so a
-//! window never grows beyond the screen and stays closable (owner,
+//! window never grows beyond the screen and stays closable (decided
 //! 2026-10-26); the colour of a good result.
 
 use eframe::egui;

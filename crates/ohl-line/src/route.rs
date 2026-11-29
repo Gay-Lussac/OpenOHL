@@ -385,7 +385,7 @@ pub const AT_VERTEX: f64 = 0.01;
 
 /// A vertical plane across an alignment: a point of it and the direction
 /// looked in (ahead, a unit vector in plan). One implementation for the
-/// cross-section panels and the fields' cuts (owner, 2026-10-31: "cuts
+/// cross-section panels and the fields' cuts (decided 2026-10-31: "cuts
 /// are made on the alignment not the circuits or span"): see
 /// [`plane_at`].
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -1136,7 +1136,7 @@ impl Line {
 
     /// The alignments each structure is on (indices in `alignments`): those
     /// with a point tied to it; for a structure giving its routes, the
-    /// nearest alignment of each of them; else (owner, 2026-10-31: "it
+    /// nearest alignment of each of them; else (decided 2026-10-31: "it
     /// should just be pylons less than a few meters from an alignment
     /// point without a pylon already on the alignment point") those with
     /// a point no structure is tied to within [`NEAR_ALIGNMENT`] of it,
@@ -1483,7 +1483,7 @@ impl Line {
     }
 
     /// The sections and jumpers on the routes `routes` or the alignments
-    /// `alignments` (ids; a check of a part of the line, owner
+    /// `alignments` (ids; a check of a part of the line, decided
     /// 2026-10-27): those with a structure on one of them — a structure on
     /// a route as [`Line::structure_routes`] gives it, on an alignment as
     /// [`Line::alignment_views`] places it (tied to one of its points, the
@@ -1754,7 +1754,7 @@ impl Line {
         self.nearest_on(views, at).map(|n| n.2)
     }
 
-    /// The line's direction at `at` (plan) for a wind at an angle (owner
+    /// The line's direction at `at` (plan) for a wind at an angle (decided
     /// 2026-11-15): as [`Self::direction_at`], but at an angle point of the
     /// route (within [`AT_VERTEX`] of it along the route) the **bisector**
     /// of its two segments ([`direction_at`]) — a structure standing there.
@@ -2322,7 +2322,7 @@ mod tests {
         assert!((a - b).abs() < 1e-9, "{a} vs {b}");
     }
 
-    /// A check of a part of the line (owner, 2026-10-27): the sections
+    /// A check of a part of the line (decided 2026-10-27): the sections
     /// and jumpers with a structure on a route or an alignment chosen;
     /// a route as all of its alignments; none chosen: nothing.
     #[test]
@@ -2468,7 +2468,7 @@ mod tests {
         let mut line = crate::tests::example();
         // A structure 4 m beside main's alignment between two of its points
         // is on it when a span of the line runs along it from one on it
-        // (owner, 2026-10-31), not alone (another line's tower); 6 m away
+        // (decided 2026-10-31), not alone (another line's tower); 6 m away
         // it is on no route, until it gives one.
         let main = line.points_of(line.alignment_by_id("main").unwrap());
         let view = line

@@ -377,7 +377,7 @@ pub fn isosurface(n: [usize; 3], value: &dyn Fn(usize, usize, usize) -> f64, lev
 mod tests {
     use super::*;
 
-    /// A volume's thin short pieces are left out, counted (owner,
+    /// A volume's thin short pieces are left out, counted (decided
     /// 2026-10-31: beads along an earth wire); a long piece stays.
     #[test]
     fn small_pieces_are_left_out() {

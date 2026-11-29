@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! A field plan template (`.ohlfp`, format `ohl-field-plan` version 1;
-//! owner 2026-11-02: "a preset template for the export plans (where we
+//! decided 2026-11-02: "a preset template for the export plans (where we
 //! can put a logo, choose the point class and dxf or tin we want to see
 //! in the cut and define the limits and colours of the lines. As well as
 //! the weather case of each circuit and earth wire used)"): how the
@@ -72,7 +72,7 @@ pub const EXTENSION: &str = "ohlfp";
 pub const KIND: &str = "field-plans";
 
 /// A new plan's text: every key with its default. The limits are those
-/// of the Swiss NISV (owner 2026-11-02: "Limits for the NISV are
+/// of the Swiss NISV (decided 2026-11-02: "Limits for the NISV are
 /// 1microttsla and 5kv per meter"): give your own ordinance's.
 pub const TEMPLATE: &str = r##"format = "ohl-field-plan"
 version = 1

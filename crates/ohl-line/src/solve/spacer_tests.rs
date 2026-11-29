@@ -197,7 +197,7 @@ fn a_spacer_joins_two_conductors() {
 }
 
 /// A spacer ends on a spacer clamp or a clamp of either use, never on a
-/// tap clamp (owner, 2026-11-14): refused, saying why.
+/// tap clamp (decided 2026-11-14): refused, saying why.
 #[test]
 fn a_spacer_does_not_end_on_a_tap_clamp() {
     let mut line = spaced(None, None);

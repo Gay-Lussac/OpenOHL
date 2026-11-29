@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Memos of solves (performance review of 2026-10-26, owner-approved):
+//! Memos of solves (performance review of 2026-10-26, approved):
 //! work done once and taken again while nothing it depends on changed —
 //! the same results bit for bit, as the same deterministic code on the
 //! same inputs gives them.

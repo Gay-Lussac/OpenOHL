@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Notices (owner: UI review, 2026-10-26): what the last action did is
+//! Notices (UI review, 2026-10-26): what the last action did is
 //! shown at the bottom of the window (the status line) and as a short
 //! notice at the bottom right. A success or information fades after a few
 //! seconds; an error stays until it is closed (its ×). A long error scrolls

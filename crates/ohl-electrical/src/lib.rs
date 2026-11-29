@@ -32,7 +32,7 @@
 //!   isolines and isosurfaces they are drawn with.
 //! - [`surface_gradient`]: the conductor surface gradient in 2D
 //!   cross-sections by a charge simulation (for the corona noise; 2D
-//!   only, owner 2026-11-04).
+//!   only, decided 2026-11-04).
 //!
 //! [`run`] does all of it for a line solved in one weather case.
 //!

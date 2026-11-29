@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Bolt libraries (`.ohlb`, format `ohl-bolts`; owner 2026-11-02: "a bolt
+//! Bolt libraries (`.ohlb`, format `ohl-bolts`; decided 2026-11-02: "a bolt
 //! library … so that it can be easily added and imported/exported … it'll
 //! help storing the right data"): the bolts a tower's connections name
 //! (`bolts = { count = 2, bolt = "M16-8.8" }`), kept like the
@@ -34,14 +34,14 @@
 //! None of a standard's numbers is built in: the values are the library's.
 //! A library shipped as an example holds invented ones.
 //!
-//! **A bolt's `tension_capacity`** (owner 2026-11-19) is its **ultimate
+//! **A bolt's `tension_capacity`** (decided 2026-11-19) is its **ultimate
 //! tensile load**: its ultimate tensile strength × its stress area,
 //! F_u × A_s (Kulak, Fisher & Struik's guide, 17.6.1: the tensile capacity
 //! of a fastener is its stress area × its minimum specified tensile
 //! strength) — not a design value: each design code takes its share of it
 //! (ASCE 10-97 4.3.3: 0.6 of it; SIA 263 (77): 0.9 of it over γ_M2).
 //!
-//! **Bolt grades set by command** (owner 2026-11-19: "add a command to set
+//! **Bolt grades set by command** (decided 2026-11-19: "add a command to set
 //! it"): a structure's members' bolts take a grade's strengths from the
 //! structure file's `[[bolt_grade]]` ([`BoltGrade`], structure file version
 //! 21), which OHL-Structure's Design › Bolt grade… writes from
@@ -65,13 +65,13 @@ pub const BOLT_FILE_VERSION: u32 = 1;
 pub const BOLTS_FOLDER: &str = "Bolts";
 
 /// How the bolt tools, the bolt layout form, the plate outlines and the
-/// joint layout name the default minimums wherever they show them (owner
+/// joint layout name the default minimums wherever they show them (decided
 /// 2026-11-18: "said everywhere as default minimum, assumed, not a
 /// code's").
 pub const DEFAULT_MINIMUM_WORDS: &str = "default minimum, assumed, not a code's";
 
 /// The default minimum bolt distances of a structure, in bolt diameters
-/// (owner 2026-11-18, third round: "ok but put a default minimum"): what
+/// (decided 2026-11-18, third round: "ok but put a default minimum"): what
 /// the bolt tools, the bolt layout form, the plate outlines and the joint
 /// layout keep where no design code gives minimums — the simple check, a
 /// plugin without minimum distances, or one that returns none for the
@@ -187,7 +187,7 @@ pub struct BoltType {
     #[serde(default)]
     pub shear_capacity_shank: Option<Force>,
     /// Tension capacity: the bolt's **ultimate tensile load**, its
-    /// ultimate tensile strength × its stress area (F_u × A_s; owner
+    /// ultimate tensile strength × its stress area (F_u × A_s; decided
     /// 2026-11-19) — not a design value (each code takes its share).
     #[serde(default)]
     pub tension_capacity: Option<Force>,
@@ -248,7 +248,7 @@ pub struct StandardGrade {
 /// d'élasticité f_yb, résistance à la traction f_ub et allongement minimal
 /// de rupture ε_u des boulons", the classes as SN EN 20898-2 names them),
 /// read in the standard's text (its page 18) on 2026-11-19: the grades the
-/// bolt grade command offers (owner 2026-11-19). SN EN 20898-2 itself was
+/// bolt grade command offers (decided 2026-11-19). SN EN 20898-2 itself was
 /// not at hand.
 pub const SIA263_GRADES: [StandardGrade; 7] = [
     StandardGrade {
@@ -328,7 +328,7 @@ impl StandardGrade {
 }
 
 /// A bolt grade a structure's members' bolts take (`[[bolt_grade]]`,
-/// structure file version 21, owner 2026-11-19): its strengths and where
+/// structure file version 21, decided 2026-11-19): its strengths and where
 /// they come from; a member names it (`[[member]] bolt_grade = "8.8"`).
 /// Over a library bolt's and the member's own: its ultimate strength and
 /// its name; their capacities kept unless given for another grade (then

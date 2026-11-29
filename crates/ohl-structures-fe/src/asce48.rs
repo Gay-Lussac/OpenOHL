@@ -4,7 +4,7 @@
 
 //! The shaft of a steel pole by **ASCE/SEI 48-19** (*Design of Steel
 //! Transmission Pole Structures*, American Society of Civil Engineers,
-//! 2020), Section 5.2 (owner 2026-11-03: "Can you look in the code what
+//! 2020), Section 5.2 (decided 2026-11-03: "Can you look in the code what
 //! would apply for pole structures and start implementing it", the
 //! standard given for the local documents). Built, in active development,
 //! not approved yet.

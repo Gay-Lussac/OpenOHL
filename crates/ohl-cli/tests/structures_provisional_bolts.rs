@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! A tower with provisional bolts is level 3 on the command line too
-//! (owner 2026-11-18, third round): `ohl structures fe` on an invented
+//! (decided 2026-11-18, third round): `ohl structures fe` on an invented
 //! level-4 structure asking for its joint details, whose joint layout
 //! record lists a provisional bolt, leaves the joint details out and says
 //! why; the same file with the bolt confirmed takes them.

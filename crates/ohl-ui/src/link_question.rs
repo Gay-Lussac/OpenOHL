@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The question asked when an attachment point is linked to a joint it is
-//! not on (owner 2026-11-15: "linking it should ask if we want to move it
+//! not on (decided 2026-11-15: "linking it should ask if we want to move it
 //! on the joint or create an offset"): **Move the point onto the joint**
 //! (the default) or **Keep its position** (its distance kept as its
 //! offset). One copy for every place that asks: OHL-Structure's list,

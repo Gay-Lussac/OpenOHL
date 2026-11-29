@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The load case options of file version 4 (owner 2026-11-03): removed
+//! The load case options of file version 4 (decided 2026-11-03): removed
 //! conductors, the structure wind's direction, ice and snow on the
 //! structures.
 
 use serde::Deserialize;
 
 /// A load case's **removed conductor** (`[[case.removed]]`, version 4;
-/// owner 2026-11-03: "a removed conductor option and broken is only used
+/// decided 2026-11-03: "a removed conductor option and broken is only used
 /// for actually broke cables"): the wire of section `section` is not
 /// there in that case — a construction state, e.g. a tension mast with
 /// some phases not strung yet. Every span of the section is left out of
@@ -75,7 +75,7 @@ pub use ohl_weather::WindDirection;
 /// written `"none"`, 2026-11-04): no ice on the structures, even where the
 /// case takes the local conditions. Not given: none, except that a case
 /// taking the local conditions whose weather case has ice puts each
-/// structure's local ice on it (owner 2026-11-04: "yes apply local ice
+/// structure's local ice on it (decided 2026-11-04: "yes apply local ice
 /// too"; [`crate::LoadCase::structure_ice_at`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum StructureIce {
@@ -87,7 +87,7 @@ pub enum StructureIce {
     /// local ice not taken either.
     NoIce,
     /// The weather case's ice on the wires, its radial thickness on every
-    /// structure (`ice = "weather"`, version 6; owner 2026-11-15: "a factor
+    /// structure (`ice = "weather"`, version 6; decided 2026-11-15: "a factor
     /// as for the wind to change the value compared to the conductor
     /// weather cases", with [`StructureOptions::ice_factor`]).
     Weather,
@@ -123,7 +123,7 @@ impl<'de> Deserialize<'de> for StructureIce {
 }
 
 /// SIA 261:2014 5.3.4: the shape coefficient μ where the snow cannot
-/// slide off (read from the standard by the owner's session, 2026-11-03),
+/// slide off (read from the standard, 2026-11-03),
 /// taken for a structure's horizontal surfaces (an assumption for a
 /// pylon, said in the theory page).
 pub const DEFAULT_SNOW_SHAPE: f64 = 0.8;
@@ -175,7 +175,7 @@ pub struct StructureOptions {
     /// its weather case has ice, [`crate::LoadCase::structure_ice_at`]).
     pub ice: Option<StructureIce>,
     /// A factor on the ice's thickness on the structures, whichever it is
-    /// — the weather case's, the local, the one given (version 6; owner
+    /// — the weather case's, the local, the one given (version 6; decided
     /// 2026-11-15; none: 1). E.g. 0.5 with `ice = "weather"`: half the
     /// wires' thickness on the bodies.
     pub ice_factor: Option<f64>,
@@ -271,7 +271,7 @@ pub struct IceOn {
 impl IceOn {
     /// Its weight per metre on an outline of perimeter `p` (m):
     /// ρ·g·(P·t + π·t²), the ice all round the outline (an angle's inside faces
-    /// too) — the rule of OHL-Structure's ice on members (owner
+    /// too) — the rule of OHL-Structure's ice on members (decided
     /// 2026-10-25, conservative).
     pub fn weight_per_metre(&self, perimeter: f64) -> f64 {
         let t = self.thickness;

@@ -251,7 +251,7 @@ enum Command {
         #[command(subcommand)]
         command: PluginCommand,
     },
-    /// The synthetic country (invented lines of the owner's size) to
+    /// The synthetic country (invented lines of the target size) to
     /// measure the session and the server on.
     Synth {
         #[command(subcommand)]
@@ -1048,7 +1048,7 @@ enum StructuresCommand {
     /// apply`).
     Link(links_run::LinkArgs),
     /// A placed structure's measured foot movements in a line file (its
-    /// feet's settlement, a pole's tilt; owner 2026-11-16): listed, set or
+    /// feet's settlement, a pole's tilt; decided 2026-11-16): listed, set or
     /// cleared. The structure is modelled from its plans and moved by
     /// them.
     Feet(feet_run::FeetArgs),
@@ -2282,7 +2282,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 line.sections.len()
             );
             let jumpers = solve_jumpers_report(&line, &library, case, &shapes, &mut failed);
-            // The rules by calculation (owner, 2026-11-01): each group on
+            // The rules by calculation (decided 2026-11-01): each group on
             // the wires solved by its own (none: the sections' own, as
             // printed above).
             for (g, calc) in groups.iter().copied().enumerate() {

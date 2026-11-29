@@ -3,12 +3,12 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! **SIA 263:2013** (*Construction en acier / Stahlbau*) for the shafts of
-//! steel poles ([`shaft_usage`], `[[pole]] code = "sia263-2013"`; owner
+//! steel poles ([`shaft_usage`], `[[pole]] code = "sia263-2013"`; decided
 //! 2026-11-03). Built, in active development, not approved yet.
 //!
 //! The members of lattice structures are checked by SIA 263 in the
 //! bundled plugin `sia263` (`plugins/codes/sia263`: moved out of the core
-//! on 2026-11-18, owner 2026-11-17; a file's `[analysis] capacity =
+//! on 2026-11-18, decided 2026-11-17; a file's `[analysis] capacity =
 //! "sia263-2013"` names its method,
 //! [`crate::model::BUNDLED_ALIASES`]). The pole codes stay in the core
 //! until a pole export exists in the plugin interface. Clause, table and
@@ -68,7 +68,7 @@ impl Element {
 }
 
 /// The usage of a steel pole's shaft section by SIA 263 (a round or
-/// polygonal tube; owner 2026-11-03): axial force `p` (compression
+/// polygonal tube; decided 2026-11-03): axial force `p` (compression
 /// positive), moment `m`, shear `v` and torsion `torsion` of the loads
 /// above, yield `fy`, the load case's strength factor.
 ///

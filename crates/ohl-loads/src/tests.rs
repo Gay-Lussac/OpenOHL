@@ -539,7 +539,7 @@ fn structure_analysis_on_the_example_line() {
     assert!(csv.lines().next().unwrap().contains("fe_usage,pole_usage"));
 }
 
-/// The structures checked in parallel (2026-11-15, owner: "i would like to
+/// The structures checked in parallel (decided 2026-11-15: "i would like to
 /// have the structures be computed in parallel with a progressbar"): the
 /// same usage, bit for bit, as one after the other; every structure
 /// reported done once; a cancelled run gives no answer.
@@ -654,7 +654,7 @@ fn every_span_broken_checks_each_break_on_its_own() {
 
 /// The placed structure's links reach the structure check (2026-10-21):
 /// T2's attachment point A1 unlinked: its loads left out of the
-/// finite-element check, said not on the safe side (owner 2026-11-15:
+/// finite-element check, said not on the safe side (decided 2026-11-15:
 /// allowed, with a warning); linked again to its
 /// joint at an offset, the check runs, and since only trusses meet the
 /// joint the offset's moment is left out with a note.
@@ -692,7 +692,7 @@ fn the_structure_check_follows_the_links() {
         unlinked: true,
         ..at.clone()
     });
-    // Allowed with a warning (owner 2026-11-15): A1's loads left out, the
+    // Allowed with a warning (decided 2026-11-15): A1's loads left out, the
     // check runs on the linked points' loads, said not on the safe side.
     let fe = unlinked.fe.unwrap();
     assert!(fe.usage.is_finite(), "{fe:?}");

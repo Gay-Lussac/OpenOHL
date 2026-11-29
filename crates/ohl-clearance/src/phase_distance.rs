@@ -59,7 +59,7 @@ pub struct PhaseDistanceSettings {
 impl Default for PhaseDistanceSettings {
     fn default() -> Self {
         Self {
-            // 0.1 m (owner 2026-11-04: "make it 0.1m by default instead of
+            // 0.1 m (decided 2026-11-04: "make it 0.1m by default instead of
             // 1 meter"; 1 m before).
             spacing: 0.1,
             circuits: None,
@@ -245,7 +245,7 @@ pub fn conductors(
             let section = line.sections.iter().find(|s| s.id == wire.section);
             let cable = section.and_then(|s| library.get(&s.cable));
             // A section's end is held by tension strings (a dead end), the
-            // strings marked or not (owner, 2026-11-12: "for tension strings
+            // strings marked or not (decided 2026-11-12: "for tension strings
             // the l_k should be 0"; an import without tension insulators
             // marks none): l_k 0 there.
             let section_end = |key: &str| {
@@ -723,7 +723,7 @@ pub fn check<E: Evaluator>(
                             ([p, q], [sp, sq], [fp, fq], [lp, lq])
                         };
                         // Between the axes, as the codes define the phase
-                        // distance (owner, 2026-10-19: LeV is between axes);
+                        // distance (decided 2026-10-19: LeV is between axes);
                         // less the polylines' bounds, on the safe side.
                         let axes = d - cf.wire.polyline_error - cs.wire.polyline_error;
                         rows.extend([axes, beta, f[0], f[1], l[0], l[1]]);

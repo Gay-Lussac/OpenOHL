@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The **lightning shielding check**'s rules (owner, 2026-10-31; built, in
+//! The **lightning shielding check**'s rules (decided 2026-10-31; built, in
 //! active development, not approved yet): whether the earth wires keep
 //! lightning off the phase conductors, by a **fixed shielding angle** or
 //! by the **rolling sphere** of the electrogeometric model — Checks ›
@@ -139,12 +139,12 @@ pub struct LightningRule {
     pub name: String,
     /// Weather cases (names, `*` `?` wildcards); empty: every case.
     pub cases: Vec<String>,
-    /// The shielding wires' own weather cases (owner, 2026-11-01: "pick
+    /// The shielding wires' own weather cases (decided 2026-11-01: "pick
     /// different weather cases for the earth wires and the conductors"):
     /// each case of `cases` checked with the shielding wires in each of
     /// these; empty: the shielding wires in the phases' case.
     pub shield_cases: Vec<String>,
-    /// How the phases are solved (owner, 2026-11-01: "define the
+    /// How the phases are solved (decided 2026-11-01: "define the
     /// computation type for the wires"); none: each section's own
     /// calculation.
     pub calculation: Option<Calculation>,

@@ -3,8 +3,8 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! A pivoting post holding only a jumper's end, solved **together with
-//! its jumper** (owner, 2026-11-15: "Should the jumper be solved together
-//! with the post? — yes"), and its hinge friction (owner, 2026-11-15:
+//! its jumper** (decided 2026-11-15: "Should the jumper be solved together
+//! with the post? — yes"), and its hinge friction (decided 2026-11-15:
 //! "keep it frictionless for now with an option to add it if needed").
 
 use super::*;
@@ -168,7 +168,7 @@ fn the_settled_post_passes_the_pull_to_its_bases() {
     assert!((members[1].force - 515.7685).abs() < 1e-3, "{members:?}");
 }
 
-/// With a hinge friction (owner, 2026-11-15): above the moment the jumper
+/// With a hinge friction (decided 2026-11-15): above the moment the jumper
 /// puts on the post as given, the hinge holds it there (stick: its moment
 /// the jumper's, reversed; the structure takes it at the post's base);
 /// below, the post turns until the jumper's moment has fallen to the

@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Volumes on the strings** (roadmap O6, second part; owner 2026-10-19,
+//! **Volumes on the strings** (roadmap O6, second part; decided 2026-10-19,
 //! details confirmed; built 2026-10-25): the basic shapes an insulator
 //! assembly carries — spheres, cylinders, boxes, cones and tori (a
-//! grading ring: owner 2026-10-31, "the builder window with a torus") —
+//! grading ring: decided 2026-10-31, "the builder window with a torus") —
 //! each with an
 //! **electrical state**, how they move with the string (**freedoms** in
 //! the string's own axes) and **several strings in one assembly**

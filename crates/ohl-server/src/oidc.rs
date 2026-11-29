@@ -5,7 +5,7 @@
 //! OIDC sign-in on a network (ADR-0013, phase 13; an option — personal
 //! invitations stay the default).
 //!
-//! A client joins with an **ID token** of the owner's identity provider
+//! A client joins with an **ID token** of an own identity provider
 //! (`ClientMsg::Join`'s `id_token`) instead of an access code. The server
 //! checks it here, before the authority sees the join (off the authority
 //! thread: fetching the provider's keys may take a moment):

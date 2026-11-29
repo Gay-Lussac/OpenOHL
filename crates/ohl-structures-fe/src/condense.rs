@@ -29,7 +29,7 @@
 //!   no offset turned) share one **place**: one block of C.
 //! - **Linearisation** ([`Linearisation`]): the elastic structure (first
 //!   order, every tension-only member active), or its tangent at a
-//!   reference solution — the stringing state (owner 2026-11-15) — with
+//!   reference solution — the stringing state (decided 2026-11-15) — with
 //!   that solution's tension-only members and guys as they are (slack or
 //!   bowed ones out of the stiffness, as the solver leaves them out), the
 //!   geometric stiffness of its axial forces (P-Delta, when the model
@@ -131,7 +131,7 @@ pub enum Linearisation {
     /// settings: P-Delta, stabilisation): its slack and bowed members out
     /// of the stiffness, the geometric stiffness of its axial forces —
     /// at the stringing state, the structure's self-weight and the wires'
-    /// stringing forces (owner 2026-11-15).
+    /// stringing forces (decided 2026-11-15).
     Tangent(Loads),
 }
 
@@ -305,7 +305,7 @@ pub struct Condensed {
     /// substitution each. Empty: none asked.
     pub extra: Vec<Vec<[f64; 3]>>,
     /// Each place's displacement under the structure's prescribed foot
-    /// movements ([`condense_full`]; measured settlements and tilts, owner
+    /// movements ([`condense_full`]; measured settlements and tilts, decided
     /// 2026-11-16), m, in the matrices' axes: the rigid-body motion and the
     /// elastic distortion on the same tangent. Empty: none given.
     pub feet: Vec<[f64; 3]>,
@@ -534,7 +534,7 @@ pub fn condense_with(
 }
 
 /// [`condense_with`] with, for the structure's prescribed foot movements
-/// `feet` (measured settlements and tilts of its supports, owner
+/// `feet` (measured settlements and tilts of its supports, decided
 /// 2026-11-16; [`Prescribed`]), each place's displacement under them on
 /// the same tangent ([`Condensed::feet`]: the rigid-body motion and the
 /// elastic distortion of a statically indeterminate structure, the linear
@@ -1250,7 +1250,7 @@ fn pole_base(base: [f64; 6]) -> Vec<Prescribed> {
 }
 
 /// [`condense_pole_with`] with the pole's base moved by `base` (a measured
-/// settlement and tilt, owner 2026-11-16; translations m, rotations rad,
+/// settlement and tilt, decided 2026-11-16; translations m, rotations rad,
 /// structure axes): each point's displacement under it in
 /// [`Condensed::feet`] — for a pole, fixed at its one base, a rigid-body
 /// motion. Zero: as [`condense_pole_with`], bit for bit.

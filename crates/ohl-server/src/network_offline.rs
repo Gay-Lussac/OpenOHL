@@ -505,8 +505,8 @@ impl NetHost {
             return Err(self.sanitise(rights, &why));
         }
         // The base: the main line's revision, its changes recorded first
-        // — by the network's server itself (2026-11-23, the owner's
-        // question 2 of phase 12: any designer who may export can, not
+        // — by the network's server itself (2026-11-23, the
+        // decision on question 2 of phase 12: any designer who may export can, not
         // only who may record every change).
         let clean = {
             let m = self.models.get_mut(&code).expect("checked");

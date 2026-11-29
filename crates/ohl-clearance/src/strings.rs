@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The **string check** (owner, 2026-10-24): every string as solved in the
+//! The **string check** (decided 2026-10-24): every string as solved in the
 //! weather cases of the rules — Checks › String checks… and `ohl strings`.
 //!
 //! Each rule ([`StringRule`], a `[[string_rule]]` table of a rule file
@@ -21,10 +21,10 @@
 //!   where the rule gives them: each limit given is checked, a row each.
 //! - **uplift**: a suspension string (not a dead end) that **goes slack**
 //!   — pushed while it takes tension only — or, one that may push (a
-//!   compression limit given), pushed beyond that limit (owner: some
+//!   compression limit given), pushed beyond that limit (decided: some
 //!   strings hang upside down by design, so not the geometry).
 //!
-//! - **post ratings** (with `load`; owner, 2026-11-14): a post
+//! - **post ratings** (with `load`; decided 2026-11-14): a post
 //!   insulator's load against its own ratings, each where given — its
 //!   **cantilever load** (the load across it at its top giving its bending
 //!   moment at its base: the wires' force at its top, its own wind at its
@@ -415,7 +415,7 @@ pub struct StringRow {
 
 /// The report of the rigid solves (`rigid`) and of the level-3 solves of
 /// the same cases (`level`, its rows' [`StringRow::level`] 3) merged
-/// (calculation level 3, plan of 2026-11-15, phase 5; owner: never less
+/// (calculation level 3, plan of 2026-11-15, phase 5; decided: never less
 /// safe than rigid): each string, limit, case and rule once, the row of
 /// the larger usage with both values kept ([`StringRow::levels`]); a row
 /// of one solve only as it is. The swing of the level-3 solve is measured

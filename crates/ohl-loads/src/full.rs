@@ -23,9 +23,9 @@
 //! points' displacement less the stringing state's, and its tangent at the
 //! solution condensed, turned to the line's axes. A structure whose solve
 //! fails answers as its linear structure (level 3) from then on in that
-//! case, and is reported failing there (owner 2026-11-15). The member and
+//! case, and is reported failing there (decided 2026-11-15). The member and
 //! code checks are not made here: once, on the converged forces, by the
-//! structure check (owner 2026-11-15, speed).
+//! structure check (decided 2026-11-15, speed).
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
