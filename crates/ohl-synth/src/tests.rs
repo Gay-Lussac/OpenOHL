@@ -15,17 +15,20 @@ fn small(seed: u64) -> Country {
 
 /// The line's SHA-256 per seed (600 pylons): a change of the generator
 /// that changes its output must change these on purpose (and the
-/// baselines measured on it are then measured again).
+/// baselines measured on it are then measured again). The line file
+/// version is part of it: line file version 24 (2026-11-29) changed only
+/// that number (the hashes with the version set back to 23 are those of
+/// before, checked).
 #[test]
 fn hash_per_seed() {
     for (seed, hash) in [
         (
             1,
-            "1fe927632b9e382bc1f1daa9b5d9a3cb964184c96773a0e33ab0dd7bc2df9999",
+            "4eb62a36306660370b71d734a5b4d90d4a15e3a298c0382dd07970e08431c29c",
         ),
         (
             2,
-            "92b87ae8e443001daa5e9b94fa60f400c6b170562a2b195caea661e41a2c6cae",
+            "e3246c008b1727b6fce4314b2b10c579f5c9a4870c2c59d3aacfe4e04d10ddf0",
         ),
     ] {
         let c = small(seed);
