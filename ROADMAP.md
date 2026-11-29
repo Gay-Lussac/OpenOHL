@@ -5609,11 +5609,13 @@ only where it helps):
   > both its ends lies flat at one end and gets a construction with
   > plates at the other; the flat end is, as a preference ("mostly"),
   > the end met first going from the feet up the body and out along an
-  > arm. **Open, asked back to the owner:** whether a pure twist of 2°
-  > to 5° at the far end is still bolted flat (answer 5) or gets a plate
-  > too — to be built with a setting for it (default: a twist within the
-  > pull-in rule is pulled in, anything else a plate; the other value:
-  > always a plate at the far end), both measured. Not built yet.
+  > arm. **Its open point** — whether a pure twist of 2° to 5° at the
+  > far end is still bolted flat (answer 5) or gets a plate too —
+  > **settled by the owner the same day: *"For 20 ok for 2 to 5 degrees
+  > to bolt it flat"***: at the far end a pure twist of 2° to 5° is
+  > bolted flat, pulled in by answer 5's rule; anything else gets a
+  > plate. That is the decided behaviour; an "always a plate at the far
+  > end" value is not built. Not built yet.
   > **(16) answered: "can be removed if approved"** — the earlier
   > layout at joints the run now leaves may be taken out when the user
   > approves it: a tick in Lay out joints, off by default, the window
