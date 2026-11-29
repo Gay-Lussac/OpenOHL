@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Eccentric member ends (owner 2026-11-02, stage 4.4 of the [joint
+//! Eccentric member ends (decided 2026-11-02, stage 4.4 of the [joint
 //! details]; built, in active development, not approved yet): a member
 //! end moved sideways so it fits on the gusset plate or beside another
 //! member (a connection's `shift`) has its axis beside the joint's work
@@ -37,7 +37,7 @@
 //!   Said per member and per case ([`EccentricEnd::carried`],
 //!   [`eccentricity_note`]).
 //! - **An offset whose sign is not known** ([`crate::Member::free_offsets`];
-//!   2026-11-19, the owner's decision on O45 A1: an estimated
+//!   2026-11-19, the decision on O45 A1: an estimated
 //!   eccentricity's upper bound, a plate's side) is never in the solve, at
 //!   a frame joint either: the member's own check takes its moment N·e
 //!   whole, uniform along it, as where only bars meet a joint, and

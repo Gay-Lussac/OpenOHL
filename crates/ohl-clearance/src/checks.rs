@@ -726,7 +726,7 @@ pub struct Hit {
 impl Hit {
     /// The segment drawn for this clearance: (its end at the wire, its end
     /// at the target). Radial: from the wire point found to the target.
-    /// Vertical (owner, 2026-10-22): straight up or down from the target
+    /// Vertical (decided 2026-10-22): straight up or down from the target
     /// to the wire's height at the target's plan position — the same x and
     /// y at both ends, also for a target at the edge of the zone's width,
     /// never to the wire point beside it ([`vertical_mark`]).
@@ -741,7 +741,7 @@ impl Hit {
 
 /// The wire's end of a vertical clearance's mark: the point at the height
 /// of the wire point `wire` found over (under) the target, straight above
-/// (below) `target` — the vertical is drawn vertical (owner, 2026-10-22).
+/// (below) `target` — the vertical is drawn vertical (decided 2026-10-22).
 pub fn vertical_mark(wire: P3, target: P3) -> P3 {
     [target[0], target[1], wire[2]]
 }
@@ -1481,7 +1481,7 @@ pub fn ground_check_with(
 /// span's positions in several wind states, say — when only each
 /// group's smallest clearances (the first of equal ones in the wires'
 /// order) and its largest counts are wanted, as the zone check reports
-/// them (owner, 2026-10-26). A group's wires are checked in their order
+/// them (decided 2026-10-26). A group's wires are checked in their order
 /// on one thread, each with the group's smallest clearances so far as
 /// its bound (`ground_wire`, as a swing arc's lines are): a piece or
 /// sample that can come neither below them nor below the requirement is
@@ -2086,7 +2086,7 @@ mod tests {
         RuleSet::parse(text).unwrap().rules.remove(0)
     }
 
-    /// A screen (owner, 2026-10-27): its vertical requirement is the half
+    /// A screen (decided 2026-10-27): its vertical requirement is the half
     /// width b of a band in plan by the wire's voltage (here 5 m + 0.01
     /// m/kV: 6.1 m at 110 kV, 8.8 m at 380 kV); every point of its classes
     /// within b in plan is reported, at any height; one rule for every
@@ -2284,7 +2284,7 @@ mod tests {
         assert!(res.violates());
     }
 
-    /// The altitude term (owner, 2026-11-09): flat ground at 1990 m, a
+    /// The altitude term (decided 2026-11-09): flat ground at 1990 m, a
     /// wire 10 m above it at 2000 m; a 9 m rule with +14 % per 1000 m
     /// above 1000 m requires 9 × 1.14 = 10.26 m there — the 10 m fails,
     /// as it passes without the term. A bundle's top counts its upper
@@ -2602,7 +2602,7 @@ mod tests {
         assert_eq!(res.radial_violations, 0);
     }
 
-    /// The vertical (owner, 2026-10-22): only targets whose plan position
+    /// The vertical (decided 2026-10-22): only targets whose plan position
     /// lies within the band of the wire count, the distance is the wire's
     /// height over the target at that plan position, and it is drawn
     /// vertical — straight up from the target, also at the band's edge.
@@ -2668,7 +2668,7 @@ mod tests {
         assert!((top[2] - bottom[2] - 19.0).abs() < 1e-9);
     }
 
-    /// Down to the ground (owner, 2026-11-11): a point stands for the
+    /// Down to the ground (decided 2026-11-11): a point stands for the
     /// whole height from the ground up to it. A level wire 20 m up; a
     /// mast top 2 m beside it in plan and 6 m above it: the vertical
     /// measure alone finds 6 m (the top is above the wire — the wire

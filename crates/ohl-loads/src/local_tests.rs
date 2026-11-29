@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! One rule for the local conditions (owner 2026-11-03): a check's "Use
+//! One rule for the local conditions (decided 2026-11-03): a check's "Use
 //! local conditions" switch and a case's `use_local` mean the same, the
 //! structures' `wind_static` taken once. Every line and value here is
 //! INVENTED.

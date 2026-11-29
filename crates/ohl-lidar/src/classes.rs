@@ -139,7 +139,7 @@ impl ClassScheme {
 
     /// The text of the scheme file `path` to keep with an import, checked;
     /// `Err` says why it cannot be used. An import never stops for it
-    /// (owner, 2026-10-27): the caller warns and imports with the
+    /// (decided 2026-10-27): the caller warns and imports with the
     /// standard classes ([`ClassScheme::asprs`]), the classes kept as they
     /// are in the files.
     pub fn text_for_import(path: &Path) -> Result<String, String> {
@@ -192,7 +192,7 @@ mod tests {
 
     /// A scheme kept with an import is checked; one that does not read
     /// (here: an old format) says why, so the caller can warn and import
-    /// with the standard classes (owner, 2026-10-27).
+    /// with the standard classes (decided 2026-10-27).
     #[test]
     fn a_scheme_for_an_import_is_checked() {
         let dir = std::env::temp_dir().join(format!("ohl-lidar-{}-import", std::process::id()));

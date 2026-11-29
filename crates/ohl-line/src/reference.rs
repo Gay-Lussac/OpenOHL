@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! A reference state for the structures (plan of 2026-11-15, phase 5b;
-//! owner 2026-11-16: "define a weather case at which the structure is
+//! decided 2026-11-16: "define a weather case at which the structure is
 //! drawn … solve at level 4 and then keep it for later … level 2 solves
 //! … to make the model match the lidar scans"; in active development, at
 //! calculation level 3 until level 4 is built).
@@ -29,7 +29,7 @@
 //!   as deflected in the reference case": as fast as before. A stale or
 //!   unchecked state is never used: the solve takes the structures as
 //!   drawn, and the results say so ([`Line::reference_note`]).
-//! - **Foot movements** ([`crate::feet`], owner 2026-11-16: the structures
+//! - **Foot movements** ([`crate::feet`], decided 2026-11-16: the structures
 //!   are modelled from their plans, then moved by the measured movements
 //!   of their feet and the lean of the reference case): the state solved
 //!   in the reference case includes them (they are part of its
@@ -336,7 +336,7 @@ pub fn feet_fingerprint(line: &Line) -> String {
 }
 
 /// The structures moved by their measured foot movements alone
-/// ([`Line::feet_state`]; owner 2026-11-16): solved without loads (each
+/// ([`Line::feet_state`]; decided 2026-11-16): solved without loads (each
 /// structure with foot movements on its model, the elastic structure, or
 /// moved as one body), by the program that checks the reference state.
 /// Never stored, and equal in every line (the program's knowledge, not

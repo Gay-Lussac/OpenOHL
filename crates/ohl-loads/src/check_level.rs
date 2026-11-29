@@ -17,7 +17,7 @@
 //! [`LoadCase::from_weather`]). Each case is then solved by the interface
 //! loop ([`ohl_line::solve::flexible::solve_line_flexible`]), whose pass 0
 //! is the rigid solve: a check has both solves of every case and keeps,
-//! per value, the worse of the two (owner 2026-11-15: never less safe
+//! per value, the worse of the two (decided 2026-11-15: never less safe
 //! than rigid). A case whose loop does not converge is checked rigid
 //! only, said.
 //!
@@ -218,7 +218,7 @@ impl CheckLevel {
             }
         }
         out.push(format!(
-            "never less safe than rigid (owner 2026-11-15): every value is checked on the rigid \
+            "never less safe than rigid (decided 2026-11-15): every value is checked on the rigid \
              solve and on the level-{n} solve of its case, the worse kept"
         ));
         let mut rigid: Vec<String> = s

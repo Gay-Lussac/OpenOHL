@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The checks' worker thread (owner, 2026-11-20: phase 10's question 1,
+//! The checks' worker thread (decided 2026-11-20: phase 10's question 1,
 //! "a worker thread of their own"; built with phase 13).
 //!
 //! A scoped check (phase 10) is computed on a thread of its own, so a

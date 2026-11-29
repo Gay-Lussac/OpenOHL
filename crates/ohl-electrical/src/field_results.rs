@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The fields' results as JSON (2026-10-31: the owner approved it as a
+//! The fields' results as JSON (approved 2026-10-31 as a
 //! core extension point for a building plugin): what `ohl electrical
 //! magnetic|electric|fields --json` writes and a field-presets plugin's
 //! `report` receives. Nothing is computed here: the results as they are,
 //! serialised.
 //!
 //! A run's results are a **set** (format `ohl-field-results-set` version
-//! 1; owner 2026-10-31, "Ok for 1 but keep it clean": one run of both
+//! 1; decided 2026-10-31, "Ok for 1 but keep it clean": one run of both
 //! fields, one report): the case and one document per field computed, in
 //! the order magnetic, electric.
 //!
@@ -215,7 +215,7 @@ pub const CUT_VERSION: u32 = 1;
 const GRID_KEYS: [&str; 5] = ["offsets", "elevations", "ground", "values", "isolines"];
 
 /// A run's set (taken, not copied: it may be large) split for a
-/// plugin's report (owner 2026-11-02: one cut at
+/// plugin's report (decided 2026-11-02: one cut at
 /// a time, so that a long line's results need not be held at once): the
 /// set with each cut's grids left out (`span`: its first and last offset
 /// in their place), and per cut, in the order of the first field's cuts,

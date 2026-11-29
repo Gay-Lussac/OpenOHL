@@ -422,7 +422,7 @@ fn exit_codes() {
     assert_eq!(none.status.code(), Some(2));
 }
 
-/// A rule's own calculation (owner, 2026-11-01: e.g. the ground at max
+/// A rule's own calculation (decided 2026-11-01: e.g. the ground at max
 /// sag): the same ground rule by each section's own and by the ruling
 /// span — each checked on the wires solved by its calculation, both
 /// reported.

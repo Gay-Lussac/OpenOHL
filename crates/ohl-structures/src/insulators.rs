@@ -11,13 +11,13 @@
 //!   (transverse) to one clamp below, each carrying tension only;
 //! - `strain`: a dead-end assembly along the line from the attachment point
 //!   to the clamp;
-//! - `post` (version 6, owner 2026-11-14): a **post insulator** standing on
+//! - `post` (version 6, decided 2026-11-14): a **post insulator** standing on
 //!   its attachment point (its base, earthed) and holding the clamp at its
 //!   top as a cantilever: `length` is its height, `cantilever_load` the
 //!   load across it at its top it is rated for, `compression_load` along
 //!   it, `max_load` the tension along it — each optional, as the limits.
 //!
-//! Strings combine; their combinations are not types (owner decision
+//! Strings combine; their combinations are not types (decision
 //! 2026-10-21). Files before version 3 gave two strings to one clamp as
 //! `kind = "v_string"`: still read, the same as `kind = "suspension"`
 //! with `legs = 2`, and written in the new form.
@@ -61,9 +61,9 @@ pub const INSULATOR_FILE_EXTENSION: &str = "ohli";
 /// Format identifier.
 pub const INSULATOR_FILE_FORMAT: &str = "ohl-insulator";
 /// Newest format version read: 6 adds the post insulator (`kind =
-/// "post"`, `cantilever_load`, `compression_load`; owner 2026-11-14),
+/// "post"`, `cantilever_load`, `compression_load`; decided 2026-11-14),
 /// written only by a post (else 5 or older); 5 adds the torus among the shapes on the
-/// strings (`kind = "torus"`, `tube`: a grading ring; owner 2026-10-31),
+/// strings (`kind = "torus"`, `tube`: a grading ring; decided 2026-10-31),
 /// written only by an assembly with one (else 4 or older, as before); 4 adds the optional volumes on the strings
 /// (`[[shape]]`, the freedoms, several strings: [`StringVolumes`]); 3 writes two strings to one clamp as
 /// `kind = "suspension"` with `legs = 2` (`kind = "v_string"` of the
@@ -745,7 +745,7 @@ mod tests {
         );
     }
 
-    /// A post insulator (owner, 2026-11-14): its height, its ratings
+    /// A post insulator (decided 2026-11-14): its height, its ratings
     /// across, in compression and in tension, written as version 6 and
     /// read back; its clamp above its base.
     #[test]

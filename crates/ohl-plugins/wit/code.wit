@@ -414,7 +414,7 @@ world member-capacity-export {
 }
 
 /// Member checks by a design method (optional export of any plugin,
-/// extension point `member-check`; 2026-11-11, owner: "the code check
+/// extension point `member-check`; decided 2026-11-11: "the code check
 /// should actually be moved out of the core in plugins that can access
 /// the infos they need"): the structure check sends **every checked
 /// member of a solved structure in one call** — its class, section,
@@ -877,7 +877,7 @@ world joint-check-export {
 
 /// The joint check with the method's **parameters** (optional export of
 /// any plugin beside `joint-check`, found by its export name;
-/// 2026-11-18, owner: a plugin's settings reach its joint checks too,
+/// decided 2026-11-18: a plugin's settings reach its joint checks too,
 /// not only its member check). The same check as `joint-check`, its
 /// records repeated (a separate interface, so that plugins built against
 /// `joint-check` load as they are), the input carrying the text of the
@@ -1482,7 +1482,7 @@ world joint-check-groups-tension-export {
 /// The bolts of a joint's groups in tension with the prying of the plates
 /// they pull too (optional export of any plugin beside
 /// `joint-check-groups-tension`, found by its export name; 2026-11-19, the
-/// owner's decision of that day: a gusset plate's own prying and bending
+/// decision of that day: a gusset plate's own prying and bending
 /// under bolts in tension by the same T-stub model as an angle's flange;
 /// added to interface version 0.3 without changing anything else). The
 /// same call as `check-joint-groups-tension`, each bolt with the plates it
@@ -1556,7 +1556,7 @@ world joint-check-groups-prying-export {
 
 /// The packings in the grips of a joint's bolt groups (optional export of
 /// any plugin beside `joint-check-groups-prying`, found by its export
-/// name; 2026-11-27, roadmap O49 stage 1c, the owner's answer of that day:
+/// name; 2026-11-27, roadmap O49 stage 1c, the decision of that day:
 /// a second plate's own bolts through a packing checked as a bolt group of
 /// their own, with a code's reduction for packings; added to interface
 /// version 0.3 without changing anything else). The same call as
@@ -1590,7 +1590,7 @@ interface joint-check-groups-packing {
 }
 
 /// A bent plate's bend in bending (optional export of any plugin, found by
-/// its export name; 2026-11-19, the owner's decision of that day: a check
+/// its export name; 2026-11-19, the decision of that day: a check
 /// of the bend of a plate folded along a line — the joint layout's bent
 /// plate — in the code plugins; added to interface version 0.3 without
 /// changing anything else). OpenOHL works out, per bend and load case, the
@@ -1671,7 +1671,7 @@ interface joint-check-bends {
 
 /// A weld between two plates with its fillets (optional export of any
 /// plugin, found by its export name; 2026-11-25, roadmap O44 J7b, the
-/// owner's decision of 2026-11-19: a weld gets its sides — one fillet on
+/// decision of 2026-11-19: a weld gets its sides — one fillet on
 /// one side of the plate or one on each side — and their check; added to
 /// interface version 0.3 without changing anything else). OpenOHL sends
 /// each weld's data with its sides and, per load case, the force it
@@ -1801,7 +1801,7 @@ world bolt-distances-export {
 
 /// The minimum bolt distances with the end's bolts and the method's
 /// **parameters** (optional export of any plugin beside `bolt-distances`,
-/// found by its export name; 2026-11-18, third round, owner: "1 yes go
+/// found by its export name; decided 2026-11-18, third round: "1 yes go
 /// ahead"): without an analysis the plugin works out the force one bolt
 /// transmits itself — its own design shear capacity of the bolt, from
 /// the bolts' data sent here — instead of the host sending one. A
@@ -1892,7 +1892,7 @@ world bolt-distances-full-export {
 
 /// The member check with everything of the structure that OpenOHL's own
 /// methods read (optional export of any plugin beside `member-check`,
-/// found by its export name; 2026-11-18, owner: "yes go ahead with your
+/// found by its export name; decided 2026-11-18: "yes go ahead with your
 /// recommendations" — the design codes move out of the core into plugins
 /// behind it). A separate interface with its own records, so that plugins
 /// built against `member-check` load as they are: a plugin that has it is
@@ -2403,7 +2403,7 @@ world member-check-bracing-export {
 }
 
 /// Member checks with **a default bolt for each member whose data gives
-/// no bolts** (2026-11-26, roadmap O19 stage 5, the owner's answer of
+/// no bolts** (2026-11-26, roadmap O19 stage 5, the decision of
 /// 2026-11-25; added to interface version 0.3 without changing anything
 /// else: a plugin without it is called by `member-check-bracing` or
 /// `member-check-full` as before and keeps its own default). Where a
@@ -2456,7 +2456,7 @@ world member-check-default-bolts-export {
 }
 
 /// **The limits a design code puts on its members' sizes** (2026-11-26,
-/// roadmap O49, the owner's words of that day: "there would be a basic
+/// roadmap O49, the decision of that day: "there would be a basic
 /// choice and then plugins can adapt the values based on norms"; added to
 /// interface version 0.3 without changing anything else: a plugin without
 /// it gives no limits). The values a code bounds that a member's usage does
@@ -2550,7 +2550,7 @@ world structure-code-plugin {
 
 /// A **detailing practice** for OpenOHL's automatic joint layout
 /// (optional export of any plugin beside `member-check`, found by its
-/// export name; 2026-11-25, roadmap O44 L24, approved by the owner on
+/// export name; 2026-11-25, roadmap O44 L24, approved on
 /// 2026-11-24): the shop's preferences the layout follows — the
 /// fabrication order (direct, one plate, one bend, several bends, welded),
 /// the face preferences, the shift and pull-back limits, the flatness, the

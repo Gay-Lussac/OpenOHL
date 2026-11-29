@@ -394,7 +394,7 @@ pub struct TapContext {
     pub points: std::collections::BTreeMap<(String, String), Point>,
     /// Loads on its points, by label.
     pub loads: Vec<(String, [f64; 3])>,
-    /// Its ends at pivoting posts turned with the post (owner, 2026-11-15;
+    /// Its ends at pivoting posts turned with the post (decided 2026-11-15;
     /// [`crate::post::JumperPivot`]): where the clamp is, and the turn
     /// that turns the direction the clamp holds it in.
     pub moved: Vec<MovedEnd>,
@@ -538,7 +538,7 @@ pub struct JumperShape {
     /// ([`crate::solve::polyline_error`] for a catenary; 0 for a rigid or
     /// stiff jumper, whose model is the straight pieces themselves).
     pub polyline_error: f64,
-    /// The pivoting posts its ends are at, as they settled with it (owner,
+    /// The pivoting posts its ends are at, as they settled with it (decided
     /// 2026-11-15: solved together, [`crate::post::JumperPivot`]): its end
     /// there is the post's clamp turned with the post; empty where no end
     /// is at a pivoting post holding jumpers only.
@@ -677,7 +677,7 @@ fn object_loads(
         .iter()
         .filter_map(|q| {
             let o = q.object.as_ref()?;
-            // One on each subconductor when ticked (owner, 2026-11-14).
+            // One on each subconductor when ticked (decided 2026-11-14).
             let [down, across] = o.bundle_forces(case, cable.diameter.si(), bundle);
             // A support's clamp: its strings hold it; its own weight,
             // ice and wind when it has some.
@@ -1726,7 +1726,7 @@ fn rod_ends(
     let ei = jumper_bending_stiffness(jumper, cable, &line.defaults);
     let angle = line.defaults.jumper_exit_angle_deg;
     // At a post insulator's top the clamp holds it in a direction fixed to
-    // the structure (owner, 2026-11-14), else as at a section's end.
+    // the structure (decided 2026-11-14), else as at a section's end.
     let (from, to) = (jumper.from.point(), jumper.to.point());
     Stiff {
         start: from.and_then(|p| {
@@ -1753,7 +1753,7 @@ fn rod_ends(
 }
 
 /// The direction a post insulator's clamp holds a jumper in at the wire
-/// point of `point` (owner, 2026-11-14: "a fixed exit angle"), fixed to the
+/// point of `point` (decided 2026-11-14: "a fixed exit angle"), fixed to the
 /// structure whatever the weather: its `exit_angle_deg` from the horizontal
 /// (none: level) and its `exit_direction_deg` in plan in the structure's
 /// axes (none: towards the wire point of the jumper's `other` end as given;
@@ -1984,7 +1984,7 @@ fn cut_length(
 /// The jumper's cable with its own weight per metre of unstressed cable at
 /// the jumper's temperature (that of its cut length or sag): the data
 /// sheet's, at its reference temperature, over the thermal stretch between
-/// them, \\( w_{ref}\\, e^{-\alpha (t - t_{ref})} \\) (owner decision
+/// them, \\( w_{ref}\\, e^{-\alpha (t - t_{ref})} \\) (decision
 /// 2026-10-21). Applied again, nothing changes.
 pub fn cut_cable(cable: &Cable, jumper: &Jumper) -> Cable {
     let t = ohl_core::units::Temperature::from_celsius(jumper.temperature);
@@ -2074,7 +2074,7 @@ pub fn solve_jumper_in(
         let low = if a.z <= b.z { a } else { b };
         // Held at both ends: half its weight, ice and wind on each — the
         // wind as on every jumper, the line's from the case's side, the
-        // full pressure square to it in plan (owner, 2026-11-14: before,
+        // full pressure square to it in plan (decided 2026-11-14: before,
         // the weight and ice only; not on the safe side where its own end
         // forces are used — its own pull, a tap).
         let along = line.direction_at([0.5 * (a.x + b.x), 0.5 * (a.y + b.y)]);
@@ -2804,7 +2804,7 @@ fn ends_at<'a>(
 const PIVOT_PASSES: usize = 20;
 
 /// Solves the pivoting posts `pivots` together with the jumpers ending at
-/// them (owner, 2026-11-15: "Should the jumper be solved together with the
+/// them (decided 2026-11-15: "Should the jumper be solved together with the
 /// post? — yes"): each post's top on its circle and its jumpers' shapes in
 /// one equilibrium — the post turned ([`crate::post::settle_turn`]) until
 /// the moment about its axis of its jumpers' pull and moment (each solved
@@ -3721,7 +3721,7 @@ mod tests {
                 assert!((q - (a + (b - a) * along)).norm() < 1e-9);
             }
         }
-        // Its end forces: half its weight, ice and wind each (owner,
+        // Its end forces: half its weight, ice and wind each (decided
         // 2026-11-14: the wind was left out) — the wind as the line's on
         // every jumper, the vertical as before.
         let mut windy = still(15.0);
@@ -5022,7 +5022,7 @@ mod tests {
         );
     }
 
-    /// Tap and spacer clamps (owner, 2026-11-14): a jumper does not start
+    /// Tap and spacer clamps (decided 2026-11-14): a jumper does not start
     /// from a spacer clamp, a spacer does not end on a tap clamp, a
     /// jumper point takes no spacer clamp — each refused saying why; a
     /// clamp of either use takes both. One on each subconductor: the
@@ -5135,7 +5135,7 @@ mod tests {
     }
 
     /// At a post insulator's top the clamp holds a jumper in a direction
-    /// fixed to the structure (owner, 2026-11-14): level and towards the
+    /// fixed to the structure (decided 2026-11-14): level and towards the
     /// jumper's other end by default; its exit angle and direction when
     /// given (structure axes); no post: none.
     #[test]

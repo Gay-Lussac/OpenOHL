@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! A structure's **local conditions** (owner, 2026-11-03: "the wind for
+//! A structure's **local conditions** (decided 2026-11-03: "the wind for
 //! the internal clearance might change per structure if we have a wind
 //! study. the wind for structure calculation might be different but also
 //! on a per structure basis and the snow too"): factors on the weather
@@ -41,7 +41,7 @@ pub struct LocalConditions {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub snow_altitude: Option<f64>,
     /// The wind pressure a wind study gives at this structure for the
-    /// conductors' distances to it, Pa (owner 2026-11-04: "make the wind
+    /// conductors' distances to it, Pa (decided 2026-11-04: "make the wind
     /// study local"): with **Use local conditions** ticked, Internal
     /// clearances checks the structure in the wind study's cases at this
     /// pressure (raised to the check's least, `[check] wind_study_min`)
@@ -98,7 +98,7 @@ pub fn snow_on_ground(h0: f64) -> f64 {
 }
 
 /// How a span takes the local factors of its two structures (Line ›
-/// Criteria › Calculation options; owner 2026-11-03).
+/// Criteria › Calculation options; decided 2026-11-03).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SpanRule {

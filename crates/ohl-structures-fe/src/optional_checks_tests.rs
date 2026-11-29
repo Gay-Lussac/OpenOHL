@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The optional checks of 2026-11-15 (owner), both off by default: a
+//! The optional checks of 2026-11-15 (decided), both off by default: a
 //! redundant member's nominal force (`[analysis] redundant_force`, a
 //! percentage of the compression in the member it braces) and the
 //! climbing load (`[analysis] climbing_load`, every member at mid-length,

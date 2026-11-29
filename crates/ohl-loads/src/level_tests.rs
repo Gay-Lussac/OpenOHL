@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The structure loads at calculation level 3 (plan of 2026-11-15, phase
-//! 4): the example line rigid against level 3 (§4.8 test 6), the owner's
+//! 4): the example line rigid against level 3 (§4.8 test 6), the decided
 //! rule (never below rigid), the "to verify" rows of the theory page's
 //! safe-side table, and the usage check with the redistributed forces.
 

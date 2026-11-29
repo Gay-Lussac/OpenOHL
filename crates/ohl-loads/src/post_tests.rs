@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Post insulators (owner, 2026-11-14): the wire point a post holds is
+//! Post insulators (decided 2026-11-14): the wire point a post holds is
 //! fixed at its top; its load goes to the post's base point with its
 //! lever, and the post's own weight and wind at its middle.
 
@@ -392,7 +392,7 @@ fn with_pivoting_posts() -> Line {
 }
 
 /// A pivoting post holding only a jumper's end, **solved together with
-/// its jumper** (owner, 2026-11-15: "Should the jumper be solved together
+/// its jumper** (decided 2026-11-15: "Should the jumper be solved together
 /// with the post? — yes"). The jumper J runs from the conductor's clamp at
 /// (300, 0, 30) to P3's top: its pull draws the top towards that clamp,
 /// whose place in plan lies inside the post's circle about the vertical

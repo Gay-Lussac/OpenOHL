@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! A rule's wire calculation (owner, 2026-11-01: "on which test the
+//! A rule's wire calculation (decided 2026-11-01: "on which test the
 //! condition of the cable could also be defined in the rules (e.g. after
 //! creep, after load, initial FE or max sag)"): a rule may solve every
 //! wire it looks at by one calculation — a condition and a method,

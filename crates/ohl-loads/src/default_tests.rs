@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The default load cases (owner, 2026-11-15: "these values are arbitrary
-//! but needed to check the codes"): exactly the owner's values, and
+//! The default load cases (decided 2026-11-15: "these values are arbitrary
+//! but needed to check the codes"): exactly the decided values, and
 //! computed on the synthetic example line with the default weather cases.
 
 use std::path::Path;
@@ -15,7 +15,7 @@ fn ex() -> std::path::PathBuf {
 }
 
 /// The default load cases read, check, name only default weather cases,
-/// and carry exactly the owner's factors.
+/// and carry exactly the decided factors.
 #[test]
 fn the_default_load_cases_are_the_owners_values() {
     let set = default_load_cases();
@@ -263,7 +263,7 @@ fn the_default_load_cases_compute_on_the_example_line() {
     }
 }
 
-/// "For the 60 it should only be applied above 1000m" (owner,
+/// "For the 60 it should only be applied above 1000m" (decided
 /// 2026-11-15): with the default groups ([`default_case_groups`]: the own
 /// list of "0 °C + 60 N/m ice" with the rule ground elevation ≥ 1000 m)
 /// the example line — every structure near 500 m, one raised to 1100 m

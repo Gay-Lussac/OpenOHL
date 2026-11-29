@@ -11,7 +11,7 @@
 //! span at the stringing tension), in the blocks as the line's
 //! calculation options say ([`crate::InTheBlocks`]): over frictionless
 //! sheaves, the wire's tension equal on both sides of each (the default,
-//! owner decision 2026-10-25: each span its own horizontal tension), or
+//! decision 2026-10-25: each span its own horizontal tension), or
 //! simplified, one horizontal tension through the section.
 //! Post-processing only.
 

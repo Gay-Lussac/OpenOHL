@@ -351,7 +351,7 @@ mod tests {
         let (checks, _) = list(&host, std::slice::from_ref(&dir));
         let check = checks.iter().find(|c| c.info.id == UNEQUAL_WIND).unwrap();
         assert_eq!(check.info.menu, vec!["LeV/OLEI".to_owned()]);
-        // Its suggested weather (owner, 2026-10-27): 10 °C, 650 Pa, no ice.
+        // Its suggested weather (decided 2026-10-27): 10 °C, 650 Pa, no ice.
         let hint = host
             .check_weather(&check.dir, UNEQUAL_WIND)
             .unwrap()

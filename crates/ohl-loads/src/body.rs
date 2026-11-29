@@ -4,7 +4,7 @@
 
 //! The loads on the structures' own bodies listed per structure: the wind
 //! on their wind bands ([`crate::add_structure_wind`]) and, version 4,
-//! the ice and snow on them (owner 2026-11-03: "a load case should be
+//! the ice and snow on them (decided 2026-11-03: "a load case should be
 //! able to apply ice and snow on a pylon structure").
 
 use ohl_line::Line;

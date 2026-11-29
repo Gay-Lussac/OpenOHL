@@ -536,7 +536,7 @@ mod tests {
         assert_eq!(Format::parse("PDF"), Some(Format::Pdf));
     }
 
-    /// A plan set's one PDF (owner, 2026-10-25): the pages of two drawings
+    /// A plan set's one PDF (decided 2026-10-25): the pages of two drawings
     /// kept (the sheets, a set's second phase plan named apart) and
     /// written in order into one file; a continuous drawing keeps none.
     #[test]

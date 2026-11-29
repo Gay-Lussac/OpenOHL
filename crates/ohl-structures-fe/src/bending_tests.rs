@@ -99,7 +99,7 @@ fn a_tension_only_beam_carries_a_load_across_it() {
 /// The same rod of tension-only trusses holds nothing across it by its
 /// members: M lies on the straight line A–B, so the stabilisation holds it
 /// relative to A and B and the load P (10 % of the loads, above the
-/// limit) goes to them through that hold — not refused since the owner's
+/// limit) goes to them through that hold — not refused since the
 /// decision of 2026-10-19, but flagged ([`Solution::relative_over`]); the
 /// halves carry no moment.
 #[test]
@@ -177,7 +177,7 @@ fn bending_panel(i_d: f64) -> Model {
 }
 
 /// The same panel, the model set to no compression (`[analysis]
-/// tension_compression = "none"`, owner 2026-11-15): BD, shortened, goes
+/// tension_compression = "none"`, decided 2026-11-15): BD, shortened, goes
 /// slack — not bowed at its buckling load — no bending, no moments; AC
 /// carries the whole shear (method of joints: AC = 5H/4, DC = −H) and
 /// bends not at all.

@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! **Join routes from another project** (roadmap O17, *One model per
-//! line*; owner, 2026-11-25): a line and its branches are one model, its
+//! line*; decided 2026-11-25): a line and its branches are one model, its
 //! shared towers one object each. Where a line was split into several
 //! project files, OHL-Design joins another file's routes into the open
 //! project — one change (one undo step) and one revision "joined routes
@@ -41,7 +41,7 @@
 //!    not TOML is left and listed.
 //! 4. **Twins**: the other file's structures of the same type within the
 //!    tolerance of one of the open project's are listed with their height
-//!    and orientation difference, **none merged unless ticked** (owner:
+//!    and orientation difference, **none merged unless ticked** (decided:
 //!    never a silent change). A ticked twin: the open project's tower is
 //!    kept as it is; the other line's sections, jumpers and circuit starts
 //!    on it are re-attached to the kept tower's wire points **by label**
@@ -89,7 +89,7 @@ pub const NETWORK_KINDS: [&str; 7] = [
 
 /// Twin towers: the largest distance in plan between two structures (of
 /// the same type) taken for one tower, m (plan §3.5, an estimate to be
-/// set by the owner).
+/// awaiting a decision).
 pub const TWIN_TOLERANCE: f64 = 0.5;
 
 /// Whether `code` may prefix renamed ids (a network line's code): 1 to 32

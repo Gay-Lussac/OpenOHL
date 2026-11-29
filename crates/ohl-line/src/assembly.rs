@@ -222,7 +222,7 @@ pub struct InsulatorString {
     /// assembly's.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub shapes: Vec<ohl_structures::StringShape>,
-    /// A **post insulator** (line file version 17; owner, 2026-11-14): it
+    /// A **post insulator** (line file version 17; decided 2026-11-14): it
     /// stands on its top — its base, the earthed end — and holds its wire
     /// point at the other end as a cantilever, rigidly: the wire point is
     /// fixed to the structure where the post puts it, and its load goes to
@@ -243,7 +243,7 @@ pub struct InsulatorString {
     /// assembly's; not given: not checked).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cantilever_load: Option<f64>,
-    /// Where a jumper ending at a post's wire point leaves its clamp (owner,
+    /// Where a jumper ending at a post's wire point leaves its clamp (decided
     /// 2026-11-14: "a fixed exit angle"): the angle from the horizontal,
     /// degrees (negative: down), fixed to the structure whatever the
     /// weather. None: level.
@@ -255,7 +255,7 @@ pub struct InsulatorString {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exit_direction_deg: Option<f64>,
     /// A hinged post's **hinge friction**: the moment its hinge holds before
-    /// it turns, N·m (line file version 19; owner, 2026-11-15: "keep it frictionless for now with an option to
+    /// it turns, N·m (line file version 19; decided 2026-11-15: "keep it frictionless for now with an option to
     /// add it if needed"). Stick and slip about the line its post and
     /// braces turn about: the hinge holds the post where it is given while
     /// the moment needed is at most this, else the post turns until the
@@ -286,7 +286,7 @@ impl InsulatorString {
 }
 
 /// The limits a string may carry that **OpenOHL does not check** (the
-/// owner's rule: optional, not checked when empty, available to a plugin
+/// rule: optional, not checked when empty, available to a plugin
 /// or a report that checks them when given). Each absent: not given.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

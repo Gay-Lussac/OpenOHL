@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The memory this computer has (owner, 2026-11-12: the memory a
+//! The memory this computer has (decided 2026-11-12: the memory a
 //! calculation may take is a setting of the whole software, offered up to
 //! what the computer has).
 

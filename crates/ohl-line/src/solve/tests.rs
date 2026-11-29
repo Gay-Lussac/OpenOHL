@@ -427,7 +427,7 @@ fn a_string_hanging_from_a_v_swings_below_it() {
     assert!(along < -0.05, "pulled towards the loaded span: {along} m");
 }
 
-/// Above the wire's strength (owner, 2026-10-22): a span whose tension
+/// Above the wire's strength (decided 2026-10-22): a span whose tension
 /// at its most tensioned support exceeds the wire type's RTS is warned
 /// about, by finite elements and by the ruling span; the same section
 /// with the real RTS is not.
@@ -1406,7 +1406,7 @@ fn finite_elements_follow_the_curves() {
 }
 
 /// The data sheet's weight at its reference temperature, taken at the
-/// stringing temperature (owner decision 2026-10-21). One dead-end span
+/// stringing temperature (decision 2026-10-21). One dead-end span
 /// (S3's first, its wires fixed at the structures) strung at 10 °C: in
 /// still air at 10 °C the supports carry its weight, the data sheet's
 /// 20 °C value per metre at 10 °C times its unstressed length,
@@ -1490,7 +1490,7 @@ fn the_weight_is_the_data_sheets_at_the_stringing_temperature() {
 }
 
 /// The finite elements carry the ice per metre of the stretched wire
-/// (owner decision 2026-10-21): on the same dead-end span under 12 mm
+/// (decision 2026-10-21): on the same dead-end span under 12 mm
 /// of ice the supports carry the own weight per unstressed metre and
 /// the ice per metre of the span's real length — more than the ice on
 /// its unstressed length by about its mean strain (hand check of the

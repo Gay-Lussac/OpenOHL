@@ -200,7 +200,7 @@ impl Analyses {
             if let Some(e) = self.plugin_error_of(t, extension) {
                 return Err(Rigid::ModelNotRead(e.clone()));
             }
-            // Its measured foot movements (owner 2026-11-16): the
+            // Its measured foot movements (decided 2026-11-16): the
             // reference state with its feet moved, and each point's move.
             let feet = crate::feet::on_model(model, placed)
                 .map_err(|e| Rigid::Reference(format!("foot movements: {e}")))?
@@ -357,7 +357,7 @@ impl Analyses {
     /// same labels, structure axes) and the structure's own wind and ice
     /// of `body` (unfactored) — the linear answer of calculation level 3
     /// at every joint (a model) or along the axis (a pole) — on its
-    /// measured foot movements (owner 2026-11-16: their rigid-body motion
+    /// measured foot movements (decided 2026-11-16: their rigid-body motion
     /// and elastic distortion added, the stringing state's tangent taken
     /// with the feet moved, as the condensation takes it). `unloaded`:
     /// the elastic structure, no load — the foot movements alone (the
@@ -737,7 +737,7 @@ fn setup_with(
             ) {
                 Ok(f) => f,
                 // No model, moved as one body by its foot movements: rigid
-                // (no flexibility), its points moved (owner 2026-11-16).
+                // (no flexibility), its points moved (decided 2026-11-16).
                 Err(Rigid::NoModel) => {
                     return Some(match one_body(t, s, &labels, at, cases.len()) {
                         Some(Ok(f)) => Ok(f),
@@ -896,7 +896,7 @@ impl LoadsSetup {
 /// [`crate::structure_loads_at`] expands them; their weather in
 /// `weather`): the wires' forces at the stringing state — every section
 /// by finite elements in its initial condition (the structures as
-/// strung, owner 2026-11-15), in still air at its stringing temperature —
+/// strung, decided 2026-11-15), in still air at its stringing temperature —
 /// then per placed structure its condensation at that state and its
 /// points' deflection under its own wind and ice of each case
 /// (unfactored, the check's member wind and ice, or the pole check's

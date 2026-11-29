@@ -413,7 +413,7 @@ pub(crate) fn uses_changed(
     out
 }
 
-/// Phase 11 (the owner's questions of phase 7, decided conservatively):
+/// Phase 11 (the questions of phase 7, decided conservatively):
 /// the rule of `op` on project line `branch` of a model, branches over a
 /// working set considered — **a commit needs edit only on what it
 /// records**; a branch over a working set is made by whoever may edit on
@@ -642,7 +642,7 @@ pub(crate) fn check_need_with(
 /// now (after) and `before` as it was: `create` for a new one, `delete`
 /// for one gone, `edit` for one changed (both places).
 ///
-/// Phase 11 (the owner's question 1 of phase 7): a new object refused by
+/// Phase 11 (decision on question 1 of phase 7): a new object refused by
 /// the rights as they were is decided again by `again` — the user's
 /// rights with their parts of routes worked out on the line as it is
 /// after the command — so a designer of a part of a route may make new

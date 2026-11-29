@@ -100,7 +100,7 @@ fn the_field_goes_with_the_voltage() {
     assert!((b - 2.0 * a).abs() < 1e-9 * b, "{a} {b}");
 }
 
-/// The voltage of the field (owner, 2026-11-11): a system's highest
+/// The voltage of the field (decided 2026-11-11): a system's highest
 /// operating voltage where the line gives one — the field in proportion,
 /// here 1.1 times the nominal's — else the nominal, said as not on the
 /// safe side for those circuits only; a voltage given for the run before
@@ -271,7 +271,7 @@ fn the_tiled_floor_on_even_ground() {
     assert!(worst < 0.03, "{worst}");
 }
 
-/// The tiled floor is the default ground (owner, 2026-10-29: "keep the
+/// The tiled floor is the default ground (decided 2026-10-29: "keep the
 /// tiled implementation"); given points near one another share a floor
 /// and agree with the profile through them; a cut on it.
 #[test]
@@ -325,7 +325,7 @@ fn the_tiled_floor_is_the_default() {
     assert!(m2.cuts[0].values.values.iter().any(|v| *v > 0.0));
 }
 
-/// A volume and a cut on the tiled floor (owner, 2026-10-29: coarser
+/// A volume and a cut on the tiled floor (decided 2026-10-29: coarser
 /// tiles by default, a parameter): on the example's evenly sloping ground,
 /// where the plane under each point is exact, the volume's surface lies on
 /// its level by the exact field within the coarse tiles' error.
@@ -417,7 +417,7 @@ fn a_volume_on_the_tiled_floor() {
     assert!(worst < 0.10 * top, "{} of {}", worst, top);
 }
 
-/// The 2D profile from its own cross-section's charges (owner,
+/// The 2D profile from its own cross-section's charges (decided
 /// 2026-10-31): the example double circuit at the middle of T1–T2 against
 /// hvlbuzz 2.0 on the same cross-section
 /// (benchmarks/electrical/hvlbuzz/D-example-double-circuit-T1-T2.json, its
@@ -466,7 +466,7 @@ fn the_2d_profile_matches_hvlbuzz_on_its_cross_section() {
     );
 }
 
-/// A volume's floor in parts (owner, 2026-11-01: "split only when it
+/// A volume's floor in parts (decided 2026-11-01: "split only when it
 /// doesn't fit, margin by distance"): along the example's two spans
 /// T1–T3, a floor per part of 100 m over the ground within the width and
 /// 100 m of it against one floor under the whole run and 100 m beyond,
@@ -579,7 +579,7 @@ fn a_floor_in_parts_matches_one_floor() {
 }
 
 /// One floor while it fits in 2 GB (as before), parts as long as the
-/// margin beyond: the owner's refused case (17 936 tiles, 5.1 GB) in
+/// margin beyond: the refused case (17 936 tiles, 5.1 GB) in
 /// parts of a few thousand tiles.
 #[test]
 fn a_volume_is_floored_in_parts_only_when_one_floor_does_not_fit() {
@@ -600,7 +600,7 @@ fn a_volume_is_floored_in_parts_only_when_one_floor_does_not_fit() {
     assert!(electric::floor_bytes(each) < 0.1e9);
 }
 
-/// A cut that cannot be placed does not stop the others (owner,
+/// A cut that cannot be placed does not stop the others (decided
 /// 2026-11-14): the good cut computed, the other said as not computed.
 #[test]
 fn a_failed_cut_leaves_the_others() {

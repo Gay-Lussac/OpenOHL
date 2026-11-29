@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! A jumper given by its tension (owner decision 2026-10-25): the riser
+//! A jumper given by its tension (decision 2026-10-25): the riser
 //! of a lyre pylon, dead-ended between two strain points of the same
 //! structure and pulled to a tension, the jumpers at its top and bottom
 //! tapping onto it. Any chord direction, vertical included.

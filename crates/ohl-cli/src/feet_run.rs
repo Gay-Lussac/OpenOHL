@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! `ohl structures feet`: a placed structure's measured foot movements in
-//! a line file (owner 2026-11-16; [`ohl_line::feet`]) — listed, set or
+//! a line file (decided 2026-11-16; [`ohl_line::feet`]) — listed, set or
 //! cleared. The structure is modelled from its plans; its feet's measured
 //! movements move it (the reference state, the level-2 solves, the
 //! structure checks).

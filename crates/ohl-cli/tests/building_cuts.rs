@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The example plugin `plugins/examples/building-cuts` (owner 2026-10-31)
+//! The example plugin `plugins/examples/building-cuts` (decided 2026-10-31)
 //! end to end: `ohl electrical fields --preset-plugin` (both fields in one
 //! run, one report) on the synthetic double circuit (`examples/electrical`:
 //! T1 at x = 0, T2 at 300 m, T3 at 600 m along x on the alignment `main`;

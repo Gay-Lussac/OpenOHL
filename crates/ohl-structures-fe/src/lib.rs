@@ -89,7 +89,7 @@ pub fn analyse(
 
 /// Why a solve of `model` failed, in words: the error, and when the
 /// model's tension-only members carry no compression (`[analysis]
-/// tension_compression = "none"`, owner 2026-11-15) and the solve found a
+/// tension_compression = "none"`, decided 2026-11-15) and the solve found a
 /// part free or unstable, that this is a likely cause — a joint held only
 /// by tension-only members in compression is then held by nothing.
 pub fn refusal_text(model: &Model, error: &FeError) -> String {
@@ -121,7 +121,7 @@ pub const NO_COMPRESSION_REFUSAL: &str = "the model's tension-only members carry
 const NOTE_NAMES: usize = 12;
 
 /// Said when the model's self-weight is its members' steel alone: no
-/// dead-load factor given, none of its own on any member (owner
+/// dead-load factor given, none of its own on any member (decided
 /// 2026-11-08: bolts, gusset plates and galvanising are then not in the
 /// vertical loads — not on the safe side).
 pub fn dead_load_note(model: &Model) -> Option<String> {
@@ -186,7 +186,7 @@ pub fn stabilisation_note(model: &Model, solution: &Solution) -> Option<String> 
         }
     }
     // Held to the ground: their force goes to the ground, not through the
-    // members (owner 2026-11-08: said where it applies).
+    // members (decided 2026-11-08: said where it applies).
     let ground: Vec<&crate::Stabilised> = held
         .iter()
         .filter(|h| h.at.relative.is_empty() && h.force.abs() > GROUND_SAID)
@@ -306,7 +306,7 @@ pub fn tension_only_note(model: &Model, solution: &Solution) -> Option<String> {
             )
         })
         .collect();
-    // The law, the default too (owner 2026-11-15).
+    // The law, the default too (decided 2026-11-15).
     let law = model.analysis.tension_compression.words();
     let mut text = format!(
         "tension-only members ({law}): {} of {} slack{} ({} solve(s))",
@@ -376,7 +376,7 @@ pub const ALONG_HELD: f64 = 0.017_452_406;
 /// The joints of a solution held by the stabilisation in a direction one
 /// of their tension-only members would hold if it were not shortened
 /// (slack or bowed: out of the stiffness): its axis at least
-/// [`ALONG_HELD`] along a held translation (owner 2026-11-15: such a
+/// [`ALONG_HELD`] along a held translation (decided 2026-11-15: such a
 /// joint is held only by shortened tension-only members, within the
 /// stabilisation's limits — not refused, but no longer quiet). In node
 /// order.
@@ -408,7 +408,7 @@ pub fn held_by_shortened(model: &Model, solution: &Solution) -> Vec<usize> {
 
 /// A joint moving more than this share of its members' mean length
 /// relative to the mean of their far ends is said
-/// ([`local_displacement_note`]; owner 2026-11-15).
+/// ([`local_displacement_note`]; decided 2026-11-15).
 pub const LOCAL_MOVE_SHARE: f64 = 0.1;
 
 /// The joints that moved far relative to their own members, in words

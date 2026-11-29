@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The profile's side lines: where the two terrain lines beside the axis
-//! run (owner, 2026-11-10) — along the corridor's edges, at a fixed
+//! run (decided 2026-11-10) — along the corridor's edges, at a fixed
 //! distance from the axis, or under the outermost conductors of the
 //! lowest arm in still air.
 //!

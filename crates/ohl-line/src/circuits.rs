@@ -12,7 +12,7 @@
 //! its circuit without anything else to update. A circuit may have none
 //! (allowed, noted).
 //!
-//! **Circuits follow the physical connections** (owner decision of
+//! **Circuits follow the physical connections** (decision of
 //! 2026-10-21): the connections make the conductor paths (sections joined
 //! by jumpers or a shared wire point), and what the user defines never
 //! contradicts them —

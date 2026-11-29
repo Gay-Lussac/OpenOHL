@@ -1,4 +1,4 @@
-//! The stretch an import covers (owner, 2026-10-27): in Replace mode an
+//! The stretch an import covers (decided 2026-10-27): in Replace mode an
 //! import holding part of the line is a variant of that part — the
 //! project's objects there that the import does not hold are removed.
 //!
@@ -23,7 +23,7 @@
 //!   removed but settled as a duplicate. A section that crosses the
 //!   stretch's end through a removed structure is split there: its runs
 //!   of spans with an end outside the stretch stay as sections of their
-//!   own ([`ohl_line::Section::piece`]; owner, 2026-10-27), the rest goes.
+//!   own ([`ohl_line::Section::piece`]; decided 2026-10-27), the rest goes.
 //! - **Jumpers removed**: those at a removed structure (or on a tap of a
 //!   removed section or jumper), and those whose every end is at a
 //!   matched tower inside the stretch (not one of its ends); jumpers at
@@ -186,7 +186,7 @@ pub(super) struct TheirSpan {
 
 /// How far, as a share of the span's length, the far end of a project's
 /// span may stand from the import's span's from the same structure for
-/// the import to replace it (owner, 2026-10-27: a substation present
+/// the import to replace it (decided 2026-10-27: a substation present
 /// twice, 20 m apart, the old spans to its other copy left).
 pub const REPLACED_SPAN_END: f64 = 0.1;
 
@@ -209,7 +209,7 @@ pub struct Removed {
     pub fixed: bool,
     /// A section crossing the stretch's end: the runs of its points
     /// (first, last) outside the stretch, kept as sections of their own
-    /// (the first under its id; owner, 2026-10-27: split, not removed
+    /// (the first under its id; decided 2026-10-27: split, not removed
     /// whole).
     pub pieces: Vec<(usize, usize)>,
 }

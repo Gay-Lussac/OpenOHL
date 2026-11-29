@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! **The volumes on the strings** placed on the solved strings and
-//! measured (roadmap O6, second part; owner 2026-10-19, built
+//! measured (roadmap O6, second part; decided 2026-10-19, built
 //! 2026-10-25): the shapes of an insulator assembly
 //! ([`ohl_structures::StringVolumes`]) as primitives in project
 //! coordinates ([`Convex`]: sphere, cylinder or cone, box — convex — and
@@ -52,7 +52,7 @@
 //! than the exact distance), 0 when they touch or overlap (a sphere's
 //! radius beyond that: negative).
 //!
-//! **A torus** (a grading ring; owner 2026-10-31, "the builder window with
+//! **A torus** (a grading ring; decided 2026-10-31, "the builder window with
 //! a torus") is not convex: it is its centre circle (radius *R*, the
 //! major radius) grown by its tube's radius *r*. The distance from a point
 //! or a sphere to it is exact, in closed form (from the point:

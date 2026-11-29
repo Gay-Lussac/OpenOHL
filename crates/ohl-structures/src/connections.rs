@@ -164,7 +164,7 @@
 //! said).
 //!
 //! A **welded plate** is several plates welded together so that every
-//! member bolting onto the joint reaches one of them (owner 2026-11-04).
+//! member bolting onto the joint reaches one of them (decided 2026-11-04).
 //! The relation is given on either plate (`welded_to`) and read both ways;
 //! the plates joined by it, directly or through others, are one assembly
 //! ([`StructureType::welded_assemblies`]). Files of 2026-11-03 gave a
@@ -193,7 +193,7 @@ use serde::Deserialize;
 use crate::structures::StructureType;
 
 /// The most gauge lines a connection may have (bolt rows along the leg;
-/// three on wide legs, owner 2026-11-03).
+/// three on wide legs, decided 2026-11-03).
 pub const MAX_GAUGE_LINES: u32 = 3;
 
 /// The file version that brings connections and plates.
@@ -395,7 +395,7 @@ impl TypeSplice {
 }
 
 /// The most two members may turn from in line and still be one
-/// continuous part, degrees (owner 2026-11-05).
+/// continuous part, degrees (decided 2026-11-05).
 pub const CONTINUOUS_ANGLE_DEG: f64 = 1.0;
 
 /// The bolts of a member end: a bolt of a library (`bolt`) and what is
@@ -462,8 +462,8 @@ pub struct TypeConnection {
     pub edge_distance: Option<Length>,
     /// The leg's edge is rolled (true) or sheared / flame-cut (false); none:
     /// a member's own leg of a rolled angle profile rolled, any other part
-    /// (a plate) sheared, the larger minimum edge distance (the owner's
-    /// answer of 2026-11-25; sheared for every part from 2026-11-03 until
+    /// (a plate) sheared, the larger minimum edge distance (the
+    /// decision of 2026-11-25; sheared for every part from 2026-11-03 until
     /// then; `ohl_structures_fe::bolt_rules::sheared_edge`).
     #[serde(default)]
     pub rolled_edge: Option<bool>,
@@ -495,7 +495,7 @@ pub struct TypeConnection {
     /// Where the member's steel stops, from the joint's work point along
     /// the member (none: worked out so it fits — before the outstanding
     /// leg of what it bolts onto). The member's axis still runs to the
-    /// work point: the forces meet there (owner 2026-11-02).
+    /// work point: the forces meet there (decided 2026-11-02).
     #[serde(default)]
     pub cut: Option<Length>,
     /// A sideways shift of the member's end, so it fits (on a gusset plate,
@@ -504,7 +504,7 @@ pub struct TypeConnection {
     /// leg, less its part along the member: [`shift_direction`]), m;
     /// negative the other way. None: 0 — the axis runs to the work point.
     /// Its force then passes beside the work point: an eccentricity the
-    /// analysis takes into account (owner 2026-11-02).
+    /// analysis takes into account (decided 2026-11-02).
     #[serde(default)]
     pub shift: Option<Length>,
     /// Where it sits on what it bolts onto (2026-11-05; none: outside).
@@ -512,7 +512,7 @@ pub struct TypeConnection {
     pub face: Option<Face>,
     /// Its one bolt is shared (2026-11-29, structure file version 33,
     /// [`SHARED_BOLT_VERSION`]; the automatic joint layout's L34, the
-    /// owner's answer 2 of 2026-11-28: "one bolt through two redundants and
+    /// decision 2 of 2026-11-28: "one bolt through two redundants and
     /// the host"): the member named has an end at this joint on the other
     /// face of the flange both bolt onto, its one bolt at the same place —
     /// **one bolt through the three plies** (this end's leg, the flange,
@@ -622,7 +622,7 @@ pub struct TypeWeld {
     #[serde(default)]
     pub kind: Option<WeldKind>,
     /// How many fillets (2026-11-25, structure file version 28, roadmap
-    /// O44 J7b, the owner's decision of 2026-11-19): 1, one fillet on one
+    /// O44 J7b, the decision of 2026-11-19): 1, one fillet on one
     /// side of the plate; 2, a fillet on each side. None: not known — the
     /// weld check takes the worse of one fillet and two (on the safe side:
     /// a file of before reads as it did, never with a higher capacity).
@@ -650,7 +650,7 @@ pub const WELD_SIDES_VERSION: u32 = 28;
 pub const PLATE_LEG_BOLTS_VERSION: u32 = 20;
 
 /// A plate's own bolts onto the joint's leg (`[plate.leg_bolts]`,
-/// 2026-11-19, structure file version 20; the owner's decision of
+/// 2026-11-19, structure file version 20; the decision of
 /// 2026-11-19): how the plate is held where the leg has no bolts of its
 /// own onto it — a leg running on through the joint
 /// (`kind = "continuous"`) has none at that end. The joints' own checks
@@ -726,7 +726,7 @@ pub const SHARED_BOLT_VERSION: u32 = 33;
 
 /// The second plate of a member end lying between two plates
 /// (`[plate.paired]`, 2026-11-27, structure file version 31, the
-/// automatic joint layout's L33; the owner's words of that day: "if you
+/// automatic joint layout's L33; the decision of that day: "if you
 /// have two plates, one on each side it's two sided"): this plate lies on
 /// the other face of `member`'s bolted leg at the joint, the end between it
 /// and `plate` (the end's `onto`), the end's bolts through all three. It
@@ -983,7 +983,7 @@ impl StructureType {
     }
 
     /// The ends of checked members without a joint detail, as (member,
-    /// joint), in the members' order (owner 2026-11-11: none, on a full
+    /// joint), in the members' order (decided 2026-11-11: none, on a full
     /// design, is level 4, [`crate::Detail::Joints`]). An end has its
     /// joint detail when the file gives a `[[connection]]` for it
     /// ([`Self::connection`]: bolted onto a leg, a plate or a splice), or
@@ -1038,7 +1038,7 @@ impl StructureType {
             return None;
         }
         Some(if let Some(why) = self.level_note() {
-            // Provisional bolts (owner 2026-11-18): level 3 until none is.
+            // Provisional bolts (decided 2026-11-18): level 3 until none is.
             format!(
                 "joint details asked for (joint_details = true) but not taken: {why}; members \
                  checked in the simple form"

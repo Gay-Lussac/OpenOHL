@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! [`Session::open_read_only`] (owner 2026-11-15): commands that only
+//! [`Session::open_read_only`] (decided 2026-11-15): commands that only
 //! compute leave the project file as it is — its bytes, its modification
 //! time, no `-wal` or `-shm` beside it.
 

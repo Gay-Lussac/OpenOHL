@@ -211,7 +211,7 @@ fn replace_carries_or_removes_points() {
     assert_eq!(s.export().to_json(), before);
 }
 
-/// The link follows edits (owner decision 2026-10-21), as `ohl project
+/// The link follows edits (decision 2026-10-21), as `ohl project
 /// apply` puts a structure: an own linked point whose stored position is
 /// moved (joint and offset as they were) stays on its joint, its offset
 /// changed by the move in the structure's axes, in the same command; one

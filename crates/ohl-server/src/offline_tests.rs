@@ -925,7 +925,7 @@ fn shared_towers_on_direct_edits_of_main() {
     server.stop();
 }
 
-/// Phase 14: the exports' thread (owner, 2026-11-20: phase 12's question
+/// Phase 14: the exports' thread (decided 2026-11-20: phase 12's question
 /// 6). An export written on its thread is the same as on the authority —
 /// its report (its number, revision, size and seconds aside) and what the
 /// file holds (its time and revision aside) — for a user seeing everything

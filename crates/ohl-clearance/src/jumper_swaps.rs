@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! Jumpers whose shape jumps between the swing band's solved pressures
-//! (2026-11-17, the owner's decision): a stiff jumper held at points can go
+//! (decided 2026-11-17): a stiff jumper held at points can go
 //! over to a near shape of its own inside a step of the band (on a real
 //! line one swapped between two shapes 0.2 m apart at 100–135 Pa, 0.62 m
 //! outside its band of still air, 150 and 300 Pa). Where a jumper's path

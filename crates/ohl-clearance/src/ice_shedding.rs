@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The **conductor jump when ice drops** (ice shedding; roadmap O13,
-//! owner 2026-11-02: "Let's go with the simplified for now") — Checks ›
+//! decided 2026-11-02: "Let's go with the simplified for now") — Checks ›
 //! Ice shedding… and `ohl ice-shedding`. Built, in active development,
 //! not approved yet.
 //!
@@ -22,7 +22,7 @@
 //! k = 1 is the bare position at rest, above 1 the overshoot. The rule's
 //! `factor` defaults to [`DEFAULT_FACTOR`] (2: the undamped rebound of
 //! an elastic system whose load is removed at once — an upper bound from
-//! mechanics, not a published factor; owner 2026-11-02: "keep a logical
+//! mechanics, not a published factor; decided 2026-11-02: "keep a logical
 //! rebound factor for now, will be decided later … can be changed as a
 //! parameter"); a rule may give its own (see the theory page,
 //! `docs/theory/ice-shedding.md`).
@@ -74,10 +74,10 @@ fn default_factor() -> f64 {
 /// The rebound factor when a rule gives none: 2, the undamped rebound of
 /// an elastic system whose load is removed at once (it swings to twice its
 /// static displacement) — an upper bound from mechanics, conservative,
-/// not a published factor; to be decided by the owner (2026-11-02).
+/// not a published factor; awaiting a decision (2026-11-02).
 pub const DEFAULT_FACTOR: f64 = 2.0;
 
-/// How the jump is found (owner, 2026-11-02: the simplified method now; a
+/// How the jump is found (decided 2026-11-02: the simplified method now; a
 /// dynamic time-domain solve may come later beside it).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum Method {

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Tests of a section in the blocks over frictionless sheaves (owner
+//! Tests of a section in the blocks over frictionless sheaves (the
 //! decision 2026-10-25) against the simplified equal-H model.
 
 use super::*;

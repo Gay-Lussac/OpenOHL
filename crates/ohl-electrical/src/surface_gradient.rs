@@ -4,7 +4,7 @@
 
 //! The conductor surface gradient in 2D cross-sections (roadmap O18 item
 //! 7; built 2026-11-04, 2D only, in active development, not approved
-//! yet; owner, 2026-11-04: "only for the 2D cuts for the noise do not
+//! yet; decided 2026-11-04: "only for the 2D cuts for the noise do not
 //! apply it in 3D as these are different usage").
 //!
 //! **Method: a charge simulation** (Singer, Steinbigler and Weiss, 1974).

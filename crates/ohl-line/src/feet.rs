@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Measured movements of a placed structure's feet (owner 2026-11-16:
+//! Measured movements of a placed structure's feet (decided 2026-11-16:
 //! "the tower should not be initially built from a scan but from plans
 //! then adjusted based on the movement of the feet and the lean of the
 //! weather case"; in active development).

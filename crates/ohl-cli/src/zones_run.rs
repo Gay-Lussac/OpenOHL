@@ -496,7 +496,7 @@ pub fn run(args: &ZonesArgs) -> Result<ZoneCheckResult, String> {
             Some(ohl_clearance::rules::parse_method(m).map_err(|e| format!("--method {e}"))?);
     }
     z.search = check.search_distance;
-    // "Down to the ground" by the terrain's classes (owner, 2026-11-11):
+    // "Down to the ground" by the terrain's classes (decided 2026-11-11):
     // the rules that do not give it take it when all their classes are
     // classes the terrain surface is built from; said with the notes.
     let mut rules = imported.rules;
@@ -541,7 +541,7 @@ pub fn run(args: &ZonesArgs) -> Result<ZoneCheckResult, String> {
     let wants_ground = rules.iter().any(|r| r.ground && r.surface.is_none());
     let wants_points = rules.iter().any(|r| !r.classes.is_empty());
     // The time limit: given, else scaled with the LiDAR points of the
-    // rules' classes (owner, 2026-10-27).
+    // rules' classes (decided 2026-10-27).
     let points: u64 = match cloud.as_deref().filter(|_| wants_points) {
         Some(spec) => ohl_pointcloud::open_source(spec)
             .ok()
@@ -890,7 +890,7 @@ fn print_report(r: &ZoneCheckResult, scheme: &ohl_lidar::ClassScheme) {
             (Some(_), _) => "points",
         };
         // A screen: the distance in plan and the band b, said as such
-        // (owner, 2026-10-27).
+        // (decided 2026-10-27).
         let (distance, required, note) = match f.band {
             Some(b) => (
                 (f.wire[0] - f.target[0]).hypot(f.wire[1] - f.target[1]),

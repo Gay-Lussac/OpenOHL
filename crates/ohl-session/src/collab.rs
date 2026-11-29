@@ -618,7 +618,7 @@ impl Session {
     /// also into a protected branch): its target must be the current
     /// branch, and the branch as approved. An admin merges alone: no
     /// approval by somebody else needed, an admin's merge being the
-    /// approval (owner, 2026-10-26).
+    /// approval (decided 2026-10-26).
     pub fn merge_review(
         &mut self,
         user: &str,

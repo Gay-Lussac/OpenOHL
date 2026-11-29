@@ -337,7 +337,7 @@ pub fn check_joint_groups_tension(
     }
 }
 
-/// The bends of `input` (a bent plate's bend, 2026-11-19, the owner's
+/// The bends of `input` (a bent plate's bend, 2026-11-19, the
 /// decision of that day) checked by the plugin `p` names through its
 /// `joint-check-bends` export: its results, or why there are none — the
 /// plugin has no such export (the caller says the bend's own bending is not
@@ -449,7 +449,7 @@ pub fn without_plates(g: &prying::GroupPrying) -> tension::GroupTension {
 
 /// The joint bolt groups of `input` with their bolts in tension and the
 /// plates they bend (`prying`) checked by the plugin `p` names (2026-11-19,
-/// the owner's decision of that day): through its
+/// the decision of that day): through its
 /// `joint-check-groups-prying` export when it has it, else as
 /// [`check_joint_groups_tension`] with each plate among the plies whose
 /// bending is not known ([`without_plates`]); one call counted either way.

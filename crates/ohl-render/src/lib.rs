@@ -104,7 +104,7 @@ pub struct Scene {
     points: Vec<Dot>,
     triangles: Vec<Vertex>,
     /// Translucent triangles (a corner's alpha under 255): drawn after
-    /// everything else without hiding what lies behind them (owner,
+    /// everything else without hiding what lies behind them (decided
     /// 2026-11-01: the structures and the lidar vanished under a field's
     /// surfaces).
     glass: Vec<Vertex>,

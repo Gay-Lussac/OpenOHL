@@ -10,7 +10,7 @@
 //! 1. the number of warnings (a span longer than the sheet, a profile
 //!    whose datum must step or whose structure tops are cut, elevations
 //!    overlapping or leaving the plan, no free break within reach),
-//! 2. the **empty paper** in the panels (owner, 2026-10-28: sheets
+//! 2. the **empty paper** in the panels (decided 2026-10-28: sheets
 //!    should mostly avoid empty space): the panels' width past the route
 //!    drawn and the profile panel's height above the profile, summed over
 //!    the sheets (the furniture the template places is not counted),

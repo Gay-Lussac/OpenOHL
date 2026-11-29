@@ -342,7 +342,7 @@ fn a_line_without_links_still_reads() {
     assert_eq!(geometry(&resolved), geometry(&line));
 }
 
-/// The link follows edits (owner decision 2026-10-21): an own point of
+/// The link follows edits (decision 2026-10-21): an own point of
 /// structure T1 (turned 90°) on joint N2 moved 1 m north (its x) and
 /// 0.5 m up stays on N2, its offset changed by the move in the
 /// structure's axes, and resolves where it was put; the same structure

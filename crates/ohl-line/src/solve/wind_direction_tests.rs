@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The wind at any direction on the wires (owner 2026-11-15): the hand
+//! The wind at any direction on the wires (decided 2026-11-15): the hand
 //! cases of the plan — a level 300 m span of a 30 mm wire at 500 Pa
 //! (4500 N across, 3182 N at 45° by the projected area, 2250 N by the
 //! cross-flow principle), friction along the wire, the vertical part on an
@@ -236,7 +236,7 @@ fn a_level_span_at_an_angle() {
     );
 }
 
-/// Friction along the wire (owner 2026-11-15: an option, off by default):
+/// Friction along the wire (decided 2026-11-15: an option, off by default):
 /// from ahead the wire takes c · q · D per metre along it, blowing back
 /// (−x); off, none. The coefficient here is an INVENTED test value.
 #[test]

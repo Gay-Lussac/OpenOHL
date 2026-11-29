@@ -65,7 +65,7 @@ pub fn gather(
 }
 
 /// [`gather`] with the classes chosen instead of the table's roles
-/// (`chosen`: the points' classes and the ground's; owner 2026-11-03: a
+/// (`chosen`: the points' classes and the ground's; decided 2026-11-03: a
 /// tick list of the point cloud's classes), the survey codes the table's.
 pub fn gather_classes(
     table: &FieldInputTable,

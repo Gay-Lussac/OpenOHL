@@ -31,7 +31,7 @@ pub enum ObjectKind {
     Clamp,
 }
 
-/// What a clamp holds (owner, 2026-11-14: a kind of its own in the
+/// What a clamp holds (decided 2026-11-14: a kind of its own in the
 /// library of point and spread loads). None on an object: either (files
 /// from before, own values).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -541,7 +541,7 @@ pub struct LineObject {
         deserialize_with = "si::de::<_, Force>"
     )]
     pub force_along: f64,
-    /// One on each subconductor of a bundle (owner, 2026-11-14: the tick
+    /// One on each subconductor of a bundle (decided 2026-11-14: the tick
     /// "per subconductor"): its weight, ice and wind count once per
     /// subconductor ([`LineObject::bundle_forces`]), and it is drawn on
     /// each. Else one on the whole bundle (its values the whole
@@ -858,7 +858,7 @@ impl ObjectType {
 pub const OBJECT_FILE_FORMAT: &str = "ohl-point-spread-loads";
 /// Newest version read: 2 adds the tap and spacer clamps' kinds
 /// (`kind = "tap_clamp"`, `"spacer_clamp"`) and `per_subconductor` on a
-/// body or a clamp (owner, 2026-11-14), written only by a library that
+/// body or a clamp (decided 2026-11-14), written only by a library that
 /// uses them (else 1).
 pub const OBJECT_FILE_VERSION: u32 = 2;
 /// File extension.
@@ -1027,7 +1027,7 @@ mod tests {
         let o = ball.object().unwrap();
         assert_eq!(o.type_id.as_deref(), Some(ball.id.as_str()));
         // The tap and the spacer clamp: kinds of their own, one on each
-        // subconductor (owner, 2026-11-14); the library written as
+        // subconductor (decided 2026-11-14); the library written as
         // version 2 then.
         for kind in [TypeKind::TapClamp, TypeKind::SpacerClamp] {
             let t = lib.types.iter().find(|t| t.kind == kind).unwrap();
@@ -1126,7 +1126,7 @@ mod legacy_tests {
     }
 
     /// A spread type may say its load is on each subconductor; a body or
-    /// a clamp too (owner, 2026-11-14: library version 2), its objects
+    /// a clamp too (decided 2026-11-14: library version 2), its objects
     /// then counted once per subconductor; a library without them is
     /// written as version 1, for older programs.
     #[test]

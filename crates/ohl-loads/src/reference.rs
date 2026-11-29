@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The reference state of the structures (plan of 2026-11-15, phase 5b;
-//! owner 2026-11-16; in active development): the line's reference case
+//! decided 2026-11-16; in active development): the line's reference case
 //! solved once with the structures flexible, kept with the line
 //! ([`ohl_line::reference`]), checked current against the inputs before
 //! any solve takes it, and the structures' deflected bodies for drawing.
@@ -25,7 +25,7 @@
 //!   takes it — or out of date with what changed (never used then).
 //! - [`reference_bodies`]: the deflected bodies again from the stored
 //!   state (a project opened: not stored, they are large).
-//! - **Foot movements** (owner 2026-11-16: "the tower should not be
+//! - **Foot movements** (decided 2026-11-16: "the tower should not be
 //!   initially built from a scan but from plans then adjusted based on the
 //!   movement of the feet and the lean of the weather case"): each
 //!   structure's measured foot movements ([`ohl_line::feet`]) are in the
@@ -37,7 +37,7 @@
 //! - **The reference case's wind** is taken as OHL-Design shows it
 //!   ([`as_shown`]): a case without a direction of its own from the
 //!   right, so a state solved by one program is current in the other
-//!   (owner 2026-11-16).
+//!   (decided 2026-11-16).
 
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -67,12 +67,12 @@ pub fn reference_level(line: &Line) -> CalculationLevel {
 }
 
 /// Why a check keeps the structures as drawn: the structure loads (rigid,
-/// on the safe side — owner 2026-11-15: never below rigid).
+/// on the safe side — decided 2026-11-15: never below rigid).
 pub const LOADS_AS_DRAWN: &str = "the structure loads keep the structures as drawn, rigid: on \
     the safe side";
 
 /// `case` as OHL-Design shows and solves it, as the reference solve takes
-/// it (owner 2026-11-16): a case without a direction of its own blowing
+/// it (decided 2026-11-16): a case without a direction of its own blowing
 /// from the right; one at an angle from the right's side (mirrored when
 /// its side was the left); one with its own direction across the line as
 /// it is from its own side. The same case in the command line and in
@@ -547,7 +547,7 @@ pub fn moves_in_structure_axes(
 pub const FEET_LEVEL: u8 = 0;
 
 /// The structures of `line` with measured foot movements moved by them
-/// alone (owner 2026-11-16; the state used without a reference state,
+/// alone (decided 2026-11-16; the state used without a reference state,
 /// [`ohl_line::reference::FeetState`]): each structure with a model on
 /// its elastic model without loads, its supports moved
 /// (`ohl_structures_fe::feet::on_supports`; a statically indeterminate one strained);

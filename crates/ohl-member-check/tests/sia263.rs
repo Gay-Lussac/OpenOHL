@@ -228,7 +228,7 @@ fn fnv(text: &str) -> u64 {
 /// "— turn it on / make it a frame to take them"); with those words taken
 /// out the lines hash to the value before (0xc0af_556a_a502_75d7), so every
 /// usage's bits are the same. Recorded again 2026-11-24 (O19 stage 5, the
-/// owner's answer of 2026-11-23): a member end without bolts or holes in
+/// decision of 2026-11-23): a member end without bolts or holes in
 /// its data takes a hole in each leg of an angle — 96 of the 2 256 lines
 /// say so in new words (the members without bolts), 36 of them with the
 /// hole (`every-profile.ohls` m-EA, m-EA-2, m-UA), 4 usages changed (m-UA

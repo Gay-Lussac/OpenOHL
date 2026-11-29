@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The conditions of a member's ends at its joints (owner 2026-11-02,
+//! The conditions of a member's ends at its joints (decided 2026-11-02,
 //! stage 4.1 of the [joint details]; built, in active development, not
 //! approved yet): whether each end is **eccentric** and **restrained**
 //! against turning, and where that comes from, in this order:
@@ -21,7 +21,7 @@
 //!    restrained (on the safe side).
 //!
 //! An end without a `[[connection]]` is never worked out: a tower without
-//! connection data keeps its members' flags and the assumptions (owner,
+//! connection data keeps its members' flags and the assumptions (decided
 //! 2026-11-02: "yes and yes"). The two ends together give the [`Ends`]
 //! a capacity method's curves read. The rules live here only: the
 //! structure application shows what this module says
@@ -558,7 +558,7 @@ pub(crate) fn read_connections(
 }
 
 /// The bolt grades of a structure file's tables (`[[bolt_grade]]` and a
-/// member's `bolt_grade`, structure file version 21; owner 2026-11-19: "add
+/// member's `bolt_grade`, structure file version 21; decided 2026-11-19: "add
 /// a command to set it") on `model`'s members: each member naming one gets
 /// it ([`MemberDesign::bolt_grade`]) and its bolts — its own
 /// (`[member.design] bolts`) and its ends' — take its ultimate strength

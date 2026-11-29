@@ -73,7 +73,7 @@ fn fields(row: &str) -> Vec<String> {
     out
 }
 
-/// A rule's calculation (owner, 2026-11-01): the same rule by each
+/// A rule's calculation (decided 2026-11-01): the same rule by each
 /// section's own calculation and by the ruling span, side by side in one
 /// file — each case solved once per calculation, the rows naming it, the
 /// tensions not all the same.

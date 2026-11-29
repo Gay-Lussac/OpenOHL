@@ -210,7 +210,7 @@ pub struct MemberDesign {
     /// that end, as before.
     pub ends: [Option<EndDesign>; 2],
     /// The bolt grade set on its bolts (a structure file's `[[member]]
-    /// bolt_grade`, version 21, owner 2026-11-19;
+    /// bolt_grade`, version 21, decided 2026-11-19;
     /// [`crate::member_ends::apply_bolt_grades`]): its ultimate strength
     /// and name put on the member's and its ends' bolts.
     pub bolt_grade: Option<ohl_structures::bolts::BoltGrade>,
@@ -265,7 +265,7 @@ pub struct EndBolts {
     /// Their grade (the library's).
     pub grade: Option<Grade>,
     /// The bolt's ultimate tensile load F_u × A_s, N (the library's
-    /// `tension_capacity`; owner 2026-11-19) — dropped where a grade set on
+    /// `tension_capacity`; decided 2026-11-19) — dropped where a grade set on
     /// the member's bolts differs from the library's.
     pub tension_capacity: Option<f64>,
 }

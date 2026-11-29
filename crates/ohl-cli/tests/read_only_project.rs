@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! Commands that only read or compute open a project file read-only
-//! (owner 2026-11-15): its bytes and modification time stay as they were
+//! (decided 2026-11-15): its bytes and modification time stay as they were
 //! and no `-wal` or `-shm` file is made beside it; a command that writes
 //! still writes.
 

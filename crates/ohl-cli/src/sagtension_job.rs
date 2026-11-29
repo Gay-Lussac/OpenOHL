@@ -68,7 +68,7 @@ struct SaggingInput {
     transit: Vec<TransitInput>,
     /// How the section lies in the blocks: `sheaves` (over frictionless
     /// sheaves, the wire's tension equal on both sides of each; the
-    /// default, owner decision 2026-10-25) or `equal_h` (simplified, one
+    /// default, decision 2026-10-25) or `equal_h` (simplified, one
     /// horizontal tension in every span).
     #[serde(default)]
     blocks: ohl_line::InTheBlocks,
@@ -253,7 +253,7 @@ fn max_support(solution: &SectionSolution) -> Force {
 }
 
 /// The warning when the tension at the most tensioned support of
-/// `solution` exceeds the wire's rated tensile strength `rts` (owner,
+/// `solution` exceeds the wire's rated tensile strength `rts` (decided
 /// 2026-10-22: always warned): "span 2: tension … exceeds the wire's rated
 /// tensile strength (RTS …, 103.0 %)", one per span above it.
 fn rts_warnings(solution: &SectionSolution, rts: Force, units: UnitSystem) -> Vec<String> {
@@ -837,7 +837,7 @@ pub fn run(path: &Path, units: UnitSystem) -> Result<JobOutput, String> {
     let reference_case = find_case(&job.weather, &job.reference.weather)?;
     // The data sheet's weight is at its reference temperature; strung at
     // the reference case's temperature, a metre of the cable holds
-    // w e^(-alpha (t_s - t_ref)) (owner decision 2026-10-21), conserved
+    // w e^(-alpha (t_s - t_ref)) (decision 2026-10-21), conserved
     // from there. The non-linear model takes the additive form's.
     let datasheet = cable;
     let strung_at = reference_case.temperature;
@@ -1215,7 +1215,7 @@ mod tests {
         assert!(csv.starts_with("temperature_c,horizontal_tension_n,sag_span1_m"));
     }
 
-    /// Above the wire's strength (owner, 2026-10-22): strung at 150 kN, the
+    /// Above the wire's strength (decided 2026-10-22): strung at 150 kN, the
     /// Drake of the example (RTS 138.8 kN) is warned about in every case.
     #[test]
     fn a_tension_above_the_rts_is_warned() {

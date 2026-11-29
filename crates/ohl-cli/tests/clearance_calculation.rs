@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! A clearance rule's own calculation (owner, 2026-11-01: e.g. the ground
+//! A clearance rule's own calculation (decided 2026-11-01: e.g. the ground
 //! at max sag): `ohl line --rules` on the example line, the same ground
 //! rule by each section's own calculation and by the ruling span, each
 //! checked on the wires solved by its calculation.

@@ -124,7 +124,7 @@
 //!   `wind_study_cases` (names with `*` `?`, default none: every case of
 //!   the rules with wind): the internal clearance check's wind study —
 //!   with `local`, a structure's `local.wind_study` replaces the wind of
-//!   those cases there, raised to the least (owner 2026-11-04: "make the
+//!   those cases there, raised to the least (decided 2026-11-04: "make the
 //!   wind study local"; before, the weather case groups' `structure_wind`
 //!   and `structure_wind_min`).
 //!
@@ -169,7 +169,7 @@ pub const RULE_FILE_FORMAT: &str = "ohl-clearance-rules";
 /// and a tension rule's limit as a catenary constant or a tension in
 /// place of the factor of the RTS (`catenary_constant`, `tension`;
 /// roadmap O22 item 3) and an internal rule's `insulation` condition
-/// (owner, 2026-11-11), written only when the set has one of them
+/// (decided 2026-11-11), written only when the set has one of them
 /// ([`RuleSet::written_version`]) — an older program then says "newer"
 /// instead of checking without it.
 pub const RULE_FILE_VERSION: u32 = 2;
@@ -218,7 +218,7 @@ pub enum Requirement {
     },
 }
 
-/// The increase of a rule's distances with the altitude (owner,
+/// The increase of a rule's distances with the altitude (decided
 /// 2026-11-09; e.g. the Swiss LeV, Annex 6, Table 2.4.1: +14 % per 1000 m
 /// above 1000 m): the distance × `1 + per_1000_m · (h − from) / 1000 m`
 /// for a height h above `from`, else × 1. The height is the project's
@@ -578,7 +578,7 @@ pub struct Rule {
     /// case, the second wire in the second (e.g. an iced upper wire over a
     /// cold lower one). Empty: both wires in the same case.
     pub case_pairs: Vec<[String; 2]>,
-    /// How the wires are solved for it (owner, 2026-11-01: e.g. ground
+    /// How the wires are solved for it (decided 2026-11-01: e.g. ground
     /// clearances at max sag; none: each section's own calculation, or
     /// the `[check]` method). A case pair's two cases both by it.
     pub calculation: crate::calculation::Calc,
@@ -611,14 +611,14 @@ pub struct Rule {
     /// (none: the surface the checks use, the project's check surface or
     /// `--terrain`).
     pub surface: Option<String>,
-    /// A **screen** (owner, 2026-10-27): the rule's vertical requirement
+    /// A **screen** (decided 2026-10-27): the rule's vertical requirement
     /// is the half width b of a band in plan (by the wire's voltage, e.g.
     /// 5 m + 0.01 m/kV), and every point of its classes within b of the
     /// wire in plan is reported — a horizontal distance of a code that
     /// the rule format has no measure for, said as such in the results
     /// ([`Required::band`]; required [`SCREEN_DISTANCE`]).
     pub screen: bool,
-    /// **Down to the ground** (owner, 2026-11-11; point rules with a
+    /// **Down to the ground** (decided 2026-11-11; point rules with a
     /// vertical requirement): each point stands for the whole height from
     /// the ground up to it, so a wire within the band in plan at or below
     /// the point's height is inside the object — clearance 0 — instead of
@@ -634,7 +634,7 @@ pub struct Rule {
 }
 
 /// A rule's "down to the ground" ([`Rule::to_ground`]): given in the rule
-/// file, or not — and then, in a run, taken by default or not (owner,
+/// file, or not — and then, in a run, taken by default or not (decided
 /// 2026-11-11: "use the same as for the TIN; if none then mention it").
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ToGround {
@@ -1243,7 +1243,7 @@ pub struct WindSteps {
     /// Step of the wind pressure, Pa.
     pub step: f64,
     /// Sides the wind blows from. A weather case with its own direction
-    /// (owner 2026-11-15): both, the direction and its mirror about the
+    /// (decided 2026-11-15): both, the direction and its mirror about the
     /// line; one side, the direction alone (never turned to that side).
     pub sides: WindSides,
     /// Each span also anywhere on its **swing arc** (2026-10-20): the span
@@ -1262,7 +1262,7 @@ pub struct WindSteps {
     /// responsibility.
     pub band_margin: f64,
     /// The jumpers' swing band margin, m (`[wind] jumper_band_margin`,
-    /// 2026-10-21, the owner's decision: a value of its own): every
+    /// decided 2026-10-21: a value of its own): every
     /// distance to a jumper's band is taken this much smaller. Default
     /// [`crate::positions::JUMPER_BAND_MARGIN`], 0 — a Simplification on
     /// the user's responsibility (the band does not hold a jumper between
@@ -1631,26 +1631,26 @@ pub struct CheckScope {
     /// LiDAR points farther from the wires are ignored, m (`None`: as
     /// far as the rules reach).
     pub search_distance: Option<f64>,
-    /// **Use local conditions** ticked (owner, 2026-11-03; replaces the
+    /// **Use local conditions** ticked (decided 2026-11-03; replaces the
     /// structure and section overrides of 2026-10-25): the check computes
     /// on the line with its structures' local conditions on the spans.
     pub local: bool,
-    /// The routes checked, by id (owner, 2026-10-27): with
+    /// The routes checked, by id (decided 2026-10-27): with
     /// [`CheckScope::alignments`] empty too, the whole line; else only the
     /// sections and jumpers on a route or an alignment chosen
     /// ([`ohl_line::Line::wires_on`]).
     pub routes: Vec<String>,
     /// The alignments checked, by id (besides whole routes).
     pub alignments: Vec<String>,
-    /// The weather cases run, by name (`*` `?` wildcards; owner,
+    /// The weather cases run, by name (`*` `?` wildcards; decided
     /// 2026-10-28: the Clearances window runs every case of its rules);
     /// empty: every case of the rules.
     pub cases: Vec<String>,
-    /// The sections checked, by id (owner, 2026-10-28: the scope of every
+    /// The sections checked, by id (decided 2026-10-28: the scope of every
     /// check window); empty: every section (of the circuits and routes).
     pub sections: Vec<String>,
     /// The least wind pressure a structure's wind study gives in the
-    /// internal clearance check, Pa (owner 2026-11-04: "make the wind
+    /// internal clearance check, Pa (decided 2026-11-04: "make the wind
     /// study local"; a design code's bound, before a weather case group's
     /// `structure_wind_min`): a structure's `local.wind_study` below it is
     /// taken at it, said. None: no least.
@@ -2439,7 +2439,7 @@ mod to_ground_tests {
         assert!(e.contains("newer than supported"), "{e}");
     }
 
-    /// By the terrain's classes (owner, 2026-11-11): a rule that does not
+    /// By the terrain's classes (decided 2026-11-11): a rule that does not
     /// give `to_ground` takes it when all its classes are classes the
     /// terrain surface is built from, said; with only some of them it is
     /// left off and says which are and which are not; an explicit value
@@ -2678,7 +2678,7 @@ mod tests {
         assert!(e.contains("band margin"), "{e}");
     }
 
-    /// `[wind] jumper_band_margin` (2026-10-21, the owner's decision): a
+    /// `[wind] jumper_band_margin` (decided 2026-10-21): a
     /// value of its own, default 0 — a file without it reads 0 and is
     /// written without it; another value is read and written back,
     /// independent of the spans' margin; a negative one is refused.
