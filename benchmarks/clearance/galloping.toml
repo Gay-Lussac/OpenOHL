@@ -59,7 +59,7 @@ expected.major_m = { value = 4.898347, rel_tol = 1e-6 }
 expected.minor_m = { value = 1.959339, rel_tol = 1e-6 }
 expected.distance_m = { value = 6.038794193, abs_tol = 1e-6 }
 
-# The whole check on one span (`galloping.span`, 2026-11-15, the owner's
+# The whole check on one span (`galloping.span`, 2026-11-15, the decision
 # "make it safe"): two alike wires 8 m apart side by side, the ellipses of
 # galloping-001 (A = 1.25 D + 0.3 m, B = 0.4 A, untilted, centred on the
 # wire) swept along the span. At every loop's middle both are at full

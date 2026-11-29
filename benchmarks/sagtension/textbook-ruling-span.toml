@@ -19,10 +19,10 @@
 # by quadrature in 3D, the clamps by Newton on the nodal force balance,
 # the stringing as docs/theory/wirefe.md says (each span at 25 kN in still
 # air, strings plumb, stretched by their load). Every method keeps the
-# cable's own weight (owner decision 2026-10-21: per metre of the cable as
+# cable's own weight (decided 2026-10-21: per metre of the cable as
 # strung, spread over its longer or shorter length). The line-model cases
 # (tbrs-002…004) take the library cable's 1.6 kg/m at 20 °C (its data
-# sheet's reference temperature, owner decision 2026-10-21), per metre at
+# sheet's reference temperature, decided 2026-10-21), per metre at
 # the stringing temperature 10 °C 15.69378 N/m; tbrs-001 (the engine) the
 # 15.69064 N/m as given at 10 °C.
 #

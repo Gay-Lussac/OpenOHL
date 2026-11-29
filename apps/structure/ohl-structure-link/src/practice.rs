@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The **detailing practice** of the automatic joint layout (roadmap O44
-//! L24; approved by the owner on 2026-11-24 with the plugin interface
+//! L24; approved on 2026-11-24 with the plugin interface
 //! change it needs): the shop's preferences the layout follows, as data —
 //! the fabrication order, the face preferences, the limits, the flatness,
 //! the plates' shapes and bend radius, the picked bolt's pattern. The
@@ -13,7 +13,7 @@
 //! the layout's clash checks, joint checks and "no joint worse" guards stay
 //! in force whatever it says.
 //!
-//! **Where it comes from** (the owner's design questions of 2026-11-24,
+//! **Where it comes from** (the design questions of 2026-11-24,
 //! built as recommended): the structure file's own `[layout_practice]`
 //! table (structure file version 27) over the code plugin's answer (its
 //! optional `layout-practice` export, [`plugin_practice`]), **value by
@@ -76,7 +76,7 @@ pub const PULL_BACK_RANGE: (f64, f64) = (0.010, 2.0);
 /// member checks).
 pub const SHIFT_RANGE: (f64, f64) = (0.0, SHIFT_LIMIT_START);
 /// The flatness a practice may give, degrees: never looser than the joint
-/// details' [`FLAT_OFF`] (the owner's 2°, 2026-11-19), at least 1°.
+/// details' [`FLAT_OFF`] (the decided 2°, 2026-11-19), at least 1°.
 pub const FLATNESS_RANGE: (f64, f64) = (1.0, FLAT_OFF);
 /// The most an end's own line may run out of its flange's face and the end
 /// still be bolted flat, pulled in, that a practice may give, degrees (O44
@@ -112,7 +112,7 @@ pub const THICKNESS_RANGE: (f64, f64) = (0.002, 0.100);
 pub const THICKNESSES_MAX: usize = 30;
 
 /// A form of fabrication, in the default order (fewer parts, no weld to
-/// inspect, first; the owner's order of 2026-11-23).
+/// inspect, first; the decided order of 2026-11-23).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Fabrication {
     /// Bolted directly onto a flange.
@@ -250,7 +250,7 @@ pub struct DetailingPractice {
 }
 
 /// What a practice gives for one member class (per member class first,
-/// the owner's design question 5): the picked bolt's pattern. Other values
+/// design question 5): the picked bolt's pattern. Other values
 /// per class are refused (not built yet).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ClassPractice {
@@ -264,7 +264,7 @@ pub const CLASSES: [&str; 4] = ["leg", "bracing", "redundant", "crossing"];
 
 impl Default for DetailingPractice {
     /// The layout's own defaults: as it was before L24, and since O44 L34
-    /// step 3 (the owner's answers 6 and 3 of 2026-11-28) no plates welded
+    /// step 3 (decisions 6 and 3 of 2026-11-28) no plates welded
     /// in a member's own plane (a galvanised bolted tower) and a least
     /// plate thickness of 6 mm ([`crate::PLATE_LEAST_START`]).
     fn default() -> Self {
@@ -1343,7 +1343,7 @@ pub fn thicker_run_note(n: usize) -> Option<String> {
 
 /// What is said with a practice's thickness rules (O44 L29), in Lay out
 /// joints and in the run's notes where a plate is made thicker than the
-/// thickest leg on it: the three parts the owner's rule asks of every such
+/// thickest leg on it: the three parts the rule asks of every such
 /// mark (what is left out, why it can be unsafe, what makes it safe).
 pub const THICKER_NOTE: &str = "NOT ON THE SAFE SIDE where a plate is thicker than the thickest \
      leg on it (the practice's plate thicknesses): left out — the analysis does not take an end's \
@@ -1514,7 +1514,7 @@ impl DetailingPractice {
 
     /// Where the Lay out joints window's own values for this run (`gap`,
     /// `pull_back`, `shift`, m) go beyond this practice's (O44 L29, the
-    /// owner's L24 question 4: they stay the user's choice per run, said
+    /// L24 decision 4: they stay the user's choice per run, said
     /// where they exceed the practice's): a smaller gap, a longer
     /// pull-back, a larger shift, each in words; also a gap the clash check
     /// would not see. Empty: none.
@@ -1677,7 +1677,7 @@ impl RecordedPractice {
     }
 }
 
-/// The practice in force (the owner's design question 1, built as
+/// The practice in force (design question 1, built as
 /// recommended): the structure file's own table `own` over the code
 /// plugin's answer `plugin`, value by value, over the default; checked as
 /// a whole. `Ok(None)`: neither (the default). Err: refused — whose table,

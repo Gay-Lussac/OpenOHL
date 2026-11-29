@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! **Rolls from the joints' planes** (the automatic joint layout's L18,
-//! step 2 — Orient angles v2; the owner, 2026-11-22: lay out by planes
+//! step 2 — Orient angles v2; decided 2026-11-22: lay out by planes
 //! first). Built, in active development, not approved yet.
 //!
 //! An angle has **one roll along its whole length**, so the turn that lays
@@ -23,7 +23,7 @@
 //!   `flat`: the turn laying it flat, and how far it stays off however
 //!   turned), weighing as an end it hosts ([`OWN_WEIGHT`], measured).
 //!
-//! The turn chosen lays **the most ends within the owner's 2°**
+//! The turn chosen lays **the most ends within the decided 2°**
 //! ([`crate::FLAT_OFF`]) of their flange's plane (each end weighing 1,
 //! [`Weighting::Count`], or its steel area, [`Weighting::Area`]), **centred**
 //! in the turns that keep those ends within (the middle of their bands'
@@ -37,7 +37,7 @@
 //! [`MIN_TURN_DEG`] is none (a run again changes nothing).
 //!
 //! Legs first (their runs solved on the joints as they are), then the
-//! chords (on the joints with the legs turned): the owner's order. The
+//! chords (on the joints with the legs turned): the decided order. The
 //! bracing is laid flat by the joint layout's one roll per member
 //! ([`crate::whole_roll`], J3: diagonals, then secondary bracing, then
 //! redundants), against the flanges as turned here. Each run's residual
@@ -124,7 +124,7 @@ impl RollEnd {
         }
     }
 
-    /// The turns within the owner's 2° of laying it in: the half-width of
+    /// The turns within the decided 2° of laying it in: the half-width of
     /// that band about [`RollEnd::turn`], degrees (none: never within).
     fn band(&self) -> Option<f64> {
         let lim = crate::FLAT_OFF;
@@ -158,7 +158,7 @@ pub struct EndResidual {
     pub after: f64,
 }
 
-/// What a run is, in the owner's order (legs, then chords, then the
+/// What a run is, in the decided order (legs, then chords, then the
 /// bracing hosting other ends).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum RunKind {
@@ -193,7 +193,7 @@ pub struct PlaneRoll {
     pub turn: f64,
     /// Every end it was solved over, before and after.
     pub ends: Vec<EndResidual>,
-    /// The ends within the owner's 2° before and after.
+    /// The ends within the decided 2° before and after.
     pub within: (usize, usize),
 }
 
@@ -370,7 +370,7 @@ fn single_angle(a: &Arrival) -> bool {
 }
 
 /// The runs of `pieces` (members) in `d`: the pieces in line through a
-/// joint (within 10°) and turned alike (their y axes within the owner's 2°)
+/// joint (within 10°) and turned alike (their y axes within the decided 2°)
 /// joined, each run in the members' order, the runs by their first piece.
 pub fn runs_of(d: &JointDetails, pieces: &BTreeSet<String>) -> Vec<Vec<String>> {
     let mut parent: BTreeMap<String, String> =
@@ -591,7 +591,7 @@ pub fn plane_rolls(
 }
 
 /// The runs of the structure file `text` turned from their joints' planes
-/// (see the module), set by set in the order of `sets` (the owner's: legs,
+/// (see the module), set by set in the order of `sets` (the decided one: legs,
 /// then chords, then bracing), each set's runs solved on the joints as they
 /// are then (the sets before turned). The file after (each piece's roll
 /// plus its run's turn, to a hundredth) and the runs in that order.

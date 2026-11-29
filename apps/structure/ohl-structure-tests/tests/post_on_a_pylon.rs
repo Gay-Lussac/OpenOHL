@@ -362,7 +362,7 @@ fn a_typed_hinged_post_sends_forces_only() {
 /// A hinged post given by the type braced by **one** string from a point
 /// 1.5 m straight above A1 (the shape of OHL-Design's braced preset): the
 /// pair turns freely about the vertical through their bases, and the
-/// conductor clamped at its top holds it (owner, 2026-11-15). The section
+/// conductor clamped at its top holds it (decided 2026-11-15). The section
 /// is solved in every case — before 2026-11-15 its rolling over the
 /// sheaves did not settle and its loads were missing — each post (T2's
 /// and T4's, both of type-02) swung along the line until the wires' pull

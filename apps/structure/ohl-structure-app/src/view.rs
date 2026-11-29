@@ -278,7 +278,7 @@ impl View {
     }
 
     /// The view centred on the box from `min` to `max` on the next frame,
-    /// near enough to fill it (owner 2026-11-04: "if i double click on a
+    /// near enough to fill it (decided 2026-11-04: "if i double click on a
     /// member or a joint i would like the view to zoom on that point"); the
     /// direction looked from kept.
     pub fn zoom_on(&mut self, min: [f64; 3], max: [f64; 3]) {

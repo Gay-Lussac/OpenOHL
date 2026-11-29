@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **A leg piece turned against its joints** (O44 L11, the owner,
+//! **A leg piece turned against its joints** (O44 L11, decided
 //! 2026-11-21: "sometimes the main legs are rotated along their axis 5° out
 //! of what would be needed for the joints … the program could find such
 //! issues"; and: the plan square and the face planes only hint — "this
@@ -20,11 +20,11 @@
 //! an estimate (within [`IN_FACE_DEG`] of a flange's plane: a plan or hip
 //! member arriving between the flanges says nothing), all the same way,
 //! within [`SPREAD_DEG`] of each other, and their middle is more than
-//! [`crate::FLAT_OFF`] (the owner's 2°): the turn proposed is that middle.
+//! [`crate::FLAT_OFF`] (the decided 2°): the turn proposed is that middle.
 //! The tower's face planes through the neighbouring legs (Orient angles)
 //! are only a second explanation, said beside it, never flagged alone.
 //!
-//! **Never applied silently** (the owner's rule): the layout's notes and
+//! **Never applied silently** (the rule): the layout's notes and
 //! Joint details' Solve the clashes window propose "turn leg piece … by
 //! x°", with the pieces in line with it (one part, or a splice of the same
 //! roll) turned alike so that the whole leg keeps matching, and the effect
@@ -42,7 +42,7 @@ use crate::joints::{Arrival, FLAT_OFF, JointDetails};
 pub const IN_FACE_DEG: f64 = 15.0;
 
 /// The estimates of one leg piece agree when they lie within this of each
-/// other, degrees (an assumption of this check: twice the owner's 2°
+/// other, degrees (an assumption of this check: twice the decided 2°
 /// flatness, so that two ends each flat within 2° agree).
 pub const SPREAD_DEG: f64 = 2.0 * FLAT_OFF;
 

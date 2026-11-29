@@ -107,7 +107,7 @@ struct RunArgs {
     /// notes with NOT ON THE SAFE SIDE). 0: never — as before.
     #[arg(long, default_value_t = ohl_structure_link::PULL_FLAT_START)]
     pull_flat: f64,
-    /// O44 L34 (the owner's answer 19): the most such an end's own line
+    /// O44 L34 (decision 19): the most such an end's own line
     /// may run out of the flange's face, degrees, and the end still be
     /// bolted flat (only a twist is pulled in; above it the end goes onto
     /// a plate bent by as much or is left, said). The program's default

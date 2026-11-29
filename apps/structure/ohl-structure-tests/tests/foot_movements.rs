@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! A placed structure's measured foot movements in OHL-Structure (owner
+//! A placed structure's measured foot movements in OHL-Structure (decided
 //! 2026-11-16): the line-values file carries them (version 11, read back
 //! the same; an older file has none); the run solves the structure on its
 //! moved feet — a portal frame on two fixed feet, one settled, is

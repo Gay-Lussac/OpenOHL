@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Joints of one kind** (the automatic joint layout's J4, owner
+//! **Joints of one kind** (the automatic joint layout's J4, decided
 //! 2026-11-19: "lay out once, apply to the joints like it"): a lattice
 //! tower repeats its joints — its symmetry (mirror planes, quarter turns
 //! about its axis) and its repeated panels. Two joints are of one kind

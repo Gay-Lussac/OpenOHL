@@ -20,7 +20,7 @@ fn k_turned(deg: f64) -> String {
 }
 
 /// The leg as the faces want it: its joints say nothing; turned 5° against
-/// its two diagonals (the owner's 415-like picture): both pieces flagged,
+/// its two diagonals (as in the picture given): both pieces flagged,
 /// the turn that takes it back (about −5°, within a tenth), each with the
 /// other in line as one leg; turned by what is proposed, nothing flagged.
 #[test]
@@ -45,7 +45,7 @@ fn a_leg_turned_against_its_joints_is_found_from_the_joints() {
         assert!(r.partners.iter().any(|p| p != m), "{r:?}");
         assert!(r.words().starts_with(&format!("turn leg piece {m} by")));
     }
-    // Within 2°: not flagged (the owner's flatness).
+    // Within 2°: not flagged (the decided flatness).
     let d = joint_details(&k_turned(1.5), &lib, &bolts).unwrap();
     assert!(leg_rolls(&d).iter().all(|r| !r.flagged()));
 }

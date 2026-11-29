@@ -15,7 +15,7 @@
 # quadrature, the additive strain of the two components in closed form
 # (outer load E_oA_o (eps - a_o dt), floored at 0; core E_cA_c (eps - a_c dt)),
 # a secant root on log H of sum L / (1 + eps(Tmean, t)) = L0; the own
-# weight conserved (owner decision 2026-10-21): 15.970130 N/m per metre of
+# weight conserved (decided 2026-10-21): 15.970130 N/m per metre of
 # the cable unstressed at 20 °C, w / (1 + eps) per stretched metre.
 #
 # Hand derivation:

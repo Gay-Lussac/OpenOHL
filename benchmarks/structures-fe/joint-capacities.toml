@@ -222,7 +222,7 @@ expected.usage_0 = { value = 0.7818226239921817, rel_tol = 1e-9 }
 id = "joints-015"
 title = "Minimum distances without an analysis (ASCE 10-97 4.5): the force per bolt capped by its bearing (4.4), a rolled edge"
 calculation = "structures.bolt_distances"
-reference = "ASCE 10-97 4.4, 4.5.1 (Eqs. 4.5-1 to 4.5-3), 4.5.2 (Eq. 4.5-5) and 4.5.3 (Eq. 4.5-6) as the asce10 plugin takes them, by hand; the force basis without an analysis the owner's answer of 2026-11-24 (O44 L16, question 4)"
+reference = "ASCE 10-97 4.4, 4.5.1 (Eqs. 4.5-1 to 4.5-3), 4.5.2 (Eq. 4.5-5) and 4.5.3 (Eq. 4.5-6) as the asce10 plugin takes them, by hand; the force basis without an analysis the decision of 2026-11-24 (O44 L16, question 4)"
 notes = "M20 in a 5 mm leg of F_u 490 MPa, the bolt's shear capacity given 94 kN a plane, f_ub 800 MPa: the force per bolt the smaller of 94 kN and its bearing cap 1.5 x 490 MPa x 20 mm x 5 mm = 73.5 kN; end max(1.2 x 73.5 kN/(490 MPa x 5 mm) = 36 mm, 1.3 d = 26 mm, t + d/2 = 15 mm) = 36 mm (= 1.8 d; 46.0 mm with the shear capacity before); spacing 36 + 0.6 x 20 = 48 mm; rolled edge 0.85 x 36 = 30.6 mm"
 max_seconds = 30.0
 inputs.method = "asce10-97"
@@ -326,7 +326,7 @@ expected.usage_0 = { value = 0.3063725490196078, rel_tol = 1e-9 }
 id = "joints-022"
 title = "A member end's bolt distances through OpenOHL's basis: an angle's own leg, its toe rolled (Eq. 4.5-6)"
 calculation = "structures.member_bolt_distances"
-reference = "ASCE 10-97 4.4, 4.5.1 (Eqs. 4.5-1 to 4.5-3), 4.5.2 (Eq. 4.5-5) and 4.5.3 (Eqs. 4.5-6, 4.5-7) as the asce10 plugin takes them, by hand; the edge OpenOHL sends: a rolled angle's own leg rolled unless its connection says rolled_edge = false (owner, 2026-11-25), a plate sheared"
+reference = "ASCE 10-97 4.4, 4.5.1 (Eqs. 4.5-1 to 4.5-3), 4.5.2 (Eq. 4.5-5) and 4.5.3 (Eqs. 4.5-6, 4.5-7) as the asce10 plugin takes them, by hand; the edge OpenOHL sends: a rolled angle's own leg rolled unless its connection says rolled_edge = false (decided 2026-11-25), a plate sheared"
 notes = "M16 (hole 17.5 mm, no capacity given) at the end of an equal angle 50 x 5 mm, F_u 490 MPa, no analysis: the force per bolt its bearing cap 1.5 x 490 MPa x 16 mm x 5 mm = 58.8 kN (its shear capacity not known); end max(1.2 x 58.8 kN/(490 MPa x 5 mm) = 28.8 mm, 1.3 d = 20.8 mm, t + d/2 = 13 mm) = 28.8 mm; spacing 28.8 + 0.6 x 16 = 38.4 mm; the member's own leg of a rolled angle, no rolled_edge given: a rolled edge, 0.85 x 28.8 = 24.48 mm (sheared before: 26.0675 mm)"
 max_seconds = 30.0
 inputs.sections = '''
@@ -378,7 +378,7 @@ expected.sheared = { value = 0.0, abs_tol = 1e-12 }
 id = "joints-023"
 title = "A member end's bolt distances through OpenOHL's basis: the toe given flame-cut or sheared (rolled_edge = false, Eq. 4.5-7)"
 calculation = "structures.member_bolt_distances"
-reference = "ASCE 10-97 4.4, 4.5.1 (Eqs. 4.5-1 to 4.5-3), 4.5.2 (Eq. 4.5-5) and 4.5.3 (Eqs. 4.5-6, 4.5-7) as the asce10 plugin takes them, by hand; the edge OpenOHL sends: a rolled angle's own leg rolled unless its connection says rolled_edge = false (owner, 2026-11-25), a plate sheared"
+reference = "ASCE 10-97 4.4, 4.5.1 (Eqs. 4.5-1 to 4.5-3), 4.5.2 (Eq. 4.5-5) and 4.5.3 (Eqs. 4.5-6, 4.5-7) as the asce10 plugin takes them, by hand; the edge OpenOHL sends: a rolled angle's own leg rolled unless its connection says rolled_edge = false (decided 2026-11-25), a plate sheared"
 notes = "M16 (hole 17.5 mm, no capacity given) at the end of an equal angle 50 x 5 mm, F_u 490 MPa, no analysis: the force per bolt its bearing cap 1.5 x 490 MPa x 16 mm x 5 mm = 58.8 kN (its shear capacity not known); end max(1.2 x 58.8 kN/(490 MPa x 5 mm) = 28.8 mm, 1.3 d = 20.8 mm, t + d/2 = 13 mm) = 28.8 mm; spacing 28.8 + 0.6 x 16 = 38.4 mm; its connection says rolled_edge = false: a sheared edge, 0.85 x 28.8 + 1/16 in. (1.5875 mm) = 26.0675 mm"
 max_seconds = 30.0
 inputs.sections = '''
@@ -431,7 +431,7 @@ expected.sheared = { value = 1.0, abs_tol = 1e-12 }
 id = "joints-024"
 title = "A member end's bolt distances in a plate through OpenOHL's basis: a plate's edge sheared, as before (Eq. 4.5-7)"
 calculation = "structures.member_bolt_distances"
-reference = "ASCE 10-97 4.4, 4.5.1 (Eqs. 4.5-1 to 4.5-3), 4.5.2 (Eq. 4.5-5) and 4.5.3 (Eqs. 4.5-6, 4.5-7) as the asce10 plugin takes them, by hand; the edge OpenOHL sends: a rolled angle's own leg rolled unless its connection says rolled_edge = false (owner, 2026-11-25), a plate sheared"
+reference = "ASCE 10-97 4.4, 4.5.1 (Eqs. 4.5-1 to 4.5-3), 4.5.2 (Eq. 4.5-5) and 4.5.3 (Eqs. 4.5-6, 4.5-7) as the asce10 plugin takes them, by hand; the edge OpenOHL sends: a rolled angle's own leg rolled unless its connection says rolled_edge = false (decided 2026-11-25), a plate sheared"
 notes = "The joints-022 bolt in a plate of 10 mm, F_u 490 MPa (the member's): bearing cap 1.5 x 490 MPa x 16 mm x 10 mm = 117.6 kN; end max(1.2 x 117.6 kN/(490 MPa x 10 mm) = 28.8 mm, 20.8 mm, 10 + 8 = 18 mm) = 28.8 mm; spacing 38.4 mm; a plate's edge sheared: 0.85 x 28.8 + 1.5875 = 26.0675 mm"
 max_seconds = 30.0
 inputs.sections = '''

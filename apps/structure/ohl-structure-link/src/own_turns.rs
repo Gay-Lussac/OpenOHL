@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! **Each turn the far-out welded plates change, decided with and without
-//! them** (the automatic joint layout's L28; L23's question 3, the owner's
+//! them** (the automatic joint layout's L28; L23's question 3, the decision
 //! "use recommendations for l23 to l25" of 2026-11-25). Built, in active
 //! development, not approved yet.
 //!
@@ -40,7 +40,7 @@
 //! layout record's `own_turns`: a roll kept without them is held by later
 //! runs (never turned again, as L25's turns); a row still current is not
 //! decided again, so a run again on the result changes nothing. Members
-//! one part with another (O44 L32, the owner's "go ahead" of 2026-11-27)
+//! one part with another (O44 L32, the decision "go ahead" of 2026-11-27)
 //! are decided **as a whole part at once**, as L19 weighs a run: over every
 //! joint any of its members reaches, every member at its roll with the
 //! plates or every member at its roll without them (held), never apart; the

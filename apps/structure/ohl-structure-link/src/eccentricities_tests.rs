@@ -180,8 +180,8 @@ fn the_planned_shift_is_estimated_and_the_laid_out_one_taken() {
 /// with that plate's offset. Since step 3 the default makes no plate
 /// welded in a member's own plane: the upper bound, said why. With a
 /// practice that welds, this plate's flat gets no holding bolts of its own
-/// on the narrow leg and is not planned either (the rule of the owner's
-/// answer 7): the upper bound still. (The estimate from a welded plate
+/// on the narrow leg and is not planned either (the rule of
+/// decision 7): the upper bound still. (The estimate from a welded plate
 /// laid out — with the plates' rules as before — is tested with the
 /// analysis, `estimated_eccentricities.rs`.)
 #[test]

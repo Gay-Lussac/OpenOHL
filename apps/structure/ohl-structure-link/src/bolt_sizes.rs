@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! **One bolt size per joint in Lay out joints** (O49 stage 1c; the
-//! owner's words of 2026-11-27: "for the bolts please try to use the same
+//! words of 2026-11-27: "for the bolts please try to use the same
 //! ones for a joint. this would ease the construction once outside";
 //! built, in active development, not approved yet).
 //!
@@ -90,7 +90,7 @@ pub fn mixed_note(
     }
     let n = mixed.len();
     Some(format!(
-        "bolt sizes mixed at {n} joint(s) (one bolt size per joint wherever it can, the owner \
+        "bolt sizes mixed at {n} joint(s) (one bolt size per joint wherever it can, decided \
          2026-11-27; these keep the sizes their members' bolts give — change a member's bolts, \
          or choose the members again, to have one): {}{}",
         mixed

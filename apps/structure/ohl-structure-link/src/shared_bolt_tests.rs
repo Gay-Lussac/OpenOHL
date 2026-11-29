@@ -132,7 +132,7 @@ fn end<'a>(o: &'a crate::JointOutcome, m: &str) -> &'a crate::EndPlan {
     o.plan.ends.iter().find(|e| e.member == m).unwrap()
 }
 
-/// The owner's answer 2 (2026-11-28): the diagonal D1 on the inner face of
+/// Decision 2 (2026-11-28): the diagonal D1 on the inner face of
 /// the leg's flange and the horizontal H1 on its outer face, each with one
 /// M16 bolt. Before: D1 bolted directly, H1 — its nut would sit in D1's
 /// leg behind the flange — onto a plate with two holding bolts. With the
@@ -275,7 +275,7 @@ fn two_light_ends_on_the_two_faces_of_a_flange_share_one_bolt() {
     );
 }
 
-/// One bolt size per joint (the owner, 2026-11-27) and never a member's
+/// One bolt size per joint (decided 2026-11-27) and never a member's
 /// own bolt changed: with an M20 in the horizontal and an M16 in the
 /// diagonal the two do not share a bolt — said with why, the plate as
 /// before.

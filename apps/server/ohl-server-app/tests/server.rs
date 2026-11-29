@@ -326,7 +326,7 @@ fn host_mode_starts_the_server_and_closing_asks_first() {
     drop(bob);
 }
 
-/// The 12 000-pylon synthetic country (the owner's size): the time from
+/// The 12 000-pylon synthetic country (the size asked for): the time from
 /// Connect to the map drawn, and the map's frame time (whole country, and
 /// zoomed in with its structures). By hand:
 /// `cargo test -p ohl-server-app --release --test server -- --ignored --nocapture`.

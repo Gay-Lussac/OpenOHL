@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The optional checks of 2026-11-15 (owner) through the link, as the
+//! The optional checks of 2026-11-15 through the link, as the
 //! structure application runs them: an invented column braced at mid-height
 //! by two horizontal redundant members, its file asking for a redundant
 //! force of 2.5 % and a climbing load of 1100 N — the redundants' usage

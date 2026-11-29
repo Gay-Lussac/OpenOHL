@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! **A bent plate's bend** (the interface's `joint-check-bends`, 2026-11-19,
-//! the owner's decision of that day): the plate's section along its bend
+//! the decision of that day): the plate's section along its bend
 //! line — width w the bend's length, depth t the plate's thickness — under
 //! what OpenOHL works out per case: the force N across the bend, the shear
 //! V along it, the moment M about the bend line and M_in in the plate's

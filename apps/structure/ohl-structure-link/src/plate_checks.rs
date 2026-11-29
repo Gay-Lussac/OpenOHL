@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The plates' and welds' checks per load case (owner 2026-11-04: "add
+//! The plates' and welds' checks per load case (decided 2026-11-04: "add
 //! weld size and length and the plate checks"). Built, in active
 //! development, not approved yet.
 //!
@@ -70,7 +70,7 @@ pub enum PlatePart {
     EndBolts(String),
     /// Something at the joint not checked, in words (2026-11-19).
     NotChecked(String),
-    /// A bent plate's bend in bending (2026-11-19, the owner's decision of
+    /// A bent plate's bend in bending (2026-11-19, the decision of
     /// that day: `crate::bends`); the row's `plate` is the two flats.
     Bend,
     /// A member's own steel at its end bolts (its net section, its block
@@ -117,13 +117,13 @@ pub struct PlateUsage {
     pub checks: Vec<(String, f64)>,
     /// What was assumed or not checked.
     pub notes: Vec<String>,
-    /// It does not fit as given (owner 2026-11-19: a bolt off the flange
+    /// It does not fit as given (decided 2026-11-19: a bolt off the flange
     /// or plate it bolts onto, holes in one ply overlapping), why in
     /// words: no usage, failing, counted apart (none: it fits).
     pub does_not_fit: Option<String>,
     /// It does not fit only where the placements were assumed — not given
     /// by the user, not laid out by the joint layout: "does not fit as
-    /// assumed — not detailed" (D14, the owner's decision of 2026-11-19),
+    /// assumed — not detailed" (D14, the decision of 2026-11-19),
     /// still failing, never a usage, counted apart from those that do not
     /// fit as given.
     pub misfit_assumed: bool,
@@ -303,7 +303,7 @@ pub struct PlatePlans {
     /// The joints' bolt groups and the members' bearing at the joints
     /// (2026-11-19, stage 4.5: `crate::joint_groups`).
     pub(crate) groups: crate::joint_groups::GroupPlans,
-    /// The bent plates' bends (2026-11-19, the owner's decision of that
+    /// The bent plates' bends (2026-11-19, the decision of that
     /// day: `crate::bends`).
     pub(crate) bends: Vec<crate::bends::BendPlan>,
     /// What applies to every case.
@@ -403,7 +403,7 @@ pub fn plate_plans_in(
                 // Both legs bolted onto two plates (`other_onto`,
                 // 2026-11-08): each plate checked for the member's whole
                 // force (on the safe side: how the force splits between an
-                // angle's two legs is not known; owner 2026-11-08, "stay on
+                // angle's two legs is not known; decided 2026-11-08, "stay on
                 // the safe side").
                 let whole = j
                     .arrivals
@@ -2026,7 +2026,7 @@ pub struct NotFitting {
 }
 
 /// The joints of a case's joint checks that do not fit, each with why and
-/// whether only where its placements were assumed (D14, the owner's
+/// whether only where its placements were assumed (D14, the
 /// decision of 2026-11-19: "does not fit as assumed — not detailed",
 /// still failing, counted apart).
 pub fn joints_not_fitting_with(plates: &[PlateUsage]) -> BTreeMap<String, NotFitting> {

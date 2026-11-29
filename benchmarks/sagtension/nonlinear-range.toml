@@ -13,7 +13,7 @@
 # the three states (both final states reload onto the initial curve
 # there). At 75 °C (as nonlinear-001): 20389.83 N, 0.18764 % total, outer
 # 0.18764 % - 23e-6 x 55 = 0.06114 % < 0.2 %: none. The core gives no
-# max_strain: no range, never warned (owner, 2026-10-22; until then a 1 %
+# max_strain: no range, never warned (decided 2026-10-22; until then a 1 %
 # default, which its 0.189 % and 0.124 % stayed within: the counts are
 # unchanged). nonlinear-005 below: the core strained beyond 1 % without a
 # range gives no warning.
@@ -89,12 +89,12 @@ core = { area = "65 mm²", modulus = "190 GPa", thermal_expansion = 11.5e-6, str
 # stiffness of about 3 MN per unit strain, a tenth of the synthetic
 # cable's, so some 35-45 kN strain it beyond 1 %; nonlinear-006 counts
 # it with a range of 1 % given). Without a max_strain there is no warning
-# (owner, 2026-10-22: no 1 % default).
+# (decided 2026-10-22: no 1 % default).
 [[case]]
 id = "nonlinear-005"
 title = "Invented soft cable without max_strain, strained beyond 1 %: no range warning"
 calculation = "sagtension.nonlinear"
-reference = "Owner decision 2026-10-22 (no range given, no warning); the strain beyond 1 % shown by nonlinear-006"
+reference = "Decided 2026-10-22 (no range given, no warning); the strain beyond 1 % shown by nonlinear-006"
 max_seconds = 2.0
 expected.beyond_range = { value = 0.0, abs_tol = 0.0 }
 

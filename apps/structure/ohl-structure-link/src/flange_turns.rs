@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! **An outstanding leg pointing into the flange: a half or a quarter
-//! turn, weighed** (the automatic joint layout's L25; the owner,
+//! turn, weighed** (the automatic joint layout's L25; decided
 //! 2026-11-24: "probably a half turn if possible then other options" and
 //! "maybe a 90 degrees turn might be better so you could also consider
 //! it"). Built, in active development, not approved yet.

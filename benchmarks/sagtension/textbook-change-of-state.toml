@@ -10,7 +10,7 @@
 # by quadrature (see textbook-catenary.toml), the mean tension from the
 # same integrals, and a secant root on log H of the model the calculation
 # documents (docs/theory/sagtension.md): L = L0 exp(alpha dt) (1 + Tmean/EA),
-# the cable's own weight conserved (owner decision 2026-10-21): 15.69064 N/m
+# the cable's own weight conserved (decided 2026-10-21): 15.69064 N/m
 # per metre of unstressed cable at 10 °C, so per metre of the span's length
 # L it is 15.69064 L0 / L (a fixed point: L depends on the load); ice and
 # wind per metre of the real cable as given. Before 2026-10-21 the weight
@@ -131,7 +131,7 @@ expected.tension_right_n = { value = 19288.38274, rel_tol = 1e-7 }
 # Expected: the permanent stretch alpha x 25 = 500 µstrain lengthens the
 # unstressed length (FE: L0 (1 + 5e-4) exp(alpha dt), the element's own
 # elastic catenary; RS: the ruling-span model's additive strain).
-# Neither adds weight (owner decision 2026-10-21): the own weight per unit
+# Neither adds weight (decided 2026-10-21): the own weight per unit
 # of the longer unstressed length is w / ((1 + 5e-4) exp(alpha dt)) (FE),
 # w (1 + eps(0, 10 °C)) / ((1 + 5e-4)(1 + eps)) per stretched metre (RS).
 # Hand: after creep at 10 °C the span hangs as when strung and warmed to
@@ -204,7 +204,7 @@ line = '''
 }
 '''
 
-# A heated span weighs what it weighs when strung (owner decision
+# A heated span weighs what it weighs when strung (decided
 # 2026-10-21): a level 400 m span between fixed wire points at 30 m, strung
 # at 25 kN at 10 °C, at 150 °C — the closed-form change of state, the
 # finite elements and the line's ruling-span method, each against the
@@ -309,7 +309,7 @@ line = '''
 }
 '''
 
-# The data sheet's weight at its reference temperature (owner decision
+# The data sheet's weight at its reference temperature (decided
 # 2026-10-21): a cable library gives its mass per metre at the data sheet's
 # reference temperature (the cable's `reference_temperature`, else 20 °C);
 # strung at t_s, a metre of unstressed cable holds w exp(-alpha (t_s - t_ref))
@@ -370,7 +370,7 @@ line = '''
 }
 '''
 
-# Ice per metre of the stretched conductor (owner decision 2026-10-21):
+# Ice per metre of the stretched conductor (decided 2026-10-21):
 # the finite elements carry the ice and wind per metre of the real
 # conductor, per unit unstressed length times each element's stretch
 # k = L / L0 (iterated with the solution). Before, they carried them per
@@ -417,7 +417,7 @@ line = '''
 '''
 
 # The same span with the solver option "ice and wind per unstretched metre"
-# (owner decision 2026-10-21, as other programs appear to do it): the
+# (decided 2026-10-21, as other programs appear to do it): the
 # treatment before 2026-10-21, so tbice-001's previous value.
 
 [[case]]
@@ -426,7 +426,7 @@ title = "Level 300 m under 12 mm of ice at -5 °C: finite elements, ice per unst
 calculation = "line.section"
 reference = "Independent elastic span by quadrature, the ice per unstressed metre (benchmarks/reference/textbook_reference.py, iced_span_cases)"
 notes = """The solver option "ice and wind per unstretched metre" (Criteria › Calculation
-options, line file solver.loads_per = "unstretched"; owner decision 2026-10-21: as other programs
+options, line file solver.loads_per = "unstretched"; decided 2026-10-21: as other programs
 appear to do it): the treatment before 2026-10-21, so the previous release's value of tbice-001,
 42551.16362 N, sag 7.715133902 m. The element's own weight 15.69064 exp(15 alpha) and its ice
 13.50152 N/m both per unit of its unstressed length L0 exp(-15 alpha), no stretch factor.

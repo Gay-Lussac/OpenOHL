@@ -28,7 +28,7 @@ serde_json.workspace = true
 clap.workspace = true
 # The region outlines' file (GeoJSON).
 rfd = "0.17"
-# The owner's own map server as the map's background (stage C; off and
+# An own map server as the map's background (stage C; off and
 # empty by default: no request until the admin types its URL).
 ureq = { version = "3.4", default-features = false, features = ["rustls"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }

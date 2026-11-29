@@ -4,7 +4,7 @@
 # validates the implementation of the method, not any real conductor.
 # Comparison against published examples (CIGRE TB 324, …) is still to come.
 # The cable's own weight (the known state's load) is conserved in every
-# state (owner decision 2026-10-21): per metre of unstressed cable at the
+# state (decided 2026-10-21): per metre of unstressed cable at the
 # known temperature, spread over the span's length; ice as given.
 
 [[case]]

@@ -37,7 +37,7 @@
 //!    code's end distance and spacing). An end where the member goes on in
 //!    line through its joint as a piece of the same section (within the
 //!    core's angle for one part) holds no bolts there: one part, by the
-//!    owner's rule of 2026-11-19 ("a change of section is a splice; the
+//!    rule of 2026-11-19 ("a change of section is a splice; the
 //!    same section is one part unless marked") — rules 1 and 2 skip it.
 //! 3. **A plate the shop makes** takes its leg: the practice's thicknesses
 //!    list one at least as thick as the member's leg (a plate is never
@@ -415,7 +415,7 @@ pub fn joint_fit_cached(
         .to_radians()
         .cos();
     // End `e` of member `k` goes on in line through its joint as a piece
-    // of the same section (the owner's rule of 2026-11-19: "a change of
+    // of the same section (the rule of 2026-11-19: "a change of
     // section is a splice; the same section is one part unless marked"):
     // no end connection there to fit.
     let continues = |k: usize, e: usize| -> bool {

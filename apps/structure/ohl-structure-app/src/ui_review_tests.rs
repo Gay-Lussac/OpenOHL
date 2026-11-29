@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The UI review of 2026-10-26 (owner): units in the column headers, the
+//! The UI review of 2026-10-26: units in the column headers, the
 //! short "No line values" line closed, an error notice staying until
 //! closed, the recent files and the example on the start page, the 3D
 //! view's standard views, the Line loads panel; then the tools: a click
@@ -281,7 +281,7 @@ fn drag(h: &mut Harness<'static, StructureApp>, from: egui::Pos2, to: egui::Pos2
 }
 
 /// A click on a joint selects it; a drag from it with Select turns the
-/// view, the joint stays (owner, 2026-10-26: no drag straight away). With
+/// view, the joint stays (decided 2026-10-26: no drag straight away). With
 /// the Move tool (key 2) the drag moves it, one undo step.
 #[test]
 fn a_joint_moves_only_with_the_move_tool() {

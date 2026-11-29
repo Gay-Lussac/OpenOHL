@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Welded plates and members lying flat on what they bolt onto (owner
+//! Welded plates and members lying flat on what they bolt onto (decided
 //! 2026-11-04):
 //!
 //! - a **welded plate** is several plates welded together so that every
@@ -210,7 +210,7 @@ pub fn joint_legs(j: &JointDetail) -> Vec<&Arrival> {
 }
 
 /// The plates a welded plate at joint `j` needs so that every member
-/// bolting there reaches one (owner 2026-11-04): the members arriving
+/// bolting there reaches one (decided 2026-11-04): the members arriving
 /// that are not the joint's legs ([`joint_legs`]), not modelling members
 /// and not held otherwise than bolted (given welded, pinned or fixed),
 /// grouped by the plane they lie in with the joint's leg (their direction
@@ -266,7 +266,7 @@ pub fn welded_plan(j: &JointDetail) -> (Vec<PlannedPlate>, Vec<String>) {
 }
 
 /// How far a member's leg bolted is from lying flat on what it bolts onto
-/// and the turn about its axis that lays it flat (owner 2026-11-04: "a
+/// and the turn about its axis that lays it flat (decided 2026-11-04: "a
 /// correction angle for the members to rotate them on their axis as one
 /// face need to come in contact with the plates").
 #[derive(Debug, Clone, Copy, PartialEq)]

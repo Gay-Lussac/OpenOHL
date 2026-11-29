@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The members' steel for the 3D view (owner 2026-11-05: "In the 3d view
+//! The members' steel for the 3D view (decided 2026-11-05: "In the 3d view
 //! of the OHL structure, I need the profiles to be shown with there
 //! actual right orientation and placement as defined in the joints and
 //! members detail view"): the link crate's solids

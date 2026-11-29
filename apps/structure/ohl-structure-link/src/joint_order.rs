@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Bottom up, then out** (the automatic joint layout's L1 (a), owner
+//! **Bottom up, then out** (the automatic joint layout's L1 (a), decided
 //! 2026-11-19: "try to go bottom up and out. More things align on the body
 //! from the bottom up and then less at the mast ends (arms and top)").
 //!
