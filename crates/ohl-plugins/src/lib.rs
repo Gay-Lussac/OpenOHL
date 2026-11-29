@@ -276,7 +276,8 @@ pub const JOINT_CHECK_MOMENTS_EXPORT: &str = "ohl:plugin/joint-check-moments@0.1
 
 // One binding for `joint-check-groups`, `joint-check-groups-tension`,
 // `joint-check-groups-prying`, `joint-check-bends`, (2026-11-25)
-// `joint-check-welds` and (2026-11-27) `joint-check-groups-packing`, whose
+// `joint-check-welds`, (2026-11-27) `joint-check-groups-packing` and
+// (2026-11-29) `joint-check-bends-eccentric`, whose
 // functions take the first's records
 // (2026-11-19): each export is looked up on its own
 // ([`joint_check_groups_guest`], [`joint_check_groups_tension_guest`],
@@ -344,6 +345,33 @@ pub mod joint_check_bends {
 /// Export name of the optional `joint-check-bends` interface of any
 /// plugin.
 pub const JOINT_CHECK_BENDS_EXPORT: &str = "ohl:plugin/joint-check-bends@0.1.0";
+
+/// The records of the `joint-check-bends-eccentric` interface (2026-11-29,
+/// roadmap O44 L34, decision 21): per bend and load case the part of the
+/// moment about the bend line that is the lap's eccentricity, sent with the
+/// `joint-check-bends` records.
+pub mod joint_check_bends_eccentric {
+    pub use super::joint_check_groups_bindings::exports::ohl::plugin::joint_check_bends_eccentric::BendEccentric;
+}
+
+/// Export name of the optional `joint-check-bends-eccentric` interface of
+/// any plugin.
+pub const JOINT_CHECK_BENDS_ECCENTRIC_EXPORT: &str = "ohl:plugin/joint-check-bends-eccentric@0.1.0";
+
+/// The `joint-check-bends-eccentric` export of an instance, looked up
+/// alone.
+fn joint_check_bends_eccentric_guest<T: 'static>(
+    store: &mut wasmtime::Store<T>,
+    instance: &wasmtime::component::Instance,
+) -> wasmtime::Result<
+    joint_check_groups_bindings::exports::ohl::plugin::joint_check_bends_eccentric::Guest,
+> {
+    let pre = instance.instance_pre(&*store);
+    joint_check_groups_bindings::exports::ohl::plugin::joint_check_bends_eccentric::GuestIndices::new(
+        &pre,
+    )?
+    .load(&mut *store, instance)
+}
 
 /// The records of the `joint-check-welds` interface (2026-11-25, roadmap
 /// O44 J7b): a weld with its sides — one fillet or two — and what it
@@ -3003,6 +3031,48 @@ impl WasmHost {
         check_part_results(
             &name,
             input.groups.iter().map(|x| x.id),
+            input.cases.len(),
+            given.iter().map(|r| {
+                (
+                    r.id,
+                    r.usages.iter().map(|u| (u.load_case, u.usage)).collect(),
+                )
+            }),
+        )?;
+        Ok(Some(given))
+    }
+
+    /// The bends of `input` as [`WasmHost::check_bends`] checks them, with
+    /// the lap's eccentricity of each (`eccentric`: per bend and load case
+    /// the part of its moment about the bend line that is the eccentricity
+    /// of the angles bolted by one leg), through the plugin's
+    /// `joint-check-bends-eccentric` export (2026-11-29, roadmap O44 L34,
+    /// decision 21). None: the plugin has no such export (the caller then
+    /// calls [`WasmHost::check_bends`]: the whole moment on the bend, as
+    /// before). Errors as [`WasmHost::check_joints`]'s.
+    pub fn check_bends_eccentric(
+        &self,
+        dir: &Path,
+        method: &str,
+        input: &joint_check_bends::BendInput,
+        eccentric: &[joint_check_bends_eccentric::BendEccentric],
+    ) -> Result<Option<Vec<joint_check_groups::GroupResult>>, PluginError> {
+        let Some((mut p, instance)) =
+            self.optional_export(dir, JOINT_CHECK_BENDS_ECCENTRIC_EXPORT)?
+        else {
+            return Ok(None);
+        };
+        let export = joint_check_bends_eccentric_guest(&mut p.store, &instance)
+            .map_err(|e| classify(e, &p.manifest, "instantiation", p.limits))?;
+        let name = p.manifest.plugin.name.clone();
+        p.store.set_epoch_deadline(p.limits.deadline_ticks());
+        let given = export
+            .call_check_bends_eccentric(&mut p.store, method, input, eccentric)
+            .map_err(|e| classify(e, &p.manifest, "joint-check-bends-eccentric", p.limits))?
+            .map_err(|e| PluginError::Runtime(format!("plugin {name}: {e}")))?;
+        check_part_results(
+            &name,
+            input.bends.iter().map(|x| x.id),
             input.cases.len(),
             given.iter().map(|r| {
                 (

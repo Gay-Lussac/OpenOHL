@@ -8,6 +8,62 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-11-29 (joint checks: the bend row's eccentricity on the plate only up to its yield — decision 21, the plugins' new export joint-check-bends-eccentric, L34)
+
+Built, in active development, not approved yet (roadmap O44 L34).
+
+- **Decision (2026-11-29):** *"21 ok and write it in the theory it will
+  need to be adapted based on the codes plugins"* — the equilibrium
+  parts of the bend's check stay; the eccentricity moment P·e of the
+  lapped angle is bounded by the plate's plastic moment at the bend,
+  beyond which the plate yields and the member takes the rest, as its
+  own check assumes; each code plugin by its own code.
+- **A changed calculation** (the bundled plugins' bend check): of the
+  moment about the bend line, the part that is the eccentricity of the
+  **single angles bolted by one leg whose own check takes an eccentric
+  connection** is sent apart. Where the bend passes with all of it on
+  its elastic section, the row is as before. Where it does not, the bend
+  is taken as yielding under the eccentricity: the row shows the usage
+  of the equilibrium parts alone (the force across the bend, the shear,
+  the rest of the moment, the moment in the plate's plane — by the
+  code's rule on the elastic section, as before), **at least 100 % (at
+  yield)**, with both numbers and the plate's plastic moment in its
+  words, and is marked NOT ON THE SAFE SIDE with its three parts. Any
+  other member's eccentricity stays on the plate as before.
+- **Per code** (clauses read in the documents): ASCE 10-97 — the
+  eccentricity of an angle's load is provided for in the member (3.7.4.2,
+  Eqs. 3.7-6, 3.7-7; 3.10.2, 3.10.3; 3.12, 3.13), no rule for a
+  connection plate's bending, no plastic capacity (3.14.1): the bound is
+  the program's rule. SIA 263:2013 — the eccentricity in the bar's check
+  (5.4.1.2, 5.4.1.6, 6.2.4.4 to 6.2.4.6), in the angle's section or the
+  other part (6.3.5.2, read as general), a section's plastic resistance
+  with elastic internal forces (4.3.4.1): the plate's plastic moment
+  with γ_M1. EN 50341-1:2001 — eccentricities in the buckling cases
+  (7.3.5.2.1, J.8, J.9.1), one leg connected in tension (J.4.1),
+  connections nominally pinned (7.3.6.1.3), elastic sections (7.3.5.3,
+  J.4.2 to J.4.4), no rule for a gusset's bending: written in the
+  theory for a plugin by it (none is bundled).
+- **Interface: additive, version 0.3 kept** — a new optional export
+  `joint-check-bends-eccentric` (`check-bends-eccentric(method,
+  bend-input, list<bend-eccentric>)`, `bend-eccentric { id, moments }`),
+  in the worlds `joint-check-groups-prying-export` and
+  `structure-code-plugin`; the frozen interface untouched. A plugin
+  without it is called by `check-bends` with the whole moment, as
+  before, the row saying so. Host: `ohl_plugins::joint_check_bends_eccentric`,
+  `JOINT_CHECK_BENDS_ECCENTRIC_EXPORT`, `WasmHost::check_bends_eccentric`;
+  `ohl_member_check::joints::check_bends_eccentric`. Plugins:
+  `bends::check_bend_eccentric`, `bends::YIELDS` (asce10, sia263). App:
+  `bends::bend_eccentric`. No format change.
+- **Validation**: each plugin's test works the rule by hand (a bend 50 ×
+  6 mm: at yield, failing by its equilibrium parts, within yield, no
+  eccentricity sent).
+- **Measured** (the eight private towers, the same written files, every
+  member at its bolts' capacity; rows failing at 100 / 20 / 10 %): bends
+  585 / 531 / 453 of 585 → 585 / 392 / 272 of 585; at yield (passing, marked):
+  none / 189 / 309. At the bolts' whole capacity every bend still fails by its equilibrium parts — the moment in the plate's plane and, at the folds, the force across the bend. At a tenth of it 272 fail (453 before), 309 pass at yield, marked, and 4 pass below yield.
+- **Open question 37** (roadmap): the reading — a row at yield passes,
+  marked.
+
 ## 2026-11-29 (joint checks: the plate buckling row's free length to the plate's own holding bolts — decision 22, L34)
 
 Built, in active development, not approved yet (roadmap O44 L34).

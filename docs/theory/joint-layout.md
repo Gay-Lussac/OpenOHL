@@ -717,6 +717,12 @@ the bend line; n the flat's normal; o the bend's middle):
   (said NOT ON THE SAFE SIDE below). No plugin interface changed: the
   same four values reach the plugin, larger.
 
+- (since 2026-11-29, O44 L34, decision 21) **the lap's eccentricity
+  apart**: of M, the part of the single angles bolted by one leg whose
+  own check takes an eccentric connection is sent beside it, and the
+  plugins take it on the plate only up to its yield
+  ([the bend row's eccentricity](#the-bend-rows-eccentricity-on-the-plate-up-to-its-yield-the-rest-in-the-member-decision-21)).
+
 *Conservative assumptions:* the members' moments about the bend line
 added by size (the worst of their signs); the whole force across the
 bend turned by the bend's angle and held at the farthest holding bolt,
@@ -6286,6 +6292,20 @@ the plate lies on, and the width capped at the member's leg where the
 plate is wider. \\(K = 2\\) stays the conservative assumption it is said
 to be.
 
+**The rows as they come out since 2026-11-29** (decisions 22 and 21
+built: [the free length](#the-plate-buckling-rows-free-length-to-the-plates-own-holding-bolts-decision-22),
+[the bend's eccentricity](#the-bend-rows-eccentricity-on-the-plate-up-to-its-yield-the-rest-in-the-member-decision-21);
+the eight private towers as laid out with decision 19, every member at
+its bolts' capacity, rows failing at 100 / 20 / 10 % of it):
+
+| Check | As worked by hand above (before) | Now |
+|---|---|---|
+| Plate buckling | 2 242 / 1 357 / 633 of 2 246 | 2 208 / 408 / 117 of 2 246 |
+| Bent plates' bend | 585 / 531 / 453 of 585 | 585 / 392 / 272 of 585 (at yield, passing and marked: none / 189 / 309) |
+| A plate's holding bolts | 3 127 / 289 / 24 of 4 509 | 3 127 / 289 / 24 of 4 509 (unchanged) |
+
+What fails now is no longer what was more severe than the mechanics: it is the strip as wide as the member's leg under several bolts' capacity, the moment in the plate's plane, the force across a fold — and the demand itself, every member at its bolts' capacity at once.
+
 **What follows for the layout** (the next step, with open questions
 in the roadmap): where load cases exist the checks can choose the
 thickness — the forces are then the members' own. Without them, at the
@@ -6337,6 +6357,199 @@ member at its bolts' capacity; rows failing at 100 / 20 / 10 % of it):
 | A plate's holding bolts | 3 127 / 289 / 24 of 4 509 | 3 127 / 289 / 24 of 4 509 (unchanged) |
 
 On 1 438 of the 2 246 rows the free length now runs to one of the plate's own holding bolts. At the bolts' whole capacity nearly every row still fails (a strip as wide as the member's leg carries less than two bolts' capacity even at yield, whatever its length); at a fifth of it 408 rows fail where 1 357 did, at a tenth 117 where 633 did.
+
+### The bend row's eccentricity: on the plate up to its yield, the rest in the member (decision 21)
+
+(Built 2026-11-29, in active development, not approved yet.
+**Decision (2026-11-29):** *"21 ok and write it in the theory it will
+need to be adapted based on the codes plugins"* — the recommendation
+approved: keep the equilibrium parts of the bend's check and bound the
+eccentricity moment \\(P e\\) by the plate's plastic moment at the bend;
+beyond it the plate yields and the member takes the rest, as its own
+check assumes. A change of the bundled code plugins' bend check, each by
+its own code. The code: `bends::bend_eccentric`, the plugins'
+`bends::check_bend_eccentric`, the additive interface
+`joint-check-bends-eccentric`. **No format change.**)
+
+**The mechanics.** An angle bolted by one leg onto a plate pulls along
+its centroid line, a distance \\(e\\) out of the plate's middle plane
+(half the plate and the angle's centroid from the back of its bolted
+leg). The moment \\(P e\\) is not an equilibrium moment of the plate
+alone: the member and the plate share it by their stiffness. Any share
+\\(m\\) between 0 and \\(P e\\) on the plate, with \\(P e - m\\) bending the
+member, is in equilibrium; a ductile structure carries the load if one
+such share breaks no yield condition (the static, or lower-bound, theorem
+of plastic limit analysis: W. Prager and P. G. Hodge, *Theory of
+Perfectly Plastic Solids*, 1951). The design codes choose the share that
+puts all of \\(P e\\) **in the member**: their rules for an angle bolted
+by one leg are that choice (below, code by code). The plate at a bend —
+a few centimetres of thin plate — is by far the softer part; it attracts
+moment only until its section yields, never more than its plastic moment
+
+\\[ M_{pl} = \frac{w\,t^2}{4}\, f_y \\]
+
+(\\(w\\) the bend's length, \\(t\\) the plate's thickness; a rectangle's
+plastic section modulus \\(w t^2/4\\), 1.5 times its elastic one), and
+less where the section also carries the force across the bend and the
+equilibrium moments.
+
+**What OpenOHL sends.** Of the moment about the bend line
+([the bend in bending](#the-bend-in-bending-2026-11-19)),
+
+\\[ M = \underbrace{\sum_{\text{one leg}} |N_i (d_i \cdot a)|\, e_i}_{M_e}
+ \;+\; \sum_{\text{others}} |N_i (d_i \cdot a)|\, e_i \;+\; |N| \sin\vartheta \cdot d \;+\; \dots \\]
+
+the part \\(M_e\\) of **the single angles bolted by one leg whose own
+check takes an eccentric connection** is sent beside \\(M\\). Everything
+else stays an equilibrium moment as before: the force across the bend
+held by the flat on the flange (\\(|N| \sin\vartheta \cdot d\\)), a frame
+member's end moments, and the eccentricity of any member whose own check
+does not take it (a tube, a built-up member, an angle the check is told
+is connected concentrically) — *on the safe side*. The moment in the
+plate's plane, the force across the bend and the shear along it are
+equilibrium too and unchanged.
+
+**The row** (both bundled plugins, each with its code's resistance):
+
+1. with the whole \\(M\\) on the elastic section the row is worked out
+   as before. Where it passes, it stays as it was: the plate carries the
+   eccentricity elastically;
+2. where it does not, **the bend is taken as yielding under the
+   eccentricity**: the plate takes of \\(M_e\\) what its section has left
+   (at most \\(M_{pl}\\)), the member the rest. The equilibrium parts
+   alone — \\(N\\), \\(V\\), \\(M - M_e\\), \\(M_{in}\\), by the code's
+   rule on the elastic section, as before — give \\(u_{eq}\\); the row
+   shows \\(\max(u_{eq},\, 1)\\): **1 (at yield)** where the equilibrium
+   parts pass, \\(u_{eq}\\) where they do not;
+3. the row's words give both (*"… with the whole eccentricity √(σ² + 3τ²)
+   1 647 MPa, above F_y 355 MPa — the bend yields under it: the plate
+   takes at most what its section has left (its plastic moment w t² F_y/4
+   0.16 kN m; the eccentricity 2.5 times it), the member the rest … Without
+   it: … 313 MPa, 88 % of F_y … — shown: 100 % (at yield)"*), and the row
+   is marked NOT ON THE SAFE SIDE with its three parts (below).
+
+So a plate folded 90° under a force across the fold fails as before (the
+cantilever \\(|N| \sin\vartheta \cdot d\\) is equilibrium), and so does a
+bend whose member's line passes far beside its middle (\\(M_{in}\\)); a
+plate bent by a few degrees no longer fails for the lap's eccentricity
+alone — the moment a flat gusset under the same lapped angle has too,
+where no check ever put it on the plate.
+
+**By hand** (the plugins' tests; a bend 50 mm long in a 6 mm plate,
+\\(f_y\\) = 355 N/mm²: \\(A\\) = 300 mm², \\(S\\) = 50 × 6²/6 = 300 mm³,
+\\(S_{in}\\) = 6 × 50²/6 = 2 500 mm³, \\(M_{pl}\\) = 50 × 6² × 355/4 =
+0.160 kN m). \\(N\\) = 20 kN, \\(M\\) = 0.45 kN m of which \\(M_e\\) = 20 kN
+× 20 mm = 0.40, \\(M_{in}\\) = 0.2 kN m. With all of it: 66.7 + 1 500 + 80
+= 1 647 N/mm², 4.6 times \\(f_y\\) — the bend yields (\\(M_e\\) is 2.5
+times \\(M_{pl}\\)). The equilibrium parts: 66.7 + 0.05/0.3 × 1 000 + 80 =
+313 N/mm², 88 % by ASCE 10-97 (93 % by SIA 263 with \\(\gamma_{M1}\\) =
+1.05): shown 100 %, at yield, marked. With \\(N\\) = 30 kN and \\(M_{in}\\)
+= 0.3 kN m the equilibrium parts give 387 N/mm², 109 % (114 %): fails.
+
+**Code by code** (each clause read in the edition named; numbers only
+from the documents).
+
+*ASCE 10-97.* What it says: the eccentricity of load on an angle member
+is provided for in the member's design — in compression by the effective
+slenderness of 3.7.4.2 (normal framing eccentricity at one end, Eq.
+3.7-6, or at both, Eq. 3.7-7; 3.12 says so in its first sentence), in
+tension by 3.10.2's design stress of 0.9 \\(F_y\\) on the net area of an
+angle connected by one leg (3.10.3; 3.13's first sentence); its
+commentary on the analysis says that moments from normal framing
+eccentricities are not calculated in the analysis but considered in the
+member selection, and its commentary on 3.7.4 that normal framing
+eccentricity means the bolt pattern's centroid between the heel and the
+centre line of the connected leg. For other members 3.9.10 asks for the
+bending stresses by 3.12. It has **no rule for a connection plate's
+bending** and **no plastic section capacity**: allowable moments are the
+design stress times the elastic section modulus (3.14.1). What the
+program adds: the bound of the plate's share by its yield, with
+\\(M_{pl} = w t^2 F_y/4\\) from mechanics, said in the row as the
+program's rule; the equilibrium parts by Eq. 3.13-1 with 3.10.1 and
+3.14.1 to 3.14.3 as before, the shear by von Mises' criterion.
+*Conservative*: the elastic section and the peak stresses at one point
+for the equilibrium parts.
+
+*SIA 263:2013.* What it says: in a truss the bending from eccentricities
+in and out of the plane is considered in the check of the bars (5.4.1.2);
+a single angle placed eccentrically buckles about its minor axis with
+\\(L_K = 0.9\,L\\) (5.4.1.6); a single angle bolted by one row has its
+connection's resistance limited for the eccentricity (6.2.4.4; one bolt:
+6.2.4.5; several rows: 6.2.4.6 asks for particular attention); for a
+joint between an angle, by one of its legs, and another part, the
+eccentricity is taken *either in the angle's section or in the other
+part* (6.3.5.2, in the chapter on welded joints). A section's plastic
+resistance may be used with internal forces worked out elastically where
+the section's proportions allow it (4.3.4.1; 5.1.1.2: a plastic model of
+the section must satisfy equilibrium and nowhere exceed \\(f_y\\); 5.1.3
+for bending), with \\(\gamma_{M1}\\) of 4.1.3. What the program adds: it
+takes the eccentricity **in the angle** — the plugin's member check has
+it (5.4.1.2 in compression, 6.2.4.4 in tension:
+[SIA 263](sia263.md#angles-bolted-by-one-leg-the-eccentricity)) — and
+bounds the plate's share by its yield, \\(M_{pl} = w t^2 f_y/(4
+\gamma_{M1})\\); the equilibrium parts by 4.3.5.4, formula (6), with the
+elastic stresses (5.2.1, 5.2.6) as before. *Conservative*: no plastic
+resistance is relied on for the equilibrium parts in the cold-bent zone
+(Table 14 of 5.7.1.2 on the radius stays as it was). *An interpretation*:
+6.3.5.2 stands with the welds; it is read as the code's general view of
+an angle joined by one leg, the bolted case being covered by 5.4.1.2 and
+6.2.4.4 to 6.2.4.6.
+
+*EN 50341-1:2001* (no bundled structure-code plugin applies it; written
+here for a plugin that does). What it says: lattice towers are normally
+taken as pin-jointed trusses (7.3.5.2.1 a); bending moments due to normal
+eccentricities are treated in the selection of the buckling cases
+(7.3.5.2.1 c) 4) — annex J, J.9.1 (3): the end connections of bracing
+members connected by one leg produce eccentricities and restraints that
+affect the member's capacity, taken by the buckling case of Table J.1;
+J.8 for the effective slenderness); an angle connected by one leg in
+tension has the resistances of J.4.1 (one bolt; two or more bolts);
+connections are generally nominally pinned (7.3.6.1.3); sections are
+class 3 or 4 (7.3.5.3) with the cross-section resistances of J.4.2 to
+J.4.4 on the effective elastic section and \\(\gamma_{M1}\\) of
+7.3.5.1.1; for what it does not specify, ENV 1993-1-1 applies (7.3.1).
+It has **no rule for a gusset plate's bending**. A plugin by it would
+therefore take the eccentricity in the member through its buckling case
+and J.4.1, check the bend's equilibrium parts by J.4.4's linear sum with
+\\(f_y/\gamma_{M1}\\), and bound the plate's share as here — the bound
+being this program's rule, not the standard's.
+
+**NOT ON THE SAFE SIDE, said on every row that yields** — the plate is
+taken as yielding at the bend and the member as carrying the rest:
+
+- *what is left out*: how often the load comes back and the ductility of
+  the cold-bent zone; a member's eccentricity beyond what its code's rule
+  for an angle bolted by one leg covers (the plate's thickness adds half
+  of itself to it: the practice's note on thicker plates);
+- *why it can be unsafe*: a bend that yields again and again under a
+  recurring load can crack (low-cycle fatigue) though every case passes
+  once; a member with a larger eccentricity than its curve assumes
+  carries less;
+- *what makes it safe*: a plate thick enough that the bend stays below
+  yield with the whole eccentricity under the loads that recur (the row
+  then reads as before, below 100 %); the end bolted directly onto the
+  flange or between two plates (no eccentricity at the bend); or the bend
+  checked by hand for repeated loads.
+
+**Conservative assumptions kept**: \\(M_e\\) by size, summed over the
+members; only single angles whose own check takes the eccentricity count
+towards it; the equilibrium parts as before (the cantilever to the
+farthest holding bolt taken at the bend, the elastic section, the peak
+normal stress and the shear at one point).
+
+**A plugin without the new export** is called as before with the whole
+moment on the bend (more severe); the row says so.
+
+**Measured** (the review's rows on the eight private towers, the same
+written files, every member at its bolts' capacity; rows failing at 100 /
+20 / 10 % of it; "at yield": rows shown at 100 % and marked):
+
+| Bent plates' bend | Before | With decision 21 |
+|---|---|---|
+| Rows failing at 100 / 20 / 10 % | 585 / 531 / 453 of 585 | 585 / 392 / 272 of 585 |
+| Rows at yield (passing, marked) at 100 / 20 / 10 % | — | none / 189 / 309 |
+
+At the bolts' whole capacity every bend still fails by its equilibrium parts — the moment in the plate's plane and, at the folds, the force across the bend. At a tenth of it 272 fail (453 before), 309 pass at yield, marked, and 4 pass below yield.
 
 ### One bolt through two light ends and the flange (decision 2)
 
