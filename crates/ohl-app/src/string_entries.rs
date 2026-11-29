@@ -4,7 +4,7 @@
 
 //! Strings written inline (their length, weight… on the string, no
 //! library entry named) made entries of the project's insulator library
-//! (owner, 2026-11-18): one function for **Make a library entry from this
+//! (decided 2026-11-18): one function for **Make a library entry from this
 //! string** (a placed structure's Edit window, [`crate::placed_strings`])
 //! and **Put the project's strings in a library** (every inline string of
 //! the project, [`crate::string_library_window`]).

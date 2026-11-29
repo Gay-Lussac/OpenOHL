@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Follow and snap** (T11 of the measuring tools spec, owner 2026-10-25):
+//! **Follow and snap** (T11 of the measuring tools spec, decided 2026-10-25):
 //! select an object of the line (a span's wire, a jumper, a structure),
 //! tick the LiDAR classes it snaps to, then move the cursor along it: for
 //! the point of the object under the cursor the nearest **stored** LiDAR
@@ -11,7 +11,7 @@
 //! locks it and keeps it in the project. **N** jumps to the closest spot
 //! of the whole object.
 //!
-//! Responsive first (owner): the points of the ticked classes around the
+//! Responsive first: the points of the ticked classes around the
 //! object are read once, in the background, at full density (the stored
 //! points, not the thinned ones drawn), into a grid of plan cells; each
 //! cursor move is then a search of the cells near the point, ring by

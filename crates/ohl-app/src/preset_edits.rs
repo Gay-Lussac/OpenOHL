@@ -1,4 +1,4 @@
-//! A plugin's presets edited in the project (owner, 2026-10-25): its rule
+//! A plugin's presets edited in the project (decided 2026-10-25): its rule
 //! presets, their weather cases and its sheet templates shown value by
 //! value in **File › Plugins › Plugin manager › Presets…**; a value changed is
 //! kept in the project's library (`plugin-preset-edits/<plugin>.toml`,
@@ -648,7 +648,7 @@ pub fn window(ctx: &egui::Context, r: &mut crate::app::Ready, plugins: &crate::p
         .default_width(980.0)
         .default_height(620.0)
         .show(ctx, |ui| {
-            // The shared spacing (owner, 2026-10-27).
+            // The shared spacing (decided 2026-10-27).
             ui.spacing_mut().item_spacing = crate::check_help::ITEM_SPACING;
             let w = &mut r.preset_editor;
             ui.label(

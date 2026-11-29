@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! OpenOHL's default weather and load cases added to an existing project
-//! (owner, 2026-11-15): **Add the default cases…** in the Weather cases
+//! (decided 2026-11-15): **Add the default cases…** in the Weather cases
 //! table and in the Load cases library adds only the cases missing (by
 //! name), never replacing one, as one change undone as one.
 
@@ -144,7 +144,7 @@ fn the_load_case_library_adds_the_missing_default_cases() {
         .click();
     h.run();
     // The 60 N/m ice only at or above 1000 m: its own list's rule put in
-    // the line at once, one command (owner 2026-11-15).
+    // the line at once, one command (decided 2026-11-15).
     {
         let r = h.state_mut().ready().unwrap();
         let groups = &r.model.line.structure_groups;

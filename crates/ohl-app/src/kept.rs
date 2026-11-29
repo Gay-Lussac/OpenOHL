@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **One value kept by what it was made from** (owner, 2026-11-10: what
+//! **One value kept by what it was made from** (decided 2026-11-10: what
 //! the views and windows worked out again on every frame). A [`Kept`]
 //! holds the last value and its key; asked with the same key it hands the
 //! value out again, with another it is made again. The key must name

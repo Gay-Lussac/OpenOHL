@@ -6,7 +6,7 @@
 //! the inventory; the hotbar holds nine of them; choosing a slot only holds
 //! its tool — a click on an object uses it (Select held: selects it); a
 //! right-click selects the object and opens its menu, Escape holds Select
-//! again (owner: OHL-Design UI review, 2026-10-26). Tools are data, so new ones are added to
+//! again (OHL-Design UI review, 2026-10-26). Tools are data, so new ones are added to
 //! [`Tool::ALL`] and appear in the inventory.
 
 use eframe::egui;
@@ -31,7 +31,7 @@ pub enum Tool {
     /// hanging from it (a structure elsewhere: from its top).
     AddString,
     /// Click a structure or one of its points: a post insulator standing
-    /// on it (upright, a horizontal line post or a braced post; owner,
+    /// on it (upright, a horizontal line post or a braced post; decided
     /// 2026-11-14), its wire point at its top.
     AddPost,
     /// Click strings in line order, Enter: a new section.
@@ -64,7 +64,7 @@ pub enum Tool {
     /// several share its place), then a joint of its type: the point
     /// moved there — this structure only (a relink) or the type (all its
     /// structures); asked, onto the joint or its position kept, when it
-    /// is not on it (owner 2026-11-15; [`crate::link_tool`]).
+    /// is not on it (decided 2026-11-15; [`crate::link_tool`]).
     MovePoint,
     /// Click two points: the distance between them
     /// ([`crate::measure`]).
@@ -82,7 +82,7 @@ pub enum Tool {
     /// Click a wire, then an object: the shortest distance.
     MeasureObject,
     /// Click three points: the angle at the second between the lines to
-    /// the first and the third (owner 2026-11-04).
+    /// the first and the third (decided 2026-11-04).
     MeasureAngle,
     /// Click an object or a point: a note kept there.
     Note,
@@ -305,7 +305,7 @@ impl Tool {
 
     /// Whether it changes the model (needs editing rights).
     pub fn edits(self) -> bool {
-        // A note is kept by a viewer too (owner, 2026-11-14).
+        // A note is kept by a viewer too (decided 2026-11-14).
         !matches!(self, Tool::Select | Tool::GoTo | Tool::Note) && !self.measuring()
     }
 

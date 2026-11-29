@@ -70,7 +70,7 @@ pub(super) const STRUCTURES: &[Column] = &[
         Yes,
         "the resistance of its earthing (footing) to remote earth, Ω: the current it leads from the earth wires into the ground (Magnetic field, earth wires through the structures); empty: the line's (Line parameters), else 10 Ω assumed",
     ),
-    // Its local conditions (owner, 2026-11-03), taken by a check with Use
+    // Its local conditions (decided 2026-11-03), taken by a check with Use
     // local conditions ticked; empty: the weather cases as written.
     (
         "wind static",
@@ -114,7 +114,7 @@ pub(super) const STRUCTURES: &[Column] = &[
         Yes,
         "local conditions: the wind pressure a wind study gives at this structure for the conductors' distances to it, Pa: Internal clearances with Use local conditions ticked checks it in the wind study's cases at this pressure (raised to the check's least) in place of the case's; empty: none",
     ),
-    // Its structure groups and their load cases (owner, 2026-11-15):
+    // Its structure groups and their load cases (decided 2026-11-15):
     // made in Line › Structures › Load cases per group.
     (
         "load cases",

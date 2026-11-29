@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! Tests: what the views asked on every frame is made once per version
-//! of what it is made from (owner, 2026-11-10), and is what was made
+//! of what it is made from (decided 2026-11-10), and is what was made
 //! before — the old computation is kept here to compare with.
 
 use super::*;

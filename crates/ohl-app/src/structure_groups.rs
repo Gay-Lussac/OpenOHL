@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Line › Structures › **Load cases per group…** (owner, 2026-11-15: "most
+//! Line › Structures › **Load cases per group…** (decided 2026-11-15: "most
 //! of the features here are doubled with simply defining load cases and
 //! then have them attributed in groups of pylons … make them simpler and
 //! more understandable"): the structure groups of the line

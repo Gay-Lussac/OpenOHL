@@ -23,12 +23,12 @@
 //! points table gives its joint (chosen among the attach joints), where
 //! it is, its offset and its length; moving a linked point (typing where
 //! it is, or dragging it) keeps it on its joint and changes its offset
-//! (owner decision 2026-10-21), releasing it on another attach joint
+//! (decided 2026-10-21), releasing it on another attach joint
 //! relinks it there. The **Link** tool (its button, or the hotbar's Link
 //! tool held): click a point, then a ringed joint — the point is linked
 //! there; a right-click or Escape cancels. A point not on the joint
 //! (farther than 1 mm) — with the Link tool or its joint chosen in the
-//! table — asks first, as everywhere else (owner 2026-11-16, the shared
+//! table — asks first, as everywhere else (decided 2026-11-16, the shared
 //! [`ohl_ui::link_question`]): onto the joint (the default) or its
 //! position kept at an offset ([`LinkAsk`]). Only attach joints
 //! are ringed and take a link; another joint under the pointer says "not
@@ -139,7 +139,7 @@ pub struct Workspace {
     pub app_button: bool,
     /// The line's structure it was opened from (the Edit tool on a
     /// structure): its button opens that structure in OHL-Structure, with
-    /// the loads the line puts on it (owner, 2026-10-25), the type alone
+    /// the loads the line puts on it (decided 2026-10-25), the type alone
     /// beside it.
     pub placed: Option<String>,
     /// The structure application asked for `placed` (else the type alone).
@@ -158,10 +158,10 @@ pub struct Workspace {
     last: Option<(egui::Rect, Camera)>,
     /// [`Workspace::link_held`] in the last frame.
     held_before: bool,
-    /// A link waiting for its answer: the point is not on the joint (owner
+    /// A link waiting for its answer: the point is not on the joint (decided
     /// 2026-11-16: "also in OHL design" — asked as everywhere else).
     pub link_ask: Option<LinkAsk>,
-    /// A placed structure's **Edit** window (owner, 2026-11-18): the
+    /// A placed structure's **Edit** window (decided 2026-11-18): the
     /// structure's orientation (its true bearings); its strings' parameters
     /// come from their library entries (read-only), there is no Wire
     /// points table, a string is set by its two angles
@@ -377,7 +377,7 @@ impl Workspace {
         ui.horizontal_wrapped(|ui| {
             let d = t.detail();
             let level = ui.strong(format!("Level {} — {}", d.level(), d.name()));
-            // Provisional bolts hold a tower at level 3 (owner
+            // Provisional bolts hold a tower at level 3 (decided
             // 2026-11-18): said.
             if let Some(why) = t.level_note() {
                 level.on_hover_text(&why);
@@ -1307,7 +1307,7 @@ impl Workspace {
 impl Workspace {
     /// The row of `h` (picked in the view) shown: its table, scrolled to,
     /// its first value focused — a wire point by the row of the string
-    /// ending there (owner 2026-11-21: a wire point follows from its
+    /// ending there (decided 2026-11-21: a wire point follows from its
     /// string, so the string is what is edited), the first one where two
     /// strings meet; the Wire points table only for a wire point no
     /// string ends at.
@@ -1376,7 +1376,7 @@ impl Workspace {
     /// [`ohl_structures::ON_JOINT`]) linked at once; farther, asked first
     /// ([`LinkAsk`]) — onto the joint or its position kept, as
     /// OHL-Structure and the Link and Move attachment point tools ask
-    /// (owner 2026-11-16). Whether the file changed.
+    /// (decided 2026-11-16). Whether the file changed.
     pub fn request_link(
         &mut self,
         doc: &mut DocumentMut,
@@ -1713,7 +1713,7 @@ impl Workspace {
                     // by its rounding).
                     moved |= r.changed() && (*v - was).abs() >= 5e-4;
                 }
-                // As a drag (owner, 2026-11-18): what hangs from it moves
+                // As a drag (decided 2026-11-18): what hangs from it moves
                 // along; on a joint, the link stays, the offset follows.
                 if moved {
                     let start = crate::string_drag::Net::of_type(t, g);
@@ -1961,7 +1961,7 @@ impl Workspace {
                 if wire != s.wire {
                     put(StringChange::Wire(wire));
                 }
-                // Kind: from its library entry when it has one (owner
+                // Kind: from its library entry when it has one (decided
                 // 2026-11-21: a string from the library has none of its
                 // parameters edited here — only in the library).
                 let entry = a.map(|a| a.id.as_str());
@@ -2339,7 +2339,7 @@ node = "N3"
     }
 
     /// A wire point clicked in the view shows the row of the string ending
-    /// there in Strings (owner 2026-11-21: the wire point follows from its
+    /// there in Strings (decided 2026-11-21: the wire point follows from its
     /// string), on the structure screen too, not only in the Edit window.
     #[test]
     fn a_wire_point_clicked_shows_its_string() {
@@ -2366,7 +2366,7 @@ node = "N3"
     }
 
     /// A string from the insulator library has none of its parameters
-    /// typed in the Strings table (owner 2026-11-21): only its direction
+    /// typed in the Strings table (decided 2026-11-21): only its direction
     /// (two angles) is a typed number; without an entry its weight, wind
     /// area and length are typed too.
     #[test]
@@ -2468,7 +2468,7 @@ node = "N3"
         assert_eq!(compass_radius(&g), 8.75_f64.max(0.35 * 30.0));
     }
 
-    /// The structure screen asks too (owner 2026-11-16: "also in OHL
+    /// The structure screen asks too (decided 2026-11-16: "also in OHL
     /// design"): A1, 6 m from joint N2, to be linked there (the Link tool
     /// or its joint chosen in the table) is not linked at once — asked,
     /// the default onto the joint; its position kept, the offset is the 6

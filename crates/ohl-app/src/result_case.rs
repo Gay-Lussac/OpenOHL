@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! A check result's weather case drawn on its spans (owner, 2026-10-27):
+//! A check result's weather case drawn on its spans (decided 2026-10-27):
 //! a finding of a clearance window or of the Clearances window, a result of
 //! the Distance between conductors, a row of Wire tensions or Galloping,
 //! once clicked, has the sections it
@@ -59,7 +59,7 @@ pub struct ResultCase {
     /// Where it is said: the finding's point on the wire.
     pub at: [f64; 3],
     /// The colour it is said and its dashed wire drawn in: the object's —
-    /// its wire's display colour (owner, 2026-10-27: view notes in the
+    /// its wire's display colour (decided 2026-10-27: view notes in the
     /// object's colour, no box); set by [`ResultCase::colour_from`].
     pub colour: [u8; 3],
     /// The span's wire at the finding's wind, when the case as drawn does

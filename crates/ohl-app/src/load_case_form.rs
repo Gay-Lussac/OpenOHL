@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The **Load cases library** as a form (owner 2026-11-03: "design it so
+//! The **Load cases library** as a form (decided 2026-11-03: "design it so
 //! that it's easy to understand and use for a human (load cases for
 //! structure and load cases library) the library should be where the
 //! load cases are saved then on each pylon you should have a load case
@@ -78,7 +78,7 @@ pub const ALSO_WEATHER: &str =
     "Also add the default weather cases they name that the project lacks";
 
 /// Structures made to take a load case (`take`) and not to (`drop`),
-/// through the case's own list (owner, 2026-11-15: "manual should always
+/// through the case's own list (decided 2026-11-15: "manual should always
 /// be available where load cases rules are defined … Not per type but
 /// per position").
 #[derive(Debug, Clone, PartialEq)]
@@ -184,7 +184,7 @@ fn number(
     number_or_default(ui, buffers, key, label, value, None, width)
 }
 
-/// [`number`] for a value with a default (owner 2026-11-15: "the default
+/// [`number`] for a value with a default (decided 2026-11-15: "the default
 /// should show what the value is even if greyed out"): at the default
 /// (`default`: its value and where it comes from), its text greyed with
 /// the source in the hover; typing another value gives it.
@@ -228,7 +228,7 @@ fn number_or_default(
 }
 
 /// A value the case does not give, greyed: what applies and where it
-/// comes from (owner 2026-11-15).
+/// comes from (decided 2026-11-15).
 fn inherited(ui: &mut egui::Ui, text: impl Into<String>) -> egui::Response {
     ui.label(egui::RichText::new(text.into()).small().weak())
 }
@@ -271,7 +271,7 @@ fn direction_words(d: WindDirection) -> String {
 /// the weather case's at an angle, else across from the side
 /// (`wind_from`, the case's or the weather case's) — as the computation
 /// takes it: [`LoadCase::structure_wind`]'s direction for the bodies when
-/// the case gives them none ("as the wires"; owner 2026-11-15: never a
+/// the case gives them none ("as the wires"; decided 2026-11-15: never a
 /// fixed "right" when the wind is at an angle).
 pub fn wires_direction(case: &LoadCase, weather: &WeatherCase) -> WindDirection {
     let mut c = case.clone();
@@ -570,7 +570,7 @@ pub fn ui(
                 {
                     form.renaming = Some(cases.cases[*item].name.clone());
                 }
-                // OpenOHL's default load cases (owner, 2026-11-15): those
+                // OpenOHL's default load cases (decided 2026-11-15): those
                 // missing, by name, after a look at what they are.
                 if ui
                     .button(crate::default_cases::ADD_BUTTON)
@@ -1125,7 +1125,7 @@ fn selected_split(
     [new, held]
 }
 
-/// *8 Applies to* of case `name` (owner, 2026-11-15: "manual should
+/// *8 Applies to* of case `name` (decided 2026-11-15: "manual should
 /// always be available where load cases rules are defined and on which
 /// pylon they apply with a list of them. Not per type but per
 /// position"): the structures taking it and how, a tick per structure of
@@ -1590,7 +1590,7 @@ fn structure_wind_ui(
         None => Pressure::Weather,
     };
     let theirs = weather.map_or(0.0, |w| w.wind_pressure.si());
-    // What the computation takes (owner 2026-11-15: the defaults shown
+    // What the computation takes (decided 2026-11-15: the defaults shown
     // with their values): the bodies' wind of the case as it is, and the
     // wires' direction ("as the wires").
     let body = weather.map(|w| case.structure_wind(w));
@@ -1674,7 +1674,7 @@ fn structure_wind_ui(
                 _ => None,
             };
             // "as the wires": the direction the wires take in this case
-            // (owner 2026-11-15: never a fixed side when the wind is at
+            // (decided 2026-11-15: never a fixed side when the wind is at
             // an angle).
             let as_wires = match wires {
                 Some(w) => format!("as the wires: {}", direction_words(w)),
@@ -1805,9 +1805,9 @@ fn ice_snow_ui(
     let mut changed = false;
     let key = |what: &str| format!("{item}:{what}");
     // The local ice a case taking the local conditions puts on the
-    // structures when its weather case has ice (owner 2026-11-04).
+    // structures when its weather case has ice (decided 2026-11-04).
     let local_ice = case.use_local && weather.is_some_and(WeatherCase::has_ice);
-    // What applies where the case gives nothing (owner 2026-11-15: the
+    // What applies where the case gives nothing (decided 2026-11-15: the
     // defaults shown with their values), from the computation's own
     // functions: the ice on the structures, its density, the snow.
     let ice_effect = weather.map(|w| ice_effect(case, w, line));

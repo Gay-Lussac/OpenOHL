@@ -970,7 +970,7 @@ fn the_weather_case_table_writes_its_file() {
     assert_solved_fully(&r.model);
 }
 
-/// A structure's local conditions (owner, 2026-11-03) typed in the
+/// A structure's local conditions (decided 2026-11-03) typed in the
 /// Structures table: the factors as typed, the structure ice in mm, the
 /// snow in kN/m² (kept in SI), a negative factor refused; emptied, not
 /// given. A section's local ice typed beside its local winds. Weather case
@@ -1069,7 +1069,7 @@ fn structures_take_local_conditions_and_sections_local_ice() {
     );
 }
 
-/// The soil resistivity measured at a structure (owner, 2026-10-27):
+/// The soil resistivity measured at a structure (decided 2026-10-27):
 /// typed in the Structures table, kept on the structure; 0 or less
 /// refused; emptied, not measured.
 #[test]
@@ -1273,7 +1273,7 @@ fn a_tall_editor_window_is_kept_on_the_screen() {
     assert!(r.max.y <= 900.0, "Apply at {r:?}");
 }
 
-/// The systems table (owner, 2026-11-11): beside the nominal voltage the
+/// The systems table (decided 2026-11-11): beside the nominal voltage the
 /// **highest operating voltage** (optional, at least the nominal) and the
 /// **insulation level** (high unless given, the default shown as such),
 /// each typed in one undoable command and saying in its help what uses
@@ -1612,7 +1612,7 @@ fn a_post_support_on_the_ground() {
     assert!((w.position[2] - (at[2] + 4.0)).abs() < 1e-9);
 }
 
-/// The Weather cases table's **user guide ↗** and **theory ↗** (owner,
+/// The Weather cases table's **user guide ↗** and **theory ↗** (decided
 /// 2026-11-15: "make it as for the checks with an explanation page of
 /// what's done where") open headings that are on their pages (mdBook's
 /// anchors), and clicked, the page is opened and said.

@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The line's reference state of the structures in OHL-Design (plan of
-//! 2026-11-15, phase 5b; owner 2026-11-16; in active development):
+//! 2026-11-15, phase 5b; decided 2026-11-16; in active development):
 //!
 //! - **Chosen** in Line › Criteria › Calculation options under the
 //!   calculation level ([`ui`]): a weather case, **Solve and keep** (the
@@ -270,7 +270,7 @@ pub fn frame(r: &mut crate::app::Ready, ctx: &egui::Context) {
 
 /// The 3D view's note of the reference state (bottom left, in the
 /// structures' colour, no box): drawn deflected in case X, or out of
-/// date (as drawn); drawn on their measured foot movements (owner
+/// date (as drawn); drawn on their measured foot movements (decided
 /// 2026-11-16) when those are what is used; none without a reference
 /// case or foot movements.
 pub fn view_note(model: &Model) -> Option<(String, bool)> {
@@ -529,7 +529,7 @@ pub fn ui(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
     }
 }
 
-/// How towers are built (owner 2026-11-16: "the tower should not be
+/// How towers are built (decided 2026-11-16: "the tower should not be
 /// initially built from a scan but from plans then adjusted based on the
 /// movement of the feet and the lean of the weather case"), shown in the
 /// section.

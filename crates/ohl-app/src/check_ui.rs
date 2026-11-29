@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The parts every check window is built of (owner, 2026-10-27: "Two
+//! The parts every check window is built of (decided 2026-10-27: "Two
 //! tabs, yes"; one layout for all of them), on top of
 //! [`crate::check_help`]'s window, body and footer:
 //!
@@ -168,7 +168,7 @@ pub fn section(
 
 /// [`section`] with a **(?)** after its title holding the section's
 /// explanation, `help` (short line, longer text): the grey line it had
-/// under its settings (owner, 2026-11-12, the vertical and radial
+/// under its settings (decided 2026-11-12, the vertical and radial
 /// clearance windows: "move the grey lines into the help").
 pub fn section_help(
     ui: &mut egui::Ui,
@@ -242,7 +242,7 @@ pub const NO_CLOUD: &str =
 
 // ---------------------------------------------------------------- scope
 
-/// What a check covers besides its rules (owner, 2026-10-27: Vegetation
+/// What a check covers besides its rules (decided 2026-10-27: Vegetation
 /// needs a circuit choice — "some of them we will model but we don't need
 /// them checked"): the circuits, the routes and alignments, the sections.
 /// Kept with the window's setup.
@@ -389,7 +389,7 @@ pub fn circuits_of(line: &ohl_line::Line) -> Vec<String> {
     names
 }
 
-/// What the checks' rule editors offer of the line (owner, 2026-11-10:
+/// What the checks' rule editors offer of the line (decided 2026-11-10:
 /// five windows made these lists from the line again every frame, each
 /// with its own copy of the code): made once per version of what they
 /// read — the line ([`crate::model::Model::line_version`]), the route
@@ -524,9 +524,9 @@ pub enum Cases<'a> {
     One(&'a [String], &'a mut usize),
 }
 
-/// The scope of a check (owner, 2026-10-27: the same widget in every
+/// The scope of a check (decided 2026-10-27: the same widget in every
 /// window): circuits, routes and alignments, sections (optional), weather
-/// cases, each a menu that stays open on a tick (the owner's standing
+/// cases, each a menu that stays open on a tick (the standing
 /// rule) over a [`tick_list`] (search, All / None / Invert, the count),
 /// and the scope said in one line.
 pub struct ScopePicker<'a> {
@@ -538,7 +538,7 @@ pub struct ScopePicker<'a> {
     on: Option<RouteOn>,
 }
 
-/// The route worked on as the scope menus offer it (owner, 2026-11-01:
+/// The route worked on as the scope menus offer it (decided 2026-11-01:
 /// "filter … the available circuits and systems … to the one being
 /// worked on"): the circuits with a section on it, the route itself, its
 /// sections. What is ticked outside it is kept, not run (the checks keep
@@ -1183,7 +1183,7 @@ impl Default for View {
     fn default() -> Self {
         Self {
             sort: None,
-            // Owner, 2026-10-27 (recommended, applied): on by default.
+            // Decided 2026-10-27 (recommended, applied): on by default.
             only: true,
             search: String::new(),
             group: None,
@@ -1298,7 +1298,7 @@ thread_local! {
     static SHOWN_RUNS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
-/// The results of a check as one table (owner, 2026-10-27; built on the
+/// The results of a check as one table (decided 2026-10-27; built on the
 /// ground windows' table, the best one): a toolbar (*Only violations*,
 /// *Search*, *Group by*, *Export CSV…*), headers clicked to sort, rows
 /// drawn only in view, a row clicked selected and returned.
@@ -1847,7 +1847,7 @@ pub enum Action {
     Stop,
 }
 
-/// The Run footer's content (owner, 2026-10-27: one for every check).
+/// The Run footer's content (decided 2026-10-27: one for every check).
 #[derive(Debug, Default)]
 pub struct RunFooter<'a> {
     /// The run under way (none: idle).
@@ -1914,7 +1914,7 @@ pub fn run_footer(
     action
 }
 
-/// What a run will compute, said before Run (owner, 2026-10-31, the
+/// What a run will compute, said before Run (decided 2026-10-31, the
 /// check pages' guidelines: "4 spans · 3 cases — about 25 s"): the words,
 /// and how much it computes (objects × cases, counted the same way from
 /// run to run) for the time estimated from the last run.
@@ -2050,7 +2050,7 @@ pub fn job_footer<T: Send + 'static>(
 
 // ------------------------------------------------------------ kept
 
-/// A window's setup kept in the project (owner, 2026-10-27: Vegetation,
+/// A window's setup kept in the project (decided 2026-10-27: Vegetation,
 /// Safety volumes and Distance between conductors keep it, as the
 /// magnetic field's): a project setting per project line,
 /// `<setting>.<line>`, JSON; read when the project opens or the line

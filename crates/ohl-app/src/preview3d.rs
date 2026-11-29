@@ -174,7 +174,7 @@ fn fit(bounds: Option<Bounds>) -> Camera {
     c
 }
 
-/// The labels of a preview without overlaps (owner: OHL-Design UI review,
+/// The labels of a preview without overlaps (OHL-Design UI review,
 /// 2026-10-26: the structure preview's labels were written over each
 /// other): each centred on its point, or moved a line down or up when
 /// that is free; one that still meets a label already written is left

@@ -210,7 +210,7 @@ fn structure_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, id: String) {
                     .and_then(|t| model.types.as_ref()?.0.get(t))
                     .map_or("—".into(), |t| match t.level_note() {
                         // Provisional bolts hold a tower at level 3
-                        // (owner 2026-11-18): said.
+                        // (decided 2026-11-18): said.
                         Some(why) => {
                             format!("{} — {} ({why})", t.detail().level(), t.detail().name())
                         }
@@ -1483,7 +1483,7 @@ fn span_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, section: String, span: usi
         },
     );
     // Its wire's tension against its strain, the span marked
-    // (owner, 2026-11-01); computed when opened, kept until the
+    // (decided 2026-11-01); computed when opened, kept until the
     // line or the case changes.
     egui::CollapsingHeader::new("Tension against strain")
         .id_salt("span-curves")
@@ -1727,7 +1727,7 @@ fn unsolved_cell(solved: &crate::model::Solved) -> Cell {
     }
 }
 
-/// Above a weather case table, once (owner: OHL-Design UI review,
+/// Above a weather case table, once (OHL-Design UI review,
 /// 2026-10-26): why some cases have no result — only the cases shown are
 /// solved while editing — and **Solve all** (`solve_all` set: every case
 /// solved in the background).
@@ -1785,7 +1785,7 @@ fn case_table(
     egui::Frame::group(ui.style()).show(ui, |ui| {
         let height = ui.text_style_height(&egui::TextStyle::Body) + ui.spacing().item_spacing.y;
         // The units in the headers ("H [kN]"), the numbers right-aligned
-        // under them (owner: OHL-Design UI review, 2026-10-26).
+        // under them (OHL-Design UI review, 2026-10-26).
         let cell = |ui: &mut egui::Ui, c: usize, label: egui::Label| {
             let layout = if c == 0 {
                 egui::Layout::left_to_right(egui::Align::Center)

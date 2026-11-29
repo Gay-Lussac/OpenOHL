@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Checks › Electrical › **Lightning shielding…** (owner, 2026-10-31;
+//! Checks › Electrical › **Lightning shielding…** (decided 2026-10-31;
 //! built, in active development, not approved yet): whether the shielding
 //! wires keep lightning off the phases, by a fixed shielding angle or the
 //! rolling sphere ([`ohl_electrical::lightning`]), by the rules of a rule
@@ -99,7 +99,7 @@ pub struct Out {
     pub guide: Option<&'static str>,
 }
 
-/// The window's own page of the user guide (owner, 2026-11-15:
+/// The window's own page of the user guide (decided 2026-11-15:
 /// "lightning shielding needs a link to its own page too").
 pub const GUIDE: &str = "user-guide/lightning-shielding";
 
@@ -151,7 +151,7 @@ pub struct Overlay {
 pub struct LightningWindow {
     /// Shown.
     pub open: bool,
-    /// **Use local conditions** (owner, 2026-11-03): the wires' positions with the
+    /// **Use local conditions** (decided 2026-11-03): the wires' positions with the
     /// structures' wind for clearances and wire ice on their spans.
     pub local: bool,
     /// The project's rule file read.
@@ -852,7 +852,7 @@ fn rule_fields(
                 changed |= ticks(ui, cases, &mut r.cases);
             });
             ui.end_row();
-            // The shielding wires in their own cases (owner, 2026-11-01).
+            // The shielding wires in their own cases (decided 2026-11-01).
             ui.label("Shielding wires' cases").on_hover_text(
                 "The shielding wires' own weather cases (none ticked: the phases' case): each \
                  case above checked with the shielding wires in each case ticked here, one row per \
@@ -871,7 +871,7 @@ fn rule_fields(
                 changed |= ticks(ui, cases, &mut r.shield_cases);
             });
             ui.end_row();
-            // How each is solved (owner, 2026-11-01: "define the
+            // How each is solved (decided 2026-11-01: "define the
             // computation type for the wires").
             ui.label("Phases' calculation").on_hover_text(
                 "How the phases are solved (none: each section's own): a larger sag brings a \

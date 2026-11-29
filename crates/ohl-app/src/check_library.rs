@@ -233,7 +233,7 @@ impl CheckLibraryWindow {
             ui.label("No check saved on this line yet: a check's window saves its run (Save).");
             return;
         }
-        // The report selected: its actions, status and note (owner,
+        // The report selected: its actions, status and note (decided
         // 2026-10-28: the table itself the shared results table).
         match shown
             .iter()

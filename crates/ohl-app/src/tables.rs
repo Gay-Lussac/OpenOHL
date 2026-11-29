@@ -332,7 +332,7 @@ impl TableKind {
         TableKind::LoadTypes,
     ];
 
-    /// The table's own pages of the manual (owner, 2026-11-15: "make it as
+    /// The table's own pages of the manual (decided 2026-11-15: "make it as
     /// for the checks with an explanation page of what's done where"): its
     /// user guide page and its theory page with their sections, opened by
     /// the **user guide ↗** and **theory ↗** buttons above the table. None:
@@ -453,7 +453,7 @@ impl TableKind {
 
     pub fn rows(self, model: &Model, case: usize) -> Vec<Row> {
         let mut rows = self.own_rows(model, case);
-        // The route worked on (owner, 2026-11-01): its rows only; a
+        // The route worked on (decided 2026-11-01): its rows only; a
         // structure on two routes listed in both.
         if let Some(scope) = model.scope() {
             rows.retain(|r| self.on_route(model, &scope, r));

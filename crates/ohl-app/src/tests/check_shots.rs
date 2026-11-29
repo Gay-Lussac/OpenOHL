@@ -152,7 +152,7 @@ const SHOTS: &[Shot] = &[
         open: |r| r.thermal.show(&r.model),
         done: None,
     },
-    // Its other pages (owner, 2026-11-04): at a typed current.
+    // Its other pages (decided 2026-11-04): at a typed current.
     Shot {
         name: "thermal-temperature",
         title: "Thermal rating",
@@ -187,7 +187,7 @@ const SHOTS: &[Shot] = &[
             !r.thermal.running() && r.thermal.checks.is_some()
         }),
     },
-    // The field windows (owner, 2026-11-12: their review): one circuit
+    // The field windows (decided 2026-11-12: their review): one circuit
     // given; the electric field's ground the plane (quick).
     Shot {
         name: "magnetic-field",
@@ -346,7 +346,7 @@ fn check_windows_rendered_for_review() {
             harness.get_by_label("How it is computed").click();
             harness.run_steps(4);
         }
-        // The field windows: each of their three pages (owner,
+        // The field windows: each of their three pages (decided
         // 2026-11-12), from its top, its Model opened at the end; then
         // back on the 2D profiles for the run.
         if shot.name.ends_with("-field") {

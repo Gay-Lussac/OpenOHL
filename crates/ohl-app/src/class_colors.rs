@@ -56,7 +56,7 @@ impl ClassWindow {
             .open(open)
             .default_width(720.0)
             .show(ctx, |ui| {
-                // The shared spacing (owner, 2026-10-27).
+                // The shared spacing (decided 2026-10-27).
                 ui.spacing_mut().item_spacing = crate::check_help::ITEM_SPACING;
                 ui.label(format!(
                     "Scheme: {} — {}",

@@ -244,7 +244,7 @@ pub(super) fn run_until(h: &mut Harness<'_, App>, mut done: impl FnMut(&mut App)
 /// Import into the line run on the worker (the import one command,
 /// undoable).
 /// The command line finds the plugin settings where the applications keep
-/// them (it reads the consents given in the plugin manager; owner report
+/// them (it reads the consents given in the plugin manager; reported
 /// 2026-10-27).
 #[test]
 fn the_command_line_reads_the_applications_plugin_settings() {
@@ -650,7 +650,7 @@ fn two_applications_share_a_hosted_project() {
     alice.step();
     alice.get_by_label("Copy");
     alice.get_by_label_contains("(you)");
-    // Roles: what each may do, her own role marked (owner, 2026-10-26).
+    // Roles: what each may do, her own role marked (decided 2026-10-26).
     {
         let r = alice.state_mut().ready().unwrap();
         r.open_page = Some((crate::app::Tab::Roles, None));

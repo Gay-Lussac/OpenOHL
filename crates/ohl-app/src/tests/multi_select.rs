@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Several objects selected (owner, 2026-10-27): Shift+click adds,
+//! Several objects selected (decided 2026-10-27): Shift+click adds,
 //! Cmd/Ctrl+click adds or takes out, in the views and the tables; all
 //! highlighted; Properties says how many; Delete deletes them all in one
 //! command; Escape clears.

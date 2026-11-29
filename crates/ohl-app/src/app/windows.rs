@@ -782,7 +782,7 @@ pub(super) fn tool_windows(
     survey_io_windows(ctx, r);
     r.drawings.show(ctx, &mut r.model, r.case);
     // Each plan window apart, keeping its own template in the project
-    // (and the phase plan its groups; owner, 2026-11-08).
+    // (and the phase plan its groups; decided 2026-11-08).
     r.plans.set.others = r.plans.sheets();
     let plugins = r.drawings.settings().plugin_templates.clone();
     let start = r.drawings.settings().sheet.template.clone();
@@ -1257,7 +1257,7 @@ pub(super) fn escape_busy(ctx: &egui::Context, r: &Ready) -> bool {
 }
 
 /// Escape with nothing else to give up ([`escape_busy`] when the frame
-/// began; no field typed in): back to the Select tool (owner: OHL-Design
+/// began; no field typed in): back to the Select tool (OHL-Design
 /// UI review, 2026-10-26).
 pub(super) fn escape_to_select(ctx: &egui::Context, r: &mut Ready) {
     if r.escape_busy || r.captured_before || ctx.egui_wants_keyboard_input() {

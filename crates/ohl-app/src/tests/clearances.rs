@@ -50,7 +50,7 @@ fn clearance_violations_of_the_shown_case() {
     .unwrap();
     assert!(low.findings.is_empty(), "{:?}", low.findings);
     assert_eq!(low.rules.len(), 1);
-    // The circuits chosen (owner, 2026-10-27: as in the windows): only
+    // The circuits chosen (decided 2026-10-27: as in the windows): only
     // their wires; one the line has not: refused.
     let circuit = m.line.sections[0].circuit_name.clone();
     let mut input = clearance_input(&m, ohl_clearance::RuleSet::ground(100.0).rules);
@@ -61,7 +61,7 @@ fn clearance_violations_of_the_shown_case() {
     assert!(crate::clearance::run(&input).is_err());
 }
 
-/// A rule's own calculation (owner, 2026-11-01): the same ground rule by
+/// A rule's own calculation (decided 2026-11-01): the same ground rule by
 /// each section's own and by the ruling span, both checked — the second
 /// on the wires solved by its calculation (found anew, the shown case's
 /// shapes being the sections' own), its findings naming it.
@@ -104,7 +104,7 @@ fn a_clearance_rule_takes_its_own_calculation() {
     );
 }
 
-/// Wire clearances in every weather case of the rules (owner, 2026-10-28:
+/// Wire clearances in every weather case of the rules (decided 2026-10-28:
 /// on the ground windows' design): each case solved and checked, per rule
 /// and wire pair the lowest with the position that governs and how many
 /// positions are below; a case pair checked across its two cases; the
@@ -190,7 +190,7 @@ fn wire_clearances_run_every_case_of_the_rules() {
     );
 }
 
-/// Wire to wire on the swing arc (owner, 2026-10-28): with the arc, a
+/// Wire to wire on the swing arc (decided 2026-10-28): with the arc, a
 /// windy case's wires are also checked swung together from still air to
 /// each full blowout — a finding there says the pressure that governs,
 /// counts as one position per side, and is never above what the solved
@@ -594,7 +594,7 @@ fn the_vertical_clearances_window_runs_with_the_wind_stepped() {
             assert_eq!(rep.zone.findings.len(), spans);
             assert!(rep.zone.findings.iter().all(|f| f.class.is_none()));
             assert_eq!(r.view3d.marks.len(), spans);
-            // Drawn vertical (owner, 2026-10-22): each mark from the
+            // Drawn vertical (decided 2026-10-22): each mark from the
             // ground point straight up to the wire's height — the same x
             // and y at both ends, in the 3D view (and so the cross-section
             // panel), the plan and the profile.
@@ -625,7 +625,7 @@ fn the_vertical_clearances_window_runs_with_the_wind_stepped() {
 }
 
 /// Checks › Vertical clearances: a rule on LiDAR classes shows **down to
-/// the ground** in three states (owner, 2026-11-11) — by the terrain's
+/// the ground** in three states (decided 2026-11-11) — by the terrain's
 /// classes, with what that comes to now (on for the classes the terrain
 /// surface is built from, off for others), always, never — with its
 /// effect on hover. "Always" and "never" are written in the rule file
@@ -865,7 +865,7 @@ fn the_vertical_clearances_window_runs_the_swing_arc() {
     std::fs::remove_dir_all(dir).ok();
 }
 
-/// A new window's defaults (owner, 2026-11-12): the swing arc and its
+/// A new window's defaults (decided 2026-11-12): the swing arc and its
 /// 0.15 m band margin, the wind from both sides, in the vertical window
 /// and since the same day in the radial one ("the exact same treatment");
 /// the zone 1 m on each side and 0.2 m deep (vertical only).
@@ -890,7 +890,7 @@ fn a_new_window_starts_with_the_swing_arc() {
     assert_eq!((v.zone.width, v.zone.depth), (1.0, 0.2));
 }
 
-/// Checks › Radial clearances (owner, 2026-11-12): the swing arc on, the
+/// Checks › Radial clearances (decided 2026-11-12): the swing arc on, the
 /// jumpers' band without a margin said in orange before Run, the solves
 /// shown; the grey lines in the (?) of their section or field ("move the
 /// grey lines into the help"), no zone to set said in one line; every

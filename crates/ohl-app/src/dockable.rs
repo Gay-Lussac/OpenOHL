@@ -5,10 +5,10 @@
 //! Tool windows that can also be panels of the dock: the editor windows
 //! (structure, string, section, jumper), the pylon builder, Replace
 //! structure, Display weather cases, and every check and result window of
-//! the menus (through [`crate::check_help::window`], owner 2026-10-27:
+//! the menus (through [`crate::check_help::window`], decided 2026-10-27:
 //! one design for all of them). Each comes up as a floating window where it
 //! always did; **Dock as a panel** (📌, a small button in its title bar —
-//! owner: OHL-Design UI review, 2026-10-26) makes it a tab
+//! OHL-Design UI review, 2026-10-26) makes it a tab
 //! of the main window — dragged anywhere there, into another group or out
 //! into a window of its own, slid aside like any page — and **Float**
 //! makes it a window again. It still closes when its tool is done (Apply,

@@ -75,7 +75,7 @@ fn load(path: &std::path::Path) -> model::Model {
 }
 
 /// A new project starts with OpenOHL's default weather and load cases
-/// (owner, 2026-11-15) when the New project window's tick is on (its
+/// (decided 2026-11-15) when the New project window's tick is on (its
 /// default): the empty project with the two default files, the starter
 /// template with them added to its own; opened, the model has them and
 /// every load case names a weather case of the project.
@@ -109,7 +109,7 @@ fn a_new_project_starts_with_the_default_cases() {
     assert_eq!(load_cases(&m).cases, loads);
     assert!(m.library.is_empty(), "no wire types for all that");
     // The 60 N/m ice only at or above 1000 m: its own list's rule in the
-    // line (owner 2026-11-15).
+    // line (decided 2026-11-15).
     assert_eq!(m.line.structure_groups, ohl_loads::default_case_groups());
     assert_eq!(
         m.line.structure_groups[0].rules.elevation_from,

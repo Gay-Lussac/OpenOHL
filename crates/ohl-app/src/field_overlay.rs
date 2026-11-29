@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The field drawn in the views (owner, 2026-10-29; the Magnetic field
+//! The field drawn in the views (decided 2026-10-29; the Magnetic field
 //! and Electric field layers): the levels' isolines from above (at the grids' height above
 //! the ground, 3D view and plan), their isosurfaces (the volumes,
 //! translucent, 3D view) and the vertical cuts in the cross-section

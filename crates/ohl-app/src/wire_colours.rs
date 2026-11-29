@@ -1,4 +1,4 @@
-//! Line › Sections › Wire colours from a plugin… (owner, 2026-10-27): a
+//! Line › Sections › Wire colours from a plugin… (decided 2026-10-27): a
 //! plugin's `wire-colours` export suggests a colour per circuit and phase
 //! (e.g. a utility's colour table by owner, voltage, frequency and phase);
 //! shown first, applied when asked as the sections' own colours; and its

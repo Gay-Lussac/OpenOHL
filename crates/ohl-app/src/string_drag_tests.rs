@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! Dragging the ends of strings keeps their lengths ([`crate::string_drag`],
-//! owner 2026-11-18): in a placed structure's Edit window (the structure
+//! decided 2026-11-18): in a placed structure's Edit window (the structure
 //! screen on a structure without a type) and in the line's 3D view.
 
 use eframe::egui;
@@ -74,7 +74,7 @@ fn with_v(name: &str) -> crate::model::Model {
     })
 }
 
-/// The owner's case (2026-11-18), in the Edit window of a structure
+/// The reported case (2026-11-18), in the Edit window of a structure
 /// without a type (T3; its structure screen, the drags of the type
 /// workspace): a wire point dragged turns its string about its point —
 /// the length kept (to the file's millimetre), the point not moved, the
@@ -82,7 +82,7 @@ fn with_v(name: &str) -> crate::model::Model {
 /// the pointer was and the string's length changed. An attachment point
 /// dragged takes its string along — the wire point moved by the same
 /// vector; before, the wire point stayed and the string's length
-/// changed. No key held changes a length (owner, 2026-11-18: a string's
+/// changed. No key held changes a length (decided 2026-11-18: a string's
 /// length is its library entry's). Apply puts it
 /// on the line (one command), the lengths as dragged.
 #[test]

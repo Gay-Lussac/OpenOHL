@@ -80,7 +80,7 @@ pub struct Job {
     /// Finished: its report or error.
     pub done: Option<Result<String, String>>,
     /// What it imported is read again into the views when it succeeded
-    /// (an import; owner, 2026-11-14: no longer the whole project opened
+    /// (an import; decided 2026-11-14: no longer the whole project opened
     /// again).
     pub refresh: bool,
 }

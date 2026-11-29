@@ -361,7 +361,7 @@ impl Model {
                 }
             }
             // The others in the background once the edits have settled
-            // (owner, 2026-11-18).
+            // (decided 2026-11-18).
             self.edited_at = Some(Instant::now());
         }
         times.solve = t.elapsed();
@@ -465,7 +465,7 @@ impl Model {
     /// The session edited and the user editing it — for `viewer` work
     /// (notes and kept measurements, undo and redo), a viewer's session
     /// too: the session lets a viewer change their own annotations only
-    /// (owner, 2026-11-14).
+    /// (decided 2026-11-14).
     fn session_as(
         &mut self,
         viewer: bool,

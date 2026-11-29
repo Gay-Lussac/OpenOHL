@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The CAD navigation scheme (owner, 2026-11-12): a middle drag pans,
+//! The CAD navigation scheme (decided 2026-11-12): a middle drag pans,
 //! Shift + middle turns, a double middle-click fits, a left drag leaves
 //! the view, the wheel zooms and never changes the tool; the hotbar, E and
 //! a click on a slot stay; the plan follows; the default scheme is

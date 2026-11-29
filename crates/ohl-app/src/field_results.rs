@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! What a field window computed, listed (owner, 2026-10-31, validated:
+//! What a field window computed, listed (decided 2026-10-31, validated:
 //! "in 3D … it should display it in the 3D view when we click on the
 //! results"): every profile, cut and volume a row with its largest value
 //! and a note, and what a click on it does — the profile plotted, the cut
@@ -64,7 +64,7 @@ pub struct ResultRow {
     pub drawn: Option<usize>,
 }
 
-/// The outputs not drawn (owner, 2026-11-01: "a toggle for the views in
+/// The outputs not drawn (decided 2026-11-01: "a toggle for the views in
 /// 3D, not just Show, a tick box"): their kind and index among the run's.
 pub type Hidden = BTreeSet<(&'static str, usize)>;
 

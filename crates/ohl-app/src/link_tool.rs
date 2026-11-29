@@ -9,14 +9,14 @@
 //! - **Link tool**: the tool click (a click with the tool held, or Link
 //!   to a joint… in the point's right-click menu) on an attachment point of a typed
 //!   structure chooses it; the attach joints of its type are ringed in
-//!   the 3D view (only attach joints take links: owner decision
+//!   the 3D view (only attach joints take links: decided
 //!   2026-10-21), the one under the pointer showing the offset's length
 //!   and its moment arm; the tool click on one links the point there —
 //!   on the joint at once; farther than [`ohl_structures::ON_JOINT`] (1
-//!   mm) the [`LinkWindow`] asks (owner 2026-11-15) onto the joint (the
+//!   mm) the [`LinkWindow`] asks (decided 2026-11-15) onto the joint (the
 //!   default) or its position kept, the distance its offset
 //!   ([`ohl_session::Command::LinkPoint`]: one command, one undo).
-//! - **Move attachment point** ([`crate::tools::Tool::MovePoint`], owner
+//! - **Move attachment point** ([`crate::tools::Tool::MovePoint`], decided
 //!   2026-11-15): the same two clicks (a [`PointChooser`] first when
 //!   several points share the place clicked), the window always — the
 //!   question above when needed, and **this structure only** (the same
@@ -39,7 +39,7 @@
 //!   loads has computed them).
 //! - **Unlinked points** (their joint gone from the type, or unlinked)
 //!   are drawn red: their loads are left out of the structure check (said,
-//!   not on the safe side; owner 2026-11-15) until they are
+//!   not on the safe side; decided 2026-11-15) until they are
 //!   linked again.
 
 use ohl_line::links::{PlacedJoint, linked, placed_joints, rigid_links, unlinked};
@@ -289,7 +289,7 @@ pub fn link_at(
     ))
 }
 
-/// Where a move of an attachment point goes (owner 2026-11-15): this
+/// Where a move of an attachment point goes (decided 2026-11-15): this
 /// placed structure only (its own relink, a command of the line), or its
 /// structure type (the `.ohls` file: every structure of the type).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

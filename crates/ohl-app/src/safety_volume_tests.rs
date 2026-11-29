@@ -457,7 +457,7 @@ fn safety_volumes_by_system() {
     assert_eq!(saved["spans"][0], "S1:1");
 }
 
-/// The calculation chosen (owner, 2026-11-01) is kept with the settings
+/// The calculation chosen (decided 2026-11-01) is kept with the settings
 /// and read back; runs saved before have none (each section's own).
 #[test]
 fn the_safety_volumes_calculation_reads_back() {

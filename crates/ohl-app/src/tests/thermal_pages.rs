@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Checks › Thermal rating in four pages (owner, 2026-11-04): the pages
+//! Checks › Thermal rating in four pages (decided 2026-11-04): the pages
 //! exist; a system's operating current typed in Line › Electrical systems
 //! (one undo) is the default current of the Temperature and Step change
 //! pages and of the Magnetic field, a current typed in the window

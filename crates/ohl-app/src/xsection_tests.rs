@@ -1129,7 +1129,7 @@ fn hover(h: &mut Harness<'_, App>, at: egui::Pos2) {
     h.run();
 }
 
-/// The measuring tools in a cut are the 3D view's (owner, 2026-11-12:
+/// The measuring tools in a cut are the 3D view's (decided 2026-11-12:
 /// "the measuring tools do not work the same in the cut as in the 3D
 /// view. They should"): hovering puts the red snap dot where the click
 /// picks and finds the measuring hover, a click measures (never

@@ -16,7 +16,7 @@ use crate::tools::Tool;
 /// a box never closes it — several are often ticked in a row — only a
 /// click outside it or a command (which closes it itself) does. Every menu
 /// of display options is made with it. A long one (the weather cases of a
-/// large project) scrolls within the screen (owner, 2026-10-28): one taller
+/// large project) scrolls within the screen (decided 2026-10-28): one taller
 /// than [`MENU_HEIGHT`] of the screen when last shown is shown in a scroll
 /// area (the others as before).
 pub fn options_menu<R>(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egui::Ui) -> R) {
@@ -42,7 +42,7 @@ pub fn options_menu<R>(ui: &mut egui::Ui, title: &str, add: impl FnOnce(&mut egu
         ui.ctx().data_mut(|d| d.insert_temp(key, height));
         r
     };
-    // The button's text kept short, the whole on hover (owner, 2026-11-01:
+    // The button's text kept short, the whole on hover (decided 2026-11-01:
     // a choice listed in full widened the button at every tick and pushed
     // its list out of the window).
     let short = shortened(title);
@@ -227,7 +227,7 @@ impl Command {
         }
     }
 
-    /// Its icon on the quick bar (owner: OHL-Design UI review,
+    /// Its icon on the quick bar (OHL-Design UI review,
     /// 2026-10-26: Undo, Redo, Save all, Fit views and Check wire
     /// clearances as icon buttons, their names on hover); none: its name.
     pub fn icon(self) -> Option<&'static str> {
@@ -432,7 +432,7 @@ mod tests {
     use egui_kittest::Harness;
     use egui_kittest::kittest::Queryable;
 
-    /// A tick menu longer than the screen scrolls inside it (owner,
+    /// A tick menu longer than the screen scrolls inside it (decided
     /// 2026-10-28): a tick keeps it open; the wheel brings the last box
     /// onto the screen.
     #[test]

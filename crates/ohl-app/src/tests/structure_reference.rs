@@ -161,7 +161,7 @@ fn a_reference_case_solved_drawn_undone_and_stale() {
     assert!(warn && note.contains("out of date"), "{note}");
 }
 
-/// Measured foot movements (owner 2026-11-16) entered in the structure
+/// Measured foot movements (decided 2026-11-16) entered in the structure
 /// window: kept by its Apply (one command, line file version 23), the
 /// structure moved by them alone (no reference case: automatically, said),
 /// the case's wires following, its body drawn on its moved feet; undone:

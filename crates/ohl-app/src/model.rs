@@ -208,7 +208,7 @@ pub struct Solved {
 }
 
 /// The wind of the weather cases drawn (View › Display weather cases;
-/// owner 2026-11-16: "We should just display both sides at once"): every
+/// decided 2026-11-16: "We should just display both sides at once"): every
 /// case with wind **as it is** — a case without a direction from the
 /// right (90°), a case with its own direction (`wind_direction` in its
 /// file, across the line or at an angle) as given — and its **mirror**
@@ -305,7 +305,7 @@ pub fn side_shown(mut case: WeatherCase, side: ohl_weather::WindSide) -> Weather
     case
 }
 
-/// The wind of `case` in words, named as the old cases (owner
+/// The wind of `case` in words, named as the old cases (decided
 /// 2026-11-15): `from the right (90°)`, `from the left (270°)` across the
 /// line, `from 45°` at an angle; empty without wind.
 pub fn wind_words(case: &WeatherCase) -> String {
@@ -1386,7 +1386,7 @@ pub struct RoutesOf {
     pub jumpers: std::collections::BTreeMap<String, Vec<String>>,
 }
 
-/// What a model keeps of what is asked every frame (owner, 2026-11-10),
+/// What a model keeps of what is asked every frame (decided 2026-11-10),
 /// each by its own key ([`crate::kept::Kept`]). A new model starts with
 /// nothing kept.
 #[derive(Debug, Default)]
@@ -1404,7 +1404,7 @@ pub struct ModelKept {
     /// ([`crate::selection::string_pieces`]).
     pub string_pieces: crate::selection::KeptPieces,
     /// What can be clicked in a case, by what it is made from
-    /// ([`crate::selection::pick_set`]; owner, 2026-11-14: made again at
+    /// ([`crate::selection::pick_set`]; decided 2026-11-14: made again at
     /// every pointer move for the snap marker).
     pub pick_set:
         crate::kept::Kept<crate::selection::PickKey, std::sync::Arc<crate::selection::PickSet>>,
@@ -1450,7 +1450,7 @@ impl Model {
     /// The line's alignments with the structures on them
     /// ([`ohl_line::Line::alignment_views`]: every structure placed on
     /// every alignment by distance), worked out once per version of the
-    /// line and shared (owner, 2026-11-10: the profile, the plan, the
+    /// line and shared (decided 2026-11-10: the profile, the plan, the
     /// cross-sections and the open Drawings, Plans and Spotting windows
     /// each worked them out on every frame).
     pub fn alignment_views(&self) -> std::sync::Arc<[ohl_line::route::AlignmentView]> {
@@ -1758,7 +1758,7 @@ impl Model {
         self.solving.push((k, self.line_version, rx));
     }
 
-    /// The weather cases an edit left to solve (owner, 2026-11-18: an edit
+    /// The weather cases an edit left to solve (decided 2026-11-18: an edit
     /// re-solves only the cases shown), worked out in the background once
     /// the edits have settled ([`SETTLE`] after the last): the window
     /// edited never waits on them, and a check or a table needing one
@@ -1801,7 +1801,7 @@ impl Model {
     /// a case the line worked on is not solved in yet waits for it. Their
     /// differences are compared again when the line worked on changed.
     ///
-    /// Both wind sides as the line worked on's (owner 2026-11-16): each
+    /// Both wind sides as the line worked on's (decided 2026-11-16): each
     /// case's mirror by the same rule ([`Model::mirror_wanted`]: the same
     /// cases are drawn), solved when it is drawn — from the line worked
     /// on's mirror, waiting for it — and hidden when it is no longer
@@ -2137,7 +2137,7 @@ impl Model {
     /// check result's case), and somewhere it is drawn no other case drawn
     /// there is its mirror ([`same_wind`]; e.g. the two directed copies of
     /// one source wind, from 90° and from 270°, both shown: each drawn
-    /// once, owner 2026-11-16).
+    /// once, decided 2026-11-16).
     pub fn mirror_wanted(&self, k: usize) -> bool {
         let Some(c) = self.cases.get(k) else {
             return false;
@@ -2496,7 +2496,7 @@ impl Model {
 
     /// Reads the libraries again (wires, structure types, insulators,
     /// weather cases) after one was edited, resolves the line again and
-    /// solves the cases shown that were solved (owner, 2026-11-18: before,
+    /// solves the cases shown that were solved (decided 2026-11-18: before,
     /// every case); the others are solved when shown, asked for (a check:
     /// [`Model::ensure_solved`]), or in the background once the edits have
     /// settled ([`Model::catch_up`]). Nothing changes when one does not
@@ -2530,7 +2530,7 @@ impl Model {
             &shown,
         );
         // The cases solved before (by name, and the first) and shown
-        // (the cases an edit re-solves at once: owner 2026-11-18, a
+        // (the cases an edit re-solves at once: decided 2026-11-18, a
         // library change re-solved every case before), at once; the others
         // when shown, asked for, or in the background once the edits have
         // settled ([`Model::catch_up`]).
@@ -2618,7 +2618,7 @@ pub struct CloudRead {
 /// The point cloud of `sources` (given, else the project's own) read for
 /// `line` with its `origin`: the points shown, the classes, the scheme,
 /// and the ground from the ground classes when `need_ground`. Run when
-/// the project opens and again after a LiDAR import (owner, 2026-11-14:
+/// the project opens and again after a LiDAR import (decided 2026-11-14:
 /// no longer the whole project opened again); `step` hears what it did.
 ///
 /// Expected cost: ~1 s per 10⁷ points decoded; exit clause 10 min.

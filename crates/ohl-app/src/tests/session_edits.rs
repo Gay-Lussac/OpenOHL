@@ -414,7 +414,7 @@ fn the_start_page_shows_the_mark() {
 }
 
 /// Choosing a slot only holds the tool; a left-click uses it, a
-/// right-click selects (owner: OHL-Design UI review, 2026-10-26). In
+/// right-click selects (OHL-Design UI review, 2026-10-26). In
 /// first person: at the crosshair, the capturing press doing neither.
 #[test]
 fn tools_act_on_a_left_click() {
@@ -526,7 +526,7 @@ pub(super) fn click_at(h: &mut Harness<'_, App>, at: egui::Pos2, button: egui::P
     h.run();
 }
 
-/// In the plan (owner: OHL-Design UI review, 2026-10-26; 2026-11-01: the
+/// In the plan (OHL-Design UI review, 2026-10-26; 2026-11-01: the
 /// tools act in the 3D view only): a tool held, a left-click still only
 /// selects; Select held, a left-click selects; a right-click
 /// selects and opens the object's menu (Properties, Edit…, Delete…, Zoom
