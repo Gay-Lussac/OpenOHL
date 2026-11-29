@@ -185,7 +185,7 @@ clearance, the requirement and the margin (clearance − requirement).
 ## Desktop application
 
 **Checks › Thermal rating…** opens a window of **four pages**, chosen at
-its top (owner, 2026-11-04: each a check window of its own, with its
+its top (decided 2026-11-04: each a check window of its own, with its
 **Setup** and **Results** tabs and its footer):
 
 | Page | What it computes | When |

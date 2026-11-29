@@ -273,7 +273,7 @@ project's.
   own (the first under its id; its spans, span points and stringing —
   a clipped-in section's lengths — kept), the part inside goes; a note
   says so. Sections of a circuit the import does not carry at all are
-  removed like the others (the owner's default, 2026-10-27): keep them
+  removed like the others (the default decided 2026-10-27): keep them
   in the list when the variant only left out an unchanged circuit.
 - **Spans drawn again to a moved end** (2026-10-27): a section of the
   project from a structure in both to one the import does not have is

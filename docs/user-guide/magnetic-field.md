@@ -95,7 +95,7 @@ drawings lie off their levels and says so.
 ## The window
 
 The Setup opens with three tabs — **3D volumes**, **2D profiles**, **2D
-cuts** (owner, 2026-11-12) — each a page with only the settings its
+cuts** (decided 2026-11-12) — each a page with only the settings its
 output needs, in the same numbered sections: 1 What it computes (with its
 drawing), 2 Scope, 3 What and where, 4 Model (folded), 5 Views and levels
 (volumes and cuts; a profile's plot draws the limit itself). **Run

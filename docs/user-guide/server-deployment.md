@@ -7,7 +7,7 @@ use. Its admins run it from [OHL-Server](ohl-server.md), the admin app,
 connected to the server (the server never needs the app to run). **Nothing here is needed for the desktop applications**, nor for a
 project file's own server (File › Host this project).
 
-Two ways, the owner's IT decides:
+Two ways, the operator's IT decides:
 
 - **Docker Compose** with the files in
   [`deploy/compose/`](https://github.com/Gay-Lussac/OpenOHL/tree/main/deploy/compose)

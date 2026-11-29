@@ -78,7 +78,7 @@ points = [["-4 m", "-4 m", "0 m"], ["0 m", "0 m", "52 m"], ["4 m", "4 m", "0 m"]
 | `generator`, `symmetry` | no | Version 3: the body generators with their inputs, and the mirror symmetry kept while editing ([Body generators](#body-generators-groups-and-symmetry)). |
 | `section`, `material`, `analysis`, `load` | no | A full design's cross-sections, materials, analysis options (version 14: `tension_compression`; version 16: the optional checks `redundant_force`, `climbing_load`) and own loads — see [Structure analysis](structure-analysis.md). |
 | `default_bolt_minimums` | no | Version 18 (2026-11-18): the default minimum bolt distances in bolt diameters — `end`, `edge` (1.5 when not given) and `spacing` (3) — that OHL-Structure's bolt tools, the plate outlines and the joint layout keep where no design code gives minimums (the simple check, a plugin without them). A default minimum, assumed, not a code's; never in place of a code's own. OHL-Structure: Design › Analysis, *default bolt minimums [d]*. |
-| `bolt_grade` | no | Version 21 (2026-11-19, the owner's decision of that day): the bolt grades the members' bolts take — `[[bolt_grade]]` with `grade` ("8.8", unique), `ultimate` (f_ub), `yield?` (f_yb, no higher), `source?` (where the values come from) and `set_by?` (`"command"` when OHL-Structure's [Design › Bolt grade…](bolt-grade.md) wrote it) — named by a member's `bolt_grade = "8.8"` (a name the file does not give is refused). The member's bolts — its ends', its design data's and a gusset plate's own bolts onto it — take its ultimate strength and name over their library's or design data's; a capacity given for another grade is dropped (the grade's worked out by the code, said). Written only when a member has one. |
+| `bolt_grade` | no | Version 21 (2026-11-19, the decision of that day): the bolt grades the members' bolts take — `[[bolt_grade]]` with `grade` ("8.8", unique), `ultimate` (f_ub), `yield?` (f_yb, no higher), `source?` (where the values come from) and `set_by?` (`"command"` when OHL-Structure's [Design › Bolt grade…](bolt-grade.md) wrote it) — named by a member's `bolt_grade = "8.8"` (a name the file does not give is refused). The member's bolts — its ends', its design data's and a gusset plate's own bolts onto it — take its ultimate strength and name over their library's or design data's; a capacity given for another grade is dropped (the grade's worked out by the code, said). Written only when a member has one. |
 | `model` | no | A separate structure model (`.ohlfe`, path relative to this file) for the finite-element check, instead of the members here. |
 | `pole` | no | The pole: `pole = "id"` (a `.ohlp` file in the same folder, by its id or its file name) or, version 3, a `[pole]` table in the file with its outline and design ([Poles](#poles)) — checked by the pole check, see [Structure analysis](structure-analysis.md). |
 
@@ -150,7 +150,7 @@ program older than version 13 refuses such a file instead of dropping the
 post. `angle` defaults to 0 (hanging) for a post as for any string: give
 `angle = "180 deg"` for an upright post.
 
-**A hinged post with one brace pivots** (owner, 2026-11-15). The post and
+**A hinged post with one brace pivots** (decided 2026-11-15). The post and
 its brace are pinned at both ends, so with a single brace (or braces whose
 bases line up with the post's, e.g. straight above it) the pair turns
 freely about the line through their bases — for a braced line post, the
@@ -177,8 +177,7 @@ force reaches the structure at its hinge and each brace's at its base,
 plain forces, no moment ([theory](../theory/post-insulators.md#a-pivoting-post-held-by-what-is-attached-to-it)).
 
 **A hinge friction** (`hinge_friction_nm`, a moment in N·m as a plain
-number; structure file version 15, written only when a string gives it;
-owner, 2026-11-15): the hinge is frictionless unless you give one. With
+number; structure file version 15, written only when a string gives it; decided 2026-11-15): the hinge is frictionless unless you give one. With
 one, the hinge holds the post where it is given while the moment needed to
 hold it is at most that value (stick), else the post turns until the moment
 is that value (slip); the moment goes into the structure at the post's
@@ -414,7 +413,7 @@ description = ""           # optional
 ```
 
 `tension_capacity` is the bolt's **ultimate tensile load**: its ultimate
-tensile strength × its stress area, F_u × A_s (owner 2026-11-19) — not a
+tensile strength × its stress area, F_u × A_s (decided 2026-11-19) — not a
 design value: ASCE 10-97 4.3.3 takes 0.6 of it, SIA 263 (77) 0.9 of it
 over γ_M2.
 
@@ -852,7 +851,7 @@ Angles from 0 to 180°, a load above 0; other values and unknown keys are refuse
 
 The swings they compare with are those of the string as solved, from its top to its wire point: from straight down, and the angles of its projections on the planes across and along the line, positive to the right and ahead (`ohl_line::swing`). OpenOHL writes a file's newer version only when it holds what needs it (an `.ohli` stays version 1 without limits and `legs`; 2 with limits; 3 with `legs = 2`; 4 with volumes on the strings; 5 with a torus among them), so an older program still reads the rest.
 
-**Files before version 3** gave two strings to one clamp as `kind = "v_string"`: still read, the same as `kind = "suspension"` with `legs = 2`, and written in the new form when saved (owner decision 2026-10-21: combinations of strings are not types).
+**Files before version 3** gave two strings to one clamp as `kind = "v_string"`: still read, the same as `kind = "suspension"` with `legs = 2`, and written in the new form when saved (decided 2026-10-21: combinations of strings are not types).
 
 ### Volumes on the strings
 
@@ -912,7 +911,7 @@ How they are placed on a solved string and measured — and what is approximate 
 
 ### The String builder
 
-Line › Structures › **String builder…** (2026-10-31, owner: "the builder window with a torus"; built, in active development, not approved yet) builds an assembly's volumes from the basic shapes in a window of its own, docked with 📌 like the check windows. It opens on the selected string's assembly (else the one shown last); the String shapes and String library tables open it on any assembly with their **String builder ▾** button.
+Line › Structures › **String builder…** (decided 2026-10-31: "the builder window with a torus"; built, in active development, not approved yet) builds an assembly's volumes from the basic shapes in a window of its own, docked with 📌 like the check windows. It opens on the selected string's assembly (else the one shown last); the String shapes and String library tables open it on any assembly with their **String builder ▾** button.
 
 - **Assembly**: the string library's assemblies; its string's length is said (positions run from its top, 0, to the wire point).
 - **Start from**: **I string** (grounded top fitting, the insulator — insulated —, grounded tower-side and electrified line-side arcing horns, electrified clamp), **V string** (each leg's shapes: the line places both legs, each carries the assembly's shapes), **Double string** (two strings across, 0.45 m apart, each its top fitting and insulator; one yoke, clamp and grading ring shared). A preset replaces the shapes; their sizes are **invented starting values** — set them to the real fittings.
@@ -928,7 +927,7 @@ Each string carries a **library label**: the `id` of its assembly (`insulator` i
 
 ### Put the project's strings in a library
 
-**Line › Structures › Put the project's strings in a library…** (owner, 2026-11-18) is for projects whose strings were imported or typed inline — their values written on the string, no library entry named — on the structures of the line and in the project's structure type files:
+**Line › Structures › Put the project's strings in a library…** (decided 2026-11-18) is for projects whose strings were imported or typed inline — their values written on the string, no library entry named — on the structures of the line and in the project's structure type files:
 
 1. **Collect.** Every string written inline in the project: the structures' own strings and the strings of the project's structure type files.
 2. **Group.** Strings of **exactly** the same values — kind (suspension or strain), length, weight, wind area, axial stiffness, rated load, the three swing limits, and whether it is a leg of a V — share one entry. The values are compared as stored, to the last digit: strings never merge by approximation. An entry of the project's library with exactly those values is **reused**. New entries get a readable, unique label: kind, length, weight and rating (`Suspension-3.500m-900N`, `V-leg-…`, `Strain-…-70kN`).

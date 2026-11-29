@@ -2,7 +2,7 @@
 
 ![The Bolt grade window before Apply: which bolts (the members picked, a member group's, the whole tower), the grade 8.8 with its strengths from SIA 263:2013 Table 2, and the members without a grade said](../images/structure-tools/tool-bolt-grade.png)
 
-(2026-11-19, the owner's decision of that day; built, in active
+(2026-11-19, the decision of that day; built, in active
 development, not approved yet.) **What it is for:** the bolts of a tower
 imported from a tower program's export often carry only a diameter and a
 shear capacity — no grade, no ultimate strength. Their tension, and with

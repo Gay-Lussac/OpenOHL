@@ -484,7 +484,7 @@ meanwhile).
   valid to the end of that day (UTC) — 90 days by default since
   2026-11-20 (`--invite-days 0`: until reissued). Invitations given
   before stay valid until reissued.
-- **Signing in with the organisation's account (OIDC)**, if the owner's
+- **Signing in with the organisation's account (OIDC)**, if the operator's
   IT wants it: the server takes an ID token of the identity provider
   instead of an access code, checks its signature, issuer, audience and
   times, and lets the token's subject in as the network user a network
@@ -502,7 +502,7 @@ meanwhile).
   `backup_max_age_hours`) is recorded — or an admin says they have one
   (`ohl network migrate --i-have-a-backup`, in the audit).
 - **A database on another host** is reached with TLS only
-  (`sslmode=verify-full` and the owner's CA), unless `sslmode=disable` is
+  (`sslmode=verify-full` and an own CA), unless `sslmode=disable` is
   said.
 
 ## Roles

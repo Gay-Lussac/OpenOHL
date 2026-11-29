@@ -1,6 +1,6 @@
 # The Weather cases window
 
-*Built, in active development, not approved yet* (owner, 2026-11-15: "make
+*Built, in active development, not approved yet* (decided 2026-11-15: "make
 it as for the checks with an explanation page of what's done where").
 
 **Line › Criteria › Weather cases** opens every weather case of the
@@ -82,7 +82,7 @@ undo); **Revert** drops them.
 
 ## The default cases
 
-*Built, in active development, not approved yet* (owner, 2026-11-15).
+*Built, in active development, not approved yet* (decided 2026-11-15).
 **Add the default cases…** above the table puts OpenOHL's nine default
 weather cases — −20, 0, 10, 20, 40 and 80 °C; 10 °C + 300 Pa wind; 0 °C +
 20 N/m and + 60 N/m ice, **arbitrary values for checking, not from a design

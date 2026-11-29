@@ -50,7 +50,7 @@ either side is written as two cases with a `wind_direction` each — e.g.
 `wind_direction = 270`: each is the across rule from its side, exactly
 the old `wind_from = "right"` / `"left"` (an importer converting another
 program's wind case does this). The direction given is the case's own
-(owner 2026-11-15): in the desktop application the left case is solved,
+(decided 2026-11-15): in the desktop application the left case is solved,
 checked and handed to the structure loads from the left; a check asking
 for one side never turns it (only a case **without** a direction is
 turned to the side a check asks for). Both are drawn from both sides
@@ -87,11 +87,11 @@ Values take units (`"0.5 in"`, `"4 psf"`, `"1.2 lbf/ft"`, …).
 
 ## The default weather cases
 
-*Built, in active development, not approved yet* (owner, 2026-11-15: "can
+*Built, in active development, not approved yet* (decided 2026-11-15: "can
 you have in the software by default a few weather cases … these values are
 arbitrary but needed to check the codes"). OpenOHL ships nine weather cases,
-`libraries/weather/default-weather-cases.ohlwc`. **Their values are the
-owner's arbitrary choice for checking the program and the design codes —
+`libraries/weather/default-weather-cases.ohlwc`. **Their values are an
+arbitrary choice for checking the program and the design codes —
 not taken from a design code or a standard.** Replace them with the cases
 of the code you use.
 
@@ -110,7 +110,7 @@ of the code you use.
 Each case's description begins "default case, arbitrary values for checking
 (not from a design code)".
 
-**The ice cases give no density** (the owner gave the ice as a weight per
+**The ice cases give no density** (the ice was given as a weight per
 metre only): the program takes them as glaze ice, 913 kg/m³ ([How ice loads
 a wire](#how-ice-loads-a-wire)) — of all ice of that weight the smallest
 iced diameter, so **NOT ON THE SAFE SIDE for the clearances measured to the
@@ -187,7 +187,7 @@ refused. Group names are unique in the file.
 
 ### A wind study per structure
 
-*Built, in active development, not approved yet* (owner, 2026-11-04:
+*Built, in active development, not approved yet* (decided 2026-11-04:
 "make the wind study local"). A wind study is a structure's **local
 condition**: the Structures table's column **wind study Pa** (in the line
 file its `local.wind_study`, Pa) — the wind pressure the study gives at
@@ -233,7 +233,7 @@ and their cases where it gives none.
 
 ### Local conditions
 
-*Built, in active development, not approved yet* (owner, 2026-11-03).
+*Built, in active development, not approved yet* (decided 2026-11-03).
 A structure may give **local conditions** — the Structures table's
 columns **wind static** (a factor on the weather cases' wind for
 strength), **wind clearance** (a factor on their wind for clearances),
@@ -270,8 +270,7 @@ same wind, from the memo of solves). Which wind a check takes:
 The **wire ice** factor is taken by every check with the switch ticked.
 The **structure ice** is taken by every load case that takes the local
 conditions (the switch, or the case's own **Use local conditions**) and
-whose weather case has ice, unless the case gives ice of its own (owner,
-2026-11-04: "yes apply local ice too"), and by the cases giving *the
+whose weather case has ice, unless the case gives ice of its own (decided 2026-11-04: "yes apply local ice too"), and by the cases giving *the
 structures' local ice*; the **snow** by the cases with *Snow on the
 structures* (Load cases library › Ice and snow on the structures; [Load
 cases: the structures' local ice](loads.md#the-structures-local-ice)).
@@ -306,7 +305,7 @@ A weather case's wind is the same along the whole line. Spans that see
 another (an exposed ridge, a sheltered valley, a wind study for a
 stretch) are given a **local wind factor** with the line, not in the
 weather case file: a section's spans, each a factor on the wind of every
-case with wind (roadmap O15, owner 2026-10-25) — see
+case with wind (roadmap O15, decided 2026-10-25) — see
 [Line file: local winds per span](line-file.md#local-winds-per-span). The
 factor applies to the pressure of the case as solved: in a check that
 steps the wind (the swing arc, the distance under unequal wind) each

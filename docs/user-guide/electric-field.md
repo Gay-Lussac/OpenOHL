@@ -96,7 +96,7 @@ off their levels.
 ## The window
 
 As in the [magnetic field](magnetic-field.md#the-window): three tabs —
-**3D volumes**, **2D profiles**, **2D cuts** (owner, 2026-11-12) — each a
+**3D volumes**, **2D profiles**, **2D cuts** (decided 2026-11-12) — each a
 page with only the settings its output needs, in numbered sections (1
 What it computes, 2 Scope, 3 What and where, 4 Model folded, 5 Views and
 levels on the volumes and cuts). **Run computes the page shown.** The

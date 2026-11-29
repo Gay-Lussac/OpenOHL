@@ -11,7 +11,7 @@ those marked *(to confirm)* are still to be checked. The terms follow the
 usual international vocabulary of overhead lines where one exists (per
 common IEC usage, to confirm); no clause of a standard is cited here.
 
-Agreed with the project owner on 2026-10-21 ([decision
+Agreed on 2026-10-21 ([decision
 log](../development/decisions.md#2026-10-21)). Pre-alpha: the terms are
 in use, in active development (not approved yet).
 

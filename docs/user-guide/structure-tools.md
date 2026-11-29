@@ -171,8 +171,7 @@ cannot stay without it.
      support joint, since strings hang from attach joints (the message
      says so);
    - elsewhere: a point at the top of the stick figure, **standing
-     alone** — linked to no joint, and no joint is made for it (owner,
-     2026-11-15) — to be moved in the view or the Attachment points
+     alone** — linked to no joint, and no joint is made for it (decided 2026-11-15) — to be moved in the view or the Attachment points
      table, then linked: its joint in the [list](structure-app.md#attachment-points-joints-and-the-link-tool),
      or [Link](#link) / [Move attachment point](#move-attachment-point).
 
@@ -236,7 +235,7 @@ rigid link, whose moment the analysis applies at the joint).
 
 **The question: onto the joint, or its position kept?** When the point
 is not on the joint it is linked to (farther than **1 mm**), a small
-window asks (owner, 2026-11-15):
+window asks (decided 2026-11-15):
 
 | Choice | What it does |
 |---|---|
@@ -273,7 +272,7 @@ drops the point chosen; a further one lets go of the tool.
 ## Move attachment point
 
 **What it is for.** Moving an attachment point from the joint it is on
-to another joint, starting from the joint (owner, 2026-11-15). The
+to another joint, starting from the joint (decided 2026-11-15). The
 strings hanging from the point follow it.
 
 **How to use it**
@@ -290,7 +289,7 @@ strings hanging from the point follow it.
 
 **The question: onto the joint, or its position kept?** When the point
 is not on the joint it is linked to (farther than **1 mm**), a small
-window asks (owner, 2026-11-15):
+window asks (decided 2026-11-15):
 
 | Choice | What it does |
 |---|---|
