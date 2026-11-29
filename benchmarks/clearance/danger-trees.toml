@@ -264,7 +264,7 @@ expected.radial_m = { value = 0.0, abs_tol = 1e-12 }
 #       = 1.529706 m at atan(0.3 / 1.5) = 11.3099 deg (to the right);
 # the band from r = 1.529706 to R = 1.6 m, from -30 to +30 deg. The
 # clearance is the distance less the jumpers' margin m (their own since
-# 2026-10-21, the owner's decision: 0 m by default, no widening; before,
+# 2026-10-21, the decision: 0 m by default, no widening; before,
 # the spans' 0.15 m: clearances 1.25 m and 0.379706 m).
 #   jumperband-001: a point 3 m straight below C (z = 17 m): rho 3 at
 #       0 deg: 3 - 1.6 = 1.4 m; clearance 1.4 - 0 = 1.4 m.

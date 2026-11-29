@@ -3,7 +3,7 @@
 # License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 """Independent reference values for sag-004 (benchmarks/sagtension/sagging.toml):
-a section in the blocks over a frictionless sheave (owner decision 2026-10-25).
+a section in the blocks over a frictionless sheave (decided 2026-10-25).
 
 Two inclined spans A-B-C. The section's unstressed length L0 is that of
 every span at the stringing tension H0 at the stringing temperature (the

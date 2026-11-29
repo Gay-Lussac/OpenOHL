@@ -1,6 +1,6 @@
 # Sagging outputs (2026-10-22): post-processing of the solved section, no
 # engine change. Linear wire of reference_change_of_state.py: EA = 34.64 MN,
-# alpha = 18.9e-6 /K, own weight 15.97 N/m (conserved, owner decision
+# alpha = 18.9e-6 /K, own weight 15.97 N/m (conserved, decided
 # 2026-10-21); strung at H = 28 kN at 15 °C; sagged at 15 °C (the stringing
 # state itself).
 #
@@ -141,7 +141,7 @@ known_tension = "28 kN"
 clip_temperature = "35 °C"
 blocks = "equal_h"
 
-# sag-004, over a frictionless sheave (owner decision 2026-10-25): two
+# sag-004, over a frictionless sheave (decided 2026-10-25): two
 # spans 300 m (+40 m) and 250 m (-30 m), strung at H = 28 kN at 15 °C
 # (every span at 28 kN with the strings plumb gives the section's
 # unstressed length), sagged at 15 °C and clipped in at 35 °C. The wire's

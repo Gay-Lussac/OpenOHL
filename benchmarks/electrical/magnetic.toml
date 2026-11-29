@@ -10,7 +10,7 @@
 # axis, as an rms value), bx_ut … the components' rms magnitudes. Currents
 # are rms, angles in degrees, lengths in m. No openly published field
 # profile with all its inputs was found to compare with (to do: IEC 62110
-# examples, CIGRE TB 375); the owner's comparisons with real lines stay
+# examples, CIGRE TB 375); comparisons with real lines stay
 # local.
 
 [[case]]

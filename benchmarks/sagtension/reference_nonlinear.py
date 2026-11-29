@@ -10,7 +10,7 @@ Re-implements the composite non-linear cable model from its definition
 - span length and mean tension by Simpson integration of the textbook
   catenary, not closed forms;
 - section tension by the secant method on log H.
-The cable's own weight is conserved (owner decision 2026-10-21): W per
+The cable's own weight is conserved (decided 2026-10-21): W per
 metre of the cable unstressed at the stringing temperature (15 C), the
 length L0 (1 + eps(0, 15 C)); a span of strain eps carries
 W (1 + eps(0, 15 C)) / (1 + eps) per metre (a fixed point), ice as given.
