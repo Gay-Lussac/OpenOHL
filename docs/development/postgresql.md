@@ -59,7 +59,7 @@ Isolation stays as before: a database per test (PostGIS, the schema, the
 writer's lock and the advisory locks are a database's own), its own
 files; nothing a test makes is seen by another. A connection's lock
 left to go with it goes only once PostgreSQL's process for it has ended,
-a moment after the client closed it; since 2026-11-19 (owner) a writer
+a moment after the client closed it; since 2026-11-19 (decided) a writer
 releases its lock explicitly (`pg_advisory_unlock`) when its connection's
 last user — the network or one of its models' stores — is dropped, so a
 writer connecting at once (a server restarted) is not refused

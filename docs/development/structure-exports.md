@@ -114,8 +114,7 @@ cross-section's id.
 
 ### Bolts and gusset plates
 
-*Stage 5 of [joint details](joint-details.md), exports part (owner,
-2026-11-02: "Go with … C"); built, in active development, not approved
+*Stage 5 of [joint details](joint-details.md), exports part (decided 2026-11-02: "Go with … C"); built, in active development, not approved
 yet.* Written for a file with `[[connection]]` or `[[plate]]` (structure
 file version 9), with the members (IFC4 with or without the analysis
 model, and IFC2x3); a file without them is written exactly as before
@@ -202,7 +201,7 @@ defined (`undefined`, item `<joint>: <why>`) and the notes (`note`).
 
 ### Tension-only members that bend and members not checked
 
-A `tension` member with `bending = true` (decided by the owner on
+A `tension` member with `bending = true` (decided
 2026-10-19: the exports **keep the bending**) bends and twists as a frame
 while it is in the model, and drops out in compression beyond its
 buckling load. No format written has a member that is both: IFC4's

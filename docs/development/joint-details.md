@@ -1,12 +1,12 @@
 # Joint details of towers (roadmap, proposal)
 
 *Proposal, 2026-11-02 — stages 0 to 2 built the same day (in active
-development, not approved yet: owner, "Go ahead with 0-2, yes and
+development, not approved yet: **Decision:** "Go ahead with 0-2, yes and
 yes"), stage 3 too ("Go ahead with the next stage"), stages 4.1 and
 4.2 and stage 5's exports too ("Go with … B" and "… C"), stage 4.4's
 eccentricities from the connections' shifts too; the rest of stage 4
 and stage 5's validation not built; the bolt library built
-(below). Asked by the owner:
+(below). Requested:
 "a roadmap for a tool to show and allow to define the joints in the OHL
 structure in details for a pylon that isn't a pole … where the bars are
 coming from, what's their condition on the joint and where are the
@@ -64,8 +64,6 @@ S a few days, M one to two weeks, L more.
 - Changing the kind never deletes data: what the new kind does not use
   is kept, hidden, and the switch says so.
 
-> **Owner:**
-
 ### Stage 1 — The data: connections at the member ends (M) — built 2026-11-02
 
 A **connection** is one member end at one joint. Each member has two;
@@ -92,8 +90,6 @@ a joint lists those that arrive there.
 - Exports: the connections in the CSV export, the bolts and plates in
   IFC (Stage 5).
 
-> **Owner:**
-
 ### Stage 2 — Showing a joint (M) — built 2026-11-02
 
 How it works now: [OHL-Structure › Joint details](../user-guide/structure-app.md#joint-details-towers);
@@ -117,8 +113,6 @@ opens the **Joint panel**:
 - In the 3D view, a colour per joint: complete, partly assumed, no
   connection data (a View tick, off by default).
 
-> **Owner:**
-
 ### Stage 3 — Defining joints (M) — built 2026-11-02
 
 Built as below, but: what the members bolt onto and the bolt points are
@@ -130,7 +124,7 @@ tower program's connection data is not built. How it works: [OHL-Structure
 - Edit any connection in the table; the close-up and the face view follow.
 - **Bolt layout helper:** n bolts in one to three gauge lines; pitch and
   distances from the minimums the code gives. The values come from the
-  standard's text supplied by the owner, not typed from memory; until
+  standard's text supplied, not typed from memory; until
   then the user types them.
 - **Copy a joint's details** to other joints with the same members'
   sections and angles (within a tolerance), by symmetry
@@ -140,8 +134,6 @@ tower program's connection data is not built. How it works: [OHL-Structure
 - Later: read the connection data of tower programs' files (the local
   importer of another program's files), so a tower brought in keeps its
   bolts.
-
-> **Owner:**
 
 ### Stage 4 — What the calculations take from it (M–L) — 4.1 and 4.2 built 2026-11-02
 
@@ -200,7 +192,7 @@ values were worked out from the joints and which assumed.
 4. **The FE model (options, measured before any default):**
    - the connections' eccentricity as offsets at the member ends (moments
      in frame legs) — **built 2026-11-02 for a connection's `shift`**
-     (owner: "a sideways move is needed to fit the members on the gusset
+     (**Decision:** "a sideways move is needed to fit the members on the gusset
      plate … Eccentricities need to be taken into account"; in active
      development, not approved yet): a rigid end offset to the joint,
      carried where a frame member meets it, left out and said where only
@@ -219,7 +211,7 @@ values were worked out from the joints and which assumed.
    each case without them too and saying the effect
    ([theory](../theory/structures-fe.md#end-releases-and-bolt-slip-from-the-joints-bolts-options)).
    Measured on real towers: the releases change little, the slip the
-   deflections about threefold. **Since 2026-11-24** (the owner's question
+   deflections about threefold. **Since 2026-11-24** (question
    2; built, in active development, not approved yet) each member's and
    joint check's usage is the larger of with and without the options, so
    neither can lower a usage
@@ -250,7 +242,7 @@ values were worked out from the joints and which assumed.
    *Joints* table. Not defined → said, never skipped: a plate the joint's
    leg does not bolt onto ("how it is held is not given"), bolts not
    placed, a thickness not known
-   ([theory](../theory/joint-groups.md)). The owner's follow-ups of
+   ([theory](../theory/joint-groups.md)). The follow-ups of
    2026-11-19 (built the same day, in active development, not approved
    yet): **a plate's own bolts onto the leg** (`[plate.leg_bolts]`,
    structure file version 20: a leg running on through the joint holds the
@@ -289,8 +281,6 @@ values were worked out from the joints and which assumed.
    fillers and packs (no record), fittings, washers of bolts without a
    library mass. [Theory](../theory/structure-weight.md).
 
-> **Owner:**
-
 ### Stage 5 — Exports and validation (M) — exports built 2026-11-02
 
 Built: the bolts and gusset plates in IFC4 and IFC2x3 — a joint
@@ -311,11 +301,9 @@ validation and the theory page below.
   drawings (an angle bolted by one leg and its eccentricity; a redundant
   bracing a leg about one axis).
 
-> **Owner:**
-
 ### Member details — built 2026-11-02
 
-(Owner: "the same view of the members as for the joints … see live the
+(**Request:** "the same view of the members as for the joints … see live the
 impacts on the bar's resistance".) A member's two ends edited from the
 member (the joints' own data), its ASCE 10-97 capacities worked out live,
 the usage under the last run's forces, its leg bolted laid flat with the
@@ -323,7 +311,7 @@ holes of both ends: [OHL-Structure](../user-guide/structure-app.md#joint-details
 
 ### The Detail view, plates and bolts — built 2026-11-03
 
-(Owner, 2026-11-03.) The Detail view's tools are a toolbar over the
+(Requested 2026-11-03.) The Detail view's tools are a toolbar over the
 bottom of its drawing, as the 3D view's hotbar, with the tool held above
 it; its details (Joint details, Member details) sit in a leaf of their
 own below it. The 3D view's Edit tool asks before it opens a tower's joint
@@ -342,11 +330,9 @@ their middles hid the bolts at some angles). The plates' own checks and a weld's
 
 How it works: [OHL-Structure › Joint details](../user-guide/structure-app.md#joint-details-towers).
 
-> **Owner:**
-
 ### Welded plates, a member's roll, a smooth close-up — built 2026-11-04
 
-(Owner, 2026-11-04.) Built, in active development, not approved yet:
+(Requested 2026-11-04.) Built, in active development, not approved yet:
 
 - **A welded plate is several plates welded together** so that every
   member bolting onto the joint reaches one ("the 'welded plate' should
@@ -375,11 +361,9 @@ Open: a roll that suits both ends of a member bolted onto differently
 turned faces (Lay flat takes the end lying off; the other end is then
 said).
 
-> **Owner:**
-
 ### Weld size and length, the plate checks — built 2026-11-04
 
-(Owner, 2026-11-04: "add weld size and length and the plate checks".)
+(**Request (2026-11-04):** "add weld size and length and the plate checks".)
 Built, in active development, not approved yet:
 
 - **A weld's data**: `[[plate.weld]] to = "G1", size = "6 mm", length =
@@ -412,11 +396,9 @@ and a frame member's end shear and moments in the plate checks
 (a force square to the plate, a moment bending it out of its plane: said
 not on the safe side).
 
-> **Owner:**
-
 ### A plate corrected by hand — built 2026-11-04
 
-(Owner, 2026-11-04: "the user should be able to access the gusset plate
+(**Request (2026-11-04):** "the user should be able to access the gusset plate
 details if needed to correct some of the joint in case the automatic
 sizing fails".) Built, in active development, not approved yet: a plate
 picked in the Detail view shows **Plate details / outline** — its corners
@@ -437,11 +419,9 @@ square. Each change one undo step; the file format is unchanged (the 3D
 Open: snapping a corner to a bolt's minimum distance; corners dragged in
 the close-up.
 
-> **Owner:**
-
 ### What the values mean; a plate in a grip drawn — built 2026-11-04
 
-(Owner, 2026-11-04: "with gauge, pitch, End, EDGE, e, stops, it's hard
+(**Request (2026-11-04):** "with gauge, pitch, End, EDGE, e, stops, it's hard
 to understand exactly what does what on a joint can you make it clearer ?
 like make an explanatory illustration"; "also the plate thickness never
 shows … the bolts get longer but without a plate".) Built, in active
@@ -488,11 +468,9 @@ development, not approved yet:
   own member end bolts onto. Tests: `a_plate_in_a_grip_has_an_outline_and_its_thickness`
   (link), `the_values_are_drawn_and_a_plate_in_a_grip_is_drawn` (app).
 
-> **Owner:**
-
 ### The profiles in the 3D view as placed — built 2026-11-05
 
-(Owner, 2026-11-05: "In the 3d view of the OHL structure, I need the
+(**Request (2026-11-05):** "In the 3d view of the OHL structure, I need the
 profiles to be shown with there actual right orientation and placement
 as defined in the joints and members detail view".) Built, in active
 development, not approved yet:
@@ -536,11 +514,9 @@ their centroids (`ohl_structures_fe::drawn`), without the seat or the
 cut. (Plates and covers are in the 3D view since stage 4 of the lap
 joints, bolts since the section below.)
 
-> **Owner:**
-
 ### Seated without bolts, bolts on both legs, bolts in 3D — built 2026-11-05
 
-(Owner, 2026-11-05: "With the members please draw them at the right
+(**Request (2026-11-05):** "With the members please draw them at the right
 place in 3d also give the possibility to define on which surface of the
 member are the bolts we might need them on both side of a corner in
 some cases for joints".) Built, in active development, not approved
@@ -616,11 +592,9 @@ bolts onto only; the other leg's bolts are edited in the file
 something else than the first (another member, a plate) is not modelled
 yet: both legs bolt onto `onto`.
 
-> **Owner:**
-
 ### Lap joints, double covers, continuous members (proposal, 2026-11-05)
 
-(Owner, 2026-11-05: "have a profile slide into the other (if smaller and
+(**Request (2026-11-05):** "have a profile slide into the other (if smaller and
 fits) and be directly bolted to the other … and also have the
 possibility to have 2 plates on each side of the profile to bolt two
 profiles together which would make the bolt have 2 shear planes", then
@@ -702,8 +676,6 @@ one undo step), covers and misfits in the close-up, the face view and the
 checks (stage 3), the exports (stage 5), channels nested, a bent splice
 angle.
 
-> **Owner:**
-
 ### Bolt library — built 2026-11-02
 
 "A bolt library could be nice to have too so that it can be easily
@@ -734,11 +706,9 @@ bolt (as sold); the bill of materials reads its mass and grip (stage 4.6,
 grip length; one library per project or per folder (today: per folder,
 as the cross-sections)?
 
-> **Owner:**
-
 ### Automatic layout — built 2026-11-18, in active development
 
-(Owner, 2026-11-18: "a plan for an automatic setting on the joints …
+(**Request (2026-11-18):** "a plan for an automatic setting on the joints …
 so that it's physically doable (no crossing members or beams)".) Built
 in stages, each usable on its own.
 
@@ -846,10 +816,10 @@ following edit 1.6 s (release). Most of what is left: as imported, the
 bracing lies on the legs' inner faces running towards the angle's other
 leg, or off its flange with no common roll (plan and hip bracing), or
 its axis out of the flange's plane — whether the imported angles are
-turned as built is a question for the owner. The starting values of the
+turned as built is an open question. The starting values of the
 settings follow from these runs (theory page).
 
-Third round (2026-11-18, owner-approved core change): the core reads the
+Third round (2026-11-18, core change approved): the core reads the
 record's `provisional` list (`StructureType::provisional_bolts`, only
 that list; `JOINT_LAYOUT_RECORD`) and `StructureType::detail()` gives
 level 3 while any bolt is provisional, `level_note()` says why — OHL-Design
@@ -862,7 +832,7 @@ from the file). Open: plates on an inner face and on
 built-up legs, members on both sides of one plate, bent plates for
 members no roll lays flat at both ends: by hand.
 
-Fourth round (2026-11-18, owner: the legs' turn of an imported tower is
+Fourth round (decided 2026-11-18: the legs' turn of an imported tower is
 an import artefact — the export carries no member orientation —, "only
 turn where it helps"):
 
@@ -924,7 +894,7 @@ turn where it helps"):
   its line lies in), then plates on an inner face; then bent plates and
   built-up legs; members on both sides of one plate by hand.
 
-Fifth round (2026-11-18, owner: "for the automatic joint layout it
+Fifth round (decided 2026-11-18: "for the automatic joint layout it
 doesn't work too much on real structures … can you please tune it based
 on 1 or 2 pylons"), tuned on two private real towers (a dead-end and a
 suspension tower of 2 522 and 2 488 members) and checked on all 78:
@@ -963,7 +933,7 @@ suspension tower of 2 522 and 2 488 members) and checked on all 78:
   and the plates, connections and the record are written at the end of
   the file in that order (`Table::set_position(None)`): the same layout
   gives the same text, whatever an earlier run's text was.
-- **The owner's step 1** (`joins_of`, `Join`, `JoinKind`; the run names
+- **Step 1** (`joins_of`, `Join`, `JoinKind`; the run names
   them in its planning copy before anything else, writes them with the
   joint, records `kind`/`face` and `onto` as automatic): the biggest pair
   in line joined as one part (the core's `continuous_problem` none, no
@@ -989,11 +959,11 @@ again identical. The settings are unchanged: none was too strict for
 these towers once the members lay as built. Left by hand, with their
 reasons (joints with each): a laid-out part that would clash (members
 left, or the joint left whole), a member no roll lays flat at both ends
-(a bent or welded plate, the owner's step 4, not built), an end running
+(a bent or welded plate, step 4, not built), an end running
 towards the other leg on an inner face that half a turn does not help,
 a built-up member's plate, members too short for their bolts.
 
-Sixth round (2026-11-19, the owner's steps 4 and 1c and the leg
+Sixth round (2026-11-19, steps 4 and 1c and the leg
 splices; "report only"):
 
 - **Step 4, a welded plate** (`joint_layout::OwnPlane`, `own_geometry`):
@@ -1013,7 +983,7 @@ splices; "report only"):
   plate (its line of action off the work point is not in the analysis);
   measured on two private real towers the extra offset of the ends
   planned is 4–38 mm (median 15–17 mm), so most stay hand details with
-  that reason — a question to the owner. A weld's size changed by hand is
+  that reason — an open question. A weld's size changed by hand is
   kept (`OldPlate::weld`, the follow dropping `weld` from the automatic
   fields). Members whose leg bolted faces away from the face get half a
   turn tried, as for an inner face.
@@ -1054,14 +1024,14 @@ splices; "report only"):
   sections has bracing on it); 6 026 joints say where their leg splice
   is is not known.
 
-Seventh round (2026-11-19, ROADMAP O44 J1 and J2, owner-approved in
+Seventh round (2026-11-19, ROADMAP O44 J1 and J2, approved in
 that order; "plan ideas to get the automatic layout working"):
 
 - **J1, a search per joint** (`joint_layout::plan_joint_with`,
   `search_plane`, `NODE_LIMIT` = 400 placings per joint, said with the
   ends left where reached): the planes on the biggest members first
   (`Strip::host_rank`); each plane's ends placed in every order that can
-  matter, the owner's order first, backtracking (an end that fits nowhere
+  matter, the decided order first, backtracking (an end that fits nowhere
   now fits nowhere later; placings reached in another order not searched
   again); the most ends, then the least eccentricity, then the first
   found. Each end keeps clear of the joint's **fixed steel**
@@ -1088,11 +1058,11 @@ that order; "plan ideas to get the automatic layout working"):
   for every member of the run, so such ends share one plane and one
   plate.
 - No format change: the record is the same (the reasons in `hand`).
-- Tests: the owner's order filled one after the other leaves a short
+- Tests: the decided order filled one after the other leaves a short
   redundant, the search lays both out (D1 pulled back past it); a single
   placing says the limit; the same plan twice and a plan written kept; a
   cut given by hand kept; a member too short for its bolts keeps its
-  place (plan and run); two invented versions of example joints the owner
+  place (plan and run); two invented versions of example joints
   sent (diagonals bolted directly on a main angle's flange in the middle
   of a panel, two bolts each; a gusset plate on it there).
 - **On the 78 private real tower files**: joints laid out whole 27.6 % →
@@ -1103,7 +1073,7 @@ that order; "plan ideas to get the automatic layout working"):
   itself changed nothing there (stops paying: kept for joints where it
   does); the gains are the fixed steel seen in the plan and the pull-back
   past a clash. What is left: [theory](../theory/joint-layout.md#measured-j1-and-j2-2026-11-19).
-- **A bent plate** (the owner's example of 2026-11-19, a plate folded to
+- **A bent plate** (the example of 2026-11-19, a plate folded to
   follow two faces at a corner, members on both sides): of the joints
   still with a hand detail, 60 % have an end whose leg bolted lies off its
   flange or faces away, or lies on an inner face running towards the
@@ -1128,7 +1098,7 @@ that order; "plan ideas to get the automatic layout working"):
   bolts or an end lies directly on its face there. Inside radius
   `BEND_RADIUS_RATIO` × t (2, the program's starting value). The run checks
   its half turns with the bent plates off (`LayoutSettings::bent_plates`)
-  and plans again with them (the owner's order: flat first). Written:
+  and plans again with them (the decided order: flat first). Written:
   `[plate.bend]` (structure file version 22), the record's `bend` and
   `leg_bolts` marks, the holding bolts provisional as (plate, joint).
   Joint details: `PlateDetail::bend`, the two flats one `assembly` (no
@@ -1150,10 +1120,10 @@ that order; "plan ideas to get the automatic layout working"):
   → 31.8 %; the estimated eccentricities' upper bounds 24.3 % → 22.0 % of
   the ends.
 - **J3, one roll for the whole member** (2026-11-19, in active
-  development, not approved yet; with the owner's order of the classes of
+  development, not approved yet; with the decided order of the classes of
   the same day; [theory](../theory/joint-layout.md#one-roll-for-the-whole-member-j3)):
   `whole_roll::whole_roll(&[EndTurn { turn, either_leg }], FLAT_OFF) ->
-  Option<(turn, RollWay)>` — the same legs within `FLAT_OFF` (2° since the owner's decision of
+  Option<(turn, RollWay)>` — the same legs within `FLAT_OFF` (2° since the decision of
   2026-11-19, 5° before) first (as before),
   else an equal-leg angle's leg bolted changing between its ends (its
   turns a quarter turn apart, `layout_run::either_leg`: a single
@@ -1204,7 +1174,7 @@ that order; "plan ideas to get the automatic layout working"):
   same), the app's `apply_ui_tests` (the preview, one undo step, an
   unticked joint left, Escape).
 - **J9, pieces in line proposed one part, and the mutual-host guard**
-  (2026-11-19, the owner's decisions D15 and D16; in active development,
+  (2026-11-19, the decisions D15 and D16; in active development,
   not approved yet; [theory](../theory/joint-layout.md#pieces-in-line-one-part-confirmed-j9)):
   `in_line::in_line_pieces(t, joints) -> Vec<InLine { joint, member,
   onto, not, roll }>` (from the file alone: pieces of one section in line
@@ -1243,7 +1213,7 @@ that order; "plan ideas to get the automatic layout working"):
   `joint_layout_tests::members_bolting_onto_each_other_are_never_both_laid_out`,
   the app's `layout_ui_tests::pieces_in_line_are_proposed_and_confirmed_in_one_undo_step`.
 - **J7 part a, leg splices proposed, bracing through the outer cover**
-  (2026-11-19, the owner's decisions of the same day; in active
+  (2026-11-19, the decisions of the same day; in active
   development, not approved yet;
   [theory](../theory/joint-layout.md#leg-splices-proposed-j7)):
   `leg_splices::leg_splices(details, t, joints) -> Vec<LegSplice { joint,
@@ -1263,7 +1233,7 @@ that order; "plan ideas to get the automatic layout working"):
   `confirm_places(doc, t, one_part, splices, bolt)` (one edit: the same
   section's pieces one part by `in_line::confirm`, then the splices),
   `confirm_text`. `InLine::splice_bolts`: pieces of a leg with bolts are
-  now proposed one part (the owner's rule), flagged, and listed with the
+  now proposed one part (the decided rule), flagged, and listed with the
   splices; J9's list leaves them out. A run says them
   (`LayoutRun::splices`) and never writes them; `joins_of` makes no splice
   any more (step 1c's branch gone, `JoinKind::Spliced` kept for the writing
@@ -1295,9 +1265,9 @@ that order; "plan ideas to get the automatic layout working"):
   `in_line_tests` (legs with bolts flagged), the app's
   `layout_ui_tests::leg_splices_are_proposed_and_confirmed_in_one_undo_step`
   (its picture `tool-lay-out-joints-leg-splices.png`).
-- **L1, the owner's quick round** (2026-11-20, the ideas of 2026-11-19; in
+- **L1, the quick round** (2026-11-20, the ideas of 2026-11-19; in
   active development, not approved yet;
-  [theory](../theory/joint-layout.md#the-owners-quick-round-l1)): three
+  [theory](../theory/joint-layout.md#the-quick-round-l1)): three
   switches of `LayoutSettings`, on by default (`RecordSettings::layout` and
   the window take the defaults; not in the file — no format change).
   `bottom_up` (a): `joint_order::joint_order(t) -> JointOrder { zone,
@@ -1500,7 +1470,7 @@ that order; "plan ideas to get the automatic layout working"):
   format change (the move is the end's `shift`, written as before). Tests:
   `joint_layout::narrow_tests`, `joint_layout_tests::ends_moved_to_bolt_directly_never_lay_out_less`
   (never fewer ends nor more plates on the invented joints, the same plan
-  twice, no new clash, a move at most the plate's thickness). The owner's
+  twice, no new clash, a move at most the plate's thickness). The suggested
   one bolt through the leg with the rest on a shorter plate: looked into,
   not built (a bolt through three plies needs a format field; measured
   rarely possible).
@@ -1638,7 +1608,7 @@ that order; "plan ideas to get the automatic layout working"):
   nothing, a plate in its flange's plane** (2026-11-21; in active
   development, not approved yet;
   [theory](../theory/joint-layout.md#members-on-either-side-of-a-legs-flange-bolts-that-join-nothing-a-plate-in-its-flanges-plane-l10)).
-  The owner's idea (photographs of real towers): `LayoutSettings::other_face`
+  The idea (photographs of real towers): `LayoutSettings::other_face`
   and `face_pattern`, on — in `layout_run::lay_out_once` after the half
   turns (2b) and L3b's quarter turns, step 2c: `other_face::face_tries`
   takes the whole plan's flat plates (no `own`, no `reach`) of two or more
@@ -1660,7 +1630,7 @@ that order; "plan ideas to get the automatic layout working"):
   the leg bolted, from the outline). A member one part with another (as
   planned: an arrival's `continuous`), held, turned already (2b, L3b), a
   leg or chord, or with a roll given by hand, is not tried. The turn is a
-  roll (the record's `rolled`), no `shift`. The owner's picture: a joint
+  roll (the record's `rolled`), no `shift`. The picture sent: a joint
   with an end left as it is that bolts onto nothing (`onto` none, not
   `continuous`) but has bolts drawn is not whole —
   `LayoutSettings::nothing_joined`, on, `plan_once` puts that member
@@ -1717,7 +1687,7 @@ Joint details exist at **level 3** only (full design). At levels 1 and 2
 the Joint panel shows the members that meet and says that connections
 belong to level 3. A pole has none.
 
-Questions for each level, answered by the owner on 2026-11-02 ("yes and
+Questions for each level, decided 2026-11-02 ("yes and
 yes"):
 
 - A level 3 tower **without** connection data keeps today's per-member

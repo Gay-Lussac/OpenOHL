@@ -35,7 +35,7 @@ Rules:
   the other application crates use the model and format crates
   (`ohl-core`, `ohl-structures`, `ohl-sections`) directly, and
   `ohl-structure-app` also `ohl-render`, `ohl-plugins` and `ohl-ui` (the
-  look and widgets only; owner, 2026-11-07) (the link
+  look and widgets only; decided 2026-11-07) (the link
   re-exports what they need of the engines, e.g. the usage
   classification `classify_usage`, `NEAR_FULL`).
 - Plugins reach the application only through `ohl-plugins` (a core
@@ -157,7 +157,7 @@ than 80 % of the screen when last shown scrolls, the button's text at
 most 40 characters with the whole on hover); errors and long reports scroll in
 boxes of fixed height (`app::error_label`); every window has its ×.
 
-**The menus** (`menus.rs`; owner 2026-11-03, "yes implement the menus":
+**The menus** (`menus.rs`; decided 2026-11-03, "yes implement the menus":
 the review of the menus aligned with OHL-Design's):
 
 - **File**: New structure… (⌘N), Open… (⌘O), Open recent ›
@@ -214,7 +214,7 @@ the review of the menus aligned with OHL-Design's):
   view, the Inspector, the Level panel — the To do list — and the
   Libraries to none) and shows one table or a few (`Panel::sheets`;
   several: chosen at its top). `default_dock` is the arrangement at first
-  start and after **View › Reset layout** (owner 2026-11-04: "the text
+  start and after **View › Reset layout** (decided 2026-11-04: "the text
   and edit parameters on the left and 3d view with toolbar on the
   right"): two panes — on the left one leaf of the text and edit panels
   as tabs (Inspector in front, To do, Points & strings, Joints, Members,

@@ -1,6 +1,6 @@
 # Making a release
 
-For the owner of the repository: how the files of a release are made and published. A release has the macOS disk image (made on a Mac), the Linux archive, the Windows archive and the Windows installer (made by a workflow on GitHub).
+For the maintainer of the repository: how the files of a release are made and published. A release has the macOS disk image (made on a Mac), the Linux archive, the Windows archive and the Windows installer (made by a workflow on GitHub).
 
 Releases of this repository are **immutable**: once a release is published, no file can be added, replaced or removed, and its tag cannot be moved or used again, even after the release is deleted. So every release starts as a **draft**, gets all its files, and is published by hand at the end.
 
@@ -40,7 +40,7 @@ Time and cost: about 25 minutes for each system when nothing is cached, and Wind
 | `OpenOHL-<tag>-windows-x86_64.zip` | The same files in a folder, without an installer: unpack anywhere and start `ohl-design.exe`. |
 | `OpenOHL-<tag>-linux-x86_64.tar.gz` | The Linux build, the same folder. |
 
-Each holds `ohl-design`, `ohl-structure` and `ohl` side by side (OHL-Design starts OHL-Structure from its own folder) and, beside them, what the programs look for there: `libraries/`, `examples/`, the manual — the built book in `book/` (owner, 2026-11-12: the guide included in the application; Help and the windows' user guide buttons open it offline; the formulas of the theory pages need a connection, their script loaded from the internet) and its Markdown sources (`docs/user-guide`, `docs/tutorial`, `docs/theory`, `docs/images`) —, `LICENSE` and `README.md`.
+Each holds `ohl-design`, `ohl-structure` and `ohl` side by side (OHL-Design starts OHL-Structure from its own folder) and, beside them, what the programs look for there: `libraries/`, `examples/`, the manual — the built book in `book/` (decided 2026-11-12: the guide included in the application; Help and the windows' user guide buttons open it offline; the formulas of the theory pages need a connection, their script loaded from the internet) and its Markdown sources (`docs/user-guide`, `docs/tutorial`, `docs/theory`, `docs/images`) —, `LICENSE` and `README.md`.
 
 ## The Windows installer
 

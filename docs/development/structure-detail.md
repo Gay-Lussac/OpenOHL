@@ -32,7 +32,7 @@ shape** (distances to the structure body, string swing against the
 structure, structure analysis, clearances inside the window of a lattice tower,
 anything reading `body`, the joints and members, or the `.ohlfe` model):
 
-- before implementing it, decide with the project owner what it does at each
+- before implementing it, decide first what it does at each
   level — e.g. not available, an approximation (from the stick figure), or
   the exact check — and what it reports when a structure's level is too low;
 - write that behaviour, per level, in the check's documentation and test each
@@ -43,7 +43,7 @@ In code the level is `ohl_structures::Detail` (`StructureType::detail()`).
 
 Agreed so far: the member checks and the finite-element model take the
 connections only at level 4 with the file's option on; below, or with
-the option off, the simple form, said in the results (owner, 2026-11-11).
+the option off, the simple form, said in the results (decided 2026-11-11).
 Also agreed: clearances to the structure body — none at level 1 (LiDAR
-points are a separate topic), computed at levels 2 and 3, the tests to be
-defined with the project owner.
+points are a separate topic), computed at levels 2 and 3, the tests still to be
+defined.

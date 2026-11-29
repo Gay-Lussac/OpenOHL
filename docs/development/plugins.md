@@ -500,7 +500,7 @@ separately; it is not part of the public code. See
 
 ### Presets per check
 
-A preset is **per check** (owner, 2026-10-21): applying one brings only
+A preset is **per check** (decided 2026-10-21): applying one brings only
 what that check needs, so one big preset may hold the rules of many
 checks in a row (dozens of rules, vertical and radial, any targets, each
 with its own cases) plus a `[vegetation]` table.
@@ -542,7 +542,7 @@ Wherever the desktop application applies a preset with weather cases —
 the rule tables' Preset dropdown (the Clearances window), the Vertical / Radial clearance windows
 (the project's preset files and the plugin presets), the vegetation
 panel — its cases are matched to the project's **by physics first, then
-by name** (owner, 2026-10-21; `ohl-app`'s `preset_cases`):
+by name** (decided 2026-10-21; `ohl-app`'s `preset_cases`):
 
 - **Equivalent** (`ohl_weather::WeatherCase::same_physics`): the same
   wire temperature; the same ice — none on both (a thickness or a load
@@ -1076,8 +1076,7 @@ set.
 
 ### The full records, parameters, foot movements, bundled codes
 
-*2026-11-18; built, in active development, not approved yet. Owner,
-2026-11-17: "yes go ahead with your recommendations" — the design codes
+*2026-11-18; built, in active development, not approved yet. Decided 2026-11-17: "yes go ahead with your recommendations" — the design codes
 move out of the core into plugins, SIA 263:2013 first.* What the core's
 own check of a member reads is more than `member-check`'s records carry
 (the section's allowable values, the profile's properties, the loads
@@ -1131,8 +1130,7 @@ further optional export carries them:
 - `member-check-default-bolts` (2026-11-26, `code.wit`, additive: found
   by its export name; it takes `member-check-full`'s and
   `member-check-bracing`'s records, the three bound together in the world
-  `member-check-default-bolts-export`; roadmap O19 stage 5, the owner's
-  answer of 2026-11-25):
+  `member-check-default-bolts-export`; roadmap O19 stage 5, the decision of 2026-11-25):
   `check-members-default-bolts(method, full-input, list<member-bracing>,
   list<default-bolt>) -> result<full-output, string>`. As
   `check-members-bracing`, with **the default bolt of each member whose
@@ -1230,9 +1228,9 @@ further optional export carries them:
   SIDE. Both bundled plugins have it
   ([theory](../theory/joint-groups.md#bolts-in-tension-with-prying)). A
   bolt's `tension-capacity` is its library's `tension_capacity`: its
-  **ultimate tensile load**, F_u × A_s (owner 2026-11-19), not a design
+  **ultimate tensile load**, F_u × A_s (decided 2026-11-19), not a design
   value.
-- `joint-check-groups-prying` (2026-11-19, the owner's decision of that
+- `joint-check-groups-prying` (2026-11-19, the decision of that
   day; `code.wit`, additive: found by its export name, world
   `joint-check-groups-prying-export` with the two above whose records it
   takes): `check-joint-groups-prying(method, group-input,
@@ -1251,7 +1249,7 @@ further optional export carries them:
   among the plies whose bending is not known — said not worked out, NOT ON
   THE SAFE SIDE, as before. Both bundled plugins have it
   ([theory](../theory/joint-groups.md#a-gusset-plates-own-prying-and-bending)).
-- `joint-check-bends` (2026-11-19, the owner's decision of that day: a
+- `joint-check-bends` (2026-11-19, the decision of that day: a
   check of a bent plate's bend in the plugins; `code.wit`, additive: found
   by its export name, its records using `joint-check-groups`' `load-case`
   and `group-result`; the host binds it in the world
@@ -1276,7 +1274,7 @@ further optional export carries them:
   case); a plugin without it: the bend's row reads "NOT CHECKED by <plugin>,
   NOT ON THE SAFE SIDE (a failure there would not be found): the bend's own bending — … has no check of a bent
   plate's bend", as before. Both bundled plugins have it.
-- `joint-check-welds` (2026-11-25, roadmap O44 J7b, the owner's decision
+- `joint-check-welds` (2026-11-25, roadmap O44 J7b, the decision
   of 2026-11-19: a weld gets its sides and their check; `code.wit`,
   additive: found by its export name, its records using
   `joint-check-groups`' `load-case` and `group-result`; the host binds it
@@ -1307,8 +1305,7 @@ further optional export carries them:
   SAFE SIDE: the weld's sides not sent: the plugin … has no
   joint-check-welds — …" ([theory](../theory/joint-plates.md#a-welds-sides-j7b)).
   Both bundled plugins have it.
-- `joint-check-groups-packing` (2026-11-27, roadmap O49 stage 1c, the
-  owner's answer of that day: a second plate's own bolts through a packing
+- `joint-check-groups-packing` (2026-11-27, roadmap O49 stage 1c, the decision of that day: a second plate's own bolts through a packing
   checked as a bolt group of their own, a code's reduction for packings in
   the plugin; `code.wit`, additive: found by its export name, its records
   using `joint-check-groups`' `group-input` and `group-result` and
@@ -1609,7 +1606,7 @@ instead of the roles (the host's tick lists, 2026-11-03).
   [data model](data-model.md#field-results-json)), `plan` the field plan
   template (`ohl-field-plan` JSON, its logos as data URIs; `""` without
   one). Called once per cut, each call with its own time, so that a
-  long line's results are never held at once (owner 2026-11-02: on a
+  long line's results are never held at once (decided 2026-11-02: on a
   real line with 187 cuts the whole set was 110 MB, more than a plugin
   gets by default).
 - `report(parameters, plan, preset, results, cuts)`: the report files

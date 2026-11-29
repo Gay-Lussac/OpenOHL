@@ -1,6 +1,6 @@
 # Built-up members (plan)
 
-*Plan, 2026-11-02 — not approved. Asked by the owner: "plan
+*Plan, 2026-11-02 — not approved. Requested: "plan
 the double star and 4 corners to be shown or at least calculable"; "Go
 with A". Stages B1 and B2 built (in active development, not approved
 yet); the others not built. Open point O20 in the [roadmap](../roadmap.md);
@@ -137,7 +137,7 @@ a real line's export: see the [decision log](decisions.md#2026-11-02).
   number along the member) and whether the parts are tied at the ends.
 - ASCE 10-97's rules for built-up members (each part's slenderness
   between the stitches against the whole member's; the connectors'
-  spacing): the clauses' text from the owner, none typed from memory,
+  spacing): the clauses' text from the supplied standard, none typed from memory,
   as for the rest of the ASCE 10-97 check.
 - The finite-element model keeps one bar with the built-up section's
   properties (the parts acting together through the stitches): said as
@@ -164,4 +164,4 @@ B5 with the joint details' stage 4.
    section (as today) or with the least favourable assumption (the parts
    buckling on their own over the whole length), said per member?
 
-> **Owner:**
+> **Decision:**
