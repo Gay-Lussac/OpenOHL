@@ -46,7 +46,10 @@ fn the_practice_is_saved_in_the_file_in_one_undo_step() {
     // 6 mm.
     {
         let w = h.state().practice_window.as_ref().unwrap();
-        assert!(!w.edit.makes(ohl_structure_link::practice::Fabrication::Welded));
+        assert!(
+            !w.edit
+                .makes(ohl_structure_link::practice::Fabrication::Welded)
+        );
         assert!((w.edit.least_thickness - 0.006).abs() < 1e-9);
     }
     // A shop with a 20 mm shift and plates at least 8 mm in its stock

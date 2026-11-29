@@ -414,8 +414,8 @@ then check the joints class by class.
 
 (2026-11-28, O44 L34; built, in active development, not approved yet.
 After an engineering review of the layout's results on real towers and
-the owner's "Go ahead with recommendations"; the first two of three
-steps. [Theory](../theory/joint-layout.md#the-joint-layout-made-physically-sound-l34).)
+the owner's "Go ahead with recommendations"; the three steps, the third —
+[plates that are real](#plates-that-are-real) — on since 2026-11-29. [Theory](../theory/joint-layout.md#the-joint-layout-made-physically-sound-l34).)
 
 **A joint is whole only when its plates are held and nothing clashes.**
 After every run each joint the layout wrote is looked at as written. One
@@ -456,10 +456,8 @@ with a lapped end is written at structure file version 32 (a `cut` below
 
 Not built yet of the review's ten recommendations (roadmap O44 L34): one
 bolt through two redundants and the member they bolt onto, clipped
-corners, ends a few degrees off their flange bolted flat, and the plates'
-own rules (as many holding bolts as the members' bolts, a least thickness,
-the pull-back bounded by the plate's thickness, welded gussets off by
-default, one basis for the minimum distances).
+corners, ends a few degrees off their flange bolted flat, one basis for
+the minimum distances, and the bent plates' own rule.
 
 ![Joint details on an invented joint as the layout left it before L34: a light one-bolt diagonal D1 arriving over the heel of a leg's flange, on a plate G1 that nothing holds — the panel says the joint needs a hand detail because nothing holds the plate](../images/structure-tools/lap-first-before.png)
 
@@ -477,6 +475,40 @@ fillet; for an end leaving over the heel: at the toe) — it does not jump
 back to the work point. In the member's own view the drag stops at the
 work point (that view shows the member from work point to work point).
 A value below 0 writes the file at structure file version 32.
+
+### Plates that are real
+
+(On by default since 2026-11-29, measured on eight private towers;
+[theory](../theory/joint-layout.md#plates-that-are-real-step-3).) The
+layout no longer makes a plate that nothing holds, and gives the plates
+it makes what a detailer gives a gusset:
+
+- **Holding bolts**: a plate gets as many bolts of its own onto the
+  member it lies on as its members have **on the larger side** of that
+  member's line (two diagonals on one side, a K: both; at least two). The
+  plate is grown along the member where they do not fit inside it. A
+  plate that cannot get them is **not made**: its ends are left for a
+  hand detail, each with why (*"… the plate it would go onto would be
+  held by nothing (4 holding bolts asked …)"*).
+- **At least 6 mm thick** (the detailing practice's least plate
+  thickness; a plate between a built-up member's angles is as thick as
+  the gap — a gap under 6 mm gets no plate).
+- **Not too long for its thickness**: the first bolt of an end on a plate
+  lies at most about 29 plate thicknesses from the work point (173 mm on
+  a 6 mm plate); beyond, the end is left for a hand detail, said.
+- **No welded plates** unless the [detailing practice](detailing-practice.md)
+  allows welding.
+
+Expect **fewer ends laid out and fewer plates** than before on a tower
+with many plates, and **more joints whole**: what is no longer laid out
+stood on plates that were held by nothing, thinner than a gusset should
+be, or far out on a thin plate. Run again on a file laid out before, a
+joint the layout now leaves keeps the old values in the file and is
+listed with the joints left, with its reasons.
+
+| Setting | Where | Default | Effect on the results | Time |
+|---|---|---|---|---|
+| The plates' four rules | `ohl-structure-layout run --plates-as-before` turns them off; the least thickness and the welding also in **Design › Detailing practice…** | on (holding bolts as many as the members' bolts on the larger side, a plate without them not made; the first bolt at most 28.9 thicknesses out; 6 mm; no welds) | on eight private towers: no plate that nothing holds (4 055 before), every plate 6 mm or more (6 082 of 8 081 were thinner), joints whole 2 577 to 3 056 (802 gained, 323 lost), ends laid out 15 427 to 11 629, plates 8 081 to 4 845; plates failing the buckling check at a tenth of their members' bolt capacity 1 588 to 410 | the run 15 % shorter (3 347 to 2 852 s of CPU on the eight towers), measured |
 
 ## Leg or chord turned against its joints
 

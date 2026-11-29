@@ -201,7 +201,10 @@ fn a_welded_plate_far_out_is_an_upper_bound_since_the_plates_rules() {
             .is_some_and(|w| w.contains("the detailing practice makes no welds")),
         "{d1:?}"
     );
-    assert!((d1.plate - crate::joint_layout::OWN_OUT_MAX).abs() < 1e-9, "{d1:?}");
+    assert!(
+        (d1.plate - crate::joint_layout::OWN_OUT_MAX).abs() < 1e-9,
+        "{d1:?}"
+    );
     let welds = d1_of(&estimates(&format!(
         "{}\n[layout_practice]\nfabrication = [\"direct\", \"plate\", \"bend\", \"bends\", \
          \"welded\"]\n",
