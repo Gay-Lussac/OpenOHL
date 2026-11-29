@@ -5410,8 +5410,8 @@ A flat plate with nothing on it but plates welded to it or bent from it
 invented joints tried, the seams of those plates leave no room for them
 on a narrow flange: such plates are then not planned (before: planned,
 held by nothing). The ends a few degrees off their flange that lose their
-bent plate this way are the ones the owner's answer 5 bolts flat (not
-built yet).
+bent plate this way are the ones the owner's answer 5 bolts flat
+([below](#ends-a-few-degrees-off-their-flange-bolted-flat-the-owners-answer-5)).
 
 **A least thickness of 6 mm (answer 3).** A plate is as thick as the
 thickest leg on it, and at least the detailing practice's least thickness
@@ -5585,6 +5585,144 @@ holding rows fail — the count of answer 7 is a floor by number, and the
 resultant of two diagonals at capacity with its moment about the holding
 bolts asks more. The joint checks decide with the real forces where load
 cases exist; the bent plates wait for their own rule.
+
+### Ends a few degrees off their flange bolted flat (the owner's answer 5)
+
+(Built and measured on the eight private towers 2026-11-29; in active
+development, not approved yet. The code: `LayoutSettings::pull_flat`
+(`PULL_FLAT_START`, 5°), `pull_flat_bolts` (`PULL_FLAT_BOLTS`, 2),
+`EndPlan::pulled`, the record's mark `pulled_flat=` (`layout_run::PULLED`),
+`joints::pull_in`, `Arrival::pulled`; the command line's `--pull-flat`.
+**No format change**: a mark of the layout's record only.)
+
+The review found plates folded by 2° to 5° for one-bolt ends — a third of
+all bent plates. Nobody folds a gusset by a few degrees: the bolts pull a
+light angle flat. So, before a plate bent by as much (L3) is tried:
+
+- **which ends**: an end whose bolted leg lies more than the flatness (2°)
+  and **at most 5°** off the flange it bolts onto — *the program's
+  default, a practice value, not a code's* —, of a member that is **not a
+  leg**, with **at most two bolts**, that no other end of the joint bolts
+  onto (what bolts onto a member is seated on it as it lies);
+- **planned as an end lying flat**: on the flange directly, lapped, or on
+  a flat plate, by every rule of a flat end (its axis may run up to that
+  angle out of the flange's face);
+- **weighed per joint**: the joint is planned without the pull-in too
+  (such an end on a plate bent by as much, as before), and that plan is
+  kept where it lays out more of the joint's ends, or as many on fewer
+  plates; on a tie the pull-in;
+- **said, recorded, drawn**: the run's note per end (*"D1: bolted flat,
+  pulled in by its bolt(s) onto L2's flange — its leg lies 3.4° off it
+  (its own line 1.2° out of the flange's face, the rest a twist about
+  that line; …"*), the record's mark with the angle (`pulled_flat=3.4`),
+  and the joint details: an end so marked is **drawn lying flat** — its
+  direction and its section's axes turned about the work point, the
+  shortest way, until its bolted leg lies on the face it bolts onto —, so
+  its seat, its bolts, their grip and the **clash check** are those of
+  the end as bolted; its member's own line and its other end are not
+  changed. The end's notes say it. A plate without an outline that such
+  an end goes onto is drawn on its member's flange (before: in the plane
+  its members' lines span, which the pulled end's line is a little off).
+  A mark gone stale — the end now lying more than half a degree farther
+  off than recorded (its member turned by hand since) — is not drawn
+  flat: the end as it lies, said (*"… drawn as it lies — lay the joint
+  out again"*); the mark is the user's once what the end bolts onto is
+  edited.
+
+**The angle has two parts**, said in the note: the end's own line out of
+the flange's face, and a twist about that line. Pulling in the twist of
+a light open angle costs little: the shear stress of a leg \\(t\\) thick
+twisted by \\(\vartheta\\) over a free length \\(L\\) is about
+\\(G\,t\,\vartheta/L\\) — for a 5 mm leg twisted 5° over 2 m, 17 N/mm²
+(\\(G\\) = 77 000 N/mm²). An end whose **line** runs out of the face must
+be bent in over the lap: by more than a degree or two that reaches yield
+in a short stiff end — in practice such an end is cranked in the shop.
+
+**NOT ON THE SAFE SIDE**, said with every such end: *what is left out* —
+the stress the pull-in locks into the member's end, its bolts and the
+flange is in no check (neither the member check nor the joint checks
+know of it); *why it can be unsafe* — it adds to the member's own stress
+at its end, and an end bent in by its line's angle over the lap can
+reach yield there; *what makes it safe* — the member long and light
+against the lap and the angle mostly a twist (the usual fit-up of
+bracing; the rule takes one- and two-bolt ends of members that are not
+legs only), else turn the member, give a bent plate by hand, or set the
+angle to 0 (`--pull-flat 0`): the layout then plans the plate bent by as
+much, as before.
+
+**Conservative.** The clash check and the joint checks see the end where
+it is bolted (flat), not where its member's line would put it. The
+member's analysis is not changed: its line stays through the work
+points. A leg, an end with three bolts or more, or one more than 5° off
+is never pulled in.
+
+**Measured before building** (the run before, the eight private towers):
+of 805 bent plates 281 bend by at most 5° (111 by at most 3°, 345 by at
+most 10°; the other 460 are folded 90° round a flange's heel); 271 of the
+281 carry one end of at most two bolts. Beside them 120 ends of at most
+two bolts lay 2° to 5° off a member with no plate at all (left for a hand
+detail).
+
+**Measured** (a run again; before → with the rule; counted at the joints
+each run wrote):
+
+| The eight towers (6 852 joints asked) | Before | Ends up to 5° off bolted flat |
+|---|---|---|
+| Joints whole (honest count) | 3 056 | **3 146** (102 gained, 12 lost) |
+| Joints written | 5 320 | 5 457 |
+| Member ends laid out | 11 629 | 11 926 |
+| Member ends bolted directly | 5 624 | 5 877 |
+| of them lapped | 890 | 912 |
+| Member ends on plates | 6 073 | 6 117 |
+| One-bolt ends on plates | 4 528 | 4 549 |
+| Plates | 4 845 | 4 605 |
+| Bent plates | 805 | **598** |
+| Ends bolted flat, pulled in | — | **514** (251 directly on the flange, 263 on a flat plate; 471 with one bolt, 43 with two) |
+| Clashes left at the joints written | 150 | 176 |
+| CPU time (user) | 2 852 s | 3 074 s (+8 %) |
+
+By the old measure (more ends, or as many on fewer plates) 417 joints are
+better and 66 worse.
+
+*The 514 ends pulled in*, by their angle: 238 lie 2° to 3° off, 185 3° to
+4°, 91 4° to 5°. **Their angle is mostly not a twist**, measured: at 36
+the end's own line is at most 1° out of the flange's face, at 174 1° to
+2°, at **304 more than 2°** (56 more than 3.5°) — ends that in practice
+are cranked in the shop, each said with its line's angle in its note (an
+owner question in the roadmap: whether an end whose own line runs more
+than a degree or two out should be pulled in at all).
+
+*Clashes*: drawn as they lay before (their leg a few degrees off, in the
+flange), 268 of these 514 ends were named in a clash at their joint;
+drawn flat as bolted, 109 are — nearly all with another member's end
+that the layout left as it was (its steel to the work point): such a
+joint is listed with a clash left and not counted whole, as before. That
+is where the 26 more clashes left at the joints written come from.
+
+*The 66 joints worse* (48 with fewer ends): at two thirds of the joints
+with fewer ends a member has another roll than before — a knock-on of
+the turns, which the run weighs by the ends laid out, now counting the
+ends pulled in —; at 12 the joint is no longer whole, 8 of them by an
+end now flat on a plate whose first bolt lies beyond 28.9 plate
+thicknesses (the bound of answer 8 does not hold on a bent plate; a
+thicker plate is the next step). Without the weighing per joint (the
+rule as first built) 91 joints were worse and 15 no longer whole.
+
+*Turned off, nothing changes*: with the angle at 0 the run writes the
+files of before byte for byte on all eight towers.
+
+**The review's checks at 100 %, 20 % and 10 % of bolt capacity** (as
+above; counted at the joints each run wrote):
+
+| Check (rows failing at 100 % / 20 % / 10 %, of the rows checked) | Before | With the rule |
+|---|---|---|
+| Bent plates' bend | 805 / 708 / 582 of 805 | 598 / 541 / 500 of 598 |
+| Plate buckling | 1 573 / 936 / 410 of 1 577 | 1 598 / 956 / 422 of 1 600 |
+| A plate's holding bolts | 2 814 / 272 / 28 of 3 999 | 2 792 / 264 / 24 of 3 966 |
+
+The bent plates left are those folded 90° round a flange's heel and
+those bent by more than 5°: nearly all still fail (their rule is the
+next step).
 
 ## The clash check
 

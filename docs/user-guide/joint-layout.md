@@ -456,8 +456,8 @@ with a lapped end is written at structure file version 32 (a `cut` below
 
 Not built yet of the review's ten recommendations (roadmap O44 L34): one
 bolt through two redundants and the member they bolt onto, clipped
-corners, ends a few degrees off their flange bolted flat, one basis for
-the minimum distances, and the bent plates' own rule.
+corners, one basis for the minimum distances, and the bent plates' own
+rule.
 
 ![Joint details on an invented joint as the layout left it before L34: a light one-bolt diagonal D1 arriving over the heel of a leg's flange, on a plate G1 that nothing holds — the panel says the joint needs a hand detail because nothing holds the plate](../images/structure-tools/lap-first-before.png)
 
@@ -509,6 +509,33 @@ listed with the joints left, with its reasons.
 | Setting | Where | Default | Effect on the results | Time |
 |---|---|---|---|---|
 | The plates' four rules | `ohl-structure-layout run --plates-as-before` turns them off; the least thickness and the welding also in **Design › Detailing practice…** | on (holding bolts as many as the members' bolts on the larger side, a plate without them not made; the first bolt at most 28.9 thicknesses out; 6 mm; no welds) | on eight private towers: no plate that nothing holds (4 055 before), every plate 6 mm or more (6 082 of 8 081 were thinner), joints whole 2 577 to 3 056 (802 gained, 323 lost), ends laid out 15 427 to 11 629, plates 8 081 to 4 845; plates failing the buckling check at a tenth of their members' bolt capacity 1 588 to 410 | the run 15 % shorter (3 347 to 2 852 s of CPU on the eight towers), measured |
+
+### Ends a few degrees off bolted flat
+
+(Since 2026-11-29, measured on eight private towers;
+[theory](../theory/joint-layout.md#ends-a-few-degrees-off-their-flange-bolted-flat-the-owners-answer-5).)
+A light end — not a leg, at most two bolts — whose bolted leg lies a few
+degrees off the flange it bolts onto (more than 2°, **at most 5°**: the
+program's default, a practice value) is no longer put onto a plate folded
+by as much: it is **bolted flat, pulled in by its bolts**. The run's
+notes say each such end with its angle (*"D1: bolted flat, pulled in by
+its bolt(s) onto L2's flange — its leg lies 3.4° off it (its own line
+1.2° out of the flange's face, the rest a twist about that line; …"*),
+the layout's record keeps the angle, and Joint details, the 3D view and
+the clash check show the end **lying flat** where it is bolted (the
+end's notes say that it is drawn pulled in; its member's line and its
+other end are not changed). Each note says NOT ON THE SAFE SIDE with why:
+the stress the pull-in locks into the end is in no check — small for the
+twist of a light angle, but an end whose own line runs degrees out of the
+face must be bent in over the lap (in practice cranked in the shop). Look
+at the ends whose own line is more than a degree or two out; turn the
+member, give a bent plate by hand, or set the angle to 0 to get the bent
+plate of before. A joint is planned both ways, and the plan without the
+pull-in is kept where it lays out more.
+
+| Setting | Where | Default | Effect on the results | Time |
+|---|---|---|---|---|
+| The most a light end's leg may lie off its flange and be bolted flat, pulled in | `ohl-structure-layout run --pull-flat DEG` (0: never); the layout's settings (`pull_flat`, `pull_flat_bolts`) | 5°, ends of at most 2 bolts, not legs | on eight private towers 514 ends bolted flat (251 directly, 263 on a flat plate), bent plates 805 to 598, plates 4 845 to 4 605, joints whole 3 056 to 3 146 (102 gained, 12 lost), 417 joints better and 66 worse (mostly knock-ons of members turned otherwise); at 304 of the 514 the end's own line runs more than 2° out of the face (said per end) | the run 8 % longer (2 852 to 3 074 s of CPU on the eight towers: a joint with such an end is planned both ways), measured |
 
 ## Leg or chord turned against its joints
 
