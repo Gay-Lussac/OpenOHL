@@ -104,7 +104,7 @@ fn a_light_end_is_lapped_instead_of_a_plate_that_nothing_holds() {
     let off = ohl_structure_link::LayoutSettings {
         bolt: Some(ohl_structure_link::BoltArea::picked(None, 0.016, None)),
         lap_first: false,
-        ..Default::default()
+        ..ohl_structure_link::LayoutSettings::default().plates_before_l34()
     };
     let before_run = ohl_structure_link::lay_out(
         JOINT,

@@ -5024,11 +5024,15 @@ fn write_rounds(
             // comes before those) while the rounds pulled it back three
             // times and then put it onto a plate: joints bolted directly
             // or whole without the lap ended on plates or not whole.
+            // ([`LayoutSettings::lap_refused_unlapped`], off by default:
+            // measured on the eight towers it changed five joints, four
+            // for the worse, and none of the eleven traced.)
             let ul = unlapped.entry(o.joint.clone()).or_default();
             let laps: Vec<String> = o
                 .plan
                 .ends
                 .iter()
+                .filter(|_| ask.settings.lap_refused_unlapped)
                 .filter(|e| e.lapped && !ul.contains(&e.member))
                 .filter(|e| out.contains_key(&e.member) || pull.contains_key(&e.member))
                 .map(|e| e.member.clone())
