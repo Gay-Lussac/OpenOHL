@@ -75,8 +75,8 @@ pub type ProgressFn = Arc<dyn Fn(&LoopProgress) + Send + Sync>;
 
 /// Level 4's structures of a run, shared by its cases.
 pub struct FullShared {
-    /// The models read.
-    analyses: Analyses,
+    /// The models read (shared with the level-3 setup that read them).
+    analyses: Arc<Analyses>,
     /// Per flexible structure of the run (as its linear structures).
     structures: Vec<FullStructure>,
     /// The run's load cases (their names: the level-3 setup's).
@@ -416,7 +416,7 @@ fn pole_body(
 pub(crate) fn prepare_full(
     line: &ohl_line::Line,
     types: &ohl_structures::StructureLibrary,
-    analyses: Analyses,
+    analyses: Arc<Analyses>,
     linear: &[LinearStructure],
     cases: &[LoadCase],
     weather: &[WeatherCase],

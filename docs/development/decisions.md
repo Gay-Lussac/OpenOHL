@@ -109,6 +109,45 @@ depend on the number of weather cases.
   `fingerprint_kept`, `check_reference_kept`; `fingerprint` and
   `check_reference` unchanged (they make the part each time).
 
+### 3. The reference solve's own time: measured, one part fixed
+
+- **Measured** (the same line, its first case, on its own thread; the
+  timing test above with timers put in for the measurement only): 19.3 s
+  in all. The setup 9.4 s — the structure types' models read 8.1 s
+  (their 78 model files 3.5 s, then each model's member-check plugin
+  prepared 4.6 s, one after another; the wind faces nothing), the
+  stringing state's rigid solve 27 ms, the 71 condensations 1.3 s over
+  the cores (11 s summed, 0.16 s each on average, at most 0.47 s); the
+  case's coupled solve 0.58 s; the state's fingerprint 0.6 s; the
+  deflected bodies 8.6 s — the same models and plugins **read a second
+  time** 7.4 s, then the 71 bodies 1.2 s over the cores (each its
+  structure's stringing state solved again, 0.12 s, and its tangent
+  factorised again, 15 ms).
+- **Fixed** (plainly the same work twice, identical results): the bodies
+  take the models the setup read (`prepare_check_level_with`, the models
+  shared: `Arc<Analyses>`); the reference solve 19.3 s → 11.7 s, the
+  bodies 8.6 s → 1.0 s. The bodies are the same bit for bit as made from
+  the models read again (`reference_bodies`, the way of before): on the
+  example line at levels 3 and 4 in every weather case (test
+  `the_reference_bodies_from_the_setups_models_are_those_of_before`,
+  which also counts the models read once — it fails before, twice) and
+  on the real line (the timing test compares them).
+- **Open question:** the models read and their plugins prepared one
+  after another, 8.1 s of the 11.7 s left — and again in every level-3
+  or level-4 run of a check. **Recommended:** read them over the cores
+  (each type alone, the same result), then keep them with the libraries
+  as read, as the structures' part of the fingerprint now is, for every
+  run of the session (about 8 s less per run on that line).
+- **Open question:** the state's fingerprint made in the solve (0.6 s)
+  and again by the first check after the keep on the window's thread
+  (0.63 s). **Recommended:** hand the structures' part the solve made to
+  the model's kept part (the same libraries), so the keep costs the
+  line's part only.
+- **Open question:** each body solves its structure's stringing state
+  again (1.0 s over the cores). **Recommended:** leave it (small now);
+  keeping each condensation's solution for its body would need a change
+  in the structure solver.
+
 ## 2026-11-29 (OHL-Design: Solve and keep solves only its own case; every weather case when it is needed)
 
 Built, in active development (not approved yet).

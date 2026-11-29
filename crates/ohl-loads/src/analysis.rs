@@ -226,6 +226,8 @@ impl Analyses {
     /// members' sections from `sections` first; a type with members
     /// designed also with each extension that changes its model.
     pub fn load(types: &StructureLibrary, sections: &SectionLibrary) -> Self {
+        #[cfg(test)]
+        LOADS.with(|n| n.set(n.get() + 1));
         let mut out = Self::default();
         for t in types.iter() {
             let dir = types
@@ -1165,4 +1167,10 @@ impl Analyses {
             },
         })
     }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How often this thread read the models ([`Analyses::load`]).
+    pub(crate) static LOADS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
