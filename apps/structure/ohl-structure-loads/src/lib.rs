@@ -6,7 +6,7 @@
 //! application; specification: `docs/development/structure-building.md`
 //! §2).
 //!
-//! A structure's **load case** ([`LoadCaseRecipe`]; owner, 2026-10-25,
+//! A structure's **load case** ([`LoadCaseRecipe`]; decided 2026-10-25,
 //! spec `docs/development/structure-load-cases-spec.md`) has two parts:
 //! **line forces** ([`LineForces`]: a line result the line sent — a
 //! weather case, unfactored, a wind case twice, the wind from the left
@@ -16,7 +16,7 @@
 //! member wind, ice or a weight per metre on members, point loads); its
 //! strength factor and a description. Line forces may take a **share of
 //! the back and ahead spans' horizontal pull** (`back`, `ahead`, percent;
-//! version 4, owner 2026-11-10: the line transmits the pulls, the load
+//! version 4, decided 2026-11-10: the line transmits the pulls, the load
 //! case is made here — a load assumption, not an equilibrium state, said
 //! "NOT ON THE SAFE SIDE" on its rows; [`LineForces`]). Kept in the
 //! structure file as

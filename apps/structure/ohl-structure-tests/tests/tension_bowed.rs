@@ -151,7 +151,7 @@ fn the_formerly_unsettled_structure_settles_with_bowed_halves() {
 
 /// The same structure, its tension-only members set to carry no
 /// compression (`[analysis] tension_compression = "none"`, structure file
-/// version 14; owner 2026-11-15), solved through the link: the shortened
+/// version 14; decided 2026-11-15), solved through the link: the shortened
 /// halves slack — not bowed —, the law said in the note and in what
 /// governs; AM and MD take the pull.
 #[test]

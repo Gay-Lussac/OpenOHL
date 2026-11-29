@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The line's load case library as a placed structure's load cases in
-//! OHL-Structure (owner 2026-11-03: "The library's cases"; 2026-11-15:
+//! OHL-Structure (decided 2026-11-03: "The library's cases"; 2026-11-15:
 //! those only): the cases of its groups, each case with its factors, its wind on the body from any
 //! angle, its broken wires all broken, its ice and snow on the members.
 //! The values are INVENTED (the synthetic example line).
@@ -145,7 +145,7 @@ fn wind_from_reads_names_and_angles() {
     assert_eq!(back, a);
 }
 
-/// The structure's local ice in OHL-Structure (owner 2026-11-04: "yes
+/// The structure's local ice in OHL-Structure (decided 2026-11-04: "yes
 /// apply local ice too"): a library case taking the local conditions on
 /// an INVENTED iced weather case (10 mm, 900 kg/m³) puts T2's local ice
 /// (20 mm) on its members, said in the case's description; the same case
@@ -251,7 +251,7 @@ fn one_faulty_case_fails_alone_and_a_set_of_missing_cases_is_said() {
     assert!(!note.contains("no library case is sent"), "{note}");
 }
 
-/// Only the library cases reach OHL-Structure (owner, 2026-11-15): a
+/// Only the library cases reach OHL-Structure (decided 2026-11-15): a
 /// line still holding the weather cases once sent unfactored (and a
 /// broken-wire case once sent) gets one note saying they are no longer
 /// used, and T2 gets the cases of its groups only, every one a library
@@ -332,7 +332,7 @@ fn only_library_cases_are_sent_and_an_extra_case_takes_their_unfactored_forces()
     assert!(table.case("older").all(|r| r.missing.is_some()));
 }
 
-/// Local conditions reach OHL-Structure (2026-11-14, owner's answer 3):
+/// Local conditions reach OHL-Structure (2026-11-14, decision 3):
 /// T2 with `wind_static = 1.3`; with the line check's **Use local
 /// conditions** ticked, what T2 gets equals the line's check — the
 /// library case's forces at its points are those of the core with every

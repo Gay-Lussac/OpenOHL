@@ -116,7 +116,7 @@ pub struct Removal {
     pub capacities: Vec<String>,
     /// The joints the points going were linked to (and that stay): each
     /// falls back from attach once nothing is on it
-    /// ([`crate::links::release_joints`]; owner 2026-11-16). Not listed
+    /// ([`crate::links::release_joints`]; decided 2026-11-16). Not listed
     /// in the confirmation.
     pub left: Vec<String>,
 }
@@ -361,7 +361,7 @@ pub(crate) fn remove_connections(doc: &mut DocumentMut, members: &[String], join
     }
 }
 
-/// The structure's kind (`lattice`, `pole`, `portal`, `other`; owner
+/// The structure's kind (`lattice`, `pole`, `portal`, `other`; decided
 /// 2026-11-02, the toggle of stage 0 of the joint details). Nothing else
 /// changes: what the new kind does not show stays in the file
 /// ([`kind_change_note`]).
@@ -468,14 +468,14 @@ pub fn add_point_at_joint(doc: &mut DocumentMut, t: &StructureType, joint: &str)
 }
 
 /// A point of the structure at `at`, standing alone (linked to no joint,
-/// owner 2026-11-15: never a joint of its own); its label.
+/// decided 2026-11-15: never a joint of its own); its label.
 pub fn add_point(doc: &mut DocumentMut, t: &StructureType, at: [f64; 3]) -> String {
     let label = fresh(labels(t).into_iter(), "A1");
     let mut table = Table::new();
     table.insert("label", toml_edit::value(label.clone()));
     table.insert("point", point_value(at));
     // Standing alone, never a joint of its own nor the joint at its
-    // position (owner 2026-11-15: "an attachment point by itself then
+    // position (decided 2026-11-15: "an attachment point by itself then
     // linked"): linked with the list, the Link or the Move attachment
     // point tool.
     table.insert("unlinked", toml_edit::value(true));
@@ -542,7 +542,7 @@ fn length_or_leg(t: &StructureType, tops: &[String], l: f64) -> Item {
 
 /// Moves a joint, a point or a wire point to `at`: a point on a joint
 /// stays linked to it, its offset the new distance from it (the joint
-/// does not move: owner decision 2026-10-21,
+/// does not move: decided 2026-10-21,
 /// [`crate::links::move_point`]); a joint moved takes the points on it
 /// along (their offsets kept); a member does not move.
 pub fn move_to(
@@ -629,7 +629,7 @@ pub fn member_roll(m: &ohl_structures::structures::TypeMember) -> f64 {
         .map_or(0.0, |a| a.radians())
 }
 
-/// The roll of member `id` (owner 2026-11-04: "a correction angle for the
+/// The roll of member `id` (decided 2026-11-04: "a correction angle for the
 /// members to rotate them on their axis"), radians: written in degrees
 /// (`roll = "90 deg"`, to 0.01°, within ±180°), removed at 0. It turns the
 /// member's cross-section about its axis — after its `orientation` when
@@ -910,7 +910,7 @@ pub enum StringChange {
     /// A post's clamp's direction in plan in the structure's axes, degrees
     /// (none: towards the jumper's other end).
     ExitDirection(Option<f64>),
-    /// A hinged post's hinge friction, N·m (none: frictionless; owner,
+    /// A hinged post's hinge friction, N·m (none: frictionless; decided
     /// 2026-11-15).
     HingeFriction(Option<f64>),
 }
@@ -1611,7 +1611,7 @@ pub fn set_analysis_field(doc: &mut DocumentMut, field: &str, typed: &str) -> Re
 }
 
 /// What the structure's tension-only members carry in compression
-/// (`[analysis] tension_compression`, owner 2026-11-15): `none` writes
+/// (`[analysis] tension_compression`, decided 2026-11-15): `none` writes
 /// `"none"` (no compression: slack once shortened) and raises the file to
 /// version 14 ([`ohl_structures::structures::TENSION_COMPRESSION_VERSION`],
 /// so that an older program says the file is newer instead of refusing
@@ -1630,7 +1630,7 @@ pub fn set_tension_compression(doc: &mut DocumentMut, none: bool) -> Result<(), 
 }
 
 /// The optional redundant-member check (`[analysis] redundant_force`,
-/// percent; owner 2026-11-15), as typed: a percentage above 0, at most 100
+/// percent; decided 2026-11-15), as typed: a percentage above 0, at most 100
 /// (`2.5`, `2.5 %`) writes it and raises the file to version 16
 /// ([`ohl_structures::structures::REDUNDANT_FORCE_VERSION`]); empty removes
 /// it (the check off), the version left as it is.
@@ -1664,7 +1664,7 @@ pub struct GradeSet {
     pub missing: usize,
 }
 
-/// The bolt grade of the bolts of `members` (the owner's decision of
+/// The bolt grade of the bolts of `members` (the decision of
 /// 2026-11-19: "add a command to set it"; OHL-Structure's Design › Bolt
 /// grade…): `Some(grade)` writes it as a `[[bolt_grade]]` (one of the same
 /// name replaced) and `bolt_grade = "<grade>"` on each member, raising the
@@ -1784,7 +1784,7 @@ pub fn set_bolt_grade(
 
 /// One of the structure's default minimum bolt distances
 /// (`[default_bolt_minimums]` `end`, `edge` or `spacing`, in bolt
-/// diameters; owner 2026-11-18, third round), as typed: a number above 0
+/// diameters; decided 2026-11-18, third round), as typed: a number above 0
 /// (`1.5`, `1.5 d`) writes it and raises the file to version 18
 /// ([`ohl_structures::structures::DEFAULT_BOLT_MINIMUMS_VERSION`]); empty
 /// removes it (the starting value again: end and edge 1.5, spacing 3), the
@@ -1831,7 +1831,7 @@ pub fn set_default_bolt_minimum(
     Ok(())
 }
 
-/// The optional climbing-load check (`[analysis] climbing_load`; owner
+/// The optional climbing-load check (`[analysis] climbing_load`; decided
 /// 2026-11-15), as typed: a force above 0 (`1100 N`, `1.1 kN`; a plain
 /// number in N) writes it and raises the file to version 16
 /// ([`ohl_structures::structures::CLIMBING_LOAD_VERSION`]); empty removes it

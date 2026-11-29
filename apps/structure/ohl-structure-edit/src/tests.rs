@@ -120,7 +120,7 @@ fn deleting_a_joint_takes_its_members_points_and_strings() {
 }
 
 /// A point on a joint moved stays on it, its offset the distance; the
-/// joint does not move (owner decision 2026-10-21: the link follows
+/// joint does not move (decided 2026-10-21: the link follows
 /// edits).
 #[test]
 fn moving_a_point_on_a_joint_keeps_the_joint() {
@@ -528,7 +528,7 @@ fn analysis_settings_are_edited() {
     assert!(doc.get("analysis").is_none());
 }
 
-/// What the tension-only members carry in compression (owner
+/// What the tension-only members carry in compression (decided
 /// 2026-11-15): no compression writes `tension_compression = "none"` and
 /// raises a file of a version to 14 (one without a version stays
 /// without), read back by the structure; back to the default removes
@@ -564,7 +564,7 @@ fn tension_compression_is_edited() {
     assert!(doc.get("version").is_none());
 }
 
-/// The optional checks (owner 2026-11-15): a redundant force and a
+/// The optional checks (decided 2026-11-15): a redundant force and a
 /// climbing load typed write their keys and raise the file to version 16,
 /// read back by the model; empty removes them (the version kept); a
 /// typing that is not a percentage or a force is refused before anything
@@ -609,7 +609,7 @@ fn the_optional_checks_are_edited() {
     assert!(text.contains("version = 16"), "{text}");
 }
 
-/// The default minimum bolt distances (owner 2026-11-18, third round): a
+/// The default minimum bolt distances (decided 2026-11-18, third round): a
 /// number typed (in bolt diameters, `2 d` too) writes it into
 /// `[default_bolt_minimums]` and raises the file to version 18, read back
 /// by the structure; a typing that is not above 0 is refused; empty
@@ -640,7 +640,7 @@ fn the_default_bolt_minimums_are_edited() {
     assert_eq!(read(&doc).default_bolt_minimums, None);
 }
 
-/// The bolt grade command's edit (owner 2026-11-19): SIA 263 Table 2's 8.8
+/// The bolt grade command's edit (decided 2026-11-19): SIA 263 Table 2's 8.8
 /// on two members writes its `[[bolt_grade]]` with its source and the
 /// members' `bolt_grade`, raises the file to version 21 and reads back; set
 /// again it changes nothing; another grade on one member adds its record;
@@ -986,7 +986,7 @@ fn advice_on_points_and_joints() {
     );
     // Level 3 lacks a section on each member (from the section library
     // or the file's own [[section]]s: few, each named). The new point
-    // stands alone (owner 2026-11-15): allowed beside the 3D structure,
+    // stands alone (decided 2026-11-15): allowed beside the 3D structure,
     // warned in the Advice above, not a lack of the level.
     let level = level_items(&m);
     assert_eq!(level.len(), 2, "{m:?}");
@@ -1619,7 +1619,7 @@ fn a_weld_gets_its_size_and_length() {
     );
 }
 
-/// Plates welded to each other (owner 2026-11-04: a welded plate is
+/// Plates welded to each other (decided 2026-11-04: a welded plate is
 /// several plates welded together): a pair welded and unwelded, the
 /// 2026-11-03 `kind = "welded"` written as what it is read as, a plate
 /// removed taken out of the others' `welded_to`; a welded plate made for
@@ -1724,7 +1724,7 @@ fn plates_are_welded_together() {
     assert!(t.plates.iter().any(|p| p.id == g3));
 }
 
-/// A member's roll (owner 2026-11-04: its correction angle about its
+/// A member's roll (decided 2026-11-04: its correction angle about its
 /// axis): written in degrees within ±180°, removed at 0, read back.
 #[test]
 fn a_member_roll_is_written_in_degrees() {
@@ -1841,7 +1841,7 @@ fn continuous_ends_splices_and_faces_are_edited() {
     assert!(t.splices.is_empty() && t.connection("M1", &j).is_none());
 }
 
-/// The option "joint details in the calculation" (owner 2026-11-11): one
+/// The option "joint details in the calculation" (decided 2026-11-11): one
 /// key at the top of the file, the file raised to version 11, one undo
 /// step; off, the key is gone. On a level 3 tower (example type-02, no
 /// connections) it is not applied, and the To do list for level 4 names

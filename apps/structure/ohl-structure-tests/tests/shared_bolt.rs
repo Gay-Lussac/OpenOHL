@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! **One bolt through two light ends and the flange, checked by hand**
-//! (O44 L34, the owner's answer 2), end to end through the link as
+//! (O44 L34, decision 2), end to end through the link as
 //! OHL-Structure runs it, on an invented joint.
 //!
 //! The joint: a 100 × 10 leg angle (root radius 12 mm) running on through

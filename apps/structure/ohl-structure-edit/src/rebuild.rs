@@ -305,7 +305,7 @@ pub fn write(
         }
     }
     // The joints they left: no longer attach joints once nothing is on
-    // them (owner 2026-11-16).
+    // them (decided 2026-11-16).
     crate::links::release_joints(doc, &left);
     ensure_version(doc);
     Ok(report)
