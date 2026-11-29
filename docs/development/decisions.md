@@ -8506,7 +8506,7 @@ pass returned to the full tolerance.
 ## 2026-11-15
 
 **A weather case's own wind direction is kept and never turned by the
-display** (owner's report: "the duplicate detection doesnt recognise the
+display** (reported 2026-11-15: "the duplicate detection doesnt recognise the
 angle for the winds and offers to merge 2 winds coming from different
 directions"). Cause: a weather case written with `wind_direction` 90 /
 270 ("right" / "left") was read as the across rule with its side and
@@ -8520,8 +8520,8 @@ direction given is kept in memory (its side in `wind_from`, the across
 rule from it bit for bit); a case with its own direction (across or at an
 angle) is never turned by the display — as it is, its mirror drawn with
 *both* — and the display's choice applies to the cases without a
-direction exactly as before (owner's rule: "the current cases need to be
-identical"; `wind_direction_identical` unchanged). `same_physics`: 90°
+direction exactly as before (**Decision (2026-11-15):** "the current
+cases need to be identical"; `wind_direction_identical` unchanged). `same_physics`: 90°
 and 270° never the same; a case without a direction and one with its own
 direction across from the same side not the same either (one follows the
 display, the other does not); the merge window lists the cases only the
@@ -8537,7 +8537,7 @@ their own `wind_from` / `wind_direction` still win, as before. Built, not
 approved yet.
 
 **Attachment points moved from joint to joint; the two applications tell
-each other** (owner: *"on OHL-Structure, the attachment points on point
+each other** (asked 2026-11-15: *"on OHL-Structure, the attachment points on point
 and strings can not be moved from a joint to another in the list where
 it should and i would like to have a tool to move attachment points
 where i can click on a joint with an attachment point and move it to
@@ -8586,7 +8586,7 @@ approved yet.)
   point X linked to no joint: the strings hanging from it are not
   attached to the 3D structure* naming them (`unlinked_words`), and in
   OHL-Structure's Advice. Before, OHL-Design refused the whole check of
-  a structure with an unlinked point; the owner's rule makes it a
+  a structure with an unlinked point; the rule above makes it a
   warning. A linked point's offset moment is unchanged.
 - **Points and joints apart**: a string whose top names a joint is
   refused with the fix; the separate model's fallback from a joint id to
@@ -8613,10 +8613,10 @@ approved yet.)
   OHL-Structure)*.
 
 **Structure flexibility, phase 3: the interface loop and calculation
-level 3** (owner: "go ahead with phase 3 of the flexibility plan"; built,
-in active development, not approved yet;
+level 3** (**Decision (2026-11-15):** "go ahead with phase 3 of the
+flexibility plan"; built, in active development, not approved yet;
 [theory](../theory/structure-flexibility.md#the-interface-loop)). As the
-owner's answers to the plan decided: the wires and the structures meet
+decisions on the plan settled: the wires and the structures meet
 only at the attachment points, the whole line coupled at once; pass 0 is
 the rigid solve (bit for bit); the structures answer u = C (F − F_ref),
 C condensed at the stringing state (the tangent there), three
@@ -8635,7 +8635,7 @@ point (`ohl_loads::solve_line_flexible`) and, for testing, `ohl line …
 --calculation-level 3`, which prints the displacements and the change
 against rigid after the rigid results and says that every check, the
 structure checks included, still uses the rigid solve (the larger of
-rigid and flexible, the owner's rule for the structure checks, comes
+rigid and flexible, the rule decided for the structure checks, comes
 with phase 4, as do the structures' own wind and ice in their
 deflection — until then **not on the safe side** for leeward clearances,
 said). Hand cases: a span on a spring and on a pole against the elastic
@@ -8647,7 +8647,7 @@ hot-case sag of rigid larger (conservative, slightly), the longitudinal
 load next to an unbalance lower when flexible.
 
 **The Load cases library shows the values a case does not give, and
-"as the wires" says the wires' actual direction** (owner: "on the load
+"as the wires" says the wires' actual direction** (asked 2026-11-15: "on the load
 case library, the default should show what the value is even if greyed
 out for example the ice and snow on the structure or the wind factor";
 and "the default cases for the wind ahead and back said 'as for the
@@ -8679,7 +8679,7 @@ active development, not approved yet:
   own `wind_direction`) and in the doc comments of `ohl-loads`.
 
 **The Structure loads window: Run to compute, the library followed, the
-groups run** (owner reports: "i added the default structure loads in the
+groups run** (reported 2026-11-15: "i added the default structure loads in the
 library and it does not appear in the compute structure loads"; "when
 the load cases in the library are edited and saved, the compute load
 case doesn't update the load case library"; "if i restart the project
@@ -8752,13 +8752,14 @@ active development, not approved yet:
    two steps undo in order.
 
 **Member wind on inclined members: SIA 261 inclination factors and
-force coefficients** (owner: "go ahead with your recommendations"). A
+force coefficients** (**Decision (2026-11-15):** "go ahead with your
+recommendations"). A
 review found the member wind of the structures **not on the safe side**:
 the force on a member at an angle θ to the wind was reduced with sin²θ,
 where SIA 261:2014 Tableau 74 (p. 112, "Coefficients pour treillis
 spatiaux") reduces it with ≈ sin θ for round bars and far less for
-sharp-edged profiles (0.88 at 45° against 0.5). The owner decided five
-points; built, in active development, not approved yet:
+sharp-edged profiles (0.88 at 45° against 0.5). Five points decided;
+built, in active development, not approved yet:
 
 1. **Default inclination factor** k(β), β = 90° − θ the angle between the
    wind and the member's normal (θ in 3D, the force normal to the member in
@@ -8768,10 +8769,10 @@ points; built, in active development, not approved yet:
    area: the straight line lies up to 0.3 % below it under 9°); sin θ for
    round bars and tubes, raised to Tableau 74's own ratios c_β/c_β(0) where
    larger (up to 2 %, at 30°).
-2. **Below θ = 30°** (β > 60°, no value in the standard): first decided
-   as the 30° factor held (0.8, round 0.5); the same day, on the
-   recheck, the owner chose instead (again "go ahead with your
-   recommendations") to **taper** it with the projected area,
+2. **Below θ = 30°** (β > 60°, no value in the standard): **Earlier
+   decision (2026-11-15):** the 30° factor held (0.8, round 0.5).
+   **Decision (2026-11-15, on the recheck):** again "go ahead with your
+   recommendations" — to **taper** it with the projected area,
    k(θ) = k(60°) · sin θ / sin 30° — 1.6 sin θ sharp-edged, sin θ round —
    continuous at 30°, 0 along the wind, never below sin θ; a curve given as
    data tapered the same way beyond its last angle. An assumption,
@@ -8831,9 +8832,10 @@ factor](../theory/structure-wind.md#inclination-factor) and [Force
 coefficient](../theory/structure-wind.md#force-coefficient-when-no-drag-is-given).
 
 **Redundant members, climbing, local displacements, tension-only notes,
-read-only CLI, the 60 N/m ice above 1000 m** (owner, after a review of a
-real line's redundant members: "go ahead with your recommendations", then
-"for the 60 it should only be applied above 1000m"). Built (not approved
+read-only CLI, the 60 N/m ice above 1000 m** (**Decision
+(2026-11-15)**, after a review of a real line's redundant members: "go
+ahead with your recommendations", then "for the 60 it should only be
+applied above 1000m"). Built (not approved
 yet):
 
 - **The unexplained gap on a cross-arm's plan bracing** (a review on a
@@ -8896,7 +8898,7 @@ yet):
   line without it gives the case to every structure (more load). Line file
   still version 18 (groups and own lists are unreleased).
 
-**Default weather and load cases** (owner): "can you have in the software
+**Default weather and load cases** (asked 2026-11-15): "can you have in the software
 by default a few weather cases like -20° 0° 10° 20° 40° 80° 10° + 300Pa
 wind and 0° + 20N/m Ice and 0° + 60 N/m ice then also have some default
 load cases for pylons like -20°, 10°, 40°, 10° + 300 Pa wind left, and
@@ -8910,8 +8912,8 @@ backward to test the pylons." Built (not approved yet):
   4), embedded in `ohl_weather::default_cases` and
   `ohl_loads::default_load_cases`. Every description says "default case,
   arbitrary values for checking (not from a design code)": the values are
-  the owner's, not a standard's.
-- The ice cases give no density (the owner gave none): glaze ice, the
+  the ones asked for, not a standard's.
+- The ice cases give no density (none was given): glaze ice, the
   smallest iced diameter for the weight — NOT ON THE SAFE SIDE for the
   clearances to the iced surface, said in their descriptions (they have
   no wind, so the table's note does not show for them).
@@ -8951,7 +8953,7 @@ backward to test the pylons." Built (not approved yet):
 - The tutorial unticks the defaults (it works with the starter's five
   weather cases and its screenshots).
 
-**Wind at any direction** (owner). Asked: *"it would be nice to be able
+**Wind at any direction**. Asked (2026-11-15): *"it would be nice to be able
 to have in the weather cases the possibility to have any angle with 0°
 being along the alignment and 90° right of the alignment and a given value
 of wind"*; on the drafted plan: *"yes go ahead and the current cases need
@@ -8986,14 +8988,14 @@ test with digests of every number written). The single theory page:
 the wires too (see the entry for the defaults).
 
 **Tension-only members: a per-model setting for their compression**
-(owner). The owner first asked that "the tension only members should be
+(**Earlier decision (2026-11-15):** "the tension only members should be
 assumed to hold no compression, not even until buckling". Made the rule
 for every model and measured on a real line, it broke 31 of 73 towers
-(attachment joints held only by tension-only members), so the owner
-chose: "Add a per-model analysis setting… compression up to buckling
+(attachment joints held only by tension-only members), so — **Decision
+(2026-11-15):** "Add a per-model analysis setting… compression up to buckling
 (today, the default) or no compression. You can switch a model to no
 compression and see the towers that then lose a support, named. Nothing
-changes for existing models until you switch." Built (not approved yet):
+changes for existing models until you switch.") Built (not approved yet):
 `[analysis] tension_compression = "buckling"` (the default, the decision
 of 2026-10-19 with the design-resistance cap of 2026-11-08) or `"none"`
 (slack as soon as shortened) in structure models (version 6) and
@@ -9013,8 +9015,8 @@ structfe-016 (the X panel set to none); structfe-011 and every test of
 the default unchanged ([theory](../theory/structures-fe.md#tension-only-members-compression-up-to-their-buckling-load-or-none),
 [user guide](../user-guide/structure-analysis.md#tension-only-members)).
 
-**Galloping ellipses made safe** (owner, answering the review's open
-points: "make it safe"). Built, in active development, not approved
+**Galloping ellipses made safe** (**Decision (2026-11-15)** on the
+review's open points: "make it safe"). Built, in active development, not approved
 yet:
 
 - **Every loop's middle is a station**: the ellipses are compared at
@@ -9050,8 +9052,8 @@ yet:
   compared at the loops' middles, a swung wire sized from the sag in its
   plane), new calculation `galloping.span`.
 
-**Lightning shielding: a cross-section at each structure** (owner: "yes
-if fast else only as today"). Each span is now cut at its two structures
+**Lightning shielding: a cross-section at each structure** (**Decision
+(2026-11-15):** "yes if fast else only as today"). Each span is now cut at its two structures
 too, beside the middle of each step; at a structure a wire whose clamp
 lies within half a step of the plane (a suspension string swung along
 the line, a short strain string) is taken at its clamp
@@ -9070,7 +9072,7 @@ structures are marked (`Cut::at_structure`, in `ohl lightning --json`;
 the window's cross-section title says *at structure …*).
 
 **Which structures take a case: manual, where the case is defined, per
-position** (owner: "Okay for automatic grouping but manual should always
+position** (**Decision (2026-11-15):** "Okay for automatic grouping but manual should always
 be available where load cases rules are defined and on which pylon they
 apply with a list of them. Not per type but per position: if 2 pylons are
 the same type they can still get different load cases based on the
@@ -9128,8 +9130,9 @@ approved yet:
   an own list's picks and exclusions (tested).
 
 **Structure flexibility in the line solve: plan approved, phases 0–2
-built** (owner, on the plan for calculation levels 3 and 4: "keep the
-larger of rigid and flexible, otherwise your recommendations"). Decided:
+built** (**Decision (2026-11-15)** on the plan for calculation levels 3
+and 4: "keep the larger of rigid and flexible, otherwise your
+recommendations"). Decided:
 calculation level 3
 first, level 4 on the same loop; wires and structures coupled by an
 iteration on the attachment points' displacements (each keeps its own
@@ -9168,8 +9171,9 @@ reference solve about half), not the tens of milliseconds first
 estimated — once per type, extension and reference, kept by its key.
 
 **A jumper-held pivoting post is solved together with its jumper; the
-hinge stays frictionless, with an optional friction** (owner's answers to
-the two questions left by the pivoting post below: *"No friction moment"*;
+hinge stays frictionless, with an optional friction** (**Decision
+(2026-11-15)** on the two questions left by the pivoting post below:
+*"No friction moment"*;
 *"Should the jumper be solved together with the post? — yes"*; then, on the
 hinge, *"keep that written for the pylon but keep it frictionless for now
 with an option to add it if needed"*).
@@ -9218,7 +9222,7 @@ with an option to add it if needed"*).
   found while checking the coupled balance against the reference.
 - **Hinge friction** (`hinge_friction_nm`, N·m, a hinged post's; line file
   version **19**, `.ohls` **15** — each written only when a string gives
-  one): frictionless by default (the owner's choice: safe for the post and
+  one): frictionless by default (as decided: safe for the post and
   for its swing); with a value, **stick and slip** about the free line from
   where the post is given in every solve — the hinge holds the post there
   while the moment needed is at most the friction, else the post turns
@@ -9241,7 +9245,8 @@ with an option to add it if needed"*).
   fixed posts, posts a section holds without a friction, posts held by two
   braces off the line.
 
-**A pivoting post is held by what is attached to it** (owner: "Pivoting
+**A pivoting post is held by what is attached to it** (**Decision
+(2026-11-15):** "Pivoting
 should simply be tied to the jumper or piece it's attached to. And while
 nothing is attached to it it should just move freely. It's not the best
 solution but it should represent the truth. If braced then some degrees
@@ -9257,7 +9262,7 @@ about the line through their bases.
   vertical axis (no weight to swing them back, as a hanging V has), so
   that solve turned the post without end and the rolling never settled.
 - **Model chosen**: the section's solve already holds the post's top as
-  the owner decided — a free node held by the post and brace as bars and
+  decided — a free node held by the post and brace as bars and
   by the wire clamped there: it swings along the line until the spans'
   pulls balance, as a suspension string swings (`solve::Shape::Pivot`,
   `pivot_axis`). Only the sharing in the blocks changes: there the post
@@ -9307,14 +9312,14 @@ members that bend (or trusses) meet is left out and said NOT ON THE SAFE
 SIDE; before, it was put there and the solve refused the case once those
 members were bowed or slack.
 
-**Background imports in File › Import** (owner: "in line terrain there
+**Background imports in File › Import** (asked 2026-11-15: "in line terrain there
 are the imports for dxf and orthophotos... can you move them to the file
 -> imports so that it stays coherent with the rest"): File › Import ›
 Orthophotos or maps… and DXF drawing…; Line › Terrain › Backgrounds keeps
 what is shown and Remove backgrounds….
 
 **The galloping ellipses check reviewed, its own user-guide page**
-(owner: "can you also make a review and explanation page in the books
+(asked 2026-11-15: "can you also make a review and explanation page in the books
 for the galloping ellipses check"). The window follows the
 [check pages](check-pages.md): [its own page](../user-guide/galloping.md)
 (what it answers, the check step by step with drawings, every setting,
@@ -9346,12 +9351,16 @@ theory does (it said *b* and *c*). Results are unchanged, but for:
   weather case with wind (the ellipses sized from the swung wires'
   vertical sag). The method is not changed; the theory explains each,
   and the simplification of comparing at the stations only.
-- Open for the owner: the loops' middles as stations; a pair beyond the
-  table checked at the last row or not checked; the window refusing a
-  case the file does not name; which sag in a case with wind.
+- Open points of the review: the loops' middles as stations; a pair
+  beyond the table checked at the last row or not checked; the window
+  refusing a case the file does not name; which sag in a case with wind.
+  **Decision (2026-11-15):** "make it safe", see [the galloping ellipses
+  made safe](#2026-11-15), above (the loops' middles, the pair beyond the
+  table and the sag; the window refusing a case the file does not name
+  is not taken up there).
 
 **Lightning shielding: its own user-guide page, and what its review
-found** (owner: "lightning shielding needs a link to its own page too").
+found** (asked 2026-11-15: "lightning shielding needs a link to its own page too").
 The window gets the check pages' treatment
 ([check pages](check-pages.md) §6): its own page
 ([Lightning shielding](../user-guide/lightning-shielding.md)), opened by
@@ -9392,14 +9401,14 @@ writing the page:
   from above could not reach.
 
 **Load cases made simple: groups of structures, the library cases only**
-(owner: "in line criteria loads for structure there's an old part for the
+(asked 2026-11-15: "in line criteria loads for structure there's an old part for the
 load cases that makes no sense to have anymore. also the loadcase library
 and loadcases per structure type should be moved to structures and maybe
 reworked in this new concept. i was a bit confused on how to do things so
 please make them simpler and more understandable. i think most of the
 features here are doubled with simply defining load cases and then have
-them attributed in groups of pylons"; the plan of 2026-11-14 approved
-with "go ahead with your recommendations"). Built, in active development,
+them attributed in groups of pylons"; **Decision (2026-11-15):** the
+plan of 2026-11-14 approved with "go ahead with your recommendations"). Built, in active development,
 not approved yet:
 
 - **Line › Criteria › Loads for structures is gone.** A placed structure
@@ -9460,13 +9469,14 @@ not approved yet:
 5. *A deleted structure* stays in the groups that picked it (shown *(not
    in the line)*, left out); a renamed one follows.
 6. Rules on the height and the ground elevation (in the plan of
-   2026-11-14) are not built: the owner's list named types, angle,
+   2026-11-14) are not built: the list asked for named types, angle,
    station and dead end.
 
-**Ice on the structures from the wires' ice, with a factor** (owner: "for
-the ice on the load cases can you also add a factor as for the wind to
-change the value compared to the conductor weather cases"; asked which
-factor, the owner chose a factor on the conductor ice): load case file
+**Ice on the structures from the wires' ice, with a factor** (asked
+2026-11-15: "for the ice on the load cases can you also add a factor as
+for the wind to change the value compared to the conductor weather
+cases"; on which factor, **Decision (2026-11-15):** a factor on the
+conductor ice): load case file
 version 6 — `[case.structure] ice = "weather"` puts the weather case's
 ice thickness on the wires on every structure taking the case (density:
 the case's, the weather case's, else glaze ice as on the wires; a weather
@@ -9480,7 +9490,7 @@ choice, not judged. The Load cases library form: *the wires' ice* and
 case uses either.
 
 **Post insulators on structure types, drawn in OHL-Structure** (the post
-plan's phase 2c, steps 2 and 3; owner, 2026-11-14: "the post insulator
+plan's phase 2c, steps 2 and 3; asked 2026-11-14: "the post insulator
 might be needed on pylons too", "decide if its base is hinged or not"): a
 structure type's string can be a post with every field of a line's post —
 `post`, `hinged`, `cantilever_load`, `exit_angle`, `exit_direction`
@@ -9513,7 +9523,7 @@ base is straight above the post's (the shape of the *braced* preset)
 turns freely along the line, both members being pinned; with unbalanced
 pulls the section's rolling does not settle and the section is reported
 not solved (its loads missing, said — nothing unsafe is computed). How
-pivoting line posts are to be modelled is the owner's question; two
+pivoting line posts are to be modelled was an open question; two
 braces hold it (*answered the same day: [a pivoting post is held by what
 is attached to it](#2026-11-15), above*). Not yet: posts on the type in OHL-Design's type workspace
 table (they are kept there, not shown as a column), a post's ratings
@@ -9521,7 +9531,7 @@ shown in OHL-Structure.
 
 ## 2026-11-14
 
-**Post insulators on pylons in OHL-Structure** (owner: "the post
+**Post insulators on pylons in OHL-Structure** (asked 2026-11-14: "the post
 insulator might be needed on pylons too"; "decide if its base is hinged or
 not to have moments or not transmitted to the pylon keeping the unsafe
 warnings if a moment is transmitted into a truss"): the line sends a fixed
@@ -9542,7 +9552,7 @@ weight and wind are not in the loads, said NOT ON THE SAFE SIDE for its
 foundation; a pedestal structure type (OHL-Structure) is left for later.
 
 **Post insulators, third step: the Add post insulator tool** (the post
-plan's phase 3; owner: "go ahead for the rest" — of the posts): a tool of
+plan's phase 3; **Decision (2026-11-14):** "go ahead for the rest" — of the posts): a tool of
 the Structures theme (its icon `add-post.svg`), and on the right-click
 menu of a structure or a point; the strings window's shapes *upright*,
 *horizontal* and *braced* post (1.5 m to start from); every string's
@@ -9554,7 +9564,7 @@ limits. The limits' help no longer says they are not checked (the string
 check checks them since 2026-10-24).
 
 **Local conditions reach OHL-Structure** (phase 1c of the load cases
-review, owner's answer 3): Checks › Structure loads › Use local
+review, decision 3): Checks › Structure loads › Use local
 conditions is kept with the project (project setting
 `app.structure_loads.<line>`, as the other check windows keep theirs:
 no line file change), and the loads written for a placed structure
@@ -9567,8 +9577,8 @@ lower than the line check's at a structure with `wind_static` above 1,
 open structures' line values. The line results take it too (one rule:
 the switch means every case takes the local conditions).
 
-**One name, one meaning** (phase 1b of the load cases review, owner's
-answers 4 and 7): a weather case sent to the structures (Loads for
+**One name, one meaning** (phase 1b of the load cases review,
+decisions 4 and 7): a weather case sent to the structures (Loads for
 structures) with the name of a load case of the library is sent as
 `<name> (weather case)` and said in OHL-Structure's status block;
 before, both arrived as `everyday`, OHL-Structure took the first (the
@@ -9587,7 +9597,7 @@ creep-stretch case itself was not sent (its values missing, said in the
 note); the line's own weather cases now go along.
 
 **Never silently absent: renamed or deleted load cases, a faulty case**
-(phase 1a of the load cases review, owner's answers 5 and 6): a structure
+(phase 1a of the load cases review, decisions 5 and 6): a structure
 whose case set names cases not in the load case library is **not
 checked** — said in every case's notes, in the usage (never a pass; a set
 naming only such cases is listed in every case with no loads), in the
@@ -9607,8 +9617,8 @@ of every structure. The line's own check still stops at a faulty case
 and says why (visible, nothing passes).
 
 **Load cases between OHL-Design and OHL-Structure: the model, and the
-texts said right** (owner, approving the review of how load cases reach
-the structures, with its recommended answers): *the line transfers what
+texts said right** (**Decision (2026-11-14):** the review of how load
+cases reach the structures approved, with its recommended answers): *the line transfers what
 the wires do* — forces per load case, per wire set, back and ahead —
 *the structure side decides what acts* (factors, the cases it takes,
 back and ahead shares, points left out) *and checks it*; construction
@@ -9626,7 +9636,7 @@ OHL-Structure's "the project has no load cases" now shows when the line
 has no load case library and sends no weather case (the line's message
 began with other words: `ohl_structure_loads::NO_LOAD_CASE_FILE`).
 
-**Field cuts and steps fail on their own** (owner: on a real line the 2D
+**Field cuts and steps fail on their own** (reported 2026-11-14: on a real line the 2D
 cuts at buildings "failed because of one unconnected cable and all
 results got aborted … for cuts those that work get their results reported
 and those that fail get an error"): in the magnetic and electric fields
@@ -9636,7 +9646,7 @@ cuts, volumes) when another fails; Stop still ends the run. Notes
 beginning NOT COMPUTED are drawn in the error colour, NOT ON THE SAFE
 SIDE in the warning colour, in both field windows.
 
-**Staking table** (owner: "can you go ahead and make a staking table",
+**Staking table** (asked 2026-11-14: "can you go ahead and make a staking table",
 after the gap list against the established line-design program named a
 staking report as missing; then "it would be better to have it under
 structure"): Line › Structures › Staking table… and `ohl
@@ -9652,8 +9662,8 @@ type's supported joints (guy anchors included, unlabelled); no reference
 stakes, foundation sizes or excavation ([Staking
 table](../user-guide/staking-table.md)).
 
-**Post insulators, second step** (owner: "go ahead with the next
-steps"):
+**Post insulators, second step** (**Decision (2026-11-14):** "go ahead
+with the next steps"):
 
 1. **A jumper's load on a clamp fixed to the structure** (a post's top,
    a wire point without strings) goes into that clamp's force on the
@@ -9684,9 +9694,10 @@ steps"):
 6. Not yet: posts on the ground, the Add post tool, the rigid conductor
    on posts, a post's deflection.
 
-**Post insulators, first step** (owner: "go ahead with post"; "on the
-post the flexible should come in and have a fixed exit angle"; the
-plan's open questions taken with defaults, said in the plan: a post is
+**Post insulators, first step** (**Decision (2026-11-14):** "go ahead
+with post"; "on the post the flexible should come in and have a fixed
+exit angle"; the plan's open questions taken with defaults, said in the
+plan: a post is
 rigid, posts on structures first, in OHL-Design):
 
 1. The insulator library's `kind = "post"` (version 6) with its height
@@ -9707,7 +9718,7 @@ rigid, posts on structures first, in OHL-Design):
    Add post tool, the rigid conductor on posts
    ([Post insulators](../theory/post-insulators.md)).
 
-**Wind on rigid jumpers' end forces** (owner: "go ahead with post and
+**Wind on rigid jumpers' end forces** (asked 2026-11-14: "go ahead with post and
 applying wind to jumpers but I thought wind was applied?"). Wind was
 applied to every flexible jumper, and the default estimate of a jumper's
 load on its clamps carried a rigid jumper's wind too; but a rigid
@@ -9719,7 +9730,7 @@ on every jumper ([Jumpers](../theory/jumpers.md#rigid-jumpers)). The
 rigid piece's own tube section moves to the rigid conductor (post
 insulators plan, phase 5).
 
-**Tap and spacer clamps; objects on each subconductor** (owner: "for the
+**Tap and spacer clamps; objects on each subconductor** (asked 2026-11-14: "for the
 objects on the line, it doesn't by default adapt to the number of
 conductors in the bundle … it's important to have the theory explain the
 use of a tap clamp vs a spacer clamp and where it can be mounted. As
@@ -9745,7 +9756,7 @@ option to multiply the weight with a ticked box is nice"):
    objects, the tap clamp against the spacer clamp and where each may be
    mounted, bundles, the assumptions marked.
 
-**Imports without opening the project again** (owner: "i wonder if it's
+**Imports without opening the project again** (asked 2026-11-14: "i wonder if it's
 necessary to have a restart when lidar data, orthophotos or dxf are
 imported. could we avoid it?" — "go ahead"). After a LiDAR import the
 point cloud is read again on its own thread as the project's opening
@@ -9763,15 +9774,15 @@ cuts, the sheets' preview); what was imported is switched on. The
 weather cases solved, the windows, the camera and the selection stay.
 Opening the project again stays only for checking out another version.
 
-**Snap marker lag** (owner: "since adding the red dot, the 3d view on
+**Snap marker lag** (reported 2026-11-14: "since adding the red dot, the 3d view on
 [a real line] is slower"): the click's search made the list of every clickable
 piece again at each pointer move (16 ms on a real line) and projected
 all of it; the list is now kept per model and culled by boxes — the
 same pick, 30 ms → 1.8 ms a move ([performance](performance.md#measuring-benchmark-desktop-application)).
 
 **Four tool behaviours settled, OHL-Structure's tool windows, the tool
-pages' guidelines** (owner, answering the open points of the tool window
-rework: "1) close it 2) same it should not use tools 3) not an editing
+pages' guidelines** (**Decision (2026-11-14)** on the open points of
+the tool window rework: "1) close it 2) same it should not use tools 3) not an editing
 tool. Viewer can use it 4) removes anything hanging of it 5) go ahead
 with structure next. Also write this in the design as for the checks
 pages, how the tool pages should be"):
@@ -9800,7 +9811,7 @@ pages, how the tool pages should be"):
    and a tool's section of the user guide are built.
 
 **Tool windows made friendlier, tool pages in the book, the tutorial
-with screenshots** (owner: "improve the tutorial with screenshots and
+with screenshots** (asked 2026-11-14: "improve the tutorial with screenshots and
 create the tool pages in the book to make it easier to understand what
 they do as well as improving the small windows that open from the tools
 when something is clicked to make it user friendlier for humans that
@@ -9818,19 +9829,19 @@ Cancel…). New pages: [Tools](../user-guide/tools.md) and one per theme
 of the inventory, and OHL-Structure's tools; every tool has a section,
 checked by a test. The tutorial shows the windows of its steps, made by
 the test that does its steps. Before and after pictures of the windows
-for the owner: local-data/reviews/tool-windows/.
+for review: local-data/reviews/tool-windows/.
 
 ## 2026-11-13
 
-**Checks › Internal clearances… is an entry, not a submenu** (owner:
-"there's an internal clearances sub menu. i think it's not necessary
+**Checks › Internal clearances… is an entry, not a submenu** (asked
+2026-11-13: "there's an internal clearances sub menu. i think it's not necessary
 since there is only one and with the same name. if we need more we'll
 redesign this later"). The submenu held one item of the same name and a
 short description; the entry opens the window directly and its tooltip
 carries the description. Nothing else changes.
 **Route plan: the paper chosen automatically, its own route, no link to
 the sheets; a user guide page for it and for the profile sheets**
-(owner: "in the route plan i would also like to have an optimal selection
+(asked 2026-11-13: "in the route plan i would also like to have an optimal selection
 of paper for the plan and i don't understand why there is a link to the
 sheets in this window. please remove it. also for both the route plan and
 the sheets, add a explanation page as for the checks").
