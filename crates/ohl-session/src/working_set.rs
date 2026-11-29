@@ -10,7 +10,7 @@
 //! desktop works alone: a replica is a project file holding a part of a
 //! line ([`mod@crate::part`]) with a few meta keys more.
 //!
-//! **Picking** ([`Pick`], owner 2026-11-16): whole routes; a part of a
+//! **Picking** ([`Pick`], decided 2026-11-16): whole routes; a part of a
 //! route by station range or from one structure to another; an area drawn
 //! on the map (a polygon). [`Session::extent_of`] works out the
 //! [`Extent`] on the session holding the whole model (the server):
@@ -64,7 +64,7 @@ use crate::{Applied, Command, Kind, Role, Session, SessionError, refused};
 /// [`WorkingSetSpec`]).
 pub const WORKING_SET_KEY: &str = "network.working_set";
 
-/// A pick of a working set (owner, 2026-11-16).
+/// A pick of a working set (decided 2026-11-16).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "pick", rename_all = "snake_case")]
 pub enum Pick {
@@ -859,7 +859,7 @@ impl Session {
         if part.users()?.is_empty() {
             part.set_user(user, user, Role::Admin)?;
         }
-        // Logged with an empty command (2026-11-19, the owner's decision on
+        // Logged with an empty command (2026-11-19, the decision on
         // phase 6): each object is in the object rows once, not again in
         // the import's log entry — as the network's import writes it.
         part.lean_import

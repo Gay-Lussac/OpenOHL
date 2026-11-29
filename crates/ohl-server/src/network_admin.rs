@@ -23,7 +23,7 @@ use crate::admin::{
 };
 
 /// The age of the last backup past which the Overview warns, hours (the
-/// owner's plan: older than 24 h).
+/// plan: older than 24 h).
 const BACKUP_WARN_H: f64 = 24.0;
 
 /// Points of one alignment on the map at most (a simplified polyline).

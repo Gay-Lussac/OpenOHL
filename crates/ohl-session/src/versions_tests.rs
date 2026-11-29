@@ -360,7 +360,7 @@ fn grants_limit_edits() {
 
 /// The Roles page's table follows the session's checks: a sample of its
 /// rows, each tried by the role below its least one (refused) and by its
-/// least one (allowed) (owner, 2026-10-26).
+/// least one (allowed) (decided 2026-10-26).
 #[test]
 fn the_role_table_follows_the_checks() {
     let (_, mut s) = with_branch("roles");
@@ -396,7 +396,7 @@ fn the_role_table_follows_the_checks() {
 }
 
 /// An admin merges a review into a protected branch alone: no approval by
-/// somebody else, an open review merged by the admin (owner, 2026-10-26).
+/// somebody else, an open review merged by the admin (decided 2026-10-26).
 #[test]
 fn an_admin_merges_a_review_alone() {
     let (_, mut s) = with_branch("review-admin");
@@ -1092,7 +1092,7 @@ fn a_deletion_meets_a_use() {
     }
 }
 
-/// Each line adds a weather case to the same library file (owner,
+/// Each line adds a weather case to the same library file (decided
 /// 2026-11-10): they combine — no conflict, both cases in the merged
 /// file. The same case changed differently on both lines stays one
 /// conflict on the file.
@@ -1142,7 +1142,7 @@ fn library_files_merge_entry_by_entry() {
     assert_eq!(keys, ["library:weather/cases.ohlwc"]);
 }
 
-/// A structure's labelled parts merge part by part (owner, 2026-11-10):
+/// A structure's labelled parts merge part by part (decided 2026-11-10):
 /// one line raises an attachment point, the other adds a point — both,
 /// no conflict. The same point raised differently on both lines stays one
 /// conflict on the list.

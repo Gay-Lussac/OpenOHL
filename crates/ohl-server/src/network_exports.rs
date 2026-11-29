@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The exports' thread (owner, 2026-11-20: phase 12's question 6, "a
+//! The exports' thread (decided 2026-11-20: phase 12's question 6, "a
 //! thread of its own"; built with phase 14).
 //!
 //! An offline working set's export (phase 12) is decided on the authority

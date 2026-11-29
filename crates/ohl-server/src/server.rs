@@ -19,7 +19,7 @@
 //! The limits of connections are the host's parameters
 //! ([`Options::max_connections`], [`Options::max_per_address`]) and hold
 //! for every address, the computer's own (loopback, e.g. behind a reverse
-//! proxy) included (owner, 2026-10-26); only the join rate and the waits
+//! proxy) included (decided 2026-10-26); only the join rate and the waits
 //! after wrong codes leave loopback out.
 
 use std::collections::{BTreeMap, HashMap};
@@ -2444,7 +2444,7 @@ mod gate_tests {
         assert!(gate.enter(ip).is_some());
         let local: IpAddr = "127.0.0.1".parse().unwrap();
         // The computer's own connections are limited too (a reverse proxy),
-        // by the host's parameter (owner, 2026-10-26).
+        // by the host's parameter (decided 2026-10-26).
         let few = Arc::new(Gate::new(2));
         let held: Vec<Pending> = (0..2).map(|_| few.enter(local).unwrap()).collect();
         assert!(few.enter(local).is_none());

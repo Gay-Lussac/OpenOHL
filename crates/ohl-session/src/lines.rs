@@ -929,7 +929,7 @@ impl Session {
                 Some(p) if p.revision == rev => p.state.objects.clone(),
                 _ => self.revision_objects(&rev)?,
             };
-            // The revision's line with its library files (owner,
+            // The revision's line with its library files (decided
             // 2026-10-23; lines made from a revision started without them
             // before).
             let objects = base.clone();

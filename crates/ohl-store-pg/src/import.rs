@@ -22,7 +22,7 @@
 //!    **one log entry** (kind `import`), and (unless asked not to) one
 //!    revision "imported from FILE". The file's history, its other project
 //!    lines, tags, point clouds and backgrounds stay in the file and are
-//!    listed in the report (owner's answer to question 12: the current
+//!    listed in the report (decision on question 12: the current
 //!    state, not the history).
 //! 5. **Twin towers**: a structure within a distance (0.5 m by default)
 //!    of another model's structure of the same type is listed for an
@@ -48,7 +48,7 @@ use crate::{NetError, Network, PgStore, check_code, lock};
 
 /// The kinds whose ids are unique in the network, and the twin
 /// tolerance: shared with OHL-Design's join of another project's routes
-/// (`ohl_session::join`, owner 2026-11-25).
+/// (`ohl_session::join`, decided 2026-11-25).
 pub use ohl_session::join::{NETWORK_KINDS, TWIN_TOLERANCE};
 
 /// How to import.
