@@ -275,7 +275,7 @@ pub fn prying(
 }
 
 /// The prying force on a bolt (diameter `d`, hole `d0`) pulled by `t`
-/// through plates `plates` (2026-11-19, the owner's decision of that day:
+/// through plates `plates` (2026-11-19, the decision of that day:
 /// a gusset plate's own prying and bending by the same T-stub model as an
 /// angle's flange): a plate is a flange **without a web** — the pull
 /// reaches it through the bolts of the members on it, which hold it

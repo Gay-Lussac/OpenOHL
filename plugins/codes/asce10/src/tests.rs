@@ -407,8 +407,8 @@ fn connection_rules_by_hand() {
     );
 }
 
-/// A member whose data gives no bolts or holes (O19 stage 5, the owner's
-/// answer of 2026-11-23, built 2026-11-24): a bolt hole in each leg of an
+/// A member whose data gives no bolts or holes (O19 stage 5, the
+/// decision of 2026-11-23, built 2026-11-24): a bolt hole in each leg of an
 /// angle until the bolts are known — the default 20 mm bolt's standard
 /// hole 21.6 mm, punched 23.2 mm; an unequal angle as bolted by its short
 /// leg (its long leg counted as the short one), 0.9 for one leg bolted:
@@ -467,7 +467,7 @@ fn holes_in_each_leg_without_bolts() {
 }
 
 /// OpenOHL's default bolt sent with a member whose data gives no bolts
-/// (2026-11-26, O19 stage 5, the owner's answer of 2026-11-25): its hole in
+/// (2026-11-26, O19 stage 5, the decision of 2026-11-25): its hole in
 /// each leg in place of the 20 mm bolt's. L 40 × 4 with no root radius, A =
 /// 4 (80 − 4) = 304 mm², fy 355 MPa; a 12 mm bolt with a 13.5 mm hole sent:
 /// punched 15.1 mm, net 304 − 2 × 15.1 × 4 = 183.2 mm², one leg bolted × 0.9
@@ -557,8 +557,8 @@ fn default_bolt_sent_for_holes_in_each_leg() {
     );
 }
 
-/// A built-up member's bearing at member level (O19 stage 5, the owner's
-/// answer of 2026-11-23, built 2026-11-24): two plies of 6 mm, 2 M18 in
+/// A built-up member's bearing at member level (O19 stage 5, the
+/// decision of 2026-11-23, built 2026-11-24): two plies of 6 mm, 2 M18 in
 /// double shear, f_u 370 MPa — one ply's thickness until the plate between
 /// is defined, 2 × 1.5 × 370 MPa × 18 mm × 6 mm = 119.88 kN, said not on
 /// the safe side; with the end bolted onto a plate of known thickness both
@@ -613,7 +613,7 @@ fn built_up_bearing_on_one_ply() {
 }
 
 /// The force per bolt of the minimum distances without an analysis (O44
-/// L16's question 4, the owner's answer of 2026-11-24): the smaller of the
+/// L16's question 4, the decision of 2026-11-24): the smaller of the
 /// bolt's design shear capacity and its bearing cap 1.5 f_u d t (4.4, f_u
 /// the lower of the part's and the bolt's). M20 in a 5 mm leg, f_u 490
 /// MPa, the bolt's capacity 94 kN a plane: bearing 1.5 × 490 × 20 × 5 =

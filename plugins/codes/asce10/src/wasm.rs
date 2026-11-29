@@ -1065,7 +1065,7 @@ impl exports::ohl::plugin::bolt_distances_full::Guest for Asce10 {
         // (4.3.2; third round, 2026-11-18: worked out here, as the core did
         // before for every code) and its bearing cap in the part, 1.5 f_u
         // d t (4.4, f_u the lower of the part's and the bolt's; O44 L16's
-        // question 4, the owner's answer of 2026-11-24).
+        // question 4, the decision of 2026-11-24).
         let shear = input.bolts.as_ref().and_then(|b| {
             asce10::bolt_shear(
                 input.diameter,
