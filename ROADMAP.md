@@ -12,12 +12,13 @@ applications sits where its work is, with a one-line pointer in the other
 part.
 
 **What the marks mean:** `[x]` = built and in active development, **not
-yet approved by the owner** (nothing is approved yet); `[ ]` = not built.
-An item the owner approves will be marked **✓ approved** with the date.
+yet approved** (nothing is approved yet); `[ ]` = not built.
+An item once approved will be marked **✓ approved** with the date.
 Everything is pre-alpha: results must be verified by a qualified engineer.
 
-**How to comment:** write under the `> **Owner:**` line of any item (one
-per item). Leave the rest as it is; it is rewritten from your comments.
+**How to comment:** add a `> **Comment:**` line under any item (one per
+item). Leave the rest as it is; it is rewritten from the comments into the
+item's decisions (**Decision (date):**) and open questions.
 Items that touch private data (the Swiss plugin, the existing lines) are in
 `local-data/ROADMAP-private.md`, in the same form.
 
@@ -32,7 +33,7 @@ Guiding principles:
 - **Multi-user from day one**: every edit is a command applied by a session.
 
 **Contents**
-- [Next, in order](#next-in-order-owner-2026-11-19): the owner's order of 2026-11-19 across both applications
+- [Next, in order](#next-in-order-decided-2026-11-19): the order decided 2026-11-19 across both applications
 - [Part A — OHL-Design (the line)](#part-a--ohl-design-the-line): open O3, O13–O15, O18, O22–O43; U7, U8, U11, U13, U14 (done: O1, O16, U10, U12); Phases 1–5 for the line
 - [Part B — OHL-Structure (the structures)](#part-b--ohl-structure-the-structures): open O4, O7, O8, O10, O12, O19–O21, O44, O45, O49; U1, U2, U4–U6 (done: O5, O6); structure analysis, structures in their own axes, structure–line interaction
 - [Part C — Shared](#part-c--shared): open O9, O11, O17 (the country server and OHL-Server), O46, O47 (done: O2); Phase 0, the engine, plugins, formats, server and version control, Phase 6, cross-cutting, further ahead
@@ -40,12 +41,12 @@ Guiding principles:
 The phases below record what is built. Phases map to GitHub milestones;
 each bullet becomes one or more issues labelled by module (`module:*`).
 
-## Next, in order (owner, 2026-11-19)
+## Next, in order (decided 2026-11-19)
 
-Since 2026-11-19 every plan is on this page (owner: "put all different
-plans we did in the roadmap … and work from there"): the plans that were
-kept privately are carried into their items below, and the work runs
-from here. The owner's order of 2026-11-19:
+**Decision (2026-11-19):** "put all different plans we did in the
+roadmap … and work from there". Every plan is on this page since: the
+plans that were kept privately are carried into their items below, and
+the work runs from here. The order decided 2026-11-19:
 
 1. **Edits in OHL-Design as fast as on the server** ([O42](#o42-edits-in-ohl-design-as-fast-as-on-the-server))
    and **the tests' speed with the PostgreSQL port flake** ([O46](#o46-the-tests-speed-and-a-flaky-postgresql-test)).
@@ -56,7 +57,7 @@ from here. The owner's order of 2026-11-19:
    layout's "continuous" proposal is [O44](#o44-automatic-joint-layout) J9).
 4. **Joint eccentricities set automatically**, steps A1–A3 ([O45](#o45-joint-eccentricities-and-member-shifts-set-automatically);
    built 2026-11-19, in active development, not approved yet — off by
-   default; the owner's answers of 2026-11-19 under O45, an offset of
+   default; the decisions of 2026-11-19 under O45, an offset of
    unknown sign in its member's own check built the same day).
 5. **The automatic joint layout J3–J4, then J5–J8** (leg splices and a weld's sides among them) ([O44](#o44-automatic-joint-layout);
    J3–J4, J9 and J7a (leg splices) built 2026-11-19, in active development,
@@ -67,26 +68,26 @@ from here. The owner's order of 2026-11-19:
    scale validation) and the rest of the exports' thread with OHL-Design's
    sign-in window 2026-11-20, the web viewer's sign-in, OHL-Design's
    Offline working set window and schema 8 2026-11-21, in active
-   development, not approved yet — the owner's questions under O17).
+   development, not approved yet — the open questions under O17).
 7. **Lattice towers: end releases and bolt slip (queue C8), then the
    validation (C10)** ([O19](#o19-joint-details-of-towers-show-and-define-them), stages 4.4 and 5;
    end releases and bolt slip built 2026-11-23 as options, off by default,
    and the connection capacities' validation the same day, in active
-   development, not approved yet — the owner's questions under O19).
+   development, not approved yet — the open questions under O19).
 
-The owner's answers of 2026-11-19 to the plans' open questions are in
+The decisions of 2026-11-19 on the plans' open questions are in
 their items ("decided 2026-11-19") and, briefly, in the
 [decision log](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-19-owner-decisions-on-the-open-questions).
-Questions still open are under each item's `> **Owner:**` line.
+Questions still open are under each item's **Open questions**.
 
 ---
 
 # Part A — OHL-Design (the line)
 
 *The order across both applications since 2026-11-19: [Next, in
-order](#next-in-order-owner-2026-11-19).*
+order](#next-in-order-decided-2026-11-19).*
 
-**Next up** (2026-11-14): the owner's "to work on next" of 2026-11-10,
+**Next up** (2026-11-14): "to work on next" (decided 2026-11-10),
 O22 to O26 — what is left of each is listed under it. Built since
 2026-11-07, all in active development (not approved yet): most of O22
 (cable mechanics), O23 (fields' inputs), O24 item 1 and O25 item 1
@@ -95,9 +96,9 @@ grey lines in its help and the swing arc on by default (2026-11-12); the
 field windows in three pages (2026-11-12); one window per plan with its
 own sheet template (2026-11-08) and the route plan's paper chosen
 automatically (O14, 2026-11-13). Still open beyond O22–O26: O13's
-dynamic method, the jumpers' swing band margin (left to the owner,
+dynamic method, the jumpers' swing band margin (awaiting a decision,
 Phase 4) and the items not built in the record below (`[ ]`). Then, in
-the owner's order of 2026-11-14: the post insulators' remaining phases (O40),
+the order decided 2026-11-14: the post insulators' remaining phases (O40),
 the tables' copy, columns and paste, and the equivalence list O27–O39.
 
 ## Where it stands
@@ -1110,7 +1111,7 @@ step in the background with progress and Stop.
 Owner, 2026-11-19: "And the check for the server per member can it also
 be applied on the app itself? So that the process is as speedy" — "per
 element modified instead of validating the whole thing". **Decided
-2026-11-19, first in the [order](#next-in-order-owner-2026-11-19); items
+2026-11-19, first in the [order](#next-in-order-decided-2026-11-19); items
 1, 2 and 4 built 2026-11-19, in active development, not approved yet**
 ([performance](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/performance.md#ohl-design-an-edit-taken-in-place-o42-2026-11-19),
 [decision log](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-19-o42-and-o46-edits-in-ohl-design-in-place-the-tests-postgresql)):
@@ -1447,7 +1448,7 @@ stage than OHL-Design: built as a base, in active development (not
 approved yet), with the open points and limitations below.
 
 **Next up** (2026-11-19; the order across both applications: [Next, in
-order](#next-in-order-owner-2026-11-19)): O4's design codes are out of
+order](#next-in-order-decided-2026-11-19)): O4's design codes are out of
 the core (SIA 263:2013 and ASCE 10-97 bundled plugins, 2026-11-18); the
 pole codes follow when a pole export exists. O19's buckling lengths, the
 joints' own checks and the weight and quantities are built (2026-11-19);
@@ -5773,7 +5774,7 @@ them.
 From an investigation of 2026-11-19 (owner: "investigate a bit more how
 to automatically set the joints eccentricities and member shifts").
 **Decided 2026-11-19; A1–A3 built 2026-11-19, in active development, not
-approved yet (step 4 of the [order](#next-in-order-owner-2026-11-19);
+approved yet (step 4 of the [order](#next-in-order-decided-2026-11-19);
 [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/estimated-eccentricities.md)).**
 Three offsets meet at a tower
 joint: an angle bolted by one leg sits out of the plane (the codes'
@@ -7563,7 +7564,7 @@ synthetic country: see
 ### O46. The tests' speed and a flaky PostgreSQL test
 Owner, 2026-11-19: "the server seems to have very long tests can they be
 optimised?" **Decided 2026-11-19, first in the
-[order](#next-in-order-owner-2026-11-19) with O42; built 2026-11-19, in
+[order](#next-in-order-decided-2026-11-19) with O42; built 2026-11-19, in
 active development, not approved yet**
 ([the test scheme](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/postgresql.md#the-tests),
 [timings](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/performance.md#the-tests-of-the-server-the-store-the-session-and-the-command-line-o46-2026-11-19)):
