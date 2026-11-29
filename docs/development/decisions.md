@@ -8,6 +8,49 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-11-29 (joint layout: ends a few degrees off their flange bolted flat, pulled in — the owner's answer 5, L34)
+
+Built, in active development, not approved yet
+([theory](../theory/joint-layout.md#ends-a-few-degrees-off-their-flange-bolted-flat-the-owners-answer-5),
+[user guide](../user-guide/joint-layout.md#ends-a-few-degrees-off-bolted-flat),
+roadmap O44 L34).
+
+- **The owner's answer 5** (2026-11-28, "Go ahead with
+  recommendations"): ends a few degrees off their flange bolted flat
+  instead of a plate folded by 2° to 5°, for one- and two-bolt members,
+  up to an angle the practice gives; the pull-in said.
+- **Counted first** (the run before, eight private towers): of 805 bent
+  plates 281 bend by at most 5° (271 with one end of at most two bolts),
+  111 by at most 3°, 345 by at most 10°; 460 are folded 90°.
+- **Decision: 5° and two bolts as the program's defaults** (practice
+  values, not a code's; `LayoutSettings::pull_flat`, `pull_flat_bolts`,
+  `--pull-flat`), never a leg, never a member another end of the joint
+  bolts onto. **Why not in the detailing practice yet**: its format and
+  editor change with the other new values together (roadmap).
+- **Decision: the end is drawn where it is bolted.** The record's mark
+  carries the angle (`pulled_flat=3.4`); the joint details turn an end
+  so marked about the work point until its leg lies flat — its seat,
+  bolts, grip and the clash check follow —, and do not where the end
+  now lies more than 0.5° farther off than recorded (a stale mark, said).
+  **Why**: planned flat but drawn as its member lies, its leg stood a
+  few millimetres in the flange and the clash check refused it (268 of
+  the 514 ends were in a clash drawn so; 109 drawn flat, nearly all
+  with a member left as it was). No format change (a mark only).
+- **Decision: weighed per joint.** A joint with such an end is planned
+  without the pull-in too, the better plan kept (a tie: the pull-in).
+  Measured without it: 91 joints worse and 15 no longer whole; with it
+  66 and 12.
+- **Said, not decided here**: the angle is mostly not a twist — at 304
+  of the 514 ends the member's own line runs more than 2° out of the
+  flange's face (such an end is cranked in the shop). Each note gives
+  the two parts and says NOT ON THE SAFE SIDE with its three parts
+  (owner question 19, with a recommendation).
+- **Measured** (eight private towers, before → with the rule): joints
+  whole 3 056 → 3 146 (102 gained, 12 lost), ends laid out 11 629 →
+  11 926, plates 4 845 → 4 605, bent plates 805 → 598, clashes left at
+  the joints written 150 → 176 (pulled-in ends beside a member left as
+  it was), the run 8 % longer; with the angle at 0 the files of before.
+
 ## 2026-11-29 (joint layout: the plates' rules measured on eight towers and on by default, two interplays solved, the lap's reaction off, L34 step 3)
 
 Built, in active development, not approved yet

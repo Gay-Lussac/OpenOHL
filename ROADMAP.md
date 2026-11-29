@@ -5218,8 +5218,9 @@ only where it helps):
   ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-joint-layout-made-physically-sound-l34)).
   **Step 1 and the first rule of step 2 built 2026-11-28; step 3's four
   rules built 2026-11-28, measured on the eight private towers and on by
-  default since 2026-11-29 — in active development, not approved yet; the
-  rest of step 2 and the bent plates' rule open.**
+  default since 2026-11-29; ends up to 5° off their flange bolted flat
+  (answer 5) built and measured 2026-11-29 — in active development, not
+  approved yet; the rest of step 2 and the bent plates' rule open.**
   - [x] Step 1, **honest counts** (answer 10): after every run each joint
     written is looked at as written; one with a plate that nothing holds
     (no bolts of its own onto a member, no member's end bolts holding it,
@@ -5253,9 +5254,29 @@ only where it helps):
       fit; (2) one bolt through two redundants and the member they bolt
       onto — it needs that move; (9) clipped corners (the heel rule of
       the lap is what a clip relaxes; the clip drawn, its net section
-      checked); (5) ends a few degrees off their flange bolted flat (the
-      joint details must draw such an end pulled in flat, else the clash
-      check sees its leg in the flange).
+      checked).
+    - [x] (answer 5, 2026-11-29) **ends a few degrees off their flange
+      bolted flat**: a light end (not a leg, at most two bolts, nothing
+      of the joint bolting onto it) whose leg lies more than the
+      flatness (2°) and at most 5° off its flange — the program's
+      default, a practice value — is planned as an end lying flat,
+      **pulled in by its bolts**, instead of a plate bent by as much;
+      the joint planned without the pull-in too and the better plan
+      kept. Said per end with the two parts of its angle (its own line
+      out of the flange's face, the twist about it) and NOT ON THE SAFE
+      SIDE with its three parts, marked `pulled_flat=<angle>` in the
+      record, **drawn and checked for clashes lying flat** (the joint
+      details turn the end about the work point; a stale mark is not
+      drawn flat). `LayoutSettings::pull_flat` (5°; 0: off),
+      `pull_flat_bolts` (2), `ohl-structure-layout run --pull-flat`. No
+      format change. Measured on the eight private towers (before →
+      with the rule): 514 ends pulled in (251 directly on the flange,
+      263 on a flat plate), bent plates 805 → 598, plates 4 845 → 4 605,
+      ends laid out 11 629 → 11 926, joints whole 3 056 → 3 146 (102
+      gained, 12 lost), 417 joints better and 66 worse (knock-ons of
+      turns), the run 8 % longer. Measured too: at 304 of the 514 the
+      end's own line runs more than 2° out of the face (not a twist:
+      such an end is cranked in the shop) — question 19.
     - [x] **the joints lap first wrote worse traced** (39 on five towers
       by the old measure: 28 not worse by the honest count — the ends
       "lost" stood on plates that nothing held —, 11 a lap written, then
@@ -5386,7 +5407,23 @@ only where it helps):
   > instead (roadmap item above), then remove the setting. (18) The
   > detailing practice's defaults changed (no welds, 6 mm): a file's own
   > practice listing only plates under 6 mm without a least thickness is
-  > now refused, said with what to give → Recommended: accept.
+  > now refused, said with what to give → Recommended: accept. **Asked
+  > 2026-11-29, with the ends bolted flat**: (19) Of the 514 ends pulled
+  > in, 304 have their own line more than 2° out of the flange's face (56
+  > more than 3.5°) — not a twist the bolts take up but an end bent in
+  > over the lap, in practice cranked in the shop; the rule as approved
+  > takes them (at most 5° in all), each said with its line's angle and
+  > NOT ON THE SAFE SIDE → Recommended: keep the rule as approved; add
+  > the line's own limit to the detailing practice with the other new
+  > values (a practice that does not crank ends gives 1° or 2°: those
+  > ends then go onto a plate bent by as much, or by hand), and list the
+  > ends whose line is more than 2° out in the review of the joints. (20)
+  > A member no one roll lays flat at both its ends is turned flat at
+  > one end and lies off by the whole difference at the other; for a
+  > light member the middle roll would halve what each end is pulled in
+  > by (and bring ends 5° to 10° apart within the rule) → Recommended:
+  > build after the plates' thickness, measured (it changes the turns,
+  > so every joint of such a member).
 - [x] L35. **The run made faster** (the owner, 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not
