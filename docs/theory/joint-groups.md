@@ -418,7 +418,7 @@ shear and tension together.
 
 ### A gusset plate's own prying and bending
 
-Since 2026-11-19 (the decision of that day: "modelled with the
+Since 2026-11-19 (**Decision (2026-11-19):** "modelled with the
 same T-stub method already used for angle flanges"; before, said NOT ON
 THE SAFE SIDE). A plate's holding bolts pulled out of its plane bend the
 plate too. The plate is taken as the T-stub's flange **without a web**:
@@ -638,7 +638,7 @@ parameter file for the plugin may change it).
 
 ## A second plate's own bolts, packings and long joints (O49 stage 1c)
 
-Built 2026-11-27, in active development, not approved yet (the decision of that day to O49 stage 1b's question 3).
+Built 2026-11-27, in active development, not approved yet (the decision of that day on O49 stage 1b's question 3).
 
 - **A group of their own.** A second plate held by its own bolts through
   a packing into the first plate (O44 L33, `[plate.paired]`) is checked as

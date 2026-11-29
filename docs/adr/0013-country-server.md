@@ -1,7 +1,7 @@
 # ADR-0013: Country server — a store interface, PostgreSQL, working sets, rights and country libraries
 
-- **Status:** Proposed (in active development since 2026-11-18; the owner
-  answered the plan's questions on 2026-11-16 and started the work on
+- **Status:** Proposed (in active development since 2026-11-18; the plan's
+  questions decided on 2026-11-16, the work started on
   2026-11-18; phases 0–13 built — this record is not approved yet)
 - **Date:** 2026-11-18
 - **Amends:** [ADR-0004](0004-project-file-format.md) (the project file
@@ -14,7 +14,7 @@
 
 ## Context
 
-A utility wants every line of a country in one place: in the owner's words
+A utility wants every line of a country in one place:
 a network of **12 000 pylons carrying on average 2.5 electrical systems**,
 with users who work on a few routes at a time, see only what they may see,
 and compute without choosing among the whole network.
@@ -44,7 +44,7 @@ the rest must stream.
    them and adds a layer both stores must follow.
 3. **A store interface in the session's own words, with two
    implementations — SQLite (today's code moved behind it) and PostgreSQL**
-   (chosen; owner, 2026-11-16: "PostgreSQL is good").
+   (chosen; decided 2026-11-16: "PostgreSQL is good").
 4. **Several databases, one per region**: splits the shared towers and
    corridors that cross regions; the engineering order of one writer is
    lost.
@@ -53,7 +53,7 @@ the rest must stream.
 
 ### Two modes, one session
 
-- **The single-user desktop keeps today's format** (owner, 2026-11-18): the
+- **The single-user desktop keeps today's format** (decided 2026-11-18): the
   SQLite `.ohl` project file, session schema 6, unchanged. The same session
   code runs over the SQLite store with the whole project in scope. Moving
   the SQL behind the interface changes no byte of what a project file holds
@@ -173,7 +173,7 @@ changed in place equals the line rebuilt from every object. Built
 
 ### Working set and context
 
-- **Picking** (owner, 2026-11-16): whole routes (a list, or clicked on the
+- **Picking** (decided 2026-11-16): whole routes (a list, or clicked on the
   map); a part of a route by station range or from structure A to
   structure B; or an area drawn on the map (a polygon, or a corridor along
   the alignment). A part **always snaps out to whole tension sections**
@@ -251,7 +251,7 @@ server is idle. Measured:
 
 A check runs on the working set's routes the user ticks in its Setup, and
 **pulls in, for each part, what can change its answer, by that check's own
-distance** (owner, 2026-11-16): the wires on a checked structure (other
+distance** (decided 2026-11-16): the wires on a checked structure (other
 lines' too, each solved with its own line's settings), wires within a
 clearance rule's reach, terrain and LiDAR in the corridor, other lines
 within the field distance (500 m by default, a setting, said in the
@@ -264,7 +264,7 @@ details. A structure carrying wires of several lines is checked under each
 line's load cases, the worst kept. (Engine changes in phase 10; the plugin
 interface step is asked first.)
 
-Built 2026-11-20 (phase 10, in active development; the owner: "You can go
+Built 2026-11-20 (phase 10, in active development; **Decision:** "You can go
 ahead with recommendations and the changes to pull nearby lines"; the
 [decision log](../development/decisions.md#2026-11-20-country-server-phase-10),
 the [theory](../theory/scoped-checks.md)): `ohl_scope` — each check's
@@ -283,8 +283,7 @@ clearances and the loads). The plugin step: an optional manifest key
 
 ### Towers shared by several routes
 
-A user may edit a tower shared with routes outside the working set (owner,
-2026-11-16); a change that breaks another line's connection is **refused**,
+A user may edit a tower shared with routes outside the working set (decided 2026-11-16); a change that breaks another line's connection is **refused**,
 naming the other route and objects: the tower deleted or renamed; a wire
 point another line's section or jumper ends on removed or omitted; the
 string it hangs on removed; a suspension point changed to strain or back
@@ -315,7 +314,7 @@ no rule, as a project without working sets), through the same code path
 
 ### Rights and roles on (almost) every element and library
 
-Owner, 2026-11-18: "the rights and roles should be applied to almost every
+Decided 2026-11-18: "the rights and roles should be applied to almost every
 element and library".
 
 - **Permissions**: `see`, `edit`, `create`, `delete`, `review` (approve or
@@ -394,7 +393,7 @@ checked by the session beside the assignments.
   emergency, logged in the audit. Library maintainers are assignments of
   the *library maintainer* role scoped to a library kind (no list of their
   own).
-- Users **request** additions to a locked library (owner: "it might not be
+- Users **request** additions to a locked library (**Decision:** "it might not be
   granted"): draft, requested, granted, refused, withdrawn. While
   requested the entry may be used in the requester's own branch as a
   marked pending draft; such a branch cannot be submitted, merged into
@@ -402,7 +401,7 @@ checked by the session beside the assignments.
 - References stay by name; each **release** of a library is a tag, each
   entry has a version (content hash, first release). **Built lines are
   pinned** to the entry versions they used; **designs in progress follow
-  the latest** (owner, 2026-11-16: the recommendation). A pinned line moves
+  the latest** (decided 2026-11-16: the recommendation). A pinned line moves
   its pins as one logged, undoable command after an impact run (through a
   review when protected). A withdrawn entry flags every result using it
   *not on the safe side* until the pin moves or an admin acknowledges it.
@@ -436,7 +435,7 @@ until Update library pins.
 
 ### Export of one model as a project file
 
-Owner, 2026-11-18: "each model could be exported individually in the OHL
+Decided 2026-11-18: "each model could be exported individually in the OHL
 format from the server".
 
 - Any one model — a line with its routes, its structures and their types,
@@ -478,7 +477,7 @@ work back (plan of 2026-11-16: no reservations at first). Built
   main line's changes recorded first, by phase 11's rule for a branch);
   the file's first revision — the export's — is recorded on the server
   (`offline_export`, network schema 6: its tree's list of hashes, no
-  object again) and the export audited. **Phase 14 (owner, 2026-11-20:
+  object again) and the export audited. **Phase 14 (decided 2026-11-20:
   phase 12's question 6)**: decided on the authority (rights, extent,
   main's changes recorded, the base, the neighbours, the replica — one
   moment between two commands), written on a thread of its own, recorded
@@ -513,7 +512,7 @@ maintainer, never silently replaced); a report lists every decision.
 Built 2026-11-19 (`ohl network import`, in active development): as one
 transaction with one log entry and a revision "imported from FILE";
 the twin towers within 0.5 m in plan and of the same type (an estimate
-for the owner to set); the file's history, other project lines, tags,
+still to be decided); the file's history, other project lines, tags,
 point clouds and backgrounds left in the file and listed; library mapping
 waits for the country libraries (phase 9: a model keeps its own library
 files meanwhile).
@@ -524,7 +523,7 @@ One protected `main` for the network; designers work on branches over
 their working set, kept as differences (schema 6 already). A revision's tree
 becomes a tree of trees (by line, kind, tile bucket), so a commit costs what
 changed; old flat trees still read. No whole-network snapshots or
-whole-branch copies (owner rule: only changes logged).
+whole-branch copies (decided rule: only changes logged).
 
 Built 2026-11-20 (phase 11, in active development; the
 [decision log](../development/decisions.md#2026-11-20-country-server-phase-11)),
@@ -556,12 +555,12 @@ merges still the whole line. The network schema stays 5.
 
 ### Security and operations
 
-Sign-in by OIDC/SSO with the owner's identity provider (personal
+Sign-in by OIDC/SSO with the operator's identity provider (personal
 invitations stay for the desktop server); only the server talks to
 PostgreSQL, with its own least-privilege role; the rights filter is the
 security boundary and gets a dedicated review before real data goes in.
 Shipped deployment: a Docker Compose file (server, PostgreSQL with PostGIS,
-backup job), plain binaries as the other option — the owner's IT decides.
+backup job), plain binaries as the other option — the operator's IT decides.
 Backups by base backup and WAL archiving, with a restore drill; a schema
 migration is refused when the last backup is older than a setting.
 **Amendment (2026-11-20, phase 13; built, in active development, not
@@ -573,18 +572,18 @@ are **logical** (`pg_dump` in a snapshot, with a manifest of each
 model's hash) rather than base backups with WAL archiving — an `ohl`
 command makes, records and checks them beside a running server, and the
 restore drill compares every model; base backups and WAL archiving stay
-PostgreSQL's, for the owner's IT, beside them. A migration is refused
+PostgreSQL's, for the operator's IT, beside them. A migration is refused
 without a backup newer than `backup_max_age_hours` (24) unless an admin
 says they have one (audited). A database on another host needs TLS
-(`sslmode`, the owner's CA). The Compose files use a role without
+(`sslmode`, an own CA). The Compose files use a role without
 superuser for the server. Long work (checks, exports, bundles) waits
-behind the commands; since the owner's approval of the same day a check
+behind the commands; since the approval of the same day a check
 runs on a worker thread from a snapshot. The security review:
 [its page](../development/server-security-review.md).
 
 **Amendment (2026-11-28, OHL-Server stages A and B; built, in active
-development, not approved yet)**: the admin app OHL-Server (the owner's
-seven answers of 2026-11-28, ROADMAP O17) talks to the server's protocol
+development, not approved yet)**: the admin app OHL-Server (the
+seven decisions of 2026-11-28, ROADMAP O17) talks to the server's protocol
 only, never to the database. What an admin did only with `ohl network …`
 on the database is now also an **admin message** of the server
 (`ClientMsg::Admin` / `ServerMsg::Admin`, additive: protocol 3 kept, the
@@ -635,12 +634,12 @@ No schema change; the desktop `.ohl` format unchanged. Reviewed:
 
 ### Measured first
 
-A **synthetic country** of the owner's size (12 000 pylons, 2.5 systems
+A **synthetic country** of the operator's size (12 000 pylons, 2.5 systems
 each, routes, alignments, structures, sections and wires; synthetic LiDAR
 on a handful of sample tiles only, its scaling measured per tile and
 extrapolated) is generated deterministically (`ohl synth country`, a hash
 per seed tested) and every phase is measured on it. No stress setting
-beyond the owner's size (owner: "Just reduce the synthetic test"). Real
+beyond the operator's size (**Decision:** "Just reduce the synthetic test"). Real
 utility data is never in the repository; it is measured locally only.
 
 ### Phases
@@ -665,7 +664,7 @@ first: they also make big desktop projects faster.
   [ADR-0012](0012-plugin-interface-versions.md), asked before it is made).
 - Two modes could drift apart: one session code, one test suite on both
   stores.
-- The owner's side runs a database server, backups and upgrades.
+- The operator's side runs a database server, backups and upgrades.
 - Not decided yet (later phases): splitting the network into writers per
   region (not planned); object storage for point clouds (only if backups or
   size demand it).

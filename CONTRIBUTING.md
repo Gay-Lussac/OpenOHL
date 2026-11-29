@@ -70,7 +70,7 @@ engineering use yet. The most valuable contributions right now are:
 - **Honest about approximations.** Every simplification, conservative
   assumption or unsafe-side choice is marked as such in the theory page
   and, where a user meets it, in the app's notes.
-- **"Not on the safe side" always says why** (owner, 2026-11-24). Every
+- **"Not on the safe side" always says why** (decided 2026-11-24). Every
   text that marks a result NOT ON THE SAFE SIDE — a note, a report line,
   a table cell, the command line, a hover or (?) help, a theory or guide
   page — says three things in plain words: **what** is left out or

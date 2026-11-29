@@ -1,7 +1,7 @@
 # ADR-0012: Plugin interface versions and compatibility
 
-- **Status:** Proposed (built 2026-11-07, in active development; the owner
-  has not approved it yet)
+- **Status:** Proposed (built 2026-11-07, in active development; not
+  approved yet)
 - **Date:** 2026-11-07
 - **Amends:** [ADR-0003](0003-plugin-mechanism.md) (its "semantic versioning
   and compatibility tests required")
@@ -24,10 +24,10 @@ Writing a plugin outside this repository was awkward: every plugin pointed
 
 ## Options considered
 1. **Unify the numbers now** (`ohl:plugin@0.4.0`, `sdk = "0.4"`): one number,
-   but every plugin built, the owner's own included, must be rebuilt for no
+   but every plugin built, the private ones included, must be rebuilt for no
    change of content.
 2. **Keep both, document them, change the package version only with a
-   breaking change** (chosen by the owner, 2026-11-07).
+   breaking change** (chosen 2026-11-07).
 3. **Test compatibility by reviewing changes**: what was done until now.
 4. **Test it mechanically** against frozen copies and plugins kept as built
    (chosen).
@@ -49,7 +49,7 @@ existing world; a manifest key made required. Before 1.0 a breaking change
 raises the minor version (0.3 → 0.4) and the host loads only the current
 one, as today. From 1.0 it raises the major version, and the host keeps
 loading plugins of the previous major version beside the new one for a
-time the owner sets before 1.0 (proposed: at least 12 months).
+time set before 1.0 (proposed: at least 12 months).
 
 **The guard** (`tools/check.sh` and the tests):
 - `crates/ohl-plugins/wit-frozen/<version>/`: a copy of each released
@@ -59,7 +59,7 @@ time the owner sets before 1.0 (proposed: at least 12 months).
 - `crates/ohl-plugins/tests/compat-<version>/`: one plugin of each world,
   kept as built (`tools/plugin_fixtures.sh`, local paths mapped out of the
   binaries). A test loads each and runs `ohl plugin check` on it.
-- Every plugin of the repository and the owner's private ones are checked
+- Every plugin of the repository and the private ones are checked
   with `ohl plugin check`, and a plugin of every kind is made from its
   template, built and checked, on every full check.
 
