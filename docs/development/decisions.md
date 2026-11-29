@@ -12347,6 +12347,12 @@ clearances, with ice on the tower, and ice and wind on the sections and
 to have the button to overwrite the values"; the proposal's step 3,
 approved). Built, in active development, not approved yet.
 
+- **Earlier decision (2026-10-25):** a list of weather case groups on
+  each structure and each section, and in every check two ticks, the
+  structure override and the section override ([weather case groups of
+  structures and sections](#2026-10-25)). **Decision (2026-11-03):** the
+  proposal's step 3 approved: one switch per check, the groups only for
+  picking cases.
 - Every check window has one switch beside Run, **Use local
   conditions**, in place of the structure and section override ticks.
   Unticked: the weather cases as written. Ticked: the check computes on
@@ -14951,7 +14957,7 @@ either); towers in two exports came in twice or replaced each other.
 
 ## 2026-10-26
 
-**Performance review: long tables draw the rows in view (owner, 2026-10-26; items 6 and 7)**
+**Performance review: long tables draw the rows in view** (decided 2026-10-26; items 6 and 7)
 
 - Display only; the results are unchanged. Redone on the tables as the
   UI reviews left them (units in the headers, numbers right-aligned, the
@@ -14987,9 +14993,9 @@ either); towers in two exports came in twice or replaced each other.
   0.9–1.4 ms → 0.45–0.5 ms. A large lattice's frame no longer grows with
   its rows.
 
-**Performance review: the time limits read a shared clock (owner, 2026-10-26)**
+**Performance review: the time limits read a shared clock** (decided 2026-10-26)
 
-- The performance review of 2026-10-26 (owner-approved fixes, speed only:
+- The performance review of 2026-10-26 (approved fixes, speed only:
   the results the same bit for bit) found the time budgets reading the
   system clock on every iteration of every catenary element solve.
 - A run (`ohl_core::budget::Run`) now reads no clock without a time
@@ -15013,7 +15019,7 @@ either); towers in two exports came in twice or replaced each other.
   cost a few per cent. Same results: the solves and the zone reports of
   both lines the same bit for bit (`{:?}` dumps compared).
 
-**Performance review: the point checks pass far pieces over (owner, 2026-10-26)**
+**Performance review: the point checks pass far pieces over** (decided 2026-10-26)
 
 - With wind steps a point was tested against every state's piece of
   every span near it (the review: 33 µs a point with 131 states).
@@ -15040,7 +15046,7 @@ either); towers in two exports came in twice or replaced each other.
   and the allowance vertically too (the piece's own factor, or the
   block's steepest piece's), so they stay below the exact gap.
 
-**Old names no longer read (owner, 2026-10-26; roadmap U12)**
+**Old names no longer read** (decided 2026-10-26; roadmap U12)
 
 Before the first release (v0.0.1) the compatibility paths for the names of
 before 2026-10-18 are gone: the programs `ols`, `ols-cad` and
@@ -15060,11 +15066,11 @@ is what they test). Kept on purpose, being on-disk or protocol names
 rather than readers of old files: the table `ols_meta`, ALPN `ols/2`, the
 storage ids `OLS CAD` / `OLS Structure`, the window storage keys
 `ols-structure-…`, the web client's `ols.…` browser storage keys, the
-ADRs (history). The owner's machine holds no files of the old names, so
-no migration. No calculation changed (`ohl validate benchmarks`: 186
+ADRs (history). The maintainer's machine holds no files of the old
+names, so no migration. No calculation changed (`ohl validate benchmarks`: 186
 passed).
 
-**A Roles page (owner, 2026-10-26)**
+**A Roles page** (decided 2026-10-26)
 
 What a viewer, a designer and an admin may do is one table in the session
 crate (`ROLE_ABILITIES`, each ability with its least role, plus a sentence
@@ -15072,12 +15078,14 @@ per role), shown by a new page **Roles** (View) with the user's own role
 marked, and in the server guide. A test tries a sample of its rows against
 the session's checks (the role below refused, the least one allowed).
 
-**OHL-Design: UI review (owner: OHL-Design UI review, 2026-10-26)**
+**OHL-Design: UI review** (decided 2026-10-26)
 
-The owner approved the same review for OHL-Design as for OHL-Structure:
-both programs look and behave alike, each with its own code (OHL-Design
-and OHL-Structure do not depend on each other: `style.rs` and
-`notices.rs` copied and adapted, no shared crate). No calculation, file
+**Decision (2026-10-26):** the same review for OHL-Design as for
+OHL-Structure: both programs look and behave alike, each with its own
+code (OHL-Design and OHL-Structure do not depend on each other:
+`style.rs` and `notices.rs` copied and adapted, no shared crate;
+superseded on 2026-11-07: the shared UI crate `ohl-ui`, see [a shared UI
+crate](#2026-11-07)). No calculation, file
 format or engine changed; every model edit is still one command (undo);
 the UI settings below are the window's, kept between runs, not the
 project's.
@@ -15127,7 +15135,8 @@ project's.
   text saying "right-click" for a tool now says "click". Not done:
   **Shift + click adds** — OHL-Design's selection holds one object; a
   selection of several needs the model of the selection, the views' highlight
-  and Properties reworked (left for the owner to decide).
+  and Properties reworked (awaiting a decision; built on 2026-10-27, see
+  [several objects selected](#2026-10-27)).
 - **Check windows: Vertical and Radial clearances** (one window's code,
   the pattern for the others): the result first — a banner with the
   worst margin over every rule (clearance found less required), its span
@@ -15167,7 +15176,7 @@ project's.
   written around the feet and centres the structure in the room above
   the hotbar ("270° left" and "180° back" were under it).
 
-**Admins merge alone; connection limits are the host's parameters (owner, 2026-10-26, on the security fixes)**
+**Admins merge alone; connection limits are the host's parameters** (decided 2026-10-26, on the security fixes)
 
 - An admin merges a review into a protected branch alone: no approval by
   somebody else, and an open review too (the admin's merge is the
@@ -15177,13 +15186,13 @@ project's.
   serve --max-connections --max-per-address`, the Host window) and hold
   for loopback too, so a reverse proxy does not lift them. Join rate and
   wrong-code waits still leave loopback out. Test.
-- Settings changes stay out of the oplog (owner: no); a settings file with
+- Settings changes stay out of the oplog (**Decision (2026-10-26):** no); a settings file with
   an `allowed` table unreadable by older builds is accepted (pre-alpha).
 
-**Fixes of the physics and code-quality reviews (owner approved, 2026-10-26)**
+**Fixes of the physics and code-quality reviews** (approved 2026-10-26)
 
-The owner approved fixing the findings of both reviews of 2026-10-26,
-except wind directions other than across the line (later). What changed
+**Decision (2026-10-26):** fix the findings of both reviews of
+2026-10-26, except wind directions other than across the line (later). What changed
 and what was decided on the way:
 
 - **Broken wire in every span** (physics B1). The per-component envelope
@@ -15212,7 +15221,7 @@ and what was decided on the way:
   result changed. Labelled Conservative in the jumpers' theory and the
   conventions.
 - **Load factors on components** (C1). Documented, not redesigned (the
-  load cases' V/T/L factors are the owner's): a Simplification with the
+  load cases' V/T/L factors are the line owner's): a Simplification with the
   reviewer's example in the structure analysis theory, the user guide and
   the load case library's help.
 - **Vertical clearance on a sloping wire** (C2). Exact now: the surface
@@ -15255,23 +15264,25 @@ and what was decided on the way:
   removed (`low_point_elevation`, `solve_jumper`, `sends_load_case`,
   `BrokenSpan::as_toml`, `SwingArc::line_at`); test-only helpers under
   `cfg(test)` (`profile_entity`, `StructureLoadCases::to_tables`,
-  `Tool::icon`). Kept, for the owner: `Live::set_library` and
+  `Tool::icon`). Kept, awaiting a decision: `Live::set_library` and
   `line_settings_put` (ohl-session, being changed in parallel; the first
   is described as a fix in the data-model review), `StructureFile::reload`
   and `tile_extents` (APIs meant for the applications) — these four
-  removed the same day (owner: not needed) — and
+  removed the same day (**Decision (2026-10-26):** not needed) — and
   `wind_area_per_length` (in the user guide). The old names (`ols`
   programs, `import ols`, `ols-plugin.toml`, `.ols`, `OLS_BUILD_ID`) stay
-  until the owner sets a date (roadmap U12). ARCHITECTURE.md now says what
+  until a date is set (roadmap U12; superseded on 2026-10-26: no longer
+  read, see [old names no longer read](#2026-10-26)). ARCHITECTURE.md now says what
   the crates' dependencies are (ohl-io on ohl-session, ohl-lidar on
   ohl-line, ohl-validation a client, ohl-sections a domain crate, ohl-app
   on three structure-application crates, the engines only through
   ohl-structure-link). Server tests through the public interface: a
   refused join, two clients on one object, a client gone mid-request (no
   server code changed). Skipped: a shared UI crate for the two
-  applications (the owner decides later).
+  applications (awaiting a decision; decided 2026-11-07, see [a shared UI
+  crate](#2026-11-07)).
 
-**Personal invitations no longer follow from `--code` (security review H2, owner-approved fix, 2026-10-26)**
+**Personal invitations no longer follow from `--code`** (security review H2, approved fix, 2026-10-26)
 
 Every access code used to be the first 6 bytes of SHA-256(secret, name),
 with the secret the host's `--code`. A viewer holding the general
@@ -15298,7 +15309,8 @@ protected branch, a review is merged only after an approval by a designer
 or admin other than the one merging it (and other than the author); the
 author may now merge their own approved review (a reviewer approves, the
 author merges), so OHL-Design's Versions window enables Merge for the
-author. Tests: a viewer and the author refused as reviewers, a demoted
+author. Superseded on 2026-10-26 for admins: an admin merges alone,
+see [admins merge alone](#2026-10-26). Tests: a viewer and the author refused as reviewers, a demoted
 reviewer decides nothing, the approver alone cannot merge into protected
 main, the author can.
 
@@ -15311,7 +15323,9 @@ main, the author can.
 - Joins: per address at most 12 a minute; after a wrong access code the
   address waits 1 s, doubling up to 300 s; at most 8 connections of one
   address not joined yet (QUIC and web each), 256 QUIC connections in all;
-  loopback is not limited (the hosting application joins its own server).
+  loopback is not limited (the hosting application joins its own server;
+  superseded on 2026-10-26: the connection limits are the host's
+  parameters and hold for loopback too, see [admins merge alone](#2026-10-26)).
   The copy of the project for joining clients is shared while nothing
   changed (`Snapshot`, removed when the last sender is done), at most 8
   exist at once, and a client that does not take its copy within 60 s +
@@ -15343,7 +15357,8 @@ which key. The copy a joining client receives keeps only the file name of
 settings holding an absolute path (`app.weather`, the weather case file
 used last; `Session::copy_for_others`). Settings stay outside the
 operation log (not undoable, as before): logging them as commands would
-change the session format — left to the owner.
+change the session format — decided the same day: they stay out of it,
+see [admins merge alone](#2026-10-26).
 
 **Plugins: limits and Python only with the user's consent; the store's limits (security review M6, L1, 2026-10-26)**
 
@@ -15402,9 +15417,9 @@ a revision; restoring one takes such an object away), and the place that
 writes the files refuses them too. Tests: a raw put refused, a crafted
 entry skipped and removed on restore.
 
-**OHL-Structure: UI review step 1 (owner: UI review step 1, 2026-10-26)**
+**OHL-Structure: UI review step 1** (decided 2026-10-26)
 
-The owner approved step 1 of a review of OHL-Structure's window. No
+**Decision (2026-10-26):** step 1 of a review of OHL-Structure's window approved. No
 calculation, file format or engine changed; every edit of the model is
 still one command (undo); the settings below are the window's, not the
 file's.
@@ -15449,11 +15464,12 @@ file's.
   to the front; an item selects its object (joint, member, point) and
   shows its row, as before.
 
-**OHL-Structure: tools, Inspector, a calmer arrangement (owner, 2026-10-26)**
+**OHL-Structure: tools, Inspector, a calmer arrangement** (decided 2026-10-26)
 
-Owner: "Just go ahead so that it works better for a user. Also maybe
-remove the fact you can click on a joint and drag it straight away.
-Maybe make a toolbar as is the case in the OHL design app."
+**Decision (2026-10-26):** "Just go ahead so that it works better for a
+user. Also maybe remove the fact you can click on a joint and drag it
+straight away. Maybe make a toolbar as is the case in the OHL design
+app."
 
 - **No drag on click.** A click in the 3D view only selects (Shift +
   click: another). A joint or point moves only with the **Move** tool
@@ -15487,14 +15503,14 @@ Maybe make a toolbar as is the case in the OHL design app."
   (the arrangement now kept with a version, `ohl-structure-dock-version`);
   one that does not read gives the default, as before.
 
-**Performance review: the radial ground check (owner, 2026-10-26)**
+**Performance review: the radial ground check** (decided 2026-10-26)
 
 - The nearest triangle of a sample: a triangle whose bounding box is
   already no nearer than the nearest so far (with 1 µm to spare for
   rounding) is not worked out, and a triangle listed in several grid
   cells is visited once (`Terrain::triangles_near_indexed`). The same
   results bit for bit (the first of equal ones is kept as before).
-- Owner-approved (2026-10-26), the zone check's ground clearances with
+- Approved (2026-10-26), the zone check's ground clearances with
   wind steps: a span's positions in its states are checked in order on
   one thread, each with the span's smallest clearances so far as its
   bound, as a swing arc's lines already were
@@ -15515,7 +15531,7 @@ Maybe make a toolbar as is the case in the OHL design app."
   vertical 5.6 s → 0.45 s; on the swing arc (3 states, the arcs' lines)
   radial 29.8 s → 23.1 s (the box test only).
 
-**Performance review: a section's weather-independent parts worked out once (owner, 2026-10-26)**
+**Performance review: a section's weather-independent parts worked out once** (decided 2026-10-26)
 
 - Every weather case and wind state of a section solved again what does
   not depend on the weather: its holders with the strain strings'
@@ -15537,7 +15553,7 @@ Maybe make a toolbar as is the case in the OHL design app."
   bit (the `{:?}` dumps of every solve compared; a test solves each
   calculation from the memo and from scratch).
 
-**Performance review: whole solves kept for the checks (owner, 2026-10-26)**
+**Performance review: whole solves kept for the checks** (decided 2026-10-26)
 
 - Every check solved its weather cases and wind states again on every
   run, and each check its own: changing a rule, or the vegetation check
@@ -15564,7 +15580,7 @@ Maybe make a toolbar as is the case in the OHL design app."
   lines compared; a test checks the memo against a fresh solve and that
   an edit is solved again).
 
-**Performance review: OHL-Structure's cases solved side by side (owner, 2026-10-26)**
+**Performance review: OHL-Structure's cases solved side by side** (decided 2026-10-26)
 
 - A structure's load cases are solved on the cores (each thread takes the
   next case; the results in the cases' order), in the application's run
@@ -15583,7 +15599,7 @@ Maybe make a toolbar as is the case in the OHL design app."
   part runs about as many times faster as there are cores, less what
   one case takes.
 
-**Performance review: smaller solver items (owner, 2026-10-26)**
+**Performance review: smaller solver items** (decided 2026-10-26)
 
 - Which sections run against the line (the wind's side swapped) is
   worked out once per line solve, the routes made once
@@ -15606,7 +15622,7 @@ Maybe make a toolbar as is the case in the OHL design app."
   wall time 5.8 s → 5.0 s. The same results bit for bit (the dumps of
   every solve and zone report compared).
 
-**Performance review: LiDAR tiles decoded on other threads; build profiles (owner, 2026-10-26)**
+**Performance review: LiDAR tiles decoded on other threads; build profiles** (decided 2026-10-26)
 
 - `ohl_lidar::for_each_record` (LAS/LAZ tiles: `ohl line --lidar`,
   `ohl zones` and the checks reading tiles) decodes the tiles on up to
@@ -15624,7 +15640,7 @@ Maybe make a toolbar as is the case in the OHL design app."
 - Not done: the server encoding each broadcast once. It touches the
   events, the QUIC writer and the web clients' writer of `ohl-server`,
   which the security work changes now; left until that is merged.
-- Owner-approved build profiles (Cargo.toml): `dev` with line tables
+- Approved build profiles (Cargo.toml): `dev` with line tables
   only for the workspace and no debug information for the dependencies
   (backtraces keep their lines; the build folder smaller, links faster),
   and `bench-fast` (release optimisation, no LTO, 16 codegen units) for
@@ -15633,7 +15649,7 @@ Maybe make a toolbar as is the case in the OHL design app."
 
 ## 2026-10-25
 
-**Sheets: notes under the drawing, the key map whole (owner, 2026-10-25)**
+**Sheets: notes under the drawing, the key map whole** (decided 2026-10-25)
 
 - A sheet template's stringing table repeated the band row's values: a
   template may turn it off (`place = "off"`), and a note may stand under
@@ -15643,9 +15659,9 @@ Maybe make a toolbar as is the case in the OHL design app."
 - The key map is fitted with 2 mm of air inside its cell, so the
   sheet's box at the route's ends is drawn whole, not clipped.
 
-**OHL-Structure kept fast on a large lattice (owner, 2026-10-25)**
+**OHL-Structure kept fast on a large lattice** (decided 2026-10-25)
 
-- Owner: OHL-Structure slows down once the line's forces are in. Timed
+- Reported (2026-10-25): OHL-Structure slows down once the line's forces are in. Timed
   on a real 3700-joint-and-member tension tower with its 5500 load rows:
   60–130 ms a frame before, 5–8 ms after (the Members table about 22 ms:
   egui drawing every row).
@@ -15659,26 +15675,31 @@ Maybe make a toolbar as is the case in the OHL design app."
   arrows are built only when their key changes, the rows' points found by
   id. The Members and Joints tables find lengths, kinds and counts by id.
 
-**A jumper between two wire ends: its window first (owner, 2026-10-25)**
+**A jumper between two wire ends: its window first** (decided 2026-10-25)
 
-- Owner: the window opens to set a length, "the minimum between the 2
-  points by default but still always ask for a choice of method"; a sag
+- **Decision (2026-10-25):** the window opens to set a length, "the
+  minimum between the 2 points by default but still always ask for a
+  choice of method"; a sag
   may not solve in special cases (a large height difference). The jumper
   is put on Apply only, given by its length (the straight distance
   between its ends, rounded up to the cm), sag or rigid chosen there; a
   refused solve keeps the window open with the reason.
 
-**Sections in the blocks over frictionless sheaves (owner, 2026-10-25 — reverses "not wanted" of 2026-10-22)**
+**Sections in the blocks over frictionless sheaves** (decided 2026-10-25 — reverses "not wanted" of 2026-10-22)
 
-- Owner: the default for every section in the blocks is now **equal
-  tension along the wire over each sheave** (at each suspension clamp),
+- **Earlier decision (2026-10-22):** the sheave model is not wanted; the
+  in-the-blocks simplification (one horizontal tension through the
+  section) stays, marked as such ([sag-tension follow-ups](#2026-10-22)).
+  **Decision (2026-10-25):** the default for every section in the blocks
+  is now **equal tension along the wire over each sheave** (at each suspension clamp),
   in every weather case, the stringing state included; it replaces equal
   horizontal tension. The equal-H model stays as the option
   **simplified (equal H)**: Criteria › Calculation options, the line's
   `solver.blocks` (`sheaves` default, `equal_h`), kept in the project
   like the other solver options; line file version 10 when written; a
   file without it is calculated over sheaves.
-- Owner: **the given stringing tension stays "H in the ruling span"**:
+- **Decision (2026-10-25):** **the given stringing tension stays "H in
+  the ruling span"**:
   the section's unstressed length is as before (every span at the given
   tension with the strings plumb, at the stringing temperature); the
   sheaves then share it out. Existing data keep their meaning — but at
@@ -15725,9 +15746,9 @@ Maybe make a toolbar as is the case in the OHL design app."
   references unchanged, no tolerance loosened); the other cases pass
   unchanged.
 
-**A riser on a lyre pylon: a jumper given by its tension (owner, 2026-10-25)**
+**A riser on a lyre pylon: a jumper given by its tension** (decided 2026-10-25)
 
-- Owner: the vertical conductor of a lyre pylon (a **riser**) is tensioned
+- **Decision (2026-10-25):** the vertical conductor of a lyre pylon (a **riser**) is tensioned
   between top and bottom (dead-ended with a pull), and it is **a jumper**,
   not a new object. A jumper may now be given **by its tension**
   (`tension`, beside `length`, `sag`, `rigid`): N per subconductor, at its
@@ -15760,9 +15781,9 @@ Maybe make a toolbar as is the case in the OHL design app."
   hand check \\(qL^2/8T_{mean}\\) with the bow's stretch raising the
   tension, 0.160 m against 0.236 m at the still-air tension).
 
-**Background maps in the project (owner, 2026-10-25, roadmap O16)**
+**Background maps in the project** (decided 2026-10-25, roadmap O16)
 
-- Owner: "a map loaded into the project is fine"; shown on the plan, the
+- **Decision (2026-10-25):** "a map loaded into the project is fine"; shown on the plan, the
   sheets and the plans (not draped in 3D). A map is an image layer of its
   own kind (`background_layer`: orthophoto or map), imported as the
   orthophotos are (GeoTIFF or an image with a world file).
@@ -15771,24 +15792,24 @@ Maybe make a toolbar as is the case in the OHL design app."
   layers its template or the export names. The kind is chosen at import
   and turned with a click in Terrain › Backgrounds.
 
-**Volumes on the strings in OHL-Structure (owner, 2026-10-25)**
+**Volumes on the strings in OHL-Structure** (decided 2026-10-25)
 
 - A structure type's string may carry its own volumes too
   (`[[string.shape]]` in the `.ohls`, version 7, values with units), each
   replacing its assembly's shape of the same name or added, for every
   structure of the type — the gap the second part of O6 left.
 
-- Owner: OHL-Structure may use the core's placement through the link
-  crate. `ohl_structure_link::string_volumes` places each string's shapes
+- **Decision (2026-10-25):** OHL-Structure may use the core's placement
+  through the link crate. `ohl_structure_link::string_volumes` places each string's shapes
   (its assembly's) on the string in still air, in the structure's own
   axes (orientation 0: x to the right of the line), with the line's
   `ohl_clearance::volumes::place`, and hands triangles to the view; the
   boundary stays the one crate. View › Volumes on the strings, off by
   default; the line's colours.
 
-**A broken wire per span and set, in a load case (roadmap O9; owner, 2026-10-25)**
+**A broken wire per span and set, in a load case** (roadmap O9; decided 2026-10-25)
 
-- Owner: "per span and set, in a load case"; the core broken-wire case
+- **Decision (2026-10-25):** "per span and set, in a load case"; the core broken-wire case
   approved 2026-10-19 ("the section solved with the wire gone"), for the
   design-code plugins to use.
 - A load case names it: `[case.broken]` with `section` (id), `span`
@@ -15803,8 +15824,8 @@ Maybe make a toolbar as is the case in the OHL design app."
   section in the case (a section in the blocks rolled in the case, then
   held), no element in the broken span; its two clamps each a free end
   held by its strings alone — the section splits into two independent
-  pieces, each joined to the other only through the structures (the
-  owner's suggestion, the physical model: the adjacent string swings to
+  pieces, each joined to the other only through the structures (as
+  suggested, the physical model: the adjacent string swings to
   the remaining tension). The other wires as they are. One finite-element
   model with the span left out (both pieces in one Newton solve), not two
   sections: the stretch after creep or load, the stress-strain curves and
@@ -15838,9 +15859,9 @@ Maybe make a toolbar as is the case in the OHL design app."
   codes (a `[case.broken]` table in the `.ohllc` text they write; the
   plugin interface unchanged).
 
-**Local winds per span: a factor, for every wind case (roadmap O15; owner, 2026-10-25)**
+**Local winds per span: a factor, for every wind case** (roadmap O15; decided 2026-10-25)
 
-- Owner: "a factor, for every wind case". A section's spans may carry a
+- **Decision (2026-10-25):** "a factor, for every wind case". A section's spans may carry a
   factor on the weather case's wind pressure (`wind_factors`, `{span,
   factor}`, span 0 = first as span points count; factor 0 to 10; a span
   not listed 1). Kept with the line (line file version 9, written only
@@ -15905,7 +15926,7 @@ Maybe make a toolbar as is the case in the OHL design app."
   missing, as before).
 - Partial factors typed as `name = value, …` (an inline table).
 
-**Plan sets: one PDF, `ohl drawing --set` (owner, 2026-10-25)**
+**Plan sets: one PDF, `ohl drawing --set`** (decided 2026-10-25)
 
 - Roadmap O14, the rest of item 3: a plan set also as **one PDF**
   (the Plan set window's tick "also as one PDF", `ohl drawing --set-pdf`)
@@ -15934,9 +15955,9 @@ Maybe make a toolbar as is the case in the OHL design app."
   else another plugin's of that name, else as `--sheet-template` reads
   it. No file format changed.
 
-**Another project imported into an existing one (owner, 2026-10-25)**
+**Another project imported into an existing one** (decided 2026-10-25)
 
-- Owner: "import other lines or project in an existing project. It should
+- Asked (2026-10-25): "import other lines or project in an existing project. It should
   then ask if it's the same branch, the same route and offer a merge
   conflict help if things appear twice." File › Import › **Another
   project into this one…**, for any project plugin (the reader gives a
@@ -15959,7 +15980,7 @@ Maybe make a toolbar as is the case in the OHL design app."
   commands (references follow as in a hand rename); written as library
   files then one `ReplaceLine`. Coordinate systems must match.
 
-**Kept measurements and notes: labels by the label distance, faster (owner, 2026-10-25)**
+**Kept measurements and notes: labels by the label distance, faster** (decided 2026-10-25)
 
 - 3D: a kept measurement's label and a note's text are written within
   the 3D label distance of the eye (Display options, default 1.5 km), as
@@ -16027,14 +16048,14 @@ decided within it:
   case of the mirrored name there already is not replaced.
 - The editor is the **Load case editor** panel (Load cases menu).
 
-**A plugin's presets edited in the project (owner, 2026-10-25)**
+**A plugin's presets edited in the project** (decided 2026-10-25)
 
 - Plugin manager › **Presets…** on a plugin: a **Presets** tab (its rule
   presets, their weather cases and its sheet templates, value by value,
   editable) and a **Changes** tab (each value changed: the plugin's, the
   project's, its status, a note; CSV; reset) — "to ensure the tests are
   done properly".
-- Kept **in the project** (owner's choice), not in the plugin: library
+- Kept **in the project** (decided 2026-10-25), not in the plugin: library
   kind `plugin-preset-edits`, one file per plugin, one undoable change
   each. Taken wherever the presets are read (the rule presets every
   window offers, the plugin's sheet templates); rule files loaded before
@@ -16046,12 +16067,13 @@ decided within it:
 - A library write through `project_op` counts as a library change (what
   reads the libraries reads again).
 
-**LeV weather groups and the wind study per pylon (owner, 2026-10-25)**
+**LeV weather groups and the wind study per pylon** (decided 2026-10-25)
 
 - The LeV plugin's rule presets write weather case groups with their
   cases: largest sag (40 °C; 0 °C + 20 N/m), wind deflection (10 °C wind),
   conductors–structure at rest (a new case, 10 °C without wind — the
-  owner's reading of the LeV, "defined in the LeV is 10 °C no wind"),
+  LeV read as decided on 2026-10-25, "defined in the LeV is 10 °C no
+  wind"),
   conductors–structure short approach (10 °C wind), distance in the span,
   ground and objects; a utility preset gets a group of its own cases.
   LeV 0 °C without additional load keeps no group ("leave it for now").
@@ -16069,7 +16091,7 @@ decided within it:
 - The design-code cases (loads) have no groups: the plugin SDK carries
   none, and the core is not changed for it.
 
-**Internal clearances, first part: the computation (owner, 2026-10-25)**
+**Internal clearances, first part: the computation** (decided 2026-10-25)
 
 - Measured at each structure at level 2 or 3: the conductors from their
   clamps out to a rule's `reach` (default 20 m, in plan along the solved
@@ -16089,7 +16111,7 @@ decided within it:
   `reach`), `checks = ["internal"]`; the structure and section overrides
   apply. `ohl internal` runs it; the desktop window is written apart.
 
-**Internal clearances, the volumes on the strings (owner, 2026-10-25; details confirmed 2026-10-19)**
+**Internal clearances, the volumes on the strings** (decided 2026-10-25; details confirmed 2026-10-19)
 
 - The shapes belong to the insulator assembly (`.ohli` version 4,
   `[[shape]]`: sphere, cylinder, box, cone; grounded, electrified,
@@ -16120,7 +16142,7 @@ decided within it:
   never targets. Distances by GJK on the convex solids, reported as its
   lower bound within 1 nm (conservative). A rule's `shapes` (default true)
   turns both off; `distance_wind` gives another distance in the cases with
-  wind (a wind pressure above 0), the owner's 2026-10-19 rule.
+  wind (a wind pressure above 0), the rule decided on 2026-10-19.
 - **Display**: Structures › Display options › Volumes on the strings (3D),
   off by default, drawn on the solved strings within the solids distance.
   **Editing**: Structures › String shapes (a table, one Apply one undoable
@@ -16129,14 +16151,16 @@ decided within it:
   (`ohl-clearance`) across the application's one boundary — left for a
   decision.
 
-**Weather case groups of structures and sections; the overrides (owner, 2026-10-25)**
+**Weather case groups of structures and sections; the overrides** (decided 2026-10-25)
 
 - First a structure's single group and a maximum wind pressure from a wind
-  study were proposed; the owner preferred, since some checks need the
-  full wind: a **list of groups** on each structure and each section (the
-  snow load varies along the line), and in **every check two ticks**, the
-  **structure override** and the **section override** — ticked, a result
-  takes only the check's cases that are also in its object's groups.
+  study were proposed; **Decision (2026-10-25)**, since some checks need
+  the full wind: a **list of groups** on each structure and each section
+  (the snow load varies along the line), and in **every check two
+  ticks**, the **structure override** and the **section override** —
+  ticked, a result takes only the check's cases that are also in its
+  object's groups. Superseded on 2026-11-03: one switch per check, *Use
+  local conditions*, the groups only for picking cases, see [use local conditions, one switch per check](#2026-11-03).
 - A result at a structure (strings, structure loads) takes its
   structure's groups; on a span, its section's and both its ends'
   structures' (a span is at both); string results both their structure's
@@ -16155,14 +16179,16 @@ decided within it:
   no less than 300 N/m², per EN 50341-1 — a group of such cases on the
   structures concerned; the bound is for the LeV plugin to check, not the
   core.
-- The ticks are kept in the rule files (owner, 2026-10-25), as
+- The ticks are kept in the rule files (decided 2026-10-25), as
   `structure_override` / `section_override` in `[check]`: the vertical and
   radial clearance windows, wire tensions and string checks. The checks
   without a rule file (vegetation, safety volumes, distance between
   conductors, galloping, structure loads) keep them for the session. The
-  command line does not apply them yet.
+  command line does not apply them yet. Superseded on 2026-11-03: the old
+  `structure_override` / `section_override` keys are read and ignored,
+  {LC}.
 
-**Measuring tools, phase 3: the wire tools (owner, 2026-10-25)**
+**Measuring tools, phase 3: the wire tools** (decided 2026-10-25)
 
 - Wire to wire (T5): the closest approach of the two picked spans as
   solved, every segment pair (the clearance crate's public segment
@@ -16180,13 +16206,13 @@ decided within it:
 - Every kept one recomputes from its anchors (the whole span searched
   again).
 
-**Weather case groups; Loads for structures explained (owner, 2026-10-25)**
+**Weather case groups; Loads for structures explained** (decided 2026-10-25)
 
 - Groups (a name, a description, cases by name) live in the weather case
-  file beside the cases (owner's choice), `[[group]]`; made in Criteria ›
+  file beside the cases (decided 2026-10-25), `[[group]]`; made in Criteria ›
   Weather case groups…, saved as one change of the file.
-- Picked in Loads for structures and in the checks' case lists (owner's
-  choice; the display cases not): a group's button adds its cases.
+- Picked in Loads for structures and in the checks' case lists (decided
+  2026-10-25; the display cases not): a group's button adds its cases.
   Galloping takes one case (no group).
 - A case renamed in the table is renamed in the groups; a name no case
   has is kept and shown, not refused (a file edited elsewhere stays
@@ -16195,10 +16221,10 @@ decided within it:
   line's load case file and its name) and gives each case's weather case,
   condition, factors and description on hover, each weather case's
   values; "weather cases on their own" explained (every factor 1, the
-  wires as strung). The owner had asked what a load case of an imported
+  wires as strung). Asked (2026-10-25): what a load case of an imported
   project was and where it came from.
 
-**The Edit tool opens the line's structure in OHL-Structure (owner, 2026-10-25)**
+**The Edit tool opens the line's structure in OHL-Structure** (decided 2026-10-25)
 
 - The Edit tool on a typed structure opens its type in the structure page
   as before; that page now remembers the structure it came from, and its
@@ -16207,7 +16233,7 @@ decided within it:
   load cases can be seen and edited. The type alone is a smaller button
   beside it; the page opened otherwise is unchanged.
 
-**Measuring tools in use (owner, 2026-10-25)**
+**Measuring tools in use** (decided 2026-10-25)
 
 - The Measurements panel and the Follow and snap panel are dockable as
   Properties is; closing Follow and snap's tab puts the tool away.
@@ -16221,7 +16247,7 @@ decided within it:
   (first-person scheme); otherwise only over the view with no field being
   typed in — the camera moved while typing in a table.
 
-**Follow and snap (T11) built (owner, 2026-10-25)**
+**Follow and snap (T11) built** (decided 2026-10-25)
 
 - Objects followed: a span's wire, a jumper, a structure (its members or
   stick drawing and strings). The object's point is the one clicked on it,
@@ -16240,7 +16266,7 @@ decided within it:
 - Real line, a span in the middle: 23–63 ms to read, 0.03–0.3 ms a cursor
   move, 12–27 ms for N.
 
-**Measuring tools, phase 2: annotations (owner: "go ahead", 2026-10-25)**
+**Measuring tools, phase 2: annotations** (**Decision (2026-10-25):** "go ahead")
 
 - A new object kind `annotation` in the project, apart from the line (as
   reports): not in the line, its hash, the line file or the checks' line
@@ -16258,7 +16284,7 @@ decided within it:
   of each (a user's view preference). Leaders are notes with a fixed
   short leader for now.
 
-**Measuring tools, phase 1 built (owner: "please start", 2026-10-25)**
+**Measuring tools, phase 1 built** (**Decision (2026-10-25):** "please start")
 
 - Three tools in a new Measure theme: Distance, Height above ground,
   Stations; read-only (no editing rights needed). The point under the
@@ -16278,7 +16304,7 @@ decided within it:
 - Cost on a real line with its LiDAR (3D view, pointer moving): the
   median frame unchanged with Distance held (0.6 ms, as with Select).
 
-**Measuring tools and annotations: the spec's first decisions (owner, 2026-10-25)**
+**Measuring tools and annotations: the spec's first decisions** (decided 2026-10-25)
 
 - Draft in [measuring-tools-spec.md](measuring-tools-spec.md) (a
   proposal; nothing built). Decided: annotations stored apart from the
@@ -16286,16 +16312,16 @@ decided within it:
   the surface by default; an annotation deleted with its object (one
   undo); shared by everyone, others' annotations and measurements hidden
   by ticks in the Display options.
-- A tool added on the owner's request (T11): select an object, choose
+- A tool added on request (T11, asked 2026-10-25): select an object, choose
   LiDAR classes, the measurement follows the cursor along the object
   snapping to the nearest point of those classes; a click locks it as an
   annotation.
 - The main goal of these tools: responsive, fast and intuitive; never by
   coarsening computed values.
 
-**The phase plan redrawn after a utility's (owner, 2026-10-25)**
+**The phase plan redrawn after a utility's** (decided 2026-10-25)
 
-- The owner gave a utility's phase plan as the model: every wire a
+- **Decision (2026-10-25):** a utility's phase plan as the model: every wire a
   track along the page at its place across the line, coloured by phase,
   dashed by circuit; each run of structures with the same arrangement
   one column ("first–last") with the structure seen from above (arms
@@ -16303,27 +16329,29 @@ decided within it:
   crossing where the phases change places; circuits leaving or joining
   turning away with an arrow and their name; at the line's ends each
   track's phase and its circuit's name; the table of the circuits.
-  It replaces the figures drawn only at the changes (owner: replace).
+  It replaces the figures drawn only at the changes (**Decision
+  (2026-10-25):** replace).
 - The table's owner and number are new optional fields of the
   electrical system (`owner`, `number`; Tables › Systems, the line file,
-  OHL XML): owner's choice, on the system rather than the circuit (one
+  OHL XML): decided 2026-10-25, on the system rather than the circuit (one
   system per circuit in practice).
 - The ends show an arrow and the circuit's name per circuit for now; the
-  substations' portals (with their phase labels) come later (owner).
+  substations' portals (with their phase labels) come later (decided
+  2026-10-25).
 - Phase colours on this plan: each circuit's phase labels in order red,
   green, blue (the usual phase-plan colours), not the line's display
   colours; earth wires dark grey.
 - Jumpers are not tracks (a dead end's jumper may reach metres along the
   line); a strain structure's two clamps of one phase count once.
 - A wire is placed by where its strings hang on the structure (the top of
-  its chain: a V's legs' middle), not by its clamp (owner, 2026-10-25: a V
+  its chain: a V's legs' middle), not by its clamp (reported 2026-10-25: a V
   with a short string below looked like another arm; a real line's phase
   plan went from 5 sheets to 2). The conductors at the line's ends only
   where they fit (always in the table).
 - Legend labels: `phase_unchanged` gone; `phase_circuits`,
   `phase_owner`, `phase_line_type`, `phase_circuit`, `phase_conductor`,
   `phase_number` added.
-- Then (owner: "add what you can"): the conductors per circuit (phases
+- Then (asked 2026-10-25: "add what you can"): the conductors per circuit (phases
   × subconductors × cable of its first section; no cross-section, the
   drawing has no cable library) at the line's ends and in the table; the
   table lists the circuits of its sheet only; a sheet's tracks enter at
@@ -16331,7 +16359,7 @@ decided within it:
   the new sheet); a circuit ending where the next begins: their arrows
   and names apart.
 
-**The plans' weather cases (owner, 2026-10-25)**
+**The plans' weather cases** (decided 2026-10-25)
 
 - The phase plan is a schematic: it is drawn in the case shown, never
   the template's or the Drawings window's cases per circuit, so it never
@@ -16344,14 +16372,14 @@ decided within it:
 
 ## 2026-10-24
 
-**The ground rule of the sheets chosen (owner, 2026-10-24)**
+**The ground rule of the sheets chosen** (decided 2026-10-24)
 
 - Export › Drawings…: the ground rule the clearance line and the lines
   below the lowest conductor take is chosen by name (default as before:
   for each circuit the largest of its voltage); kept with the project's
   drawing settings (`ground_rule`).
 
-**Plan sets in the plugins; the plan's name in the title block (owner, 2026-10-24)**
+**Plan sets in the plugins; the plan's name in the title block** (decided 2026-10-24)
 
 - A plan set (`.ohlset`) lists the drawings to make in one go, each with
   its template (by name), paper and scales; plugins ship them beside
@@ -16363,7 +16391,7 @@ decided within it:
   (legend labels `plan_sheets`, `plan_route`, `plan_situation`,
   `plan_phase`, worded by the template); the LeV template uses it.
 
-**The route, situation and phase plans (owner, 2026-10-24; roadmap O14)**
+**The route, situation and phase plans** (decided 2026-10-24; roadmap O14)
 
 - A menu of their own, Export › Plans (owner: apart from the sheets),
   each plan written for every route with the Drawings window's template,
@@ -16383,7 +16411,7 @@ decided within it:
 - Plan sets (several at once) come next; links to public map services
   later (a separate step).
 
-**Unequal wind: the exact closest approach (owner, 2026-10-24)**
+**Unequal wind: the exact closest approach** (decided 2026-10-24)
 
 - The closest approach of a pair is the exact shortest distance between
   the two wires (segment against segment), not at stations; the station
@@ -16394,7 +16422,7 @@ decided within it:
   subconductor), so the line of the distance ends on them. The window
   says the requirement is C₃ / C₄.
 
-**The stringing table smaller (owner, 2026-10-24)**
+**The stringing table smaller** (decided 2026-10-24)
 
 - Without a `{st.phase}` column the table has one row per tension
   section and circuit, its phases' tensions in one cell (as the band row
@@ -16403,7 +16431,7 @@ decided within it:
   row that runs into the title block is now said as a warning (it
   overlapped on smaller papers).
 
-**String checks (owner, 2026-10-24)**
+**String checks** (decided 2026-10-24)
 
 - Checks › String checks… and `ohl strings` (`ohl_clearance::strings`):
   every string as solved against limits, by rules (`[[string_rule]]` in
@@ -16423,7 +16451,7 @@ decided within it:
   are suspension strings (a TAK's suspension string among them).
 - The menu's greyed "String swing (to come)" is replaced by the check.
 
-**Weather cases: no duplicates (owner, 2026-10-24)**
+**Weather cases: no duplicates** (decided 2026-10-24)
 
 - Criteria › Design code no longer puts in a case the project already
   has: its cases are matched to the project's as the clearance presets'
@@ -16445,7 +16473,7 @@ decided within it:
   still held, background maps imported into the project, is O16. U11
   kept, said in the jumpers' theory (owner: unless a fix is fast).
 
-**The distance between conductors under unequal wind (owner, 2026-10-24)**
+**The distance between conductors under unequal wind** (decided 2026-10-24)
 
 - A second check in the same plugin submenu as the distance between
   conductors in the span: under **unequal wind**, as codes ask (e.g.
@@ -16481,7 +16509,7 @@ decided within it:
   the cases shown before its first result switched them (owner), unless
   another case was chosen meanwhile.
 
-**The sag on the profile sheets (owner, 2026-10-24)**
+**The sag on the profile sheets** (decided 2026-10-24)
 
 - The sag of each span can be shown on the profile sheets, per circuit
   (the earth wires apart), in the case each circuit is drawn in: as a
@@ -16513,7 +16541,7 @@ decided within it:
   (the line's direction where they are) are solved again; before, none
   was (found while answering the review's questions).
 
-**Edits stay fast (owner, 2026-10-24)**
+**Edits stay fast** (decided 2026-10-24)
 
 - The owner: visuals and edits must stay snappy, with the calculations'
   speed and accuracy the priority from the start. A span edit on a real
@@ -16558,7 +16586,7 @@ decided within it:
 
 ## 2026-10-23
 
-**Key map and plan backgrounds (owner, 2026-10-23)**
+**Key map and plan backgrounds** (decided 2026-10-23)
 
 - The key map's structure names are thinned so they stay readable
   (none touching another, the route, the sheet's box or the map's
@@ -16572,7 +16600,7 @@ decided within it:
 - Background maps imported into the project, per view, are on the
   roadmap (U3 follow-up 10).
 
-**A stringing table on the sheets (owner, 2026-10-23)**
+**A stringing table on the sheets** (decided 2026-10-23)
 
 - The owner asked for the list of tension sections with their stringing
   tension on the sheet (ESTI 235, 2.2.2 a): a template table
@@ -16584,7 +16612,7 @@ decided within it:
   is the same on every sheet; a sheet with more rows says so. The
   stringing band stays a choice of the template.
 
-**Wind perpendicular to each span kept (owner, 2026-10-23)**
+**Wind perpendicular to each span kept** (decided 2026-10-23)
 
 - Wind keeps acting horizontally and perpendicular to each span, at the
   full pressure, wherever the span runs. Compared on a real line with
@@ -16599,7 +16627,7 @@ decided within it:
   longer; an analytical catenary between the clamps solved here gave
   the same unstressed lengths to 0.1 mm, so the solver is unchanged.
 
-**Vegetation: the swing arc kept (owner, 2026-10-23)**
+**Vegetation: the swing arc kept** (decided 2026-10-23)
 
 - Measured on a real line against another program's report: wind
   stepped every 10 Pa matches it within about 2 cm (median), the swing
@@ -16608,7 +16636,7 @@ decided within it:
   owner keeps the swing arc with its margin (the more conservative) in
   the vegetation preset; the steps stay a choice in the window.
 
-**Falling trees measured to the subconductors (owner, 2026-10-23)**
+**Falling trees measured to the subconductors** (decided 2026-10-23)
 
 - Compared with another program's report on a real line, the
   falling-tree margins of the same trees were 0.2–0.3 m more severe
@@ -16618,7 +16646,7 @@ decided within it:
   centre line. The owner: measuring to the conductors in the bundle is
   right; no option to measure to the centre line, the core unchanged.
 
-**Library files with every project line (owner, 2026-10-23)**
+**Library files with every project line** (decided 2026-10-23)
 
 - A line made from a revision, a tag or a bundle gets that revision's
   library files too (it started without them before).
@@ -16630,7 +16658,7 @@ decided within it:
   differ count as different and are solved with its data; the window
   says which of its library files differ.
 
-**Project lines shown: shared solutions, only the differences drawn (owner, 2026-10-23)**
+**Project lines shown: shared solutions, only the differences drawn** (decided 2026-10-23)
 
 - Measured on a real line: starting a project line costs 0.5 s in the
   file; showing one solved it in every weather case of the project on
@@ -16648,7 +16676,7 @@ decided within it:
 - Step 2 (owner: yes, after step 1): the project file keeps a new line
   as its starting revision and what it changed (roadmap U9).
 
-**New project lines keep only their differences (owner, 2026-10-23; roadmap U9)**
+**New project lines keep only their differences** (decided 2026-10-23; roadmap U9)
 
 - Starting a project line no longer writes every object of the line it
   starts from again: the line records the revision it starts from as
@@ -16687,7 +16715,7 @@ decided within it:
   read from its compressed blobs); working on the new line for the first
   time writes its index (about 4 ms).
 
-**Sheets: cases per circuit, the stringing band, strings drawn (owner, 2026-10-23)**
+**Sheets: cases per circuit, the stringing band, strings drawn** (decided 2026-10-23)
 
 - Each circuit's wires are drawn in a weather case of their own: by
   default the phase conductors at 80 °C (the largest sag) and the earth
@@ -16708,7 +16736,7 @@ decided within it:
   yellow, other lines blue; the voltage kinds without colour words), the
   cases above, the stringing band instead of a typed field.
 
-**A TIN layer per clearance rule (owner, 2026-10-23)**
+**A TIN layer per clearance rule** (decided 2026-10-23)
 
 - A rule of the Vertical and Radial clearances windows checks a terrain
   surface, LiDAR classes, or both; the surface is now chosen per rule:
@@ -16764,7 +16792,7 @@ decided within it:
 
 ## 2026-10-22
 
-**Elevations as stick figures with their heights (owner, 2026-10-22)**
+**Elevations as stick figures with their heights** (decided 2026-10-22)
 
 - A tickable **stick figure** for the elevations, even where the full
   structure exists (the lattice is unreadable at a sheet's scale): a
@@ -16815,7 +16843,7 @@ sheet height — the goal is that the drawing fits.
   drawing still does.
 - Display only: no computed number changes.
 
-**Sheets: paper size and orientation optimised (owner, 2026-10-22)**
+**Sheets: paper size and orientation optimised** (decided 2026-10-22)
 
 - A sheet choice **optimised** picks size and orientation per route from
   the sizes ticked (a list of standard sizes: ISO A0–A4 by default, the
@@ -16881,9 +16909,10 @@ sheet height — the goal is that the drawing fits.
     strains were within 1 %); `nonlinear-005…006` added (an invented soft
     cable beyond 1 %: no warning without a range, six with 1 % given).
   - **The sheave model is not wanted**: removed from the follow-ups; the
-    in-the-blocks simplification stays, marked as such. *(Reversed by the
-    owner on 2026-10-25: sections in the blocks over frictionless sheaves,
-    the equal-H model an option.)*
+    in-the-blocks simplification stays, marked as such. Superseded on
+    2026-10-25: sections in the blocks over frictionless sheaves, the
+    equal-H model an option, see [sections in the blocks over
+    frictionless sheaves](#2026-10-25).
   - **No Drake-like curves** ("Don't take it into the examples and checks
     if we don't have it."): the cross-check on curves from a library's
     test data of unstated source is removed — `xdrake-001…009`
@@ -17044,8 +17073,10 @@ sheet height — the goal is that the drawing fits.
     section window's **Sagging** panel; `sag-001…003`.
   - **Not changed**: the in-the-blocks model (one horizontal tension
     through the section). Equal support tension across sheaves, and
-    sheave friction, would be an engine change the owner has not
-    approved: **listed as a follow-up** (roadmap Part A).
+    sheave friction, would be an engine change not approved: **listed
+    as a follow-up** (roadmap Part A). Superseded on 2026-10-25 for equal
+    support tension (frictionless sheaves the default), see [sections in
+    the blocks over frictionless sheaves](#2026-10-25).
   - **Beyond the curves' range**: a state whose strain (at a span's most
     tensioned support) passes a component's `max_strain` (optional, 1 %
     when absent; files unchanged) is warned about — the validation
