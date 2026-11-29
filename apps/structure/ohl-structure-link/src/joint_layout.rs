@@ -658,6 +658,18 @@ pub struct LayoutSettings {
     /// O44 L34 (answer 5): the most bolts an end may have to be pulled in
     /// flat ([`LayoutSettings::pull_flat`]). Default [`PULL_FLAT_BOLTS`].
     pub pull_flat_bolts: usize,
+    /// O44 L34 (the owner's answers 3 and 8 together, question 13's
+    /// recommendation): the plate thicknesses a plate may be **raised** to
+    /// where the least thickness does not do, m, ascending — where the
+    /// detailing practice lists none ([`LayoutSettings::plate_thicknesses`]
+    /// empty; with a list, that list). A plate whose end's first bolt
+    /// would lie farther from the work point than
+    /// [`LayoutSettings::plate_free_ratio`] thicknesses takes the thinnest
+    /// of them that brings it within the bound, said and marked as every
+    /// plate thicker than its legs; none that thick: the end left, as
+    /// before. Default [`PLATE_STOCK_START`] (**the program's series, a
+    /// practice value**); empty: no plate raised (as before).
+    pub plate_stock: Vec<f64>,
 }
 
 /// How a search over the pull-back or the shift range finds the least
@@ -818,6 +830,7 @@ impl Default for LayoutSettings {
             plate_free_ratio: PLATE_FREE_RATIO,
             pull_flat: PULL_FLAT_START,
             pull_flat_bolts: PULL_FLAT_BOLTS,
+            plate_stock: PLATE_STOCK_START.to_vec(),
         }
     }
 }
@@ -839,6 +852,7 @@ impl LayoutSettings {
             plate_free_ratio: 0.0,
             plate_least: 0.0,
             own_plane_welded: true,
+            plate_stock: Vec::new(),
             ..self
         }
     }
@@ -888,6 +902,23 @@ pub const PLATE_LEAST_START: f64 = 0.006;
 /// any force is known, not a check: the joint checks check the plate with
 /// the forces afterwards as before).
 pub const PLATE_FREE_RATIO: f64 = 28.867_513_459_481_29;
+
+/// The plate thicknesses a plate may be raised to where the detailing
+/// practice lists none (O44 L34, [`LayoutSettings::plate_stock`]), m:
+/// **the program's series, a practice value, not a standard's** — common
+/// plate thicknesses from the least (6 mm) to 20 mm; a thicker gusset for
+/// bracing is a hand detail.
+pub const PLATE_STOCK_START: [f64; 6] = [0.006, 0.008, 0.010, 0.012, 0.015, 0.020];
+
+/// Said in the note of a plate raised to a thicker stock thickness so that
+/// an end's first bolt stays within the bound of the plate's free length
+/// (O44 L34, [`LayoutSettings::plate_stock`]).
+pub const RAISED_BY_BOUND: &str = "raised to keep";
+
+/// Said of an end left because the gap between a built-up member's angles
+/// is thinner than the least plate thickness (O44 L29; the words kept
+/// with the end where another plan of the joint is taken, L34).
+pub const BETWEEN_THIN: &str = "thinner than the detailing practice's least plate thickness";
 
 /// Said of an end left because the plate it would go onto cannot be held
 /// (O44 L34 step 3, [`LayoutSettings::holds_required`]).
@@ -3248,8 +3279,25 @@ fn plan_joint_searched(
             between_plates: false,
             ..s.clone()
         };
-        let (p1, d1) = once(&s1);
+        let (mut p1, d1) = once(&s1);
         if better(&p1, &plan) {
+            // (L34, question 14) An end left in both plans keeps the reason
+            // the plate between could not be made — the gap thinner than
+            // the least plate thickness — beside the other plan's words.
+            for h in plan.hand.iter().filter(|h| h.contains(BETWEEN_THIN)) {
+                let Some((m, why)) = h.split_once(": ") else {
+                    continue;
+                };
+                let head = format!("{m}: ");
+                if let Some(x) = p1
+                    .hand
+                    .iter_mut()
+                    .find(|x| x.starts_with(&head) && !x.contains(BETWEEN_THIN))
+                {
+                    x.push_str(" — and ");
+                    x.push_str(why);
+                }
+            }
             plan = p1;
             direct = d1;
         }
@@ -4479,6 +4527,11 @@ fn plan_avoiding(
             // on a flat plate no farther from the work point than the
             // plate's thickness allows ([`PLATE_FREE_RATIO`]); beyond: a
             // hand detail, said.
+            // (L34, answers 3 and 8 together) Where the plate at its own
+            // thickness is too long, the thinnest stock thickness that
+            // brings the first bolt within the bound is asked of the plate
+            // (strip, first bolt, thickness); none that thick: left.
+            let mut raised: Vec<(usize, f64, f64)> = Vec::new();
             if s.plate_free_ratio > 0.0 {
                 let mut far: Vec<(usize, String)> = Vec::new();
                 for p in &placed {
@@ -4489,18 +4542,35 @@ fn plan_avoiding(
                     let tp = s.plate_planned(x.own_t);
                     let first = p.cut + x.bolts.iter().map(|b| b.0).fold(f64::INFINITY, f64::min);
                     if first.is_finite() && first > s.plate_free_ratio * tp + 1e-9 {
+                        if let Some(t) = s
+                            .stock()
+                            .iter()
+                            .copied()
+                            .find(|t| *t > tp + 1e-9 && first <= s.plate_free_ratio * t + 1e-9)
+                        {
+                            raised.push((p.k, first, t));
+                            continue;
+                        }
                         far.push((
                             p.k,
                             format!(
                                 "{}: on a plate on {} its first bolt would lie {} from the work \
                                  point, more than {:.0} times the plate's thickness ({}: {} — \
-                                 {PLATE_TOO_LONG}, L34; a thicker plate, or lay it out by hand)",
+                                 {PLATE_TOO_LONG}, L34{}; lay it out by hand)",
                                 x.member,
                                 x.host,
                                 mm_text(first),
                                 s.plate_free_ratio,
                                 mm_text(tp),
-                                mm_text(s.plate_free_ratio * tp)
+                                mm_text(s.plate_free_ratio * tp),
+                                match s.stock().last() {
+                                    Some(top) if *top > tp + 1e-9 => format!(
+                                        "; the thickest plate of the stock list, {}, reaches {}",
+                                        mm_text(*top),
+                                        mm_text(s.plate_free_ratio * top)
+                                    ),
+                                    _ => "; a thicker plate".to_owned(),
+                                }
                             ),
                         ));
                     }
@@ -4546,8 +4616,9 @@ fn plan_avoiding(
                             &m,
                             format!(
                                 "{m}: across the gap between {host}'s angles, a plate between \
-                                 them would be {} thick (the gap), thinner than the detailing \
-                                 practice's least plate thickness ({}; lay it out by hand)",
+                                 them would be {} thick (the gap), {BETWEEN_THIN} ({} — the gap \
+                                 is {host}'s own steel: a wider gap, or a practice with a \
+                                 smaller least plate thickness, lays it out; else by hand)",
                                 mm_text(gap),
                                 mm_text(s.plate_least)
                             ),
@@ -4560,11 +4631,41 @@ fn plan_avoiding(
                 // (L29) The practice's thickness rules: thicker only, never
                 // thinner than the thickest leg on it.
                 match s.plate_thickness(thickness) {
-                    Ok(t) => {
+                    Ok(t0) => {
+                        // (L34) Raised for an end's first bolt: the thickest
+                        // any end on it asks.
+                        let ask = raised
+                            .iter()
+                            .filter(|r| placed.iter().any(|p| p.k == r.0))
+                            .copied()
+                            .max_by(|a, b| a.2.total_cmp(&b.2));
+                        let t = ask.map_or(t0, |r| r.2.max(t0));
                         if t > thickness + 1e-9 {
+                            let why = match ask.filter(|r| r.2 > t0 + 1e-9) {
+                                Some((k, first, _)) => format!(
+                                    " — {RAISED_BY_BOUND} {}'s first bolt, {} from the work \
+                                     point, within {:.0} plate thicknesses (the plate's free \
+                                     length in compression, L34; {}: {})",
+                                    strips[k].member,
+                                    mm_text(first),
+                                    s.plate_free_ratio,
+                                    if s.plate_thicknesses.is_empty() {
+                                        "the program's stock series, the practice lists none"
+                                    } else {
+                                        "the practice's list"
+                                    },
+                                    s.stock()
+                                        .iter()
+                                        .map(|x| format!("{:.0}", x * 1000.0))
+                                        .collect::<Vec<_>>()
+                                        .join(", ")
+                                        + " mm"
+                                ),
+                                None => String::new(),
+                            };
                             plan.notes.push(format!(
                                 "a plate on {} for {} is {} {} (the thickest leg on it {}): its \
-                                 members sit {} farther out of the flange",
+                                 members sit {} farther out of the flange{why}",
                                 strips[placed[0].k].host,
                                 placed
                                     .iter()

@@ -1207,3 +1207,80 @@ fn an_ends_first_bolt_is_bounded_by_the_plates_thickness() {
     let q = plan_joint(&j, &none, &|_, _| None);
     assert!(q.ends.iter().any(|e| e.member == "D1"), "{:?}", q.hand);
 }
+
+/// O44 L34 (answers 3 and 8 together): where an end's first bolt on a
+/// plate lies beyond the bound at the plate's own thickness, the plate
+/// takes the thinnest stock thickness that brings it within — said and
+/// marked as every plate thicker than its legs; none of the list that
+/// thick: the end left, the words with how far the thickest reaches; no
+/// stock series: left, as before.
+#[test]
+fn a_plate_is_raised_to_the_stock_thickness_its_first_bolt_asks() {
+    use crate::joint_layout::{PLATE_STOCK_START, PLATE_TOO_LONG, RAISED_BY_BOUND};
+    let text = K.replacen(
+        "design = { class = \"bracing\" }",
+        "design = { class = \"bracing\", bolts = { diameter = \"16 mm\", count = 3 } }",
+        1,
+    );
+    let j = joint(&text, "N2");
+    // The bound at 10 thicknesses: D1's first bolt, about 105 mm out, asks
+    // more than the 7 mm of its own leg (70 mm) — 12 mm of the series.
+    let ten = LayoutSettings {
+        plate_free_ratio: 10.0,
+        ..LayoutSettings {
+            bolt: Some(BoltArea::picked(None, 0.016, None)),
+            ..Default::default()
+        }
+    };
+    assert_eq!(ten.plate_stock, PLATE_STOCK_START.to_vec());
+    let p = plan_joint(&j, &ten, &|_, _| None);
+    let e = p
+        .ends
+        .iter()
+        .find(|e| e.member == "D1")
+        .unwrap_or_else(|| panic!("D1 left: {:?}", p.hand));
+    let crate::Onto::Plate(k) = e.onto else {
+        panic!("{e:?}")
+    };
+    let t = p.plates[k].thickness;
+    assert!(
+        PLATE_STOCK_START.iter().any(|x| (x - t).abs() < 1e-12) && t > 0.007 + 1e-9,
+        "{t}"
+    );
+    let note = p
+        .notes
+        .iter()
+        .find(|n| n.contains(RAISED_BY_BOUND))
+        .unwrap_or_else(|| panic!("{:?}", p.notes));
+    assert!(note.contains(crate::practice::THICKER_MARK), "{note}");
+    assert!(note.contains("the program's stock series"), "{note}");
+    // The practice's own list, its thickest too thin: left, said with how
+    // far that plate reaches.
+    let listed = LayoutSettings {
+        plate_thicknesses: vec![0.008, 0.010],
+        ..ten.clone()
+    };
+    let q = plan_joint(&j, &listed, &|_, _| None);
+    assert!(
+        q.hand.iter().any(|h| h.starts_with("D1: ")
+            && h.contains(PLATE_TOO_LONG)
+            && h.contains("the thickest plate of the stock list, 10 mm, reaches 100 mm")),
+        "{:?} {:?}",
+        q.hand,
+        q.ends
+    );
+    // No series: left as before.
+    let none = LayoutSettings {
+        plate_stock: Vec::new(),
+        ..ten
+    };
+    let r = plan_joint(&j, &none, &|_, _| None);
+    assert!(
+        r.hand
+            .iter()
+            .any(|h| h.starts_with("D1: ") && h.contains(PLATE_TOO_LONG)),
+        "{:?}",
+        r.hand
+    );
+    assert!(r.notes.iter().all(|n| !n.contains(RAISED_BY_BOUND)));
+}

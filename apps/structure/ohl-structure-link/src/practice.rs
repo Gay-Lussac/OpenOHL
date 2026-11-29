@@ -1320,6 +1320,17 @@ impl LayoutSettings {
         plate_thickness(legs, self.plate_least, &self.plate_thicknesses)
     }
 
+    /// The thicknesses a plate may be raised to (O44 L34): the practice's
+    /// list where it gives one, else the program's series
+    /// ([`LayoutSettings::plate_stock`]).
+    pub fn stock(&self) -> &[f64] {
+        if self.plate_thicknesses.is_empty() {
+            &self.plate_stock
+        } else {
+            &self.plate_thicknesses
+        }
+    }
+
     /// [`Self::plate_thickness`] where the planner only estimates the plate
     /// (its clearances before the plate is chosen): where none is listed
     /// that thick, `legs` (the plate is then refused where it is made).

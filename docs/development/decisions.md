@@ -8,6 +8,59 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-11-29 (joint layout: a plate's thickness from the stock list by the bound of its free length; why the bend and the plate buckling rows fail, by hand — L34)
+
+Built, in active development, not approved yet
+([theory](../theory/joint-layout.md#a-plates-thickness-from-the-stock-list-by-the-bound-of-its-free-length),
+[the rows by hand](../theory/joint-layout.md#why-the-bend-and-the-plate-buckling-rows-fail-by-hand),
+roadmap O44 L34).
+
+- **The owner's questions 13 and 15 taken as recommended** (the main
+  session's order of 2026-11-29; **the owner may redirect**): 13 — where
+  the bound of answer 8 leaves an end, a thicker plate from the
+  practice's list; 15 — the plates' rules as the layout's floor before
+  forces are known, the checks to choose where load cases exist.
+- **Decision: the stock list** is the detailing practice's list of plate
+  thicknesses; where it lists none, the program's series 6, 8, 10, 12,
+  15, 20 mm (`PLATE_STOCK_START`, `LayoutSettings::plate_stock` — a
+  practice value, not a standard's; a gusset thicker than 20 mm for
+  bracing is a hand detail). **Why a series of the program's**: the
+  default practice lists none ("any thickness"), and a plate raised to
+  an odd thickness (the 11.2 mm the bound asks) is no plate a shop has.
+- **Built**: a plate takes the thinnest stock thickness that brings its
+  ends' first bolts within 28.9 thicknesses; none: the end left as
+  before, the words with how far the thickest reaches. Said per plate
+  with the practice's NOT ON THE SAFE SIDE words for a plate thicker
+  than its legs (kept true: the extra eccentricity is the same thing).
+  `plates_before_l34` empties the series (the files of before). No
+  format change.
+- **Question 14 as recommended**: a gap between a built-up member's
+  angles under the least thickness gets no plate; the end keeps that
+  reason in its words where another plan of the joint is taken, with
+  what lays it out (a wider gap — the owner's steel, never changed —, or
+  a practice with a smaller least thickness).
+- **Measured** (eight private towers): with the ends bolted flat → with the
+  thickness by the bound: joints whole 3 146 → 3 465 (325 gained, 6
+  lost), ends laid out 11 926 → 12 927, plates 4 605 → 5 095 (about
+  1 000 raised to 8, 10 or 12 mm), ends bolted directly 5 877 → 5 570,
+  the run 10 % shorter. Said: more ends are on longer plates, and the
+  plate buckling rows failing at a tenth of bolt capacity rise from 422
+  to 633 — the bound is a slenderness limit, not the strut check.
+- **The rows by hand, before the checks choose** (the run before, every
+  member at its bolts' capacity; ten rows of each kind worked from their
+  own numbers, kept privately): the bend row — a section a few
+  centimetres long in 6 mm plate, elastic, under the member's whole
+  force times 40 to 60 mm and an in-plane moment; the plate buckling
+  row — a strut as wide as the member's leg only, the free length to the
+  plate's far edge with K = 2, the demand every bolt's capacity at once.
+  **Decision: no check changed**; what is more severe than the mechanics
+  (the lap's whole eccentricity on the plate at the bend; the free
+  length past the plate's own holding bolts) is put to the owner
+  (questions 21, 22), and the measure without load cases too (23).
+- **Not built**: the thickness by the checks and the bent plates' rule
+  (sketched in the roadmap); the work point on the gauge line with the
+  shared bolt; the lap's joint-level comparison.
+
 ## 2026-11-29 (joint layout: ends a few degrees off their flange bolted flat, pulled in — the owner's answer 5, L34)
 
 Built, in active development, not approved yet
