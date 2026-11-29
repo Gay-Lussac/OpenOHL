@@ -1370,7 +1370,7 @@ and a climber can stand on a 40° diagonal.
 **A partial break of a bundle is solved in both readings, each its own
 case** (a safety gap; roadmap O9, O48;
 [theory](../theory/wirefe.md#some-subconductors-of-a-bundle-broken)).
-Since 2026-11-11 `subconductors = k` of a broken wire was solved with the
+Since [2026-11-11](#2026-11-11) `subconductors = k` of a broken wire was solved with the
 broken subconductors gone from the span — the larger unbalance on the
 structures — and the tension of the wires left with the broken ones
 hanging in the spacers was said NOT ON THE SAFE SIDE, not checked.
@@ -9438,7 +9438,9 @@ not approved yet:
   structure and composed of cases from the library" — a set of its own
   per structure, else its type's ([2026-11-03](#2026-11-03)). **Decision
   (2026-11-15):** the plan of 2026-11-14 approved ("go ahead with your
-  recommendations"): groups only. A structure takes the union of the cases of the groups
+  recommendations"): groups only (completed the same day by a case's own
+  list of structures, picked where the case is defined: see [which
+  structures take a case](#2026-11-15), above). A structure takes the union of the cases of the groups
   it is in (two groups: both, the safe side); in no group, every case; in
   groups ticking none only, none (the former *takes no load case*). No
   own set per structure and no set per type any more: a structure's
@@ -10994,6 +10996,8 @@ or a screen.
 - **Said.** On the span and in the load case's notes: "NOT ON THE SAFE
   SIDE" for the tension of the subconductors left — with the broken ones
   hanging in the spacers it is higher, not modelled, not checked.
+  Superseded on 2026-11-25: both readings solved, each its own case, see
+  [a partial break of a bundle](#2026-11-25-broken-wires-some-subconductors-of-a-bundle-broken-both-readings-solved).
 - **A finding worth knowing.** A suspension string takes little along
   the line, so the wires left carry nearly the pull of all the wires
   behind them: one of two broken raises the wire left from 28 kN to
