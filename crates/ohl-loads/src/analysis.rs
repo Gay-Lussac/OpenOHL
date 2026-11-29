@@ -419,7 +419,7 @@ impl Analyses {
     /// type has no model, or no member a capacity); `placed`: the
     /// structure as resolved — the extension it stands on, and its
     /// attachment points' links (an unlinked one's loads left out, said not
-    /// on the safe side — owner 2026-11-15). Members with a
+    /// on the safe side — decided 2026-11-15). Members with a
     /// profile from the section library take the structures' wind of the
     /// case ([`LoadCase::structure_wind`]: across the line, its pressure
     /// times its factor — by default the weather case's pressure and the
@@ -499,7 +499,7 @@ impl Analyses {
             let link = crate::flexibility::placed_link(placed, label);
             // Linked to no joint (the placed structure's point unlinked, or
             // the type's point standing alone): allowed, its loads left out
-            // and said not on the safe side (owner 2026-11-15).
+            // and said not on the safe side (decided 2026-11-15).
             let alone = link == ohl_structures_fe::condense::Link::Unlinked
                 || (link == ohl_structures_fe::condense::Link::Type
                     && model.unlinked_points.iter().any(|l| l == label));
@@ -514,7 +514,7 @@ impl Analyses {
             match at {
                 Some(mut at) => {
                     // The moment of the loads acting away from the point (a
-                    // post insulator's top and middle, owner 2026-11-14):
+                    // post insulator's top and middle, decided 2026-11-14):
                     // at the joint where a frame member meets it, else left
                     // out and said (as an offset's).
                     if extra.iter().any(|m| m.abs() > 1e-9) {
@@ -564,7 +564,7 @@ impl Analyses {
             },
             prescribed: Vec::new(),
         };
-        // The placed structure's measured foot movements (owner
+        // The placed structure's measured foot movements (decided
         // 2026-11-16): solved with and without them, each member's larger
         // usage kept — the members' forces of a differential settlement
         // added where they load a member, never taken to relieve one (on
@@ -717,12 +717,12 @@ impl Analyses {
                     notes.push(format!("model: {note}"));
                 }
                 // Joints moved far relative to their own members (a local
-                // near-mechanism; owner 2026-11-15): a warning.
+                // near-mechanism; decided 2026-11-15): a warning.
                 if let Some(note) = ohl_structures_fe::local_displacement_note(model, &solution) {
                     notes.push(format!("model: {note}"));
                 }
                 // The climbing check (optional, alone: not a load case,
-                // not in the usage; owner 2026-11-15): said once.
+                // not in the usage; decided 2026-11-15): said once.
                 if let Some(note) = ohl_structures_fe::check::climbing_note(
                     model,
                     &ohl_structures_fe::check::climbing_check(model),
@@ -746,7 +746,7 @@ impl Analyses {
                     ));
                 }
                 // Members whose check is not on the safe side: said, with
-                // which (owner 2026-11-08).
+                // which (decided 2026-11-08).
                 let unsafe_members: Vec<String> = usage
                     .iter()
                     .filter(|u| ohl_structures_fe::check::not_safe(&u.governs))
@@ -1011,7 +1011,7 @@ impl Analyses {
         };
         let mut on_pole = Vec::new();
         for (label, [tr, lo, ve], extra) in loads {
-            // A post insulator's moment (owner, 2026-11-14): taken at its
+            // A post insulator's moment (decided 2026-11-14): taken at its
             // point, bending and twisting the pole below it (2026-11-25;
             // before, left out and said NOT ON THE SAFE SIDE).
             let point = t.point_local(label, None);
@@ -1086,7 +1086,7 @@ impl Analyses {
             [tx * body.factored() * iced, ty * body.factored() * iced]
         });
 
-        // A tilted base (the measured foot movements, owner 2026-11-16):
+        // A tilted base (the measured foot movements, decided 2026-11-16):
         // the pole and its loads lean; the larger usage of with and
         // without the lean is kept (on the safe side).
         let lean = match crate::feet::on_pole(placed) {

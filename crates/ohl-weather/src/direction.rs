@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The wind's direction (owner 2026-11-15) and the force of a wind at an
+//! The wind's direction (decided 2026-11-15) and the force of a wind at an
 //! angle on a wire.
 //!
 //! **Convention** (one for the whole program): the angle θ names where the
@@ -263,7 +263,7 @@ impl<'de> Deserialize<'de> for WindDirection {
 }
 
 /// How a wire takes a wind at an angle to it (Criteria › Calculation
-/// options; owner 2026-11-15: the projected area by default, the
+/// options; decided 2026-11-15: the projected area by default, the
 /// cross-flow principle as the option). Both give the full \\( qD \\) for
 /// a wind square to the wire.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Deserialize, serde::Serialize)]
@@ -491,7 +491,7 @@ mod tests {
     }
 
     /// Weather file version 2: a case's direction; across the line read as
-    /// its side with the direction kept (its own side: owner 2026-11-15,
+    /// its side with the direction kept (its own side: decided 2026-11-15,
     /// not the same as a case without a direction); compared, summarised.
     #[test]
     fn weather_cases_with_a_direction() {

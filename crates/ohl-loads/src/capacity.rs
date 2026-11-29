@@ -944,7 +944,7 @@ fn usage_pass(
             (fe, pole)
         };
         // A structure whose full solve failed at calculation level 4 in
-        // this case: failing there, never a pass (owner 2026-11-15).
+        // this case: failing there, never a pass (decided 2026-11-15).
         let (mut fe, mut pole) = (fe, pole);
         if let Some((_, why)) = r
             .level

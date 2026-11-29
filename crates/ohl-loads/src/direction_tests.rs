@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Load case file version 7 (owner 2026-11-15, wind at any direction): a
+//! Load case file version 7 (decided 2026-11-15, wind at any direction): a
 //! case's wind direction and sets of them, the conversion of the bodies'
 //! old angles, the bodies' direction from the wires'. Every line and value
 //! here is INVENTED.
@@ -198,7 +198,7 @@ fn a_turned_structure_takes_the_wind_in_its_axes() {
 }
 
 /// The case's notes word the wind on the wires as the direction actually
-/// taken (owner 2026-11-15: never a side alone when the wind is at an
+/// taken (decided 2026-11-15: never a side alone when the wind is at an
 /// angle): `wind_from` with the case's own wind direction has no effect
 /// and says the direction used; on a weather case blowing at an angle,
 /// the weather case's direction is said as its angle, not a side.

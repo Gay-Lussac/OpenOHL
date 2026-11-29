@@ -56,7 +56,7 @@
 //! wind_factor = 1.2          # on that pressure (the wires: transverse, 1.4)
 //! ```
 //!
-//! **Version 4** (owner 2026-11-03): removed conductors
+//! **Version 4** (decided 2026-11-03): removed conductors
 //! (`[[case.removed]]`, [`RemovedWire`]), several broken wires broken
 //! together (`[[case.broken]]`), the wires' wind side (`wind_from`), the
 //! structures' local conditions (`use_local`), and in `[case.structure]`
@@ -70,13 +70,13 @@
 //! `[[case.broken]]` table, [`BrokenWire::subconductors`]); none given:
 //! the whole phase, as before.
 //!
-//! **Version 6** (2026-11-15, owner: "a factor as for the wind to change
+//! **Version 6** (decided 2026-11-15: "a factor as for the wind to change
 //! the value compared to the conductor weather cases"): the ice on the
 //! structures may be the weather case's ice on the wires (`[case.structure]
 //! ice = "weather"`, [`StructureIce::Weather`]) and its thickness, whichever
 //! it is, times a factor (`ice_factor`, [`StructureOptions::ice_factor`]).
 //!
-//! **Version 7** (2026-11-15, owner: wind at any direction): a case's wind
+//! **Version 7** (decided 2026-11-15: wind at any direction): a case's wind
 //! direction for the wires and the bodies (`wind_direction`, replacing the
 //! weather case's) or a set of them (`wind_directions`, one case per
 //! direction, [`expand_directions`]); and `[case.structure] direction`
@@ -163,7 +163,7 @@ pub const LOAD_CASE_FILE_VERSION: u32 = 7;
 pub const LOAD_CASE_FILE_EXTENSION: &str = "ohllc";
 
 /// The text of OpenOHL's **default load cases** for the structures
-/// (`libraries/loadcases/default-load-cases.ohllc`; owner, 2026-11-15:
+/// (`libraries/loadcases/default-load-cases.ohllc`; decided 2026-11-15:
 /// "these values are arbitrary but needed to check the codes"): −20 °C,
 /// 10 °C and 40 °C (factors 1); 10 °C with 300 Pa of wind from the left
 /// and from the right (a factor 1.5 on the wind: transverse 1.5 and
@@ -188,7 +188,7 @@ pub fn default_load_cases() -> LoadCases {
     LoadCases::parse(DEFAULT_LOAD_CASES_TEXT).expect("the default load cases read")
 }
 
-/// The default load case for structures high up (owner, 2026-11-15: "for
+/// The default load case for structures high up (decided 2026-11-15: "for
 /// the 60 it should only be applied above 1000m"): given only to the
 /// structures whose ground elevation is at least
 /// [`DEFAULT_HIGH_ICE_ELEVATION`] ([`default_case_groups`]).
@@ -329,11 +329,11 @@ pub struct LoadCase {
     /// in [`LoadCase::broken_also`] ([`LoadCase::broken_wires`] gives
     /// them all).
     pub broken: Option<BrokenWire>,
-    /// The broken wires after the first (version 4; owner 2026-11-03):
+    /// The broken wires after the first (version 4; decided 2026-11-03):
     /// all broken together with [`LoadCase::broken`] in one solve per
     /// section.
     pub broken_also: Vec<BrokenWire>,
-    /// Removed conductors (`[[case.removed]]`, version 4; owner
+    /// Removed conductors (`[[case.removed]]`, version 4; decided
     /// 2026-11-03): sections whose wire is not there in this case
     /// ([`RemovedWire`]).
     pub removed: Vec<RemovedWire>,
@@ -350,7 +350,7 @@ pub struct LoadCase {
     /// direction, ice and snow on them ([`StructureOptions`]).
     pub on_structure: StructureOptions,
     /// Where the wind comes from in this case, for the wires and the
-    /// structure bodies (version 7, owner 2026-11-15; none: the weather
+    /// structure bodies (version 7, decided 2026-11-15; none: the weather
     /// case's): replaces the weather case's direction
     /// ([`WeatherCase::with_direction`]); across the line (`"right"`,
     /// `"left"`, 90°, 270°) the across rule from that side.
@@ -509,7 +509,7 @@ impl From<LoadCaseFile> for LoadCase {
 }
 
 /// A load case's broken wire (`[case.broken]`, version 3; roadmap O9,
-/// owner 2026-10-19 and 2026-10-25): in that case the section `section`
+/// decided 2026-10-19 and 2026-10-25): in that case the section `section`
 /// is solved with the wire of span `span` gone
 /// (`ohl_line::solve::solve_section_broken`), the other wires as they
 /// are. The wire is named by its section and span; `set`, when given, is
@@ -1055,7 +1055,7 @@ impl LoadCase {
     /// The case for the body of structure `s` turned off the line's
     /// direction: a body wind taken from the wires' direction at an angle
     /// (relative to the line, [`LoadCase::structure_wind`]) given in the
-    /// structure's axes as its `[case.structure] direction` (owner
+    /// structure's axes as its `[case.structure] direction` (decided
     /// 2026-11-15, question 11). None — the case as it is — without such a
     /// direction, or where the structure's axes are the line's (within
     /// 1e-9°), or the line gives no direction there.
@@ -1083,7 +1083,7 @@ impl LoadCase {
     /// ([`StructureOptions::ice`]): a thickness given, with `ice = true`
     /// the structure's local `structure_ice`, with `ice = "weather"` the
     /// weather case's ice thickness on the wires (version 6); with `ice =
-    /// false` none. Not given (owner 2026-11-04: "yes apply local ice
+    /// false` none. Not given (decided 2026-11-04: "yes apply local ice
     /// too"): a case taking the local conditions ([`LoadCase::use_local`],
     /// or a check's switch, [`with_local`]) whose weather case has ice
     /// ([`WeatherCase::has_ice`]) puts the structure's local
@@ -1142,7 +1142,7 @@ impl LoadCase {
 
     /// Whether this case puts the structures' local ice on them without
     /// saying so: it gives no `[case.structure] ice`, takes the local
-    /// conditions and its weather case has ice (owner 2026-11-04).
+    /// conditions and its weather case has ice (decided 2026-11-04).
     pub fn takes_local_ice(&self, weather: &WeatherCase) -> bool {
         self.on_structure.ice.is_none() && self.use_local && weather.has_ice()
     }
@@ -1503,7 +1503,7 @@ pub struct AttachmentLoad {
     pub pulls_by_set: Vec<SetPulls>,
     /// From the point to where the load acts, in the structure's axes
     /// (right, ahead, up), m: a **post insulator**'s top, or its middle
-    /// for its own weight and wind (owner, 2026-11-14) — the structure
+    /// for its own weight and wind (decided 2026-11-14) — the structure
     /// analysis puts the moment of this lever at the point's joint. Zero
     /// for every other load (it acts at the point).
     pub lever: [f64; 3],
@@ -1650,7 +1650,7 @@ pub struct FlexibleLoads {
     pub failed: Option<String>,
     /// Level 4: the structures whose full solve failed in this case
     /// (structure, why) — taken linear (level 3) there, their usage in it
-    /// reported failing (owner 2026-11-15).
+    /// reported failing (decided 2026-11-15).
     pub full_failed: Vec<(String, String)>,
 }
 
@@ -1746,7 +1746,7 @@ impl CaseLoads {
     /// The wind on the body of structure `s` in this case: the case's
     /// ([`CaseLoads::structure_wind`]), with [`LoadCase::use_local`] the
     /// pressure times the structure's local `wind_static` — the one rule
-    /// of [`LoadCase::structure_wind_at`], applied once (owner
+    /// of [`LoadCase::structure_wind_at`], applied once (decided
     /// 2026-11-03: a check's "Use local conditions" switch sets
     /// `use_local` on its cases, nothing else scales the wind).
     pub fn structure_wind_at(&self, s: Option<&ohl_line::Structure>) -> BodyWind {
@@ -1764,7 +1764,7 @@ impl CaseLoads {
     /// is not an upper bound of a member force): the case's loads; with
     /// a broken wire in every span, each break's (`span <k> broken`); at
     /// calculation level 3 the rigid and the flexible solve's (`rigid`,
-    /// `level 3`; owner 2026-11-15: never below rigid), each break's of
+    /// `level 3`; decided 2026-11-15: never below rigid), each break's of
     /// each. Per set its words (empty: the case itself), the broken span
     /// (1 = first) and the level, and its loads at points.
     pub fn check_variants(&self) -> Vec<CheckVariant<'_>> {
@@ -2147,7 +2147,7 @@ pub fn structure_loads_each(
 /// stiffness and their own wind and ice of the case
 /// ([`ohl_line::solve::flexible`]; a broken wire as a whole-line solve,
 /// with `"every"` one coupled solve per span), at unfactored loads, the
-/// case's factors on the resulting forces. **Never below rigid** (owner
+/// case's factors on the resulting forces. **Never below rigid** (decided
 /// 2026-11-15): each load at a point is, per component, the larger of the
 /// rigid and the flexible solve's ([`CaseLoads::loads`]); both solves
 /// are kept ([`CaseLoads::level`]) and the structures' checks take each
@@ -2168,7 +2168,7 @@ pub fn structure_loads_at(
     // A set of wind directions: one case per direction; some
     // subconductors broken: one case per reading.
     let cases = &expand_cases(cases, line);
-    // The structures as drawn, rigid (owner 2026-11-15: loads never below
+    // The structures as drawn, rigid (decided 2026-11-15: loads never below
     // rigid): a reference state in use set aside, said.
     let mut line = line.as_drawn(reference::LOADS_AS_DRAWN).into_owned();
     line.set_weather_cases(weather);
@@ -2226,7 +2226,7 @@ pub fn structure_loads_at(
         let mut notes = set_notes.clone();
         if let Some(side) = case.wind_from {
             if w.wind_pressure.si() > 0.0 {
-                // The directions actually taken (owner 2026-11-15: never
+                // The directions actually taken (decided 2026-11-15: never
                 // a side alone when the wind is at an angle): the wires'
                 // in this case, and the weather case's own.
                 let direction = |w: &WeatherCase| {
@@ -2529,7 +2529,7 @@ pub fn structure_loads_at(
 }
 
 /// `cases` as a check with **Use local conditions** ticked takes them:
-/// each with [`LoadCase::use_local`] (owner 2026-11-03: the switch and a
+/// each with [`LoadCase::use_local`] (decided 2026-11-03: the switch and a
 /// case's `use_local` mean the same — this case takes the structures'
 /// local conditions; [`structure_loads`] then solves the wires on the
 /// localized line and every body wind takes `wind_static` once, through
@@ -2925,7 +2925,7 @@ impl LevelAcc {
                 .to_owned()
         }];
         notes.extend([
-            "never below rigid (owner 2026-11-15): each load at a point is per component the \
+            "never below rigid (decided 2026-11-15): each load at a point is per component the \
              larger of the rigid and the flexible solve's, and the structures' checks take both \
              solves each on its own and keep the worse"
                 .to_owned(),
@@ -3018,7 +3018,7 @@ impl LevelAcc {
 
 /// The loads of one coupled solve of a case ([`case_loads`]): per point
 /// and component the larger of the rigid and the flexible solve's (the
-/// owner's rule), both kept in `acc` (with a broken wire in every span,
+/// rule of 2026-11-15), both kept in `acc` (with a broken wire in every span,
 /// as break `span`); without a flexible solve, the rigid loads.
 fn larger_of(out: CaseOut, line: &Line, acc: Option<&mut LevelAcc>, span: Option<usize>) -> Loads {
     let (rigid, failed, missing) = out.rigid;
@@ -3194,7 +3194,7 @@ fn loads_of(
         }
         solved.push(shape);
     }
-    // Fixed post insulators (owner, 2026-11-14): their own weight and the
+    // Fixed post insulators (decided 2026-11-14): their own weight and the
     // wind on them (the line's, across it at the structure, its local
     // factor — as on the strings; no ice, as on the strings), at their
     // middle: the load of their base point with that lever. (A hinged

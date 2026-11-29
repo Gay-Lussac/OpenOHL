@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Measured foot movements (owner 2026-11-16) on the example line: the
+//! Measured foot movements (decided 2026-11-16) on the example line: the
 //! lattice tower T2 (four pinned feet) with one foot settled, the pole T6
 //! tilted at its base. Without a reference case the structures moved by
 //! them alone are used by the level-2 solves (automatically, said); the
@@ -353,7 +353,7 @@ fn the_file_keeps_them() {
     assert!(bad.validate().is_err());
 }
 
-/// The reference case's wind as OHL-Design shows it (owner 2026-11-16):
+/// The reference case's wind as OHL-Design shows it (decided 2026-11-16):
 /// a case without its own direction from the left is solved and
 /// fingerprinted from the right, as OHL-Design solves it — the same
 /// state in both programs.

@@ -77,7 +77,7 @@ pub struct WeatherCase {
     #[serde(default)]
     pub wind_from: WindSide,
     /// Where the wind comes from, given by the case itself (weather file
-    /// version 2; owner 2026-11-15): none — the across rule, every span
+    /// version 2; decided 2026-11-15): none — the across rule, every span
     /// the full pressure square to itself from [`WeatherCase::wind_from`]'s
     /// side, as before (in the desktop application such a case is drawn
     /// from the right, 90°, and mirrored; a check asking for one side
@@ -85,7 +85,7 @@ pub struct WeatherCase {
     /// `"left"`, 90°, 270°) is kept here as given and its side put in
     /// [`WeatherCase::wind_from`]: the across rule from that side (bit for
     /// bit the results of that side), the direction marking it as the
-    /// case's own (owner 2026-11-15: two cases from 90° and 270° are two
+    /// case's own (decided 2026-11-15: two cases from 90° and 270° are two
     /// winds, never one; never turned to a side a check asks for). Any
     /// other direction ([`WindDirection`]: from; 0°
     /// from ahead, 90° from the right, clockwise, relative to the line at
@@ -568,7 +568,7 @@ impl WeatherCase {
     ///   load of a thickness depends on the wire's diameter;
     /// - the wind pressure; with wind, also the side it comes from, its
     ///   own direction (none the same only as none; 90° and `"right"` the
-    ///   same; 90° and 270° never — owner 2026-11-15: "offers to merge 2
+    ///   same; 90° and 270° never — decided 2026-11-15: "offers to merge 2
     ///   winds coming from different directions") and the air density
     ///   factor (one not given is the project's: the same only as another
     ///   not given). A case without a direction and one with its own
@@ -624,12 +624,12 @@ pub const WEATHER_FILE_EXTENSION: &str = "ohlwc";
 /// Format identifier.
 pub const WEATHER_FILE_FORMAT: &str = "ohl-weather-cases";
 /// Newest format version read: 2 adds a case's wind direction
-/// (`wind_direction`, [`WeatherCase::wind_direction`]; owner 2026-11-15),
+/// (`wind_direction`, [`WeatherCase::wind_direction`]; decided 2026-11-15),
 /// written only by a file with one; version 1 files read as before.
 pub const WEATHER_FILE_VERSION: u32 = 2;
 
 /// The text of OpenOHL's **default weather cases**
-/// (`libraries/weather/default-weather-cases.ohlwc`; owner, 2026-11-15:
+/// (`libraries/weather/default-weather-cases.ohlwc`; decided 2026-11-15:
 /// "these values are arbitrary but needed to check the codes"): wire
 /// temperatures −20, 0, 10, 20, 40 and 80 °C, 10 °C with 300 Pa of wind,
 /// 0 °C with 20 N/m and with 60 N/m of ice. **Arbitrary values for
@@ -687,7 +687,7 @@ pub struct WeatherCases {
     /// The cases.
     #[serde(rename = "case", default)]
     pub cases: Vec<WeatherCase>,
-    /// Named groups of its cases, to pick together (owner, 2026-10-25).
+    /// Named groups of its cases, to pick together (decided 2026-10-25).
     #[serde(rename = "group", default)]
     pub groups: Vec<CaseGroup>,
 }
@@ -709,9 +709,9 @@ pub struct CaseGroup {
     /// A structure column (a plugin's field key, e.g. `my-code.wind_study`)
     /// whose value, a wind pressure in Pa, replaced the wind of the
     /// group's cases at that structure in the internal clearance check (a
-    /// wind study; owner, 2026-10-25); empty: none. Since 2026-11-04 read
+    /// wind study; decided 2026-10-25); empty: none. Since 2026-11-04 read
     /// and kept, no longer used: a structure's wind study is its local
-    /// `wind_study` (owner: "make the wind study local"), the desktop
+    /// `wind_study` (decided: "make the wind study local"), the desktop
     /// application copies the column's values into it once
     /// ([`CaseGroup::structure_value`]).
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -734,7 +734,7 @@ impl CaseGroup {
 }
 
 /// The cases a check takes at each object of the line (a structure, a
-/// section) when it takes the objects' own groups (the override, owner
+/// section) when it takes the objects' own groups (the override, decided
 /// 2026-10-25: a wind study's winds at some structures, the snow load
 /// along the line by section): at an object with weather case groups,
 /// only the check's cases that are in one of them; elsewhere every case
@@ -780,7 +780,7 @@ impl OwnCases {
     }
 }
 
-/// A check's override of its cases by the objects' own groups (owner,
+/// A check's override of its cases by the objects' own groups (decided
 /// 2026-10-25: every check has two ticks, the structure override and the
 /// section override): with one ticked, a result at a structure or on a
 /// section takes only the check's cases in that object's groups; neither:
@@ -942,8 +942,8 @@ mod tests {
         );
     }
 
-    /// The default weather cases (owner, 2026-11-15) read, check, and are
-    /// exactly the owner's values: names, temperatures, wind, ice (no
+    /// The default weather cases (decided 2026-11-15) read, check, and are
+    /// exactly the decided values: names, temperatures, wind, ice (no
     /// density: glaze, said in their descriptions), each described as
     /// arbitrary and not from a design code.
     #[test]
@@ -1471,7 +1471,7 @@ air_density_factor = 0.6
         assert!(hot.same_physics(&hot_too) && hot_too.same_physics(&hot));
     }
 
-    /// The owner's report (2026-11-15): "the duplicate detection doesnt
+    /// Reported 2026-11-15: "the duplicate detection doesnt
     /// recognise the angle for the winds". A wind written as two cases,
     /// from 90° and from 270° (and as names), keeps each direction as its
     /// own: never the same physics; 90° and "right" are; a case without a

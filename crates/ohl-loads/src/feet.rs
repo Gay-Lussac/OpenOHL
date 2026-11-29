@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! A placed structure's measured foot movements ([`ohl_line::feet`];
-//! owner 2026-11-16) on what the structure analysis takes: its model's
+//! decided 2026-11-16) on what the structure analysis takes: its model's
 //! supports ([`on_model`]: prescribed displacements, by the one rule of
 //! [`ohl_structures_fe::feet`]), a pole's base ([`on_pole`]), or the whole
 //! structure as one body ([`as_one_body`]: a structure without a model).
