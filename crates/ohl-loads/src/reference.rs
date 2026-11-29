@@ -415,9 +415,12 @@ pub struct ReferenceSolve {
 /// stops it. Err: the case is not there, or its coupled solve did not
 /// converge (with why) — nothing to keep.
 ///
-/// Expected cost: one rigid line solve and one condensation per placed
+/// Expected cost: the structure types' models read once (on a real line
+/// of 78 types about 8 s: their files, wind faces and member-check
+/// plugins), one rigid line solve and one condensation per placed
 /// structure (the setup), 2–5 line solves (the case), one more
-/// factorisation per flexible structure (its body).
+/// factorisation per flexible structure (its body, from the models the
+/// setup read).
 #[allow(clippy::too_many_arguments)]
 pub fn solve_reference(
     line: &Line,
@@ -439,7 +442,11 @@ pub fn solve_reference(
     let line = &*drawn;
     let started = Instant::now();
     let at = reference_level(line);
-    let level = crate::prepare_check_level(
+    // The models read once: the setup's, and the deflected bodies' below
+    // (2026-11-29: before, read again for the bodies — the same models,
+    // the same bodies bit for bit).
+    let analyses = std::sync::Arc::new(Analyses::load(types, sections));
+    let level = crate::check_level::prepare_check_level_with(
         line,
         library,
         types,
@@ -449,6 +456,7 @@ pub fn solve_reference(
         budget,
         done,
         cancel,
+        Some(analyses.clone()),
     );
     let setup_time = started.elapsed();
     if cancel.is_some_and(ohl_core::budget::CancelToken::is_cancelled) {
@@ -507,7 +515,6 @@ pub fn solve_reference(
         seconds: 0.0,
     };
     let drawing = Instant::now();
-    let analyses = Analyses::load(&types_moved(line, types, &state), sections);
     let (bodies, bodies_failed) = bodies_of(line, types, &analyses, &state, Some(w));
     let drawing_time = drawing.elapsed();
     state.seconds = (setup_time + solve_time).as_secs_f64();

@@ -459,5 +459,52 @@ fn the_fingerprint_kept_is_the_fingerprint_of_before() {
     );
 }
 
+/// The reference solve's deflected bodies come from the models its setup
+/// read (2026-11-29: before, the models were read a second time for
+/// them): the models read once, and the same bodies, bit for bit, as made
+/// from the models read again ([`reference_bodies`], the way of before),
+/// at levels 3 and 4 in every weather case of the example line.
+#[test]
+fn the_reference_bodies_from_the_setups_models_are_those_of_before() {
+    let (line, library, types, sections, weather) = example();
+    for level in [
+        ohl_line::StructuresInSolve::Linear,
+        ohl_line::StructuresInSolve::Full,
+    ] {
+        let mut l = line.clone();
+        l.solver.structures = level;
+        for w in &weather {
+            crate::analysis::LOADS.with(|n| n.set(0));
+            let Ok(solved) = solve_reference(
+                &l,
+                &library,
+                &types,
+                &sections,
+                &weather,
+                &w.name,
+                &ohl_wirefe::default_fe_budget(),
+                None,
+                None,
+            ) else {
+                continue;
+            };
+            assert_eq!(
+                crate::analysis::LOADS.with(std::cell::Cell::get),
+                1,
+                "the models read once"
+            );
+            let (bodies, failed) = reference_bodies(&l, &types, &sections, &solved.state, &weather);
+            assert!(!bodies.is_empty(), "{}", w.name);
+            assert_eq!(
+                format!("{:?}", solved.bodies),
+                format!("{bodies:?}"),
+                "{level:?} {}",
+                w.name
+            );
+            assert_eq!(solved.bodies_failed, failed);
+        }
+    }
+}
+
 /// The part pinned (see above).
 const PINNED_BEFORE: &str = "69f24c941206db20927e10e8e0dc6560";

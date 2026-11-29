@@ -261,6 +261,15 @@ fn reference_check_timing() {
         solved.solve,
         solved.drawing
     );
+    // The bodies as made from the models read again (the way of before).
+    let t = Instant::now();
+    let (bodies, failed) =
+        ohl_loads::reference::reference_bodies(&m.line, &types, &sections, &solved.state, &weather);
+    println!(
+        "bodies from the models read again: {:.2?}; the same as the solve's: {}",
+        t.elapsed(),
+        format!("{:?}", solved.bodies) == format!("{bodies:?}") && solved.bodies_failed == failed
+    );
     let mut reference = ohl_line::reference::StructureReference::new(&case);
     reference.state = Some(solved.state.clone());
     let command = m

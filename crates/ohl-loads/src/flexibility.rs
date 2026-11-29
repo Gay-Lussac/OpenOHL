@@ -990,7 +990,28 @@ pub(crate) fn prepare_strung(
     done: Option<&(dyn Fn(usize, usize) + Sync)>,
     cancel: Option<&ohl_core::budget::CancelToken>,
 ) -> LoadsSetup {
-    let analyses = Analyses::load(types, sections);
+    let analyses = std::sync::Arc::new(Analyses::load(types, sections));
+    prepare_strung_with(
+        strung, library, types, weather, cases, level, budget, done, cancel, analyses,
+    )
+}
+
+/// [`prepare_strung`] with the models read already (`analyses`, read
+/// from the same structure types and cross-sections: the reference
+/// solve's deflected bodies take them too, not read twice).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn prepare_strung_with(
+    strung: &ohl_line::Line,
+    library: &ohl_cables::Library,
+    types: &ohl_structures::StructureLibrary,
+    weather: &[WeatherCase],
+    cases: &[LoadCase],
+    level: CalculationLevel,
+    budget: &Budget,
+    done: Option<&(dyn Fn(usize, usize) + Sync)>,
+    cancel: Option<&ohl_core::budget::CancelToken>,
+    analyses: std::sync::Arc<Analyses>,
+) -> LoadsSetup {
     let (setup, body) = setup_with(
         strung, library, types, &analyses, budget, cases, weather, done, cancel,
     );
@@ -1065,7 +1086,7 @@ pub fn solve_line_flexible(
         let full = crate::full::prepare_full(
             line,
             types,
-            analyses,
+            std::sync::Arc::new(analyses),
             &setup.structures.flexible,
             &[],
             &[],

@@ -1924,6 +1924,13 @@ three structures moved), on the window's thread:
 | example | 0.67 ms | 0.13–0.18 ms |
 | the real line above | 0.65 s (the line's part 38 ms) | 38 ms; 0.63 s once after the libraries are read |
 
+The reference solve of the real line above (its first case, on its own
+thread): 19.3 s → 11.7 s — the deflected bodies now take the models the
+setup read (8.6 s → 1.0 s), the same bodies bit for bit. What is left:
+the models read and their member-check plugins prepared, 8.1 s one after
+another (3.5 s the files, 4.6 s the plugins); the 71 condensations 1.3 s
+over the cores; the case's coupled solve 0.58 s; the fingerprint 0.6 s.
+
 ## Time budgets and exit clauses
 
 Nothing may run forever (see the design goals). In code:

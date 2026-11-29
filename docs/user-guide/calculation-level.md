@@ -170,7 +170,11 @@ The window shows the state in use (its case, how many points moved, the
 largest move and where, the structures kept as drawn) and its time: once
 per solve — on the example line about 0.6 s (setup 0.1 s, the case's
 coupled solve 0.5 s in three passes, the deflected bodies 15 ms, an
-unoptimised build); every later rigid solve as fast as before.
+unoptimised build); on a real line of 78 structures about 12 s (the
+structure models read and their member-check plugins prepared 8 s, the
+condensations 1.3 s, the case 0.6 s, the bodies 1 s; 19–21 s before
+2026-11-29, when the bodies read the models a second time); every later
+rigid solve as fast as before.
 
 **No weather case is solved at the click.** Keeping a state, removing
 it, or undoing or redoing either changes every wire solution, so none

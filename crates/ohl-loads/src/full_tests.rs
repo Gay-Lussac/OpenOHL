@@ -139,7 +139,7 @@ fn the_example_line_at_level_four() {
     let level4 = solve_line_flexible_run(&line, &library, &types, &sections, &cases, 4);
     let t4 = started.elapsed();
     assert_eq!(level4.level, CalculationLevel::Full);
-    let analyses = Analyses::load(&types, &sections);
+    let analyses = std::sync::Arc::new(Analyses::load(&types, &sections));
     let full = crate::full::prepare_full(
         &line,
         &types,
@@ -309,7 +309,10 @@ fn harness_on(
         .unwrap()
         .clone();
     let shared = crate::full::FullShared {
-        analyses: Analyses::load(types, &ohl_sections::SectionLibrary::default()),
+        analyses: std::sync::Arc::new(Analyses::load(
+            types,
+            &ohl_sections::SectionLibrary::default(),
+        )),
         structures: vec![crate::full::FullStructure {
             placed,
             t,
