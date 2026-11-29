@@ -64,7 +64,7 @@ pub const CHECK_TITLE: &str = "Vegetation and danger trees";
 pub const SAVED_VERSION: u32 = 2;
 /// The version of saved results without questionable points.
 pub const BEFORE_QUESTIONABLE_VERSION: u32 = 1;
-/// The window's own page of the user guide (owner, 2026-11-12: every
+/// The window's own page of the user guide (decided 2026-11-12: every
 /// check window "with a helper page"); its **user guide ↗** buttons open
 /// its sections.
 pub const GUIDE: &str = "user-guide/vegetation";
@@ -84,7 +84,7 @@ const LOCAL: (ohl_line::local::Purpose, &str, &str) = (
 const PANEL: &str = "vegetation-panel";
 
 /// The project setting holding the window's setup (per project line:
-/// `app.vegetation.<line>`; owner, 2026-10-27).
+/// `app.vegetation.<line>`; decided 2026-10-27).
 pub const SETTING: &str = "app.vegetation";
 
 /// The note, in the window and the results, when a windy case is
@@ -269,7 +269,7 @@ pub struct Settings {
     pub keep: usize,
     /// Isoclearance lines asked for, and how.
     pub iso: (bool, IsoParams),
-    /// How the wires are solved (owner, 2026-11-01: e.g. max sag; none:
+    /// How the wires are solved (decided 2026-11-01: e.g. max sag; none:
     /// each section's own).
     pub calculation: ohl_clearance::calculation::Calc,
 }
@@ -293,7 +293,7 @@ impl Default for Settings {
             max_tree_height: p.max_tree_height,
             base_limit: (true, DEFAULT_MAX_BASE_GROUND_DISTANCE),
             search: DEFAULT_SEARCH_DISTANCE,
-            // On by default (owner, 2026-11-12: "swing arc on for both");
+            // On by default (decided 2026-11-12: "swing arc on for both");
             // settings saved without the key keep it off.
             arc: true,
             steps: WindSteps::default(),
@@ -546,7 +546,7 @@ pub struct FoundPoint {
     pub label: u32,
 }
 
-/// A questionable point (owner, 2026-11-11): a vegetation point without
+/// A questionable point (decided 2026-11-11): a vegetation point without
 /// a tree base where a tree could reach a span — its fall-in not worked
 /// out ([`ohl_clearance::vegetation::Questionable`]).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -899,7 +899,7 @@ pub struct Out {
 pub struct VegetationWindow {
     /// Shown (closed: its layers are taken off the views).
     pub open: bool,
-    /// **Use local conditions** (owner, 2026-11-03): the clearances with the structures'
+    /// **Use local conditions** (decided 2026-11-03): the clearances with the structures'
     /// wind for clearances and wire ice on their spans.
     pub local: bool,
     /// Weather cases ticked (indices in the model's cases).
@@ -928,7 +928,7 @@ pub struct VegetationWindow {
     color_tool: Option<(usize, crate::color_tool::ColorTool)>,
     /// The case names a preset selects, once the model has them.
     pending_cases: Option<Vec<String>>,
-    /// The circuits, routes and sections checked (owner, 2026-10-27).
+    /// The circuits, routes and sections checked (decided 2026-10-27).
     pub scope: check_ui::Scope,
     /// The setup kept in the project ([`SETTING`]).
     kept: check_ui::Kept,
@@ -1068,7 +1068,7 @@ impl VegetationWindow {
         let iso = settings.iso.0.then_some(settings.iso.1);
         let origin = model.origin;
         let names: Vec<String> = cases.iter().map(|c| c.name.clone()).collect();
-        // The wires in scope (owner, 2026-10-27): the line solved whole
+        // The wires in scope (decided 2026-10-27): the line solved whole
         // (sections solved together stay together), the others' spans
         // left out of the check.
         let keep = (!self.scope.whole()).then(|| self.scope.sections_of(&model.line));
@@ -1146,7 +1146,7 @@ impl VegetationWindow {
             let positions = Arc::new(positions);
             let mut check =
                 VegetationCheck::with_positions(Arc::clone(&positions), &classes, params.clone());
-            // A voltage above a distance table's last row: warned (owner,
+            // A voltage above a distance table's last row: warned (decided
             // 2026-10-27).
             notes.extend(check.warnings().iter().map(|w| format!("warning: {w}")));
             check.visit_parallel(
@@ -1376,7 +1376,7 @@ impl VegetationWindow {
                 {
                     again = crate::revision::banner(ui, what, !self.job.running() && why.is_none());
                 }
-                // Two tabs (owner, 2026-10-27): the setup scrolls, the
+                // Two tabs (decided 2026-10-27): the setup scrolls, the
                 // results fill theirs; Run in the footer, always visible.
                 let tab = check_ui::tabs(
                     ui,
@@ -1425,7 +1425,7 @@ impl VegetationWindow {
                         );
                         ui.separator();
                         // The grey lines in the (?) of their section or
-                        // field (check pages' guidelines §6, owner
+                        // field (check pages' guidelines §6, decided
                         // 2026-11-12); warnings, what blocks Run and the
                         // solves stay written.
                         if let Some(a) = check_ui::section_help(
@@ -1439,7 +1439,7 @@ impl VegetationWindow {
                         }
                         let names: Vec<String> =
                             model.cases.iter().map(|c| c.case.name.clone()).collect();
-                        // The circuits, routes and sections checked (owner,
+                        // The circuits, routes and sections checked (decided
                         // 2026-10-27: "some of them we will model but we
                         // don't need them checked").
                         check_ui::ScopePicker::new(PANEL, &model.line)
@@ -1617,7 +1617,7 @@ impl VegetationWindow {
     }
 
     /// Reads the setup from the project when not read yet for the line
-    /// worked on, and writes it into it when it changed (owner,
+    /// worked on, and writes it into it when it changed (decided
     /// 2026-10-27: kept in the project as the magnetic field's, project
     /// setting [`SETTING`] per project line).
     pub fn keep(&mut self, model: &mut Model, ctx: &egui::Context) {
@@ -1748,7 +1748,7 @@ impl VegetationWindow {
                         ui.end_row();
                     }
                 });
-            // Only its vegetation part and its own weather cases (owner,
+            // Only its vegetation part and its own weather cases (decided
             // 2026-10-21: presets are per check; its rules are not taken),
             // matched to the project's: the same weather used, the others
             // created.
@@ -1848,7 +1848,7 @@ impl VegetationWindow {
                         egui::RichText::new(BLOWOUTS_ONLY).small(),
                     );
                 }
-                // How the wires are solved (owner, 2026-11-01).
+                // How the wires are solved (decided 2026-11-01).
                 ui.horizontal(|ui| {
                     ui.label("Wires by").on_hover_text(CALCULATION_HELP);
                     crate::rule_table::calculation_combo(
@@ -1902,7 +1902,7 @@ impl VegetationWindow {
         });
     }
 
-    /// The values the rules give (3 Rules; owner, 2026-10-31: the
+    /// The values the rules give (3 Rules; decided 2026-10-31: the
     /// clearance, growth, buffer and allowance under Rules, their drawings
     /// unchanged): grow-in and fall-in.
     fn rule_values_ui(&mut self, ui: &mut egui::Ui, model: &Model, out: &mut Out) {
@@ -2511,7 +2511,7 @@ pub fn questionable_title(report: &Report) -> String {
     }
 }
 
-/// The questionable points (owner, 2026-11-11), folded open when there
+/// The questionable points (decided 2026-11-11), folded open when there
 /// are some: where each is, the span it is near (a click goes there) and
 /// why it could not be checked, in a list of a fixed height.
 fn questionable_ui(ui: &mut egui::Ui, report: &Report) -> Option<Selection> {

@@ -72,13 +72,13 @@ pub struct FieldShared<A> {
     /// The profiles' method: 2D only (infinite line charges or straight
     /// conductors), else from the 3D model.
     pub two_d: bool,
-    /// The page of the setup shown, what a run makes (owner, 2026-11-12:
+    /// The page of the setup shown, what a run makes (decided 2026-11-12:
     /// three pages, 3D volumes, 2D profiles, 2D cuts).
     pub page: FieldPage,
     /// Points read from a CSV file, and its name.
     pub points: Option<(String, Vec<GivenPoint>)>,
     /// The cuts and places set up by Checks › Electrical › Buildings
-    /// (owner, 2026-11-03), run with the window's own.
+    /// (decided 2026-11-03), run with the window's own.
     pub buildings: Option<crate::field_preset::Preset>,
     /// The points file's text (kept in the project).
     pub points_text: Option<String>,
@@ -102,7 +102,7 @@ pub struct FieldShared<A> {
     /// take every section's place along the alignments).
     pub spans: Option<(u64, Spans)>,
     /// The inputs are written into the project at the next frame (a run
-    /// started, the window closed; owner, 2026-10-28: not at every change,
+    /// started, the window closed; decided 2026-10-28: not at every change,
     /// the page stays quick).
     pub commit: bool,
     /// The longest piece of a wire, m (none: as solved).
@@ -115,7 +115,7 @@ pub struct FieldShared<A> {
     pub in_cuts: Option<f64>,
     /// The volumes' step (their spans: ticked in the table).
     pub volume: Option<VolumeSetup>,
-    /// The cuts asked in the table (owner, 2026-10-31): ± this across, m;
+    /// The cuts asked in the table (decided 2026-10-31): ± this across, m;
     /// every this, m; up to this over the highest wire, m.
     pub cut_width: f64,
     /// The cuts' step, m.
@@ -142,13 +142,13 @@ pub struct FieldShared<A> {
     pub saving: crate::field_saved::Saving,
     /// A report saved: the command the app applies.
     pub apply: Option<(String, ohl_session::Command)>,
-    /// How the wires are solved for a run (owner, 2026-11-01; none: each
+    /// How the wires are solved for a run (decided 2026-11-01; none: each
     /// section's own, the case as shown).
     pub calculation: ohl_clearance::calculation::Calc,
     /// Per electrical system its own weather case and calculation
-    /// (owner, 2026-11-01).
+    /// (decided 2026-11-01).
     pub per_system: crate::field_systems::PerSystem,
-    /// Where the ground comes from (owner, 2026-11-01).
+    /// Where the ground comes from (decided 2026-11-01).
     pub ground_from: crate::field_ground::FieldGround,
     /// The outputs of the run unticked in its list (not drawn).
     pub hidden: field_results::Hidden,
@@ -260,7 +260,7 @@ impl<A> FieldShared<A> {
                 width: start.volume_width,
             }),
             cut_width: start.cut_width,
-            // 1 m (owner, 2026-11-01: quicker at the same accuracy where it
+            // 1 m (decided 2026-11-01: quicker at the same accuracy where it
             // matters: the low levels' isolines within 0.03 %, measured).
             cut_step: 1.0,
             cut_above: crate::magnetic_field::views::ABOVE,
@@ -645,7 +645,7 @@ pub(crate) enum Stations {
     /// One span (index into the line's spans), at its lowest point or a
     /// fraction of it.
     One { span: usize, fraction: Option<f64> },
-    /// Beside the structures (owner, 2026-10-31: where the steel matters):
+    /// Beside the structures (decided 2026-10-31: where the steel matters):
     /// in each span ticked, `distance` into it from both ends (a span not
     /// twice as long: its middle).
     Beside { distance: f64 },
@@ -767,7 +767,7 @@ pub(crate) fn profiles_ui(ui: &mut egui::Ui, id: &str, stations: &mut Stations, 
     });
 }
 
-/// The three pages of a field window's setup (owner, 2026-11-12: "one
+/// The three pages of a field window's setup (decided 2026-11-12: "one
 /// to make the 3D volumes, the 2D profiles and the 2D cuts"): each shows
 /// only what its output needs; a run computes the page shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
@@ -850,7 +850,7 @@ pub(crate) struct MethodText {
     pub long: &'static str,
 }
 
-/// The profiles' method, each beside its explanation (owner, 2026-11-12:
+/// The profiles' method, each beside its explanation (decided 2026-11-12:
 /// "each method clearly explained in the page aside with the influence
 /// of each parameter"): from the 3D model or 2D only.
 pub(crate) fn profiles_method_ui(
@@ -1068,7 +1068,7 @@ pub(crate) fn plot(ui: &mut egui::Ui, p: &ProfilePlot<'_>, limit: Option<f64>) -
 }
 
 /// Adds the notes of a run to `notes`: the sections the case does not hold,
-/// once rather than one line each (owner, 2026-10-31); the systems' and the
+/// once rather than one line each (decided 2026-10-31); the systems' and the
 /// ground's notes first; a word when there is no terrain surface.
 pub(crate) fn add_run_notes(
     notes: &mut Vec<String>,
@@ -1115,7 +1115,7 @@ pub const WIRES_BY_HELP: &str = "How every wire is solved in the weather case fo
     highest field at the ground). Another than each section's own solves the case for the run: \
     a solve per case.";
 
-/// A field run under way as its footer says it (owner, 2026-11-10: "step
+/// A field run under way as its footer says it (decided 2026-11-10: "step
 /// 1 of x increasing, then resetting to 0 with step 2 and so on"): the
 /// step, its bar from its own points, the time gone and the time its
 /// points left take. Before the first step (or a run without steps): the
@@ -1166,7 +1166,7 @@ pub fn steps_planned(kinds: &[(usize, usize)], unsolved: bool, more: usize) -> u
 
 /// A note of a field run: what was not computed in the error colour,
 /// what is not on the safe side in the warning colour (both in full,
-/// never faint), the others small and faint (owner, 2026-11-14: a cut
+/// never faint), the others small and faint (decided 2026-11-14: a cut
 /// that failed is said, not lost among the notes). NOT ALL CHECKED and a
 /// stale export in the error colour, an export's "may be stale" in the
 /// warning colour (2026-11-24: they were faint).

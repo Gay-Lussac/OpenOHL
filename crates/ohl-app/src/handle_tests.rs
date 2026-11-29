@@ -32,7 +32,7 @@ pub(crate) fn harness(model: crate::model::Model) -> Harness<'static, App> {
         .wgpu()
         .build_eframe(|cc| App::with_model(model, cc.wgpu_render_state.clone()));
     h.run();
-    // Handles move with the Move tool only (owner: OHL-Design UI review,
+    // Handles move with the Move tool only (OHL-Design UI review,
     // 2026-10-26).
     h.state_mut()
         .ready()
@@ -392,7 +392,7 @@ fn wire_points_override_their_strings_and_the_body_is_not_dragged() {
     assert_eq!(put.wires.len(), 1);
     assert_eq!(put.strings.len(), 1);
     assert_eq!(put.wires[0].set, Some(1));
-    // Turned about A1 towards the pointer (S1 keeps its length, owner
+    // Turned about A1 towards the pointer (S1 keeps its length, decided
     // 2026-11-18; before, it went to the pointer, S1 longer).
     let got = to_local(put.position, put.orientation_deg, put.wires[0].position);
     let a1 = to_local(
@@ -530,7 +530,7 @@ fn an_i_strings_positioned_wire_point_follows_its_point() {
 }
 
 /// A handle moves with the Move tool only: Select held, a drag on it
-/// moves nothing (owner: OHL-Design UI review, 2026-10-26). Move held: a
+/// moves nothing (OHL-Design UI review, 2026-10-26). Move held: a
 /// left click on a handle, without moving, only selects, and a left drag
 /// on it moves the point (one command, the tool not used).
 #[test]

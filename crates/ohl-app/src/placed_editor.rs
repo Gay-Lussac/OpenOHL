@@ -235,7 +235,7 @@ impl PlacedEditor {
         workspace.app_button = false;
         workspace.ahead = line.display.ahead_deg;
         // Its strings from their library entries, set by their angles
-        // (owner, 2026-11-18).
+        // (decided 2026-11-18).
         workspace.library_strings = Some(s.orientation_deg);
         Ok(Self {
             id: id.to_owned(),

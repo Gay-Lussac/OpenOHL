@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! What a dragged attachment point or wire point does to the strings
-//! (owner, 2026-11-18): the one rule of every drag of OHL-Design — the
+//! (decided 2026-11-18): the one rule of every drag of OHL-Design — the
 //! line's 3D view ([`crate::handles`]) and the structure screen
 //! ([`crate::type_workspace`], also in a placed structure's Edit window,
 //! [`crate::placed_editor`]).
@@ -26,7 +26,7 @@
 //!   top**: every string keeps its length, the wire point goes where the
 //!   lengths meet nearest to where the moving legs take it; where they
 //!   cannot meet the drag is refused with the reason.
-//! - **No drag changes a length** (owner, 2026-11-18: a string's length
+//! - **No drag changes a length** (decided 2026-11-18: a string's length
 //!   is its library entry's; another length is another entry, chosen in
 //!   the Strings table or the string window).
 

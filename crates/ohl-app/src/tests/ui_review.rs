@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Tests of the OHL-Design UI review (owner, 2026-10-26): units in the
+//! Tests of the OHL-Design UI review (decided 2026-10-26): units in the
 //! headers, notices, the short status sentence, the layer groups.
 
 use super::*;
@@ -140,7 +140,7 @@ fn layer_groups_fold() {
     }
 }
 
-/// Vertical clearances (owner: OHL-Design UI review, 2026-10-26): one
+/// Vertical clearances (OHL-Design UI review, 2026-10-26): one
 /// table of rules edited in place — no separate "Add a rule" form; Add
 /// rule adds a row, a name typed in its row is kept —; run, the result
 /// first: a banner with the worst margin, its span and case, red below a
@@ -250,7 +250,7 @@ fn the_vertical_clearances_rules_are_one_table_and_the_result_a_banner() {
         .click();
     h.run();
     assert_eq!(h.state_mut().ready().unwrap().selection, worst);
-    // Its span drawn in the weather case it was found in (owner,
+    // Its span drawn in the weather case it was found in (decided
     // 2026-10-27), first; the case said beside it; the case shown for the
     // line kept.
     {
@@ -280,7 +280,7 @@ fn the_vertical_clearances_rules_are_one_table_and_the_result_a_banner() {
     std::fs::remove_dir_all(dir).ok();
 }
 
-/// The menus by task (owner: OHL-Design UI review, 2026-10-26): File,
+/// The menus by task (OHL-Design UI review, 2026-10-26): File,
 /// Edit, View, Line, Checks, Plans & sheets, Versions, Help; every moved
 /// action reachable at its new path; the quick bar's commands icon
 /// buttons named for screen readers.
@@ -348,7 +348,7 @@ fn the_menus_are_grouped_by_task() {
     }
     h.get_by_label("Plans & sheets").click();
     h.run();
-    // One item per drawing, each its own window (owner, 2026-11-08).
+    // One item per drawing, each its own window (decided 2026-11-08).
     for item in [
         "Profile sheets…",
         "Route plan…",
@@ -398,7 +398,7 @@ fn the_menus_are_grouped_by_task() {
     h.get_by_label("150 %");
 }
 
-/// The plan windows look alike (owner, 2026-11-07: "make sure that the
+/// The plan windows look alike (decided 2026-11-07: "make sure that the
 /// menu for the plans look similar … but each keep their own parameters
 /// and functionality"; 2026-11-08: "one menu per type that isn't opening
 /// the same window as others"): Plans & sheets › Profile sheets, Route
@@ -463,7 +463,7 @@ fn the_plan_windows_look_alike() {
         h.run_steps(2);
     }
     // Each keeps its own paper and route; the route plan's paper is
-    // chosen automatically by default (owner, 2026-11-13).
+    // chosen automatically by default (decided 2026-11-13).
     {
         let r = h.state_mut().ready().unwrap();
         assert_eq!(r.plans.route.page, crate::drawings::AUTOMATIC_PAPER);
@@ -473,7 +473,7 @@ fn the_plan_windows_look_alike() {
         assert_eq!(r.plans.situation.route, None);
         assert_eq!(r.plans.route.request().route, Some(0));
     }
-    // No link to the Profile sheets window (owner, 2026-11-13): the plan's
+    // No link to the Profile sheets window (decided 2026-11-13): the plan's
     // own route choice instead.
     h.state_mut().ready().unwrap().plans.situation.show();
     h.run_steps(6);

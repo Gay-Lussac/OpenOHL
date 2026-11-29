@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! **Which load cases each structure takes**, shown where a structure is
-//! listed: since 2026-11-15 (owner: "simply defining load cases and then
+//! listed: since 2026-11-15 (decision: "simply defining load cases and then
 //! have them attributed in groups of pylons") the cases of its structure
 //! groups ([`ohl_line::Line::case_sets`]: the union of its groups'; in no
 //! group, every case of the library; in groups ticking none only, none),

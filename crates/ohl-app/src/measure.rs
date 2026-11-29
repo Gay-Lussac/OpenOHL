@@ -3,11 +3,11 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The measuring tools, phase 1 of the measuring tools and annotations
-//! spec (docs/development/measuring-tools-spec.md, owner 2026-10-25):
+//! spec (docs/development/measuring-tools-spec.md, decided 2026-10-25):
 //! **Distance** (two picks), **Height above ground** (one pick) and
 //! **Stations** (two picks: along the route), with the station and offset
 //! of the point under the cursor in the status bar while one is held.
-//! The tools' main goal (owner): responsive, fast, intuitive — the value
+//! The tools' main goal: responsive, fast, intuitive — the value
 //! follows the cursor before the click, nothing is solved again to
 //! measure, and computed values are never coarsened (full precision in
 //! copy and CSV, 0.01 m shown).
@@ -16,7 +16,7 @@
 //! point on a wire where it was clicked (in the weather case shown), a
 //! structure's base, an attachment point, a LiDAR or survey point, an
 //! alignment point, else the ground under the cursor (a free point). A
-//! wire is measured to its **surface** (owner, 2026-10-25): the
+//! wire is measured to its **surface** (decided 2026-10-25): the
 //! subconductor nearest to the other end, less its radius.
 
 use std::sync::Arc;
@@ -46,7 +46,7 @@ pub enum Kind {
     /// an object: a structure's members, a point.
     WireToObject,
     /// The angle at the second of three points between the lines to the
-    /// first and the third (owner 2026-11-04: "a new tool where i can
+    /// first and the third (decided 2026-11-04: "a new tool where i can
     /// click 3 points and get the angle between them").
     Angle,
 }
@@ -265,7 +265,7 @@ pub struct Measurement {
     /// From the first point to the second (two points): the bearing in
     /// plan (from grid north, clockwise; none straight up or down) and
     /// the elevation angle (from the horizontal, up positive), degrees —
-    /// written beside the value in the views (owner 2026-11-04: "for all
+    /// written beside the value in the views (decided 2026-11-04: "for all
     /// the tools that measure the difference between 2 points you should
     /// write 2 angles (one on the flat ground like a compass and the
     /// elevation angle)").
@@ -2299,7 +2299,7 @@ mod keep_tests {
     use crate::selection::{Selection, Use};
     use crate::tools::Tool;
 
-    /// A viewer writes notes (owner, 2026-11-14): the Note tool works in
+    /// A viewer writes notes (decided 2026-11-14): the Note tool works in
     /// a project they only view, the note is kept, ⌘Z takes it back; the
     /// line stays closed to them.
     #[test]

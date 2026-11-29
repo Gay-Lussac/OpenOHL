@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Checks › Electrical › **Electric field…** (roadmap O18 step 5, owner
+//! Checks › Electrical › **Electric field…** (roadmap O18 step 5, decided
 //! 2026-10-29; built, in active development, not approved yet): the
 //! electric field of the line's voltages ([`ohl_electrical::electric`]) in
 //! a weather case — a voltage per circuit (the system's nominal unless
@@ -62,7 +62,7 @@ pub struct Answer {
     pub meshes: Vec<(f64, Arc<ohl_electrical::contour::Mesh>)>,
     /// The points computed and the pieces, for the speed.
     pub work: f64,
-    /// The conductor surface gradients of the 2D cross-sections (owner,
+    /// The conductor surface gradients of the 2D cross-sections (decided
     /// 2026-11-04: 2D only), when asked.
     pub gradient: Option<ohl_electrical::surface_gradient::SurfaceGradients>,
 }
@@ -72,7 +72,7 @@ fn magnetic_duration(s: f64) -> String {
     crate::magnetic_field::views::duration(s)
 }
 
-/// The structures' steel for the electric field (owner, 2026-10-31): a
+/// The structures' steel for the electric field (decided 2026-10-31): a
 /// structure type's members and pole at levels 2 and 3 as placed (each
 /// member's radius from its section's solid, else 5 cm), else the
 /// structure's own stick drawing (5 cm); the structures with neither
@@ -134,10 +134,10 @@ pub struct ElectricFieldWindow {
     voltages: BTreeMap<String, f64>,
     /// The ground plane under a point is fitted over this distance, m.
     ground_radius: f64,
-    /// The ground a tiled conducting floor (the default; owner,
+    /// The ground a tiled conducting floor (the default; decided
     /// 2026-10-29), else a plane under each point.
     tiled: bool,
-    /// The structures' steel earthed (owner, 2026-10-31: off by default).
+    /// The structures' steel earthed (decided 2026-10-31: off by default).
     steel: bool,
     /// The steel counted, by line version: structures with members, their
     /// members, pieces of steel, structures left out.
@@ -145,12 +145,12 @@ pub struct ElectricFieldWindow {
     /// The floor's fine tiles, m.
     tile: f64,
     /// The tiles under the cuts across the line, m (coarser by default;
-    /// owner, 2026-10-29).
+    /// decided 2026-10-29).
     cut_tile: f64,
     /// The tiles under the volumes, m.
     volume_tile: f64,
     /// The smallest tile under the volumes whose floor fits the memory a
-    /// floor may take (worked out with the volumes' estimate; owner,
+    /// floor may take (worked out with the volumes' estimate; decided
     /// 2026-11-12: no choice that is refused or too large).
     volume_tile_min: f64,
     /// The volumes' floor margin, m (2026-11-01).
@@ -158,7 +158,7 @@ pub struct ElectricFieldWindow {
     /// 3D: the stretches each span is cut into (2026-11-01).
     stretches: usize,
     /// 2D: the conductor surface gradients at the spans' lowest points and
-    /// ends too (owner, 2026-11-04: "only for the 2D cuts for the noise").
+    /// ends too (decided 2026-11-04: "only for the 2D cuts for the noise").
     gradient: bool,
     /// The floors' solves of the last run against their expected time.
     floor_speed: Option<f64>,
@@ -218,7 +218,7 @@ pub const SETTING: &str = "app.electric_field";
 /// The id of the window's body, tabs and footer.
 const WINDOW: &str = "electric-field-window";
 
-/// The window's own page of the user guide (owner, 2026-11-12: the
+/// The window's own page of the user guide (decided 2026-11-12: the
 /// field windows reviewed as the vertical clearances were); its headings'
 /// **user guide ↗** open its sections.
 pub const GUIDE: &str = "user-guide/electric-field";
@@ -419,7 +419,7 @@ impl ElectricFieldWindow {
         });
     }
 
-    /// The modelling settings of the inputs (owner, 2026-11-12: in 4
+    /// The modelling settings of the inputs (decided 2026-11-12: in 4
     /// Model, folded, with the steel and the wire pieces): the profiles'
     /// model, the jumpers, the stretches per span, the ground and its
     /// tiles.
@@ -445,7 +445,7 @@ impl ElectricFieldWindow {
                              said",
                         );
                     ui.end_row();
-                    // Each span's charge along it (owner, 2026-11-01: a
+                    // Each span's charge along it (decided 2026-11-01: a
                     // parameter, its sensitivity in the theory).
                     ui.label("Stretches per span");
                     ui.horizontal(|ui| {
@@ -601,12 +601,12 @@ impl ElectricFieldWindow {
                                 )),
                             ),
                             "The terrain as a conducting floor of tiles around each profile, \
-                             group of points and cut (owner, 2026-10-29: \"keep the tiled \
+                             group of points and cut (decided 2026-10-29: \"keep the tiled \
                              implementation\"). It follows hollows and ridges: on a real line the \
                              plane read the largest field up to 8 % low on bumps and up to 24 % \
                              high in a hollow. From 4 m to 2 m tiles the profiles moved 1–3 %; 1 m \
                              tiles take about 8 times as long. Cuts across the line and volumes on \
-                             coarser tiles by default (owner, 2026-10-29). Measured against the \
+                             coarser tiles by default (decided 2026-10-29). Measured against the \
                              exact field on even ground, a volume's floor of 16 m tiles is 9.8 % \
                              off the largest value, of 8 m 2.9 %, of 4 m 0.5 % (some 20 times as \
                              long); 2 m tiles need the floor in parts and gain only with the full \
@@ -644,7 +644,7 @@ impl ElectricFieldWindow {
             .num_columns(2)
             .spacing([10.0, 4.0])
             .show(ui, |ui| {
-                // The conductor surface gradient (owner, 2026-11-04: 2D
+                // The conductor surface gradient (decided 2026-11-04: 2D
                 // only, for the noise).
                 ui.label("Surface gradient");
                 ui.add_enabled_ui(self.common.page != FieldPage::Volumes, |ui| {
@@ -669,7 +669,7 @@ impl ElectricFieldWindow {
         }
     }
 
-    /// The Results list (owner, 2026-10-31, validated): every profile, cut
+    /// The Results list (decided 2026-10-31, validated): every profile, cut
     /// and volume of `a` with its largest value; Plot, Open cut, Show in
     /// 3D.
     fn output_rows(&self, model: &Model, a: &Answer) -> Vec<ResultRow> {
@@ -793,7 +793,7 @@ impl ElectricFieldWindow {
     }
 
     /// A circuit's voltage between phases as a run takes it, and where it
-    /// comes from (owner, 2026-11-11): given here, else its system's
+    /// comes from (decided 2026-11-11): given here, else its system's
     /// highest operating voltage, else its nominal (none: DC, or no such
     /// system).
     pub fn voltage_used(
@@ -901,7 +901,7 @@ impl ElectricFieldWindow {
             stretches: self.stretches,
             jumpers: self.common.jumpers,
             piece_length: self.common.piece_length,
-            // The cuts asked in the table (owner, 2026-10-31: "for the 2D
+            // The cuts asked in the table (decided 2026-10-31: "for the 2D
             // cuts it should be asked at which stations we want one").
             cuts: if self.common.page != FieldPage::Cuts {
                 Vec::new()
@@ -963,7 +963,7 @@ impl ElectricFieldWindow {
             return;
         };
         // Refused before anything starts when a floor would not fit
-        // (owner, 2026-11-12), whichever way the run was asked for.
+        // (decided 2026-11-12), whichever way the run was asked for.
         let spans = self.common.spans(model);
         if let Some(why) = self.memory_block(model, &spans) {
             self.common.job.result = Some(Err(why));
@@ -990,7 +990,7 @@ impl ElectricFieldWindow {
         // The ground chosen (2026-11-01), read in the background.
         let ground_source = crate::field_ground::source(model, &self.common.ground_from);
         let settings = self.settings(model);
-        // Each kind of output its own step, one after another (owner,
+        // Each kind of output its own step, one after another (decided
         // 2026-11-01: "not all at once and clearly separated").
         let steps = steps_of(&settings);
         // The surface gradients of the 2D cross-sections (2026-11-04):
@@ -1057,7 +1057,7 @@ impl ElectricFieldWindow {
                     progress.next_step(what.clone());
                 }
                 // A step that fails (one kind of output) is said; the
-                // others keep their results (owner, 2026-11-14: "those
+                // others keep their results (decided 2026-11-14: "those
                 // that work get their results reported"). Stopped: the
                 // run stops.
                 let (f, c) = match electric::run_keeping(&src, s, Some(&progress)) {
@@ -1325,7 +1325,7 @@ impl ElectricFieldWindow {
                 );
                 match tab {
                     check_ui::Tab::Setup => help::body(ui, WINDOW, |ui| {
-                        // Three pages (owner, 2026-11-12), each with only
+                        // Three pages (decided 2026-11-12), each with only
                         // what its output needs; Run makes the page shown.
                         field_common::page_ui(ui, &mut self.common.page);
                         ui.separator();
@@ -1371,7 +1371,7 @@ impl ElectricFieldWindow {
                             .route_of(model)
                             .cases(check_ui::Cases::One(&names, &mut self.common.case))
                             .ui(ui);
-                        // How the wires are solved (owner, 2026-11-01).
+                        // How the wires are solved (decided 2026-11-01).
                         ui.horizontal(|ui| {
                             ui.label("Wires by");
                             crate::rule_table::calculation_combo(
@@ -1379,7 +1379,7 @@ impl ElectricFieldWindow {
                                 "field-calculation",
                                 &mut self.common.calculation,
                             );
-                            // Its explanation behind the (?) (owner,
+                            // Its explanation behind the (?) (decided
                             // 2026-11-12: no grey lines between fields).
                             help::question(ui, field_common::WIRES_BY_HELP);
                         });
@@ -1637,7 +1637,7 @@ impl ElectricFieldWindow {
         stale: &Option<String>,
         run: &mut bool,
     ) {
-        // The outputs listed first (owner, 2026-10-31): a click shows one.
+        // The outputs listed first (decided 2026-10-31): a click shows one.
         if let Some(Ok(a)) = &self.common.job.result {
             let rows = self.output_rows(model, a);
             match field_results::list(ui, "electric-field", &rows, &mut self.common.hidden) {
@@ -1650,7 +1650,7 @@ impl ElectricFieldWindow {
             }
             ui.separator();
         }
-        // Save in Performed checks (owner, 2026-11-01).
+        // Save in Performed checks (decided 2026-11-01).
         if matches!(self.common.job.result, Some(Ok(_)))
             && let Some(name) = self.common.saving.ui(ui, model)
         {
@@ -1956,7 +1956,7 @@ fn margin(ui: &mut egui::Ui, m: Option<f64>) {
     }
 }
 
-/// A run's steps (owner, 2026-11-01): 2D — the cuts (the charges in 3D),
+/// A run's steps (decided 2026-11-01): 2D — the cuts (the charges in 3D),
 /// then the profiles and points (by their model); 3D — the volumes. Each
 /// with what it computes in words; none empty.
 fn steps_of(all: &Settings) -> Vec<(String, Settings)> {

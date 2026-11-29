@@ -1557,7 +1557,7 @@ fn spreads_are_picked_and_deleted_with_or_without_their_points() {
     assert!(last.per_subconductor && last.load == 8.0, "{last:?}");
 }
 
-/// A span point deleted takes everything hanging on it (owner,
+/// A span point deleted takes everything hanging on it (decided
 /// 2026-11-14): the jumpers tapped on it go in the same step, and one
 /// undo brings the point and them back.
 #[test]

@@ -150,7 +150,7 @@ impl Placed {
 
     /// The line-values file from the line's structure loads `loads` in
     /// the cases it sends to its structures: this structure's cases of the
-    /// load case library, those of its groups (owner 2026-11-03: "The
+    /// load case library, those of its groups (decided 2026-11-03: "The
     /// library's cases"; 2026-11-15: those only), with the placed
     /// structure's own links of its attachment points `links` (where they
     /// differ from its type's: version 9).
@@ -213,7 +213,7 @@ pub struct LineInputs {
     /// structures (each those of its groups).
     load_cases: Vec<ohl_loads::LoadCase>,
     /// Every case with the structures' local conditions, as the line's
-    /// check with **Use local conditions** ticked (owner's answer 3 of
+    /// check with **Use local conditions** ticked (decision 3 of
     /// 2026-11-14; [`ohl_structure_link::StructureCases::with_local`]).
     pub local: bool,
     /// The placed structures' own links that differ from their types'
@@ -1340,7 +1340,7 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// The Edit tool on structure T2 (owner, 2026-10-25): the structure
+    /// The Edit tool on structure T2 (decided 2026-10-25): the structure
     /// page's button opens T2 in OHL-Structure with the line's loads (its
     /// load cases), not the type alone; the type alone is beside it.
     #[test]
@@ -1481,7 +1481,7 @@ mod tests {
                 .is_some_and(|w| w.starts_with(ohl_structure_loads::NO_LOAD_CASE_FILE)),
             "{note}"
         );
-        // The load case library (owner 2026-11-03: "The library's
+        // The load case library (decided 2026-11-03: "The library's
         // cases"): T2's set of it — every case, it gives none — as its
         // load cases, factored as the library says.
         model.sources.load_cases = library;

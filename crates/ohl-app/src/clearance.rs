@@ -6,12 +6,12 @@
 //! with a rule file (`.ohlr`): the wires against the ground, LiDAR points
 //! of the rules' classes (read once from the point cloud, in a corridor
 //! around the spans) and the line's own wires — in **every weather case
-//! of the rules** (owner, 2026-10-28: on the ground windows' design, not
+//! of the rules** (decided 2026-10-28: on the ground windows' design, not
 //! only the case shown), at each wind position of the window's wind (the
 //! steps from still air to the case's pressure, from the sides chosen;
 //! [`ohl_clearance::zone::wind_states`]), and across the cases of the
 //! rules' case pairs ([`ohl_clearance::check_case_pairs`]); with the
-//! swing arc ticked (owner, 2026-10-28), the wires also against each
+//! swing arc ticked (decided 2026-10-28), the wires also against each
 //! other while the same wind swings them together from still air to each
 //! full blowout ([`ohl_clearance::wire_arc`]). The findings
 //! are the envelope over the positions: per rule, measure and wire (pair)
@@ -235,7 +235,7 @@ fn findings(
             && h.distance < req
         {
             // A vertical clearance drawn vertical: its wire end straight
-            // above (below) the target (owner, 2026-10-22).
+            // above (below) the target (decided 2026-10-22).
             let (at, target) = h.drawn(measure == "vertical");
             let f = Finding {
                 rule: rule.name.clone(),
@@ -303,7 +303,7 @@ fn fold(into: &mut Option<WireResult>, r: &WireResult) {
     }
 }
 
-/// Wire to wire on the swing arc (owner, 2026-10-28): every swing of
+/// Wire to wire on the swing arc (decided 2026-10-28): every swing of
 /// `arcs` ([`ohl_clearance::wire_arc`]) first in coarse steps over all
 /// its wires (each thicker by half a coarse step: a pair meeting every
 /// rule there meets it on the whole swing), then the pairs that may not
@@ -760,7 +760,7 @@ pub fn run(input: &Input) -> Result<Report, String> {
         .iter()
         .map(|r| r.point_classes(|role| input.scheme.codes_with_role(role)))
         .collect();
-    // "Down to the ground" by the terrain's classes (owner, 2026-11-11):
+    // "Down to the ground" by the terrain's classes (decided 2026-11-11):
     // the rules that do not give it take it for this run when all their
     // classes are classes the terrain surface is built from; said.
     let mut resolved = rules.clone();
@@ -787,7 +787,7 @@ pub fn run(input: &Input) -> Result<Report, String> {
         let source = ohl_pointcloud::open_source(spec)?;
         let corridor = ohl_lidar::Corridor::along_spans(line, input.corridor);
         // Exit clause: 900 s and 20 s per million points of the rules'
-        // classes (owner, 2026-10-27: it scales with the work); Stop.
+        // classes (decided 2026-10-27: it scales with the work); Stop.
         let stats = source
             .visit_with(
                 Some(&corridor),
@@ -823,7 +823,7 @@ pub fn run(input: &Input) -> Result<Report, String> {
     let mut found: BTreeMap<Key, Finding> = BTreeMap::new();
     let mut results: Vec<Vec<WireResult>> = vec![Vec::new(); rules.len()];
     let mut skipped: BTreeSet<(usize, String)> = BTreeSet::new();
-    // The rules by calculation (owner, 2026-11-01): each group checked on
+    // The rules by calculation (decided 2026-11-01): each group checked on
     // the wires solved by its calculation (none: the sections' own, or the
     // method chosen), the others set aside; a case pair's two cases both
     // by its rule's.
@@ -873,7 +873,7 @@ pub fn run(input: &Input) -> Result<Report, String> {
         };
         // The export's neighbours in every position (2026-11-23).
         let others = other_wires(input, &near, calc, states, &budget, &mut report)?;
-        // The circuits, routes and alignments chosen only (owner, 2026-10-27).
+        // The circuits, routes and alignments chosen only (decided 2026-10-27).
         let on = input.check.wires_on(line);
         let wires: Vec<Vec<Wire>> = solved
             .iter()
@@ -1198,12 +1198,12 @@ pub struct Clearances {
     /// values).
     pub defaults: ohl_clearance::rules::RuleDefaults,
     /// The circuits, routes, alignments and weather cases checked: the
-    /// chosen rule file's `[check]` (owner, 2026-10-27: as the clearance
+    /// chosen rule file's `[check]` (decided 2026-10-27: as the clearance
     /// windows; the cases 2026-10-28).
     pub check: ohl_clearance::CheckScope,
     /// The wind: each case's own, or the steps from still air to it, from
     /// the sides chosen (the rule file's `[wind]`, as the ground windows';
-    /// owner, 2026-10-28).
+    /// decided 2026-10-28).
     pub wind: ohl_clearance::rules::WindSteps,
     /// Counts the reports taken (a new one opens the Results tab).
     pub generation: u64,

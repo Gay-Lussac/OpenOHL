@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! Bringing the changes of one side into a project line, as every window
-//! that does it shows it (owner, 2026-11-10): Versions › Bring in
+//! that does it shows it (decided 2026-11-10): Versions › Bring in
 //! changes… ([`crate::project_lines`]), and the Merge page, the merge of
 //! a review and the revert of a revision of Revisions, tags and reviews
 //! ([`crate::versions`]).

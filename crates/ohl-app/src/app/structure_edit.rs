@@ -47,7 +47,7 @@ impl Ready {
 
     /// Structure `structure`'s type `id` in the structure page, opened
     /// from that structure (the Edit tool): its OHL-Structure button opens
-    /// the structure with the line's loads (owner, 2026-10-25).
+    /// the structure with the line's loads (decided 2026-10-25).
     pub fn edit_placed_type(&mut self, id: &str, structure: &str) {
         self.edit_type(id);
         if let Some(page) = self
@@ -180,7 +180,7 @@ impl Ready {
     pub fn structure_file_saved(&mut self, path: &std::path::Path, id: &str) {
         use crate::library::{LibraryKind, PageAction};
         let kind = LibraryKind::StructureTypes;
-        // The type's attachment points' links before and after (owner
+        // The type's attachment points' links before and after (decided
         // 2026-11-15: the two applications tell each other when points are
         // linked or moved).
         let before = crate::link_tool::type_links(&self.model, id);

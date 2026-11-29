@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! A design-code preset's weather cases matched to the project's, before
-//! the preset is applied (owner, 2026-10-21): **by physics first, then by
+//! the preset is applied (decided 2026-10-21): **by physics first, then by
 //! name**.
 //!
 //! - A preset case with the same physics as one of the project's
@@ -21,7 +21,7 @@
 //! Preset ▾ ([`crate::rule_table`]), the clearance windows (plugin presets
 //! and the project's preset files), the vegetation panel. Each lists only
 //! the presets for its check and takes only its **part** of one ([`Part`],
-//! owner, 2026-10-21: presets are per check): the vertical window the
+//! decided 2026-10-21: presets are per check): the vertical window the
 //! vertical rules and the cases they name, the radial window the radial
 //! ones, the vegetation panel its `[vegetation]`, `[wind]` and own cases,
 //! the rule editor every rule — no case only another check uses is
@@ -454,7 +454,7 @@ impl Plan {
     }
 }
 
-/// What a place takes of a preset (owner, 2026-10-21: presets are per
+/// What a place takes of a preset (decided 2026-10-21: presets are per
 /// check — applying one brings only what that check needs).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Part {

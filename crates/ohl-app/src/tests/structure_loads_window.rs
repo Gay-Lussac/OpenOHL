@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Checks › Structure loads and the Load cases library (owner reports
+//! Checks › Structure loads and the Load cases library (reports
 //! 2026-11-15: "i added the default structure loads in the library and it
 //! does not appear in the compute structure loads"; "when the load cases
 //! in the library are edited and saved, the compute load case doesn't
@@ -95,7 +95,7 @@ fn library_names(h: &mut Harness<'_, App>) -> Vec<String> {
     crate::load_case_sets::library_names(&r.model).unwrap()
 }
 
-/// Opening the window computes nothing; Run does (owner 2026-11-15).
+/// Opening the window computes nothing; Run does (decided 2026-11-15).
 #[test]
 fn opening_the_window_starts_nothing_and_run_does() {
     let mut h = app(synthetic_project("loads-window-run"));
@@ -118,7 +118,7 @@ fn opening_the_window_starts_nothing_and_run_does() {
     assert!(matches!(r.loads.results, Some(Ok(_))));
 }
 
-/// Opened before the library was changed (the owner's order), the window
+/// Opened before the library was changed (the reported order), the window
 /// lists the cases as saved after Add the default cases… › Save — no
 /// reopening of the project. Run computes the defaults whose weather
 /// cases the project has; the others are listed "not computed" with why

@@ -377,7 +377,7 @@ fn the_lev_rule_presets_load_into_the_rule_file() {
 }
 
 /// A rule preset whose weather case the project has under another name
-/// (owner, 2026-10-21): the preset's "Utility 80 °C" is the project's
+/// (decided 2026-10-21): the preset's "Utility 80 °C" is the project's
 /// "max temperature" (80 °C, still air). Merged: no case created, its rule
 /// names "max temperature", the window's preview and the status say so;
 /// one Undo takes the rules back.
@@ -695,7 +695,7 @@ fn remove_all_rules_asks_and_undoes() {
     );
 }
 
-/// The Clearances window on the check windows' layout (owner,
+/// The Clearances window on the check windows' layout (decided
 /// 2026-10-27: "Two tabs, yes"): the Setup tab with the rule file and the
 /// rule editor, the ground and LiDAR clearance windows reachable from it;
 /// "not checked yet" in Results before a run; after Run, Results opens by

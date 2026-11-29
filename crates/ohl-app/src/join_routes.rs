@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! File › **Join routes from another project…** (roadmap O17, *One model
-//! per line*; owner, 2026-11-25): a line and its branches are one model;
+//! per line*; decided 2026-11-25): a line and its branches are one model;
 //! where a line was split into several project files, the routes of
 //! another file are joined into the open project — one change (one undo
 //! step) and one revision "joined routes from FILE"
@@ -15,7 +15,7 @@
 //! distance), then the preview of what will be joined — the routes and
 //! objects, the ids renamed, the library entries mapped (a conflict with
 //! its tick to accept this project's entry), the twins with their tick
-//! *make one shared tower* (none ticked: the owner, never a silent
+//! *make one shared tower* (none ticked: decided by a tick, never a silent
 //! change), what to look at — long lists in boxes of fixed height that
 //! scroll; one button row (Join first, Cancel last); Escape cancels; the
 //! window closable.

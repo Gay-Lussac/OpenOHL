@@ -6,7 +6,7 @@
 //! the methods of a galloping parameter file (`.ohlg`), in one weather
 //! case, and the clearance between them ([`ohl_clearance::galloping`]).
 //! Computed on demand in the background; worst pairs first; a click goes
-//! to the span. Built as the check pages say (2026-11-15, the owner: "a
+//! to the span. Built as the check pages say (2026-11-15, decision: "a
 //! review and explanation page in the books for the galloping ellipses
 //! check"): its own page of the user guide ([`GUIDE`]), the sections'
 //! **user guide ↗** buttons, the explanations behind their (?), what the
@@ -77,14 +77,14 @@ pub struct Report {
 pub struct GallopingWindow {
     /// Shown.
     pub open: bool,
-    /// **Use local conditions** (owner, 2026-11-03): the wires with the structures' wind
+    /// **Use local conditions** (decided 2026-11-03): the wires with the structures' wind
     /// for strength and wire ice on their spans.
     pub local: bool,
     /// The parameter file.
     pub file: Option<PathBuf>,
     /// Weather case (index in the model's cases).
     pub case: usize,
-    /// The circuits, routes and sections checked (owner, 2026-10-28),
+    /// The circuits, routes and sections checked (decided 2026-10-28),
     /// kept in the project ([`SETTING`]).
     pub scope: check_ui::Scope,
     kept: check_ui::Kept,
@@ -187,7 +187,7 @@ impl GallopingWindow {
 
     /// Reads the scope from the project when not read yet for the line
     /// worked on, and writes it into it when it changed (project setting
-    /// `app.galloping.<line>`, owner, 2026-10-28: the setups kept in the
+    /// `app.galloping.<line>`, decided 2026-10-28: the setups kept in the
     /// project).
     pub fn keep(&mut self, model: &mut Model, ctx: &egui::Context) {
         let json = self.kept_json();
@@ -365,7 +365,7 @@ impl GallopingWindow {
                 if let Some(what) = &stale {
                     again = crate::revision::banner(ui, what, !self.job.running());
                 }
-                // Two tabs (owner, 2026-10-27): the setup scrolls, the
+                // Two tabs (decided 2026-10-27): the setup scrolls, the
                 // results fill theirs; Run in the footer, always visible.
                 let tab = check_ui::tabs(
                     ui,

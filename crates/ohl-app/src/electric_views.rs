@@ -76,9 +76,9 @@ impl ElectricFieldWindow {
         if let Some(a) = crate::check_ui::section(ui, 4, "Model", Some(page.guide())) {
             self.common.guide = Some(a);
         }
-        // Folded by default (owner, 2026-10-31: the setup easy to read):
+        // Folded by default (decided 2026-10-31: the setup easy to read):
         // each setting with its effect and time when opened; only what the
-        // page's method takes (owner, 2026-11-12).
+        // page's method takes (decided 2026-11-12).
         if flat {
             // 2D only: nothing of the 3D model; the profiles' time.
             crate::check_help::explain(
@@ -126,7 +126,7 @@ impl ElectricFieldWindow {
             .num_columns(2)
             .spacing([10.0, 4.0])
             .show(ui, |ui| {
-                // The structures' steel (owner, 2026-10-31: off by default).
+                // The structures' steel (decided 2026-10-31: off by default).
                 ui.label("Structures' steel");
                 let [with, members, steel_pieces, left_out] = self.steel_counts(model);
                 ui.add_enabled_ui(self.tiled, |ui| {
@@ -168,7 +168,7 @@ impl ElectricFieldWindow {
                      3 m, its radius from its section). Left out it reads the field near the \
                      ground beside a structure higher — on the safe side; at the steel itself \
                      lower. The line's charges are taken as without the steel. Off by default \
-                     (owner, 2026-10-31). Use the profiles beside the structures to see it."
+                     (decided 2026-10-31). Use the profiles beside the structures to see it."
                     ),
                 );
                 ui.end_row();
@@ -200,7 +200,7 @@ impl ElectricFieldWindow {
                     st.off * 1e3
                 );
                 // One short line (the counts and the time), the rest behind
-                // its (?) (owner, 2026-11-12: no grey paragraphs).
+                // its (?) (decided 2026-11-12: no grey paragraphs).
                 let (short, text) = match self.common.piece_length {
                     Some(l) if st.longest > 0.0 => {
                         let parts = (st.longest / l).ceil().max(1.0);
@@ -411,12 +411,12 @@ impl ElectricFieldWindow {
             });
     }
 
-    /// The sizes of what the table asks (section 3, 3D; owner, 2026-10-31:
+    /// The sizes of what the table asks (section 3, 3D; decided 2026-10-31:
     /// one line under the table): the cuts' width, step and reach, the
     /// volumes' step, each with how long it takes.
     /// Why a run would be refused for its memory: a tiled floor of the
     /// run needing more than one calculation may take (Line › Calculation
-    /// options; owner, 2026-11-12: such an error blocks the start). The
+    /// options; decided 2026-11-12: such an error blocks the start). The
     /// same estimates as the window shows, the volumes' and cuts' only
     /// where there are any.
     pub(super) fn memory_block(&mut self, model: &Model, spans: &Spans) -> Option<String> {
@@ -632,13 +632,13 @@ impl ElectricFieldWindow {
                              volume (no seam at the structures).",
                         );
                         ui.end_row();
-                        // The floor under the longest run (owner, 2026-10-31:
+                        // The floor under the longest run (decided 2026-10-31:
                         // laptops of 16 to 32 GB): its memory said before Run.
                         if self.tiled {
                             let longest = runs.iter().map(|r| r.1).max().unwrap_or(1);
                             let width = self.common.volume.as_ref().map_or(self.common.width, |v| v.width);
                             let length = st.span() * longest as f64;
-                            // No tile whose floor is too large (owner,
+                            // No tile whose floor is too large (decided
                             // 2026-11-12): the field's least, and the tile
                             // raised to it.
                             let fits = |t| {
@@ -710,7 +710,7 @@ impl ElectricFieldWindow {
             });
     }
 
-    /// What the run will compute and about how long it takes (owner,
+    /// What the run will compute and about how long it takes (decided
     /// 2026-10-31: a summary beside Run): the spans ticked, the profiles,
     /// the cuts, the volumes.
     pub(super) fn summary(&mut self, model: &Model) -> String {
@@ -1072,7 +1072,7 @@ impl ElectricFieldWindow {
                     o.surfaces.push((l.rgb, mesh.clone()));
                 }
             }
-            // The cuts asked in the table (owner, 2026-10-31): drawn in
+            // The cuts asked in the table (decided 2026-10-31): drawn in
             // their planes, so a panel opened there (Open cut) shows them.
             for (k, c) in a.field.cuts.iter().enumerate() {
                 if self.common.hidden.contains(&("Cut", k)) {

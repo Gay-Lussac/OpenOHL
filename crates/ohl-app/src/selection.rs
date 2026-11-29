@@ -516,7 +516,7 @@ pub type StringPieces = std::collections::HashMap<(String, String), Vec<([f64; 3
 /// wind from the other side): (top, bottom) by (structure, label) — a
 /// section's strings as solved, a jumper's helping strings to their
 /// clamps. Made once per line version and solution of the case and
-/// shared ([`KeptPieces`]; owner, 2026-11-10: the labels, the picking and
+/// shared ([`KeptPieces`]; decided 2026-11-10: the labels, the picking and
 /// the selection's highlight made the whole line's map again on every
 /// frame, some of them for every selected object).
 pub fn string_pieces(model: &Model, case: usize) -> std::sync::Arc<StringPieces> {
@@ -1327,7 +1327,7 @@ pub fn pick_shown(
 }
 
 /// [`pick_shown`], with the point on the screen it snapped to (the snap
-/// marker's place, owner 2026-11-12): a point candidate's own place, the
+/// marker's place, decided 2026-11-12): a point candidate's own place, the
 /// nearest point of a line candidate as projected, the pointer itself
 /// inside a pole's outline; none when nothing was picked. One search for
 /// the click and the marker, so the two never disagree.
@@ -1342,7 +1342,7 @@ pub fn pick_shown_at(
 ) -> (Selection, Option<usize>, Option<[f64; 2]>) {
     let project = |p: [f64; 3]| project3(p).map(|q| q.0);
     // What can be clicked, kept while the line, the cases drawn and the
-    // snaps stay the same (owner, 2026-11-14: made again at every pointer
+    // snaps stay the same (decided 2026-11-14: made again at every pointer
     // move, the snap marker made the 3D view of a long line lag).
     let set = pick_set(model, case, snaps);
     let mut best = set

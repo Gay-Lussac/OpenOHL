@@ -52,11 +52,11 @@ use crate::check_help as help;
 use crate::model::Model;
 use crate::selection::Selection;
 
-/// The vertical window's own page of the user guide (owner, 2026-11-12:
+/// The vertical window's own page of the user guide (decided 2026-11-12:
 /// "a better page specifically for vertical clearances").
 pub const VERTICAL_GUIDE: &str = "user-guide/vertical-clearances";
 
-/// The radial window's own page of the user guide (owner, 2026-11-12:
+/// The radial window's own page of the user guide (decided 2026-11-12:
 /// "the exact same treatment to the radial clearances").
 pub const RADIAL_GUIDE: &str = "user-guide/radial-clearances";
 
@@ -152,7 +152,7 @@ const LOCAL: (ohl_line::local::Purpose, &str, &str) = (
 
 // Exit clause of a check: solving every wind position and reading the
 // points, 900 s and 20 s more per million LiDAR points of the rules'
-// classes (`zone::time_limit`, owner 2026-10-27: the limit scales with
+// classes (`zone::time_limit`, decided 2026-10-27: the limit scales with
 // the work; said before Run and when it is reached).
 
 /// What a check found.
@@ -291,7 +291,7 @@ const ZONE_DEPTH_HELP: &str = "Along the line (default 0.2 m): the wire is taken
 
 /// The wind a window starts with (a new window, a rule file without a
 /// `[wind]` table): from both sides, the swing arc with the band margin
-/// of 0.15 m (owner, 2026-11-12: "set the swing arc as default with 15 cm
+/// of 0.15 m (decided 2026-11-12: "set the swing arc as default with 15 cm
 /// … with wind from both sides"; the radial window too since the same
 /// day: "the exact same treatment to the radial clearances"). The arc
 /// only adds positions: more findings, never fewer. A rule file's
@@ -427,7 +427,7 @@ impl ZoneWindow {
         let first = self.drawn.is_none();
         self.drawn = Some(key);
         // A vertical clearance drawn vertical, from the target straight up
-        // (down) to the wire's height (owner, 2026-10-22).
+        // (down) to the wire's height (decided 2026-10-22).
         let measure = self.zone.measure;
         match report {
             Some(r) => Some(Some(
@@ -845,7 +845,7 @@ impl ZoneWindow {
             {
                 run = true;
             }
-            // Two tabs (owner, 2026-10-27): the setup scrolls, the
+            // Two tabs (decided 2026-10-27): the setup scrolls, the
             // results fill theirs; Run in the footer, always visible.
             let tab = check_ui::tabs(
                 ui,
@@ -869,11 +869,11 @@ impl ZoneWindow {
                         Measure::Radial => help::radial_zone(ui),
                     });
                     ui.separator();
-                    // The rules first (owner, 2026-11-12: the setup "better
+                    // The rules first (decided 2026-11-12: the setup "better
                     // designed for a human" — the most used settings
                     // first, the rarely used folded).
                     // The grey lines between the fields in the (?) of their
-                    // section or field (owner, 2026-11-12: "yes move the
+                    // section or field (decided 2026-11-12: "yes move the
                     // grey lines into the help for both"); warnings and
                     // the solves stay visible.
                     guide = guide.or(check_ui::section_help(
@@ -950,7 +950,7 @@ impl ZoneWindow {
         out
     }
 
-    /// What a run will do, before Run (owner, 2026-10-27: which
+    /// What a run will do, before Run (decided 2026-10-27: which
     /// parameters make it slow): the wind positions solved, the sections,
     /// the widest reach of a rule, the LiDAR points of the rules' classes
     /// and the time limit.
@@ -1257,7 +1257,7 @@ impl ZoneWindow {
         }
     }
 
-    /// The rules in the shared rule table (owner, 2026-10-28): one row
+    /// The rules in the shared rule table (decided 2026-10-28): one row
     /// each, the selected one's fields below it (its distance with the
     /// preview at the line's voltages), one *Preset ▾* (the design-code
     /// plugins' presets for this window, then the project's: only its
@@ -1330,7 +1330,7 @@ impl ZoneWindow {
                         ui.label("Weather cases").on_hover_text("The cases the rule applies in (none ticked: every case). Each case with wind is solved in every wind position (3 Wind): more cases, more solves (time).");
                         changed |= cases_ui(ui, (measure, k), r, &cases, &groups);
                         ui.end_row();
-                        // How the wires are solved (owner, 2026-11-01:
+                        // How the wires are solved (decided 2026-11-01:
                         // e.g. the ground at max sag).
                         ui.label("Calculation").on_hover_text(
                             "How every wire is solved for this rule (e.g. the ground at max sag); \
@@ -1574,7 +1574,7 @@ impl ZoneWindow {
             go = Some(&findings[k]);
         }
         check_ui::notes_fold(ui, &id, &notes);
-        // Where the time went, measured (owner, 2026-10-27).
+        // Where the time went, measured (decided 2026-10-27).
         egui::CollapsingHeader::new(
             egui::RichText::new(format!(
                 "Where the time went ({:.1} s)",
@@ -1615,7 +1615,7 @@ fn table_rows(report: &Report, scheme: &ohl_lidar::ClassScheme) -> Vec<check_ui:
                 other => check_ui::Cell::text(other.describe()),
             };
             // A screen: the band b and the distance in plan, said as
-            // such (owner, 2026-10-27).
+            // such (decided 2026-10-27).
             let plan = (f.wire[0] - f.target[0]).hypot(f.wire[1] - f.target[1]);
             let (required, found) = match f.band {
                 Some(b) => (
@@ -1653,7 +1653,7 @@ fn table_rows(report: &Report, scheme: &ohl_lidar::ClassScheme) -> Vec<check_ui:
                         f.distance - f.required,
                     )
                     .bad(true),
-                    // The case said with the wind (owner, 2026-10-27);
+                    // The case said with the wind (decided 2026-10-27);
                     // clicked, the span is drawn in them.
                     check_ui::Cell::text(f.position(&report.states)),
                     check_ui::Cell::text(target),
@@ -1676,7 +1676,7 @@ fn finding_span(f: &ZoneFinding) -> Selection {
     }
 }
 
-/// The result first, in one banner (owner: OHL-Design UI review,
+/// The result first, in one banner (OHL-Design UI review,
 /// 2026-10-26): the worst margin (clearance found less the one required)
 /// over every rule, where and in which weather case, red below a rule,
 /// green when every span is clear; a click on it brings the views there.
@@ -1828,7 +1828,7 @@ pub fn rule_points(model: &Model, rules: &[ZoneRule]) -> u64 {
         .sum()
 }
 
-/// The footer's bar and words for a check under way (owner, 2026-11-04:
+/// The footer's bar and words for a check under way (decided 2026-11-04:
 /// "make it count"): the step of the run's steps ("step 4 of 5: reading
 /// and checking the points"), its counter and its own time left — the
 /// points' step from the point reader's counts — and the time in all.

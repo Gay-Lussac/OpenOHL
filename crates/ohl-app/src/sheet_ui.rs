@@ -105,7 +105,7 @@ pub struct SheetChoice {
     /// the template's `[key_map] orthophoto` says; 2026-10-23).
     pub key_map_photo: Option<bool>,
     /// The name the files written take in place of the route's (empty:
-    /// the route's; owner, 2026-11-11).
+    /// the route's; decided 2026-11-11).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub name: String,
     /// Where the profile's two side terrain lines run: `corridor`,
@@ -199,7 +199,7 @@ fn profile_circuit_list(ui: &egui::Ui, model: &Model) -> Arc<Vec<(String, bool)>
 }
 
 /// Where the profile's two side lines run (Profile sheets › More of the
-/// template; owner, 2026-11-10): the choice, the distance, and the
+/// template; decided 2026-11-10): the choice, the distance, and the
 /// circuits counted under the lowest arm in a tick menu that stays open.
 pub fn profile_lines_ui(ui: &mut egui::Ui, s: &mut SheetChoice, t: &SheetTemplate, model: &Model) {
     ui.horizontal(|ui| {

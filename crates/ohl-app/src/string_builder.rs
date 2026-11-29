@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **String builder** (owner 2026-10-31, "the builder window with a
+//! **String builder** (decided 2026-10-31, "the builder window with a
 //! torus"): Line › Structures › String builder…, and the String shapes and
 //! String library tables' **String builder** button. An insulator
 //! assembly's **volumes on the strings** ([`ohl_structures::StringVolumes`])

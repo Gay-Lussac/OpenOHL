@@ -5,7 +5,7 @@
 //! The windows the tools open, OHL-Design's side: the manual's section
 //! of each tool ([`guide`]) and the window's top opening it
 //! ([`intro_of`]); the parts both applications share are
-//! [`ohl_ui::tool_window`] (owner, 2026-11-14; the rules:
+//! [`ohl_ui::tool_window`] (decided 2026-11-14; the rules:
 //! docs/development/tool-pages.md).
 
 use eframe::egui;

@@ -838,7 +838,7 @@ impl StringForm {
             }
             // A new point of a typed structure: linked to the attach joint
             // chosen, its distance from it the offset; a linked point moved
-            // stays on its joint, its offset following (owner decision
+            // stays on its joint, its offset following (decided
             // 2026-10-21).
             let was = resolved.and_then(|r| r.point(&p.label));
             let (joint, offset) = match (self.joints.get(&p.label), was) {
@@ -1484,7 +1484,7 @@ fn post_ui(ui: &mut egui::Ui, x: &mut StringRow) {
         return;
     }
     if p.hinged {
-        // Owner, 2026-11-15: frictionless by default, a friction moment
+        // Decided 2026-11-15: frictionless by default, a friction moment
         // when needed.
         ui.horizontal(|ui| {
             let mut friction = p.hinge_friction_nm.is_some();

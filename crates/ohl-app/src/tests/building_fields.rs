@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Tests: Checks › Electrical › Buildings (fields) (owner, 2026-11-02,
+//! Tests: Checks › Electrical › Buildings (fields) (decided 2026-11-02,
 //! 2026-11-03): the test plugin's presets found from the window (no field
 //! run there), the buildings listed, Set up the field tools handing the
 //! cuts and places to the Magnetic field and Electric field windows with

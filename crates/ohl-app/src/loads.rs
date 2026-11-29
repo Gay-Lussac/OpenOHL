@@ -85,7 +85,7 @@ pub struct NotComputed {
     pub structures: Vec<String>,
 }
 
-/// Where a run is (2026-11-15, owner: "a progressbar indicating where we
+/// Where a run is (2026-11-15, decision: "a progressbar indicating where we
 /// are at. first solve the lines then the structures"): read by the
 /// window while the run's threads write it.
 #[derive(Debug, Default)]
@@ -107,7 +107,7 @@ pub struct Stages {
     /// Stops the run (Stop): no answer.
     pub cancel: ohl_core::budget::CancelToken,
     /// At calculation level 4, where the case's loop is (per pass and per
-    /// structure; owner 2026-11-15: a progress bar, the structures in
+    /// structure; decided 2026-11-15: a progress bar, the structures in
     /// parallel).
     pub loop_at: std::sync::Arc<LoopAt>,
 }
@@ -217,7 +217,7 @@ pub struct Run {
     pub given: std::collections::BTreeMap<(String, String), String>,
 }
 
-/// The loads and their usage (one rule for the local conditions, owner
+/// The loads and their usage (one rule for the local conditions, decided
 /// 2026-11-03): the window's switch sets `use_local` on every case
 /// ([`ohl_loads::with_local`]) and the line goes in as it is, so
 /// `ohl_loads` solves the localized wires and takes each structure's
@@ -685,7 +685,7 @@ impl CaseInfo {
 
 /// What the library was read from: the file, the libraries' revision
 /// ([`crate::revision::Revisions::libraries`], counted up when a library
-/// page saves) and the file's time — read again when any changes (owner
+/// page saves) and the file's time — read again when any changes (decided
 /// 2026-11-15: "when the load cases in the library are edited and saved,
 /// the compute load case doesn't update").
 type LibraryKey = (std::path::PathBuf, u64, Option<std::time::SystemTime>);
@@ -777,7 +777,7 @@ fn rigid_words(cases: &[CaseLoads]) -> Vec<String> {
 
 /// The Structure loads window (a page until 2026-10-27; now docked as a
 /// panel or floating like every check window, [`crate::check_help::window`]).
-/// It computes only when Run is pressed (owner 2026-11-15: "the compute
+/// It computes only when Run is pressed (decided 2026-11-15: "the compute
 /// structure loads starts immediately when the window is opened. i would
 /// like to have to click on run to start it").
 #[derive(Default)]
@@ -786,7 +786,7 @@ pub struct LoadsPage {
     pub open: bool,
     /// The last results (or why there are none).
     pub results: Option<Outcome>,
-    /// **Use local conditions** (owner, 2026-11-03): the loads with the
+    /// **Use local conditions** (decided 2026-11-03): the loads with the
     /// structures' wind for strength and wire ice on their spans, and their
     /// wind for strength on their own wind bands.
     pub local: bool,
@@ -1322,7 +1322,7 @@ impl LoadsPage {
             .flatten()
     }
 
-    /// The window: Setup and Results tabs (owner, 2026-10-31, the check
+    /// The window: Setup and Results tabs (decided 2026-10-31, the check
     /// pages' guidelines), Run in the footer at the bottom, always
     /// visible; returns a structure to go to. Nothing is computed before
     /// Run.
@@ -2284,7 +2284,7 @@ impl LoadsPage {
                 },
             );
         }
-        // The shared results table (owner, 2026-10-28): sortable, units in
+        // The shared results table (decided 2026-10-28): sortable, units in
         // the headers, searched, grouped by structure, CSV; a row clicked
         // goes to its structure; incomplete loads in the warning colour.
         // Built once per answer, load case shown, structure filter and
@@ -2649,7 +2649,7 @@ impl LoadsPage {
 }
 
 /// The tick lists of structures `ids`: those on an alignment, then those
-/// on none under their own heading, left out unless ticked (owner
+/// on none under their own heading, left out unless ticked (decided
 /// 2026-11-15); the ticks go into `choice` (one state per structure, the
 /// same in every list it is in).
 fn structure_ticks(

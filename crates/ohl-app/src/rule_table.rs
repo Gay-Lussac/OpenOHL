@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The rule table every check window with rules shares
-//! ([`crate::check_ui::RuleTable`]; owner, 2026-10-28: "keep it standard
+//! ([`crate::check_ui::RuleTable`]; decided 2026-10-28: "keep it standard
 //! between all tests"): one compact row per rule — its name, target,
 //! voltages, weather cases, distance in words and wires — in a list that
 //! can be made taller, and the selected rule's full editor below the
@@ -15,7 +15,7 @@
 //! **Merge** (a rule of the same name replaced, the others added) and
 //! **Replace**; **Import…** and **Export…** (.ohlr); **Add rule** (at
 //! the end), **Duplicate**, **Remove** (asked first), **Move up** and
-//! **Move down** (owner, 2026-10-28: the rules' order is the user's; the
+//! **Move down** (decided 2026-10-28: the rules' order is the user's; the
 //! rule file keeps it).
 //!
 //! The table keeps what the user looks at (the row selected, the preset
@@ -166,7 +166,7 @@ pub fn merge<R: RuleRow>(into: &mut Vec<R>, from: Vec<R>, how: Load) -> String {
 /// The name of the project's own group of presets in the dropdown.
 pub const PROJECT_GROUP: &str = "This project";
 
-/// The presets of the project (owner, 2026-10-21: a design code writes
+/// The presets of the project (decided 2026-10-21: a design code writes
 /// them when it generates): its rule files — but the check windows' own —
 /// with a weather case file of the same name, that `part` lists; (name
 /// shown, rule file, weather case file), sorted by file.
@@ -390,7 +390,7 @@ pub struct RuleTableOut {
 /// the rule it adds (given the number of rules).
 type Adder<'a, R> = (String, String, Box<dyn Fn(usize) -> R + 'a>);
 
-/// The shared rule table (owner, 2026-10-28; see the module's text).
+/// The shared rule table (decided 2026-10-28; see the module's text).
 pub struct RuleTable<'a, R: RuleRow> {
     id: &'a str,
     rules: &'a mut Vec<R>,
@@ -642,7 +642,7 @@ impl<'a, R: RuleRow> RuleTable<'a, R> {
         if rules.is_empty() {
             ui.label(egui::RichText::new("No rule yet: add one, or take a preset.").weak());
         } else {
-            // How the list works, said above it (owner, 2026-11-12: "it
+            // How the list works, said above it (decided 2026-11-12: "it
             // must be easier to understand that clicking on a rule in the
             // list opens it below to edit it").
             ui.label(
@@ -799,7 +799,7 @@ fn groups(ui: &egui::Ui, p: &Presets<'_>) -> Vec<(String, Result<Vec<RulePresetC
     out
 }
 
-/// The project's presets that are its own (owner, 2026-10-28): not those
+/// The project's presets that are its own (decided 2026-10-28): not those
 /// the same as a plugin's (a design code's presets written into the
 /// project, e.g. by Line › Criteria › Design code) — the same rule file
 /// text, or the same rules read.

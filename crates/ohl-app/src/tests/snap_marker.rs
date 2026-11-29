@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The snap marker (owner, 2026-11-12): hovering near an object puts the
+//! The snap marker (decided 2026-11-12): hovering near an object puts the
 //! red dot on the point a click there picks; the click then picks that
 //! object; a snap kind switched off in Edit › Snap takes the dot away
 //! there; View › Show the snap point off hides it.
@@ -78,7 +78,7 @@ fn the_snap_marker_shows_what_a_click_picks_in_the_plan() {
         h.state_mut().ready().unwrap().selection,
         Selection::Structure("T3".into())
     );
-    // What can be clicked is kept while the pointer moves (owner,
+    // What can be clicked is kept while the pointer moves (decided
     // 2026-11-14: made again at every move, the 3D view of a long line
     // lagged); made again when the snaps change.
     let made = || crate::selection::PICK_SETS_MADE.with(std::cell::Cell::get);

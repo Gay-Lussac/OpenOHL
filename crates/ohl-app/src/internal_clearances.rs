@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Checks › **Internal clearances…** (roadmap O6, first part; owner,
+//! Checks › **Internal clearances…** (roadmap O6, first part; decided
 //! 2026-10-25): the electrified parts at each structure — the conductors
 //! near it, its jumpers, its strings' live ends and the electrified
 //! volumes on its strings (second part: the String library's shapes) —
@@ -65,7 +65,7 @@ pub struct Out {
     pub guide: Option<&'static str>,
 }
 
-/// The window's own page of the user guide (owner, 2026-11-12: the
+/// The window's own page of the user guide (decided 2026-11-12: the
 /// check pages' treatment, after the vertical and radial windows).
 pub const GUIDE: &str = "user-guide/internal-clearances";
 
@@ -147,7 +147,7 @@ pub struct InternalClearancesWindow {
     pub rules: Vec<InternalRule>,
     /// What was done last, in words (an error: true).
     pub status: Option<(String, bool)>,
-    /// **Use local conditions** (owner, 2026-11-03): the swing with the structures' wind
+    /// **Use local conditions** (decided 2026-11-03): the swing with the structures' wind
     /// for clearances and wire ice on their spans, and their wind study
     /// (2026-11-04).
     pub local: bool,
@@ -159,7 +159,7 @@ pub struct InternalClearancesWindow {
     pub wind_study_cases: Vec<String>,
     /// The cases' field as typed.
     study_cases_text: Option<String>,
-    /// What it checks: the circuits, routes and sections (owner,
+    /// What it checks: the circuits, routes and sections (decided
     /// 2026-10-28: the scope of every check window), kept in its rule
     /// file's `[check]`.
     pub scope: check_ui::Scope,
@@ -181,7 +181,7 @@ pub fn project_file(model: &Model) -> PathBuf {
     crate::check_ui::project_rule_file(model, "internal-rules.ohlr")
 }
 
-/// A wind study's winds (ESTI 240 Art. 33; owner 2026-11-04: "make the
+/// A wind study's winds (ESTI 240 Art. 33; decided 2026-11-04: "make the
 /// wind study local"): the cases that take the structures' wind study,
 /// and per pressure (its bits) the structures with a body that have one.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -196,7 +196,7 @@ pub struct WindStudy {
 
 /// The wind study of `line`'s structures with a body (`bodies`) in the
 /// check's weather cases `cases`, with **Use local conditions** ticked
-/// (owner 2026-11-04): a structure whose local conditions give a
+/// (decided 2026-11-04): a structure whose local conditions give a
 /// `wind_study` is checked, in each case with wind (a pressure above 0)
 /// that `check` lets take it
 /// ([`ohl_clearance::rules::CheckScope::takes_wind_study`]), at that pressure in place of the case's — raised
@@ -554,7 +554,7 @@ impl InternalClearancesWindow {
             }
             s
         };
-        // The structures' wind study (owner 2026-11-04) with Use local
+        // The structures' wind study (decided 2026-11-04) with Use local
         // conditions ticked; its runs on the line as it is (the study's
         // pressure in place of the case's, not times the structures'
         // factors for clearances).
@@ -740,7 +740,7 @@ impl InternalClearancesWindow {
                     Some(Ok(r)) => Some(r.report.failures().count()),
                     _ => None,
                 };
-                // Two tabs (owner, 2026-10-27): the setup scrolls, the
+                // Two tabs (decided 2026-10-27): the setup scrolls, the
                 // results fill theirs; Run in the footer, always visible.
                 let tab = check_ui::tabs(
                     ui,
@@ -751,7 +751,7 @@ impl InternalClearancesWindow {
                 );
                 match tab {
                     check_ui::Tab::Setup => help::body(ui, "internal-clearances-window", |ui| {
-                        // The check pages' treatment (owner, 2026-11-12):
+                        // The check pages' treatment (decided 2026-11-12):
                         // the most used first (the rules), the rarely used
                         // folded under Model; the grey lines between the
                         // fields in the (?) of their section; warnings,
@@ -876,7 +876,7 @@ impl InternalClearancesWindow {
         out
     }
 
-    /// The wind study's settings (owner 2026-11-04: "make the wind study
+    /// The wind study's settings (decided 2026-11-04: "make the wind study
     /// local"), under *Model*: the least pressure and the cases taking
     /// it, kept in the rule file's `[check]`; whether a setting changed.
     fn study_ui(&mut self, ui: &mut egui::Ui) -> bool {
@@ -1007,7 +1007,7 @@ impl InternalClearancesWindow {
         changed
     }
 
-    /// The rules in the shared rule table (owner, 2026-10-28): one row
+    /// The rules in the shared rule table (decided 2026-10-28): one row
     /// each, the selected one's fields below it (its distance with the
     /// preview at the line's voltages), the presets for this check (only
     /// their internal rules), Import / Export; whether one changed.
@@ -1136,7 +1136,7 @@ impl InternalClearancesWindow {
                         );
                         ui.end_row();
                         // A distance of its own in the cases with wind
-                        // (owner, 2026-10-19); none: the same.
+                        // (decided 2026-10-19); none: the same.
                         ui.label("With wind").on_hover_text(
                             "In the weather cases with wind (a pressure above 0): a distance of \
                              its own, when ticked",
@@ -1475,7 +1475,7 @@ mod tests {
         m.sources.weather = Some(weather);
     }
 
-    /// A wind study as a local condition (owner 2026-11-04: "make the wind
+    /// A wind study as a local condition (decided 2026-11-04: "make the wind
     /// study local"; ESTI 240 Art. 33): a structure with a body and a
     /// `wind_study` is checked in the cases with wind at that pressure, a
     /// value under the check's least raised to it (said); the cases
@@ -1721,7 +1721,7 @@ mod app_tests {
         }
     }
 
-    /// A structure's wind study (owner 2026-11-04: "make the wind study
+    /// A structure's wind study (decided 2026-11-04: "make the wind study
     /// local"): with Use local conditions ticked, its rows in the cases with
     /// wind are of a run at its pressure, marked; unticked, none (said).
     #[test]

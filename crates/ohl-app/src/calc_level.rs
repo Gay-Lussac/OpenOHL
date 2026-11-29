@@ -7,7 +7,7 @@
 //! **Structures in the wire solve** — rigid (level 2), linear stiffness
 //! (level 3), full structures (level 4) — and what each choice costs and
 //! changes on this computer
-//! (owner: every modelling setting shows its effect on results and its
+//! (decision: every modelling setting shows its effect on results and its
 //! time).
 //!
 //! The checks that take the level (Wire tensions, String checks, Structure

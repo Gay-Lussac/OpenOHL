@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! A field window's run kept in Checks › Performed checks (owner,
+//! A field window's run kept in Checks › Performed checks (decided
 //! 2026-11-01: "the results need to be saveable in the results library
 //! for the checks"): its inputs as the window keeps them in the project,
 //! the field (profiles, grids, points, cuts, the volumes' statistics) and,

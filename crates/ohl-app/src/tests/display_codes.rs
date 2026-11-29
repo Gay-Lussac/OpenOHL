@@ -449,7 +449,7 @@ fn design_code_clearance_presets_load_into_the_window() {
 }
 
 /// A project preset of the Vertical clearances window whose cases the
-/// project has under other names (owner, 2026-10-21): "Utility 80 °C" is
+/// project has under other names (decided 2026-10-21): "Utility 80 °C" is
 /// the project's "max temperature" (80 °C, still air): no case created,
 /// the rule names "max temperature"; its "everyday" (20 °C) is not the
 /// project's "everyday" (10 °C): created as "everyday (preset)", the rule
@@ -506,7 +506,7 @@ fn a_clearance_preset_uses_the_projects_cases_of_the_same_weather() {
 }
 
 /// One big combined preset (40 rules of both measures, a `[vegetation]`
-/// table; owner, 2026-10-21: presets are per check) in the Vertical
+/// table; decided 2026-10-21: presets are per check) in the Vertical
 /// clearances window, as a project preset and as a plugin preset: only
 /// its 24 vertical rules are taken, and only their cases reach the
 /// project — "V hot" (80 °C) uses the project's "max temperature", "V

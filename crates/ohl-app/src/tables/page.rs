@@ -780,7 +780,7 @@ impl TablePage {
                     .small()
                     .weak(),
             );
-            // OpenOHL's default weather cases (owner, 2026-11-15): those
+            // OpenOHL's default weather cases (decided 2026-11-15): those
             // missing, by name, as new rows — Apply keeps them.
             if kind == TableKind::WeatherCases {
                 ui.separator();
@@ -1554,7 +1554,7 @@ fn stale_note(ui: &mut egui::Ui, kind: TableKind, model: &Model) {
     }
 }
 
-/// The route worked on: its rows only (owner, 2026-11-01), said.
+/// The route worked on: its rows only (decided 2026-11-01), said.
 fn route_note(ui: &mut egui::Ui, kind: TableKind, model: &Model) {
     if let Some(route) = &model.work_route
         && !matches!(

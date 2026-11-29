@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! Plans & sheets › Route plan…, Situation plans…, Phase plan… and Plan
-//! set… (owner, 2026-10-24: a menu of their own, apart from the profile
+//! set… (decided 2026-10-24: a menu of their own, apart from the profile
 //! sheets; 2026-11-08: "one menu per type that isn't opening the same
 //! window as others"): each its own window ([`PlanWindows`]), laid out as
 //! the others ([`crate::export_form`]). The **route plan** and the
@@ -11,7 +11,7 @@
 //! orthophotos) and the **phase plan** (the structures where the phase
 //! arrangement changes), written for every route or the one chosen in
 //! the window (its own since 2026-11-13), each plan with **its own sheet template** and its values
-//! (owner, 2026-11-08: "they should all have their own template separate
+//! (decided 2026-11-08: "they should all have their own template separate
 //! from the profile plan but defined in a similar way"; [`PlanSheet`],
 //! kept in the project) ([`crate::drawings::run_plans`]).
 
@@ -33,7 +33,7 @@ use serde::{Deserialize, Serialize};
 /// In the Profile sheets window's order.
 const FORMATS: [Format; 4] = [Format::Svg, Format::Dxf, Format::Pdf, Format::Png];
 
-/// The route plan window's own page of the user guide (owner,
+/// The route plan window's own page of the user guide (decided
 /// 2026-11-13); the other plan windows open the plans' section of the
 /// drawings page.
 pub const ROUTE_GUIDE: &str = "user-guide/route-plan";
@@ -61,7 +61,7 @@ pub struct PlanSheet {
     /// The values of its fields and the revisions.
     pub fields: SheetFields,
     /// The name its files take in place of the application's (empty:
-    /// the application's; owner, 2026-11-11).
+    /// the application's; decided 2026-11-11).
     #[serde(skip_serializing_if = "String::is_empty")]
     pub name: String,
 }
@@ -169,13 +169,13 @@ pub struct PlansWindow {
     pub sets: Vec<(String, String, Result<PlanSet, String>)>,
     /// The set chosen (index in `sets`).
     pub set: usize,
-    /// The set's sheets also as one PDF, `<set name>.pdf` (owner,
+    /// The set's sheets also as one PDF, `<set name>.pdf` (decided
     /// 2026-10-25).
     pub one_pdf: bool,
     /// Export asked while its weather cases were being solved: started
     /// once they are.
     pub waiting: bool,
-    /// The phase plans of alignments drawn together (owner, 2026-11-03),
+    /// The phase plans of alignments drawn together (decided 2026-11-03),
     /// kept in the project (`app.phase_plans.<line>`).
     pub groups: Vec<PhaseGroup>,
     /// Only this route (index in the line's routes), else every route
@@ -201,7 +201,7 @@ impl PlansWindow {
         Self {
             open: false,
             kind,
-            // The route plan's paper chosen per route (owner, 2026-11-13).
+            // The route plan's paper chosen per route (decided 2026-11-13).
             page: if kind == PlanKind::Route {
                 crate::drawings::AUTOMATIC_PAPER.into()
             } else {
@@ -248,7 +248,7 @@ impl PlansWindow {
     }
 
     /// An export is running. A finished one, its report still shown, does
-    /// not hold the next back (owner, 2026-11-10): the new export's
+    /// not hold the next back (decided 2026-11-10): the new export's
     /// window takes the report's place.
     pub fn exporting(&self) -> bool {
         self.job.as_ref().is_some_and(|j| j.done.is_none())
@@ -342,7 +342,7 @@ impl PlansWindow {
     }
 
     /// The phase plans' groups: each a name and the alignments ticked —
-    /// a route's tick takes all its alignments (owner, 2026-11-03).
+    /// a route's tick takes all its alignments (decided 2026-11-03).
     fn groups_ui(&mut self, ui: &mut egui::Ui, model: &Model) {
         let views = model.alignment_views();
         ui.label(egui::RichText::new("Alignments in one plan").strong())
@@ -591,7 +591,7 @@ impl PlansWindow {
                     });
                 }
                 ui.end_row();
-                // Its own route (owner, 2026-11-13: no link to the sheets
+                // Its own route (decided 2026-11-13: no link to the sheets
                 // window; the plan set takes the Profile sheets window's).
                 if !self.set_mode {
                     ui.label("Route");
@@ -741,7 +741,7 @@ impl PlansWindow {
                     self.groups_ui(ui, model);
                 }
             }
-            // Last: what the files are called and where they go (owner,
+            // Last: what the files are called and where they go (decided
             // 2026-11-11).
             ui.separator();
             crate::export_form::grid(ui, &format!("{title}-out"), |ui| {
@@ -899,7 +899,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// Owner, 2026-11-10: a finished export whose report is not closed
+    /// Decided 2026-11-10: a finished export whose report is not closed
     /// yet does not hold the next export back; a running one does.
     #[test]
     fn a_finished_export_does_not_hold_the_next_back() {
@@ -925,7 +925,7 @@ mod tests {
         assert!(w.job.is_some() && !w.exporting());
     }
 
-    /// Owner, 2026-11-11: a plan may be given a name; its files take it
+    /// Decided 2026-11-11: a plan may be given a name; its files take it
     /// in place of the application's, each route's id after it when
     /// several are written, so none overwrites another. As many files as
     /// without a name.
@@ -970,7 +970,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// Owner, 2026-11-03: routes and alignments chosen into one phase
+    /// Decided 2026-11-03: routes and alignments chosen into one phase
     /// plan — one plan of them, named after it; the alignments in no
     /// plan each their own, as before.
     #[test]
@@ -1017,7 +1017,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// Owner, 2026-10-25: the plans asked for in a weather case not solved
+    /// Decided 2026-10-25: the plans asked for in a weather case not solved
     /// yet wait for it (the window asks for it), but the phase plan, a
     /// schematic, takes the case shown and never waits.
     #[test]
@@ -1056,7 +1056,7 @@ mod tests {
         assert!(Input::for_plans(&model, 0, &w, dir, &win.request()).is_ok());
     }
 
-    /// Owner, 2026-11-08: each plan has its own template, apart from the
+    /// Decided 2026-11-08: each plan has its own template, apart from the
     /// profile sheets'. In a plan set, a plan's drawing takes its plan
     /// window's template (here one that does not read, so it is seen to
     /// be taken), the profile sheets the sheets window's.

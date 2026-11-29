@@ -143,7 +143,7 @@ pub(super) fn file_entries(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<crate
             }
         }
     });
-    // The plugins (owner: OHL-Design UI review, 2026-10-26: out of the
+    // The plugins (OHL-Design UI review, 2026-10-26: out of the
     // menu bar).
     ui.separator();
     ui.menu_button("Plugins", |ui| {
@@ -169,7 +169,7 @@ pub(super) fn file_entries(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<crate
     });
 }
 
-/// Plans & sheets (owner: OHL-Design UI review, 2026-10-26: the drawings
+/// Plans & sheets (OHL-Design UI review, 2026-10-26: the drawings
 /// out of File › Export; 2026-11-08: one item per drawing, each its own
 /// window): the profile sheets, the route and situation plans, the phase
 /// plan, a plan set, the bill of materials.
@@ -188,7 +188,7 @@ pub(super) fn plans_menu(ui: &mut egui::Ui, r: &mut Ready) {
         ui.close();
     }
     ui.separator();
-    // The other plans, apart from the sheets (owner, 2026-10-24), each
+    // The other plans, apart from the sheets (decided 2026-10-24), each
     // its own window (2026-11-08).
     {
         use crate::drawings::PlanKind;
@@ -262,7 +262,7 @@ pub(super) fn plans_menu(ui: &mut egui::Ui, r: &mut Ready) {
     });
 }
 
-/// The menus after File, by task (owner: OHL-Design UI review,
+/// The menus after File, by task (OHL-Design UI review,
 /// 2026-10-26): Edit (with Snap and Tools), View (pages, cases shown,
 /// layers, UI scale), Line (Terrain, Structures, Sections, Criteria),
 /// Checks, Plans & sheets, Versions, Help (the plugins in File).
@@ -280,7 +280,7 @@ pub(super) fn menus(
     crate::menu::options_menu(ui, "View", |ui| {
         view_menu(ui, r, dock, out, customize, ui_scale)
     });
-    // The line's data by task (owner: OHL-Design UI review, 2026-10-26):
+    // The line's data by task (OHL-Design UI review, 2026-10-26):
     // terrain, structures, sections, criteria.
     ui.menu_button("Line", |ui| line_menu(ui, r, out));
     ui.menu_button("Checks", |ui| checks_menu(ui, r, out));
@@ -443,7 +443,7 @@ fn view_menu(
     crate::menu::options_menu(ui, "Lines on the ground beside the line", |ui| {
         let routes = crate::ground_lines::routes(&r.model.line);
         // The weather cases and project lines the lines take: those
-        // displayed (owner, 2026-10-22).
+        // displayed (decided 2026-10-22).
         let displayed = crate::ground_lines::Displayed::of(&r.model, r.case)
             .cases()
             .iter()
@@ -530,7 +530,7 @@ fn line_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<Command>) {
         item(ui, Command::Table(TableKind::Strings), out);
         item(ui, Command::Table(TableKind::Insulators), out);
         item(ui, Command::Table(TableKind::StringShapes), out);
-        // The load cases and which structures take them (owner,
+        // The load cases and which structures take them (decided
         // 2026-11-15: moved here from Criteria, the groups instead of the
         // per-structure and per-type sets).
         ui.separator();
@@ -559,7 +559,7 @@ fn line_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<Command>) {
             ui.close();
         }
         ui.separator();
-        // Under the structures (owner, 2026-11-14), not Plans & sheets.
+        // Under the structures (decided 2026-11-14), not Plans & sheets.
         if ui
             .button("Staking table…")
             .on_hover_text(
@@ -771,7 +771,7 @@ fn checks_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<Command>) {
         )
         .clicked()
     {
-        // Opening computes nothing: Run does (owner 2026-11-15: "i would
+        // Opening computes nothing: Run does (decided 2026-11-15: "i would
         // like to have to click on run to start it").
         r.loads.open = true;
         ui.close();
@@ -861,12 +861,12 @@ fn checks_menu(ui: &mut egui::Ui, r: &mut Ready, out: &mut Vec<Command>) {
             ui.close();
         }
     });
-    // A line of its own beside the ground and wire clearances (owner,
+    // A line of its own beside the ground and wire clearances (decided
     // 2026-11-12: "move the internal clearances out of the wire
     // clearances. It should be another line with ground clearances and
     // wire clearances"; it sat at the end of Wire clearances since
     // 2026-10-27). One entry, no submenu of one item under the same name
-    // (owner, 2026-11-13: "if we need more we'll redesign this later").
+    // (decided 2026-11-13: "if we need more we'll redesign this later").
     if ui
         .button("Internal clearances…")
         .on_hover_text(

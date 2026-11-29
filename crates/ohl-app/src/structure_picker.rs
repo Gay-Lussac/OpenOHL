@@ -139,7 +139,7 @@ pub struct TypeRow {
     /// The level's name.
     pub level_name: &'static str,
     /// What it lacks for the next level (empty at level 3, but for
-    /// provisional bolts that hold a tower at 3: owner 2026-11-18).
+    /// provisional bolts that hold a tower at 3: decided 2026-11-18).
     pub lacks: Vec<String>,
     /// Number of sets.
     pub sets: usize,

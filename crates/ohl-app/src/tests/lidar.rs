@@ -1084,7 +1084,7 @@ fn the_survey_menu_opens_import_and_export() {
     );
 }
 
-/// A class scheme that does not read never blocks the points (owner,
+/// A class scheme that does not read never blocks the points (decided
 /// 2026-10-27): kept with the cloud in an old format, the project still
 /// opens, with the standard classes, and says so.
 #[test]
@@ -1134,7 +1134,7 @@ fn a_cloud_with_an_unreadable_class_scheme_opens() {
 }
 
 /// A survey imported into the project open: its points read again on
-/// their own thread and drawn, the project not opened again (owner,
+/// their own thread and drawn, the project not opened again (decided
 /// 2026-11-14), the selection kept, the points' results out of date.
 #[test]
 fn imported_points_are_shown_without_reopening() {
@@ -1187,7 +1187,7 @@ fn imported_points_are_shown_without_reopening() {
     assert_eq!(r.selection, Selection::Structure("T3".into()), "kept");
 }
 
-/// On a bundle a clamp is drawn on every subconductor (owner,
+/// On a bundle a clamp is drawn on every subconductor (decided
 /// 2026-11-14: as fitted), a body on each only when ticked per
 /// subconductor; a single wire keeps one.
 #[test]

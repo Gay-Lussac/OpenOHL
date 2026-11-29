@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Checks › Thermal rating, in four pages (owner, 2026-11-04: "review the
+//! Checks › Thermal rating, in four pages (decided 2026-11-04: "review the
 //! thermal menu as all the others in the app with a setup and result and
 //! explanations of the workings (maybe also separate the 4 things that
 //! work in 4 sub menus)"), each with its Setup and Results:
@@ -241,7 +241,7 @@ pub struct ThermalWindow {
     /// Clearance at the current: the ambient case (`None`: each
     /// section's hottest).
     pub check_case: Option<usize>,
-    /// The sections rated and searched (2 Scope; owner, 2026-10-31).
+    /// The sections rated and searched (2 Scope; decided 2026-10-31).
     pub scope: check_ui::Scope,
     /// The last search's results (or why there are none).
     pub limits: Option<Result<Vec<SectionLimit>, String>>,
@@ -948,7 +948,7 @@ fn page_ui(
     model: &Model,
     rules: Option<&Result<Vec<Rule>, String>>,
 ) -> Option<Vec<crate::selection::Selection>> {
-    // The four calculations as pages (owner, 2026-11-04), switched as
+    // The four calculations as pages (decided 2026-11-04), switched as
     // the other windows switch modes; each keeps its own tab.
     ui.horizontal(|ui| {
         for p in Page::ALL {

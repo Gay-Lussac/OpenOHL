@@ -286,7 +286,7 @@ impl StructureForm {
             s.foot_movements = feet;
             // Its own points as in the window (in its axes, turned and
             // moved with it); a linked one keeps its joint, its offset
-            // following a move (owner decision 2026-10-21).
+            // following a move (decided 2026-10-21).
             let mut points = self.global_points();
             for p in &mut points {
                 if let Some(q) = s.points.iter().find(|q| q.label == p.label) {
@@ -874,7 +874,7 @@ fn support_joints(model: &Model, type_id: Option<&str>, extension: Option<&str>)
     out
 }
 
-/// The structure window's foot movements (owner 2026-11-16): the measured
+/// The structure window's foot movements (decided 2026-11-16): the measured
 /// movements of its feet from the design, with their source and date —
 /// kept with the structure by the window's Apply (one undoable step).
 fn feet_ui(ui: &mut egui::Ui, f: &mut StructureForm, model: &Model) {
