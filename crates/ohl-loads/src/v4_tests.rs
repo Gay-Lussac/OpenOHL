@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Load case file version 4 (owner 2026-11-03): removed conductors,
+//! Load case file version 4 (decided 2026-11-03): removed conductors,
 //! several broken wires together, the wires' wind side, the structure
 //! wind's direction, ice and snow on the structures, per-pylon sets.
 //! Every line and value here is INVENTED.
@@ -789,7 +789,7 @@ fn no_ice_on_the_structures_is_written_and_read() {
     assert_eq!(LoadCases::parse(&c.to_toml()).unwrap().cases, c.cases);
 }
 
-/// The structures' local ice in a case taking the local conditions (owner
+/// The structures' local ice in a case taking the local conditions (decided
 /// 2026-11-04: "yes apply local ice too"), by hand: a structure with 15 mm
 /// of local ice gets 15 mm in a case whose weather case has ice ("ice", 10
 /// mm on the wires, 900 kg/m³) and takes the local conditions (the
@@ -967,7 +967,7 @@ fn subconductors_of_a_broken_wire_are_version_5() {
     assert!(LoadCases::parse(&newer).is_err());
 }
 
-/// Version 6 (owner 2026-11-15: "a factor as for the wind to change the
+/// Version 6 (decided 2026-11-15: "a factor as for the wind to change the
 /// value compared to the conductor weather cases"): `ice = "weather"` puts
 /// the weather case's ice on the wires on the structures, `ice_factor`
 /// scales the thickness whichever it is; read, written back the same, a
