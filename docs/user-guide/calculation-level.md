@@ -271,8 +271,8 @@ table)**, then *— none —*, then the weather cases as before.
    case changes (*the display case of section(s) S2 now "glaze ice",
    solved in "everyday"*), a section has none any more, or one of the
    cases' weather changes (*the weather of case "everyday" changed since
-   it was solved*). Changing the display cases checks it at once (tens of
-   milliseconds); when it goes out of date, or is current again, every
+   it was solved*). Changing the display cases checks it at once (at most
+   as an edit's check: about 50 ms on a line of 554 sections); when it goes out of date, or is current again, every
    weather case is solved again when it is needed, as after Solve and
    keep.
 5. The display cases themselves are not saved with the project (they
@@ -286,7 +286,11 @@ table)**, then *— none —*, then the weather cases as before.
 
 **Time:** as for one case, with one more substitution per different case
 for the structures' own wind and ice: on the example line with its three
-sections in three cases 0.7 s (one case: 0.6 s). The line file is
+sections in three cases the coupled solve 18 ms against 5 ms in one case
+(the structures set up as for one case); on a real line of 78
+structures and 554 sections in 10 cases 11.5 s against 11.8 s in one
+case (measured 2026-11-29). The check of every edit is as for one case
+(about 47 ms on that line against 46 ms). The line file is
 written as version 24 only by a line with this choice (data model:
 `reference.each_section`).
 

@@ -3914,6 +3914,6 @@ mod level_tests;
 #[cfg(test)]
 mod feet_tests;
 #[cfg(test)]
-mod reference_tests;
-#[cfg(test)]
 mod reference_each_tests;
+#[cfg(test)]
+mod reference_tests;

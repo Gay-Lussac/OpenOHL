@@ -772,10 +772,7 @@ impl<'a> Cased<'a> {
     /// The case sections `group` are solved together in: its first
     /// section's (in the line's order).
     pub(crate) fn group(&self, group: &[usize]) -> &'a WeatherCase {
-        group
-            .iter()
-            .min()
-            .map_or(self.base, |&k| self.of(k))
+        group.iter().min().map_or(self.base, |&k| self.of(k))
     }
 
     /// The section a jumper's end hangs on (its index), through taps on
@@ -908,9 +905,7 @@ impl<'a> Cased<'a> {
             }
         }
         out.into_iter()
-            .map(|r| {
-                r.unwrap_or_else(|| Err(LineError::Invalid("jumper not solved".to_owned())))
-            })
+            .map(|r| r.unwrap_or_else(|| Err(LineError::Invalid("jumper not solved".to_owned()))))
             .collect()
     }
 }

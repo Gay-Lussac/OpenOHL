@@ -897,6 +897,11 @@ pub fn solve_reference_each_section(
         .setup
         .as_ref()
         .ok_or_else(|| format!("no structure set up at calculation level {}", at.number()))?;
+    // As [`crate::check_level::CheckLevel::solve`]: a section solved by
+    // another method than its structures were set up for is refused.
+    if let Some(why) = level.refuses(line) {
+        return Err(why);
+    }
     // Each structure's own wind and ice: of its sections' cases, the one
     // deflecting it most.
     let load_case = |name: &str| format!("{}{name}", crate::WEATHER_CASE_PREFIX);
@@ -915,7 +920,10 @@ pub fn solve_reference_each_section(
         let Some(&first) = held.first() else {
             continue;
         };
-        let mut best = (first, setup.body_deflection(&s.structure, &load_case(first)));
+        let mut best = (
+            first,
+            setup.body_deflection(&s.structure, &load_case(first)),
+        );
         for &c in &held[1..] {
             let d = setup.body_deflection(&s.structure, &load_case(c));
             if d.unwrap_or(0.0) > best.1.unwrap_or(0.0) {

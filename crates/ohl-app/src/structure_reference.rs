@@ -78,6 +78,7 @@ pub fn check_with(
         sections,
         weather,
         &mut Default::default(),
+        None,
     );
 }
 
@@ -151,7 +152,11 @@ pub fn restore_own_cases(model: &mut Model) -> usize {
     };
     let mut given = Vec::new();
     for (section, name) in &state.sections {
-        if model.display_cases.get(section).is_some_and(|v| !v.is_empty()) {
+        if model
+            .display_cases
+            .get(section)
+            .is_some_and(|v| !v.is_empty())
+        {
             continue;
         }
         if let Some(k) = model.cases.iter().position(|c| c.case.name == *name) {
@@ -175,7 +180,12 @@ pub fn restore_own_cases(model: &mut Model) -> usize {
 /// Expected cost: the reference check (tens of ms on a long line); none
 /// without that reference.
 pub fn display_cases_changed(model: &mut Model) -> bool {
-    if !model.line.reference.as_ref().is_some_and(|r| r.each_section) {
+    if !model
+        .line
+        .reference
+        .as_ref()
+        .is_some_and(|r| r.each_section)
+    {
         return false;
     }
     let before = model.line.reference_in_use().cloned();
@@ -183,10 +193,8 @@ pub fn display_cases_changed(model: &mut Model) -> bool {
     let weather: Vec<WeatherCase> = model.cases.iter().map(|c| c.case.clone()).collect();
     let folder = model.sections_folder();
     {
-        let mut part = crate::model::reference_part_for(
-            &model.kept.reference_part,
-            model.revisions.libraries,
-        );
+        let mut part =
+            crate::model::reference_part_for(&model.kept.reference_part, model.revisions.libraries);
         check_kept(
             &mut model.line,
             &model.library,
@@ -271,7 +279,11 @@ pub fn choices(names: &[String]) -> Vec<(Option<Choice>, String)> {
         (None, "— none —".to_owned()),
     ]
     .into_iter()
-    .chain(names.iter().map(|n| (Some(Choice::Case(n.clone())), n.clone())))
+    .chain(
+        names
+            .iter()
+            .map(|n| (Some(Choice::Case(n.clone())), n.clone())),
+    )
     .collect()
 }
 
@@ -815,9 +827,10 @@ pub fn ui(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
              the case's coupled solve (2–5 line solves; on the example line 0.6 s); each \
              section's own case: the same, with one more substitution per different case for \
              the structures' own wind and ice ({EACH_SECTION_TIME}). Kept, Removed or undone: no \
-             weather case is solved at the click — each is solved again when it is needed (the cases drawn in the background, the 3D view saying so; any \
-             other when shown, picked or asked for by a check, a table or a report), every \
-             later rigid solve as fast as before. {}",
+             weather case is solved at the click — each is solved again when it is needed \
+             (the cases drawn in the background, the 3D view saying so; any other when shown, \
+             picked or asked for by a check, a table or a report), every later rigid solve as \
+             fast as before. {}",
             crate::calc_level::beside(ohl_line::StructuresInSolve::Linear)
         ))
         .small()
@@ -859,10 +872,14 @@ pub const TOWERS_FROM_PLANS: &str = "Model the towers from their design plans, n
     placed from a scan already contain the lean: with a reference case it would be counted \
     twice.";
 
-/// The measured time of a solve with each section in its own case (the
-/// example line, said in the section's Time line).
-pub const EACH_SECTION_TIME: &str = "on the example line with its three sections in two \
-    cases 0.7 s";
+/// The measured time of a solve with each section in its own case (said
+/// in the section's Time line; measured 2026-11-29 with
+/// `tests::lazy_cases::reference_check_timing`, `OHL_REF_EACH`).
+pub const EACH_SECTION_TIME: &str = "measured: on the example line, its three sections in \
+    three cases, the coupled solve 18 ms against 5 ms in one case, the structures set up as for \
+    one case; on a real line of 78 structures and 554 sections in 10 cases 11.5 s against 11.8 s \
+    in one case. A display case changed: the state checked at once, at most as an edit's check \
+    (about 50 ms on that line)";
 
 /// The (?) help of the section.
 const HELP: &str = "The structures solved once in a weather case at calculation level 3 \

@@ -648,16 +648,14 @@ fn each_sections_own_case_solved_drawn_undone_and_stale() {
     };
     {
         let r = harness.state_mut().ready().unwrap();
-        let (high, every, hot) = (
-            k(r, "high wind"),
-            k(r, "everyday"),
-            k(r, "max temperature"),
-        );
+        let (high, every, hot) = (k(r, "high wind"), k(r, "everyday"), k(r, "max temperature"));
         r.model.cases_shown = crate::model::CasesShown::PerSection;
         r.model.display_cases.insert("S1".into(), vec![high]);
         r.model.display_cases.insert("S2".into(), vec![every]);
         r.model.display_cases.insert("S3".into(), vec![hot]);
-        assert!(!crate::structure_reference::display_cases_changed(&mut r.model));
+        assert!(!crate::structure_reference::display_cases_changed(
+            &mut r.model
+        ));
     }
     for _ in 0..4 {
         harness.run();
@@ -718,7 +716,9 @@ fn each_sections_own_case_solved_drawn_undone_and_stale() {
     let r = harness.state_mut().ready().unwrap();
     let (every, glaze) = (k(r, "everyday"), k(r, "glaze ice"));
     r.model.display_cases.insert("S2".into(), vec![glaze]);
-    assert!(crate::structure_reference::display_cases_changed(&mut r.model));
+    assert!(crate::structure_reference::display_cases_changed(
+        &mut r.model
+    ));
     assert!(r.model.line.reference_in_use().is_none());
     let (note, warn) = crate::structure_reference::view_note(&r.model).unwrap();
     assert!(warn);
@@ -730,20 +730,26 @@ fn each_sections_own_case_solved_drawn_undone_and_stale() {
         "{note}"
     );
     r.model.display_cases.insert("S2".into(), vec![every]);
-    assert!(crate::structure_reference::display_cases_changed(&mut r.model));
+    assert!(crate::structure_reference::display_cases_changed(
+        &mut r.model
+    ));
     assert!(r.model.line.reference_in_use().is_some());
     // A case's weather changed: out of date, naming it.
     let before = r.model.cases[every].case.temperature;
     r.model.cases[every].case.temperature =
         ohl_core::units::Temperature::from_celsius(before.celsius() + 2.0);
-    assert!(crate::structure_reference::display_cases_changed(&mut r.model));
+    assert!(crate::structure_reference::display_cases_changed(
+        &mut r.model
+    ));
     let note = r.model.line.reference_note().unwrap();
     assert!(
         note.contains("the weather of case \"everyday\" changed since it was solved"),
         "{note}"
     );
     r.model.cases[every].case.temperature = before;
-    assert!(crate::structure_reference::display_cases_changed(&mut r.model));
+    assert!(crate::structure_reference::display_cases_changed(
+        &mut r.model
+    ));
     assert!(r.model.line.reference_in_use().is_some());
 
     // The project read again: the display cases (not saved) taken back

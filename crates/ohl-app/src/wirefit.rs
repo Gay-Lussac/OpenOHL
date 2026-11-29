@@ -36,7 +36,10 @@ pub struct Row {
 /// was solved so (decided 2026-11-29: the sections' cases it was solved in,
 /// as the reference solve takes them, `ohl_loads::reference::as_shown`);
 /// none otherwise, or when a case is not among the model's.
-pub(crate) fn own_line_cases(model: &Model, line: &ohl_line::Line) -> Option<ohl_line::solve::LineCases> {
+pub(crate) fn own_line_cases(
+    model: &Model,
+    line: &ohl_line::Line,
+) -> Option<ohl_line::solve::LineCases> {
     let state = line.reference_in_use().filter(|s| s.each_section())?;
     let case = |name: &str| {
         model
