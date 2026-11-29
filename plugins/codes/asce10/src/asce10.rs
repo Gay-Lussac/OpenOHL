@@ -5,7 +5,7 @@
 //! Member capacities by **ASCE 10-97** (*Design of Latticed Steel
 //! Transmission Structures*, American Society of Civil Engineers, 1998),
 //! metric form — OpenOHL's default capacity method of the structure check
-//! (owner, 2026-10-27), the core's `ohl_structures_fe::asce10` moved into
+//! (decided 2026-10-27), the core's `ohl_structures_fe::asce10` moved into
 //! this plugin unchanged (2026-11-18). Built, in active development, not
 //! approved yet.
 //!
@@ -78,7 +78,7 @@
 //! strength is given (with the threads given out of the plane but no
 //! capacity for it: as with them in). Without bolts, the connection is not checked (said
 //! not on the safe side) and the tension is on the net section with a bolt
-//! hole in each leg of an angle (2026-11-24, the owner's answer of
+//! hole in each leg of an angle (2026-11-24, the decision of
 //! 2026-11-23: the member's typical bolt's hole, else [`DEFAULT_BOLT`]'s
 //! standard hole; another shape: the gross section). Local buckling is
 //! checked on angles (and on sections given a `width_thickness`) only.
@@ -871,7 +871,7 @@ pub fn proved_planes(onto: Option<&Onto>, planes: u32) -> bool {
 
 /// The bolt taken for the holes of a member end whose data gives no bolts
 /// or holes when no end of the member gives one either (O19 stage 5, the
-/// owner's answer of 2026-11-23, built 2026-11-24): a 20 mm bolt, m — the
+/// decision of 2026-11-23, built 2026-11-24): a 20 mm bolt, m — the
 /// program's default, not ASCE 10-97's (a common lattice-tower bolt; a
 /// larger one is said not on the safe side with the member).
 pub const DEFAULT_BOLT: f64 = 0.020;
@@ -891,7 +891,7 @@ pub fn leg_holes(s: &Section) -> Option<(u32, f64)> {
 }
 
 /// The plies a built-up member's bolts bear on at member level (O19
-/// stage 5, the owner's answer of 2026-11-23, built 2026-11-24): all of
+/// stage 5, the decision of 2026-11-23, built 2026-11-24): all of
 /// them (`plies`) where the end bolts onto a plate of known thickness —
 /// the plate between, whose own bearing the joint checks take — else one
 /// ply's thickness `t` (m) as the plate between, said not on the safe side
@@ -931,8 +931,8 @@ fn end_check(
     let bolts = end_bolts(d, end, &mut conn);
     // An end that is bolted (not continuous, welded or seated) whose data
     // gives no bolts or holes: a bolt hole in each leg of an angle in the
-    // net section until the bolts are known (O19 stage 5, the owner's
-    // answer of 2026-11-23: as a tower program takes it, on the safe side;
+    // net section until the bolts are known (O19 stage 5, the
+    // decision of 2026-11-23: as a tower program takes it, on the safe side;
     // before, the gross section) — the hole the member's typical bolt's,
     // else [`DEFAULT_BOLT`]'s standard hole (4.1).
     let unbolted =
@@ -1260,7 +1260,7 @@ pub fn bearing_cap(d: f64, t: f64, fu: Option<f64>, fub: Option<f64>) -> Option<
 }
 
 /// The force per bolt the minimum distances take without an analysis (O44
-/// L16's question 4, the owner's answer of 2026-11-24): the most one bolt
+/// L16's question 4, the decision of 2026-11-24): the most one bolt
 /// can pass into the part — the smaller of its design shear capacity
 /// (4.3.2, [`bolt_shear`]) and its bearing cap in the part (4.4,
 /// [`bearing_cap`]): a force above either is refused by the member and

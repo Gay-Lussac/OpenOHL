@@ -122,7 +122,7 @@ pub const TEMPLATE: &str = r#"# building-cuts parameters (TOML). Every key is op
 # Survey points: the codes of building points and of ground points
 # (`*` any text, `?` one character, any case), e.g. ["BLD*"] and
 # ["GND*"]; none by default: the buildings and the ground from the point
-# cloud's classes alone (owner 2026-11-02). Building points with a
+# cloud's classes alone (decided 2026-11-02). Building points with a
 # breakline id form one outline each, in the surveyed order; without one
 # they are clustered like the point cloud's building points.
 building_codes = []

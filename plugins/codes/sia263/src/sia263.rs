@@ -5,8 +5,8 @@
 //! Member capacities by **SIA 263:2013** (*Construction en acier / Stahlbau*,
 //! Swiss Society of Engineers and Architects) — a capacity method of the
 //! structure check beside ASCE 10-97 (`[analysis] capacity =
-//! "sia263-2013"`; owner, 2026-11-03), moved out of OpenOHL's core into
-//! this plugin unchanged (owner 2026-11-17; the core's
+//! "sia263-2013"`; decided 2026-11-03), moved out of OpenOHL's core into
+//! this plugin unchanged (decided 2026-11-17; the core's
 //! `ohl_structures_fe::sia263` before 2026-11-18). Built, in active
 //! development, not approved yet. Clause, table and formula numbers are
 //! the standard's; the theory page (`docs/theory/sia263.md`) explains
@@ -15,7 +15,7 @@
 //! The capacities are **design values** with the resistance factors
 //! γ_M1 = 1.05 and γ_M2 = 1.25 (4.1.3; the plugin's parameter file may
 //! give others, [`crate::params`]) — the load case's strength factor
-//! still multiplies them (1 for SIA load cases; owner 2026-11-03).
+//! still multiplies them (1 for SIA load cases; decided 2026-11-03).
 //!
 //! - **Section class** (Tables 5a, 5b) from the compressed elements'
 //!   b/t, the class of uniform compression for every check (on the safe
@@ -30,7 +30,7 @@
 //!   L_K = 0.9 L (5.4.1.6). Torsional and torsional-flexural buckling
 //!   (4.5.1.2: "dans des cas spéciaux") by elastic theory, as for ASCE
 //!   10-97 ([`crate::shared::torsional_slenderness`]).
-//! - **Single angles bolted by one leg** (owner 2026-11-03: the literal
+//! - **Single angles bolted by one leg** (decided 2026-11-03: the literal
 //!   reading): 5.4.1.6 and the bending from the connection's eccentricity
 //!   (5.4.1.2), N·e about both principal axes, in formula (50) (classes
 //!   1–3; lateral-torsional buckling about the major axis by Annex B) or
@@ -670,7 +670,7 @@ struct EndCheck {
 
 /// The bolt taken for the holes of a member end whose data gives no bolts
 /// or holes when no end of the member gives one either (O19 stage 5, the
-/// owner's answer of 2026-11-23, built 2026-11-24): a 20 mm bolt, m — the
+/// decision of 2026-11-23, built 2026-11-24): a 20 mm bolt, m — the
 /// program's default, not SIA 263's (a common lattice-tower bolt; a larger
 /// one is said not on the safe side with the member), its hole Table 17's.
 pub const DEFAULT_BOLT: f64 = 0.020;
@@ -710,8 +710,8 @@ fn end_check(
     let Some((b, shank, threads_in)) = bolts else {
         // A bolted end (not continuous, welded or seated) whose data gives
         // no bolts or holes: a bolt hole in each leg of an angle in the net
-        // section (39) until the bolts are known (O19 stage 5, the owner's
-        // answer of 2026-11-23: as a tower program takes it, on the safe
+        // section (39) until the bolts are known (O19 stage 5, the
+        // decision of 2026-11-23: as a tower program takes it, on the safe
         // side; before, the gross section) — the member's typical bolt's
         // hole, else [`DEFAULT_BOLT`]'s of Table 17.
         let unbolted =
@@ -902,7 +902,7 @@ fn end_check(
                 let one = (0.85 * e / hole * fu * b.diameter * t).min(2.4 * fu * b.diameter * t)
                     / gamma_m2();
                 // A built-up member's plies at member level (O19 stage 5,
-                // the owner's answer of 2026-11-23, built 2026-11-24): all
+                // the decision of 2026-11-23, built 2026-11-24): all
                 // where the end bolts onto a plate of known thickness (the
                 // plate between, checked in the joint checks), else one
                 // ply's thickness as the plate between, said.
@@ -924,7 +924,7 @@ fn end_check(
                 // And on the leg it bolts onto, when weaker. Its end
                 // distance there is not known: the smaller of this
                 // member's and Table 17's minimum (that leg may end as near
-                // the bolts as the code allows: on the safe side, owner
+                // the bolts as the code allows: on the safe side, decided
                 // 2026-11-08); without a minimum for the bolt, this
                 // member's, said not on the safe side.
                 if let Some(o) = onto

@@ -8,7 +8,7 @@
 //! (`structure-code-plugin` world): the code OpenOHL's core had as its
 //! default member check (`ohl_structures_fe::asce10`, its branches of
 //! `check`, `plates` and `bolt_rules`), moved out of the core unchanged
-//! (owner 2026-11-17: "yes go ahead with your recommendations"; moved
+//! (decided 2026-11-17: "yes go ahead with your recommendations"; moved
 //! 2026-11-18, the second round after SIA 263:2013). Built, in active
 //! development, not approved yet.
 //!

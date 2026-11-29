@@ -5,7 +5,7 @@
 //! From the points and the model to the presets: the buildings (clusters
 //! of building points, surveyed outlines), their heights and floors,
 //! their spans, the cuts across the line at each of them — placed on the
-//! alignment, at the building's stations along it (owner, 2026-10-31:
+//! alignment, at the building's stations along it (decided 2026-10-31:
 //! "cuts are made on the alignment not the circuits or span") — and their
 //! places of sensitive use.
 
