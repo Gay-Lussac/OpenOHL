@@ -10,7 +10,7 @@
 //!   the node. Where only trusses (cables, tension-only members) meet it
 //!   the moment cannot be carried: it is left out and said so
 //!   ([`PointLoad::note`]) — make the joint a frame joint to carry it.
-//! - A point cannot be put on a member (owner decision 2026-10-21): a
+//! - A point cannot be put on a member (decision 2026-10-21): a
 //!   structure file that places one along a member (`member`, `at`) is
 //!   read with a joint inserted there and the member split into
 //!   continuous pieces ([`ohl_structures::on_members`]), so the point is
@@ -79,7 +79,7 @@ impl Model {
             let Some(label) = p.get("label").and_then(toml::Value::as_str) else {
                 continue;
             };
-            // Linked to no joint (owner 2026-11-15): no place in the model,
+            // Linked to no joint (decided 2026-11-15): no place in the model,
             // never by its position or its name.
             if p.get("unlinked").and_then(toml::Value::as_bool) == Some(true) {
                 unlinked.push(label.to_owned());
@@ -208,7 +208,7 @@ impl Model {
         }
         // A separate model (its own node ids): the node carrying the point
         // (by the point's own link in the model, never by a joint of the
-        // point's name), said (owner 2026-11-15: points and joints are
+        // point's name), said (decided 2026-11-15: points and joints are
         // separate objects).
         let node = self.place_of(label).map(|(n, _)| n)?;
         let mut at = self.load_at(label, node, offset, force);

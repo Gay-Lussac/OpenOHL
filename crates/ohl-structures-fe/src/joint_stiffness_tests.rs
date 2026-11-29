@@ -429,7 +429,7 @@ kind = "truss"
 }
 
 /// Taking the options back at more than a tenth of a model's joints
-/// refuses the case (O19 stage 4.4, the owner's answer of 2026-11-24):
+/// refuses the case (O19 stage 4.4, the decision of 2026-11-24):
 /// the beam of [`a_joint_nothing_holds_keeps_an_end_rigid`] with b not
 /// held across — released, ab and bc let b move along y (a mechanism), so
 /// the releases are taken back at b: 1 of 3 joints (33 %) refuses the

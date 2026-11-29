@@ -575,7 +575,7 @@ pub struct Member {
     /// — an eccentricity the solve takes as a rigid link to the joint
     /// ([`crate::solve()`], [`Model::eccentric_ends`]).
     pub offsets: [[f64; 3]; 2],
-    /// End offsets whose **sign is not known** (2026-11-19, the owner's
+    /// End offsets whose **sign is not known** (2026-11-19, the
     /// decision on O45 A1: an estimated eccentricity's upper bound, a
     /// plate's side), per end, structure axes, m; each part with its own
     /// unknown sign. Never in the solve: taken only in the member's own
@@ -782,14 +782,14 @@ pub struct Analysis {
     /// version 14, default: up to their buckling load).
     pub tension_compression: TensionCompression,
     /// The optional redundant-member check (`[analysis] redundant_force`,
-    /// percent in files; owner 2026-11-15): each redundant member
+    /// percent in files; decided 2026-11-15): each redundant member
     /// ([`crate::design::MemberClass::Redundant`]) is also checked for
     /// this share (0.025: 2.5 %) of the compression in the member it braces
     /// ([`crate::check::redundant_supports`]); none (the default): not
     /// checked. Model file version 7, structure file version 16.
     pub redundant_force: Option<f64>,
     /// The optional climbing-load check (`[analysis] climbing_load`, N;
-    /// owner 2026-11-15; every member whatever its slope since 2026-11-25):
+    /// decided 2026-11-15; every member whatever its slope since 2026-11-25):
     /// each design-checked member but cables checked for this vertical
     /// load at mid-length, alone, against first yield
     /// ([`crate::check::climbing_check`]); none (the default): not
@@ -809,7 +809,7 @@ pub struct Analysis {
 }
 
 /// What a tension-only member ([`MemberKind::Tension`]) carries in
-/// compression (`[analysis] tension_compression`, owner 2026-11-15): a
+/// compression (`[analysis] tension_compression`, decided 2026-11-15): a
 /// setting of each model, so that a model can be switched and the
 /// structures that then lose a support seen, named — nothing changes for
 /// a model until it is switched.
@@ -948,11 +948,11 @@ pub struct Model {
     /// model's nodes name theirs by [`Node::attachment`]).
     pub joint_points: Vec<JointPoint>,
     /// The structure type's attachment points linked to no joint
-    /// (`unlinked = true`, owner 2026-11-15): their loads reach no member
+    /// (`unlinked = true`, decided 2026-11-15): their loads reach no member
     /// — left out by the structure checks, said not on the safe side.
     pub unlinked_points: Vec<String>,
     /// Whether the joint details of a structure file were taken into the
-    /// members' ends and end offsets (owner 2026-11-11).
+    /// members' ends and end offsets (decided 2026-11-11).
     pub joint_use: JointUse,
     /// The members are checked by a plugin's method instead of
     /// [`Analysis::capacity`] (`[analysis] capacity =
@@ -976,7 +976,7 @@ pub struct Model {
     /// minimums ([`crate::bolt_rules::assumed`]) — never in a check.
     pub bolt_defaults: ohl_structures::bolts::DefaultBoltMinimums,
     /// The bolt grades set on members' bolts (`[[bolt_grade]]`, structure
-    /// file version 21, owner 2026-11-19;
+    /// file version 21, decided 2026-11-19;
     /// [`crate::member_ends::apply_bolt_grades`]), each in words with how
     /// many members' bolts take it: lines for the results ("bolt grade 8.8
     /// set by command: …").
@@ -1007,12 +1007,12 @@ pub struct PluginMethod {
 }
 
 /// The default member check's name in files (`[analysis] capacity`
-/// missing): ASCE 10-97 (owner 2026-10-27), since 2026-11-18 the method of
+/// missing): ASCE 10-97 (decided 2026-10-27), since 2026-11-18 the method of
 /// the bundled plugin `asce10` ([`BUNDLED_ALIASES`]).
 pub const DEFAULT_METHOD: &str = "asce10-97";
 
 /// The names of `[analysis] capacity` that were the core's own methods
-/// and are now methods of plugins bundled with OpenOHL (2026-11-18, owner
+/// and are now methods of plugins bundled with OpenOHL (2026-11-18, decided
 /// 2026-11-17: the codes move out of the core, files keep reading
 /// unchanged): (name in files, plugin, method). Nothing is rewritten; a
 /// file keeps its name and its version.
@@ -1070,7 +1070,7 @@ impl PluginMethod {
 }
 
 /// How a structure file's joint details (`[[connection]]`) went into the
-/// model (owner 2026-11-11: "the structural calculations should be kept
+/// model (decided 2026-11-11: "the structural calculations should be kept
 /// on their simpler form with an option to consider the full joint once
 /// it's modelled"): taken only when the file asks for it
 /// (`joint_details = true`) and is level 4
@@ -1284,7 +1284,7 @@ impl Model {
             let reference = match &m.orientation {
                 None => m.reference,
                 Some(o) => {
-                    // A roll turns the legs further (a correction, owner
+                    // A roll turns the legs further (a correction, decided
                     // 2026-11-04: "a correction angle for the members to
                     // rotate them on their axis"); a reference is the
                     // orientation's own.
@@ -1441,7 +1441,7 @@ impl Model {
 
     /// The same, the bolts its connections name (`[[connection]] bolts =
     /// { bolt = "…" }`) looked up in `bolts` (stage 4 of the joint
-    /// details, 2026-11-02). This is the calculation's model (owner
+    /// details, 2026-11-02). This is the calculation's model (decided
     /// 2026-11-11): the connections are taken only when the file asks for
     /// it (`joint_details = true`) at level 4 — each member end's
     /// connection then read into its design data

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The member wind's force law on one member (owner 2026-11-15; theory:
+//! The member wind's force law on one member (decided 2026-11-15; theory:
 //! `docs/theory/structure-wind.md`): the **inclination factor** k(β) on
 //! the force normal to a member inclined to the wind, and the **default
 //! force coefficient** of a profile whose drag factor nobody gave.
@@ -15,7 +15,7 @@
 //!   sin θ (= cos β) for round bars and tubes, raised to Tableau 74's own
 //!   ratio c_β / c_β(0) where that is larger. SIA 261 gives nothing beyond
 //!   β = 60° (θ < 30°): there the factor at 60° is tapered with the
-//!   projected area, k(60°) · sin θ / sin 30° (owner 2026-11-15, an
+//!   projected area, k(60°) · sin θ / sin 30° (decided 2026-11-15, an
 //!   assumption: continuous at 30°, 0 along the wind, never below sin θ;
 //!   holding it was rejected — it put unphysical sideways forces on members
 //!   nearly along the wind).

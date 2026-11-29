@@ -275,7 +275,7 @@ impl DrawnBody {
             + self.pole.as_ref().map_or(0, |p| p.solid.len())
     }
 
-    /// Its steel placed the same way, for the electric field (owner,
+    /// Its steel placed the same way, for the electric field (decided
     /// 2026-10-31): each member's axis with its radius (the farthest its
     /// solid reaches from the axis; without a solid, `default_radius`),
     /// and the pole's centreline with its mean outer radius.

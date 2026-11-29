@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! Wood poles by **SIA 265:2012** (*Construction en bois / Holzbau*,
-//! Swiss Society of Engineers and Architects; owner 2026-11-03): a solid
+//! Swiss Society of Engineers and Architects; decided 2026-11-03): a solid
 //! round wood pole with its strength class (`strength_class`, e.g.
 //! `"C24"`) and no capacity given. Built, in active development, not
 //! approved yet; clause, table and formula numbers are the standard's

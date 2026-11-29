@@ -36,7 +36,7 @@ pub const MECHANISM_JOINTS: usize = 12;
 /// at a joint of a battered tower face, or the weight at the crossing of
 /// a horizontal bracing, for example. A hold **relative** to the ends of
 /// the joint's lines ([`crate::Stabilisation::relative`]) is never
-/// refused (owner's decision, 2026-10-19): its force stays in the
+/// refused (decision, 2026-10-19): its force stays in the
 /// structure, carried by the lines' ends; above these limits it is listed
 /// in [`Solution::relative_over`] and flagged in the notes
 /// ([`crate::stabilisation_note`]).
@@ -89,14 +89,14 @@ pub struct Loads {
     /// [`MemberForces::lumped_load`]). Empty: none said.
     pub member: Vec<(usize, [f64; 3])>,
     /// Prescribed displacements of supports (measured foot movements,
-    /// owner 2026-11-16; [`Prescribed`]): imposed at the held directions
+    /// decided 2026-11-16; [`Prescribed`]): imposed at the held directions
     /// of support joints, or as the movement of a spring's ground end.
     /// Empty: none — every solve exactly as without (bit for bit).
     pub prescribed: Vec<Prescribed>,
 }
 
 /// A support joint's prescribed displacement (a measured movement of a
-/// tower's foot or a pole's base: settlement, a tilt; owner 2026-11-16).
+/// tower's foot or a pole's base: settlement, a tilt; decided 2026-11-16).
 ///
 /// Per direction (x, y, z, rx, ry, rz; m and rad, structure axes):
 /// - a **fixed** direction ([`crate::Node::fixed`]) is moved by the value
@@ -238,7 +238,7 @@ pub enum FeError {
     },
     /// The end releases and the bolt slip had to be taken back at more
     /// than [`crate::joint_stiffness::TAKE_BACK_LIMIT`] of the model's
-    /// joints (`solve_with_options`; O19 stage 4.4, the owner's answer of
+    /// joints (`solve_with_options`; O19 stage 4.4, the decision of
     /// 2026-11-24): the case is refused with the options rather than given
     /// as a model that is in large parts the one without them.
     TakenBack {
@@ -987,7 +987,7 @@ pub fn buckling_loads(model: &Model) -> Vec<f64> {
 
 /// The compression each tension-only member carries at most, N, by the
 /// model's law ([`crate::TensionCompression`], `[analysis]
-/// tension_compression`, owner 2026-11-15): its buckling load
+/// tension_compression`, decided 2026-11-15): its buckling load
 /// ([`buckling_loads`], the default) or none at all (`"none"`: every cap
 /// 0, each member slack as soon as it would be shortened).
 pub fn compression_caps(model: &Model) -> Vec<f64> {
@@ -2271,7 +2271,7 @@ fn constant_forces(
 /// size) and above [`HELD_JOINT_SHARE`] of its joint's own load — a load
 /// in a direction no member holds, which the structure does not carry.
 /// A hold relative to its lines' ends above the same limits is not
-/// refused (its force is carried by the structure: owner's decision,
+/// refused (its force is carried by the structure: decision,
 /// 2026-10-19); their indices in `held` are returned.
 fn check_held(
     model: &Model,

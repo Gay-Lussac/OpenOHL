@@ -202,7 +202,7 @@ pub struct Pole {
 }
 
 /// The code a hollow steel shaft without a given capacity is checked by
-/// (`code` in a pole file or `[pole]`; owner 2026-11-03).
+/// (`code` in a pole file or `[pole]`; decided 2026-11-03).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum PoleCode {
     /// ASCE/SEI 48-19 (`"asce48-19"`, the default; [`crate::asce48`]).
@@ -741,7 +741,7 @@ fn moment_at(pole: &Pole, loads: &[PoleLoad], wind: [f64; 2], h: f64) -> ([f64; 
 
 /// The bending moment (x, y components) at height `h` from a lean of the
 /// pole (`lean`: its axis's horizontal move per metre of height, x and y —
-/// a tilted base, owner 2026-11-16): the loads above `loads` and the
+/// a tilted base, decided 2026-11-16): the loads above `loads` and the
 /// shaft's own weight above (times `self_weight`), each displaced
 /// sideways by lean × (z − h) from the section at `h`, N·m.
 fn lean_moment(
@@ -865,7 +865,7 @@ pub fn check_pole_factored(
 }
 
 /// [`check_pole_factored`] of a pole whose base is tilted (a measured
-/// tilt, owner 2026-11-16): `lean` its axis's horizontal move per metre
+/// tilt, decided 2026-11-16): `lean` its axis's horizontal move per metre
 /// of height (x right of the line, y ahead; the tilt's angles, small).
 /// The loads above each section and the shaft's own weight lean with the
 /// pole: their vertical forces bend it by lean × their height above the

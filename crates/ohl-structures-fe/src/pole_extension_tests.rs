@@ -511,7 +511,7 @@ fn extensions_of_model_files_are_refused() {
 }
 
 /// A hollow steel pole with its yield stress and no capacity given is
-/// checked by ASCE/SEI 48-19 (owner 2026-11-03): a round shaft 400 mm ×
+/// checked by ASCE/SEI 48-19 (decided 2026-11-03): a round shaft 400 mm ×
 /// 8 mm (D/t 50: F_a = F_b = F_y, Eqs. 5.2-13, 5.2-15), 10 m above
 /// ground, 10 kN across and 20 kN down at its top: at the ground line P =
 /// 20 kN, M = 100 kN m, V = 10 kN; the compression side's combined stress
@@ -565,7 +565,7 @@ fn a_steel_shaft_by_asce48() {
     assert!(e.contains("yield"), "{e}");
 }
 
-/// A solid wood pole with its strength class by SIA 265 (owner,
+/// A solid wood pole with its strength class by SIA 265 (decided
 /// 2026-11-03): at the ground line (37) with k_c of the cantilever (L_K
 /// = 2 H, the radius at mid-height), η_w 0.6 when no moisture class is
 /// given; a steel shaft by SIA 263 when its code says so.

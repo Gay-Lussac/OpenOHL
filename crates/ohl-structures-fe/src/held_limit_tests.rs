@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The refusal limit of the joint stabilisation (owner's decision,
+//! The refusal limit of the joint stabilisation (decision,
 //! 2026-10-19): a hold relative to the ends of its joint's lines is not
 //! refused above the limit — its load is carried by the lines' ends,
 //! flagged — while a hold to the ground above it is still refused, on
