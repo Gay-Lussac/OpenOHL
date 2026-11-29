@@ -1896,6 +1896,25 @@ twice — as a structure and as a model — about a third of what is left); the
 plans' keys are made by writing every value as text (a tenth); the weighing
 still lays the whole tower out for every candidate set of turns.
 
+## OHL-Design: hundreds of weather cases (2026-11-29)
+
+What an ordinary edit costs after it, with many weather cases
+([decision log](decisions.md#2026-11-29-ohl-design-the-work-after-an-edit-no-longer-grows-with-the-number-of-weather-cases)).
+Measured with the ignored test `lazy_cases::edit_catch_up_timing`
+(`bench-fast`; `OHL_PROJECT` a copy of a project, else the example line
+with structure types): one case shown, three shown before, a structure
+moved 0.1 m, then the background catch-up once the edits have settled.
+
+| Line | the edit's solve (cases shown) | catch-up before | catch-up now | a pending case shown / asked for |
+|---|---|---|---|---|
+| example (7 structures, 3 sections, 5 weather cases) | 18 ms | 4 cases, 27 ms | 4 cases, 33 ms | 25 ms |
+| a real line (78 structures, 554 sections, 187 weather cases) | 80 ms | 186 cases, 238 s (four at a time, every core busy) | 4 cases, 0.67 s | 0.21 s / 0.21 s |
+
+The catch-up now solves at most the four cases shown last
+(`RECENT_CATCH_UP`), whatever the number of cases; every other case is
+solved when it is needed. Results are the same bit for bit (only when
+they are computed changed).
+
 ## Time budgets and exit clauses
 
 Nothing may run forever (see the design goals). In code:

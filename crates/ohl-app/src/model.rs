@@ -165,9 +165,14 @@ pub struct UnsolvedDrawn {
 /// Weather cases solved in the background at once at most ([`Model::want`]).
 const SOLVING_AT_ONCE: usize = 4;
 
-/// How long after the last edit the weather cases it left to solve are
-/// worked out in the background ([`Model::catch_up`]).
+/// How long after the last edit the few weather cases shown just before
+/// are worked out in the background ([`Model::catch_up`]).
 pub const SETTLE: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// How many of the weather cases shown last (not those shown now) an
+/// edit's catch-up solves again in the background ([`Model::catch_up`]):
+/// a fixed number, whatever the number of cases (decided 2026-11-29).
+pub const RECENT_CATCH_UP: usize = 4;
 
 /// One solved weather case.
 #[derive(Debug, Clone)]
@@ -751,14 +756,14 @@ pub struct Model {
     /// the others solved again when next wanted ([`Model::sync`]).
     pub recently_wanted: std::collections::BTreeMap<usize, std::time::Instant>,
     /// When the line last changed by an edit or a library read again
-    /// ([`Model::catch_up`]: the cases not solved since, worked out in the
-    /// background once edits have settled).
+    /// ([`Model::catch_up`]: the few cases shown just before, worked out
+    /// in the background once edits have settled).
     pub edited_at: Option<std::time::Instant>,
     /// The edit a wake-up is set for ([`Model::catch_up`]).
     catch_up_armed: Option<std::time::Instant>,
-    /// How long after the last edit the cases left to solve are worked
-    /// out in the background ([`SETTLE`]); none: only when shown or asked
-    /// for. None in the tests, which drive their own frames (a background
+    /// How long after the last edit the few cases shown just before are
+    /// worked out in the background ([`SETTLE`]); none: only when shown or
+    /// asked for. None in the tests, which drive their own frames (a background
     /// solve would keep them drawing); a test of it sets it.
     pub catch_up_after: Option<std::time::Duration>,
     /// A structure is being dragged (its line changed in memory only,
@@ -1731,6 +1736,20 @@ impl Model {
         }
     }
 
+    /// [`Model::want`] without counting the cases as asked for by a view:
+    /// solved in the background, a few at a time, and not brought up to
+    /// date at once by the edits meanwhile (an export of every weather
+    /// case waits for them instead: [`crate::drawings`]).
+    pub fn want_later(
+        &mut self,
+        wanted: impl IntoIterator<Item = usize>,
+        ctx: &eframe::egui::Context,
+    ) {
+        for k in wanted {
+            self.start_solving(k, ctx);
+        }
+    }
+
     /// Solves weather case `k` in the background when it is not solved
     /// (nor being solved), a few at a time.
     fn start_solving(&mut self, k: usize, ctx: &eframe::egui::Context) {
@@ -1758,18 +1777,29 @@ impl Model {
         self.solving.push((k, self.line_version, rx));
     }
 
-    /// The weather cases an edit left to solve (decided 2026-11-18: an edit
-    /// re-solves only the cases shown), worked out in the background once
-    /// the edits have settled ([`SETTLE`] after the last): the window
-    /// edited never waits on them, and a check or a table needing one
-    /// solves it first ([`Model::ensure_solved`]) — none is shown or used
-    /// stale. Not counted as wanted (the next edit does not wait on them
-    /// either).
+    /// The weather cases an edit left to solve that were shown just
+    /// before (the [`RECENT_CATCH_UP`] asked for by a view last, those
+    /// shown now left out: [`Model::recent_cases`]), worked out in the
+    /// background once the edits have settled ([`SETTLE`] after the last).
+    /// Every other case stays pending until it is needed — shown, picked,
+    /// or asked for by a check, a table, a report or an export, which
+    /// solves it first ([`Model::ensure_solved`]): none is shown or used
+    /// stale, and the work after an edit does not grow with the number of
+    /// weather cases.
+    ///
+    /// Earlier decision (2026-11-18): every case left was solved here.
+    /// Decision (2026-11-29): "maybe we should keep the resolve to when
+    /// it's actually needed […] as we might have hundreds of cases".
+    ///
+    /// Not counted as wanted (the next edit does not wait on them either).
+    /// Expected cost: at most [`RECENT_CATCH_UP`] case solves per edit,
+    /// on background threads.
     pub fn catch_up(&mut self, ctx: &eframe::egui::Context) {
         let (Some(at), Some(settle)) = (self.edited_at, self.catch_up_after) else {
             return;
         };
-        if !self.cases.iter().any(|c| !c.ready) {
+        let recent = self.recent_cases();
+        if recent.iter().all(|&k| self.cases[k].ready) {
             self.edited_at = None;
             return;
         }
@@ -1787,11 +1817,30 @@ impl Model {
             }
             return;
         }
-        for k in 0..self.cases.len() {
+        for k in recent {
             if !self.cases[k].ready {
                 self.start_solving(k, ctx);
             }
         }
+    }
+
+    /// The weather cases a view asked for last that are not kept up to
+    /// date at once ([`Model::live_cases`]), the latest first, at most
+    /// [`RECENT_CATCH_UP`]: what [`Model::catch_up`] solves again.
+    pub fn recent_cases(&self) -> Vec<usize> {
+        let live = self.live_cases();
+        let mut asked: Vec<(std::time::Instant, usize)> = self
+            .recently_wanted
+            .iter()
+            .filter(|(k, _)| **k < self.cases.len() && !live.contains(k))
+            .map(|(k, t)| (*t, *k))
+            .collect();
+        asked.sort_unstable_by(|a, b| b.cmp(a));
+        asked
+            .into_iter()
+            .take(RECENT_CATCH_UP)
+            .map(|(_, k)| k)
+            .collect()
     }
 
     /// Solves the project lines shown in the weather cases `wanted` that
@@ -2497,10 +2546,10 @@ impl Model {
     /// Reads the libraries again (wires, structure types, insulators,
     /// weather cases) after one was edited, resolves the line again and
     /// solves the cases shown that were solved (decided 2026-11-18: before,
-    /// every case); the others are solved when shown, asked for (a check:
-    /// [`Model::ensure_solved`]), or in the background once the edits have
-    /// settled ([`Model::catch_up`]). Nothing changes when one does not
-    /// load.
+    /// every case); the others are solved when shown or asked for (a
+    /// check: [`Model::ensure_solved`]), the few shown just before in the
+    /// background once the edits have settled ([`Model::catch_up`]).
+    /// Nothing changes when one does not load.
     pub fn reload_libraries(&mut self) -> Result<String, String> {
         let started = Instant::now();
         // The weather case file may have been written even when the
@@ -2532,8 +2581,8 @@ impl Model {
         // The cases solved before (by name, and the first) and shown
         // (the cases an edit re-solves at once: decided 2026-11-18, a
         // library change re-solved every case before), at once; the others
-        // when shown, asked for, or in the background once the edits have
-        // settled ([`Model::catch_up`]).
+        // when shown or asked for, the few shown just before in the
+        // background once the edits have settled ([`Model::catch_up`]).
         let live = self.live_cases();
         let was: Vec<String> = self
             .cases

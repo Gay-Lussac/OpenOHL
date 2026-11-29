@@ -8,6 +8,74 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-11-29 (OHL-Design: the work after an edit no longer grows with the number of weather cases)
+
+Built, in active development (not approved yet).
+
+**Decision (2026-11-29):** "maybe we should keep the resolve to when it's
+actually needed and not at the moment we click the solve and keep as we
+might have hundreds of cases"
+
+**Decision (2026-11-29):** "Okay with recommendations" — the three open
+questions of [the reference state fix](#2026-11-29-ohl-design-solve-and-keep-solves-only-its-own-case-every-weather-case-when-it-is-needed)
+built or measured as recommended:
+
+### 1. An ordinary edit: the cases not shown are solved when needed
+
+**Earlier decision (2026-11-18):** "when something is edited in that
+window it recomputes all weather cases where it could only recompute the
+displayed one which would be quicker" — an edit re-solved the cases
+shown at once and, 2 s after the last edit, every other case in the
+background ([the entry](#2026-11-18-an-edit-re-solves-the-weather-cases-shown-the-others-later)).
+
+**Decision (2026-11-29):** as above: the work after an edit does not
+depend on the number of weather cases.
+
+- **Measured before** (a real line of 78 structures, 554 sections, 187
+  weather cases, a structure moved; the ignored timing test
+  `edit_catch_up_timing`, `bench-fast`): the edit itself as today; then,
+  2 s later, the background catch-up of every other case — 186 cases in
+  238 s, four at a time, every core busy. The example line (5 cases):
+  4 cases in 27 ms.
+- **Now** (`Model::catch_up`, `Model::recent_cases`): an edit re-solves
+  the cases shown at once (the main views', the sections' own, the
+  selection's, those a view asked for in the last 2 s: unchanged); 2 s
+  after the last edit only the **four cases shown last** before those
+  (`RECENT_CATCH_UP`, a fixed number) are solved in the background, so
+  that switching back to them shows them at once; every other case stays
+  pending until it is needed — shown, picked, or asked for by a check, a
+  table, a report or an export (`Model::ensure_solved`). Nothing is shown
+  or used stale (a pending case has no solution).
+- **Why four are kept**: a pending case shown is drawn about 0.17 s after
+  it is shown on the line above (solved in the background, the 3D view
+  saying *Being solved*), 24 ms on the example; the four cases shown last
+  are what switching between a few cases needs, at a fixed cost of at
+  most four case solves per edit.
+- **The consumers that need every case** (read through): the checks, the
+  reports and the command line solve their own cases (unchanged); the
+  tables read the case shown, the Properties weather case table offers
+  **Solve all**; the plans window and the profile sheets already waited
+  for their cases. Changed: the profile sheets' **the other weather cases
+  too (dashed)** drew only the cases solved at the time — they now solve
+  every case in the background while the window is open (not kept up by
+  edits at once: `Model::want_later`) and the export waits, saying how
+  many are still being solved; Line parameters and Galloping, which took
+  the case chosen from the model as it was (no wires when it was not
+  solved), solve a pending case in their run first, as the model would;
+  the field windows' count of wire pieces is taken again once the case is
+  solved.
+- **Measured after** (the same line, edit and test): the edit as before
+  (the reference check 0.64 s — part 2 below —, the cases shown 80 ms,
+  the rest some 20 ms; a test build also makes the line again whole to
+  compare, 0.67 s); once settled, the catch-up of the four cases shown last,
+  0.67 s, and 183 cases left pending; a pending case shown afterwards
+  0.21 s, one asked for by a check 0.21 s. The example line: 4 cases in
+  33 ms (it has only five).
+- **Results unchanged**: the same solve, only when it is needed; a case
+  solved when shown or asked for equals a full solve of the line bit for
+  bit (test `an_edit_leaves_the_cases_not_shown_to_when_they_are_needed`,
+  which fails before: the catch-up solved every case).
+
 ## 2026-11-29 (OHL-Design: Solve and keep solves only its own case; every weather case when it is needed)
 
 Built, in active development (not approved yet).
@@ -62,28 +130,15 @@ What follows:
   the 187 cases pending, no catch-up armed; a case asked for afterwards
   about 0.2 s; the undo 0.72 s (the check again). What remains on the
   window's thread is the reference check (open question below).
-- **Unchanged:** an ordinary edit (the rule of 2026-11-18: the cases
-  drawn re-solved at once, the others in the background once the edits
-  settle), also one that makes a state in use out of date.
-- **Open question:** ordinary edits' catch-up with hundreds of weather
-  cases (every case solved in the background 2 s after an edit: on the
-  line above about 286 s of solving after each edit that changes every
-  section, e.g. one that makes the reference state out of date).
-  **Recommended:** make it lazy as here (pending, solved when needed,
-  **Solve all** in the tables for whoever wants every case), or cap it
-  to a number of cases.
-- **Open question:** the reference check of every edit while a reference
-  state is set reads the cross-section library and every placed type's
-  model files to fingerprint them (0.6–1.0 s on the line above, on the
-  window's thread, at every edit). **Recommended:** keep the
-  structures' part of the fingerprint with the libraries read (made again only when a library
-  is read again), so an edit fingerprints only the line.
-- **Open question:** the reference solve's own time on a real line
-  (20 s: one condensation per structure, 10 s, and the deflected bodies,
-  9 s, on its own thread with a spinner and Stop). **Recommended:**
-  measure where the bodies' time goes (each flexible structure's model
-  factorised again) before changing anything; the case's own solve is
-  0.6 s.
+- **An ordinary edit** (the rule of 2026-11-18, also one that makes a
+  state in use out of date): superseded on 2026-11-29: see [the work
+  after an edit](#2026-11-29-ohl-design-the-work-after-an-edit-no-longer-grows-with-the-number-of-weather-cases).
+- **Three open questions** (ordinary edits' catch-up with hundreds of
+  weather cases, 286 s of solving after an edit that changes every
+  section; the reference check of every edit, 0.6–1.0 s on the window's
+  thread; the reference solve's own 20 s): **Decision (2026-11-29):**
+  "Okay with recommendations" — built and measured in [the work after an
+  edit](#2026-11-29-ohl-design-the-work-after-an-edit-no-longer-grows-with-the-number-of-weather-cases).
 - No file format, core, WIT or plugin change.
 
 ## 2026-11-29 (joint layout: decision 19 finished — a plate where an end's own line runs out of the face, on by default, a practice value; the half turn after a refused lap on; decision 20 read and measured; decisions 28 to 31 — L34)
@@ -7228,9 +7283,10 @@ approved yet; [user guide](../user-guide/desktop-app.md)).
   frame. It now solves the cases shown (the same set as a command:
   `Model::live_cases`), the others marked not solved.
 - **The others catch up**: when shown or asked for (a check, a table, an
-  export solves its case first: `Model::ensure_solved`), or in the
-  background 2 s after the last edit (`Model::catch_up`), a few at a time;
-  nothing shows or uses an old solution (a case not solved has none).
+  export solves its case first: `Model::ensure_solved`); nothing shows or
+  uses an old solution (a case not solved has none). Their background
+  catch-up 2 s after the last edit: superseded on 2026-11-29: see [the
+  work after an edit](#2026-11-29-ohl-design-the-work-after-an-edit-no-longer-grows-with-the-number-of-weather-cases).
 - **Precision unchanged**: the same solve, only later; a case caught up
   equals a full solve of the line (tested).
 
