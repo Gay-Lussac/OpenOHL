@@ -15615,8 +15615,8 @@ app."
   stiffness matrix is consumed by its LU factorisation: reusing it means
   reshaping the Newton loop, for about 5 % of a solve), and the
   jumpers' pull not copying the solved sections every pass (the jumper
-  solver takes the sections by value throughout; the other agent works
-  on the jumpers' wind there now).
+  solver takes the sections by value throughout; the jumpers' wind was
+  being changed there at the time).
 - Measured (CPU time, quiet machine): the invented 60-span line's 131
   wind states 56.0 s → 46.0 s (the threads no longer multiplied), its
   wall time 5.8 s → 5.0 s. The same results bit for bit (the dumps of
@@ -16393,7 +16393,7 @@ decided within it:
 
 **The route, situation and phase plans** (decided 2026-10-24; roadmap O14)
 
-- A menu of their own, Export › Plans (owner: apart from the sheets),
+- A menu of their own, Export › Plans (decided: apart from the sheets),
   each plan written for every route with the Drawings window's template,
   title fields, routes and cases; `ohl drawing --plans` likewise.
 - The route and situation plans are north up (not straightened along
@@ -16437,15 +16437,15 @@ decided within it:
   every string as solved against limits, by rules (`[[string_rule]]` in
   a rule file); a design-code plugin may give the rules as a preset (its
   template of the values to respect, `checks = ["strings"]`).
-- The maximum load is the string's own (owner: defined in the string),
-  a plain comparison with the solved axial force (owner: no factor). The
-  swing limits stay on the string too (owner) and a rule may give its
-  own: each limit given is checked, a row each.
-- Uplift is a suspension string **going slack** (owner: some suspension
-  strings hang upside down by design, so not the geometry); one given a
+- The maximum load is the string's own (decided: defined in the
+  string), a plain comparison with the solved axial force (decided: no
+  factor). The swing limits stay on the string too (decided) and a rule
+  may give its own: each limit given is checked, a row each.
+- Uplift is a suspension string **going slack** (decided: some
+  suspension strings hang upside down by design, so not the geometry); one given a
   compression limit, pushed beyond it, is uplift too.
 - A rule takes strings by kind and by the voltage of their sections
-  (owner). The kind is the solve's: a dead end is a string flagged
+  (decided). The kind is the solve's: a dead end is a string flagged
   strain, a lone string the solve treats as one, or the string holding
   the clamp at a section's end (`StringState::strain`, new); the others
   are suspension strings (a TAK's suspension string among them).
@@ -16460,7 +16460,7 @@ decided within it:
   project's (the code's file holds both; the project's own file is left
   as it is). Before, the code's file replaced the model's cases.
 - **Criteria › Merge duplicate weather cases…** (the roadmap item of
-  2026-10-21, owner: go ahead): the cases of the same physics in groups,
+  2026-10-21; **Decision (2026-10-24):** go ahead): the cases of the same physics in groups,
   each merged into the case kept; one command (`Command::Batch`: the
   library files through `Session::library_puts`, checked as one put
   is, and the line's settings), undone as one. Renamed where a file
@@ -16469,9 +16469,9 @@ decided within it:
   a list; patterns left as written. Saved check reports are not
   rewritten: they are records of a run as it was made.
 - Roadmap: U3 (sheet breaks at structures off the alignment) and U9
-  (project lines as full copies) taken off — built (owner); what U3
+  (project lines as full copies) taken off — built (decided); what U3
   still held, background maps imported into the project, is O16. U11
-  kept, said in the jumpers' theory (owner: unless a fix is fast).
+  kept, said in the jumpers' theory (decided: unless a fix is fast).
 
 **The distance between conductors under unequal wind** (decided 2026-10-24)
 
@@ -16483,12 +16483,12 @@ decided within it:
   distance is the plugin's (there C₃ within a system, C₄ between
   systems, from the same table; no sag or string term). OpenOHL
   measures (`ohl_clearance::unequal_wind`, check id `unequal-wind`).
-- The core change was asked and approved (owner: yes). The user
-  chooses the weather case (its wind, the most) and the wind step; the
-  case's temperature and ice are kept, only the wind is stepped
-  (owner); the wind from **both sides** (owner); the pairs as for the
-  distance in the span — the same span, nearby spans when ticked, the
-  circuits ticked (owner). The other conductor's least share is a
+- The core change was asked and approved (**Decision (2026-10-24):**
+  yes). The user chooses the weather case (its wind, the most) and the
+  wind step; the case's temperature and ice are kept, only the wind is
+  stepped (decided); the wind from **both sides** (decided); the pairs as
+  for the distance in the span — the same span, nearby spans when ticked,
+  the circuits ticked (decided). The other conductor's least share is a
   setting (60 % by default).
 - The line is solved at every step from none to the case's wind (the
   case's included) and at the share of each step, so the largest
@@ -16503,10 +16503,10 @@ decided within it:
   the case, the step and the share instead of the cases and the k
   diagram; per pair the closest approach, the wind on each and the side.
 - A result clicked shows only that span's pair as it was measured
-  (owner): the two conductors at their own winds drawn on top, labelled,
+  (decided): the two conductors at their own winds drawn on top, labelled,
   kept from the run (and in a saved report) — no case switched, nothing
   solved again. Closing a distance between conductors page shows again
-  the cases shown before its first result switched them (owner), unless
+  the cases shown before its first result switched them (decided), unless
   another case was chosen meanwhile.
 
 **The sag on the profile sheets** (decided 2026-10-24)
@@ -16514,22 +16514,22 @@ decided within it:
 - The sag of each span can be shown on the profile sheets, per circuit
   (the earth wires apart), in the case each circuit is drawn in: as a
   band row (`sag`) and as a label under each circuit's lowest wire at
-  mid-span (`[sag_labels]`), each switched in the template (owner:
+  mid-span (`[sag_labels]`), each switched in the template (decided:
   both, chosen in the template; each circuit). The plan-submission
   template shows both. The necessary ground clearance is the existing
   line under each circuit's lowest conductor, lowered by its rule's
   clearance (`[conductor_clearance]`).
 - The necessary ground clearance as **one line for the whole line**
-  (owner: not always the lowest conductor's limit governs): at each
+  (decided: not always the lowest conductor's limit governs): at each
   station the lowest of the circuits' lines (each circuit's lowest
   conductor lowered by its rule's distance), the crossings where another
   circuit governs added — the ground must stay under it
   (`[conductor_clearance] envelope`, on in the plan-submission template).
 - The band row `ground_clearance` (Bodenabstand) gives per span the
-  least distance from the ground up to that limit line (owner: agreed
+  least distance from the ground up to that limit line (agreed
   2026-10-24), in red below 0: the sheet shows the line is not hitting
   the ground.
-- The stringing tension is given per phase of each circuit (owner): the
+- The stringing tension is given per phase of each circuit (decided): the
   band row lists the phases on the circuit's line, the stringing table
   has a row per phase (`{st.phase}`).
 - One rule for what to solve again after an edit (`ohl_line::diff`):
@@ -16543,8 +16543,8 @@ decided within it:
 
 **Edits stay fast** (decided 2026-10-24)
 
-- The owner: visuals and edits must stay snappy, with the calculations'
-  speed and accuracy the priority from the start. A span edit on a real
+- **Decision (2026-10-24):** visuals and edits must stay snappy, with
+  the calculations' speed and accuracy the priority from the start. A span edit on a real
   line took 1.9 s (139 s with every weather case solved); now about 90 ms
   ([performance](performance.md), edit benchmark). Every result is the
   same as before: solutions kept and taken back only while what they are
@@ -16582,7 +16582,7 @@ decided within it:
   would no longer read.
 - A jumper on a real line that does not solve in a narrow band of
   temperatures is left to the project's engineer (its design), not
-  worked around in the solver (owner, 2026-10-24).
+  worked around in the solver (decided 2026-10-24).
 
 ## 2026-10-23
 
@@ -16602,7 +16602,7 @@ decided within it:
 
 **A stringing table on the sheets** (decided 2026-10-23)
 
-- The owner asked for the list of tension sections with their stringing
+- Asked (2026-10-23): the list of tension sections with their stringing
   tension on the sheet (ESTI 235, 2.2.2 a): a template table
   `[stringing_table]`, one row per tension section on the sheet and
   circuit (from structure, to structure, circuit, tension in kN, the
@@ -16621,7 +16621,7 @@ decided within it:
   13 % in tension on the same span), here none: that program appears
   to blow perpendicular to the line, so part of its wind acts along
   such a span. Perpendicular to each span is the larger transverse
-  load on every span (conservative); the owner keeps it.
+  load on every span (conservative); **Decision (2026-10-23):** kept.
 - On those spans (about 1 cm of slack) the tensions here were also
   higher under ice, as if the other program's wire were 5–6 mm
   longer; an analytical catenary between the clamps solved here gave
@@ -16632,9 +16632,9 @@ decided within it:
 - Measured on a real line against another program's report: wind
   stepped every 10 Pa matches it within about 2 cm (median), the swing
   arc without its band margin is 0.07 m more conservative, with the
-  0.15 m margin 0.21 m; the steps take about five times as long. The
-  owner keeps the swing arc with its margin (the more conservative) in
-  the vegetation preset; the steps stay a choice in the window.
+  0.15 m margin 0.21 m; the steps take about five times as long.
+  **Decision (2026-10-23):** the swing arc with its margin (the more
+  conservative) kept in the vegetation preset; the steps stay a choice in the window.
 
 **Falling trees measured to the subconductors** (decided 2026-10-23)
 
@@ -16643,8 +16643,8 @@ decided within it:
   here: the distance is measured to the outer surface of the
   subconductors of the bundle (radius of a bundle of three at 0.4 m:
   0.23 m), where the other program seems to measure to the bundle's
-  centre line. The owner: measuring to the conductors in the bundle is
-  right; no option to measure to the centre line, the core unchanged.
+  centre line. **Decision (2026-10-23):** measuring to the conductors in
+  the bundle is right; no option to measure to the centre line, the core unchanged.
 
 **Library files with every project line** (decided 2026-10-23)
 
@@ -16669,11 +16669,11 @@ decided within it:
   (`SolvedLine::update`; the same result as a full solve, tested). A
   section differs when it, or one of its structures (types resolved),
   differs; jumpers when they or their end sections do.
-- Drawn: only what differs, by default (owner's choice), a tick for the
+- Drawn: only what differs, by default (decided), a tick for the
   whole lines. The lines on the ground, the clearance checks and the
   sheets take the whole line (a case not solved yet is solved for the
   sheets).
-- Step 2 (owner: yes, after step 1): the project file keeps a new line
+- Step 2 (**Decision (2026-10-23):** yes, after step 1): the project file keeps a new line
   as its starting revision and what it changed (roadmap U9).
 
 **New project lines keep only their differences** (decided 2026-10-23; roadmap U9)
@@ -16704,7 +16704,7 @@ decided within it:
   and undo judges by content). A line's spatial index rows are written
   when it is first worked on, not when it is started. Lines made from a
   revision or a bundle start with that revision's library files (the
-  owner's answer, below).
+  decision below).
 - In memory the lines share the JSON of the objects they hold alike.
   Measured on an invented line of 1 101 structures and 552 sections
   (2 770 objects, five library files of 200 kB): starting a line 67 ms →
@@ -16719,11 +16719,11 @@ decided within it:
 
 - Each circuit's wires are drawn in a weather case of their own: by
   default the phase conductors at 80 °C (the largest sag) and the earth
-  wires at 10 °C (owner's answer), chosen per circuit in the export
+  wires at 10 °C (decided), chosen per circuit in the export
   window over the template's `[cases]` (a case's name or a
   temperature).
 - The stringing tension (Montagezugspannung) is per tension section —
-  between two dead-ends, not per circuit (owner's correction) — in kN:
+  between two dead-ends, not per circuit (corrected 2026-10-23) — in kN:
   a `stringing` band row writes each circuit's and the earth wires'
   horizontal tension (per subconductor, the lowest and highest of the
   section's spans) in the stringing case (10 °C by default).
@@ -16754,8 +16754,8 @@ decided within it:
   than leaving the rule out, as the limit found without it could be too
   high.
 
-**Drawings and orthophotos under the sheets' plan (owner request,
-2026-10-23; built, in active development, not approved yet)**
+**Drawings and orthophotos under the sheets' plan** (asked 2026-10-23;
+built, in active development, not approved yet)
 
 - The project's DXF drawings and orthophotos can lie under the plan
   panel of the sheets. The choice is the sheet template's
@@ -16801,13 +16801,13 @@ decided within it:
 - Strings: only the **vertical (suspension)** strings' lengths are
   written, per arm; no string labels otherwise.
 - Heights: base → first arm → between the arms → top as a chain on one
-  side; each arm's height **above the base** (owner's answer) on the
+  side; each arm's height **above the base** (decided) on the
   other, one line per arm with its strings' lengths.
 - Never over the structure or each other: columns clear of the figure,
   texts pushed apart with a leader.
 - The ESTI 235 template of the private plugin ticks them all.
 
-**Mixed paper sizes stay free (owner, 2026-10-22):** no rule keeping one
+**Mixed paper sizes stay free** (decided 2026-10-22): no rule keeping one
 sheet height — the goal is that the drawing fits.
 
 **Lag on a real line: picking and the profile (2026-10-22)**
@@ -16870,7 +16870,7 @@ sheet height — the goal is that the drawing fits.
   `[[rule]]` (as for `[vegetation]`), so a design-code plugin can offer
   presets of the wire tension check alone.
 
-- **A rule-based wire tension check** (owner, 2026-10-22: the maximum
+- **A rule-based wire tension check** (decided 2026-10-22: the maximum
   allowed load on wires). Built, in active development (not approved
   yet).
   - Checks › **Wire tensions…** (Run footer, explanations, plugin
@@ -16891,7 +16891,7 @@ sheet height — the goal is that the drawing fits.
     uses invented factors, labelled. The greyed "Tension limits (to
     come)" menu entry is replaced by it.
 
-- **Always warn above the wire's strength** (owner, 2026-10-22). Any
+- **Always warn above the wire's strength** (decided 2026-10-22). Any
   solved state where a span's tension at its most tensioned support
   exceeds the wire type's RTS gives a warning: in the line's solvers
   (ruling span and finite elements, `SectionShape::flags`: the Model
@@ -16900,7 +16900,7 @@ sheet height — the goal is that the drawing fits.
   the non-linear model). Independent of the range warnings. Built, in
   active development (not approved yet).
 
-- **Sag-tension follow-ups** (owner, 2026-10-22). Built, in active
+- **Sag-tension follow-ups** (decided 2026-10-22). Built, in active
   development (not approved yet).
   - **Range warnings only where the cable gives a range**: without a
     component's `max_strain` there is no warning (the 1 % default for
@@ -16930,8 +16930,8 @@ sheet height — the goal is that the drawing fits.
     and the sagging cases stay: they use linear, published-type data only.
 
 - **Lines on the ground: the weather cases and project lines displayed**
-  (owner, 2026-10-22: "Only the displayed weather cases and project
-  lines."). Built, in active development (not approved yet).
+  (**Decision (2026-10-22):** "Only the displayed weather cases and
+  project lines."). Built, in active development (not approved yet).
   - The lines take the weather cases the views display (View › Display
     weather cases; a section drawn in its own display cases, in those),
     both wind sides, instead of a case set of their own: the menu's case
@@ -16947,7 +16947,7 @@ sheet height — the goal is that the drawing fits.
     own" gives every project line its own lines (not in the profile).
 
 - **Vertical clearances: only straight below, drawn vertically**
-  (owner, 2026-10-22: "When working with the vertical distance, it
+  (**Decision (2026-10-22):** "When working with the vertical distance, it
   should only check the points vertically under the line within a given
   width in the parameters. [...] When drawing the results that are too
   short, it should also only be vertical, even at the 1 m mark.").
@@ -16970,8 +16970,7 @@ sheet height — the goal is that the drawing fits.
     beside the target. Radial rules unchanged. The CSV reports keep the
     wire point found.
 
-- **The cross-section view is a 3D panel** (owner request of
-  2026-10-22: "For the cut with C, I would like it to be a 3D object
+- **The cross-section view is a 3D panel** (asked 2026-10-22: "For the cut with C, I would like it to be a 3D object
   still, that I can move around in. It just has to show in 2D at first.
   It should be a separate panel that contains only the data of the
   cut, but everything should work the same as in 3D."). It **replaces
@@ -17003,7 +17002,7 @@ sheet height — the goal is that the drawing fits.
   - **Moving the cut carries the camera** (its pose relative to the
     plane; its height follows the ground at the plane, a choice made
     here so stepping along a slope keeps the ground in view).
-  - **Exaggeration dropped** in the panel (the owner: not needed in
+  - **Exaggeration dropped** in the panel (decided: not needed in
     3D): heights are always 1:1. (The 2D view offered ×2–20.)
   - **The main 3D view outlines every cut's slab** (light blue, its
     name at a top corner); a click on an outline where nothing else is
@@ -17012,7 +17011,7 @@ sheet height — the goal is that the drawing fits.
   - **Not yet** (follow-ups): export of the front view (SVG / PNG /
     DXF), the swing band and the clearance circle, the gizmo.
 - **The non-linear model after the evaluation of a public-domain
-  sag-tension library** (owner go-ahead of 2026-10-22 on its
+  sag-tension library** (**Decision (2026-10-22):** go ahead with its
   recommendations). Built, in active development (not approved yet).
   The library is used as a reference only; none of its code is copied.
   - **Independent cross-check cases** (`crosscheck-drake.toml`,
@@ -17086,9 +17085,9 @@ sheet height — the goal is that the drawing fits.
     invented). `nonlinear-003…004`.
   - **CIGRE TB 324 Table 3** stays a note in the validation page (the
     test curves reproduce it to 0.05–0.06 %), not a case, until the
-    owner confirms the curves from an admissible source.
-- **Lines on the ground beside the line round every span** (owner
-  request: "The lines on the ground on the side seem to not go to the
+    curves from an admissible source are confirmed.
+- **Lines on the ground beside the line round every span** (asked
+  2026-10-22: "The lines on the ground on the side seem to not go to the
   substations properly and do not show for lines outside the main
   alignment"). Built, in active development (not approved yet). What
   was missing: the lines were made per alignment, between structures
@@ -17113,8 +17112,8 @@ sheet height — the goal is that the drawing fits.
     portal, a substation gantry) the line goes right up to it and round
     it, the distance beyond the ends of the wires and jumpers there (the
     outline of their ends' convex hull widened by the distance: round
-    about a single wire's end, straight across between several). The
-    owner wanted continuity, hence a closed outline; a square end at the
+    about a single wire's end, straight across between several).
+    Continuity was asked, hence a closed outline; a square end at the
     structure would leave the distance round the wires' ends unkept.
     Where a span's first or last stretch has no wire within the
     distance of its chord, the end's outline joins the first point that
@@ -17146,7 +17145,7 @@ sheet height — the goal is that the drawing fits.
     envelope option (synthetic and on the example);
     `ground_lines_tests.rs`, `ground_lines.rs`.
 
-- **Orthophotos: JPEG-compressed YCbCr GeoTIFFs read** (owner report:
+- **Orthophotos: JPEG-compressed YCbCr GeoTIFFs read** (reported 2026-10-22:
   importing GeoTIFFs written by GDAL with `COMPRESS=JPEG
   PHOTOMETRIC=YCBCR` failed with "Unhandled TIFF color type YCbCr(8)").
   Built, in active development (not approved yet). The `tiff` crate
@@ -17169,7 +17168,7 @@ sheet height — the goal is that the drawing fits.
 
 ## 2026-10-21
 
-- **A cross-section view** (owner request of 2026-10-21). Built, in
+- **A cross-section view** (asked 2026-10-21). Built, in
   active development (not approved yet). **C** (or View ›
   Cross-section…, a structure's menu, the profile's right-click with
   Select held) opens a window: a station on an alignment or a structure
@@ -17207,8 +17206,7 @@ sheet height — the goal is that the drawing fits.
     export of a cut (SVG / PNG / DXF through the drawing model); points
     streamed only for the 3D view are not in the cut.
 - **Check windows: Run at the bottom left; a rule's voltage filter
-  optional; marks off when a window closes** (owner requests of
-  2026-10-21). Built, in active development (not approved yet).
+  optional; marks off when a window closes** (asked 2026-10-21). Built, in active development (not approved yet).
   - **Run footer.** Every check window and page — Vertical and Radial
     clearances, the vegetation panel, Safety volumes, Galloping
     ellipses, As-built wires, Distance between conductors, Thermal
@@ -17266,8 +17264,8 @@ sheet height — the goal is that the drawing fits.
     test clicks it, confirms and undoes.
 
 - **Attachment points: the link follows edits, only attach joints take
-  a link, `derive` writes joints, no point on a member** (owner
-  decisions of 2026-10-21, after the Link tool). Built, in active
+  a link, `derive` writes joints, no point on a member** (decided
+  2026-10-21, after the Link tool). Built, in active
   development (not approved yet).
   - **The link follows edits.** Linking keeps the point where it is
     (the offset stored), as before. When a linked point is later moved —
@@ -17336,8 +17334,8 @@ sheet height — the goal is that the drawing fits.
     across, is now an error where its load was shared to the ends (no
     shipped file has one).
 
-- **Roadmap split by application** (owner request of 2026-10-21, "split
-  the roadmap between OHL-Design and OHL-Structure"). ROADMAP.md stays
+- **Roadmap split by application** (asked 2026-10-21: "split the
+  roadmap between OHL-Design and OHL-Structure"). ROADMAP.md stays
   one file (the book and many pages link to it) with three parts:
   **Part A — OHL-Design** (the line), **Part B — OHL-Structure** (the
   structures, marked as an earlier stage, not for use yet) and **Part C
@@ -17345,17 +17343,17 @@ sheet height — the goal is that the drawing fits.
   validation and docs, Phase 6, further ahead). Each part has where it
   stands, open points, known limitations, proposed stages and the
   detailed record. A pure reorganisation: every item moved verbatim with
-  its id (O1…, U1…) and its owner lines; an item concerning both
+  its id (O1…, U1…) and its decision lines; an item concerning both
   applications sits where its work is, with a one-line pointer in the
   other part. Placed: A — O1, O3, O13, U3, U7, U8; B — O4, O5, O6, O7,
   O8, O10, O12, U1, U2, U4, U5, U6; C — O2, O9, O11. A one-line "next
-  up" heads Parts A and B, taken from existing items and owner
+  up" heads Parts A and B, taken from existing items and
   decisions.
 - **Circuits: objects of the line, defined by the user, following the
-  physical connections** (owner decisions of 2026-10-21: "circuit"
-  stays the term for the name group, the conductors that form one
-  circuit, and is to be definable fully by the user; then, correcting:
-  "circuits can only be merged by physically connecting them; two
+  physical connections** (**Decision (2026-10-21):** "circuit" stays the
+  term for the name group, the conductors that form one
+  circuit, and is to be definable fully by the user; then, correcting,
+  **Decision (2026-10-21):** "circuits can only be merged by physically connecting them; two
   circuits that are not connected must never be merged"). Built, in
   active development (not approved yet).
   - **Before**: a circuit was only a name typed on sections
@@ -17392,7 +17390,7 @@ sheet height — the goal is that the drawing fits.
     none — kept, noted — and the user may delete it). *Grouping paths of
     different phases* (L1, L2, L3 of one circuit, never connected to each
     other) stays allowed: that is what a circuit is — **open question**
-    for the owner below.
+    below.
   - **Editing**: the **Circuits** table (Sections menu): add (empty
     allowed), rename (members follow), system, description, delete
     (members in none, confirmed), members taken out and put in (a path
@@ -17422,7 +17420,7 @@ sheet height — the goal is that the drawing fits.
     editor and the Sections table refuse a change that leaves a path in
     two circuits (today only the circuit commands refuse it)?
 - **The jumpers' band margin: a value of its own, default 0, entered by
-  hand** (owner decision 7). Jumpers' swing bands get their own margin
+  hand** (decision 7). Jumpers' swing bands get their own margin
   (`positions::JUMPER_BAND_MARGIN`, **0 m**: no widening), separate from
   the spans' band margin (0.15 m, unchanged). Shown beside the band
   margin wherever the arc is used — the Vertical and Radial windows and
@@ -17430,7 +17428,7 @@ sheet height — the goal is that the drawing fits.
   quoting the measured worst excess on the example line's jumper, 0.293 m
   at 230 Pa, and that a value is the user's to enter for their jumpers);
   in the vegetation panel shown greyed, as the danger-tree check leaves
-  the jumpers out (a choice of the agent: the field kept visible as asked,
+  the jumpers out (a choice made: the field kept visible as asked,
   but not editable where it has no effect). Rule files
   `[wind] jumper_band_margin` (written only when not 0), `--jumper-band-margin`
   on `ohl zones` and `ohl safety-volume` (not on `ohl lidar vegetation`:
@@ -17450,7 +17448,7 @@ sheet height — the goal is that the drawing fits.
   jumper test (`tests/arc_band.rs`) asserts the excess over the default
   (0.28–0.31 m).
 - **Option: ice and wind per unstretched metre ("as other programs")**
-  (owner decision 8). A project-level solver setting (Criteria ›
+  (decision 8). A project-level solver setting (Criteria ›
   Calculation options, the line's `SolverOptions::loads_per`,
   `LoadsPer`): **per stretched metre** (default, exact, as since the
   decision of this morning) or **per unstretched metre** (the former
@@ -17487,14 +17485,14 @@ sheet height — the goal is that the drawing fits.
   unchanged.
 
 - **Attachment points in the applications: the Link tool and the
-  rigid links drawn** (plan steps 5–8 of O3 item 6, the owner's
-  addition of 2026-10-21 "a link tool and visible rigid links"). Built,
+  rigid links drawn** (plan steps 5–8 of O3 item 6, added on 2026-10-21:
+  "a link tool and visible rigid links"). Built,
   in active development (not approved yet).
   - **OHL-Structure**: the Joints table's **kind** column (auto /
     attach / support, one undo step; a joint carrying a point is not
     made a support joint); attach joints ringed orange and support
     joints marked green in the 3D view; attachment points and strings
-    stay editable there (owner's answer 1), the Attachment points table
+    stay editable there (decision 1), the Attachment points table
     giving each point's joint, offset (typed) and its length; **Point
     here** only on a joint that is not a support joint. The FE results
     list each offset's moment (`CaseResult::points`, from
@@ -17529,7 +17527,7 @@ sheet height — the goal is that the drawing fits.
     offset, length and moment per load case). Structures are drawn once,
     not per weather case: every drawn rigid link is picked.
   - **Choices made where the task left them open (the most
-    conservative, for the owner to confirm)**:
+    conservative, to be confirmed)**:
     - In OHL-Design a tool acts on the tool click (a right-click by
       default), so the Link tool's two clicks are tool clicks and the
       right-click cannot also cancel: **Escape, or the tool click on
@@ -17553,7 +17551,7 @@ sheet height — the goal is that the drawing fits.
       points name no joint (they are not unlinked — the analysis finds
       them by their attachment, as before — and are not drawn red;
       Properties says so); writing version-2 points linked to attach
-      joints instead is left to the owner. A line written without links
+      joints instead awaits a decision. A line written without links
       (an importer's, a plugin's) still reads and resolves as before
       (tested). Red and "unlinked" mean the `unlinked` flag (as the
       loads), not merely no joint named.
@@ -17561,8 +17559,8 @@ sheet height — the goal is that the drawing fits.
       menu of its heading); the 3D view's right-click stays the tool
       click.
 
-- **Attachment points linked to typed joints — engine** (owner's
-  answers of 2026-10-21 to the plan, O3 item 6). Built in the engine and
+- **Attachment points linked to typed joints — engine** (decisions of
+  2026-10-21 on the plan, O3 item 6). Built in the engine and
   on the command line; the Link tool and the drawn links in the
   applications are next.
   - **Joint kinds**: only `attach` and `support` (`[[node]] kind`,
@@ -17625,9 +17623,9 @@ sheet height — the goal is that the drawing fits.
     pole check takes the type's point positions as before.
   - **"Structure point"** is retired; texts say attachment point.
 
-- **One name per object: the glossary** (owner decisions on the
-  proposal of 2026-10-21, roadmap O3 item 2: "same object, same name
-  everywhere; unify"). The terms are in the
+- **One name per object: the glossary** (**Decision (2026-10-21)** on
+  the proposal, roadmap O3 item 2: "same object, same name everywhere;
+  unify"). The terms are in the
   [Glossary](../user-guide/glossary.md) (Help › Glossary in both apps),
   with drawings generated by `tools/glossary_figures.py`. Decided:
   - **conductor path** for sections joined end to end, one phase of one
@@ -17635,8 +17633,8 @@ sheet height — the goal is that the drawing fits.
     electrical system. Found while renaming: "circuit" also names a
     *group* of conductor paths, those sharing a `circuit_name` (e.g. the
     three phases of *North*; "per circuit", "circuit to circuit",
-    `--circuits NAME`). That meaning is left as "circuit" until the owner
-    decides its term (most conservative choice: nothing renamed into a
+    `--circuits NAME`). That meaning is left as "circuit" until its term
+    is decided (most conservative choice: nothing renamed into a
     wrong meaning) — decided the same day: "circuit" it stays, an object
     of its own (see *Circuits* above);
   - **wire type** for a library entry of the wire library (was "cable");
@@ -17660,13 +17658,16 @@ sheet height — the goal is that the drawing fits.
     `legs = 2`, `kind = "v_string"` still read;
   - the German terms as proposed, those marked *(to confirm)* kept so;
   - the plugin interface names (WIT, Python) unchanged for now;
-  - **not renamed: "structure point"**. The owner's target is a model
+  - **not renamed: "structure point"**. The target decided is a model
     change, planned separately: in OHL-Structure the structure has typed
     **joints** (*attach*, *foot*, …); in OHL-Design an **attachment
     point** is an object of its own, editable there, linked to an attach
     joint, strings hang from attachment points, and they are matched to
     the new structure's attach joints when a structure changes. The
     glossary carries both entries marked *planned (2026-10-21)*.
+    Superseded on 2026-10-21 with the attachment points built:
+    "structure point" retired, texts say attachment point (see
+    *Attachment points linked to typed joints* above).
   Formats (old names always read): `.ohli` version **3** writes two
   strings to one clamp as `legs = 2`; structure templates' format id
   `ohl-structure-template` and folders `structure-templates`,
@@ -17677,7 +17678,7 @@ sheet height — the goal is that the drawing fits.
   (mdbook does not check anchors).
 
 - **The LiDAR corridor of the lines on the ground beside the line**
-  (owner decision: "The LiDAR corridor for the ground lines should be
+  (**Decision (2026-10-21):** "The LiDAR corridor for the ground lines should be
   modifiable, but after some point it doesn't make much sense
   anymore"). View › Lines on the ground beside the line has a field
   **LiDAR corridor ±** (m from the spans' chords, as the model's
@@ -17704,8 +17705,8 @@ sheet height — the goal is that the drawing fits.
   in a settings file is taken as 200 m. A view setting
   (`ViewPrefs.ground_lines.lidar_corridor`), remembered per project on
   this computer. Built, in active development (not approved yet).
-- **The swing band's margin is editable everywhere it is used** (the
-  owner): default 0.15 m (`positions::BAND_MARGIN`, the measured worst
+- **The swing band's margin is editable everywhere it is used**
+  (decided): default 0.15 m (`positions::BAND_MARGIN`, the measured worst
   excess plus an allowance; **Conservative**), a field **band margin**
   beside the swing arc in the Vertical and Radial clearance windows, the
   vegetation panel and the safety volumes (shared helper
@@ -17722,7 +17723,7 @@ sheet height — the goal is that the drawing fits.
   Results with the default are unchanged. Validation: the band cases
   take an optional `band_margin` (the default cases unchanged),
   `swingarc-005` with 0.4 m (clearance 3 − 0.4 = 2.6 m by hand).
-- **Jumpers get their own swing band** (the owner): a jumper's positions
+- **Jumpers get their own swing band** (decided): a jumper's positions
   blown left, in still air and blown right form a band like a span's,
   about the axis through its two end clamps (as solved blown to the left,
   the first solve — the axis its positions are placed on), from the
@@ -17738,9 +17739,11 @@ sheet height — the goal is that the drawing fits.
   (high wind, blown right at 230 Pa, inside the inner radius; rime ice
   and wind 0.127 m), against 2.54 m from the arc alone at the largest
   radius. **This exceeds the default margin by 0.143 m**; the margin is
-  not widened without the owner's approval (reported: about 0.35 m would
-  hold it with an allowance as the spans'; or a margin of its own for
-  jumpers). With the axis through the still-air clamps the excess was
+  not widened without approval (reported: about 0.35 m would hold it
+  with an allowance as the spans'; or a margin of its own for jumpers).
+  Decided the same day (decision 7): a margin of its own for the
+  jumpers, default 0, entered by hand (see *The jumpers' band margin*
+  above). With the axis through the still-air clamps the excess was
   0.375 m, so the blown-left clamps are kept. Validation
   `jumperband-001`, `-002` (by hand).
 - **Fixed: a rule's voltages and wires were not applied to the swing
@@ -17750,18 +17753,18 @@ sheet height — the goal is that the drawing fits.
   voltages or of the sections in a jumpers-only rule. Found while adding
   the jumpers' bands; results with the arc and rules limited by voltage
   or wires change (fewer, correct findings).
-- **Wires without a system as one group** (the owner): in the safety
+- **Wires without a system as one group** (decided): in the safety
   volumes the scope by Systems lists a row **(no system)** — the earthed
   wires and any section without a system — ticked like a system
   (`safety_volume::NO_SYSTEM`; `ohl safety-volume --system none`, or
   `"(no system)"`; `none` means a system when the line has one of that
   id or name); per system they form one volume "(no system)" instead of
   one per circuit; their distance by voltage stays at 0 kV. This
-  replaces the agent's choice of earlier today (left out by system, per
-  circuit). "By system" exists nowhere else (the clearance checks choose
+  replaces the choice made earlier the same day (left out by system, per
+  circuit; see *Safety volumes chosen by circuit or by system*). "By system" exists nowhere else (the clearance checks choose
   by voltage and circuit), so nothing else changes.
 - **The weight from the data sheet's temperature; stringing at 20 °C by
-  default** (owner decision 4). A cable's mass per metre is its data
+  default** (decision 4). A cable's mass per metre is its data
   sheet's, at the data sheet's reference temperature: the wire library's
   new optional `reference_temperature` of a cable (wire library version
   2), else 20 °C. The calculations take it per metre of unstressed cable
@@ -17781,7 +17784,7 @@ sheet height — the goal is that the drawing fits.
   given in data (every file keeps its stringing and jumper temperatures);
   a jumper temperature left out of a line or OHL XML file still reads as
   15 °C (files were written with that meaning; OpenOHL always writes the
-  value) — *a choice of the agent, open to the owner* (a file version
+  value) — *a choice made, open to a decision* (a file version
   raise could make it 20 °C for new files); weather-case temperatures
   that are not stringing temperatures (`ohl line --temperature` 15 °C,
   the app's default still-air case at 15 °C, the survey temperature of the
@@ -17791,8 +17794,8 @@ sheet height — the goal is that the drawing fits.
   15 °C) +0.009 % on H in still air, sag +0.9 mm at most. Validation
   `tbwref-001…002`; the line-model cases' references updated through the
   reference scripts, tolerances unchanged.
-- **Ice and wind per stretched metre in the finite elements** (owner
-  decision 5). The FE carried ice and wind per metre of unstressed length,
+- **Ice and wind per stretched metre in the finite elements** (decision
+  5). The FE carried ice and wind per metre of unstressed length,
   about \\( T/EA \\) (10⁻³) too little (a stated Simplification, on the
   unsafe side). Now each cable element carries its own weight per unit
   unstressed length and its ice and wind per metre of its stretched
@@ -17808,8 +17811,8 @@ sheet height — the goal is that the drawing fits.
   a smaller Simplification: the ice and wind spread evenly at each
   element's mean stretch (3.3·10⁻⁷ of the tension on a level 300 m span
   under 12 mm of ice against an integration following the local stretch;
-  FE and closed form 4.2·10⁻⁷ apart there, 2.8·10⁻⁸ on 100 m — the owner
-  asked for 1e-7 between them: met on short spans, not on 300 m; an open
+  FE and closed form 4.2·10⁻⁷ apart there, 2.8·10⁻⁸ on 100 m — 1e-7
+  between them was asked: met on short spans, not on 300 m; an open
   question). Effect on the example line: iced and windy cases +0.03 to
   +0.07 % on H, sags within ±2.6 mm; validation `tbice-001`, the changed
   cases in [Textbook and published cases](../validation/textbook.md).
@@ -17817,7 +17820,7 @@ sheet height — the goal is that the drawing fits.
   49 ms (rime ice and wind), 44 → 55 ms (high wind); still air unchanged.
 
 - **Lines on the ground beside the line without a terrain surface**
-  (owner request: "make sure the line on the side of the conductors also
+  (asked 2026-10-21: "make sure the line on the side of the conductors also
   works if the TIN is not loaded, purely based on the LiDAR, or at least
   ask to create a TIN when it is not given"). Checked on the example line
   with a synthetic LAS tile (a sloped, waved ground with ±5 cm noise,
@@ -17850,7 +17853,7 @@ sheet height — the goal is that the drawing fits.
   farther from the conductors break there (an open question: whether
   the corridor should widen with the distance chosen). Display only;
   nothing stored changes.
-- **Safety volumes chosen by circuit or by system** (owner): the window
+- **Safety volumes chosen by circuit or by system** (decided): the window
   chooses its wires from the circuit list or from the system list (a
   toggle "Circuits | Systems", a tick list with All / None) and makes one
   volume per wire, per circuit or per **system** (`Grouping::System`,
@@ -17859,14 +17862,16 @@ sheet height — the goal is that the drawing fits.
   engine takes the systems chosen (`SafetyParams::systems`, by id; the
   CLI's `--system` takes an id or a name and `--per system`); a wire's
   system is that of its section, a jumper's that of its `from` section.
-  **A choice of the agent, open to the owner:** earthed wires have no system;
+  **A choice made, open to a decision:** earthed wires have no system;
   per system they make one volume per circuit, and a choice by system
-  leaves them out (tick their circuits instead). The saved run records
+  leaves them out (tick their circuits instead). Superseded on
+  2026-10-21: the wires without a system one group "(no system)", see
+  *Wires without a system as one group*. The saved run records
   the choice (`scope`, `circuits`, `systems`, `per`; runs saved before
   read as circuits). One engine change outside the app, named in the
-  owner's request: `Grouping::System` and the systems filter.
-- **Safety volumes: scope by Systems | Circuits | Spans** (owner,
-  addition of the same day): a choice of the scope, then a tick list of
+  request: `Grouping::System` and the systems filter.
+- **Safety volumes: scope by Systems | Circuits | Spans** (decided,
+  added the same day): a choice of the scope, then a tick list of
   the line's systems (name, voltage), circuits (name, system, voltage) or
   spans (section, span number, the two structures, length in plan), with
   a search field filtering as you type (name or id, substring, case
@@ -17878,7 +17883,7 @@ sheet height — the goal is that the drawing fits.
   engine's positions hold no jumpers yet, so this takes effect once they
   do. Engine: `SafetyParams::spans` (section, index from 0), CLI `--span
   SECTION:N` (N from 1), saved `scope = "spans"`, `spans`.
-- **The distance rules are visibly editable** (owner): everywhere the
+- **The distance rules are visibly editable** (decided): everywhere the
   distance editor appears (the rule editor, the clearance windows' rule
   tables and Add a rule, the vegetation panel, the safety-volume
   distance) it shows a form selector "One distance | Table by voltage |
@@ -17897,12 +17902,12 @@ sheet height — the goal is that the drawing fits.
   windows scroll (they could grow taller than the screen), and the
   safety-volume window has Run and its results at the top, as they do.
 - **The safety-volume window explained like the clearance windows**
-  (owner): five groups with the shared headings and user-guide links
+  (decided): five groups with the shared headings and user-guide links
   (wire positions, distance, what is included, mesh, export), a line and
   a hover text per value, drawings of the distance around a conductor,
   the wind positions and arc, the grouping and a mesh where two tubes
   meet. The wind choice is the shared one (two ticks).
-- **Lines on the ground beside the line: a set of weather cases** (owner):
+- **Lines on the ground beside the line: a set of weather cases** (decided):
   the lines are the plan envelope over every weather case chosen in the
   menu, **both wind sides** where a case has wind (whatever side Display
   weather cases shows: the other side is solved for the lines in the
@@ -17918,7 +17923,7 @@ sheet height — the goal is that the drawing fits.
   side shown alone: on the example 10 m from the conductors, the right
   line moves more than 1 m out in high wind (600 Pa), the wind from the
   left blowing the conductors right.
-- **The lines on the ground include the jumpers** (owner): their solved
+- **The lines on the ground include the jumpers** (decided): their solved
   positions in each case chosen count as conductors (each subconductor),
   so the lines go on round the structures. Checked on the example at the
   Y pylon T3, a dead-end of the branch with its jumper across the pylon
@@ -17926,13 +17931,13 @@ sheet height — the goal is that the drawing fits.
   reach back to T3 with the jumper (they would begin 4.5 m out without
   it), and the main route's lines go round T3 in one piece, crossing
   themselves nowhere (`ground_lines_tests.rs`).
-- **The near side is the right** (owner, confirmed): looking along
+- **The near side is the right** (confirmed): looking along
   increasing stations, for the sheets' corridor sides (`[corridor]
   near_side`, default `"right"`) and the profile sides of the lines on the
   ground (right solid, left dashed). Kept as built on 2026-10-20.
-- **The lines on the ground: default distance 10 m** (owner, confirmed):
+- **The lines on the ground: default distance 10 m** (confirmed):
   as built on 2026-10-20 (a display value, no rule behind it).
-- **A project height datum** (owner): the project's vertical datum, a
+- **A project height datum** (decided): the project's vertical datum, a
   name and an optional EPSG code of its vertical system (`LN02` /
   EPSG:5728, `LHN95`), optional — `ohl_line::HeightDatum`,
   `Line::height_datum`. Set in Terrain › Coordinate system › Define…
@@ -17946,7 +17951,7 @@ sheet height — the goal is that the drawing fits.
   `session_schema` **5** — older files and projects read unchanged, with
   none; an empty datum is refused. Nothing is converted with it
   (informative, like the coordinate system): reprojecting keeps it.
-- **Presets are per check** (owner, "test dependent": the vegetation
+- **Presets are per check** (**Decision (2026-10-21):** "test dependent": the vegetation
   preset's 80 °C and 60 °C + 200 Pa are not the ground-clearance cases).
   Each place lists only the presets for its check — the vegetation panel
   those with `[vegetation]`, the Vertical window those with a vertical
@@ -17968,8 +17973,8 @@ sheet height — the goal is that the drawing fits.
   `[vegetation]`. ([plugins](plugins.md#presets-per-check), [data
   model](data-model.md))
 - **A preset's weather cases are matched by physics first, then by
-  name** (owner: "if the ones needed already exist, do not recreate
-  them, but use the existing ones"). **Replaces** the name-only rule of
+  name** (**Decision (2026-10-21):** "if the ones needed already exist,
+  do not recreate them, but use the existing ones"). **Replaces** the name-only rule of
   2026-10-20, which filled projects with duplicates ("80 °C" next to
   "Utility vegetation 80 °C" of the same weather). Wherever a preset is
   applied (the rule editor's Load preset…, the Vertical / Radial
@@ -17996,7 +18001,7 @@ sheet height — the goal is that the drawing fits.
   built (proposal in the roadmap). ([user
   guide](../user-guide/design-codes.md#a-presets-weather-cases),
   [plugins](plugins.md#matching-a-presets-weather-cases))
-- **The swing arc becomes a band** (the owner): from the smallest to the
+- **The swing arc becomes a band** (decided): from the smallest to the
   largest radius of the left, still and right positions at each place
   along the span, so that it is on the safe side also for targets between
   the axis and the arc. The radial distance is 0 inside the band, else to
@@ -18020,7 +18025,7 @@ sheet height — the goal is that the drawing fits.
   (`swingarc-002…004`, `arcclear-004`, `arcclear-006`,
   `safetyvolume-002…003`). The ground check on the arc takes about three
   times as long (the inner surface and the edges).
-- **The safety volume in IFC is a spatial element** (the owner): an
+- **The safety volume in IFC is a spatial element** (decided): an
   `IfcSpatialZone`, predefined type `USERDEFINED`, object type
   `SafetyVolume` (IFC4 has no spatial zone type for it), placed relative
   to the site and referenced in it by an
@@ -18028,7 +18033,7 @@ sheet height — the goal is that the drawing fits.
   zone (non-hierarchical, may overlap; not contained like an element),
   the site aggregated in the project. Property set and georeferencing as
   before. Before: an `IfcBuildingElementProxy` contained in the site.
-- **The safety volume includes the jumpers** (the owner): their solved
+- **The safety volume includes the jumpers** (decided): their solved
   positions in each case (blown left and right, still air, every step;
   never on a swing arc), inflated like the wires, so that the volume is
   continuous at the structures (`PositionOptions::jumpers`; the
@@ -18037,8 +18042,9 @@ sheet height — the goal is that the drawing fits.
   dead-end clamps are 6 m apart give two pieces at 1 m, one with the
   jumper (validation `safetyvolume-004`, `-005`).
 
-- **The cable's own weight is conserved in every calculation** (owner
-  decision: "Wasn't it already the case? Please correct it."). The
+- **The cable's own weight is conserved in every calculation**
+  (**Decision (2026-10-21):** "Wasn't it already the case? Please
+  correct it."). The
   textbook validation found that in the finite elements a span's
   unstressed length grew by \\( e^{\alpha\Delta t} \\) while its load stayed
   per unit of that length, so a hot span weighed more than its cable
@@ -18088,7 +18094,7 @@ sheet height — the goal is that the drawing fits.
   The mass per length is taken at the stringing temperature (the
   datasheet's own temperature is not in the cable data).
 - **Strain strings without a weight keep the estimated weight when they
-  name a 0 N assembly** (owner request, found on a real line: after the
+  name a 0 N assembly** (asked 2026-10-21, found on a real line: after the
   string catalogue linked imported strain strings to "0 N" library
   entries, the median sag difference to another program's results grew
   from 0.7–2.4 cm to 2–9 cm, +0.29 m on short dead-end spans). A strain
@@ -18103,7 +18109,7 @@ sheet height — the goal is that the drawing fits.
 
 ## 2026-10-20
 
-- **Sheet templates: second round of fixes and the owner's additions**
+- **Sheet templates: second round of fixes and the additions asked**
   (an A1 export of the synthetic line with a title block of 35/55/45/45
   mm):
   - The **title block, revision table and legend lie inside the frame's
@@ -18121,7 +18127,7 @@ sheet height — the goal is that the drawing fits.
     (`height_datum`), "unknown coordinate system" (`crs`), "–" (any
     other); the station range's `ends` and the title lines stay empty
     unless named. The project has no vertical datum of its own (a core
-    change, not made; the owner decided one on 2026-10-21, above).
+    change, not made; decided on 2026-10-21, above).
   - **Templates carry the words of every generated text**: the legend's
     entries (`[legend.labels]` by entry kind, with placeholders) and the
     panel titles (`[layout] plan_title`, `profile_title`); English stays
@@ -18132,7 +18138,7 @@ sheet height — the goal is that the drawing fits.
     of the structures, the wires and the ground (`[conductor_clearance]
     label_at = "auto"`, default; `"middle"` the old place; `"start"`,
     `"end"`).
-  - **LiDAR points on the sheets** (owner): the classes chosen (template
+  - **LiDAR points on the sheets** (asked): the classes chosen (template
     `[lidar] classes`, the export window, `--sheet-lidar-classes`) within
     the corridor (else the line width), as dots in the profile (by
     station and height) and optionally the plan, styled per class or
@@ -18140,18 +18146,18 @@ sheet height — the goal is that the drawing fits.
     and 0.2 mm paper cell (drawing only; no number changes). The app
     draws the points it has loaded (its point budget), the command line
     reads `--lidar` / `--pointcloud`.
-  - **The corridor's sides in the profile** (owner): the ground along
+  - **The corridor's sides in the profile** (asked): the ground along
     both edges, the **near side the right** looking along increasing
-    stations by default (confirmed by the owner on 2026-10-21; the plan's
+    stations by default (confirmed on 2026-10-21; the plan's
     lower edge, nearest a reader of the profile under the plan;
     `[corridor] near_side`), each edge in its own
     pen (`near`, `far`) in the plan, the key map and the profile alike,
     both in the legend. `--side-offset` stays as it was.
-  - **The centreline** (owner): the ground on the axis always solid
+  - **The centreline** (asked): the ground on the axis always solid
     (`[centreline] ground = false` only leaves it out); the plan's axis in
     `[centreline] pen` (the built-in look kept: grey dash-dot; the
     example: solid black).
-- **Lines on the ground beside the line** (owner request: "an option in
+- **Lines on the ground beside the line** (asked 2026-10-20: "an option in
   View to draw a line on each side of the lines, on the ground, at the
   displayed weather case and a given distance away from the line"): a
   display option, View › Lines on the ground beside the line, this
@@ -18170,8 +18176,8 @@ sheet height — the goal is that the drawing fits.
   plan; the profile as two side profiles (right near, left far) when
   ticked. Kept for the last eight weather cases shown.
 - **Decided here** for the lines on the ground (the most conservative
-  choice, open to the owner): default distance **10 m** (a display
-  value, no rule behind it; confirmed by the owner on 2026-10-21); with
+  choice, open to a decision): default distance **10 m** (a display
+  value, no rule behind it; confirmed on 2026-10-21); with
   several weather cases shown, **the case chosen as shown** only (not
   the envelope of all of them; replaced on 2026-10-21 by a set of cases
   chosen in the menu, both wind sides); spans
@@ -18180,8 +18186,9 @@ sheet height — the goal is that the drawing fits.
   structure** (no round end caps); where the line leaves the ground
   surface it is **broken**, not continued on the alignment's heights.
 
-- **Textbook and published validation cases** (the owner: "start with
-  the textbook cases to improve the test suite"): 31 textbook cases
+- **Textbook and published validation cases** (**Decision
+  (2026-10-20):** "start with the textbook cases to improve the test
+  suite"): 31 textbook cases
   (`benchmarks/*/textbook-*.toml`) and 16 worked examples of CIGRE TB 324
   (`benchmarks/sagtension/cigre-tb324.toml`), 135 cases in all. Each
   textbook case has a hand derivation in its comments and expected values
@@ -18199,8 +18206,10 @@ sheet height — the goal is that the drawing fits.
   [Finite-element wire systems](../theory/wirefe.md#elastic-catenary-element):
   the FE's thermal lengthening of a span's unstressed length also scales
   its weight (+0.17 % on H at 150 °C, −0.04 % at −20 °C for the textbook
-  span); left for the owner to decide.
-- **Safety volumes for work near the line** (the owner's request: "a
+  span); awaiting a decision. Superseded on 2026-10-21: the cable's own
+  weight conserved in every calculation, see [2026-10-21](#2026-10-21)
+  (*The cable's own weight is conserved in every calculation*).
+- **Safety volumes for work near the line** (asked 2026-10-20: "a
   tool to draw a volume around the lines with a given diameter from
   weather cases and a voltage rule, with the wind stepped or arced, that I
   can then export in a georeferenced file; it's for safety of work").
@@ -18223,12 +18232,14 @@ sheet height — the goal is that the drawing fits.
   changes: `ohl_crs::Crs::epsg` and `wkt`; the IFC writer's helpers
   shared within `ohl-io`; `--case` takes `--cases` as an alias.
 - **Decided here** (not covered by the request; the most conservative
-  choice, open to the owner): structures and **jumpers are not
-  included**; a wire is a circuit's phase through all its sections; the
+  choice, open to a decision): structures and **jumpers are not
+  included** (superseded on 2026-10-21: the jumpers included); a wire is a circuit's phase through all its sections; the
   default tolerance 0.05 m; a preset fills the distance from a rule's
   radial distance, else its vertical one; KML as polygons (not a COLLADA
   model) with the line's heights unchanged; the volume element in IFC is
-  an `IfcBuildingElementProxy` (object type `SafetyVolume`); without an
+  an `IfcBuildingElementProxy` (object type `SafetyVolume`; superseded on
+  2026-10-21: an `IfcSpatialZone`, see [2026-10-21](#2026-10-21));
+  without an
   EPSG system no `.prj` is written and no KML (said); meshes of more than
   2 000 000 triangles are saved without their meshes.
 - **Measured** (`the_arc_holds_the_steps_up_to_the_rigid_swing`, the
@@ -18251,7 +18262,8 @@ sheet height — the goal is that the drawing fits.
   written; DXF texts in R12's own codes and logos left out warned. The
   sheets' look changes accordingly (height ranges, panel heights); no
   computed number changes.
-- **Sheet templates — the owner's answers** (all 14 as recommended):
+- **Sheet templates — decisions** (**Decision (2026-10-20):** all 14 as
+  recommended):
   extension **`.ohlsheet`** (format `ohl-sheet-template`, v1); templates
   **in the project and in a library folder** (the project's with their
   images embedded); plugin presets **through the WIT and as manifest
@@ -18268,7 +18280,7 @@ sheet height — the goal is that the drawing fits.
   switch them off); **scale bars** in the example template, not in the
   built-in; an **empty required field refuses the export**, naming the
   fields.
-- **Sheet templates — the owner's additions** (all template or export
+- **Sheet templates — additions asked** (all template or export
   options, default off or neutral; generic, no third party named):
   (1) **several versions of the line on one sheet**, each in a **role**
   (existing, project, to be removed, decommissioned, other …) styled by
@@ -18292,7 +18304,7 @@ sheet height — the goal is that the drawing fits.
   the sheets and in the sheet preview; options on/off, circuits, style,
   label, as well as or instead of the line above the ground.
 - **Decided here** (not covered by the requests; the most conservative
-  choice, open to the owner): where several ground rules check a circuit
+  choice, open to a decision): where several ground rules check a circuit
   the line below its lowest conductor uses the **largest** distance (a
   **Conservative:** label in the theory page); a rule naming weather
   cases that are not drawn gives **no line** and a warning (rather than
@@ -18319,7 +18331,7 @@ sheet height — the goal is that the drawing fits.
   `OHL_CONDUCTOR_CLEARANCE`); DXF text codes `%%nnn` instead of `\U+`.
 
 - **The swing arc in the vertical and radial clearances, and the windows
-  explained as the vegetation panel** (owner's request): the wind of the
+  explained as the vegetation panel** (asked 2026-10-20): the wind of the
   Vertical and Radial clearances windows and `ohl zones` is none (the
   cases' own pressure), the **wind steps**, the **swing arc** or both,
   with the sides (`[wind] arc = true`, additive: files without it read
@@ -18342,8 +18354,8 @@ sheet height — the goal is that the drawing fits.
   needs and suggesting the arc above 40; a progress bar with the time
   left; **Stop keeps the previous results**. Theory: [Vertical and radial
   clearances](../theory/clearances.md) (new page).
-- **Speed of the vertical and radial clearance checks** (owner's
-  request, with his data point: steps of 10 Pa on a long line did not
+- **Speed of the vertical and radial clearance checks** (asked
+  2026-10-20, with a measured case: steps of 10 Pa on a long line did not
   finish in 10 minutes): measured, the time is the point and ground
   checks, not the solves (an invented line of 600 spans, 10 Pa steps,
 131 solves, 10⁶ points: solves 68 s, vertical checks 91 s for the ground
@@ -18359,7 +18371,7 @@ and 103 s for the points, radial 264 s and 101 s; after: 65 s, 12 s,
   points (needs the solve, or the rigid-swing simplification), the
   nearest line point instead of the piece over a point for the vertical
   (other numbers).
-- **The vegetation and danger-tree panel** (owner's requests): **wind
+- **The vegetation and danger-tree panel** (asked 2026-10-20): **wind
   steps** for the danger trees — each windy case also solved in still air
   and at every pressure up to its own, by a step, from the sides chosen
   (the clearance windows' `WindSteps`), alongside or instead of the swing
@@ -18394,7 +18406,7 @@ and 103 s for the points, radial 264 s and 101 s; after: 65 s, 12 s,
   [theory](../theory/lidar-analysis.md#wire-positions-checked),
   [plugins](plugins.md#vegetation-presets),
   [data model](data-model.md#performed-checks-ohl_sessionreports))
-- **No tool in two menus** (owner): OHL-Design's tools live in the
+- **No tool in two menus** (decided): OHL-Design's tools live in the
   Tools menu and the inventory/hotbar, by theme (General, Alignments,
   Structures, Wires); the Structures menu no longer has Add structure…,
   New pylon from a template… nor Place on alignment points…. It keeps
@@ -18406,8 +18418,8 @@ and 103 s for the points, radial 264 s and 101 s; after: 65 s, 12 s,
   former command's table: ticks, All/None, a row's own type), and the
   base on the ground or at the point's own height there; the structures
   ticked are added with it in one command (one undo), each tied to its
-  point and turned along the line. Choices confirmed by the owner
-  (2026-10-20): the other points take the window's extension
+  point and turned along the line. Choices confirmed (2026-10-20): the
+  other points take the window's extension
   and height adjustment with its type, a row's own type its base (the old
   command gave every one the base); nothing is ticked at first (the old
   command ticked every free point); the other points are always turned
@@ -18418,8 +18430,8 @@ and 103 s for the points, radial 264 s and 101 s; after: 65 s, 12 s,
   type, with no click in a view. No saved quick bar or shortcut named
   the removed entries (they were never quick-bar commands); the tool's
   saved key `tool-add_structure` is unchanged. New pylon gets no
-  keyboard shortcut (owner).
-- **Danger-tree defaults = the utility practice** (owner): root-ball
+  keyboard shortcut (decided).
+- **Danger-tree defaults = the utility practice** (decided): root-ball
   fraction k = 0.05, clearance allowance A = 2 m, a ground point within
   5 m of a tree base, a 50 m search distance (the half width of the
   corridor read) — in `VegetationParams::default`, `ohl lidar
@@ -18430,13 +18442,13 @@ and 103 s for the points, radial 264 s and 101 s; after: 65 s, 12 s,
   defaults** (before: 0, 0, no limit, 60 m; the application proposed
   k = 0.1 with no limit). The validation cases state their own
   parameters (results unchanged); tests of the check as before set them
-  explicitly. Reading taken (not stated by the owner): the "search
+  explicitly. Reading taken (not stated in the decision): the "search
   distance" is the corridor half width (`--corridor`, the window's
   "search ± m"). ([theory](../theory/lidar-analysis.md#danger-trees),
   [user guide](../user-guide/analyses.md))
 - **Unbalanced ice as a weather case; a weather case per span in the
-  section solver** (owner: "the extra ice should just be like another
-  weather case"; core change approved): the section solver takes a
+  section solver** (**Decision (2026-10-20):** "the extra ice should
+  just be like another weather case"; core change approved): the section solver takes a
   weather case per span (`ohl_line::solve::SpanCases`,
   `solve_section_span_cases`; `ohl_wirefe::State::span_states`): a
   span's own case sets its load per metre (weight, ice, the wind on its
@@ -18460,7 +18472,7 @@ and 103 s for the points, radial 264 s and 101 s; after: 65 s, 12 s,
   the case's ice on the span, blown 7.3 m across its axis (3.7 m before),
   its lowest point 0.67 m higher; glaze ice without wind 3 cm lower (the
   marker ball's ice). ([theory](../theory/wirefe.md#a-weather-case-per-span))
-- **Results out of date** (owner's decision for point edits, extended to
+- **Results out of date** (decided for point edits, extended to
   line edits so the rule is the same): a result computed on demand keeps
   the revision it was computed from — a content hash of the line (with
   its weather cases, wire library and library files), of the point cloud
@@ -18475,7 +18487,7 @@ and 103 s for the points, radial 264 s and 101 s; after: 65 s, 12 s,
   those reading that file); the wind side shown is a view setting and is
   not tracked (a galloping result follows the case shown as solved).
   ([user guide](../user-guide/desktop-app.md#results-out-of-date))
-- **Box and lasso selection of LiDAR points** (owner's request): Alt +
+- **Box and lasso selection of LiDAR points** (asked 2026-10-20): Alt +
   drag (box) and Alt + Shift + drag (lasso) with the selecting button in
   the 3D view and the profile select the points drawn inside (the rule of
   a click); their class is changed together as one `change_points`
@@ -18486,8 +18498,8 @@ and 103 s for the points, radial 264 s and 101 s; after: 65 s, 12 s,
   The point store keeps a block's points in runs while changing them
   (stored bytes unchanged). ([user guide](../user-guide/desktop-app.md#editing),
   [data model](data-model.md#commands-the-only-way-to-change-a-project))
-- **LiDAR points: what can be clicked, and changing a point** (owner's
-  request): clicking LiDAR points was unreliable because a click looked at
+- **LiDAR points: what can be clicked, and changing a point** (asked
+  2026-10-20): clicking LiDAR points was unreliable because a click looked at
   the points loaded when the project opened (a sample thinned to
   `--points`), not at those drawn — a streamed survey draws the nodes of
   its point budget, the chunks of points in memory draw a share at levels
@@ -18502,7 +18514,7 @@ and 103 s for the points, radial 264 s and 101 s; after: 65 s, 12 s,
   blocks, the other points kept in order), logged and undone bit for bit
   as one step, through the server like every edit; the clearances are
   checked again and the ground built from the cloud when the project
-  opened is built again. Conservative choices left to the owner: the
+  opened is built again. Conservative choices, open to a decision: the
   clouds belong to the project, so a change is logged and undone on the
   project line it was made on and revisions of a line do not hold the
   points; several points at once only by the command (views select one
@@ -18511,7 +18523,7 @@ and 103 s for the points, radial 264 s and 101 s; after: 65 s, 12 s,
   ([user guide](../user-guide/desktop-app.md#editing),
   [project files](../user-guide/project.md#changing-points),
   [data model](data-model.md#commands-the-only-way-to-change-a-project))
-- **Rules by voltage and rule presets (confirmed by the owner):** a rule
+- **Rules by voltage and rule presets** (confirmed 2026-10-20): a rule
   file is written only when every rule is complete (an unfinished rule
   shows "not written yet"); **Load preset…** reads the design-code plugins
   with the parameter file of Criteria › Design code, or none. A design-code
@@ -18523,7 +18535,7 @@ and 103 s for the points, radial 264 s and 101 s; after: 65 s, 12 s,
   when that distance is entered (nothing assumed); its LiDAR class mapping
   confirmed.
 - **Clearance rules by voltage in the app, rule presets from plugins**
-  (owner's request): wherever a rule's distance is set (the Clearances
+  (asked 2026-10-20): wherever a rule's distance is set (the Clearances
   tab's new rule editor, the Vertical / Radial clearances windows and
   their Add a rule) it is one distance, a table "up to kV: distance" or a
   base plus an amount per kV, with a preview at the project's voltages
@@ -18562,7 +18574,8 @@ and 103 s for the points, radial 264 s and 101 s; after: 65 s, 12 s,
   (**Simplification**); isoclearance slopes above 5:1 taken as 5:1 in
   the bounds (**Simplification**). Root-ball fraction: default 0 in the
   command line (results bit for bit as before), 0.1 proposed in the
-  application (a user setting; open point for the owner). `ohl lidar
+  application (a user setting; an open point; superseded on 2026-10-20:
+  k = 0.05 by default everywhere, see *Danger-tree defaults = the utility practice* above). `ohl lidar
   vegetation` solves all the cases chosen together and reports per span
   the worst over them with case and position; its CSV changes to one row
   per kept point with case and position (`DANGER_CSV_HEADER`; the
@@ -18570,13 +18583,13 @@ and 103 s for the points, radial 264 s and 101 s; after: 65 s, 12 s,
   as-built commands now read a project file's own libraries, as `ohl
   line` does. New drawing layer `OHL_ISOCLEARANCE`. The cross-section
   view is left for later (no such view in the application yet).
-- **Tree base needs a ground point near it** (owner, via the
-  coordinator): `max_base_ground_distance` — a vegetation point's ground
+- **Tree base needs a ground point near it** (decided):
+  `max_base_ground_distance` — a vegetation point's ground
   height (its tree base) is taken only when a ground point the surface is
   built from lies within that horizontal distance, else no base, no
   fall-in check, counted as "no ground point within the distance".
-  Default no limit (results unchanged); a design-code plugin's preset
-  may give 5 m (the private national-code plugin with root ball 0.05, a
+  Default no limit (results unchanged; superseded on 2026-10-20: 5 m by
+  default, see *Danger-tree defaults = the utility practice* above); a design-code plugin's preset may give 5 m (the private national-code plugin with root ball 0.05, a
   2 m clearance allowance and a 50 m search distance).
 - **Danger trees (method written, to be built):** fall-in about a root
   ball (hinge at a fraction k of the height), the tree falling towards
@@ -18606,8 +18619,8 @@ and 103 s for the points, radial 264 s and 101 s; after: 65 s, 12 s,
 - **Tension-only members that bend** (`bending = true`): act as a frame
   while in the model, as a truss when bowed or slack; members can be
   solved without a check (`check = false`). Read from another program's
-  "tension-only beam" for the imported towers; the reading confirmed by
-  the owner. The structure exports keep the bending.
+  "tension-only beam" for the imported towers; the reading confirmed
+  (2026-10-19). The structure exports keep the bending.
 - **Relaxed refusal accepted:** a truss rod may carry load across itself
   through a relative hold (flagged "LARGE", not refused). Rebuilding an
   imported tower's rounded primary joints: later.
@@ -18643,7 +18656,7 @@ and 103 s for the points, radial 264 s and 101 s; after: 65 s, 12 s,
 
 **Formats**
 
-- **Structure exports keep a tension member's bending** (owner): a
+- **Structure exports keep a tension member's bending** (decided): a
   `tension` member with `bending = true` is exported as a frame
   (IFC4 analysis view: `.RIGID_JOINED_MEMBER.` with rigid ends, as frame
   members are; SAF: `Behaviour in analysis` Standard), its tension-only
@@ -18676,8 +18689,8 @@ and 103 s for the points, radial 264 s and 101 s; after: 65 s, 12 s,
 - Tools grouped by theme in the inventory and the Tools menu; an option
   for tools to act on left-click; a searchable coordinate-system picker.
 - OHL-Structure: results on the chosen extension, the pole check, the
-  structure report (format to define with the owner); `ohl structure`
+  structure report (format to be decided); `ohl structure`
   asks OHL-Structure's headless tool, the programs exchanging JSON.
 
-**Roadmap answers:** see ROADMAP.md Part 1 (O1–O13) for the owner's
-answers in full.
+**Roadmap answers:** see ROADMAP.md Part 1 (O1–O13) for the decisions
+in full.
