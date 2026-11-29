@@ -3901,7 +3901,7 @@ built, in active development, not approved yet;
 
 **An end seated on its member where that member is drawn, a plate's own
 bolts named on the right leg at a joint like another, the measured columns
-traced** (roadmap O44 L7, the owner's answers to L6 of 2026-11-20; built,
+traced** (roadmap O44 L7, from the decisions on L6 of 2026-11-20; built,
 in active development, not approved yet;
 [theory](../theory/joint-layout.md#an-end-seated-where-its-member-is-drawn-the-measuring-traced-l7),
 [joint details](joint-details.md)). No format change.
@@ -3937,26 +3937,26 @@ in active development, not approved yet;
   after writing 4 089 → 3 117 ends, nuts into plates 1 519 → 1 204, joints
   not fitting as given 28 → 35, a run again identical 78/78.
 
-## 2026-11-20 (owner): joint layout L6 answers
+## 2026-11-20 (decided): joint layout L6's questions
 
-The owner, 2026-11-20, on the seven questions of the joint layout's
+**Decision (2026-11-20)** on the seven questions of the joint layout's
 [L6](#2026-11-20-joint-layout-holding-bolts-plates-on-built-up-members-l6)
 (roadmap O44):
 
 1. The flat plates' provisional holding bolts stay as built: two, or the
    most bolts of any one member on the plate. Follow-up: their count from
-   SIA 263 (the owner: "you can try with SIA 263 later"), together with
+   SIA 263 ("you can try with SIA 263 later"), together with
    O45 B, read from the standard itself.
 2. No holding bolts on plates stopping short of the work point nor on
    built-up members yet: accepted. The short plates come next, the
    built-up members later.
-3. J6's plates on built-up members stay (the owner: "we need them for
-   complex cases").
+3. J6's plates on built-up members stay ("we need them for complex
+   cases").
 4. The root radius of a built-up member's angles kept by the nuts: kept.
 5. The order for the clashes after writing (plates into steel left as it
    is, then members left as they are no longer fitting, then heads and
-   nuts against plates) is a starting point, not a fixed rule (the owner:
-   "if it needs change to make it better it should not be a fixed
+   nuts against plates) is a starting point, not a fixed rule ("if it
+   needs change to make it better it should not be a fixed
    decision"): changed where the measurements show a better order or
    approach, said with why.
 6. The difference between main measured again and L5's measured column:
@@ -3969,7 +3969,7 @@ The owner, 2026-11-20, on the seven questions of the joint layout's
 **An index by place in the session, a bundle's branch made ready on the
 exports' thread, and OHL-Design's Sign in to a network window** (ROADMAP
 O17: phase 14's "not built yet" and phase 13's sign-in windows, within
-the owner's approvals of phase 12's question 6 and phase 13; built, in
+the approvals of phase 12's question 6 and phase 13; built, in
 active development, not approved yet;
 [measured](performance.md#synthetic-country-the-rest-of-the-exports-thread-2026-11-20),
 [user guide](../user-guide/sign-in.md),
@@ -4058,7 +4058,7 @@ active development, not approved yet;
   `sign_in` (data model); `bench-offline --during-reach` also measures a
   move while a bundle is brought back.
 
-> **Owner:** (to answer, 2026-11-20; the recommendation after the arrow)
+> **Open questions** (asked 2026-11-20; the recommendation after the arrow)
 > 1. An extent narrowed by an index by place, every candidate tested as
 > before (the same extent, tested)? → yes, as built.
 > 2. A network's database keeps only the main lines' spatial index (a
@@ -4087,8 +4087,8 @@ active development, not approved yet;
 
 **The flat plates' own bolts onto the member running through (L5o), a
 plate on the angle of a built-up member facing the ends (J6's safe part),
-the clashes after writing counted (L5m)** (roadmap O44 L6, the owner's
-order of 2026-11-20; built, in active development, not approved yet;
+the clashes after writing counted (L5m)** (roadmap O44 L6, the order
+decided on 2026-11-20; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#holding-bolts-plates-on-built-up-members-and-the-clashes-after-writing-l6),
 [user guide](../user-guide/joint-layout.md),
 [joint details](joint-details.md)). No format change.
@@ -4121,9 +4121,9 @@ order of 2026-11-20; built, in active development, not approved yet;
   holding is not checked 24 491 → 21 565, not fitting as given 26 → 26, a
   run again identical 78/78.
 
-## 2026-11-20 (owner): joint layout L5 recommendations approved
+## 2026-11-20 (decided): joint layout L5 recommendations approved
 
-The owner, 2026-11-20 ("Go ahead with it"): the eight questions of the
+**Decision (2026-11-20):** "Go ahead with it" — the eight questions of the
 joint layout's [L5](#2026-11-20-joint-layout-ends-moved-to-bolt-directly-l5)
 (roadmap O44) answered as recommended:
 
@@ -4145,15 +4145,15 @@ joint layout's [L5](#2026-11-20-joint-layout-ends-moved-to-bolt-directly-l5)
 
 ## 2026-11-20 (country server, phase 14)
 
-**Scale validation, and the offline export on a thread of its own the
-owner approved the same day** (ROADMAP O17 phase 14 and phase 12's
+**Scale validation, and the offline export on a thread of its own,
+approved the same day** (ROADMAP O17 phase 14 and phase 12's
 question 6; built, in active development, not approved yet;
 [measured](performance.md#synthetic-country-phase-14-scale-validation-and-the-exports-thread-2026-11-20),
 [commands](../user-guide/network-commands.md#measurements-each-but-bench-scoped-edits-the-network-use-a-database-made-for-it),
 [user guide](../user-guide/server.md#offline-working-sets-phase-12-in-active-development)).
 
-- **The exports' thread** (owner, 2026-11-20: phase 12's question 6, "a
-  thread of its own"): an offline working set's export is **decided on
+- **The exports' thread** (**Decision (2026-11-20)** on phase 12's
+  question 6: "a thread of its own"): an offline working set's export is **decided on
   the authority** — the reach checked, the working set seen whole and
   exportable by the user's rights, main's unrecorded changes recorded
   first (a revision, phase 11's rule) and the base taken, the line's and
@@ -4240,7 +4240,7 @@ question 6; built, in active development, not approved yet;
   back runs on the authority; a real country's lines measured on a
   server of their own (the private import measured locally only).
 
-> **Owner:** (to answer, 2026-11-20; the recommendation after the arrow)
+> **Open questions** (asked 2026-11-20; the recommendation after the arrow)
 > 1. An export decided on the authority and written on a thread of its
 > own; a change landing meanwhile marks it stale instead of being
 > replayed into the file? → yes, as built (a replay would make the file
@@ -4269,7 +4269,7 @@ question 6; built, in active development, not approved yet;
 server with its fixes, OIDC sign-in as an option, invitations reissued
 and expiring, backups with a restore drill, migrations refused without
 a recent backup, TLS to a database on another host, Compose files; and
-the checks' worker thread the owner approved the same day** (ROADMAP O17
+the checks' worker thread, approved the same day** (ROADMAP O17
 phase 13; the plan's answer of 2026-11-16: "Compose and OIDC, the owner's
 IT deciding" — both built as options; built, in active development, not
 approved yet;
@@ -4344,7 +4344,7 @@ approved yet;
   `OHL_DATABASE_CA`, rustls with ring (`tokio-postgres-rustls`); **a
   host that is not this computer is refused without TLS** unless
   `sslmode=disable` is said (warned once); no system or bundled roots
-  (the owner's CA). The password from the string or
+  (an own CA). The password from the string or
   `OHL_DATABASE_PASSWORD_FILE`; the PostgreSQL tools get it in their
   environment.
 - **Compose** (`deploy/compose/`): PostgreSQL 17 with PostGIS 3.5 (the
@@ -4354,7 +4354,7 @@ approved yet;
   hours, 28 kept), healthchecks, fake example secrets read as Compose
   secrets; read by a test (YAML), not run here (no Docker). Not needed
   for the desktop.
-- **The checks' worker** (owner, 2026-11-20: phase 10's question 1): a
+- **The checks' worker** (approved 2026-11-20: phase 10's question 1): a
   scoped check runs on a thread of its own from **a snapshot** taken on
   the authority when it starts — its working set and rights decided
   there; the tile index within its 10 km and a copy of each model's line
@@ -4382,7 +4382,7 @@ approved yet;
   per task in the database (migrations, the server, backups); WAL
   archiving driven by `ohl`; OHL-Server's Operations page (stage F).
 
-> **Owner:** (to answer, 2026-11-20; the recommendation after the arrow)
+> **Open questions** (asked 2026-11-20; the recommendation after the arrow)
 > 1. Long work queued behind the commands, one per user, four in all? →
 > yes, as built; with the worker a check no longer holds the edits.
 > 2. A check reads at most 10 km around its working set, a field 2 km? →
@@ -4406,9 +4406,9 @@ approved yet;
 > 10. The checks' worker: a snapshot of the lines within 10 km, the
 > report written on the authority? → yes, as built; the export next.
 
-## 2026-11-20 (owner): country server phases 7, 10, 11 and 12 — recommendations approved
+## 2026-11-20 (decided): country server phases 7, 10, 11 and 12 — recommendations approved
 
-The owner, 2026-11-20: "Go ahead with recommendations" — the open
+**Decision (2026-11-20):** "Go ahead with recommendations" — the
 questions of phases 7, 10, 11 and 12 answered as recommended. Built
 already or "later" items staying in the roadmap; two built with phase 13
 (marked).
@@ -4481,7 +4481,7 @@ already or "later" items staying in the roadmap; two built with phase 13
 **O44, L5** (built 2026-11-20, in active development, not approved yet;
 [theory](../theory/joint-layout.md#ends-moved-to-bolt-directly-one-bolt-through-the-leg-looked-into-l5),
 [user guide](../user-guide/joint-layout.md), [joint details](joint-details.md);
-no format change). From the owner's idea of the same day ("move the 2
+no format change). From an idea of the same day ("move the 2
 diagonal a bit forward maybe to have one bolt on the main leg without them
 touching each other. The second bolt needs the plate anyway but maybe
 shorter"):
@@ -4526,13 +4526,13 @@ whole 49.7 % → 50.4 %, ends 65.0 % → 65.3 %, plates 65 878 → 61 800
 tower. The bend check under the line's
 checking cases: L3's bends 80 % → 57 % pass, J2b's 49 % → 24 % (against the
 one vertical case). The packing plate: +1.0 point of the joints whole on a
-sample. The owner's questions, and the proposals to lay out more joints
+sample. The questions, and the proposals to lay out more joints
 (L5a–L5o, with one way to weigh them per joint), are in the roadmap (O44
 L5).
 
-## 2026-11-20 (owner): joint layout L2, L3, L3b recommendations approved
+## 2026-11-20 (decided): joint layout L2, L3, L3b recommendations approved
 
-The owner, 2026-11-20 ("Go ahead with recommendations"): the questions of
+**Decision (2026-11-20):** "Go ahead with recommendations" — the questions of
 the joint layout's [L2](#2026-11-20-joint-layout-the-bent-plates-own-bolts-clash-aware-planning-l2)
 (six), [L3](#2026-11-20-joint-layout-l2s-follow-ups-a-plate-bent-by-a-few-degrees-l3)
 (six) and [L3b](#2026-11-20-joint-layout-the-bent-ends-turn-the-end-running-back-to-its-bend-l3b)
@@ -4580,7 +4580,7 @@ approved yet;
   an object, or a deny touches the line), narrowed to the working set
   their connection follows on that model, if any; a user who may edit
   every route of the line and follows no working set has no rule (as a
-  project without working sets — the owner's question 1). Tested on both
+  project without working sets — question 1 below). Tested on both
   stores (the store suite's `shared_towers_on_main`) and on the server
   (a route's designer refused deleting the tower another route uses,
   naming it; her move marking the other route stale, its designer told;
@@ -4626,7 +4626,7 @@ approved yet;
   **export on each object of the working set** and something editable
   on each of its routes (a branch over them is made when it comes back);
   its context and neighbours seen only, as a join's replica holds them
-  (the owner's question 3). **What its user may not see is left out and
+  (question 3 below). **What its user may not see is left out and
   counted, never written**: another line's section whose solve reads a
   hidden object (section by section), a neighbour line's library file it
   may not see, and — **decided as conservative** — the line's own
@@ -4635,7 +4635,7 @@ approved yet;
   not recorded in a revision are recorded first, by the exporter, by
   phase 11's rule for a branch over a working set** (a commit records
   only what its user may edit: otherwise refused, "ask whoever may edit
-  them all to commit the main line" — the owner's question 2).
+  them all to commit the main line" — question 2 below).
 - **Recorded**: the file's first revision is the **export's revision**
   (by the exporter, its message naming the export's number and the base);
   the server keeps a row per export (`offline_export`, **network schema
@@ -4644,8 +4644,8 @@ approved yet;
   the hash of its JSON, no object copied —, the working set's objects,
   routes and picks, the reach, the bundles brought back. In the audit
   (`export working set`). **No reservation** (the plan's answer).
-- **Written on the authority** between two commands (synchronously: the
-  owner's question 6), into the requester's file (the command line) or
+- **Written on the authority** between two commands (synchronously:
+  question 6 below), into the requester's file (the command line) or
   sent in the answer (the protocol: base64, within a message's 64 MB).
 - **Meta keys added** (the desktop's format unchanged): `network.offline`
   (the export's record: network, model, user, time, base, export, picks,
@@ -4734,7 +4734,7 @@ approved yet;
   clouds and terrain in an export; a server-made revision of main's
   changes so that any designer may export (now: whoever may record them).
 
-> **Owner:** (answered 2026-11-20: as recommended — [the owner's entry](#2026-11-20-owner-country-server-phases-7-10-11-and-12--recommendations-approved); the recommendation after the arrow)
+> **Questions (asked 2026-11-20). Decision (2026-11-20):** "Go ahead with recommendations" — each as recommended ([the decisions](#2026-11-20-decided-country-server-phases-7-10-11-and-12--recommendations-approved); the recommendation after the arrow)
 > 1. Edits directly on main: a user's routes are those they may edit
 > something on, narrowed to the working set their connection follows; who
 > may edit every route and follows none edits as before? → yes, as built;
@@ -4760,9 +4760,9 @@ approved yet;
 > 9. Library files and settings not changed offline (requests on the
 > network)? → yes, as built.
 
-## 2026-11-20 (owner): country server phase 9's 10 recommendations approved
+## 2026-11-20 (decided): country server phase 9's 10 recommendations approved
 
-The owner, 2026-11-20: "go ahead with recommendations" — the ten
+**Decision (2026-11-20):** "go ahead with recommendations" — the ten
 questions of [phase 9](#2026-11-20-country-server-phase-9) answered as
 recommended:
 
@@ -4789,13 +4789,14 @@ recommended:
     whole (built the same day in the rights' one function, tested).
 
 The branches' use index, left by phase 9, was built with phase 11 too.
-Phase 7's eight questions are not answered yet.
+Phase 7's eight questions were not answered yet that day (decided later
+the same day: [phases 7, 10, 11 and 12](#2026-11-20-decided-country-server-phases-7-10-11-and-12--recommendations-approved)).
 
 ## 2026-11-20 (country server, phase 11)
 
 **Version control at scale: split trees, branches over working sets,
-merges at shared towers; the owner's questions of phases 7 and 9 left
-"with phase 11"** (ROADMAP O17 phase 11; built, in active development,
+merges at shared towers; the questions of phases 7 and 9 left "with
+phase 11"** (ROADMAP O17 phase 11; built, in active development,
 not approved yet;
 [ADR-0013](../adr/0013-country-server.md#versions-at-the-scale-of-a-country),
 [data model](data-model.md#server-database-postgresql),
@@ -4869,7 +4870,7 @@ not approved yet;
   a direct merge is refused, "it needs a review by its owners", a
   review's merge (approved) goes through. Reviews of the whole line are
   its owners' (deciding a review needs review on the whole line).
-- **Rights** (the owner's questions of phase 7, through the one function
+- **Rights** (the questions of phase 7, through the one function
   `ohl_session::rights`): **a commit needs edit only on what it records**
   — the line's changes since its revision, each decided as create, edit
   or delete (a branch made from a line with uncommitted changes records
@@ -4946,7 +4947,7 @@ not approved yet;
   to a network's clients yet (the server's operations are there);
   OHL-Design has no window for branches over a working set yet.
 
-> **Owner:** (answered 2026-11-20: as recommended — [the owner's entry](#2026-11-20-owner-country-server-phases-7-10-11-and-12--recommendations-approved); the recommendation after the arrow)
+> **Questions (asked 2026-11-20). Decision (2026-11-20):** "Go ahead with recommendations" — each as recommended ([the decisions](#2026-11-20-decided-country-server-phases-7-10-11-and-12--recommendations-approved); the recommendation after the arrow)
 > 1. Split trees only on a network's models, the desktop's project file
 > keeping flat trees? → yes, as built (the format unchanged).
 > 2. A model exported with split trees: readable by this build and later
@@ -4977,7 +4978,7 @@ marked stale when it changes** (ROADMAP O17 phase 10; the plan's answers
 of 2026-11-16 — a hidden neighbour computed on the server and reported
 without its details, shared towers checked under each line's cases, the
 worst kept, fields pulling in lines within 500 m, plugin checks declaring
-an optional reach; **owner, 2026-11-20: "You can go ahead with
+an optional reach; **Decision (2026-11-20): "You can go ahead with
 recommendations and the changes to pull nearby lines"** — the engine
 change and the optional plugin-interface step approved; built, in active
 development, not approved yet;
@@ -5017,7 +5018,7 @@ development, not approved yet;
   with its sections within the field distance, the other lines' fields
   **added by size** (their phase angles to this line's not known:
   conservative); the wires beyond the field distance left out — **NOT ON
-  THE SAFE SIDE**, said in every result (the owner's 500 m, a setting).
+  THE SAFE SIDE**, said in every result (500 m as decided, a setting).
 - **Structure loads** (`ohl_scope::loads`): twins (the same type within
   0.5 m) are one tower; under each line's load cases (its own library's,
   else the shipped defaults) every line's sections there solved and the
@@ -5089,7 +5090,7 @@ development, not approved yet;
   shared towers' flexible solve (level 3/4); plugin checks run on the
   server (they run in OHL-Design).
 
-> **Owner:** (answered 2026-11-20: as recommended — [the owner's entry](#2026-11-20-owner-country-server-phases-7-10-11-and-12--recommendations-approved); the recommendation after the arrow)
+> **Questions (asked 2026-11-20). Decision (2026-11-20):** "Go ahead with recommendations" — each as recommended ([the decisions](#2026-11-20-decided-country-server-phases-7-10-11-and-12--recommendations-approved); the recommendation after the arrow)
 > 1. Checks computed on the authority between commands (a long check
 > holds the edits) → a worker thread of their own next, the parts taken
 > on the authority.
@@ -5236,7 +5237,7 @@ not approved yet;
   (a locked kind; an entry that differs, as a change for a maintainer —
   never replaced silently); in the report. **Decided here**: the model
   keeps its own files and no pin until Update library pins (the import
-  keeps the current state, owner 2026-11-16).
+  keeps the current state, decided 2026-11-16).
 - **The export** (decided, as the task asked): the pinned entries must be
   in the file, and are — they are the line's own library files; nothing
   else of the network's library is copied. Its `ols_meta` gains
@@ -5296,7 +5297,7 @@ not approved yet;
   (phase 7 sends a line's file whole to whoever sees it; the network's
   library is filtered per entry); branches' use index (phase 11).
 
-> **Owner:** (to answer, 2026-11-20; the recommendation after the arrow)
+> **Questions (asked 2026-11-20). Decision (2026-11-20):** "go ahead with recommendations" — each as recommended ([the decisions](#2026-11-20-decided-country-server-phase-9s-10-recommendations-approved); the recommendation after the arrow)
 > 1. A release changes no line; lines in design follow the latest by
 > `update-pins --following` (one command for all) and are shown behind:
 > or should a release move every line in design by itself (logged, stale
@@ -5332,9 +5333,9 @@ not approved yet;
 
 **Rights and roles on a network: one function deciding for the commands
 and for everything the server sends; assignments by scope, denies by
-network admins, the audit, "see as user"** (ROADMAP O17 phase 7; the
-owner's "rights and roles applied to almost every element and library",
-2026-11-18; built, in active development, not approved yet;
+network admins, the audit, "see as user"** (ROADMAP O17 phase 7;
+**Decision (2026-11-18):** "rights and roles applied to almost every
+element and library"; built, in active development, not approved yet;
 [ADR-0013](../adr/0013-country-server.md#rights-and-roles-on-almost-every-element-and-library),
 [data model](data-model.md#server-database-postgresql),
 [user guide](../user-guide/server.md#a-networks-server-in-active-development),
@@ -5432,7 +5433,7 @@ owner's "rights and roles applied to almost every element and library",
 - **Who joins**: only the network's users (`net_user`, enabled), each
   with their personal invitation — the general one admits nobody, and
   `ohl network serve --newcomers` is refused on a network (default deny,
-  owner 2026-11-19: "only users an admin added may join a network").
+  decided 2026-11-19: "only users an admin added may join a network").
 - **Rights changes** (`ohl_store_pg::rights::RightsCommand`, the command
   line `ohl network rights …`): users, groups, members and roles by
   network admins only (a membership or a role reaches every scope its
@@ -5493,14 +5494,14 @@ owner's "rights and roles applied to almost every element and library",
   move applied and broadcast p95 9.8 ms; a view of 12 tiles for a
   region's viewer 83 ms (a network admin's 90 ms); the start 2.8 s
   (phase 5: 2.5 s).
-- **Not yet**: the OHL-Server admin app (its plan waits for the owner);
+- **Not yet**: the OHL-Server admin app (its plan awaits a decision);
   rights in the desktop's own server of a project file (unchanged: its
   three roles and edit grants); library locks, requests and releases
   (phase 9: the permissions lock and request exist, the scopes too);
   history, diffs and reviews served to a network's clients (not served
   yet; the stream keeps each change's objects for them); OIDC (phase 13).
 
-> **Owner:** (answered 2026-11-20: as recommended — [the owner's entry](#2026-11-20-owner-country-server-phases-7-10-11-and-12--recommendations-approved); the recommendation after the arrow)
+> **Questions (asked 2026-11-20). Decision (2026-11-20):** "Go ahead with recommendations" — each as recommended ([the decisions](#2026-11-20-decided-country-server-phases-7-10-11-and-12--recommendations-approved); the recommendation after the arrow)
 > 1. A designer of a part of a route may not make new objects there
 > (only a whole route, a region or the line allows it): allow them inside
 > the part as it is after the command? → yes, with branches over working
@@ -5555,8 +5556,8 @@ no format change):
   real towers): looked into, not fixed — the hole is the end of the very
   member the plate is held to, not laid out at that joint, drawn after
   writing where the plan did not see it (its `onto` named only in the
-  planning copy, or its end off its flange); not a simple fix (a question
-  to the owner).
+  planning copy, or its end off its flange); not a simple fix (an open
+  question).
 - Unchanged: the bend check C12, the plugins, the 2° / 5° tolerances, the
   20° bound and the edge-distance rule (L3's questions 4–6 open), C10 (the
   tilted inner-face ends not laid out).
@@ -5565,7 +5566,7 @@ Measured on the 78 private real towers (the theory page): joints laid out
 whole 49.71 % → 49.78 %, ends 64.66 % → 64.85 % ((1) +39 joints whole and
 +199 ends alone, (2) +8 and +132), joints not fitting as given 28 → 28, the
 L3 bends 4 085 → 4 398 (84 % pass the strict check under one vertical case),
-a run again identical 78 of 78, the time per tower 3–6 % more. The owner's
+a run again identical 78 of 78, the time per tower 3–6 % more. The
 questions are in the roadmap (O44 L3b).
 
 ## 2026-11-20 (joint layout: L2's follow-ups, a plate bent by a few degrees L3)
@@ -5595,8 +5596,8 @@ not approved yet; [theory](../theory/joint-layout.md#l2s-follow-ups-2026-11-20),
 - **(c) An `onto` given by hand kept in the record — for every run**: the
   record's `onto=<member>` mark; a run again keeps it.
 - **L3, a plate bent by a few degrees — kept, a switch** (`small_bends`,
-  on): an end at most 20° off its flange (the program's bound, the owner's
-  range) goes first onto a plate bent by as much from step 4's flat plate
+  on): an end at most 20° off its flange (the program's bound, the range
+  decided) goes first onto a plate bent by as much from step 4's flat plate
   — away from the flange, or towards it past the flange's toe, whichever
   moves the member's axis least —, then welded as before. `[plate.bend]`
   as J2b's: **no new format field**. The bend's curved part
@@ -5608,7 +5609,7 @@ not approved yet; [theory](../theory/joint-layout.md#l2s-follow-ups-2026-11-20),
   takes the bend**: unchanged rules (J3, L1 a) — an end flat now stays
   flat, else the end first bottom up, then out lies flat, so the arms' and
   the top's end (or the higher one) takes the bend; preferring the end
-  with fewer members is not built (a question to the owner). The bend
+  with fewer members is not built (an open question). The bend
   check C12 applies unchanged (no contact relief; plugins unchanged).
 
 Measured on the 78 private real towers (the theory page): joints laid out
@@ -5616,11 +5617,11 @@ whole 48.6 % → 49.7 %, ends 61.8 % → 64.7 % (the short plates most of
 Part 1's share), joints not fitting as given 42 → 28, the welded plates
 2 758 → 11 (4 085 bent ones written), a run again identical 78 of 78; the
 L3 bends under the strict check and one vertical case: 83 % pass (median
-usage 0.20). The owner's questions are in the roadmap (O44 L3).
+usage 0.20). The questions are in the roadmap (O44 L3).
 
 ## 2026-11-20 (joint layout: the bent plate's own bolts, clash-aware planning L2)
 
-**O44, the J2b follow-up of L1 and L2 with the owner's ideas of
+**O44, the J2b follow-up of L1 and L2 with the ideas of
 2026-11-19** (built 2026-11-20, in active development, not approved yet;
 [theory](../theory/joint-layout.md#clash-aware-planning-l2),
 [user guide](../user-guide/joint-layout.md),
@@ -5667,11 +5668,11 @@ whole 42.7 % → 48.6 % (the arms and the top 39.5 % → 49.0 %), ends
 56.5 % → 61.8 %, joints not fitting 29.7 % → 24.7 % (as given 41 → 42),
 the clash-kind reasons 36 837 → 22 960 (8 945 of them now said in the
 plan), plates +15 %, a run again identical 78 of 78, the time per tower about the same (median 19.3 s → 17–18 s on six towers laid out back to back; the largest about a tenth more). The
-owner's questions are in the roadmap (O44 L2).
+questions are in the roadmap (O44 L2).
 
-## 2026-11-20 (joint layout: the owner's quick round L1)
+## 2026-11-20 (joint layout: the quick round L1)
 
-**O44 L1 with the owner's ideas of 2026-11-19** (approved the same day in
+**O44 L1 with the ideas of 2026-11-19** (approved the same day in
 this order: L1 the quick round, L2 clash-aware planning, L3 a plate bent
 by a few degrees, L4 a joint's detail copied to the other towers of the
 line; built 2026-11-20, in active development, not approved yet;
@@ -5714,7 +5715,7 @@ after-writing checks alone take the joints not fitting as given from 475
 to 41; with (a), (b) and (d) joints laid out whole 41.5 % → 42.7 %
 (body 44.0 % → 45.2 %, arms and top 38.3 % → 39.5 %), ends 55.3 % →
 56.5 %, plates +4.5 %, a run again identical 78 of 78, the time per tower
-about 1.7 times. The owner's questions are in the roadmap (O44 L1).
+about 1.7 times. The questions are in the roadmap (O44 L1).
 
 ## 2026-11-19 (joint layout: leg splices proposed, bracing through the outer cover)
 
