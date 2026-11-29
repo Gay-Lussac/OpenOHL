@@ -1775,6 +1775,74 @@ fn bottom_up_turns_a_member_to_lie_flat_at_its_end_on_the_body() {
     assert_eq!(run(&r.text, &s, Some(&["N2", "N7"]), true).text, r.text);
 }
 
+/// O44 L34, decision 20 (`LayoutSettings::first_end_flat`, off by
+/// default): the same strut with H's roll set so that it lies flat at N7,
+/// its end out on the arm, and 8° off at N2, its end first bottom up, then
+/// out. Off: H stays flat where it lies flat (not turned, said). On: H is
+/// turned to lie flat at N2, said with [`crate::layout_run::FIRST_END_NOTE`]
+/// and recorded as every roll the run changes; a run again changes nothing.
+#[test]
+fn first_end_flat_turns_a_member_from_the_end_it_lay_flat_at_to_its_first_end() {
+    let base = plan_strut("EA-61x7", 1.5 * 8f64.to_radians().tan());
+    // H's roll that lays it flat at N7 (12° as written lies flat at
+    // neither end): found by the flatness itself.
+    // (The turn the flatness asks for at N7, added to the roll.)
+    let turn = h_flat(&base, "N7").turn.to_degrees();
+    let flat_at_n7 = base.replace(
+        "roll = \"12 deg\"",
+        &format!("roll = \"{:.2} deg\"", 12.0 + turn),
+    );
+    assert!(h_flat(&flat_at_n7, "N7").off < 0.06, "{turn}");
+    assert!(h_flat(&flat_at_n7, "N2").off > 4.0);
+    let before = roll_of(&flat_at_n7, "H");
+    let o = crate::joint_order(&parse(&flat_at_n7));
+    assert!(o.rank_of("N2") < o.rank_of("N7"));
+    // Off (the default): not turned.
+    let off = LayoutSettings {
+        bottom_up: true,
+        ..settings()
+    };
+    assert!(!off.first_end_flat);
+    let r = run(&flat_at_n7, &off, Some(&["N2", "N7"]), true);
+    assert_eq!(roll_of(&r.text, "H"), before, "{:?}", r.notes);
+    assert!(
+        !r.notes
+            .iter()
+            .any(|n| n.contains(crate::layout_run::FIRST_END_NOTE)),
+        "{:?}",
+        r.notes
+    );
+    assert!(h_flat(&r.text, "N7").off < 0.1);
+    // On: turned to its first end, said, recorded.
+    let on = LayoutSettings {
+        first_end_flat: true,
+        ..off.clone()
+    };
+    let r = run(&flat_at_n7, &on, Some(&["N2", "N7"]), true);
+    assert!(
+        r.notes.iter().any(|n| n.starts_with("H: no one roll")
+            && n.contains(crate::layout_run::FIRST_END_NOTE)
+            && n.contains("N2")),
+        "{:?}",
+        r.notes
+    );
+    assert_ne!(roll_of(&r.text, "H"), before);
+    assert!(
+        h_flat(&r.text, "N2").off < 0.1,
+        "{:?}",
+        h_flat(&r.text, "N2")
+    );
+    assert!(h_flat(&r.text, "N7").off > 4.0);
+    assert!(LayoutRecord::of(&parse(&r.text)).rolled.contains_key("H"));
+    let n2 = r.joints.iter().find(|o| o.joint == "N2").unwrap();
+    assert!(
+        n2.written && n2.plan.ends.iter().any(|e| e.member == "H"),
+        "{:?}",
+        n2.plan
+    );
+    assert_eq!(run(&r.text, &on, Some(&["N2", "N7"]), true).text, r.text);
+}
+
 /// The after-writing check of holes in one member (2026-11-20, found
 /// measuring L1): the joint checks' own rule — two holes nearer than their
 /// radii together overlap, one hole (a bolt through both) does not.

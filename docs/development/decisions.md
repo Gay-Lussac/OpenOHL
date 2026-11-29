@@ -8,6 +8,56 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-11-29 (joint layout: the earlier layout taken out on a tick — decision 16; the share of the joints the layout can lay out in the windows and the command line — decision 28; L34)
+
+Built, in active development, not approved yet (roadmap O44 L34).
+
+- **Decision (2026-11-29):** *"16 can be removed if approved"* — the
+  earlier layout at the joints a run now leaves may be taken out when
+  the user approves it. Built: after every run those joints are listed
+  with the plates the earlier run made and the member ends it set
+  (`earlier_layout::left`, `LayoutRun::earlier`), said in the run's
+  notes, on the command line's result and in Lay out joints' preview
+  before Apply (the counts and a list of a fixed height). **Kept by
+  default.** `LayoutSettings::take_out_left` (off), Lay out joints'
+  tick *Take the earlier layout out at the joints this run leaves* (off
+  each time the window opens; applied with the run in one undo step;
+  not an input of the preview) and `ohl-structure-layout run
+  --take-out-left` take them out (`earlier_layout::take_out`): the
+  plates and splices the layout made there, its values at the member
+  ends, its provisional bolts. Values given by hand, a splice changed by
+  hand since and the members' rolls stay; the joints leave the record's
+  joints laid out and keep their reasons; the clashes at the joints
+  asked are counted again. Never at a joint the run wrote, never
+  silently.
+- **Measured** (the eight private towers, laid out before, run again):
+  579 joints the run leaves carry an earlier layout —
+  999 plates and the layout's values at 1 052 member ends.
+  Off: the files of before, byte for byte (compared on three of the
+  towers). On: those gone, nothing else
+  changed (on the three towers run both ways: each joint's outcome the same, the files with 413 plates fewer — the earlier ones); the run's time the same within the measurement (three towers: 1 461 s against 1 517 s of CPU, the clashes counted once more).
+- **Decision 28 in the windows and the command line** (decided
+  2026-11-29: *"28 to 31 ok as recommended"*): the share reads joints
+  whole of the joints the layout can lay out, the joints with nothing
+  to lay out counted apart and said — Lay out joints' preview and
+  `ohl-structure-layout run` (`left_reasons::WholeShare::of_run`: the
+  joints asked that are neither whole nor in the list of joints left),
+  Review the joints left and `ohl-structure-layout left` (a joint with
+  nothing laid out and no reason in the record;
+  `ReviewList::nothing`, `can`, the summary's words). A count only; a
+  joint counted apart stays in the review's list. The eight private
+  towers: 3 420 of 6 365 (53.7 %), 487 apart.
+- **A test for `LayoutSettings::first_end_flat`** (decision 20's
+  setting, off by default): a member lying flat at its end out on an arm
+  and 8° off at its first end stays as it is with the setting off and is
+  turned to its first end, said and recorded, with it on.
+- No format change, no core, interface or plugin change. Interfaces:
+  `LayoutSettings::take_out_left`; `LayoutRun::{earlier, earlier_out}`;
+  `earlier_layout::{EarlierLeft, left, take_out, counts, note}`;
+  `left_reasons::WholeShare`; `ReviewList::{nothing, can}` (the
+  summary's words changed); command line `--take-out-left`, the result
+  lines of `run` and `left`.
+
 ## 2026-11-29 (joint layout: decision 19 finished — a plate where an end's own line runs out of the face, on by default, a practice value; the half turn after a refused lap on; decision 20 read and measured; decisions 28 to 31 — L34)
 
 Built, in active development, not approved yet (roadmap O44 L34).

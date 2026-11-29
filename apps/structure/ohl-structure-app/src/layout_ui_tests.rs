@@ -1692,3 +1692,186 @@ fn a_level_plate_across_two_horizontals_in_the_window() {
     }
     std::fs::remove_dir_all(dir).ok();
 }
+
+/// An invented joint for the earlier layout (O44 L34, decision 16): a leg
+/// in two pieces of other sections through N2 (the run joins nothing
+/// there) and a diagonal D1 with six bolts, which goes onto a plate,
+/// pulled back.
+const EARLIER: &str = r#"format = "ohl-structure"
+version = 18
+id = "earlier-example"
+name = "Earlier layout example"
+kind = "lattice"
+
+[[node]]
+id = "N1"
+point = ["0 m", "0 m", "0 m"]
+support = "fixed"
+
+[[node]]
+id = "N2"
+point = ["0 m", "0 m", "3 m"]
+
+[[node]]
+id = "N3"
+point = ["0 m", "0 m", "6 m"]
+support = "fixed"
+
+[[node]]
+id = "N4"
+point = ["2.5 m", "0 m", "0 m"]
+support = "fixed"
+
+[[member]]
+id = "L1"
+nodes = ["N1", "N2"]
+section = "EA-61x7"
+orientation = "x+y+"
+design = { class = "leg" }
+
+[[member]]
+id = "L2"
+nodes = ["N2", "N3"]
+section = "UA-83x52x6"
+orientation = "x+y+"
+design = { class = "leg" }
+
+[[member]]
+id = "D1"
+nodes = ["N4", "N2"]
+section = "EA-61x7"
+orientation = "y-z+"
+design = { class = "bracing", bolts = { diameter = "16 mm", count = 6 } }
+"#;
+
+/// O44 L34, decision 16: a joint laid out before that a run now leaves
+/// (here: run again with a longest pull-back of 10 mm, which the
+/// diagonal's bolts do not fit) keeps the earlier layout: the window lists
+/// what it is, before Apply, and takes it out only with the tick, in the
+/// same undo step. The window's pictures for the user guide
+/// (`OHL_RENDER_PNG`).
+#[test]
+fn the_earlier_layout_at_a_joint_the_run_leaves_is_listed_and_taken_out_on_a_tick() {
+    const TICK: &str = "Take the earlier layout out at the joints this run leaves";
+    let (first, dir) = open("layout-earlier");
+    drop(first);
+    // The earlier layout: a run with the default settings.
+    let lib =
+        ohl_structure_link::SectionLibrary::load(&dir.join("Sections/example-sections.ohlsec"))
+            .unwrap();
+    let bolts = Default::default();
+    let before_l34 = ohl_structure_link::LayoutSettings {
+        bolt: Some(ohl_structure_link::BoltArea::picked(None, 0.016, None)),
+        ..ohl_structure_link::LayoutSettings::default()
+    };
+    let earlier = ohl_structure_link::lay_out(
+        EARLIER,
+        &ohl_structure_link::RunAsk {
+            library: &lib,
+            bolts: &bolts,
+            settings: &before_l34,
+            preset_fields: Default::default(),
+            joints: None,
+            replace_hand: false,
+        },
+    )
+    .unwrap();
+    assert!(
+        earlier.joints.iter().any(|o| o.joint == "N2" && o.written),
+        "{:?}",
+        earlier.joints
+    );
+    assert!(earlier.text.contains("[[plate]]"), "{}", earlier.text);
+    let tower = dir.join("earlier.ohls");
+    std::fs::write(&tower, &earlier.text).unwrap();
+    let mut h = harness(&tower);
+    menu(&mut h, "Design", "Joint details");
+    h.state_mut().selected = vec![Handle::Joint("N2".into())];
+    h.run_steps(3);
+    let laid = h.state().file.as_ref().unwrap().text();
+    let rec = ohl_structure_link::LayoutRecord::of(h.state().file.as_ref().unwrap().structure());
+    assert!(rec.joints.contains("N2"));
+    assert!(!rec.ends.is_empty() && !rec.made.is_empty());
+    // A run with a longest pull-back of 10 mm leaves N2: the earlier
+    // layout listed, kept.
+    h.state_mut()
+        .open_layout_window(crate::layout_window::Scope::Joint("N2".into()));
+    {
+        let w = h.state_mut().layout_window.as_mut().unwrap();
+        assert!(!w.take_out);
+        w.pull_mm = 10.0;
+    }
+    wait_preview(&mut h);
+    {
+        let w = h.state().layout_window.as_ref().unwrap();
+        let p = w.preview.as_ref().unwrap();
+        let n2 = p.run.joints.iter().find(|o| o.joint == "N2").unwrap();
+        assert!(!n2.written, "{:?}", n2.plan);
+        assert_eq!(p.run.earlier.len(), 1, "{:?}", p.run.earlier);
+        assert!(!p.run.earlier[0].plates.is_empty());
+        assert!(!p.run.earlier_out);
+    }
+    h.run_steps(3);
+    assert!(
+        h.query_all_by_label_contains("were laid out by an earlier run")
+            .next()
+            .is_some()
+    );
+    assert!(
+        h.query_all_by_label_contains("— kept (tick")
+            .next()
+            .is_some()
+    );
+    if ohl_core::env::var_os("OHL_RENDER_PNG").is_some() {
+        h.get_by_label(TICK).scroll_to_me();
+        h.run_steps(3);
+        crate::tool_window_tests::window_shot(
+            &mut h,
+            "Lay out joints",
+            "lay-out-joints-earlier-kept",
+        );
+    }
+    // Nothing changes without the tick; with it, Apply takes it out.
+    assert_eq!(h.state().file.as_ref().unwrap().text(), laid);
+    h.get_by_label(TICK).click();
+    h.run_steps(3);
+    assert!(h.state().layout_window.as_ref().unwrap().take_out);
+    assert!(
+        h.query_all_by_label_contains("taken out when you apply")
+            .next()
+            .is_some()
+    );
+    if ohl_core::env::var_os("OHL_RENDER_PNG").is_some() {
+        h.get_by_label(TICK).scroll_to_me();
+        h.run_steps(3);
+        crate::tool_window_tests::window_shot(
+            &mut h,
+            "Lay out joints",
+            "lay-out-joints-earlier-out",
+        );
+    }
+    wait_apply(&mut h);
+    h.get_all_by_label_contains("Apply (")
+        .next()
+        .unwrap()
+        .click();
+    h.run_steps(2);
+    assert!(h.state().layout_window.is_none());
+    let f = h.state().file.as_ref().unwrap();
+    assert_ne!(f.text(), laid);
+    assert!(f.undo_name().unwrap().starts_with("Lay out joints"));
+    let rec = ohl_structure_link::LayoutRecord::of(f.structure());
+    assert!(!rec.joints.contains("N2"));
+    assert!(rec.hand.contains_key("N2"));
+    assert!(rec.ends.keys().all(|(_, j)| j != "N2"), "{:?}", rec.ends);
+    assert!(rec.made.values().all(|(j, _)| j != "N2"), "{:?}", rec.made);
+    let msg = h.state().message.clone().map(|m| m.0).unwrap_or_default();
+    assert!(
+        msg.contains("the earlier layout taken out at 1 joint(s)"),
+        "{msg}"
+    );
+    // One undo step takes it back.
+    h.state_mut().file.as_mut().unwrap().undo();
+    assert_eq!(h.state().file.as_ref().unwrap().text(), laid);
+    std::fs::remove_dir_all(dir).ok();
+}

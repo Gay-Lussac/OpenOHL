@@ -5999,6 +5999,81 @@ is kept as: the first end where none lies flat, else the end that lies
 flat (an open question in the roadmap: a weighed form, kept member by
 member only where its joints are no worse, would be the next step).
 
+#### The earlier layout at the joints a run leaves (decision 16)
+
+(Built 2026-11-29, in active development, not approved yet.
+**Decision (2026-11-29):** *"16 can be removed if approved"* — the
+earlier layout may be taken out when the user approves it. The code:
+`earlier_layout` (`left`, `take_out`), `LayoutSettings::take_out_left`
+(off), `LayoutRun::earlier`, `earlier_out`; Lay out joints' tick;
+`ohl-structure-layout run --take-out-left`. **No format change.**)
+
+A run writes the joints it lays out and leaves every other joint exactly
+as it was, with why. On a file laid out before, a joint the run now
+leaves therefore keeps the earlier layout: its plates and the values at
+its member ends. Since the plates' rules (step 3) that matters — the
+earlier layout's plates at such a joint may be held by nothing, thinner
+than the least thickness or longer than the bound allows, and they are
+still drawn, counted and checked.
+
+- **Listed, always.** After the run, per joint asked and not written,
+  the layout record of the written file is read: the plates (and
+  splices) the layout made there and the member ends with a value it set
+  (a mark that is no field of the file — a lap, an end bolted flat —
+  does not count). The window shows the counts and the list before
+  Apply; the run's notes say *"an earlier layout kept at 3 joint(s) this
+  run leaves (…): 4 plate(s) it made and its values at 7 member end(s)
+  stay in the file, listed as left with why — a run takes them out only
+  when asked …"*.
+- **Taken out only when asked.** With the setting, each such joint's
+  automatic values are taken out as a run takes them out before it
+  writes a joint anew (`strip_joint`): the plates the layout made, its
+  values at the member ends, its provisional bolts. **Values given by
+  hand stay**; a splice the layout made that was changed by hand since
+  stays, with its members' ends onto it; the members' rolls stay (one
+  roll for the whole member, weighed by the run over all its joints).
+  The joint leaves the record's joints laid out and keeps its reasons
+  (it stays in the list of joints left). The clashes at the joints asked
+  are counted again on the file as it then is. The notes say *"the
+  earlier layout taken out at 3 joint(s) this run leaves (…): 4 plate(s)
+  it made and its values at 7 member end(s) — asked for (off by
+  default); values given by hand kept; …"*.
+- **Never at a joint the run wrote** (there the run itself replaced the
+  earlier layout), never silently, and in the window not before Apply:
+  the tick is not an input of the preview — the take-out is made on the
+  preview's result when applying, in the same undo step.
+
+**On the safe side.** Off, nothing changes (the files of before, byte
+for byte). On, steel that today's rules refuse is removed from the
+model and the joint stands as not laid out, listed for a hand detail: no
+check passes for it. *Not on the safe side would be the opposite* — an
+earlier plate that nothing holds left in a file and read as a detail;
+that is why the count of such joints is said in the notes of every run.
+
+**Measured** (the eight private towers, files laid out before, run
+again; counted with the probe): 579 joints the run leaves carry
+an earlier layout — 999 plates and the layout's values at
+1 052 member ends. Off: the written files are those of the run
+before, byte for byte (compared on three of the towers). On: those plates and values are gone and nothing
+else differs — joints whole, ends laid out and plates at the joints
+written the same (on the three towers run both ways: each joint's outcome the same, the files with 413 plates fewer — the earlier ones); the run's time the same within the measurement (three towers: 1 461 s against 1 517 s of CPU, the clashes counted once more).
+
+#### The share of joints whole (decision 28)
+
+(2026-11-29; `left_reasons::WholeShare`, `joint_review::ReviewList::nothing`.)
+**Decision (2026-11-29):** *"28 to 31 ok as recommended"* — the joints
+with nothing the layout lays out are counted apart. The preview of Lay
+out joints, the review of the joints left and `ohl-structure-layout`
+(`run`, `left`) now give the joints whole as a share of **the joints the
+layout can lay out** — whole plus left for a person to check —, and say
+how many joints have nothing to lay out beside it: every member running
+on, none bolting there, or only members the layout does not lay out. In
+a run that is every joint asked that is neither whole nor in the list of
+joints left; in a file read later, a joint that has nothing laid out and
+no reason in the record. A count only. On the eight private towers:
+3 420 whole of 6 365 (53.7 %), 487 apart, of
+6 852 asked.
+
 ### A plate's thickness from the stock list, by the bound of its free length
 
 (Built and measured on the eight private towers 2026-11-29; in active
@@ -6463,6 +6538,7 @@ the same towers:
 | A joint written with its laps weighed against its plan without them (L34, `LayoutSettings::lap_weighed`) | on | question 17 as recommended; measured on the eight private towers: 58 joints better, none worse, 54 plates fewer (5 095 to 5 041), the joints laid out worse with lap first than without it 94 to 36, the run 4 % longer ([the lap weighed joint by joint](#the-lap-weighed-joint-by-joint)); off: as before 2026-11-29 |
 | A member's half turn weighed once more where its lapped end is refused after writing (L34, `LayoutSettings::lap_turn_again`) | off | question 24 as recommended; measured on the eight private towers: no effect (the turn chosen is taken back by the run, the files the same on and off; not traced yet), no measurable time |
 | The most a light end's own line may run out of the flange's face and the end still be pulled in (L34, `LayoutSettings::pull_flat_line`) | 5° (off: as wide as the pull-in; built in part) | decision 19; at 2° (the flatness, the value meant: the program's, a practice value): measured on the eight private towers, run again on files laid out with the pull-in (before → with the limit): ends pulled in 512 → 414, joints whole 3 473 → 3 420 (6 gained, 59 lost), 33 joints better and 248 worse, ends laid out 12 941 → 12 752, plates 4 999 → 5 072 (bent 479 → 585), the run 3 % shorter; not yet reaching ends a file already marks as pulled in ([only a twist is pulled in](#only-a-twist-is-pulled-in-decision-19)); as wide as the pull-in: as before |
+| The earlier layout taken out at the joints the run leaves (L34, `LayoutSettings::take_out_left`) | off | decision 16: nothing of a file is taken out unasked; measured on the eight private towers run again: 579 joints left with an earlier layout (999 plates, 1 052 member ends) — off, the files of before; on, those gone, nothing else changed ([the earlier layout](#the-earlier-layout-at-the-joints-a-run-leaves-decision-16)) |
 | One bolt through two light ends and the flange (L34, `LayoutSettings::shared_bolt`; the grid of the common point 2 mm, at most 80 points worked out in full, the bolts within 1 mm to count as one: the program's values) | on | decision 2; measured on the eight private towers: 51 pairs share a bolt, 50 joints better, none worse, 42 plates fewer (5 041 to 4 999), 8 more joints whole (3 465 to 3 473); off: the files of before, byte for byte; the run 3 % longer (2 886 to 2 983 s of CPU) |
 | L1's guard's fallback taken back where it writes the joint worse (L32, `LayoutSettings::guard_taken_back`) | on | measured on the eight private towers (a run without L28 item 1): 65 joints better, 2 worse, the run 11 % longer ([item 2's joints traced](#item-2s-joints-laid-out-worse-traced-l32)); off: as before |
 

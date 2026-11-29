@@ -733,6 +733,17 @@ pub struct LayoutSettings {
     /// page) — the decision's "mostly" is kept as: the first end where none
     /// lies flat, else the end that lies flat.
     pub first_end_flat: bool,
+    /// O44 L34 (decision 16 of 2026-11-29: *"16 can be removed if
+    /// approved"*): at the joints this run leaves (not written) that an
+    /// earlier layout laid out, that earlier layout is **taken out** — the
+    /// plates it made there and the values it set at the member ends —
+    /// instead of kept ([`crate::earlier_layout`]): said in the run's notes
+    /// with how many plates and ends went and where, listed in
+    /// [`crate::LayoutRun::earlier`]. Values given by hand stay. **Off by
+    /// default**: nothing of a file is taken out unasked (Lay out joints'
+    /// tick shows what would go before Apply; `ohl-structure-layout run
+    /// --take-out-left`). Not an input of a joint's plan.
+    pub take_out_left: bool,
     /// O44 L34 (the review's points 3 and 8 together, question 13's
     /// recommendation): the plate thicknesses a plate may be **raised** to
     /// where the least thickness does not do, m, ascending — where the
@@ -909,6 +920,7 @@ impl Default for LayoutSettings {
             pull_flat_bolts: PULL_FLAT_BOLTS,
             pull_flat_line: PULL_FLAT_LINE,
             first_end_flat: false,
+            take_out_left: false,
             plate_stock: PLATE_STOCK_START.to_vec(),
         }
     }

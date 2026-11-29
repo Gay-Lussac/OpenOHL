@@ -270,6 +270,11 @@ pub struct LayoutWindow {
     /// O44 L30: Solve the clashes after the run at every joint it leaves
     /// not whole (off by default: slow).
     pub solve_left: bool,
+    /// O44 L34 (decision 16): with Apply, the earlier layout taken out at
+    /// the joints this run leaves (off by default; what would go is
+    /// listed in the preview either way). Not an input of the preview:
+    /// the take-out is made on the preview's result when applying.
+    pub take_out: bool,
     /// The preview.
     pub preview: Option<Preview>,
     job: Job<Preview>,
@@ -522,6 +527,7 @@ impl StructureApp {
             welded: rec.as_ref().is_some_and(|r| r.welded),
             replace: false,
             solve_left: false,
+            take_out: false,
             preview: None,
             job: None,
             error: None,
@@ -1194,6 +1200,18 @@ impl StructureApp {
                      joint left, more on a busy machine — hours on a large tower (measured; see \
                      the user guide).",
                 );
+                ui.checkbox(
+                    &mut w.take_out,
+                    "Take the earlier layout out at the joints this run leaves",
+                )
+                .on_hover_text(
+                    "Off (the default): a joint this run does not lay out keeps what an earlier \
+                     run made there — its plates and the values it set at the member ends —, \
+                     listed as left with why. On: with Apply those plates and values are taken \
+                     out (values given by hand stay), in the same undo step; the joint is then \
+                     as never laid out and stays listed for a hand detail. What would go is \
+                     listed below before you apply.",
+                );
                 ui.separator();
                 // The preview.
                 let busy = w.job.is_some();
@@ -1213,6 +1231,7 @@ impl StructureApp {
                     }
                     Some(p) => {
                         layout_summary(ui, p);
+                        layout_earlier(ui, p, w.take_out);
                         layout_turns(ui, p, &mut w.turns, &mut w.plane_ticks);
                         layout_flange_turns(ui, p, &mut w.flange_ticks);
                         in_line = layout_in_line(ui, p);
@@ -1233,11 +1252,15 @@ impl StructureApp {
                     .as_ref()
                     .is_some_and(|p| p.key == key && p.revision == revision);
                 let n = w.preview.as_ref().map_or(0, |p| p.run.laid_out().count());
+                // (L34, decision 16) With the tick, a run that lays out
+                // nothing still has the earlier layout to take out.
+                let out = w.take_out
+                    && w.preview.as_ref().is_some_and(|p| !p.run.earlier.is_empty());
                 use ohl_ui::tool_window::{Keys, Pressed, buttons};
                 match buttons(
                     ui,
                     &format!("Apply ({n} joints)"),
-                    ready && n > 0,
+                    ready && (n > 0 || out),
                     Some(if ready {
                         "Nothing to lay out"
                     } else {
@@ -1320,7 +1343,43 @@ impl StructureApp {
                 Err(e) => (e, true),
             });
         }
-        if apply && let Some(p) = w.preview.take() {
+        if apply && let Some(mut p) = w.preview.take() {
+            // (L34, decision 16) The earlier layout at the joints the run
+            // leaves taken out where ticked: the same undo step.
+            let mut taken = String::new();
+            if w.take_out && !p.run.earlier.is_empty() {
+                let lib = self.loads.sections.clone();
+                let bolts = self.bolt_library();
+                let s = w.settings(&bolts.0);
+                let ask = ohl_structure_link::RunAsk {
+                    library: &lib,
+                    bolts: &bolts.0,
+                    settings: &s,
+                    preset_fields: BTreeMap::new(),
+                    joints: None,
+                    replace_hand: false,
+                };
+                match ohl_structure_link::earlier_layout::take_out(p.run.clone(), &ask) {
+                    Ok(r) => {
+                        let (plates, ends) = ohl_structure_link::earlier_layout::counts(&r.earlier);
+                        taken = format!(
+                            "; the earlier layout taken out at {} joint(s) the run leaves \
+                             ({plates} plate(s), the layout's values at {ends} member end(s))",
+                            r.earlier.len()
+                        );
+                        p.run = r;
+                    }
+                    Err(e) => {
+                        self.message = Some((
+                            format!("The earlier layout could not be taken out: {e}"),
+                            true,
+                        ));
+                        w.preview = Some(p);
+                        self.layout_window = Some(w);
+                        return;
+                    }
+                }
+            }
             let laid = p.run.laid_out().count();
             let hand = p.run.for_hand().count();
             let plates: usize = p.run.laid_out().map(|o| o.plates.len()).sum();
@@ -1334,8 +1393,8 @@ impl StructureApp {
             }
             self.message = Some((
                 format!(
-                    "{laid} joint(s) laid out ({plates} plate(s), one undo step){}; clashes at \
-                     them {} to {}",
+                    "{laid} joint(s) laid out ({plates} plate(s), one undo step){}{taken}; clashes \
+                     at them {} to {}",
                     if hand > 0 {
                         format!(
                             ", {hand} need a hand detail (Design › Review the joints left… lists \
@@ -1630,6 +1689,15 @@ fn layout_summary(ui: &mut egui::Ui, p: &Preview) {
         "{like} of the joints laid out took the plan of a joint like them (the tower's symmetry, \
          a repeated panel: planned once per kind, checked for clashes in their own place)"
     ));
+    // (L34, decision 28) The share of the joints the layout can lay out;
+    // those with nothing to lay out counted apart.
+    let share = ohl_structure_link::left_reasons::WholeShare::of_run(&p.run);
+    ui.label(format!("{}.", share.words())).on_hover_text(
+        "Whole: written with no member end left for a hand detail, no plate that nothing holds \
+         and no clash left. The share is of the joints the layout can lay out; a joint with \
+         nothing to lay out (every member runs on, none bolts there, or only members the layout \
+         does not lay out) is counted apart, neither whole nor left.",
+    );
     let shifted = p
         .run
         .laid_out()
@@ -1648,16 +1716,61 @@ fn layout_summary(ui: &mut egui::Ui, p: &Preview) {
             .color(ui.visuals().warn_fg_color),
         );
     }
-    for n in p.run.notes.iter().take(3) {
-        ui.label(egui::RichText::new(n).small().weak());
+    // (The note of an earlier layout kept is the line below this, which
+    // also says when the tick takes it out.)
+    let notes: Vec<&String> = p
+        .run
+        .notes
+        .iter()
+        .filter(|n| !n.starts_with(ohl_structure_link::earlier_layout::KEPT_NOTE))
+        .collect();
+    for n in notes.iter().take(3) {
+        ui.label(egui::RichText::new(n.as_str()).small().weak());
     }
-    if p.run.notes.len() > 3 {
+    if notes.len() > 3 {
         ui.label(
-            egui::RichText::new(format!("… {} more notes", p.run.notes.len() - 3))
+            egui::RichText::new(format!("… {} more notes", notes.len() - 3))
                 .small()
                 .weak(),
         );
     }
+}
+
+/// O44 L34 (decision 16): what an earlier layout left at the joints this
+/// run leaves — how many plates and member ends, and where (a list of a
+/// fixed height) —, kept or, with the tick, taken out with Apply. Always
+/// visible where there is any: what a deletion takes with it.
+fn layout_earlier(ui: &mut egui::Ui, p: &Preview, take_out: bool) {
+    let list = &p.run.earlier;
+    if list.is_empty() {
+        return;
+    }
+    let (plates, ends) = ohl_structure_link::earlier_layout::counts(list);
+    let head = format!(
+        "{} joint(s) this run leaves were laid out by an earlier run: {plates} plate(s) it made \
+         and its values at {ends} member end(s) — {}",
+        list.len(),
+        if take_out {
+            "taken out when you apply (values given by hand stay; the same undo step)."
+        } else {
+            "kept (tick \"Take the earlier layout out…\" above to take them out with Apply)."
+        }
+    );
+    let text = egui::RichText::new(head);
+    ui.label(if take_out {
+        text.color(ui.visuals().warn_fg_color)
+    } else {
+        text
+    });
+    egui::ScrollArea::vertical()
+        .id_salt("layout-earlier-list")
+        .max_height(96.0)
+        .auto_shrink([false, true])
+        .show(ui, |ui| {
+            for e in list {
+                ui.label(egui::RichText::new(e.words()).small());
+            }
+        });
 }
 
 /// O44 L13 (the decisions on L12's questions 4 and 5): the leg and

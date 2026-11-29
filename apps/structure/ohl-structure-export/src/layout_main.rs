@@ -63,6 +63,11 @@ struct RunArgs {
     /// The bolt's diameter, mm, for the ends without bolts of their own.
     #[arg(long, default_value_t = 16.0)]
     bolt_diameter: f64,
+    /// The longest pull-back, mm: how far a member's steel may stop from
+    /// the work point before a shift is tried (Lay out joints' setting of
+    /// the same name; not from a standard).
+    #[arg(long, default_value_t = 300.0)]
+    pull_back: f64,
     /// After the run, Solve the clashes at every joint left not whole,
     /// applied only where the joint gets better and every joint around is
     /// no worse (every turn and move said, marked).
@@ -123,6 +128,15 @@ struct RunArgs {
     /// such a member stays flat where it lies flat.
     #[arg(long)]
     first_end_flat: bool,
+    /// O44 L34 (decision 16): at the joints this run leaves that an
+    /// earlier layout laid out, take that earlier layout out — the plates
+    /// it made there and the values it set at the member ends (values
+    /// given by hand stay); said in the notes and on the result line with
+    /// how many plates and ends went. Off by default: such a joint keeps
+    /// the earlier layout, listed as left with why, and the result line
+    /// says how much is kept.
+    #[arg(long)]
+    take_out_left: bool,
     /// O44 L34: a joint written with a lapped end is not weighed against
     /// its plan without the lap, as before 2026-11-29 (by default a joint
     /// that lays out fewer ends with its laps after the checks after
@@ -192,6 +206,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
             a.bolt_diameter / 1000.0,
             None,
         )),
+        pull_back: a.pull_back / 1000.0,
         exact_plan: true,
         clash_tries: true,
         solve_left: a.solve_left,
@@ -200,6 +215,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         pull_flat: a.pull_flat,
         pull_flat_line: a.pull_flat_line,
         first_end_flat: a.first_end_flat,
+        take_out_left: a.take_out_left,
         lap_weighed: !a.laps_unweighed,
         shared_bolt: !a.no_shared_bolt,
         lap_turn_again: !a.no_lap_turn_again,
@@ -243,14 +259,15 @@ fn run(a: &RunArgs) -> Result<(), String> {
             println!("note: {n}");
         }
     }
-    let whole = r.laid_out().filter(|o| o.hand.is_empty()).count();
-    let left = left_reasons::joints_left_of_run(&r);
+    // (L34, decision 28) The share of the joints the layout can lay out;
+    // those with nothing to lay out counted apart.
+    let share = left_reasons::WholeShare::of_run(&r);
     let solved = r.solved.len();
     println!(
-        "{}: {} joints asked, {whole} laid out whole, {} left for a person to check{}; {:.0} s → {}",
+        "{}: {} joints asked, {}{}; {:.0} s → {}",
         a.file.display(),
         r.joints.len(),
-        left.len(),
+        share.words(),
         if a.solve_left {
             format!(" (Solve the clashes after the run solved {solved})")
         } else {
@@ -259,6 +276,26 @@ fn run(a: &RunArgs) -> Result<(), String> {
         r.seconds,
         a.output.display()
     );
+    // (L34, decision 16) The earlier layout at the joints the run leaves:
+    // taken out where asked, else kept — said either way.
+    if !r.earlier.is_empty() {
+        let (plates, ends) = ohl_structure_link::earlier_layout::counts(&r.earlier);
+        println!(
+            "{} joint(s) this run leaves had an earlier layout: {plates} plate(s) and the \
+             layout's values at {ends} member end(s) {}",
+            r.earlier.len(),
+            if r.earlier_out {
+                "taken out (--take-out-left)"
+            } else {
+                "kept in the file (--take-out-left takes them out)"
+            }
+        );
+        if a.notes {
+            for e in &r.earlier {
+                println!("    {}", e.words());
+            }
+        }
+    }
     Ok(())
 }
 
@@ -318,17 +355,18 @@ fn left(a: &LeftArgs) -> Result<(), String> {
             );
         }
     }
-    let n = t.nodes.len().max(1);
-    let pct = |k: usize| 100.0 * k as f64 / n as f64;
+    // (L34, decision 28) The share of the joints the layout can lay out
+    // (whole and left); the others counted apart.
+    let share = left_reasons::WholeShare {
+        whole: whole.len(),
+        left: left.len(),
+        nothing: others,
+    };
     println!(
-        "\n{} joints: {} laid out whole ({:.1} %), {} left for a person to check ({:.1} %), {} \
-         not in the layout record (nothing for the layout there, or never laid out)",
+        "\n{} joints: {} (not in the layout record: nothing for the layout there, or never \
+         laid out)",
         t.nodes.len(),
-        whole.len(),
-        pct(whole.len()),
-        left.len(),
-        pct(left.len()),
-        others
+        share.words()
     );
     println!("\nclass                joints (main)  joints (any)  ends   what to look at");
     for (c, (main, any, ends)) in left_reasons::counts(&left) {

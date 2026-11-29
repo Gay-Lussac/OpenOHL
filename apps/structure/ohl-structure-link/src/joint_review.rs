@@ -244,13 +244,51 @@ impl ReviewList {
         v.into_iter().map(|(_, r)| r).collect()
     }
 
-    /// The counts in one line: "312 of 400 joints laid out whole, 88 left
-    /// (12 reviewed)".
+    /// The joints left with nothing to lay out (O44 L34, decision 28 of
+    /// 2026-11-29): a layout run is recorded, nothing is laid out there
+    /// and the record keeps no reason — every member running on, none
+    /// bolting there, only members the layout does not lay out, or a
+    /// joint no run was asked for. Counted apart from the share of joints
+    /// whole; still rows of the list (their group [`NO_REASON`]).
+    pub fn nothing(&self) -> usize {
+        if !self.run {
+            return 0;
+        }
+        self.rows
+            .iter()
+            .filter(|r| !r.written && r.reasons.is_empty())
+            .count()
+    }
+
+    /// The joints the layout can lay out: those counted without the ones
+    /// with nothing to lay out ([`ReviewList::nothing`]).
+    pub fn can(&self) -> usize {
+        self.total - self.nothing()
+    }
+
+    /// The counts in one line (O44 L34, decision 28: the share of the
+    /// joints the layout can lay out, those with nothing to lay out
+    /// counted apart): "312 of the 400 joints the layout can lay out laid
+    /// out whole (78 %), 88 left; 25 more with nothing to lay out, counted
+    /// apart — 113 in the list (12 reviewed)".
     pub fn summary(&self) -> String {
+        let nothing = self.nothing();
+        let can = self.can();
+        let pct = if can > 0 {
+            format!(" ({:.0} %)", 100.0 * self.whole as f64 / can as f64)
+        } else {
+            String::new()
+        };
+        let apart = if nothing > 0 {
+            format!("; {nothing} more with nothing to lay out, counted apart")
+        } else {
+            String::new()
+        };
         format!(
-            "{} of {} joints laid out whole, {} left ({} reviewed)",
+            "{} of the {can} joints the layout can lay out laid out whole{pct}, {} left{apart} — \
+             {} in the list ({} reviewed)",
             self.whole,
-            self.total,
+            self.left() - nothing,
             self.left(),
             self.reviewed()
         )
