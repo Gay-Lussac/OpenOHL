@@ -10,7 +10,14 @@
 //!
 //! - **The setting** ([`Line::reference`], [`StructureReference`]): a
 //!   weather case, by name — typically the survey day's temperature and
-//!   wind. None: as before, bit for bit.
+//!   wind — or each section in its own case
+//!   ([`StructureReference::each_section`], decided 2026-11-29: "i would
+//!   like to be able to choose the line's own as the first choice so that
+//!   if we implemented a thermal caluclation with weather data
+//!   corresponding to the survey data, we can show it"; line file version
+//!   24): the sections' display cases, each section's weather as surveyed,
+//!   kept with the state ([`ReferenceState::sections`]). None: as before,
+//!   bit for bit.
 //! - **The state** ([`ReferenceState`]): that case solved once with the
 //!   structures flexible (level 3: [`crate::solve::flexible`], done by
 //!   `ohl-loads`, which reads the structures' models), kept with the
@@ -46,6 +53,7 @@
 //!   structure body is not deflected).
 
 use std::borrow::Cow;
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
@@ -56,8 +64,15 @@ use crate::{Line, Point};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StructureReference {
-    /// The weather case (its name).
+    /// The weather case (its name; empty with [`Self::each_section`]).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub case: String,
+    /// Each section in its own case (line file version 24, written only
+    /// when set; decided 2026-11-29): the sections' display cases (the
+    /// first of each, OHL-Design's Sections table) — which case each
+    /// section takes is kept with the state ([`ReferenceState::sections`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub each_section: bool,
     /// The state solved in it (none: not solved yet — the structures as
     /// drawn, said).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -72,7 +87,9 @@ impl PartialEq for StructureReference {
     /// The setting and the state (the status is the program's knowledge,
     /// not the line's content).
     fn eq(&self, other: &Self) -> bool {
-        self.case == other.case && self.state == other.state
+        self.case == other.case
+            && self.each_section == other.each_section
+            && self.state == other.state
     }
 }
 
@@ -81,8 +98,27 @@ impl StructureReference {
     pub fn new(case: &str) -> Self {
         Self {
             case: case.to_owned(),
+            each_section: false,
             state: None,
             status: ReferenceStatus::Unchecked,
+        }
+    }
+
+    /// The setting of each section in its own case, not solved yet.
+    pub fn each_section() -> Self {
+        Self {
+            each_section: true,
+            ..Self::new("")
+        }
+    }
+
+    /// The setting in words, as the results name it: `reference case
+    /// "X"`, or `reference of each section's own case`.
+    pub fn named(&self) -> String {
+        if self.each_section {
+            "reference of each section's own case".to_owned()
+        } else {
+            format!("reference case \"{}\"", self.case)
         }
     }
 }
@@ -111,8 +147,23 @@ pub enum ReferenceStatus {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ReferenceState {
-    /// The case it was solved in (another case set since: out of date).
+    /// The case it was solved in (another case set since: out of date;
+    /// empty: each section in its own, [`Self::sections`]).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub case: String,
+    /// Solved with each section in its own case (line file version 24;
+    /// empty: in [`Self::case`]): per section id the weather case's name
+    /// — its display case when solved. Another case of a section since:
+    /// out of date.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sections: BTreeMap<String, String>,
+    /// With [`Self::sections`]: the case each flexible structure's own
+    /// wind and ice were taken in (by structure id) — of the cases of the
+    /// sections it holds, the one whose own wind and ice deflect it most
+    /// (`ohl_loads::reference::solve_reference_each_section`); its
+    /// deflected body is drawn in it again.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub structure_cases: BTreeMap<String, String>,
     /// The calculation level it was solved at (3; 4 once built).
     pub level: u8,
     /// What it was solved from.
@@ -133,6 +184,35 @@ pub struct ReferenceState {
     /// that solved it.
     #[serde(default)]
     pub seconds: f64,
+}
+
+impl ReferenceState {
+    /// Solved with each section in its own case ([`Self::sections`]).
+    pub fn each_section(&self) -> bool {
+        !self.sections.is_empty()
+    }
+
+    /// The different cases of its sections, each once, sorted.
+    pub fn section_cases(&self) -> Vec<&str> {
+        let mut names: Vec<&str> = self.sections.values().map(String::as_str).collect();
+        names.sort_unstable();
+        names.dedup();
+        names
+    }
+
+    /// What it was solved in, as the results name it: `case "X"`, or
+    /// `each section's own case (N different cases)`.
+    pub fn named(&self) -> String {
+        if self.each_section() {
+            let n = self.section_cases().len();
+            format!(
+                "each section's own case ({n} different case{})",
+                if n == 1 { "" } else { "s" }
+            )
+        } else {
+            format!("case \"{}\"", self.case)
+        }
+    }
 }
 
 /// An attachment point of a flexible structure in the reference state.
@@ -186,6 +266,12 @@ pub struct ReferenceFingerprint {
     /// empty: none — a state solved before they existed reads so).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub feet: String,
+    /// Each section in its own case ([`ReferenceState::sections`]): per
+    /// weather case's name its weather (empty: one case — then `case`
+    /// is its weather; with these, `case` is which case each section
+    /// takes).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub cases: BTreeMap<String, String>,
 }
 
 impl ReferenceFingerprint {
@@ -206,6 +292,52 @@ impl ReferenceFingerprint {
         }
         if self.feet != now.feet {
             out.push("the foot movements");
+        }
+        if self.cases != now.cases {
+            out.push("the weather of the sections' cases");
+        }
+        out
+    }
+
+    /// [`Self::changed`] in words naming the cases: with each section in
+    /// its own case, "which case each section takes" and "the weather of
+    /// case "X"" (at most three named) in place of the reference case's
+    /// weather; else the same words.
+    pub fn changed_words(&self, now: &Self) -> Vec<String> {
+        if self.cases.is_empty() && now.cases.is_empty() {
+            return self.changed(now).into_iter().map(str::to_owned).collect();
+        }
+        let mut out: Vec<String> = self
+            .changed(now)
+            .into_iter()
+            .filter(|w| {
+                *w != "the reference case's weather" && *w != "the weather of the sections' cases"
+            })
+            .map(str::to_owned)
+            .collect();
+        if self.case != now.case {
+            out.push("which case each section takes".to_owned());
+        }
+        let mut names: Vec<&str> = self
+            .cases
+            .iter()
+            .filter(|(name, w)| now.cases.get(*name).is_some_and(|x| x != *w))
+            .map(|(name, _)| name.as_str())
+            .collect();
+        if !names.is_empty() {
+            let more = names.len().saturating_sub(3);
+            names.truncate(3);
+            let quoted: Vec<String> = names.iter().map(|n| format!("\"{n}\"")).collect();
+            out.push(format!(
+                "the weather of case{} {}{}",
+                if quoted.len() + more == 1 { "" } else { "s" },
+                quoted.join(", "),
+                if more > 0 {
+                    format!(" and {more} more")
+                } else {
+                    String::new()
+                }
+            ));
         }
         out
     }
@@ -448,11 +580,11 @@ impl Line {
             Some(f) => format!("{why} — {f}"),
             None => why,
         };
+        let named = r.named();
         let Some(state) = &r.state else {
             return Some(instead(format!(
-                "reference case \"{}\" not solved yet: structures as drawn (Line › Criteria › \
-                 Calculation options: Solve)",
-                r.case
+                "{named} not solved yet: structures as drawn (Line › Criteria › Calculation \
+                 options: Solve)"
             )));
         };
         Some(match &r.status {
@@ -479,31 +611,43 @@ impl Line {
                 } else {
                     " on their measured foot movements".to_owned()
                 };
-                format!(
-                    "structures as deflected in case \"{}\" (calculation level {}){feet}: each \
-                     flexible structure's attachment points moved as solved there; every other \
-                     case keeps that lean, not its own — NOT ON THE SAFE SIDE where a case \
-                     leans the structures further (heavier ice, stronger wind, colder: theory, \
-                     Structure flexibility › Reference state), so a clearance can be smaller \
-                     there; choose as reference the case that leans them furthest{rigid}",
-                    state.case, state.level
-                )
+                if state.each_section() {
+                    format!(
+                        "structures as deflected in {} (calculation level {}){feet}: each \
+                         flexible structure's attachment points moved as solved there, each \
+                         section's wires in its own case, a structure between sections in \
+                         different cases with its own wind and ice of the one deflecting it \
+                         most; every other case keeps that lean, not its own — NOT ON THE SAFE \
+                         SIDE where a case leans the structures further (heavier ice, stronger \
+                         wind, colder: theory, Structure flexibility › Reference state), so a \
+                         clearance can be smaller there; check those cases at calculation \
+                         level 3{rigid}",
+                        state.named(),
+                        state.level
+                    )
+                } else {
+                    format!(
+                        "structures as deflected in case \"{}\" (calculation level {}){feet}: \
+                         each flexible structure's attachment points moved as solved there; \
+                         every other case keeps that lean, not its own — NOT ON THE SAFE SIDE \
+                         where a case leans the structures further (heavier ice, stronger wind, \
+                         colder: theory, Structure flexibility › Reference state), so a \
+                         clearance can be smaller there; choose as reference the case that \
+                         leans them furthest{rigid}",
+                        state.case, state.level
+                    )
+                }
             }
             ReferenceStatus::Stale(why) => instead(format!(
-                "reference case \"{}\" out of date ({why}): structures as drawn — solve it again \
-                 (Line › Criteria › Calculation options)",
-                r.case
+                "{named} out of date ({why}): structures as drawn — solve it again (Line › \
+                 Criteria › Calculation options)"
             )),
             ReferenceStatus::SetAside(why) => {
-                format!(
-                    "structures as drawn ({why}); the reference case \"{}\" not used here",
-                    r.case
-                )
+                format!("structures as drawn ({why}); the {named} not used here")
             }
             ReferenceStatus::Unchecked => instead(format!(
-                "reference case \"{}\" not checked against the structure and wire libraries \
-                 here: structures as drawn",
-                r.case
+                "{named} not checked against the structure and wire libraries here: structures \
+                 as drawn"
             )),
         })
     }
@@ -576,6 +720,7 @@ mod tests {
             structures: "3".into(),
             case: "4".into(),
             feet: String::new(),
+            cases: BTreeMap::new(),
         };
         assert!(a.changed(&a).is_empty());
         let b = ReferenceFingerprint {

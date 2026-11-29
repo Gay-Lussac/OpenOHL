@@ -32,6 +32,33 @@ pub struct Row {
     pub temperature: Option<f64>,
 }
 
+/// Each section of `line` in its own case when its reference state in use
+/// was solved so (decided 2026-11-29: the sections' cases it was solved in,
+/// as the reference solve takes them, `ohl_loads::reference::as_shown`);
+/// none otherwise, or when a case is not among the model's.
+pub(crate) fn own_line_cases(
+    model: &Model,
+    line: &ohl_line::Line,
+) -> Option<ohl_line::solve::LineCases> {
+    let state = line.reference_in_use().filter(|s| s.each_section())?;
+    let case = |name: &str| {
+        model
+            .cases
+            .iter()
+            .find(|c| c.case.name == name)
+            .map(|c| ohl_loads::reference::as_shown(&c.case))
+    };
+    let first = case(state.sections.values().next()?)?;
+    let mut cases = ohl_line::solve::LineCases::uniform(ohl_weather::WeatherCase {
+        name: ohl_loads::reference::EACH_SECTION_CASE.to_owned(),
+        ..first
+    });
+    for (k, s) in line.sections.iter().enumerate() {
+        cases = cases.with_section(k, case(state.sections.get(&s.id)?)?);
+    }
+    Some(cases)
+}
+
 /// The Wire fit window.
 pub struct WireFitWindow {
     /// Shown.
@@ -105,6 +132,23 @@ impl WireFitWindow {
         // (the switch ticked, the default), else as drawn — said.
         let line = self.line_compared(model);
         self.reference_note = line.reference_note();
+        // A reference state of each section's own case in use: each span
+        // compared with the model in its own section's case (decided
+        // 2026-11-29), the model temperature not used — said.
+        let own = own_line_cases(model, &line);
+        if let Some(cases) = &own {
+            let n = {
+                let mut v: Vec<&str> = cases.sections.values().map(|c| c.name.as_str()).collect();
+                v.sort_unstable();
+                v.dedup();
+                v.len()
+            };
+            self.reference_note = Some(format!(
+                "{}; each span compared with the model in its own section's case ({n} different \
+                 case(s)) — the model temperature not used",
+                self.reference_note.clone().unwrap_or_default()
+            ));
+        }
         let Some(spec) = model.cloud.clone() else {
             self.job.result = Some(Err(check_ui::NO_CLOUD.into()));
             return;
@@ -132,7 +176,16 @@ impl WireFitWindow {
                 "model",
                 ohl_core::units::Temperature::from_celsius(t),
             );
-            let shapes: Vec<_> = ohl_line::solve::solve_line(&line, &library, &case)
+            let solved = match &own {
+                Some(cases) => ohl_line::solve::solve_line_cases(
+                    &line,
+                    &library,
+                    cases,
+                    &ohl_loads::default_budget(),
+                ),
+                None => ohl_line::solve::solve_line(&line, &library, &case),
+            };
+            let shapes: Vec<_> = solved
                 .into_iter()
                 .filter_map(Result::ok)
                 .filter(|s| keep.as_ref().is_none_or(|k| k.contains(&s.section)))
@@ -189,6 +242,8 @@ impl WireFitWindow {
 
     /// The line the fit compares with: the model's, its reference state
     /// set aside when the switch is unticked ([`WireFitWindow::reference`]).
+    /// (With a reference state of each section's own case in use, each
+    /// section is solved in its own case: [`own_line_cases`].)
     pub(crate) fn line_compared(&self, model: &Model) -> ohl_line::Line {
         if self.reference {
             model.line.clone()
@@ -438,8 +493,10 @@ impl WireFitWindow {
             "Ticked (the default): while the line's reference state is current, the model's \
              attachment points are those of the structures solved in the reference case — the \
              survey day's weather makes the model match the scan; unticked, or no current \
-             reference state: the structures as drawn. The results say which. Time: none — the \
-             same solves.",
+             reference state: the structures as drawn. The results say which. With the \
+             reference of each section's own case in use, each span is compared with the model \
+             in its own section's case (its display case when solved: the survey's weather \
+             there), not in still air at the model temperature. Time: none — the same solves.",
         );
         help::explain(
             ui,

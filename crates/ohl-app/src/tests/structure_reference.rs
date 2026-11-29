@@ -590,3 +590,174 @@ fn the_reference_check_reads_the_models_once_per_reading_of_the_libraries() {
     crate::structure_reference::check(&m, &mut line);
     assert_eq!(status(&line), status(&fresh));
 }
+
+/// Each section's own case (decided 2026-11-29: "i would like to be able
+/// to choose the line's own as the first choice"): first in the window's
+/// list; refused while a section has no display case; solved with the
+/// sections' display cases, kept, drawn, undone and redone; out of date
+/// when a section's display case or a case's weather changes, current
+/// again when back; the wire fit compares each span in its own section's
+/// case; the project read again takes the display cases back from the
+/// state, current.
+#[test]
+fn each_sections_own_case_solved_drawn_undone_and_stale() {
+    use crate::structure_reference::{Choice, EACH_SECTION_CHOICE, choices};
+    // The list: each section's own case first, then none, then the cases.
+    let names = vec!["everyday".to_owned(), "high wind".to_owned()];
+    let words: Vec<String> = choices(&names).into_iter().map(|(_, w)| w).collect();
+    assert_eq!(
+        words,
+        [EACH_SECTION_CHOICE, "— none —", "everyday", "high wind"]
+    );
+    assert_eq!(choices(&names)[0].0, Some(Choice::EachSection));
+
+    let model = typed_project("reference-each");
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 1600.0))
+        .build_eframe(|_| App::with_model(model, None));
+    harness.run();
+    crate::tests::line_menu(&mut harness, "Criteria");
+    harness.run();
+    harness.get_by_label("Calculation options…").click();
+    harness.run();
+    // Chosen with no display case anywhere: listed, Solve refused.
+    harness
+        .state_mut()
+        .ready()
+        .unwrap()
+        .structure_reference
+        .chosen = Some(Choice::EachSection);
+    for _ in 0..8 {
+        harness.run();
+    }
+    assert!(
+        harness
+            .query_all_by_label_contains("No display case: S1, S2, S3")
+            .next()
+            .is_some()
+    );
+    // The sections' display cases (Sections table): S1 in the high wind,
+    // S2 everyday, S3 at the highest temperature.
+    let ctx = harness.ctx.clone();
+    let k = |r: &crate::app::Ready, name: &str| {
+        r.model
+            .cases
+            .iter()
+            .position(|c| c.case.name == name)
+            .unwrap()
+    };
+    {
+        let r = harness.state_mut().ready().unwrap();
+        let (high, every, hot) = (k(r, "high wind"), k(r, "everyday"), k(r, "max temperature"));
+        r.model.cases_shown = crate::model::CasesShown::PerSection;
+        r.model.display_cases.insert("S1".into(), vec![high]);
+        r.model.display_cases.insert("S2".into(), vec![every]);
+        r.model.display_cases.insert("S3".into(), vec![hot]);
+        assert!(!crate::structure_reference::display_cases_changed(
+            &mut r.model
+        ));
+    }
+    for _ in 0..4 {
+        harness.run();
+    }
+    assert!(
+        harness
+            .query_all_by_label_contains("3 of 3 sections have one, 3 different case(s)")
+            .next()
+            .is_some()
+    );
+    {
+        let r = harness.state_mut().ready().unwrap();
+        r.structure_reference.start_each(&r.model, &ctx);
+    }
+    until(&mut harness, |r| r.model.reference_drawn.is_some());
+    let r = harness.state_mut().ready().unwrap();
+    let state = r.model.line.reference_in_use().cloned().expect("in use");
+    assert!(state.each_section());
+    assert_eq!(state.sections["S2"], "everyday");
+    let stored = r.model.stored_line().unwrap().reference.clone().unwrap();
+    assert!(stored.each_section && stored.state.is_some(), "kept");
+    assert_eq!(r.model.bodies.placed_count(), 3);
+    let (note, warn) = crate::structure_reference::view_note(&r.model).unwrap();
+    assert!(!warn);
+    assert!(
+        note.starts_with(
+            "Structures drawn as deflected in each section's own case (3 different cases) \
+             (calculation level 3)"
+        ),
+        "{note}"
+    );
+    // The wire fit: each span in its own section's case.
+    let mut w = crate::wirefit::WireFitWindow::default();
+    let line = w.line_compared(&r.model);
+    let cases = crate::wirefit::own_line_cases(&r.model, &line).expect("each its own");
+    assert_eq!(cases.of(1).name, "everyday");
+    w.start(&r.model, &ctx);
+    assert!(
+        w.reference_note
+            .as_deref()
+            .unwrap()
+            .contains("each span compared with the model in its own section's case (3 different"),
+        "{:?}",
+        w.reference_note
+    );
+
+    // Undo: none, the structures as drawn; redo: in use again.
+    r.perform(crate::edit::Action::Undo);
+    assert!(r.model.line.reference.is_none());
+    until(&mut harness, |r| r.model.bodies.placed_count() == 0);
+    let r = harness.state_mut().ready().unwrap();
+    r.perform(crate::edit::Action::Redo);
+    assert!(r.model.line.reference_in_use().is_some());
+    until(&mut harness, |r| r.model.bodies.placed_count() == 3);
+
+    // A section's display case changed: out of date, said with which, the
+    // cases solved again when needed; back: current again.
+    let r = harness.state_mut().ready().unwrap();
+    let (every, glaze) = (k(r, "everyday"), k(r, "glaze ice"));
+    r.model.display_cases.insert("S2".into(), vec![glaze]);
+    assert!(crate::structure_reference::display_cases_changed(
+        &mut r.model
+    ));
+    assert!(r.model.line.reference_in_use().is_none());
+    let (note, warn) = crate::structure_reference::view_note(&r.model).unwrap();
+    assert!(warn);
+    assert!(
+        note.contains(
+            "Reference of each section's own case out of date (the display case of section(s) \
+             S2 now \"glaze ice\", solved in \"everyday\""
+        ),
+        "{note}"
+    );
+    r.model.display_cases.insert("S2".into(), vec![every]);
+    assert!(crate::structure_reference::display_cases_changed(
+        &mut r.model
+    ));
+    assert!(r.model.line.reference_in_use().is_some());
+    // A case's weather changed: out of date, naming it.
+    let before = r.model.cases[every].case.temperature;
+    r.model.cases[every].case.temperature =
+        ohl_core::units::Temperature::from_celsius(before.celsius() + 2.0);
+    assert!(crate::structure_reference::display_cases_changed(
+        &mut r.model
+    ));
+    let note = r.model.line.reference_note().unwrap();
+    assert!(
+        note.contains("the weather of case \"everyday\" changed since it was solved"),
+        "{note}"
+    );
+    r.model.cases[every].case.temperature = before;
+    assert!(crate::structure_reference::display_cases_changed(
+        &mut r.model
+    ));
+    assert!(r.model.line.reference_in_use().is_some());
+
+    // The project read again: the display cases (not saved) taken back
+    // from the state, the state current.
+    let sources = r.model.sources.clone();
+    let shown = r.model.display_cases.clone();
+    drop(harness);
+    let m = model::load(sources, &|_| {}).unwrap();
+    assert_eq!(m.display_cases, shown);
+    assert!(m.line.reference_in_use().is_some(), "current when read");
+}

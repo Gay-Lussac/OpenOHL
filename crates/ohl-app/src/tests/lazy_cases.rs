@@ -215,7 +215,9 @@ fn edit_catch_up_timing() {
 /// (a copy: it is changed; else the example line with structure types):
 /// a reference state solved and kept in its first case (`OHL_REF_CASE`),
 /// then three structures moved one after another, each edit's reference
-/// check printed, and the fingerprint's parts.
+/// check printed, and the fingerprint's parts; with `OHL_REF_EACH=N` the
+/// same for a state of each section's own case (the sections given the
+/// first N cases in turn), and a display case changed.
 #[test]
 #[ignore = "times the reference check of every edit on the project OHL_PROJECT (a copy: it is changed)"]
 fn reference_check_timing() {
@@ -306,4 +308,90 @@ fn reference_check_timing() {
     let t = Instant::now();
     let _ = ohl_line::reference::line_fingerprint(&m.line);
     println!("  its line part: {:.2?}", t.elapsed());
+
+    // Each section's own case (decided 2026-11-29; `OHL_REF_EACH=N`: the
+    // sections given N different cases in turn, the first N of the
+    // project): solved, kept, the same three edits, a display case
+    // changed.
+    let Some(n) = ohl_core::env::var("OHL_REF_EACH")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+    else {
+        return;
+    };
+    let n = n.clamp(1, m.cases.len());
+    let ids: Vec<String> = m.line.sections.iter().map(|s| s.id.clone()).collect();
+    for (i, id) in ids.iter().enumerate() {
+        m.display_cases
+            .insert(id.clone(), vec![i * n / ids.len().max(1)]);
+    }
+    let own = crate::structure_reference::own_cases(&m);
+    let t = Instant::now();
+    let solved = ohl_loads::reference::solve_reference_each_section(
+        &m.line,
+        &m.library,
+        &types,
+        &sections,
+        &weather,
+        &own,
+        &ohl_loads::default_budget(),
+        None,
+        None,
+    )
+    .unwrap();
+    println!(
+        "each section's own case ({n} cases over {} sections): reference solve {:.2?} (setup \
+         {:.2?}, solve {:.2?} in {} passes, bodies {:.2?})",
+        ids.len(),
+        t.elapsed(),
+        solved.setup,
+        solved.solve,
+        solved.state.passes,
+        solved.drawing
+    );
+    let mut reference = ohl_line::reference::StructureReference::each_section();
+    reference.state = Some(solved.state.clone());
+    let command = m
+        .editing
+        .as_ref()
+        .unwrap()
+        .session
+        .reference_command(Some(reference));
+    m.apply("reference state, each section's own case", command)
+        .unwrap();
+    println!(
+        "kept: reference check {:.2?} (status: {:?})",
+        m.last_edit.reference,
+        m.line.reference.as_ref().map(|r| &r.status)
+    );
+    let ns = m.line.structures.len();
+    for (i, k) in [ns / 4 + 1, ns / 2 + 1, 3 * ns / 4 + 1]
+        .into_iter()
+        .enumerate()
+    {
+        let k = k.min(ns - 1);
+        let id = m.line.structures[k].id.clone();
+        let p = m.line.structure(&id).unwrap().position;
+        m.apply(
+            "moved",
+            ohl_session::Command::MoveStructure {
+                id,
+                position: [p[0] + 0.1, p[1], p[2]],
+            },
+        )
+        .unwrap();
+        println!(
+            "edit {i}: reference check {:.2?} (status: {:?})",
+            m.last_edit.reference,
+            m.line.reference.as_ref().map(|r| &r.status)
+        );
+    }
+    let first = ids[0].clone();
+    m.display_cases.insert(first, vec![m.cases.len() - 1]);
+    let t = Instant::now();
+    let changed = crate::structure_reference::display_cases_changed(&mut m);
+    println!(
+        "a display case changed: checked in {:.2?} (in use changed: {changed})",
+        t.elapsed()
+    );
 }

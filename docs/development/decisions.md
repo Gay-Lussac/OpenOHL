@@ -58,6 +58,79 @@ weather case on the whole line. What follows:
   on single spans* (the later sections renumbered 5 to 9), with the
   number of line solves on the line open.
 
+## 2026-11-29 (the reference state of the structures: each section's own case, first in the list)
+
+Built, in active development (not approved yet).
+
+**Decision (2026-11-29):** "also for the saved case displayed with the
+towers, i would like to be able to choose the line's own as the first
+choice so that if we implemented a thermal caluclation with weather data
+corresponding to the survey data, we can show it"
+
+Read as: "the saved case displayed with the towers" is the [reference
+state of the structures](../user-guide/calculation-level.md#the-reference-state-of-the-structures)
+(one weather case solved once and kept with the line, the structures
+drawn deflected in it); "the line's own" is each section in its own case
+— the Sections table's display cases, as the views already draw each
+section's display weather case. A survey is flown over hours or days:
+each section had its own weather and conductor temperature when its
+points were taken.
+
+What was built ([user guide](../user-guide/calculation-level.md#each-sections-own-case),
+[theory](../theory/structure-flexibility.md#each-section-in-its-own-case)):
+
+- **The list** of Line › Criteria › Calculation options › Reference state
+  of the structures reads first *Each section's own case (Sections
+  table)*, then *— none —*, then the weather cases as before. Nothing
+  changes for the existing choices: a state solved in one case is
+  current as before, bit for bit (the fingerprint of one case unchanged).
+- **Solve and keep** solves the coupled line once with every section's
+  wires in its first display case (`ohl_line::solve::LineCases`; one case
+  for all is the solve in it, bit for bit). A section without a display
+  case refuses the solve, listed: no case is taken in its place.
+- **A structure between sections in different cases** takes its own wind
+  and ice of the one of their cases that deflects it most (one whole
+  case, so level 4 takes it too), listed in the results. Sections solved
+  together (a shared assembly or spacer) take their first section's case,
+  a jumper solved with its own pull its first end's section's case, said.
+- **Kept** as line file version 24 (`reference.each_section`, the state's
+  `sections` and `structure_cases`, the fingerprint's `cases`; written
+  only by a line with this choice, every other line bit for bit). The
+  fingerprint covers which case each section takes and each case's
+  weather: a section's display case changed or missing, or a case's
+  weather changed, makes the state out of date, said with which. The
+  display cases are not saved with the project: a line read takes them
+  back from the state.
+- **Shown**: the views and results name *each section's own case (N
+  different cases)*; the As-built wires window compares each span with
+  the model in its own section's case (before: still air at the model
+  temperature for every span).
+- **Time** (measured): the check of every edit as before (one hash more
+  per different case: on a real line of 78 structures and 554 sections
+  in 10 cases 47 ms against 46 ms for one case); the solve as for one
+  case with one more substitution per different case (that line 11.5 s
+  against 11.8 s; the example line, three sections in three cases, the
+  coupled solve 18 ms against 5 ms).
+
+**Open questions** (also in the roadmap, under the structures'
+flexibility):
+
+1. A structure between sections in different cases: one whole case (the
+   one deflecting it most), or per direction the largest of the cases'
+   deflections (an envelope, no physical state, not possible at level 4).
+   **Recommended:** one whole case, as built.
+2. Sections sharing an assembly or spacer in different cases: solved in
+   their first section's case (said), or refused until their cases agree.
+   **Recommended:** as built (said; the difference is that of the cases on
+   the shared part only).
+3. The thermal calculation from the survey's weather data (not built):
+   one weather case per section from the weather data at its survey time,
+   its conductor temperature from the thermal model, set as its display
+   case. **Recommended:** build it as an action of the Sections table
+   ("weather cases from the survey's times"), writing those cases to the
+   weather case file and setting the display cases, so the reference state
+   of each section's own case shows the line as surveyed.
+
 ## 2026-11-29 (OHL-Design: the work after an edit no longer grows with the number of weather cases)
 
 Built, in active development (not approved yet).

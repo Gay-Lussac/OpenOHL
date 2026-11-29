@@ -783,6 +783,67 @@ difference, another case named, another level: **out of date, not used**
 The check is not stored: a line read again is unchecked, and not used,
 until checked.
 
+### Each section in its own case
+
+*Built, in active development (not approved yet).* **Decision
+(2026-11-29):** "also for the saved case displayed with the towers, i
+would like to be able to choose the line's own as the first choice so
+that if we implemented a thermal caluclation with weather data
+corresponding to the survey data, we can show it". In place of one
+case R, each section *s* takes its own case \\( R_s \\) (its display case):
+a survey flown over hours or days saw each section in its own weather
+and conductor temperature.
+
+**Solved** as for one case — the structures set up once (condensed at
+the stringing state), then one interface loop of the whole line — with
+every line solve of the loop taking each section's wires in \\( R_s \\):
+its load per metre, temperature and wind, its strings' wind, and the
+jumpers' estimated loads on its clamps and span points (each computed
+in the case of the section it loads). With one case for every section
+this is the solve in R, bit for bit. What one solve shares takes one
+case: sections solved together (a shared assembly or spacer: one
+finite-element model) take their first section's case; a jumper solved
+with its own pull, its `from` end's section's case. These are said in
+the results; they matter only where neighbouring sections were surveyed
+in different weather, and their error is that of the case difference on
+the shared part alone.
+
+**A structure between sections in different cases** carries the wires
+of each section in that section's case (exact, through the loop), but
+its own wind and ice — the deflection \\( \mathbf u_{body} \\) of its points
+under the wind and ice on its members — is that of **one** case: of the
+cases of the sections it holds, the one with the largest
+\\( \max_k |\mathbf u_{body,k}| \\) at the stringing state's stiffness
+(equal: the first section's in the line's order). **Conservative** for
+the lean drawn: the larger of the candidate deflections, from one real
+weather (a whole case, so that level 4's full solve can take it too,
+which an envelope of components could not). The true weather at the
+structure lies between its sections' cases (they were surveyed at
+different times); the one taken deflects it at least as much as the
+other. Each such structure is listed with the case taken and its
+deflection. *Open question:* take, per direction, the largest of the
+cases' deflections (an envelope: more lean in each direction than any
+one case, but no physical state and not possible at level 4) —
+**Recommended:** keep the one whole case.
+
+**Out of date** as for one case, with, in place of R's weather, which
+case each section takes and each of those cases' weather (one hash per
+case, so that a stale state names the case whose weather changed); a
+section's display case changed, or missing, makes it out of date too.
+Every other case still keeps the reference state's lean, not its own:
+**NOT ON THE SAFE SIDE** as in the table above — what is left out is
+each other case's own deflection; it can be unsafe where that case
+leans a structure further than the survey's cases (more ice, more wind,
+colder); safe by checking those cases at level 3, where each finds its
+own deflection.
+
+**Ready for a thermal calculation (not built).** Weather data at each
+section's survey time (air temperature, wind, sun) and a thermal model
+of the conductor give each section its conductor temperature then: one
+weather case per section, set as its display case — the reference state
+of each section's own case then shows the line as surveyed (ROADMAP,
+under the structures' flexibility).
+
 ## Foot movements
 
 *Built, in active development (decided 2026-11-16: "the tower should not

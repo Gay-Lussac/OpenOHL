@@ -1728,6 +1728,9 @@ impl Ready {
                     self.model.display_cases.insert(id, cases);
                 }
             }
+            // A reference state of each section's own case follows them
+            // (out of date, or current again: said in the views).
+            crate::structure_reference::display_cases_changed(&mut self.model);
             if n == 0 {
                 self.status = Some(("display weather cases set".into(), false));
             }

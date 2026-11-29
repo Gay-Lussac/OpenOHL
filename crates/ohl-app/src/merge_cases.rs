@@ -392,6 +392,7 @@ pub fn apply(r: &mut Ready, map: &BTreeMap<String, String>) -> Result<String, St
         .map(|(id, ks)| (id, follow(&ks, &before, &now, map)))
         .filter(|(_, ks)| !ks.is_empty())
         .collect();
+    crate::structure_reference::display_cases_changed(&mut r.model);
     let shown = follow(&shown, &before, &now, map);
     r.show_cases(if shown.is_empty() { vec![0] } else { shown });
     let others = files.len() - 1;
