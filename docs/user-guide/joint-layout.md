@@ -621,6 +621,31 @@ member or giving its end by hand).
 |---|---|---|---|---|
 | The most a light end's leg may lie off its flange and be bolted flat, pulled in | `ohl-structure-layout run --pull-flat DEG` (0: never); the layout's settings (`pull_flat`, `pull_flat_bolts`) | 5°, ends of at most 2 bolts, not legs | on eight private towers 514 ends bolted flat (251 directly, 263 on a flat plate), bent plates 805 to 598, plates 4 845 to 4 605, joints whole 3 056 to 3 146 (102 gained, 12 lost), 417 joints better and 66 worse (mostly knock-ons of members turned otherwise); at 304 of the 514 the end's own line runs more than 2° out of the face (said per end) | the run 8 % longer (2 852 to 3 074 s of CPU on the eight towers: a joint with such an end is planned both ways), measured |
 
+**Since 2026-11-29 this is on by default**, and the limit is a value of
+the detailing practice: **Bolted flat: the end's own line out of the
+face, at most** (Design › Detailing practice…; 2° by default, the
+program's value, not a code's; 0° to 5°, where 5° is no limit of the
+line's own, for a shop that cranks such ends). A run decides every end
+anew: an end that a file laid out before marks as pulled in under a
+wider limit goes onto its plate when the joint is laid out again. Where
+no plate comes instead, the reason is said with the end — most often
+that it bolts onto a built-up member (a plate on a built-up member's
+angle is not laid out yet).
+
+**One end flat, plates at the other.** A member that no one roll lays
+flat at all its ends lies flat at one end; at its other end a twist of a
+few degrees is bolted flat and anything else gets a plate bent by as
+much (or is left, said). It is turned to its end first bottom up, then
+out, where it lies flat at none; where it lies flat at one end it stays
+so (turning it to the first end all the same is a setting, off: it
+lays out fewer joints whole).
+
+| Setting | Where | Default | Effect on the results | Time |
+|---|---|---|---|---|
+| The most a light end's own line may run out of the flange's face and the end still be bolted flat (this row replaces the one in the table of the laps above) | the detailing practice (`limits.pull_in_line_deg`); `ohl-structure-layout run --pull-flat-line DEG`; the layout's settings (`pull_flat_line`) | 2° (the flatness) | on eight private towers, against no limit of the line's own (5°): ends pulled in 512 to 215 (none with its line more than 2° out, 270 before), 99 of the ends no longer pulled in on a plate bent by as much and 176 left for a hand detail (about 110 of them bolt onto a built-up member), joints whole 3 473 to 3 420 (6 gained, 59 lost), 33 joints better and 248 worse, plates 4 999 to 5 072 (bent 479 to 585); at 5° the files of before | none measurable (2 978 and 2 888 s of CPU on the eight towers) |
+| A member's half turn weighed once more where its lapped end is refused after writing (this row replaces the one above) | the layout's settings (`lap_turn_again`; `ohl-structure-layout run --no-lap-turn-again` turns it off) | on | on eight private towers, with the line's limit at 2°: six joints more laid out whole, none worse (without that limit: none — the case does not arise in the layout kept) | none measurable |
+| A member lying flat at an end that is not its first bottom up, then out, turned to lie flat at the first | `ohl-structure-layout run --first-end-flat`; the layout's settings (`first_end_flat`) | off | on eight private towers 535 members so turned, joints whole 3 414 → 3 399 (13 gained, 28 lost), joints better / worse 113 / 134 | the run about a quarter longer |
+
 ## Leg or chord turned against its joints
 
 (2026-11-21, O44 L11; chords and the ticks 2026-11-22, L13; built, in

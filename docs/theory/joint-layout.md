@@ -5853,6 +5853,152 @@ stress a pull-in locks into an end bent in by its line is the NOT ON
 THE SAFE SIDE of the pull-in's own note, and this rule takes those ends
 away.
 
+#### Decision 19 finished: on by default, a value of the detailing practice
+
+(Built and measured on the eight private towers 2026-11-29; in active
+development, not approved yet. **This replaces the state described just
+above** — "built in part, off by default", "171 ends stay pulled in".
+The code: `LayoutSettings::pull_flat_line` (default `PULL_FLAT_LINE`,
+2°), the detailing practice's `limits.pull_in_line_deg`
+(`DetailingPractice::pull_in_line_deg`; **structure file version 34**
+where a file's practice gives it, the practice's own version 3),
+`ohl-structure-layout run --pull-flat-line`.)
+
+**Decision (2026-11-29):** *"I feel like we should have a plate in such
+cases."* So a light end is pulled in only where its own line runs at
+most 2° out of the flange's face — the flatness: **the program's value,
+a practice value, not a code's** (the practice takes 0° to 5°; 5° is no
+limit of the line's own, for a shop that cranks such ends; above the
+flatness NOT ON THE SAFE SIDE, said with each end pulled in) —; beyond
+it the end goes onto a plate bent by as much, or is left for a hand
+detail where no such plate fits, each said.
+
+**It reaches every end.** A run decides each end anew: the marks of a
+file laid out before (`pulled_flat=`) are taken out of the run's
+planning copy with the layout's other automatic values, so the joint
+details give the end as it lies and the limit decides (a test on an
+invented joint: laid out at 5°, run again at 2°, the same file as the
+run from the file never laid out). The "171 ends above 2° that stay
+pulled in" of the first measure were a counting mistake: the notes of
+the ends *refused* for their line were counted as ends pulled in.
+Counted on the planner's own note: of 512 ends pulled in before, 270
+had their line more than 2° out; with the limit **none** has, and 215
+ends (a twist only) are still bolted flat.
+
+| Eight private towers, 6 852 joints | no limit of the line's own (before) | the line's limit at 2° (the default, with the half turn below) |
+|---|---|---|
+| Ends pulled in (their line more than 2° out) | 512 (270) | **215 (0)** |
+| Joints whole | 3 473 | 3 420 (6 gained, 59 lost) |
+| Joints better / worse (more ends, or as many on fewer plates) | — | 33 / 248 |
+| Joints written | 5 547 | 5 417 |
+| Ends laid out | 12 941 | 12 752 |
+| — bolted directly | 5 589 | 5 471 |
+| — on plates | 7 379 | 7 308 |
+| Plates (bent) | 4 999 (479) | 5 072 (585) |
+| CPU time (user, eight towers) | 2 978 s | 2 888 s |
+
+With the limit as wide as the pull-in (5°) the files are those of
+before, byte for byte.
+
+**What becomes of the ends no longer pulled in**, traced end by end (the
+planner's note per end). 477 ends are refused the pull-in for their
+line. **99 go onto a plate bent by as much.** 378 are left for a hand
+detail, each with its reason — 202 of them were left before too (124
+bolt onto a built-up member), **176 were bolted flat before**:
+
+| Why no plate (the 176 ends pulled in before and now left) | Ends |
+|---|---|
+| it bolts onto a **built-up member**: the plate bent by as much would lie on one of its angles, and a plate on a built-up member's angle is not laid out yet (the roadmap's J6's rest) — said so at 71 (the words now name the angle the end lies off by); at 63 more said as *"its outstanding leg points towards the flange"*, the face an end off its flange is given by the side its line leaves on — of these about 40 bolt onto a built-up member too (measured with the rule tried below) | about 110 |
+| its back lies on the flange's **inner face and it runs towards the angle's other leg**: a plate bent round the heel is made for an end lying flat only | 20 to 28 |
+| **no bent plate fits**: its seam would pass too near a bolt or cut the flat plate, or the end runs up towards its bend away from the joint (and no plate is welded: the practice) | 11 to 29 |
+| its plate **cannot get its holding bolts** (as many as the member's bolts) | 11 |
+
+So a joint is not lost where a plate fits: the ends left need forms the
+layout does not make yet — foremost a plate on the angle of a built-up
+member. Of the **59 joints no longer whole**, 41 have such an end (26 of
+them are no longer written at all: their one end to lay out is left),
+and 18 have none — knock-ons: a neighbour's new bent plate or its
+holding bolt runs into a plate there (13 ends, refused by the checks
+after writing), or a member is turned another way (the turns are weighed
+by the ends laid out).
+
+**Tried, not kept**: an end at most 5° off planned onto its bent plate
+on the face of the flange *its back is turned to* (where the joint
+details seat it) instead of the face its line leaves from. Measured
+against the rule above: 9 ends more on a bent plate and 7 joints more
+whole, but 16 ends fewer on bent plates, 34 ends bolted directly moved
+onto plates, 12 joints better and 47 worse — taken out again.
+
+**The review's checks** with every member at its bolts' capacity, the
+rows failing at 100 % / 20 % / 10 % of it (counted at the joints each
+run wrote; the run after without the half turn below — six joints'
+difference):
+
+| Check (rows failing at 100 % / 20 % / 10 %, of the rows checked) | Before | The line's limit at 2° |
+|---|---|---|
+| Bent plates' bend | 479 / 424 / 389 of 479 | 585 / 531 / 453 of 585 |
+| Plate buckling | 2 263 / 1 369 / 633 of 2 269 | 2 242 / 1 357 / 633 of 2 246 |
+| A plate's holding bolts | 3 126 / 276 / 21 of 4 537 | 3 127 / 289 / 24 of 4 509 |
+
+**Conservative**: fewer ends are pulled in, none more; the stress a
+pull-in locks into an end bent in by its line is the NOT ON THE SAFE
+SIDE of the pull-in's own note, and this rule takes those ends away.
+The bent plates that come instead are checked by the bend row as every
+bent plate (failing widely at the bolts' capacity: the checks choosing
+the thickness are the next step).
+
+#### The half turn weighed again where a lap is refused: on by default (question 24)
+
+(`LayoutSettings::lap_turn_again`, on since 2026-11-29;
+`ohl-structure-layout run --no-lap-turn-again` turns it off.) First
+measured without effect: with no limit of the line's own the written
+files of the eight towers are the same with it on and off. Traced on
+the tower concerned: in the layout the run keeps there, the member's end
+at the joint is on a plate and no lapped end of it is refused after
+writing — the rule's case does not arise (the lines of the first
+diagnostic came from the layouts the run weighs and does not keep).
+With the line's limit at 2° the case arises in the layout kept, the two
+members of each tower are turned half a turn (said in the notes: *"…
+turned half a turn after its lap was refused …"*) and the turn stays:
+**six joints more laid out whole** (one joint and its mirror image on
+three towers), **none worse**, the other five towers the same files.
+The table above is with it on; without it 3 414 joints are whole (6
+gained, 65 lost against before).
+
+#### One end flat, plates at the other (decision 20): what the run does, and the first end tried
+
+**Decision (2026-11-29):** *"it should make one end flat and use a
+construction with plates at the other. Mostly from the feet up to the
+arm's end."* — and on the far end: *"For 20 ok for 2 to 5 degrees to
+bolt it flat"*.
+
+The run makes no middle roll: one roll for a whole member is taken only
+where it lays **every** end flat within the flatness (2°); else the
+member lies flat at one end and its other ends are planned as they come.
+With decision 19 that is the rule decided: at the far end a **twist** of
+2° to 5° is bolted flat, pulled in; an end whose own line runs out of
+the face — anything else — goes onto a plate bent by as much, or is
+left for a hand detail where none fits, said. Which end is the flat
+one: where the member lies flat at **none** of its ends it is turned to
+lie flat at its end first bottom up, then out (L1 (a),
+`LayoutSettings::bottom_up`); where it lies flat at one end already it
+stays so.
+
+**Tried: the first end also where another end lies flat**
+(`LayoutSettings::first_end_flat`, `ohl-structure-layout run
+--first-end-flat`; **off by default**): such a member is turned to lie
+flat at its first end bottom up, then out, said in the notes (*"…
+turned from the end it lay flat at to lie flat at N12 …"*) and recorded
+as every roll the run changes; a turn that helps none of the member's
+joints is not made, as for every turn. Measured on the eight private
+towers against the same run without it (the half turn above off in
+both): 535 members so turned, joints whole
+3 414 → 3 399 (13 gained, 28 lost), joints better / worse 113 / 134, the run about
+a quarter longer. Fewer joints whole — as when L1 tried it —, so "mostly"
+is kept as: the first end where none lies flat, else the end that lies
+flat (an open question in the roadmap: a weighed form, kept member by
+member only where its joints are no worse, would be the next step).
+
 ### A plate's thickness from the stock list, by the bound of its free length
 
 (Built and measured on the eight private towers 2026-11-29; in active
@@ -6350,6 +6496,7 @@ as today.
 | Both faces of one plate | yes | L11 |
 | Gap, pull-back, shift | 10, 300, 30 mm | the Lay out joints window's starting values (the settings above) |
 | Flatness | 2° | where the planner decides an end lies flat on its flange, and the roll for a whole member |
+| Bolted flat: the end's own line out of the face, at most (L34, decision 19; `limits.pull_in_line_deg`, structure file version 34 where given) | 2° | which ends a few degrees off their flange are bolted flat, pulled in (a twist only), and which get a plate bent by as much |
 | Small bend, at most | 20° | L3's plate bent by a few degrees |
 | Welded plate's axis offset, at most | 40 mm | L20 item 2 |
 | Bend's inside radius | 2 thicknesses | J2b's and L3's bent plates |

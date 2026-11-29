@@ -1461,7 +1461,8 @@ empty table lays out exactly as today):
 
 ```toml
 format = "ohl-layout-practice"
-version = 2                    # 1 without the plate thickness rules (both read)
+version = 2                    # 1 without the plate thickness rules, 3 with
+                               # limits.pull_in_line_deg (all three read)
 name = "invented shop"         # shown with where it comes from
 # The fabrication order: the five forms, each once, in the shop's order,
 # each allowed (a word) or not ({ form = "…", allowed = false }); "direct"
@@ -1484,6 +1485,12 @@ pull_back = "300 mm"
 shift = "30 mm"
 flatness_deg = 2               # the most a leg may lie off and bolt flat
 small_bend_deg = 20            # the most a plate is bent by (L3)
+# pull_in_line_deg = 2         # (version 3; O44 L34) the most a light end's own
+                               # line may run out of its flange's face and the
+                               # end still be bolted flat, pulled in — default
+                               # the flatness (2), 0 to 5; above it a plate
+                               # bent by as much. Give it only where it is
+                               # not 2: the practice is then at version 3.
 own_plane_offset = "40 mm"     # a welded plate's axis offset (L20)
 
 [plates]
