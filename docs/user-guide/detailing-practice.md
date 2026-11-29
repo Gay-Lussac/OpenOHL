@@ -61,6 +61,7 @@ numbers under *Measured* below):
 | Longest pull-back (mm) | Lay out joints' starting pull-back | 300 | 10 to 2 000 |
 | Shift limit (mm) | Lay out joints' starting shift limit | 30 | 0 to 30 |
 | Flatness (°) | the most an end's leg may lie off its flange and bolt flat | 2 | 1 to 2 |
+| Bolted flat: the end's own line out of the face, at most (°) | the most a light end's own line may run out of its flange's face and the end still be bolted flat, pulled in by its bolts (only a twist is pulled in); above it the end gets a plate bent by as much, or is left for a hand detail, said. The program's value, not a code's; above the flatness: NOT ON THE SAFE SIDE (an end bent in over the lap, its locked-in stress in no check — said with each such end) | 2 | 0 to 5 (5: no limit of the line's own) |
 | Small bend, at most (°) | the most a plate is bent by a few degrees before a welded plate | 20 | the flatness to 20 |
 | Welded plate's axis offset, at most (mm) | the most a plate in a member's own plane puts its axis out beyond a plate's thickness | 40 | 0 to 40 |
 | Bend's inside radius (× thickness) | a bent plate's inside radius | 2 | 1 to 10 |
@@ -149,9 +150,10 @@ where the whole table is):
 ## Good to know
 
 - **Where it is written**: the structure file's `[layout_practice]`
-  (structure file version 27; 30 when it gives a plate thickness rule — an
-  older program refuses such a file rather than laying it out without
-  the rule). A code plugin may answer a practice of its own (its optional
+  (structure file version 27; 30 when it gives a plate thickness rule,
+  34 when it gives the line's limit of the ends bolted flat — an older
+  program refuses such a file rather than laying it out without the
+  rule). A code plugin may answer a practice of its own (its optional
   `layout-practice` export); the file's values win value by value.
 - **Only what differs**: a value equal to the code plugin's or the
   default is not written, so the plugin's later changes still reach it.

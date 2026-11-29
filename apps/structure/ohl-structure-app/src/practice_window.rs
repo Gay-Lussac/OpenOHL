@@ -430,6 +430,17 @@ fn practice_fields(
             ui.end_row();
             label(
                 ui,
+                "Bolted flat: the end's own line out of the face, at most (°)",
+                effect("limits.pull_in_line_deg"),
+            );
+            ui.add(
+                egui::DragValue::new(&mut p.pull_in_line_deg)
+                    .range(practice::PULL_IN_LINE_RANGE.0..=practice::PULL_IN_LINE_RANGE.1)
+                    .speed(0.05),
+            );
+            ui.end_row();
+            label(
+                ui,
                 "Small bend, at most (°)",
                 effect("limits.small_bend_deg"),
             );
