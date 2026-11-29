@@ -26,7 +26,7 @@ fn rect_of(app: &crate::app::StructureApp, panel: Panel) -> eframe::egui::Rect {
         .unwrap_or_else(|| panic!("{panel:?} is not open"))
 }
 
-/// The default arrangement (owner 2026-11-04: "the text and edit
+/// The default arrangement (decided 2026-11-04: "the text and edit
 /// parameters on the left and 3d view with toolbar on the right"): two
 /// panes — the Inspector, the To do list and the tables as tabs on the
 /// left, the 3D view alone on the right; the Load case editor not open.

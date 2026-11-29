@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Detailing practice** (O44 L29, the owner's L24 question 5 of
+//! **Detailing practice** (O44 L29, L24's decision 5 of
 //! 2026-11-25: "a small editor following the tool-window pattern"):
 //! Design › Detailing practice… (or *Edit…* under Lay out joints' practice)
 //! opens one tool window that edits the structure file's own

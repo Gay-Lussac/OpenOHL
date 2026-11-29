@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The Inspector panel (owner, 2026-10-26): what is selected with its
+//! The Inspector panel (decided 2026-10-26): what is selected with its
 //! fields, edited in place — a joint (where, its kind, its support), a
 //! member (its joints, length, cross-section, kind, k), an attachment
 //! point (where, its joint and offset: the rigid link, link or unlink), a

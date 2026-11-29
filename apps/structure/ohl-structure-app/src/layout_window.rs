@@ -323,7 +323,7 @@ impl LayoutWindow {
             defaults: Default::default(),
             bent_plates: true,
             once_per_kind: true,
-            // L1 (owner 2026-11-19): bottom up, then out; slightly more
+            // L1 (decided 2026-11-19): bottom up, then out; slightly more
             // plates; what an end bolts onto chosen in the search.
             bottom_up: true,
             more_plates: true,
@@ -388,8 +388,8 @@ impl LayoutWindow {
             // that flange's flat plate instead (both faces of one plate).
             both_faces: true,
             // L12 (2026-11-21): a chord turned to what its joints say, kept
-            // where its joints lay out more — off (measured; the owner
-            // decides, a chord's roll being Orient angles').
+            // where its joints lay out more — off (measured; awaiting a
+            // decision, a chord's roll being Orient angles').
             chord_turns: false,
             // L13 (2026-11-22): an end whose axis lies in no flange's plane
             // of today's choice nor of a member running through named onto
@@ -1039,7 +1039,7 @@ impl StructureApp {
                 ohl_ui::tool_window::heading(
                     ui,
                     "Settings",
-                    "Not from a standard: the owner gave no values (2026-11-18). The gap's \
+                    "Not from a standard: no values given (2026-11-18). The gap's \
                      starting value is invented (10 mm); the pull-back's and the shift limit's \
                      were measured on real towers (see the theory page). Each changes the \
                      layout below at once.",
@@ -1155,7 +1155,7 @@ impl StructureApp {
                         });
                         ui.end_row();
                     });
-                // (L29, the owner's L24 question 4) The settings stay the
+                // (L29, L24's decision 4) The settings stay the
                 // user's choice for the run; where they go beyond the
                 // practice given, said (always visible).
                 if let Some(p) = &w.practice {
@@ -1281,7 +1281,7 @@ impl StructureApp {
                 Err(e) => (e, true),
             });
         }
-        // J7 (the owner's decisions of 2026-11-19): the leg splice places
+        // J7 (the decisions of 2026-11-19): the leg splice places
         // confirmed — the same section one part, a change of section
         // spliced — one undo step; the preview worked out again.
         if let Some((one, splices)) = leg_places {
@@ -1660,9 +1660,9 @@ fn layout_summary(ui: &mut egui::Ui, p: &Preview) {
     }
 }
 
-/// O44 L13 (the owner's answers to L12's questions 4 and 5): the leg and
+/// O44 L13 (the decisions on L12's questions 4 and 5): the leg and
 /// chord pieces the joints asked say are turned, each with a tick (off by
-/// default) applying its turn with the run; and (O44 L18, the owner's
+/// default) applying its turn with the run; and (O44 L18, the
 /// decision of 2026-11-22) beside them the leg's and chord's runs as their
 /// joints' planes turn them, each with its own tick (on by default where
 /// the roll is the program's — an import's —, off where given by hand).
@@ -1839,7 +1839,7 @@ pub const LEG_ROLL_HELP: &str = "A leg piece, or a chord running on through a jo
      chord, a body's member running on), whose joints say it is turned about its axis: the \
      member ends bolting onto it arrive in planes (the plane through its axis and theirs) turned \
      against its flanges by about the same angle — at least two members, all the same way, \
-     within 4° of each other, more than the owner's 2°. The tower's faces through the \
+     within 4° of each other, more than the decided 2°. The tower's faces through the \
      neighbouring legs (Orient angles) are said beside a leg as a hint only. Never applied \
      silently: tick it to apply its turn with the run (the pieces in line with it turned alike, \
      one leg or chord; one undo step with the layout) — the preview then shows the run with and \
@@ -1956,7 +1956,7 @@ type LegPlaces = (
 );
 
 /// The help of the leg splice places (O44 J7).
-pub const LEG_SPLICES_HELP: &str = "Where a leg's pieces meet in line (the owner's rule of \
+pub const LEG_SPLICES_HELP: &str = "Where a leg's pieces meet in line (the rule of \
      2026-11-19): a change of section is a splice — proposed with covers outer and inner on each \
      leg bolted, as thick as the thicker piece's leg (the program's starting value, checked as \
      plates), the import's bolts, else provisional ones; the same section is one part unless \

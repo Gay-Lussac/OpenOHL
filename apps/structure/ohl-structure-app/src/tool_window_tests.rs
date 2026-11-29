@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The tool windows of OHL-Structure (owner, 2026-11-14, as OHL-Design's;
+//! The tool windows of OHL-Structure (decided 2026-11-14, as OHL-Design's;
 //! docs/development/tool-pages.md): every tool has its section on the
 //! tools' page, Escape closes a tool's window and changes nothing, and
 //! with `OHL_RENDER_PNG` set the windows are rendered for the user guide

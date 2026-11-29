@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The menus of the cleanup (owner 2026-11-03, "yes implement the
+//! The menus of the cleanup (decided 2026-11-03, "yes implement the
 //! menus") driven as a user would (egui_kittest): Edit › Delete selected…
 //! and the Delete key, the 3D view's right-click menu, View's tick menus
 //! staying open on a tick, the panels of another structure kind left out,

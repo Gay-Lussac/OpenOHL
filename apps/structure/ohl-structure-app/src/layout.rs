@@ -5,7 +5,7 @@
 //! The panels of the window and where they are: docked with `egui_dock`
 //! (as in the line application), each movable (drag its tab), closable
 //! and opened again from View or from its menu; the arrangement is kept
-//! between runs. By default two panes (owner 2026-11-04): the text and
+//! between runs. By default two panes (decided 2026-11-04): the text and
 //! edit panels on the left, the 3D view on the right with the Detail view
 //! as a tab on top of it.
 
@@ -26,7 +26,7 @@ pub const DOCK_VERSION_KEY: &str = "ohl-structure-dock-version";
 /// to the default once; one kept by version 2 only when it is that
 /// version's default ([`is_old_default`]: the 3D view in the middle, the
 /// Inspector on its right, the tables below), not when the user changed it
-/// (owner 2026-11-04: the text and edit panels on the left, the views on
+/// (decided 2026-11-04: the text and edit panels on the left, the views on
 /// the right, two panes).
 pub const DOCK_VERSION: u32 = 3;
 
@@ -420,7 +420,7 @@ pub fn is_view(panel: Panel) -> bool {
     matches!(panel, Panel::View3d | Panel::JointView)
 }
 
-/// The default arrangement (owner, 2026-11-04: "the text and edit
+/// The default arrangement (decided 2026-11-04: "the text and edit
 /// parameters on the left and 3d view with toolbar on the right"): two
 /// panes. On the left the text and edit panels as tabs — the Inspector,
 /// the To do list and the tables of the joints and members, so that every
@@ -451,7 +451,7 @@ pub fn default_dock() -> DockState<Panel> {
 
 /// The shapes of the main surface the defaults before 2026-11-04 had
 /// ([`shape`]): the 3D view in the middle, the Inspector on its right, the
-/// tables below (version 2, owner 2026-10-26), with the Detail view beside
+/// tables below (version 2, decided 2026-10-26), with the Detail view beside
 /// the 3D view and the details beside the tables as they opened by
 /// default. A kept arrangement of this shape is an old default, not the
 /// user's own: it gives way to the new default.
@@ -572,7 +572,7 @@ fn new_side(dock: &mut DockState<Panel>, panel: Panel) {
 }
 
 /// Shows `panel`: brought to the front of its leaf and focused; closed, it
-/// opens on its side (owner 2026-11-04): a view with the other view (the
+/// opens on its side (decided 2026-11-04): a view with the other view (the
 /// Detail view on top of the 3D view, a tab of the same pane), a text or
 /// edit panel on the left with the others (next to a panel of its menu);
 /// the Load case editor in a window of its own.
@@ -585,7 +585,7 @@ pub fn open_panel(dock: &mut DockState<Panel>, panel: Panel) {
         };
         match (panel, at) {
             // The Load case editor in a window of its own, large enough
-            // to see a case's two parts at once (owner, 2026-10-25:
+            // to see a case's two parts at once (decided 2026-10-25:
             // "easily understandable"); dragged into the dock if wanted.
             (Panel::LoadRecipes, _) => {
                 let surface = dock.add_window(vec![panel]);

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The menu bar, aligned with OHL-Design's (owner 2026-11-03: "yes
+//! The menu bar, aligned with OHL-Design's (decided 2026-11-03: "yes
 //! implement the menus"): File (new, open, recent, save, Import ▸,
 //! Export ▸, Plugins ▸, close, quit), Edit (undo, redo, delete, clear
 //! selection, Tools ▸), View (fit, the main panels, Tables ▸, Display
@@ -806,7 +806,7 @@ impl StructureApp {
         }
     }
 
-    /// Geometry › Structure kind (owner 2026-11-02, stage 0 of the joint
+    /// Geometry › Structure kind (decided 2026-11-02, stage 0 of the joint
     /// details): a tower (lattice, portal) has joint details; a pole its
     /// Pole panels. Nothing is deleted: what the new kind does not show
     /// stays in the file, and the message says so.

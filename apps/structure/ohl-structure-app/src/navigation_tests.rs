@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! OHL-Structure's navigation schemes (owner, 2026-11-12): Orbit by
+//! OHL-Structure's navigation schemes (decided 2026-11-12): Orbit by
 //! default (a left drag turns, as before); View › Navigation › CAD: a left
 //! drag leaves the 3D view, a middle drag pans, Shift + middle turns, the
 //! wheel zooms and leaves the tool, a double middle-click fits; E and the

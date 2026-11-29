@@ -351,7 +351,7 @@ edge_distance = "25 mm"
 "#;
 
 /// The Joint view follows the joint selected even when the Joint details
-/// panel is behind another tab (owner 2026-11-02: "clicking on them but
+/// panel is behind another tab (decided 2026-11-02: "clicking on them but
 /// still have only one showing").
 #[test]
 fn the_joint_view_follows_the_selection_with_the_panel_hidden() {
@@ -383,13 +383,13 @@ fn the_joint_view_follows_the_selection_with_the_panel_hidden() {
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }
 
-/// The Edit tool (owner 2026-11-02: "an edit tool … a click on members
+/// The Edit tool (decided 2026-11-02: "an edit tool … a click on members
 /// or joints and open the necessary window to edit them"): a member
 /// clicked is selected, the Inspector in front with its fields; a tower's
-/// joint or member is first asked about (owner 2026-11-03), then opened in
+/// joint or member is first asked about (decided 2026-11-03), then opened in
 /// the Detail view with its details in front on the left — or not (Stay).
 /// The Detail view open already: not asked again, the joint or member
-/// shown at once, its details in front (owner 2026-11-04: "if i click with
+/// shown at once, its details in front (decided 2026-11-04: "if i click with
 /// edit and the detailed view is already open it should not ask to open
 /// it again but just show the joint directly or member").
 #[test]
@@ -421,7 +421,7 @@ fn the_edit_tool_opens_where_it_is_edited() {
     assert!(h.state().joints.ask_open.is_none());
     assert!(h.get_all_by_label_contains("Member m155").count() >= 1);
     // The details on the left with the text and edit panels; the Detail
-    // view a tab on top of the 3D view, in front (owner 2026-11-04).
+    // view a tab on top of the 3D view, in front (decided 2026-11-04).
     let dock = &h.state().dock;
     assert!(crate::layout::same_leaf(
         dock,
@@ -484,7 +484,7 @@ fn the_edit_tool_opens_where_it_is_edited() {
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }
 
-/// The member view of a member without a leg to lay flat (owner
+/// The member view of a member without a leg to lay flat (decided
 /// 2026-11-10: "the member view doesn't work"): two angles in a star are
 /// drawn from the side, both angles, where the view was empty; a single
 /// angle still laid flat; and a member chosen in Member details' own list
@@ -561,7 +561,7 @@ fn the_member_view_draws_a_built_up_member() {
     assert_eq!(h.get_all_by_label("Member H1").count(), 1);
 }
 
-/// Member details (owner 2026-11-02: "the same view of the members as for
+/// Member details (decided 2026-11-02: "the same view of the members as for
 /// the joints … see live the impacts on the bar's resistance"): the Edit
 /// tool on a member opens it and the Detail view on the member laid flat;
 /// its two ends are the joints' rows; its capacities follow a change of
@@ -672,7 +672,7 @@ fn member_details_follow_the_bolts_live() {
 }
 
 /// Member details are worked out again when only the plugin's parameter
-/// file changes (third round, 2026-11-18, owner: "yes fix it"): the
+/// file changes (third round, decided 2026-11-18: "yes fix it"): the
 /// structure checked by SIA 263 (the bundled plugin `sia263`), a
 /// `Plugins/sia263.toml` written beside it with larger factors — the
 /// structure file untouched — lowers D1's tension at once; the file taken
@@ -731,7 +731,7 @@ fn member_details_follow_the_parameter_file() {
     std::fs::remove_dir_all(dir).ok();
 }
 
-/// The Detail view's tools (owner 2026-11-02): the strip shows in the
+/// The Detail view's tools (decided 2026-11-02): the strip shows in the
 /// face view and the member view; a bolt placed by hand, a member end's
 /// cut and shift, a plate's outline written — each one undo step.
 #[test]
@@ -847,7 +847,7 @@ fn the_detail_view_tools_act() {
     std::fs::remove_dir_all(dir).ok();
 }
 
-/// The bolt tools keep the design code (owner 2026-11-03): H1's end at N2
+/// The bolt tools keep the design code (decided 2026-11-03): H1's end at N2
 /// (two M16 bolts on one line at 30 mm, pitch 50 mm) gets ASCE 10-97's
 /// minimums (no analysis: P its bolts' shear capacity, or not known); a
 /// bolt asked for too near the steel's end is moved to the end distance
@@ -958,7 +958,7 @@ fn bolt_tools_keep_the_code() {
     std::fs::remove_dir_all(dir).ok();
 }
 
-/// Getting around the Detail view (owner 2026-11-03): a member opened
+/// Getting around the Detail view (decided 2026-11-03): a member opened
 /// from the joint goes back to it (‹ Joint, Escape); a bolt picked with
 /// the Edit tool shows its properties below, its kind changed from the
 /// bolt library (one undo step); several plates at the joint, welded
@@ -1091,7 +1091,7 @@ fn the_detail_view_goes_back_and_shows_what_is_picked() {
     std::fs::remove_dir_all(dir).ok();
 }
 
-/// A member's roll (owner 2026-11-04: "i need to have a correction angle
+/// A member's roll (decided 2026-11-04: "i need to have a correction angle
 /// for the members to rotate them on their axis as one face need to come
 /// in contact with the plates"): its buttons in Member details write the
 /// member's `roll` (one undo step each), Lay flat turns it onto what it
@@ -1191,7 +1191,7 @@ fn the_roll_buttons_turn_a_member_and_undo() {
     std::fs::remove_dir_all(dir).ok();
 }
 
-/// The plates' and welds' checks in Joint details (owner 2026-11-04: "add
+/// The plates' and welds' checks in Joint details (decided 2026-11-04: "add
 /// weld size and length and the plate checks"): a gusset plate G1 at N2
 /// with D1 and H1 bolted onto it and a plate G2 welded to it (in its
 /// plane: they do not meet, the weld is said not checked); its weld row
@@ -1323,7 +1323,7 @@ fn joint_details_show_the_plate_checks() {
     std::fs::remove_dir_all(dir).ok();
 }
 
-/// A gusset plate corrected by hand (owner 2026-11-04: "the user should be
+/// A gusset plate corrected by hand (decided 2026-11-04: "the user should be
 /// able to access the gusset plate details if needed to correct some of
 /// the joint in case the automatic sizing fails"): G1 at N2 picked, its
 /// automatic outline copied into the file; a corner's u typed in the
@@ -1479,7 +1479,7 @@ fn a_plate_outline_is_corrected_by_hand() {
 /// named as in the drawing; a plate added with "+ Plate" says it has no
 /// outline until a member bolts onto it; D1 bolted onto it, its bolts
 /// clamp the plate and the plate is drawn as a solid of its thickness,
-/// its thickness on hover (owner 2026-11-04: "the plate thickness never
+/// its thickness on hover (decided 2026-11-04: "the plate thickness never
 /// shows … the bolts get longer but without a plate").
 #[test]
 fn the_values_are_drawn_and_a_plate_in_a_grip_is_drawn() {
@@ -1619,7 +1619,7 @@ fn the_values_are_drawn_and_a_plate_in_a_grip_is_drawn() {
     std::fs::remove_dir_all(dir).ok();
 }
 
-/// Rotate member in the joint's close-up (owner 2026-11-07: "a tool to
+/// Rotate member in the joint's close-up (decided 2026-11-07: "a tool to
 /// rotate a member that would be directly seen in the 3d configuration of
 /// the joint"): a click picks a member (its roll row shown); a drag on
 /// another member picks that one and turns nothing; a sideways drag on the
@@ -1753,7 +1753,7 @@ fn rotate_member_picks_then_rolls_in_the_close_up() {
     std::fs::remove_dir_all(dir).ok();
 }
 
-/// Pick before drag in the face view (owner 2026-11-07: "it should
+/// Pick before drag in the face view (decided 2026-11-07: "it should
 /// highlight the bolt before dragging it moves it"): with Move bolt a drag
 /// on a bolt not picked picks it and moves nothing; a second drag on it
 /// moves it (one undo step). Member end alike: a click picks the member's
@@ -1898,7 +1898,7 @@ fn the_face_view_picks_before_it_drags() {
     std::fs::remove_dir_all(dir).ok();
 }
 
-/// Owner, 2026-11-08: "moving single bolts to the other leg … the joint is
+/// Decided 2026-11-08: "moving single bolts to the other leg … the joint is
 /// giving a lot of errors and i would like to have a tool to help resolve
 /// errors … bolted … on 2 different plates". A nested end not in line:
 /// the Joint details' **Problems** list it with fixes tried on a copy;
@@ -2248,7 +2248,7 @@ fn a_joint_is_detailed_step_by_step() {
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }
 
-/// Level 4 and the option (owner 2026-11-11): the angle tower with a
+/// Level 4 and the option (decided 2026-11-11): the angle tower with a
 /// connection at every member end is level 4, said in the header; the
 /// tick "Joint details in the calculation" in Results writes
 /// `joint_details = true` (one undo step) and says the joints are taken.
@@ -2324,7 +2324,7 @@ fn the_joints_are_taken_only_when_ticked_at_level_4() {
     std::fs::remove_dir_all(dir).ok();
 }
 
-/// The option "Estimated eccentricities" (O45 A2, owner 2026-11-19): at
+/// The option "Estimated eccentricities" (O45 A2, decided 2026-11-19): at
 /// level 3 the tick in Results writes it into the joint layout's record
 /// (one undo step) and asks for a run to show its effect and time; undone,
 /// the file as it was.
