@@ -111,6 +111,11 @@ pub const ONTO_HAND: &str = "onto=";
 /// no field of the file.
 pub const LAP: &str = "lap";
 
+/// Said in the run's note of a member turned to lie flat at its first end
+/// bottom up, then out, though it lay flat at another (O44 L34,
+/// decision 20, [`LayoutSettings::first_end_flat`]).
+pub const FIRST_END_NOTE: &str = "turned from the end it lay flat at to lie flat at";
+
 /// An end's mark in the record: bolted flat though its leg lies a few
 /// degrees off the flange it bolts onto, pulled in by its bolts (O44 L34,
 /// the owner's answer 5, [`crate::EndPlan::pulled`]) — "pulled_flat=3.4",
@@ -1778,6 +1783,42 @@ fn lay_out_once(
                 notes.push(format!(
                     "{m}: no one roll lays all its ends flat ({}): turned to lie flat at {j0}, its \
                      end first bottom up, then out; its others as they come",
+                    all.iter()
+                        .map(|(j, x)| format!("{j} {:.1}°", x.turn.to_degrees()))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ));
+                turned.insert(m.clone(), turn);
+                changed = true;
+                continue;
+            }
+            // (O44 L34, decision 20 of 2026-11-29: one end flat, a construction
+            // with plates at the other, "mostly from the feet up to the
+            // arm's end") No one roll lays every end flat and it lies flat
+            // now at an end that is not its first in that order: turned to
+            // lie flat at its first end (the setting; off by default: see
+            // it) — said; a turn that helps none of its joints is not made
+            // (below), as for every turn.
+            if whole.is_none()
+                && settings.bottom_up
+                && settings.first_end_flat
+                && laid_elsewhere(m).is_none()
+                && let Some((j0, e0)) = all
+                    .iter()
+                    .min_by_key(|(j, _)| (order.rank_of(j), j.clone()))
+                && details
+                    .joint(j0)
+                    .and_then(|j| j.arrivals.iter().find(|a| &a.member == m))
+                    .and_then(|a| a.flat)
+                    .is_some_and(|f| f.off > settings.flat_off)
+            {
+                let turn = ((e0.turn.to_degrees() * 100.0).round() / 100.0).to_radians();
+                notes.push(format!(
+                    "{m}: no one roll lays all its ends flat ({}): {FIRST_END_NOTE} {j0}, its end \
+                     first bottom up, then out (it lay flat at another end; decision 20: \
+                     one end flat, mostly from the feet up to the arm's end) — its others as \
+                     they come: a twist of a few degrees bolted flat, else a plate or a hand \
+                     detail",
                     all.iter()
                         .map(|(j, x)| format!("{j} {:.1}°", x.turn.to_degrees()))
                         .collect::<Vec<_>>()

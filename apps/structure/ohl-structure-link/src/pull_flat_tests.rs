@@ -11,8 +11,10 @@
 //! (2026-11-29, [`crate::LayoutSettings::pull_flat_line`]) only a twist is
 //! pulled in: the invented joint's leg is rolled, so the bracing's own
 //! line runs 2.6° out of the flange's face — with the line's limit at
-//! 2° the end goes onto the bent plate again, said; the tests of
-//! the pull-in itself give the limit the pull-in's angle (as before).
+//! 2° (the default) the end goes onto the bent plate again, said; the
+//! tests of the pull-in itself give the limit the pull-in's angle (as
+//! before). A file laid out under a wider limit and run again under the
+//! default is decided anew: its mark does not keep the end pulled in.
 
 use crate::joint_layout::{LayoutSettings, NOT_PULLED_LINE, PULLED_FLAT};
 use crate::joints::joint_details;
@@ -31,20 +33,17 @@ fn settings() -> LayoutSettings {
 
 /// The owner's answer 19: the same end — its leg 4° off the flange, its
 /// own line 2.6° out of the flange's face — is **not** pulled in with the
-/// line's limit at the flatness (2°, not the default yet): onto a plate bent by as
-/// much, as before the pull-in, and the notes say why. A limit above the
-/// line's angle: pulled in.
+/// line's limit at the flatness (2°, the default): onto a plate bent by
+/// as much, as before the pull-in, and the notes say why. A limit above
+/// the line's angle: pulled in.
 #[test]
 fn an_end_whose_own_line_runs_out_of_the_face_gets_a_plate() {
     let text = d1_spoiled(4.0);
-    // (Off by default while the rule is built in part: the default is as
-    // wide as the pull-in; the value meant is the flatness.)
-    assert!((LayoutSettings::default().pull_flat_line - crate::PULL_FLAT_START).abs() < 1e-12);
+    // (On by default: the flatness.)
+    assert!((LayoutSettings::default().pull_flat_line - crate::PULL_FLAT_LINE).abs() < 1e-12);
     assert!((crate::PULL_FLAT_LINE - crate::FLAT_OFF).abs() < 1e-12);
-    let on = LayoutSettings {
-        pull_flat_line: crate::PULL_FLAT_LINE,
-        ..crate::layout_run_tests::settings()
-    };
+    let on = crate::layout_run_tests::settings();
+    assert!((on.pull_flat_line - crate::PULL_FLAT_LINE).abs() < 1e-12);
     let r = run(&text, &on, Some(&["N2"]), false);
     let o = r.joints.iter().find(|j| j.joint == "N2").unwrap();
     assert!(o.written, "{:?} {:?}", o.hand, r.notes);
@@ -85,6 +84,53 @@ fn an_end_whose_own_line_runs_out_of_the_face_gets_a_plate() {
         "{:?}",
         o.plan
     );
+}
+
+/// Decision 19 reaches a file laid out before: an end a file
+/// marks as pulled in under a wider limit (its line 2.6° out of the face)
+/// is decided anew by a run under the default limit — the run's planning
+/// copy has the mark taken out with the layout's other values, so the
+/// joint details give the end as it lies —: onto a plate bent by as much,
+/// the mark gone from the record, said in the notes.
+#[test]
+fn an_end_marked_as_pulled_in_under_a_wider_limit_is_decided_anew() {
+    let text = d1_spoiled(4.0);
+    let wide = run(&text, &settings(), Some(&["N2"]), false);
+    let rec = LayoutRecord::of(&parse(&wide.text));
+    assert!(
+        rec.ends
+            .iter()
+            .any(|((m, _), f)| m == "D1" && f.iter().any(|x| x.starts_with(PULLED))),
+        "{:?}",
+        rec.ends
+    );
+    assert_eq!(bent(&wide.text), 0);
+    let on = crate::layout_run_tests::settings();
+    let r = run(&wide.text, &on, Some(&["N2"]), false);
+    let o = r.joints.iter().find(|j| j.joint == "N2").unwrap();
+    assert!(o.written, "{:?} {:?}", o.hand, r.notes);
+    assert!(
+        o.plan.ends.iter().all(|e| e.pulled.is_none()),
+        "{:?}",
+        o.plan
+    );
+    assert!(
+        o.plan
+            .notes
+            .iter()
+            .any(|n| n.starts_with("D1: ") && n.contains(NOT_PULLED_LINE)),
+        "{:?}",
+        o.plan.notes
+    );
+    assert!(bent(&r.text) >= 1, "{:?}", r.notes);
+    let rec = LayoutRecord::of(&parse(&r.text));
+    assert!(
+        rec.ends
+            .values()
+            .all(|f| f.iter().all(|x| !x.starts_with(PULLED)))
+    );
+    // The same file as the run from the file never laid out.
+    assert_eq!(r.text, run(&text, &on, Some(&["N2"]), false).text);
 }
 
 /// The bent plates of a written file.

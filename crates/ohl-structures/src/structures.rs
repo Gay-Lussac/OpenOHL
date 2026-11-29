@@ -334,8 +334,13 @@ pub const STRUCTURE_FILE_FORMAT: &str = "ohl-structure";
 /// its one bolt also the one bolt of another member's end on the other
 /// face of the flange both bolt onto, one bolt through three plies
 /// ([`crate::connections::SHARED_BOLT_VERSION`]); a file is written at 33
-/// only when an end gives one.
-pub const STRUCTURE_FILE_VERSION: u32 = 33;
+/// only when an end gives one. Version 34 (2026-11-29, the automatic joint
+/// layout's L34, decision 19) adds the detailing practice's
+/// limit of an end's own line for the ends bolted flat, pulled in
+/// (`[layout_practice.limits]` `pull_in_line_deg`:
+/// [`LAYOUT_PRACTICE_PULL_LINE_VERSION`]); a file is written at 34 only
+/// when its practice gives one.
+pub const STRUCTURE_FILE_VERSION: u32 = 34;
 
 /// The structure file version of a joint's review tick (`reviewed` on a
 /// `[[node]]`, O44 L31, 2026-11-26).
@@ -350,6 +355,13 @@ pub const LAYOUT_PRACTICE_VERSION: u32 = 27;
 /// O44 L29, 2026-11-26). An older program refuses such a file (rather than
 /// laying it out without the rules).
 pub const LAYOUT_PRACTICE_THICKNESS_VERSION: u32 = 30;
+
+/// The structure file version of the detailing practice's limit of an
+/// end's own line for the ends bolted flat, pulled in
+/// (`[layout_practice.limits]` `pull_in_line_deg`; O44 L34, decision 19,
+/// 2026-11-29). An older program refuses such a file (rather
+/// than laying it out with its own limit).
+pub const LAYOUT_PRACTICE_PULL_LINE_VERSION: u32 = 34;
 
 /// The structure file version of the bolt grades (`[[bolt_grade]]`, a
 /// member's `bolt_grade`; owner 2026-11-19).
