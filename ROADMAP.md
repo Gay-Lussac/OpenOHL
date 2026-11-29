@@ -140,7 +140,7 @@ the object's menu) and the searchable coordinate-system picker (Phase 2).
   which name stays); files before read into one circuit per name, results
   unchanged; `--circuits` / `--circuit` by id or name: built, in active
   development (not approved yet).
-  Owner decisions of 2026-10-21, built, in active development (not
+  Decisions of 2026-10-21, built, in active development (not
   approved yet): the link follows edits (a linked point moved keeps its
   joint, its offset recomputed: drags, the Attachment points tables, the
   Edit tool's windows, `ohl project apply`; a joint moved takes its
@@ -154,7 +154,7 @@ the object's menu) and the searchable coordinate-system picker (Phase 2).
   them, is refused with the fix.*
 - **"String all sets…"**: one command to string every set along an
   alignment or from one structure to another (preview, undo).
-  *Open (owner, 2026-10-27: stays on the roadmap; needs a robust way to
+  *Open (decided 2026-10-27: stays on the roadmap; needs a robust way to
   know which set goes where, see 3. below).*
 > **Decision (2026-10-19):**
 > 1. 3D and Plan: leave as is, the layout is fine.
@@ -192,7 +192,7 @@ shedding](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/ice-sheddi
 One span shedding holds its iced tension (conservative); every span
 shedding solves the bare case. No rebound factor was found in the
 reference documents at hand: 2 by default (the undamped rebound, an
-upper bound from mechanics; owner 2026-11-02: to be decided later), a
+upper bound from mechanics; decided 2026-11-02: to be decided later), a
 rule may give its own.
 Still open: the dynamic time-domain solve (a second method beside the
 simplified one).*
@@ -201,7 +201,7 @@ simplified one).*
 Two kinds of drawing beside the plan-and-profile sheets, and a way to
 export a whole set of plans in one go, each kind with templates (built
 in, and as plugin presets — a utility's own templates in its plugin).
-*2026-11-07 (owner: the plans' templates "similar as for the profiles";
+*2026-11-07 (decided: the plans' templates "similar as for the profiles";
 built, in active development (not approved yet)): the plans draw the
 template's revision and stringing tables, key map, notes, legend, scale
 bar and north arrow placement and pens as the sheets do; the title
@@ -239,7 +239,7 @@ as their own layers, portrait for the papers chosen by hand.
 Proposed (to discuss):
 
 1. **Route plan and situation plans** — the plan alone, the line drawn
-   on a background, at two scales (owner, 2026-10-23):
+   on a background, at two scales (decided 2026-10-23):
    - the **route plan** (overview of the whole route) at 1:5000 to
      1:25 000, as needed to see it, with the municipal boundaries and,
      where the template asks, protection zones, waters, protected areas
@@ -261,7 +261,7 @@ Proposed (to discuss):
      sheets), or one sheet of the whole line fitted to a paper size (the
      paper optimisation of 2026-10-22).
 2. **Phase plan** — where the phase arrangement changes along the line,
-   and nothing else (owner, 2026-10-23):
+   and nothing else (decided 2026-10-23):
    - only the **stick figures** of the structures (the schematic
      elevations of 2026-10-22), each wire position labelled with its
      circuit and phase (phase colours; earth wires);
@@ -328,9 +328,9 @@ Electrical calculations from the line as it is modelled, so the designer
 gets the line's electrical data from the same geometry as its mechanical
 design: the conductors where they hang (in a weather case or a chosen
 sag), their bundles, the wire data, the earth wires, the other lines
-nearby. **Draft (owner, 2026-10-27; to discuss).** Steps 0 and 1 (the
+nearby. **Draft (decided 2026-10-27; to discuss).** Steps 0 and 1 (the
 cross-sections and the line parameters) **built, in active development,
-not approved yet** (2026-10-27, owner's choice of the first part); step 4
+not approved yet** (2026-10-27, the first part chosen); step 4
 (the magnetic field) built in part, in active development, not approved
 yet (2026-10-27).
 
@@ -402,7 +402,7 @@ core staying independent of them.
 3. [ ] **Exchange** — the parameters exported for network calculation
    programs in an open format (to choose: CIM/CGMES line parameters, or a
    simple table).
-4. [ ] **Magnetic field (core; first of the fields — owner, 2026-10-27:
+4. [ ] **Magnetic field (core; first of the fields — decided 2026-10-27:
    "magnetic field first").** Draft,
    to discuss. The magnetic flux density is textbook (Biot–Savart), so
    the calculation is in the core like the line parameters; the limits
@@ -411,7 +411,7 @@ core staying independent of them.
    ordinance, NISV: in the LeV plugin or one of its own), never typed
    into the core. Reference for what an ordinance asks: the BAFU's NISV
    enforcement guide for high-voltage lines (2007 draft for trial, still
-   current; sections 2.4 and 8.1.4), kept in the owner's documents.
+   current; sections 2.4 and 8.1.4), kept in the project's private documents.
    - **Method (3D).** Each conductor and earth wire as solved in a
      weather case (the polylines the solver gives: sag, line angles and
      finite lengths as they are), a bundle subconductor by
@@ -479,7 +479,7 @@ core staying independent of them.
      earth wire), profiles (every span's lowest point by default), grids,
      points from a CSV, an optional limit with margins and the limit
      line's extent, the modelled length rule said. *Built 2026-10-29
-     (owner: cuts across "to show what happens near buildings", from
+     (decided: cuts across "to show what happens near buildings", from
      the top, 3D with the performance checked; every modelling setting
      with its effect and time):* levels as a table (display only), the
      isolines from above, the field in every cross-section panel open,
@@ -492,12 +492,12 @@ core staying independent of them.
      the towers' earthing, the phase arrangement search, the site data
      sheet's numbers, a limit from a plugin's parameter file, a published
      profile in the validation.
-   - [x] **Option: the jumpers** as current paths (owner, 2026-10-29) —
+   - [x] **Option: the jumpers** as current paths (decided 2026-10-29) —
      *built 2026-10-29, in active development, not approved yet*: a
      jumper between two section ends of one phase carries its phase's
      current as solved (on by default); taps and mixed phases left out,
      said.
-   - [x] **Option: the structures' steel** (owner, 2026-10-29) — *built
+   - [x] **Option: the structures' steel** (decided 2026-10-29) — *built
      2026-10-29, in active development, not approved yet*: the earth
      wires as a network through every structure's earthing resistance
      (a new structure and line value, 10 Ω assumed when not given), the
@@ -505,7 +505,7 @@ core staying independent of them.
      permeability not modelled (its effect estimated in the theory: under
      0.25 % at 1 m from a 5 cm member). Not yet: the currents shared over
      the legs, a substation's earthing grid at the line's ends.
-   - [x] **Continuity between the views' tiles** (owner, 2026-10-29) —
+   - [x] **Continuity between the views' tiles** (decided 2026-10-29) —
      *built*: grids from above and volumes laid on one path along each
      run of spans, mitred at the line angles.
    - **Validation.** Closed forms (one infinite straight conductor; a
@@ -529,7 +529,7 @@ core staying independent of them.
    charges per span \( q = P^{-1} V \) (earth wires and voltage-free
    circuits at zero), 3D from the solved wires and jumpers as pieces of
    uniform charge in closed form, the ground a plane fitted under each
-   point (owner's question "what's easier and actually better", answered,
+   point (the question "what's easier and actually better", answered,
    to confirm), 2D line charges; profiles, points, cuts, volumes. The
    window in OHL-Design *built 2026-10-29 (in active development, not
    approved yet)*: Checks › Electrical › Electric field… (voltages per
@@ -571,7 +571,7 @@ core staying independent of them.
      given back), so any field or noise method can be added the same way
      (also, for instance, radio interference or surface gradient).
      *Field presets built 2026-10-31 (in active development, not
-     approved yet; owner: "implement in the core what's required for the
+     approved yet; decided: "implement in the core what's required for the
      building plugin"):* a plugin's optional `field-presets` export
      decides from the points the host gathers (the manifest's
      `[field-input]`: LiDAR class roles, the ground thinned, survey
@@ -582,7 +582,7 @@ core staying independent of them.
      `ohl-field-results-set` JSON for the plugin's report files (`ohl
      electrical magnetic|electric|fields --preset-plugin`, [plugins](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/plugins.md#field-presets)).
      *The building plugin built 2026-10-31 (in active development, not
-     approved yet; owner: "go ahead"):* `plugins/examples/building-cuts`
+     approved yet; decided: "go ahead"):* `plugins/examples/building-cuts`
      clusters the building points (LiDAR role, survey codes), gives per
      building the governing and nearest-point cuts and the places of
      sensitive use per floor, and reports the buildings' summary (both
@@ -601,7 +601,7 @@ core staying independent of them.
    simulation), the onset gradient (Peek) and the margin, per section —
    to decide whether it belongs to the plugin above.
    *The surface gradient built 2026-11-04, 2D only, in active
-   development, not approved yet* (owner: "yes go ahead with 1-4 but only
+   development, not approved yet* (decided: "yes go ahead with 1-4 but only
    for the 2D cuts for the noise do not apply it in 3D as these are
    different usage"): in the core (`ohl_electrical::surface_gradient`), a
    charge simulation of every subconductor and earth wire over level,
@@ -687,7 +687,7 @@ against what line design practice uses). In the order proposed:
    height.
    **The direction built 2026-11-15 and 11-16, in active development
    (not approved yet)** (plan of 2026-11-15, its 15 questions answered as
-   recommended; owner: "the current cases need to be identical", "add an
+   recommended; decided: "the current cases need to be identical", "add an
    option for the friction on the wire"): a weather case's wind direction
    (where it comes from, 0° from ahead, 90° from the right, relative to
    the alignment at each place; spans next to an angle point their own
@@ -702,7 +702,7 @@ against what line design practice uses). In the order proposed:
    ice growing with height; each element's own direction in the span
    load (planned, not built); a wind band's area along the line (one area
    today, said not on the safe side); compass bearings; a direction per
-   span or structure (owner, 2026-11-15: not now).
+   span or structure (decided 2026-11-15: not now).
 5. **A section left in the blocks, the other model.** A section not
    clipped in rolls over frictionless sheaves in every weather case. The
    other common model fixes the wire lengths at equal tension at the
@@ -717,7 +717,7 @@ against what line design practice uses). In the order proposed:
    notes (the user's coefficients and their source; "not on the safe
    side" without a law), benchmarks `hotcreep-001…003` with invented
    coefficients. **Blocked on sources:** no law and no coefficient is
-   shipped until the owner supplies Harvey & Larson (IEEE Trans. PAS-89,
+   shipped until a copy is supplied of Harvey & Larson (IEEE Trans. PAS-89,
    1970) and CIGRE Electra 75 (1981); the family of forms is to be
    confirmed against them. Still to do: `ohl sagtension`'s final states,
    the Creep-Stretch window's table, the wire form.
@@ -813,7 +813,7 @@ From a review on 2026-11-10.
    yet):* the rule option `to_ground` (the Vertical clearances window's
    choice, `ohl zones`, `ohl line`); a vertical point rule without it, a
    radial rule or a screen for its classes says "NOT ON THE SAFE SIDE"
-   in its results. Its default (owner, 2026-11-11: "use the same as for
+   in its results. Its default (decided 2026-11-11: "use the same as for
    the TIN; if none then mention it"): a rule that does not give it
    takes it when all its classes are classes the terrain surface is
    built from (the class scheme's ground role), said in the results;
@@ -870,7 +870,7 @@ From a review on 2026-11-10 of what a sheet can hold.
 From a chapter-by-chapter review on 2026-11-14 of the user manual of the
 line-design program most utilities use today, against OpenOHL (the
 review itself is kept privately; the earlier reviews of 2026-11-10 gave
-O22–O26). Owner, 2026-11-14: "close all the gaps … to ensure
+O22–O26). **Decision (2026-11-14):** "close all the gaps … to ensure
 equivalence" — after the post insulators and the tables' copy, columns
 and paste. Ranked by what would keep a utility engineer from switching;
 sizes: S about a session, M two or three, L four or more. Known items
@@ -992,7 +992,7 @@ per-type sets read into groups; see the user guide's *Load cases per
 group*; a ground elevation rule and a load case's own list (picked per
 position where the case is defined) built 2026-11-15. From the plan of
 2026-11-14 for load cases between the two applications (approved with
-its recommendations; the owner's model: the line transfers what the
+its recommendations; the model decided: the line transfers what the
 wires do, the structure side decides what acts — construction stages are
 OHL-Structure load cases): phases 0 to 3 built 2026-11-14 and 11-15 (one
 user guide page, never silently absent, one name one meaning, the local
@@ -1002,7 +1002,7 @@ gone —, the groups). Still open:
   group takes cases by tag (S);
 - phase 4: an extra (own) OHL-Structure load case applying to every
   structure of a type or to one placed structure only, labelled so, the
-  latter kept with that structure in the project (owner: both) (M);
+  latter kept with that structure in the project (decided: both) (M);
 - phase 5: the line's usage table showing OHL-Structure's last result
   per structure, dated, marked out of date when the line changed (S–M).
 
@@ -1023,7 +1023,7 @@ change; a display by catenary constant or swing angle; two attachments of
 a strung section swapped. (S each)
 
 ### O40. Post insulators and rigid connections
-From the plan of 2026-11-14 (owner: "put post insulators on structures
+From the plan of 2026-11-14 (decided: "put post insulators on structures
 or on the ground so that we can make connections to a rigid piece").
 Built, in active development, not approved yet
 ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/post-insulators.md)):
@@ -1033,7 +1033,7 @@ Built, in active development, not approved yet
   fixed and braced (hinged) posts on structures, their load to the base
   with its moment, a jumper leaving a post's top at a fixed exit angle,
   the ratings in the string check (2026-11-14); a pivoting post held by
-  what is attached to it and free when nothing is (owner, 2026-11-15),
+  what is attached to it and free when nothing is (decided 2026-11-15),
   an optional hinge friction.
 - [x] 2c — posts on structure types and in OHL-Structure: a fixed post's
   moment sent with its force, a hinged post's forces only (2026-11-14).
@@ -1062,7 +1062,7 @@ Built, in active development, not approved yet
 > by default: built so; the deflection not yet.)
 
 ### O41. LiDAR editing tools
-From the plan of 2026-11-14 (owner: "make a plan of tools to edit the
+From the plan of 2026-11-14 (decided: "make a plan of tools to edit the
 lidar … mass selection based on a surface … delete what's in or out of the
 selection … also a duplicate detection then I'll validate it before
 moving forward with it"). **Nothing built: it waits on the answers
@@ -1071,8 +1071,7 @@ description (areas, a height band, classes, a corridor, combined) that
 reaches every point of the cloud inside it, not only those drawn; the
 action is previewed (counts per class, the time) and applied as one undo
 step in the background with progress and Stop.
-- Selecting: A1 an area clicked in the 3D view from above (owner,
-  2026-11-14: "we could do in 3d from above" — the camera turned straight
+- Selecting: A1 an area clicked in the 3D view from above (decided 2026-11-14: "we could do in 3d from above" — the camera turned straight
   down when the tool is taken; the plan and profile keep no tool), the
   points inside or outside; A2 an area from a DXF polyline, a GeoJSON or
   shapefile polygon; A3 a corridor from the alignments or the conductors;
@@ -1108,7 +1107,7 @@ step in the background with progress and Stop.
 > 6. Order: deletion and the area first, or duplicates first?
 
 ### O42. Edits in OHL-Design as fast as on the server
-Owner, 2026-11-19: "And the check for the server per member can it also
+**Decision (2026-11-19):** "And the check for the server per member can it also
 be applied on the app itself? So that the process is as speedy" — "per
 element modified instead of validating the whole thing". **Decided
 2026-11-19, first in the [order](#next-in-order-decided-2026-11-19); items
@@ -1120,7 +1119,7 @@ place (on the whole synthetic country 0.85 ms instead of 587 ms an edit),
 made whole only for a settings or library change, the session's whole
 way or a line replaced meanwhile (said in the edit's report), proved on
 random command sequences. **The solve after an edit built 2026-11-19, in
-active development, not approved yet** (owner, 2026-11-19: the solver's
+active development, not approved yet** (decided 2026-11-19: the solver's
 internals may change, the results bit for bit the same;
 [performance](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/performance.md#the-solve-after-an-edit-o42-2026-11-19),
 [decision log](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-19-o42-the-solve-after-an-edit-the-writers-lock-released)):
@@ -1137,7 +1136,7 @@ jumpers' estimated loads, the lookups, each jumper's inputs compared,
 the solved shapes copied — about 0.1 s on 2 000 pylons, more than half the
 1.4 s on 12 000: to follow the edit as well (the route views kept and
 changed only where a structure or an alignment changed).
-Item 3 (views) stays as it is (owner, 2026-11-19): the first frame after
+Item 3 (views) stays as it is (decided 2026-11-19): the first frame after
 an edit 57 ms on a 500-pylon country. The session already applies a command in place and validates
 only what it touches and what refers to it (the country server's phase 3:
 a move on the 12 000-pylon synthetic country in about 2 ms). After every
@@ -1156,7 +1155,7 @@ line — before it re-solves the touched sections.
    and the solved cases are equal.
 3. Views: only the changed objects' chunks rebuilt, if measured costly.
 4. Kept: only the cases shown are solved at once, the others after the
-   settle (owner, 2026-11-18).
+   settle (decided 2026-11-18).
 Quality before speed: no computed result coarser, no file changed.
 
 ### O43. The swing band, jumpers and spans the wind lifts — what is left
@@ -1176,7 +1175,7 @@ Still open:
 - Jumpers: the margin 0 stays NOT ON THE SAFE SIDE (a jumper about a
   decimetre outside its band at a low pressure from one side); a
   jumper's other still-air shape (a loop stable to either side) is said,
-  not checked — adding it as a position is the owner's choice; a jumper
+  not checked — adding it as a position awaits a decision; a jumper
   with two shapes 0.2 m apart: a 10 Pa path, or a margin; the jumper
   paths' cost (6 to 10 times a windy solve's jumper part).
 - A run's bands depend on which case is solved first (a span's axis
@@ -1215,7 +1214,7 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   also held from another point (two strings to one wire point) stays and its strings change length,
   the status bar says so. Joints are shown but not dragged: they are
   edited in OHL-Structure only (a placed structure has no joints of its
-  own). *2026-11-18 (owner), built, in active development, not approved
+  own). *2026-11-18 (decided), built, in active development, not approved
   yet:* in a placed structure's Edit window a wire point dragged turns its
   string about its attachment point (the length kept; held by several
   strings it moves only where every length holds, else it is refused and
@@ -1253,15 +1252,15 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   > **Decision (2026-10-24):** Unless it can be fixed fast, keep it as it is,
   > but say it in the docs (done: the jumpers' theory, After an edit).
 - **U13. Galloping check, left from its review** (2026-11-15; the faults
-  fixed, the open points made safe by the owner the same day, see the
+  fixed, the open points made safe the same day, see the
   decision log). Still open: the window runs in a weather case the
   parameter file does not name (said before Run) while the command line
   refuses it — align them?; pairs across adjacent spans or to another
   line's span are not compared (a simplification, said) — wanted?; the
   command line numbers spans from 0, the window from 1.
 - **U14. Smaller items left from the work plan of 2026-11-10**: the
-  profile sheet's side lines under the lowest arm, to confirm by the
-  owner — the 0.5 m level tolerance, the wire's end height (not the arm's
+  profile sheet's side lines under the lowest arm, awaiting confirmation
+  — the 0.5 m level tolerance, the wire's end height (not the arm's
   attachment) deciding the lowest level, the span's first structure
   deciding, the outermost by the mean offset of both ends; the field
   volumes not reused between runs (needs volumes per span); `ohl drawing
@@ -1300,9 +1299,9 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
 - [x] Segmented-catenary solution for spans with point loads / partial distributed loads *(vertical plane; transverse components → FE wire model, Phase 4)*
 - [x] Stringing charts output (CSV; PDF later with drafting)
 - [x] CLI: `ohl sagtension job.toml` (report in metric or US units, CSV chart)
-- [x] Non-linear model after the evaluation of a public-domain sag-tension library (2026-10-22, built, in active development (not approved yet)): the permanent set signed (a core steeper than its final modulus: after load, final equals initial at the load-stretch case); both final states reported, the governing one per weather case (the longer wire); tension criteria on the non-linear model, each in a condition (initial, after creep, after load), the governing one by iteration; warnings for states beyond a curve's `max_strain` (only where the cable gives one, owner 2026-10-22); validated on synthetic and invented cables against independent re-implementations (`nlstate-001…005`, `nlcrit-001…005`) — the Drake-like cross-check on curves of unstated source removed (owner, 2026-10-22)
+- [x] Non-linear model after the evaluation of a public-domain sag-tension library (2026-10-22, built, in active development (not approved yet)): the permanent set signed (a core steeper than its final modulus: after load, final equals initial at the load-stretch case); both final states reported, the governing one per weather case (the longer wire); tension criteria on the non-linear model, each in a condition (initial, after creep, after load), the governing one by iteration; warnings for states beyond a curve's `max_strain` (only where the cable gives one, decided 2026-10-22); validated on synthetic and invented cables against independent re-implementations (`nlstate-001…005`, `nlcrit-001…005`) — the Drake-like cross-check on curves of unstated source removed (decided 2026-10-22)
 - [x] Sagging outputs (2026-10-22, built, in active development (not approved yet)): stopwatch, dynamometer, transit angle of sight, level sag and inclined-span correction, sag per kelvin, clipping offsets (clipped in at another temperature than sagged) — `ohl sagtension` `[sagging]`, the section window's Sagging panel; see [Sagging outputs](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/sagging.md)
-- [x] Sections in the blocks over frictionless sheaves (owner, 2026-10-25 — reversing "not wanted" of 2026-10-22; built, in active development (not approved yet)): the default — the wire's tension equal on both sides of each suspension clamp's sheave in every weather case, each span its own horizontal tension, the strings swinging along the line to balance; the section's length as before (every span at the given tension, strings plumb); the equal-H model the option *simplified (equal H)* (Criteria › Calculation options, `solver.blocks`, line file version 10); the sagging outputs, clipping in and `ohl sagtension` `[sagging]` follow; the ruling-span method keeps one H; every in-the-blocks result changes slightly (the example: H within 0.6 %, sags within 4 cm); validation `sag-004` *(the sheave's size left out)*
+- [x] Sections in the blocks over frictionless sheaves (decided 2026-10-25 — reversing "not wanted" of 2026-10-22; built, in active development (not approved yet)): the default — the wire's tension equal on both sides of each suspension clamp's sheave in every weather case, each span its own horizontal tension, the strings swinging along the line to balance; the section's length as before (every span at the given tension, strings plumb); the equal-H model the option *simplified (equal H)* (Criteria › Calculation options, `solver.blocks`, line file version 10); the sagging outputs, clipping in and `ohl sagtension` `[sagging]` follow; the ruling-span method keeps one H; every in-the-blocks result changes slightly (the example: H within 0.6 %, sags within 4 cm); validation `sag-004` *(the sheave's size left out)*
 - [ ] Sheave friction in the blocks (later): needs a tension ratio per sheave and the pulling end
 - [x] Performance: single section re-solve < 10 ms *(~60 µs for 20 spans; loaded span change of state ~1 ms)*
 - [x] Validation: CIGRE TB 324 examples, textbook cases, hand calcs (2026-10-20, built, in active development (not approved yet)): 47 cases — catenary and the parabola's error, inclined spans and uplift, Irvine's elastic catenary, change of state (temperature, ice, wind, 150 °C, creep as a temperature), ruling span against the exact section and the FE strings, ice and wind loads, a point load's slope jump, a bimetallic knee point, blowout, the swing of one string and the forces of two strings to one wire point — each with a hand derivation and `benchmarks/reference/textbook_reference.py`; TB 324 sec. 2 (Table 2, dead-end strings), 5.2 and 6.1 *(TB 324's non-linear examples wait for published curves; see [Textbook and published cases](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/validation/textbook.md))*; 2026-10-21: the wire's own weight conserved in every calculation (a heated, crept or stretched span weighs what it weighs when strung; ice and wind per metre of the real conductor), 3 cases (`tbheat-001…003`: closed form, FE and ruling span at 150 °C), tb324-016 within the printed rounding; the weight from the data sheet's reference temperature (a wire type's optional `reference_temperature`, else 20 °C) taken at the stringing temperature, and a stringing temperature of 20 °C for new sections and jumpers (`tbwref-001…002`); the FE's ice and wind per metre of the stretched conductor, iterated with the solution (`tbice-001`; built, in active development (not approved yet)); strain strings with a resolved weight of 0 N keep the estimated weight, and the string catalogue no longer makes 0 N entries
@@ -1367,14 +1366,14 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
 - [x] LiDAR points (2026-10-20, built, in active development): every point drawn can be clicked and snapped to, and no other — the 3D view's nodes or chunks drawn in the last frame, the profile's dots, none in the plan (a click looked at the sample loaded at opening before); the Edit tool's **LiDAR point** window changes a point's coordinates and class (classes of the project's scheme by name), read-only for viewers; the `change_points` session command changes the stored cloud point by point (blocks, levels, bounds, counts), logged, undone bit for bit, through the server; clearances checked again, the ground from LiDAR built again; **box and lasso selection** (Alt + drag, Alt + Shift + drag in the 3D view and the profile) of the points drawn, their class changed together as one command (class filter, at most 10⁶ points a command, packed in the log; 10⁶ points selected, changed and undone in seconds)
 - [x] Danger-tree panel (2026-10-20, built, in active development): wind steps beside or instead of the swing arc (CLI `--wind-step`, `--wind-sides`); required clearance and allowance A by voltage (CLI in the rule file's forms); the vegetation classes chosen (tick menu; CLI `--classes`); every grow-in and fall-in point drawn in two colours of the user's, no line to the worst point; a dockable panel whose layers show only while it is open; every setting explained with live drawings, grouped with links to the user guide; runs saved in Performed checks and reopened (out of date when the line, points or ground changed); design-code presets of the check (`[vegetation]` in a rule preset) with their weather cases (since 2026-10-21 matched to the project's by physics first, then by name: an equivalent case of the project used, only the others created); preset dropdowns grouped by plugin in the rule editor, the clearance windows and the panel *(since 2026-10-21 the cross-section view shows a cut across a span, see below; the check's points in it still to come)*
 - [x] Results out of date (2026-10-20, built, in active development): every result computed on demand (vegetation, as-built wires, vertical and radial clearances, galloping, distance between conductors, structure loads, thermal clearance limits, costs, spotting, the Clearances tab) keeps the revision of the line, the LiDAR points and the ground it was computed from (content hashes: an undo back clears it); a banner with Run again when it changed, layers drawn from it dimmed; nothing dropped, nothing run again by itself *(a change of the wind side shown is a view setting: not tracked)*
-- [x] Cross-section view (2026-10-21, owner request; since 2026-10-22 a 3D panel, owner request; built, in active development (not approved yet)): C (View › Cross-section…, a structure's menu, the profile's right-click) opens a window — a station on an alignment or a structure (searchable list or clicked in a view), depth ±10 m by default, width the line width —, then the cut as a 3D panel of its own (several at once): perpendicular to the alignment (the bisector at an angle point) or in a structure's cross-arm plane; the 3D view of the line clipped to the slab (renderer clip box, only the chunks and point nodes meeting it built, indexes shared with the 3D view): terrain, LiDAR points, wires and jumpers of the cases shown, structures, ground lines and every other layer; opens in the front view (orthographic, looking ahead, 1:1, axes, scale bar, station label), then orbit, pan, zoom and fly as the 3D view, ⌂ / Home back to the front view, orthographic / perspective; picking, tools, handles, layers and cases as in 3D; hover readouts in the plane; ◀ ▶ , . steps and ⏮ ⏭ structures carry the camera; the main 3D view outlines each slab, a click on it brings the panel forward *(not yet: the swing band, the clearance circle, a gizmo to drag the plane, export of the front view to SVG/PNG/DXF)*
-- [x] Check windows (2026-10-21, owner requests; built, in active development (not approved yet)): **Run at the bottom left** of every check window and page (Vertical and Radial clearances, vegetation, safety volumes, galloping, as-built wires, distance between conductors, thermal, structure loads, bill of materials, spotting, the Clearances tab), in a footer that stays visible (the body scrolls above it), with Stop and the progress while it runs (`check_help::body` / `footer` / `run_button`); a check's marks in the views taken off when its window or page is closed, back when it is opened again (the vertical / radial windows and the Clearances tab, as the vegetation panel and the safety volumes); **a rule's voltage filter is optional** — with a table or base + per kV hidden behind "Only for some voltages…" (off), old files' filters kept and shown; a window row keeps all of a rule's voltages (`ZoneRule::voltages`, no longer one row per voltage); the rule editor shows the filter, offers **Merge rules by voltage…** (previewed, undoable) and **Remove all rules** (confirmed, undoable)
+- [x] Cross-section view (2026-10-21, requested; since 2026-10-22 a 3D panel, requested; built, in active development (not approved yet)): C (View › Cross-section…, a structure's menu, the profile's right-click) opens a window — a station on an alignment or a structure (searchable list or clicked in a view), depth ±10 m by default, width the line width —, then the cut as a 3D panel of its own (several at once): perpendicular to the alignment (the bisector at an angle point) or in a structure's cross-arm plane; the 3D view of the line clipped to the slab (renderer clip box, only the chunks and point nodes meeting it built, indexes shared with the 3D view): terrain, LiDAR points, wires and jumpers of the cases shown, structures, ground lines and every other layer; opens in the front view (orthographic, looking ahead, 1:1, axes, scale bar, station label), then orbit, pan, zoom and fly as the 3D view, ⌂ / Home back to the front view, orthographic / perspective; picking, tools, handles, layers and cases as in 3D; hover readouts in the plane; ◀ ▶ , . steps and ⏮ ⏭ structures carry the camera; the main 3D view outlines each slab, a click on it brings the panel forward *(not yet: the swing band, the clearance circle, a gizmo to drag the plane, export of the front view to SVG/PNG/DXF)*
+- [x] Check windows (2026-10-21, requested; built, in active development (not approved yet)): **Run at the bottom left** of every check window and page (Vertical and Radial clearances, vegetation, safety volumes, galloping, as-built wires, distance between conductors, thermal, structure loads, bill of materials, spotting, the Clearances tab), in a footer that stays visible (the body scrolls above it), with Stop and the progress while it runs (`check_help::body` / `footer` / `run_button`); a check's marks in the views taken off when its window or page is closed, back when it is opened again (the vertical / radial windows and the Clearances tab, as the vegetation panel and the safety volumes); **a rule's voltage filter is optional** — with a table or base + per kV hidden behind "Only for some voltages…" (off), old files' filters kept and shown; a window row keeps all of a rule's voltages (`ZoneRule::voltages`, no longer one row per voltage); the rule editor shows the filter, offers **Merge rules by voltage…** (previewed, undoable) and **Remove all rules** (confirmed, undoable)
 - [x] Lines on the ground beside the line (2026-10-20, built, in active development (not approved yet)): View › Lines on the ground beside the line — a line each side of each alignment, a distance (m, default 10) from the outermost conductor or from the axis; since 2026-10-21 (built, in active development (not approved yet)) the plan envelope over a set of weather cases ticked in the menu (All, None, the case shown — the default —, each case), both wind sides of a windy case, the jumpers counting as conductors so the lines go on round the structures, kept per set of cases; the outer envelope of the band within the distance, round outer corners, no self-intersection; draped on the active terrain surface, else the LiDAR ground, else the alignment's heights (since 2026-10-21, built, in active development (not approved yet): without a TIN the LiDAR ground classes of the whole corridor, not the points shown, built again when the active surface is deleted; the gaps without ground counted; the menu says the ground used and, with no ground under the lines and a point cloud, offers Build a terrain surface from the LiDAR…; since 2026-10-21, built, in active development (not approved yet): a LiDAR corridor of the lines' own, the model's 60 m by default, up to 200 m — a wider LiDAR ground built in the background for the lines only and kept per width, the checks' ground unchanged; the menu says when the lines go beyond the corridor and to what width to widen it); 3D, plan and optionally the profile (right near, left far); routes, colour, width, dashes chosen; this user's view setting, remembered per project on this computer; since 2026-10-22 (built, in active development (not approved yet)) round every span of the line — every section of every route and branch and the spans to structures away from the alignments (gantries, portals), each in its own direction — joined at the structures with no gap at a tap and closed round the ends (a round end beyond the wires' ends), the route ticks listing every route and branch, one envelope over the routes ticked or each route its own lines *(other project lines still open)*
 - [x] Orthophotos: TIFF variants (2026-10-22, built, in active development (not approved yet)): Terrain › Backgrounds › Import orthophotos… reads JPEG-compressed YCbCr GeoTIFFs (GDAL's `COMPRESS=JPEG PHOTOMETRIC=YCBCR`, tiled or in strips) with the `tiff` crate, no new dependency; any TIFF variant neither reader takes is refused with a message naming it and the workaround
 - [x] Project lines: frozen states of the line (as built, as planned) saved in the project, shown next to the working line in 3D and plan, made the working line (one undoable command); since 2026-10-20 drawn on the plan and profile sheets in their roles (built, in active development, not approved yet) *(on the app's Profile page still open)*
 - [x] Add jumper tool (missing jumpers at a structure, or between two strings); ⌘S / Ctrl+S saves
 - [x] Jumpers held by their clamps: bending stiffness (estimated from the wire type or set) and the angle each end leaves its clamp at; solved as an inextensible elastic rod; project lines drawn like the working line (bundles, yokes, strings, jumpers)
-- [x] Lyre pylons' risers (owner, 2026-10-25; built, in active development (not approved yet)): a jumper given **by its tension** (at its higher end, in still air at its temperature), dead-ended between two wire points, any direction (vertical too): cut from the tension and kept, solved as a taut wire of bars in every weather case (bowing in the wind, its tension following the weather; slack refused); the jumpers at its top and bottom tap onto its points; its pull in the structure loads; clearances and drawings as a jumper; the jumper window's *tension* choice; line file version 10, OHL XML; validation `riser-001` *(post insulators along the riser — its helping strings — later)*
+- [x] Lyre pylons' risers (decided 2026-10-25; built, in active development (not approved yet)): a jumper given **by its tension** (at its higher end, in still air at its temperature), dead-ended between two wire points, any direction (vertical too): cut from the tension and kept, solved as a taut wire of bars in every weather case (bowing in the wind, its tension following the weather; slack refused); the jumpers at its top and bottom tap onto its points; its pull in the structure loads; clearances and drawings as a jumper; the jumper window's *tension* choice; line file version 10, OHL XML; validation `riser-001` *(post insulators along the riser — its helping strings — later)*
 - [x] Jumpers held by support clamps between their ends: each clamp on one or two of a structure's strings, free to swing and turn, the jumper straight through it (a rigid piece of the rod, also with EI = 0); tension-only strings (a leg goes slack in the wind); edited in the jumper's window, shown in the tables, properties and 3D view, written to OHL XML; their strings' pull in the structure loads; a clamp may also hang on a string below another string (e.g. a V with a string below, `chained_top`)
 - [x] Strain assemblies always free members (move with the weather, in the calculation); weights of geometry-only strings estimated from their data position in the stringing state
 - [x] Libraries (wires, structure types, insulators, weather cases) kept in the project file; export to files to share or compare; Terrain / Structures / Sections menus; LiDAR classes shown; table defaults shown
@@ -1393,7 +1392,7 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
 
 *Status: built as a base, in active development (not approved yet). Each item says what is simplified or left for later.*
 
-- [x] `ohl-loads`: load case framework (weather × load factors × wire condition), `.ohllc` files kept in the project, edited in the app *(2026-11-03, owner's local-conditions and load-case design; built, in active development (not approved yet); added to this page 2026-11-07: `.ohllc` version 4 — removed conductors apart from broken ones, several broken wires solved together, the structure wind's direction, ice and snow on the structures; the Load cases library as a form; a load case set per structure (its own, else its type's, else every case); one **Use local conditions** switch per check window in place of the weather groups' override ticks; OHL-Structure takes a placed structure's set from the library; see the [decision log](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md), 2026-11-03)*
+- [x] `ohl-loads`: load case framework (weather × load factors × wire condition), `.ohllc` files kept in the project, edited in the app *(2026-11-03, the local-conditions and load-case design; built, in active development (not approved yet); added to this page 2026-11-07: `.ohllc` version 4 — removed conductors apart from broken ones, several broken wires solved together, the structure wind's direction, ice and snow on the structures; the Load cases library as a form; a load case set per structure (its own, else its type's, else every case); one **Use local conditions** switch per check window in place of the weather groups' override ticks; OHL-Structure takes a placed structure's set from the library; see the [decision log](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md), 2026-11-03)*
 - [x] Structure capacity Method 1: allowable spans (wind/weight span, line angle) — `[capacity.spans]` in the structure types, interpolated by line angle (linearly in sin(θ/2), on the safe side for a structure responding linearly — 2026-10-19), minimum weight span (uplift)
 - [x] Method 2: allowable load trees per attachment (vertical, uplift, transverse, longitudinal; linear interaction optional) against factored loads × strength factor *(interaction diagrams of the whole structure later)*
 - [x] Finite-element wire system (SAPS-style, `ohl-wirefe`): exact elastic catenary elements, single strings and two strings to one wire point (tension-only), 3D wind blowout, insulator swing, broken span, point loads, unequal spans *(delivered early, in Phase 1)*
@@ -1418,10 +1417,10 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
 - [x] LiDAR: COPC, octree streaming and point budget (billions of points at 60 fps) — *base*: COPC read directly as a point source (area/corridor/depth queries by octree node; also on `--pointcloud` for `ohl line` and the app), imported like LAZ, written on export (in memory), `ohl pointcloud info` shows its octree; stored clouds keep levels of detail per block (¼, 1/16, 1/64 of the points; schema 2, `ohl pointcloud octree` for older files, ADR-0007 amendment); the 3D view streams nodes on background threads by screen-space error under a per-user point budget (default 5 M) with an LRU GPU cache. Measured (M1 Max, synthetic 25 M points): 5 M points drawn at 16.5 ms a frame, 10 M at 32 ms; a view read in 0.1–0.2 s. Not measured with 10⁹ points (synthetic data only, extrapolated in the user guide); stored-cloud nodes are 256 m squares × 4 levels, not a spatial octree, so very large *areas* hit the budget at the coarsest level; COPC export holds the points in memory; COPC colours/GPS time not kept
 - [x] LiDAR: classification, vegetation & encroachment analysis, as-built wire extraction/fitting — base: ground by progressive morphological filter + height classes (`ohl lidar classify`), vegetation encroachment with growth and fall-in per span, catenary fits per span with the survey temperature from the model (synthetic tests: sag within 2 cm, temperature within 2 °C); app windows. Still to come: buildings/wires/poles told apart from vegetation, leaning trees
 - [x] Safety volumes for work near the line (2026-10-20, built, in active development (not approved yet)): the union over weather cases and wind positions (blowouts, steps, swing arc, both) of the space within a distance by voltage (no distance built in; a preset rule may fill it) plus a margin of the conductors, one closed mesh per wire or circuit that holds the exact volume whole (sparse marching tetrahedra, then collapses kept only outward, checked as a whole); Checks › Safety volumes (3D translucent, plan outline, Performed checks, out of date), `ohl safety-volume`; DXF R12 + `.prj`, IFC4 with `IfcMapConversion`, KML/KMZ (WGS84, heights kept); validation `safetyvolume-001…005`. Since 2026-10-21 (built, in active development (not approved yet)): the swing arc a band from the smallest to the largest radius (widened by its measured margin), each volume an `IfcSpatialZone` in IFC, and the jumpers included at their solved positions (continuous at the structures). Not included yet: structures Also since 2026-10-21: wires chosen by system, circuit or span (searchable tick lists with All / None / Invert on the rows found, a shared widget; CLI `--span`), one volume per wire, circuit or system (CLI `--system`, `--per system`), the window's settings grouped and explained with drawings and user-guide links; the wires without a system (earthed wires) one group "(no system)" to tick and one volume per system (CLI `--system none`); the band margin editable (`--band-margin`); with the swing arc each jumper on a band of its own about its end clamps (built, in active development (not approved yet))
-- [x] Danger trees (2026-10-20, built, in active development (not approved yet)): fall-in about the root ball (hinge at k·h', resting on the ground along the fall direction, sheltered by ridges; tree base only with a ground point within a given distance), grow-in with buffer against every case solved left and right, the optional swing arc per span and unbalanced ice per span near vegetation; per span the worst with case and position; isoclearance lines (GeoJSON/DXF/CSV, drawings layer `OHL_ISOCLEARANCE`, app layers in 3D and plan); parallel and bounded (`ohl lidar vegetation --root-ball --fall-allowance --buffer --swing-arc --band-margin --unbalanced-ice --isoclearance --max-base-ground-distance`; Checks › Vegetation; validation `dangertree-001…005`, `swingarc-001…004`). Since 2026-10-20 the unbalanced ice is a weather case of its own on the span (`--unbalanced-ice case|thickness=m|extra=N/m|load=N`; the wind on its iced diameter) and the defaults are the utility practice (root ball 0.05, allowance 2 m, base ground point within 5 m, search distance 50 m; the command line's results with the defaults change). Since 2026-10-21 a cross-section view of the line (built, in active development (not approved yet)); the check's grow-in and fall-in points in it still to come. *2026-11-05 (owner), built, in active development (not approved yet): a falling trunk stops at the ground (said in the theory as not conservative against a rule that ignores the ground); a switch lets it turn on through the ground — the vegetation window's "the trunk turns on through the ground", `[vegetation] fall_through_ground`, `--fall-through-ground` — off by default*
+- [x] Danger trees (2026-10-20, built, in active development (not approved yet)): fall-in about the root ball (hinge at k·h', resting on the ground along the fall direction, sheltered by ridges; tree base only with a ground point within a given distance), grow-in with buffer against every case solved left and right, the optional swing arc per span and unbalanced ice per span near vegetation; per span the worst with case and position; isoclearance lines (GeoJSON/DXF/CSV, drawings layer `OHL_ISOCLEARANCE`, app layers in 3D and plan); parallel and bounded (`ohl lidar vegetation --root-ball --fall-allowance --buffer --swing-arc --band-margin --unbalanced-ice --isoclearance --max-base-ground-distance`; Checks › Vegetation; validation `dangertree-001…005`, `swingarc-001…004`). Since 2026-10-20 the unbalanced ice is a weather case of its own on the span (`--unbalanced-ice case|thickness=m|extra=N/m|load=N`; the wind on its iced diameter) and the defaults are the utility practice (root ball 0.05, allowance 2 m, base ground point within 5 m, search distance 50 m; the command line's results with the defaults change). Since 2026-10-21 a cross-section view of the line (built, in active development (not approved yet)); the check's grow-in and fall-in points in it still to come. *2026-11-05 (decided), built, in active development (not approved yet): a falling trunk stops at the ground (said in the theory as not conservative against a rule that ignores the ground); a switch lets it turn on through the ground — the vegetation window's "the trunk turns on through the ground", `[vegetation] fall_through_ground`, `--fall-through-ground` — off by default*
 - [x] Thermal rating: IEEE 738, CIGRE TB 601 / TB 207, max operating temperature from clearance — `ohl-thermal`: ampacity, temperature, transient, solar position; `.ohlta` ambient cases; per-section clearance-limited temperature (ground and point rules); `ohl thermal`, Checks › Thermal rating *(base: uniform conductor temperature, no radial gradient; no published TB 601 example in the validation yet)*
 - [x] Lightning shielding (2026-10-31, built, in active development (not approved yet); added to this page 2026-11-07): `[[lightning_rule]]` in the rule file (shielding angle, or rolling sphere with a typed striking distance or a formula of the current), cross-sections square to each span, the margin; `ohl lightning`, Checks › Electrical › Lightning shielding with the 3D layer of the exposed parts; validation against the classical construction ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/lightning-shielding.md))
-- [x] Thermal rating at a current (owner, 2026-11-04 — *built 2026-11-04, in active development, not approved yet*): a system's operating current in the line file (version 13); Checks › Thermal rating in four pages with Setup and Results — Ampacity, Temperature at a current (steady, per ambient case, heat terms on hover), Step change (the transient as a table and a plot), Clearance (the clearance-limited temperature, or the clearance at the current's temperature: pass or fail per section, drawn in the views); `ohl thermal clearance-check` *(the bundle shares the current equally; the steady temperature, not the transient's, in the clearance check)*
+- [x] Thermal rating at a current (decided 2026-11-04 — *built 2026-11-04, in active development, not approved yet*): a system's operating current in the line file (version 13); Checks › Thermal rating in four pages with Setup and Results — Ampacity, Temperature at a current (steady, per ambient case, heat terms on hover), Step change (the transient as a table and a plot), Clearance (the clearance-limited temperature, or the clearance at the current's temperature: pass or fail per section, drawn in the views); `ohl thermal clearance-check` *(the bundle shares the current equally; the steady temperature, not the transient's, in the clearance check)*
 - [x] Optimum (automatic) structure spotting — cost-based optimisation: dynamic programming over candidate stations × types/extensions (ground clearance of a design catenary, allowable wind/weight spans, alignment points, forbidden zones); `ohl spot`, Tools › Spot structures (proposal as a new line file) *(clearance under the centreline only, one tension for the route)*
 - [x] Galloping ellipses, blowout, phase-to-phase / circuit-to-circuit clearances — base: ellipses by user coefficients (`.ohlg`; Davison / RUS / CIGRE TB 322 forms, no coefficients shipped), swept along the span, per span pair (`ohl clearance galloping`, app window); blown-out wires against the right of way (`ohl clearance row`); `circuits = same|different` on wire rules with case pairs
 - [x] Drafting: plan & profile sheets, title blocks, DXF/DWG-compatible output, PDF (`ohl drawing`, Plans & sheets › Plan and profile sheets): one format-free drawing model written as SVG, R12 DXF (sheets in mm, plan in project coordinates, profile by station × exaggerated height), vector PDF (a page per sheet) and PNG *(base: no DWG written — the R12 DXF imports into DWG-based programs; DXF has ACI colours, no line weights, SVG logos as outlines, no raster logos; PDF uses the standard Helvetica fonts)*; since 2026-10-20 the title block, page and styles from sheet templates (`.ohlsheet`, plugin presets), built, in active development (not approved yet)
@@ -3370,7 +3369,7 @@ only where it helps):
   > the other way); small, as the clash check after writing takes back
   > some of what the plan saved → Recommended:
   > keep on. (2) The move across the flange written as the end's seat, not
-  > as a `shift` (the brief asked for the shift; the format's `shift` lies in
+  > as a `shift` (the plan asked for the shift; the format's `shift` lies in
   > the face, and the analysis leaves every face's seat out, the inner
   > face's nearer the work point than the outer's) → Recommended: keep;
   > every end's offset across its flange into the analysis later, with
@@ -3478,7 +3477,7 @@ only where it helps):
   > splice's outer covers ("everything bolted to the plates", the legs'
   > splice bolts through the gusset) → Recommended: next with J7a's
   > follow-up (a cover grown into a gusset; a format field). (8) Not built:
-  > one general per-joint procedure replacing the special passes (the brief's
+  > one general per-joint procedure replacing the special passes (the plan's
   > generalisation) — the new steps were added to the plan in the decided
   > order and measured → Recommended: continue step by step, each measured
   > joint by joint, rather than one rewrite.
@@ -4688,7 +4687,7 @@ only where it helps):
   > (2) The quarter turn of an unequal angle (its other leg bolted: other
   > bolts and gauges, the member's own check unchanged as its section is)
   > → Recommended: allowed, said on the proposal with the leg it bolts.
-  > **Taken as recommended, 2026-11-25** (the brief: L25 now; the quarter
+  > **Taken as recommended, 2026-11-25** (L25 now; the quarter
   > turn of an unequal angle allowed, said with the leg it bolts).
 - [x] L26. **A stand-off where neither turn helps: built, measured, not
   kept** (L25's question 2; **Decision (2026-11-24):** *"probably a half turn
@@ -4879,8 +4878,8 @@ only where it helps):
   > [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-27-owner-answers-the-joint-layouts-l28-recommendations-the-pull-back-searches-to-5-mm)).
 - [x] L32. **A whole part decided at once, item 2's worse joints traced, a
   fourth pass, the pull-back searches to 5 mm** (L28's questions 3, 6 and
-  7, the decision "Okay with recommendations go ahead" and his pull-back
-  suggestion, 2026-11-27). **Built 2026-11-27, in active development, not
+  7, the decision "Okay with recommendations go ahead" and the pull-back
+  suggestion made with it, 2026-11-27). **Built 2026-11-27, in active development, not
   approved yet**
   ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-whole-part-decided-at-once-l32),
   [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-27-joint-layout-a-whole-part-decided-at-once-item-2s-worse-joints-traced-a-fourth-pass-the-searches-to-5-mm-l32);
@@ -5855,7 +5854,7 @@ no shift data); the welded plate's extra offset (not analysed).
   solve with the upper bounds does not settle (the case fails, said); the
   level 4 offsets of laid-out joints equal the estimates' for them.
   **Proposed: stays off by default** until the questions below.
-  Decided 2026-11-19 (owner: "Okay go with recommendations"; [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-19-owner-22-recommendations-approved)):
+  Decided 2026-11-19 (decided: "Okay go with recommendations"; [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-19-owner-22-recommendations-approved)):
   (1) **an offset of unknown sign taken only in its member's own check**
   — built the same day, in active development, not approved yet: the core's
   `Member::free_offsets`, never in the solve, the moment N·e whole and
@@ -6205,13 +6204,13 @@ plugins).
   plugins return none, so the generic drag stays and nothing is shielded);
   the factors on OHL-Structure's surface loads and materials typed in the
   editor since 2026-10-25; built, in active development (not approved yet).
-  *Owner, 2026-10-19:* the choices of U5 confirmed (factors on the FE
+  *Decision (2026-10-19):* the choices of U5 confirmed (factors on the FE
   member wind only; only members in a face turned to the wind shielded;
   the face outline as the convex hull of its joints; no factor outside a
   table's range). **Materials typed in the section editor**: built 2026-10-25 (in active
   development, not approved yet): new, edit, duplicate, delete, a rename
   carried to the sections and the default material.
-  *2026-11-15 (review of the member wind on inclined members; owner: "go
+  *2026-11-15 (review of the member wind on inclined members; decided: "go
   ahead with your recommendations"), built, in active development, not
   approved yet:* SIA 261's inclination factors (Tab. 74) built in for every
   non-round shape and sin θ for round ones, tapered below 30° with the
@@ -6249,16 +6248,16 @@ and 3 members drawn with the line).
 
 *Status: built as a base, in active development (not approved yet). Each item says what is simplified or left for later.*
 
-- [x] `ohl-structures-fe`: 3D frame/truss FE analysis of lattice towers and poles (geometric non-linearity, guys) — standalone module. *Base:* `.ohlfe` models (truss, 3D Euler–Bernoulli frame, tension-only cables with pretension, supports, springs), first order or P-Delta (geometric stiffness, Newton iterations with exit clauses), skyline LDLᵀ with RCM ordering (1000 members in milliseconds), member usage (tension, compression with Euler buckling, linear N + M interaction; a member's own capacities and effective length, angle legs by structure directions, a dead-load factor on the self-weight), attachment nodes fed with each load case's factored loads (`fe` check in the structure usage, `ohl structures fe`, the Results tab of OHL-Structure). *Simplified / later:* no corotational large rotations, wind on the structure body only on profiles from the cross-section library (drag per shape, face drag by solidity and shielding of the faces behind only when the cross-section library's `[wind]` gives them — from a design-code plugin or typed; else one drag factor, no shielding), no code column curves or angle-section eccentricities, no member-load cases beyond self-weight and the load-case recipes, no 3D view of the model in OHL-Design. *Since then, built, in active development (not approved yet); added to this page 2026-11-07:* member capacities by ASCE 10-97 in the core, the default (2026-10-27; column curves, end eccentricity and restraint, angle legs' local buckling, bolts and net section; [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/asce10.md)), with its torsional and torsional-flexural buckling by the profile's symmetry (2026-11-03); SIA 263:2013 as a second capacity method beside it (`capacity = "sia263-2013"`, 2026-11-03, owner; [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/sia263.md)); the end conditions and bolts taken from the joints where they are defined (O19)
-- [x] **Joint stabilisation**: lattice towers drawn as trusses solve — joint directions no member stiffens (coplanar or collinear trusses, a frame chain free to spin) are held when the model would otherwise be a mechanism, and the force they take is reported; a load no member holds is refused (a hold to the ground; a hold relative to its line is flagged above the limit, not refused — owner, 2026-10-19); true mechanisms are named with the joints that move *(since 2026-10-19, U6, not approved yet: a joint on a straight line of members is held relative to the line's ends, following its face with P-Delta; the others to the ground)*
+- [x] `ohl-structures-fe`: 3D frame/truss FE analysis of lattice towers and poles (geometric non-linearity, guys) — standalone module. *Base:* `.ohlfe` models (truss, 3D Euler–Bernoulli frame, tension-only cables with pretension, supports, springs), first order or P-Delta (geometric stiffness, Newton iterations with exit clauses), skyline LDLᵀ with RCM ordering (1000 members in milliseconds), member usage (tension, compression with Euler buckling, linear N + M interaction; a member's own capacities and effective length, angle legs by structure directions, a dead-load factor on the self-weight), attachment nodes fed with each load case's factored loads (`fe` check in the structure usage, `ohl structures fe`, the Results tab of OHL-Structure). *Simplified / later:* no corotational large rotations, wind on the structure body only on profiles from the cross-section library (drag per shape, face drag by solidity and shielding of the faces behind only when the cross-section library's `[wind]` gives them — from a design-code plugin or typed; else one drag factor, no shielding), no code column curves or angle-section eccentricities, no member-load cases beyond self-weight and the load-case recipes, no 3D view of the model in OHL-Design. *Since then, built, in active development (not approved yet); added to this page 2026-11-07:* member capacities by ASCE 10-97 in the core, the default (2026-10-27; column curves, end eccentricity and restraint, angle legs' local buckling, bolts and net section; [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/asce10.md)), with its torsional and torsional-flexural buckling by the profile's symmetry (2026-11-03); SIA 263:2013 as a second capacity method beside it (`capacity = "sia263-2013"`, decided 2026-11-03; [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/sia263.md)); the end conditions and bolts taken from the joints where they are defined (O19)
+- [x] **Joint stabilisation**: lattice towers drawn as trusses solve — joint directions no member stiffens (coplanar or collinear trusses, a frame chain free to spin) are held when the model would otherwise be a mechanism, and the force they take is reported; a load no member holds is refused (a hold to the ground; a hold relative to its line is flagged above the limit, not refused — decided 2026-10-19); true mechanisms are named with the joints that move *(since 2026-10-19, U6, not approved yet: a joint on a straight line of members is held relative to the line's ends, following its face with P-Delta; the others to the ground)*
 - [x] **Tension-only members** (`kind = "tension"`, the "tension-only" members of tower programs): a truss in tension and in compression up to its own elastic buckling load π²EI_min/L_k² (L_k: `lk`, else `k` × length, k = 1 pinned), **bowed** beyond it carrying that load (slack without a second moment); solved by active-set iterations on that cap (members beyond it bowed, those loaded less put back, first order then P-Delta); members on one line through a joint switch as one tie, split into their members when the set goes round or a half hides compression; bowed members named in the notes, usage, `ohl structures fe` and OHL-Structure's results (benchmark `structfe-011`); tension-only members that bend (`bending = true`, a tower program's tension-only beams: frames while in, trusses bowed or slack; benchmark `structfe-012`) and members not checked (`check = false`, its fictitious members), `.ohls` 6, `.ohlfe` 3. *See Known limitations below:* the last resort
-- [x] Wood/steel/concrete pole libraries and checks. *Base:* `.ohlp` poles (taper by diameter or circumference, fibre stress for wood, moment capacity at the ground line or by height, hollow wall), moment along the pole from the factored attachment loads (both directions, offsets) plus wind on the pole, P-Delta amplification from a tapered frame model (`pole` check, `ohl structures pole`). *Simplified / later:* one amplification factor for every height, no foundation/embedment check, no shear or deflection limits, no pole class tables (user data). *2026-11-03 (owner), built, in active development (not approved yet); added to this page 2026-11-07:* hollow steel pole shafts by ASCE/SEI 48-19 (the default for them, [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/asce48.md)) or by SIA 263:2013 (`pole code`), wood poles by SIA 265:2012 ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/sia265.md)); member buckling of a steel shaft by SIA 263 said not covered
+- [x] Wood/steel/concrete pole libraries and checks. *Base:* `.ohlp` poles (taper by diameter or circumference, fibre stress for wood, moment capacity at the ground line or by height, hollow wall), moment along the pole from the factored attachment loads (both directions, offsets) plus wind on the pole, P-Delta amplification from a tapered frame model (`pole` check, `ohl structures pole`). *Simplified / later:* one amplification factor for every height, no foundation/embedment check, no shear or deflection limits, no pole class tables (user data). *2026-11-03 (decided), built, in active development (not approved yet); added to this page 2026-11-07:* hollow steel pole shafts by ASCE/SEI 48-19 (the default for them, [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/asce48.md)) or by SIA 263:2013 (`pole code`), wood poles by SIA 265:2012 ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/sia265.md)); member buckling of a steel shaft by SIA 263 said not covered
 
 #### Structure analysis — known limitations (unfinished)
-- [ ] **Tension-only sets that do not settle — last resort** (recorded 2026-10-18; O5 decided 2026-10-19). Since the buckling-load cap and the splitting of ties (above), the case that used to go round (a pair of diagonals in halves through a joint slightly off a tie's line, the joint held otherwise only by a weak spring) settles. Kept as a flagged **last resort**: when single members still go taut and slack in turn (or after 1000 solves), they are **kept active as ordinary truss members**, the others iterated on, and the result is flagged — a note *"tension-only members kept active because the set did not settle: … — approximate (last resort)"*, those members marked *kept active (did not settle)*, the structure's usage **approximate** (never a plain pass). No tested model reaches it. Later (owner, O5): the energy-based (or damped) active-set update, which would always settle
+- [ ] **Tension-only sets that do not settle — last resort** (recorded 2026-10-18; O5 decided 2026-10-19). Since the buckling-load cap and the splitting of ties (above), the case that used to go round (a pair of diagonals in halves through a joint slightly off a tie's line, the joint held otherwise only by a weak spring) settles. Kept as a flagged **last resort**: when single members still go taut and slack in turn (or after 1000 solves), they are **kept active as ordinary truss members**, the others iterated on, and the result is flagged — a note *"tension-only members kept active because the set did not settle: … — approximate (last resort)"*, those members marked *kept active (did not settle)*, the structure's usage **approximate** (never a plain pass). No tested model reaches it. Later (decided with O5): the energy-based (or damped) active-set update, which would always settle
 
 ### Structures in their own axes, three detail levels
-*Before 1.0, agreed with the project owner (2026-10-10). A structure is defined
+*Before 1.0, agreed (2026-10-10). A structure is defined
 in its own axes (x right of the line, y ahead, z up; 0;0 at the centre)
 and placed in the line by a position, an angle and a height adjustment.*
 
@@ -6267,11 +6266,11 @@ and placed in the line by a position, an angle and a height adjustment.*
 - [x] String points as joints, so strings follow the members *(since 2026-10-21 a point needs a joint: built, in active development (not approved yet) — a point is no longer put along a member; a joint is inserted on the member, the member split and continuous; files that placed one along a member are read so)*
 - [x] Symmetry (optional, decided 2026-10-17): members and joints copied about x, y or both, to ease building — `[[symmetry]]`, edits mirrored, **Make symmetric** in OHL-Structure
 - [x] **Body generators** (format version 3; the options version 6): legs and panels (single, X, K, diamond, Warren; horizontals), crossarms (triangular, rectangular), peak, copy a face — each writing ordinary joints and members; rebuild replacing only what a generator made; member groups with a section and kind per group; options off by default: redundants per panel (one or two levels), plan bracing (X, diamond) per level and where the slope changes or at the crossarms' levels, widths per panel, several points on one crossarm (2026-10-19)
-- [x] **Poles with levels and extensions**: a `[pole]` table in the structure file (outline by height, round or polygonal; a solid pole counts), its levels, the pole check reading it as a `.ohlp`; extension pieces and leg extensions in the FE model of each placed structure *(U4, built, not approved yet: the pole check and extensions in OHL-Structure's FE results, wind bands raised by an extension, the structure report — HTML and members CSV from Results › Structure report… and `ohl-structure-report`, its format still to define with the owner; the structures' own wind per load case, `[case.structure]` of the `.ohllc`, one rule for the line and OHL-Structure; `ohl structure analyse|report` asking `ohl-structure-report` in JSON)*
+- [x] **Poles with levels and extensions**: a `[pole]` table in the structure file (outline by height, round or polygonal; a solid pole counts), its levels, the pole check reading it as a `.ohlp`; extension pieces and leg extensions in the FE model of each placed structure *(U4, built, not approved yet: the pole check and extensions in OHL-Structure's FE results, wind bands raised by an extension, the structure report — HTML and members CSV from Results › Structure report… and `ohl-structure-report`, its format still to be decided; the structures' own wind per load case, `[case.structure]` of the `.ohllc`, one rule for the line and OHL-Structure; `ohl structure analyse|report` asking `ohl-structure-report` in JSON)*
 - [x] Lattice tower geometry from another program's XML export (joints, members, sections) into levels 2 and 3 *(the private importer, outside the public code; see U2)*
 - [ ] Level 2 from LiDAR: a plugin (later); the classes holding structures chosen by the user from all classes, as in the display options
 - [x] Clearances to the structure body: none for level 1 (LiDAR points only, separate topic); levels 2 and 3 computed *(O6: the conductors, jumpers and strings' live ends against the members, and the volumes on the strings, 2026-10-25)*
-- [x] **Structure application OHL-Structure** (`ohl-structure`, decided 2026-10-17, [spec](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/structure-building.md)): a separate program on the same workspace crates, started from **Edit** on a structure in OHL-Design or by opening a `.ohls`, or on its own (start page, launcher, its own libraries and plugins); its tabs (geometry, body, design, load cases, results, use in the line), undo, what is missing for each level *(the structure report built, its format still to define with the owner (U4); not yet: the mechanism found by a trial solve among the advice)*
+- [x] **Structure application OHL-Structure** (`ohl-structure`, decided 2026-10-17, [spec](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/structure-building.md)): a separate program on the same workspace crates, started from **Edit** on a structure in OHL-Design or by opening a `.ohls`, or on its own (start page, launcher, its own libraries and plugins); its tabs (geometry, body, design, load cases, results, use in the line), undo, what is missing for each level *(the structure report built, its format still to be decided (U4); not yet: the mechanism found by a trial solve among the advice)*
 - [x] Levels as decided: 1 attachment points only (stick figure, not verifiable); 2 the real geometry (no code check); 3 every part and joint detail, computed (FE) and code-checked (e.g. SIA 263). **Poles** the same: 1 points without body, 2 outside lines, 3 detailed engineering (a wall thickness, or solid). `[[body]]` polylines give level 2 only in 3D. At levels 1 and 2 maximum loads only on the strings, never for the structure itself (its capacity only at level 3) *(the level derived from the content; the code check of level 3 waits for the code-check plugins below)*
 - [x] A structure file as a structure family: body and leg extensions chosen per position adapt it to the ground; each placed structure unique to its position (its own name, loads, model, results) — OHL-Structure started for a placed structure works on its own loads and extension
 - [x] **Load-case recipes** per structure (`[[load_case]]`, `.ohlslc` or CSV): which line value, factor, one-sided share, on which points or members, surface loads (wind, snow); evaluated by the core with the line's values at each placed structure; the loads in a table, editable (typed values kept over the evaluation), exported and imported *(since 2026-10-25 a load case of two parts — the line's forces, unfactored and a windy case from both sides, with their factors and a tick per point; the loads on the structure itself: self weight, wind on the body in eight directions, ice, point loads — in the Load case editor; the older form still read; [spec](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/structure-load-cases-spec.md))*
@@ -6281,7 +6280,7 @@ and placed in the line by a position, an angle and a height adjustment.*
 - [ ] **Fully integrated structure editors with a 3D preview** for every detail level (1 stick figure, 2 sticks of the structure, 3 full design), all in one window: geometry, members, sections, materials, supports, strings and wire points, the type's use in the line, checks — lattice towers and **poles of wood, steel (and concrete)** alike *(base: OHL-Structure, with poles in Body › Pole and Design › Pole, sections and materials typed; still to come: checks per level, the use in the line)*
 
 ### Structure–line interaction — levels of computation
-*Agreed with the project owner (2026-10-10), levels defined 2026-10-17 as is common in line design software: how far the line and its structures are computed together, chosen per run.*
+*Agreed (2026-10-10), levels defined 2026-10-17 as is common in line design software: how far the line and its structures are computed together, chosen per run.*
 
 - [x] **Level 1** — ruling span: sections sagged by the ruling span method on rigid structures
 - [x] **Level 2** — FE of the wires on rigid structures (`ohl-wirefe`, what OpenOHL has today); the conductors' forces put on the structures, every structure checked once *(today's structure loads and usage)*
@@ -6346,7 +6345,7 @@ All built, in active development (not approved yet):
 
 ### Just finished (2026-11-07)
 All built, in active development (not approved yet):
-- **One shared UI crate**, `crates/ohl-ui` (2026-11-07, owner): the
+- **One shared UI crate**, `crates/ohl-ui` (decided 2026-11-07): the
   look, messages, notices, long tables, the artwork's drawing and the
   glyph test's helpers, used by both applications; still to move: the
   hotbar's drawing and the check footer
@@ -6406,7 +6405,7 @@ both readings — gone and hanging in the spacers — since 2026-11-25,
 development (not approved yet):* `.ohllc` version 4 — several broken
 wires in one case, solved together per section, and **removed**
 conductors (the wire absent from the solve) apart from broken ones
-(owner: broken only for conductors that actually break); a broken-wire
+(decided: broken only for conductors that actually break); a broken-wire
 case sent to OHL-Structure breaks all its wires and leaves its removed
 conductors out.
 > **Decision (2026-10-19):** All three, each in its respective design-code
@@ -6424,9 +6423,9 @@ script, and the 16 TB 324 examples whose inputs are complete
 says which examples were left out and why). The cases found that a
 heated span weighed more than its wire (the finite elements by
 \( e^{\alpha\Delta t} - 1 \), the closed forms with every lengthening);
-corrected 2026-10-21 by owner decision: every calculation keeps the
+corrected 2026-10-21 by decision: every calculation keeps the
 wire's weight (`tbheat-001…003`; [Decision log](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md)).
-Also 2026-10-21 (owner decisions; built, in active development (not
+Also 2026-10-21 (decisions; built, in active development (not
 approved yet)): the weight is the data sheet's at its reference
 temperature (20 °C unless the wire type gives one), taken at the stringing
 temperature (`tbwref-001…002`), and the finite elements carry the ice and
@@ -6453,8 +6452,8 @@ server the only writer, the session over a store).
 > connect it to existing software and integrate it into a bigger
 > ecosystem; it will also need stronger version validation.
 
-**The country server** (plan of 2026-11-16; owner: a whole country in a
-database, not all in memory, the user picking the routes he works on and
+**The country server** (plan of 2026-11-16; decided: a whole country in a
+database, not all in memory, the user picking the routes they work on and
 the rest loaded near them, the computations on those routes, an admin
 deciding what each user may see; [ADR-0013](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/adr/0013-country-server.md)).
 The plan's 15 questions answered as recommended on 2026-11-16 ("Just
@@ -6466,15 +6465,15 @@ checked under each line's cases, the worst kept; fields pulling in lines
 within 500 m; plugin checks declaring an optional reach; PostGIS;
 offline working sets without reservations at first; library requests as
 pending drafts; the import keeping the current state; the server's
-project lines called branches; Compose and OIDC, the owner's IT
-deciding). Started 2026-11-18 (owner: rights and roles "applied to almost
+project lines called branches; Compose and OIDC, the operator's IT
+deciding). Started 2026-11-18 (decided: rights and roles "applied to almost
 every element and library"; the single-user model saved in today's
 format; every model and element of a server in PostgreSQL, each model
 exported on its own as a project file). Sizes: S about a session, M two
 or three, L four or more. The phases, in order:
 - [x] 0 Decisions: ADR-0013, its amendments, the database's tables drafted
   (2026-11-18).
-- [x] 1 A synthetic country of the owner's size (12 000 pylons, 2.5
+- [x] 1 A synthetic country of the size in mind (12 000 pylons, 2.5
   systems a pylon), deterministic, and today's baseline: open 25 s, an
   edit about 32 s (2026-11-18).
 - [x] 2 The store interface under the session (SQLite), files unchanged
@@ -6517,7 +6516,7 @@ or three, L four or more. The phases, in order:
   as whole routes (a list or the map), a part of a route by station range
   or from one structure to another, or an area drawn on the map — always
   snapped out to whole tension sections, shown before it is confirmed,
-  saved by name (owner, 2026-11-16); context tiles around the camera,
+  saved by name (decided 2026-11-16); context tiles around the camera,
   read-only (LRU); a partial replica fed by the stream (a route newly
   added caught up); "add this route to my working set"; the desktop's
   single file unchanged. With it: the idle solve of the context case, no
@@ -6537,13 +6536,13 @@ or three, L four or more. The phases, in order:
   a copy of the whole line. On the synthetic country: a third of a route
   loaded in 0.08 s (1.8 MB), a move's rows in the replica p95 24 ms,
   joining again after 20 moves 0.35 s. Decided as conservative (the
-  owner's questions below): other sections on its structures come as
+  open questions below): other sections on its structures come as
   context, not as members; a working set is on one line; a 64-bit hash
   per object; protocol 3 with messages added. Left: checks on a working
   set pull no neighbours in (phase 10); the extent worked out per change
   costs the model's size (an index by route next; matters for a country
   as one model).
-  Decided 2026-11-19 (owner: "Okay go with recommendations"; [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-19-owner-22-recommendations-approved)):
+  Decided 2026-11-19 (decided: "Okay go with recommendations"; [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-19-owner-22-recommendations-approved)):
   other sections on a working set's structures are read-only context
   (E17); one line per working set until phase 11 (E18); the 64-bit FNV
   hash for joining again, for now (E19); protocol 3 (E20); 5 × 5 context
@@ -6736,7 +6735,7 @@ or three, L four or more. The phases, in order:
   when it reaches main; **merges at shared towers**: a broken connection
   a conflict, named; a move marking the other routes stale and their
   connected owners told; a protected main waiting for a review. With the
-  owner's questions left for phase 11: a commit needs edit only on what
+  open questions left for phase 11: a commit needs edit only on what
   it records, a branch over a working set its routes, its work its maker
   and team, its merge into main what it changes there (tags and
   whole-line branches the line whole, as before); a part's designer makes
@@ -6858,7 +6857,7 @@ or three, L four or more. The phases, in order:
   without unless `sslmode=disable`); **Compose** files (PostgreSQL with
   PostGIS and a role without superuser, the server, a backup job,
   healthchecks, fake example secrets); network schema 7. With it, the
-  owner's approval of 2026-11-20: **the checks' worker thread** (phase
+  the approval of 2026-11-20: **the checks' worker thread** (phase
   10's question 1) — a check computed from a snapshot on a thread of its
   own, its report the same as on the authority, a change landing
   meanwhile marking it stale.
@@ -7079,7 +7078,7 @@ or three, L four or more. The phases, in order:
   refused in phase 14 now imports (measured locally only).
 - [x] Follow-up of 2026-11-23 (S): phase 16's and phase 12's "left" —
   **OHL-Design's check windows with an offline file's neighbours**
-  (owner, 2026-11-23: "go ahead with the server too"). **Built
+  (decided 2026-11-23: "go ahead with the server too"). **Built
   2026-11-23, in active development, not approved yet**
   ([decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-23-country-server-the-check-windows-with-an-offline-files-neighbours),
   [user guide](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/offline-working-set.md#checks-with-the-exports-neighbours)):
@@ -7153,7 +7152,7 @@ or three, L four or more. The phases, in order:
   > 3. Its author `network:server` (not a user)? → yes.
 - [x] Follow-up of 2026-11-24 (S): the first follow-up's "left" — **the
   Structure loads window computes an offline file's shared towers with
-  the export's other lines** (owner, 2026-11-23: "go ahead with the
+  the export's other lines** (decided 2026-11-23: "go ahead with the
   server too"). **Built 2026-11-24, in active development, not approved
   yet** ([decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-24-country-server-structure-loads-with-the-shared-towers-other-lines),
   [user guide](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/structure-loads-window.md#shared-towers-offline-working-set)):
@@ -7241,10 +7240,10 @@ or three, L four or more. The phases, in order:
   > found from them without sampling (one other line: in closed form;
   > several: a bound from the same parts, said); the network's check first,
   > then the window as for the magnetic field. *(Built that way
-  > 2026-11-24, the third follow-up below, awaiting the owner's word.)*
+  > 2026-11-24, the third follow-up below, awaiting a decision.)*
 - [x] Follow-up of 2026-11-24, third (M): **the electric field with other
-  lines, solved together** (the second follow-up's "left" and its owner
-  question 4; owner, 2026-11-23: "go ahead with the server too"). **Built
+  lines, solved together** (the second follow-up's "left" and its open
+  question 4; decided 2026-11-23: "go ahead with the server too"). **Built
   2026-11-24, in active development, not approved yet**
   ([decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-24-country-server-the-electric-field-with-other-lines-solved-together),
   [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/electric-field.md#other-lines-solved-together),
@@ -7306,7 +7305,7 @@ or three, L four or more. The phases, in order:
 - [x] Follow-up of 2026-11-25 (M): the 2026-11-24 follow-ups' "left" —
   **the usage of a shared tower on every line's loads; the electric
   field's cuts, volumes and jumpers with the other lines; step 2 offering
-  the electric field** (owner, 2026-11-23: "go ahead with the server
+  the electric field** (decided 2026-11-23: "go ahead with the server
   too"). **Built 2026-11-25, in active development, not approved yet**
   ([decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-25-country-server-the-usage-of-a-shared-tower-on-every-lines-loads-the-electric-fields-cuts-volumes-and-jumpers-with-the-other-lines),
   [theory: usage](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/scoped-checks.md#the-usage-of-a-shared-tower-on-every-lines-loads),
@@ -7385,14 +7384,14 @@ or three, L four or more. The phases, in order:
   > with the own (the union), rather than one surface of the larger
   > field? → yes for now: the own run's floors are not kept after it; the
   > union is the larger field's level set, the same region.
-- [ ] **One model per line: the network's design** (owner, 2026-11-25:
+- [ ] **One model per line: the network's design** (decided 2026-11-25:
   "a line with an y connection that's 2 routes should be made into one
   model … Only separated "lines" should be put in the country server
   (only connected at substations but not the same line)", and "for the
   model merging this has to be dealt with at the network design level and
   then corrected with the app that has the capabilities for it. Keep the
   function with "twin" as is"). **Decided**; the join command's three
-  questions answered "Ok with recommendations" (owner, 2026-11-25). **The
+  questions answered "Ok with recommendations" (decided 2026-11-25). **The
   join command built 2026-11-25** (built, in active development, not
   approved yet): OHL-Design's File › *Join routes from another project…*
   and `ohl project join` (`ohl_session::join`; the renaming, the twin
@@ -7433,8 +7432,8 @@ or three, L four or more. The phases, in order:
   > project's tower kept, the other line's sections re-attached to its
   > points by label, those without a matching label refused and listed?
   > → yes: nothing guessed.
-  > **Owner (questions of the built join, 2026-11-25; recommendations
-  > given, not yet answered):**
+  > **Open questions** (of the built join, asked 2026-11-25; recommendations
+  > given):
   > 4. A library entry the other file has with other values: the join is
   > refused unless the user ticks *use this project's entry for the joined
   > routes* (listed under *To look at*). Keep the tick, or always refuse?
@@ -7455,27 +7454,27 @@ or three, L four or more. The phases, in order:
   > 7. The revision *joined routes from FILE* is made at once on the
   > project line worked on (Undo takes the line back, the revision stays in
   > the history). Keep, or leave committing to the user? → recommended:
-  > keep (the owner's "one revision").
+  > keep (the "one revision" decided).
 
 Later: point clouds, backgrounds and terrain tiles in PostgreSQL, served
-by tile (the merge of twin towers dropped, owner 2026-11-25: twins stay
+by tile (the merge of twin towers dropped, decided 2026-11-25: twins stay
 as they are). A first usable
 milestone (a country in the database, users moving about and editing
 their routes, checks on the working set said "neighbours not pulled in")
 comes after phase 6 with 7 and 8; phase 10 brings the full checks.
 
-**OHL-Server, an app for admins** (plan of 2026-11-18; owner: "Can we
+**OHL-Server, an app for admins** (plan of 2026-11-18; decided: "Can we
 have the server running in its own app which would allow for the gestion
 of the roles and an overview map of the model inside but very simplified
 mostly oriented for admin? This is a plan to define and not already start
-on"). **Answered 2026-11-28** (owner: "go with the admin app i'll build a
+on"). **Answered 2026-11-28** (decided: "go with the admin app i'll build a
 physical server first before we test it"): the seven questions below
 taken as recommended. **Stages A and B built
 2026-11-28, in active development, not approved yet**
 ([OHL-Server](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/ohl-server.md),
 [the admin messages](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/server-security-review.md#the-admin-messages-2026-11-28));
-**Stages C–F started 2026-11-28** (owner: "go with the admin app"),
-with questions 1 (the owner's own tile server as a background) and 8 (a
+**Stages C–F started 2026-11-28** (decided: "go with the admin app"),
+with questions 1 (an own tile server as a background) and 8 (a
 polygon drawn on the map as a scope) of stages A–B taken into C; **built
 2026-11-28, in active development, not approved yet**
 ([the admin messages of C–F](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/server-security-review.md#the-admin-messages-of-stages-c-to-f-2026-11-28)). A third application, for
@@ -7504,7 +7503,7 @@ F with 13.
 > admins, line admins (their lines), library maintainers (their
 > libraries). 4. Anything editable on the map? → no, read-only. 5. The
 > map's background? → none by default; region outlines the admin
-> imports; optionally the owner's own tile server. 6. The admin rights in
+> imports; optionally an own tile server. 6. The admin rights in
 > OHL-Design today? → kept for a project hosted from a file; for the
 > database server only in OHL-Server. 7. When? → stages A–F with the
 > server's phases, A after phase 5.
@@ -7530,7 +7529,7 @@ refusal and see-as audited); `ohl network serve --backup-dir`,
 `--drill-database`. Measured on the 12 000-pylon synthetic country: see
 [performance](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/performance.md#ohl-server-the-admin-app-2026-11-28).
 > **Open questions** (asked 2026-11-28; the recommendation after the arrow)
-> 1. A background from the owner's own tile server: not built — tiles
+> 1. A background from an own tile server: not built — tiles
 > must be in the network's coordinate system (a WMS-like GetMap URL in
 > that system, no third-party default)? → build it in stage C as a URL
 > setting of the app, off by default. 2. Reads that change nothing
@@ -7563,7 +7562,7 @@ the new pages on a server of version 1). **C**: the Shared towers page
 (towers on two routes or more, their routes and stale marks, who may
 edit one; a line's twin towers, shown never merged); on the map a polygon
 drawn as an assignment's region (a region whose edges cross refused by
-the scope's own check) and the owner's own map server as a background (a
+the scope's own check) and an own map server as a background (a
 URL template in the network's coordinates, empty and off by default).
 **D**: the Libraries page (each kind's lock, maintainers, files, entries,
 releases, withdrawn entries; the requests; which lines pin which
@@ -7579,7 +7578,7 @@ user's rights changed is joined again at once. Measured on the 12 000-pylon
 synthetic country: see
 [performance](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/performance.md#ohl-server-stages-c-to-f-2026-11-28).
 > **Open questions** (asked 2026-11-28; the recommendation after the arrow)
-> 1. The background is one image of the view from the owner's server
+> 1. The background is one image of the view from an own server
 > (WMS-like, re-asked when the view rests), not a tile pyramid? → yes
 > for now; tiles when a real server shows one image is too slow.
 > 2. The import runs on the server's authority (it needs the network's
@@ -7609,7 +7608,7 @@ synthetic country: see
 > as built.
 
 ### O46. The tests' speed and a flaky PostgreSQL test
-Owner, 2026-11-19: "the server seems to have very long tests can they be
+**Decision (2026-11-19):** "the server seems to have very long tests can they be
 optimised?" **Decided 2026-11-19, first in the
 [order](#next-in-order-decided-2026-11-19) with O42; built 2026-11-19, in
 active development, not approved yet**
@@ -7618,8 +7617,8 @@ active development, not approved yet**
 the flake was the writer's lock still held a moment after its connection
 closed (1 run in 144 side by side), now waited for; ports made safe; one
 cluster per test program, a database per test; the safety-volume test
-11.5 s → 5.6 s (its 0.5 m mesh accepted by the owner, 2026-11-19);
-nothing removed or weakened. Owner, 2026-11-19: the writer's lock is
+11.5 s → 5.6 s (its 0.5 m mesh accepted 2026-11-19);
+nothing removed or weakened. Decided 2026-11-19: the writer's lock is
 released explicitly when its connection's last user goes (a server
 started again at once is not refused; built, the wait kept as a safety
 net); the server's sub-line test 5.9 s → 0.7 s with O42's lookups.
@@ -7693,7 +7692,7 @@ measured and documented ([decision log](https://github.com/Gay-Lussac/OpenOHL/bl
    two strings or more at separate points but modelled as one attachment
    point does not get the couple of the bundle's one-sided pull.
 
-**Questions for the owner** (each with a recommendation):
+**Open questions** (each with a recommendation):
 
 1. *Climbing, the flat members:* between 0° and 30° the bending is now
    cos θ of what it was (at most 13 % less at 30°), partly made up by the
@@ -7766,7 +7765,7 @@ measured and documented ([decision log](https://github.com/Gay-Lussac/OpenOHL/bl
 ### Shared user interface
 *Added 2026-11-07.*
 
-- [x] `ohl-ui`, one UI crate for OHL-Design and OHL-Structure (2026-11-07, owner; built, in active development (not approved yet)): text sizes and scroll bars, value fields, the UI scale, messages and long errors in a scroll box of one height, notices, long tables drawing only the rows in view, the SVG artwork, the glyph test's helpers; it depends on no model, engine or format crate ([A shared UI crate](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/ui-shared.md))
+- [x] `ohl-ui`, one UI crate for OHL-Design and OHL-Structure (decided 2026-11-07; built, in active development (not approved yet)): text sizes and scroll bars, value fields, the UI scale, messages and long errors in a scroll box of one height, notices, long tables drawing only the rows in view, the SVG artwork, the glyph test's helpers; it depends on no model, engine or format crate ([A shared UI crate](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/ui-shared.md))
 - [ ] The hotbar's drawing (slots, inventory, drag and drop) with the tools as a trait each application implements, and the check footer (Run/Stop, progress) once OHL-Structure has windows that run
 
 ### Plugins and SDK
@@ -7823,7 +7822,7 @@ measured and documented ([decision log](https://github.com/Gay-Lussac/OpenOHL/bl
 - Backwards compatibility of the project file format (versioned schema + migrations)
 
 ### Further ahead
-*Two further applications on the same engine, added by the project owner (2026-10-18), in this order. Neither is started.*
+*Two further applications on the same engine, added (2026-10-18), in this order. Neither is started.*
 
 1. [ ] **OHL-Foundations** — the foundations of the structures: foundation types per structure (pad and chimney, piles, rock anchors, pole embedment…), their data in their own library files, the loads the structure checks give (level 1 and up) on them, checks by the user's code parameters (uplift, compression, overturning, sliding), bill of materials and costs; the structure's `height_adjust` linked to the foundation's reveal
 2. [ ] **OHL-Substations** — substations, where lines end: gantries, busbars and equipment
