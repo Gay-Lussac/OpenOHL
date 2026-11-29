@@ -51,8 +51,9 @@ pub const LIDAR_AS_DRAWN: &str = "As-built wires: compared with the structures a
 /// cases given (`types` none: no structure library; the cross-sections
 /// read from `sections`); nothing without a reference case.
 ///
-/// Expected cost: [`ohl_loads::reference::fingerprint`] (a few ms; the
-/// cross-section files read).
+/// Expected cost: [`ohl_loads::reference::fingerprint`] (the types'
+/// model files and poles read: some 0.6 s on a real line of 78
+/// structures; [`check`] keeps that part between edits).
 pub fn check_with(
     line: &mut Line,
     library: &ohl_cables::Library,
@@ -60,30 +61,60 @@ pub fn check_with(
     sections: &Path,
     weather: &[WeatherCase],
 ) {
+    check_kept(
+        line,
+        library,
+        types,
+        sections,
+        weather,
+        &mut Default::default(),
+    );
+}
+
+/// [`check_with`] with the fingerprint's structures' part kept in `part`
+/// ([`ohl_loads::reference::check_reference_kept`]: the same status).
+pub fn check_kept(
+    line: &mut Line,
+    library: &ohl_cables::Library,
+    types: Option<&ohl_structures::StructureLibrary>,
+    sections: &Path,
+    weather: &[WeatherCase],
+    part: &mut ohl_loads::reference::StructuresPart,
+) {
     if line.reference.is_none() && !line.has_foot_movements() {
         return;
     }
     let empty = ohl_structures::StructureLibrary::default();
     let sections = ohl_sections::SectionLibrary::load(sections).unwrap_or_default();
-    ohl_loads::reference::check_reference(
+    ohl_loads::reference::check_reference_kept(
         line,
         library,
         types.unwrap_or(&empty),
         &sections,
         weather,
+        part,
     );
 }
 
 /// [`check_with`] with the model's libraries and weather cases (as
-/// shown, as the reference solve takes them).
+/// shown, as the reference solve takes them), the fingerprint's
+/// structures' part kept with the libraries as read
+/// ([`Model::reference_part`]; decided 2026-11-29: an edit fingerprints
+/// the line, the types' model files and poles read again only when a
+/// library is read again or written).
+///
+/// Expected cost: the line's part of the fingerprint (tens of ms on a
+/// long line); the first check after the libraries are read, as
+/// [`check_with`].
 pub fn check(model: &Model, line: &mut Line) {
     let weather: Vec<WeatherCase> = model.cases.iter().map(|c| c.case.clone()).collect();
-    check_with(
+    check_kept(
         line,
         &model.library,
         model.types.as_ref().map(|(t, _)| t),
         &model.sections_folder(),
         &weather,
+        &mut model.reference_part().1,
     );
 }
 

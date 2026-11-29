@@ -1915,6 +1915,15 @@ The catch-up now solves at most the four cases shown last
 solved when it is needed. Results are the same bit for bit (only when
 they are computed changed).
 
+The reference check of every edit while a reference state is set
+(`lazy_cases::reference_check_timing`: a state kept in the first case,
+three structures moved), on the window's thread:
+
+| Line | before | now (the structures' part kept with the libraries read) |
+|---|---|---|
+| example | 0.67 ms | 0.13–0.18 ms |
+| the real line above | 0.65 s (the line's part 38 ms) | 38 ms; 0.63 s once after the libraries are read |
+
 ## Time budgets and exit clauses
 
 Nothing may run forever (see the design goals). In code:

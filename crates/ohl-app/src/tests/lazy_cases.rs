@@ -210,3 +210,91 @@ fn edit_catch_up_timing() {
         );
     }
 }
+
+/// Times the reference check of every edit on the project `OHL_PROJECT`
+/// (a copy: it is changed; else the example line with structure types):
+/// a reference state solved and kept in its first case (`OHL_REF_CASE`),
+/// then three structures moved one after another, each edit's reference
+/// check printed, and the fingerprint's parts.
+#[test]
+#[ignore = "times the reference check of every edit on the project OHL_PROJECT (a copy: it is changed)"]
+fn reference_check_timing() {
+    use std::time::Instant;
+    let mut m = match ohl_core::env::var("OHL_PROJECT") {
+        Ok(file) => model::load(
+            Sources {
+                file: file.into(),
+                point_budget: 0,
+                ..Sources::default()
+            },
+            &|_| {},
+        )
+        .unwrap(),
+        Err(_) => typed_project("reference-timing"),
+    };
+    m.shown_cases = vec![0];
+    m.ensure_solved(0);
+    let case = ohl_core::env::var("OHL_REF_CASE").unwrap_or_else(|_| m.cases[0].case.name.clone());
+    let types = m.types.as_ref().map(|(t, _)| t.clone()).unwrap_or_default();
+    let sections = m.section_library().unwrap_or_default();
+    let weather: Vec<_> = m.cases.iter().map(|c| c.case.clone()).collect();
+    let t = Instant::now();
+    let solved = ohl_loads::reference::solve_reference(
+        &m.line,
+        &m.library,
+        &types,
+        &sections,
+        &weather,
+        &case,
+        &ohl_loads::default_budget(),
+        None,
+        None,
+    )
+    .unwrap();
+    println!(
+        "{} structures, {} weather cases; reference solve: {:.2?} (setup {:.2?}, solve {:.2?}, \
+         bodies {:.2?})",
+        m.line.structures.len(),
+        m.cases.len(),
+        t.elapsed(),
+        solved.setup,
+        solved.solve,
+        solved.drawing
+    );
+    let mut reference = ohl_line::reference::StructureReference::new(&case);
+    reference.state = Some(solved.state.clone());
+    let command = m
+        .editing
+        .as_ref()
+        .unwrap()
+        .session
+        .reference_command(Some(reference));
+    m.apply("reference state", command).unwrap();
+    println!("kept: reference check {:.2?}", m.last_edit.reference);
+    let n = m.line.structures.len();
+    for (i, k) in [n / 4, n / 2, 3 * n / 4].into_iter().enumerate() {
+        let id = m.line.structures[k].id.clone();
+        let p = m.line.structure(&id).unwrap().position;
+        m.apply(
+            "moved",
+            ohl_session::Command::MoveStructure {
+                id,
+                position: [p[0] + 0.1, p[1], p[2]],
+            },
+        )
+        .unwrap();
+        println!(
+            "edit {i}: reference check {:.2?} (status: {:?})",
+            m.last_edit.reference,
+            m.line.reference.as_ref().map(|r| &r.status)
+        );
+    }
+    let w =
+        ohl_loads::reference::as_shown(&m.cases.iter().find(|c| c.case.name == case).unwrap().case);
+    let t = Instant::now();
+    let _ = ohl_loads::reference::fingerprint(&m.line, &m.library, &types, &sections, &w);
+    println!("the whole fingerprint: {:.2?}", t.elapsed());
+    let t = Instant::now();
+    let _ = ohl_line::reference::line_fingerprint(&m.line);
+    println!("  its line part: {:.2?}", t.elapsed());
+}

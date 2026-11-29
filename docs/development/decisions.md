@@ -76,6 +76,39 @@ depend on the number of weather cases.
   bit (test `an_edit_leaves_the_cases_not_shown_to_when_they_are_needed`,
   which fails before: the catch-up solved every case).
 
+### 2. The reference check of every edit keeps the structures' part
+
+- **Measured before** (the same line, a reference state kept in its
+  first case, three structures moved; the ignored timing test
+  `reference_check_timing`): the reference check of every edit, on the
+  window's thread, 0.65 s each — of which the line's part of the
+  fingerprint 38 ms; the rest read and hashed every placed type's model
+  file, its pole and the cross-sections again. The example line:
+  0.67 ms (its line part 0.09 ms).
+- **Now**: the structures' part is kept with the libraries as read
+  (`ohl_loads::reference::StructuresPart`, kept by the model per
+  revision of the libraries: `Model::reference_part`) and made again only
+  when a library is read again or written, when the line places another
+  set of types, or when the cross-sections differ. A model file changed
+  on the disk without the program reading the libraries again is taken
+  at the next reading (before: at the next edit); what the program
+  writes itself reads the libraries again.
+- **The fingerprint is identical** (the same hash, so every state stored
+  before stays current): the new path equals the old function on the
+  example line in every weather case, with and without cross-sections and
+  with a type left out, and equals a copy of the code of before; the
+  example's part made by that code is pinned (test
+  `the_fingerprint_kept_is_the_fingerprint_of_before`). The app test
+  `the_reference_check_reads_the_models_once_per_reading_of_the_libraries`
+  fails before (the check read the changed file at once).
+- **Measured after** (the same line and edits): the reference check of
+  every edit 38 ms (the line's part; from 0.65 s); the first check after
+  the libraries are read 0.63 s, as before (the part made). The example
+  line: 0.13–0.18 ms (from 0.67 ms).
+- **API** (`ohl-loads`, additive): `StructuresPart` (`of`, `forget`),
+  `fingerprint_kept`, `check_reference_kept`; `fingerprint` and
+  `check_reference` unchanged (they make the part each time).
+
 ## 2026-11-29 (OHL-Design: Solve and keep solves only its own case; every weather case when it is needed)
 
 Built, in active development (not approved yet).

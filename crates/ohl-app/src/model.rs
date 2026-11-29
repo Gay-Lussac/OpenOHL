@@ -1420,6 +1420,29 @@ pub struct ModelKept {
         std::path::PathBuf,
         std::sync::Arc<Result<crate::offline_neighbours::Neighbours, String>>,
     >,
+    /// The reference fingerprint's structures' part, by the libraries'
+    /// revision ([`Model::reference_part`]: the model files and poles read
+    /// once per reading of the libraries, not at every edit).
+    pub reference_part: ReferencePart,
+}
+
+/// The reference fingerprint's structures' part with the libraries'
+/// revision it was kept for ([`ModelKept::reference_part`]).
+pub type ReferencePart = std::sync::Mutex<(u64, ohl_loads::reference::StructuresPart)>;
+
+/// `kept`'s structures' part, forgotten first when it was kept for
+/// another revision of the libraries than `revision`.
+pub fn reference_part_for(
+    kept: &ReferencePart,
+    revision: u64,
+) -> std::sync::MutexGuard<'_, (u64, ohl_loads::reference::StructuresPart)> {
+    let mut part = kept
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if part.0 != revision {
+        *part = (revision, Default::default());
+    }
+    part
 }
 
 #[cfg(test)]
@@ -1431,6 +1454,15 @@ thread_local! {
 }
 
 impl Model {
+    /// The reference fingerprint's structures' part kept for the libraries
+    /// as read ([`crate::structure_reference::check`]): forgotten whenever
+    /// a library is read again or written (the libraries' revision).
+    pub fn reference_part(
+        &self,
+    ) -> std::sync::MutexGuard<'_, (u64, ohl_loads::reference::StructuresPart)> {
+        reference_part_for(&self.kept.reference_part, self.revisions.libraries)
+    }
+
     /// The routes of the line's structures, sections and jumpers, worked
     /// out once per version of the line (the panels ask every frame).
     pub fn routes_of(&self) -> std::sync::Arc<RoutesOf> {
@@ -2625,6 +2657,7 @@ impl Model {
         self.bodies = drawn_bodies(types.as_ref(), &self.sections_folder());
         self.types = types;
         self.resolve_cache = Default::default();
+        self.reference_part().1.forget();
         self.now_in_step(false);
         let failed: usize = self.cases.iter().map(|c| c.failed.len()).sum();
         for name in others {
