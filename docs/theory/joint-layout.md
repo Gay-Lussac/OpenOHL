@@ -5824,7 +5824,10 @@ next step).
 
 (Built in part 2026-11-29, in active development, not approved yet. The
 code: `LayoutSettings::pull_flat_line`, `PULL_FLAT_LINE`,
-`NOT_PULLED_LINE`.)
+`NOT_PULLED_LINE`.) **Off by default**: the limit stands at the
+pull-in's 5° — no limit of the line's own, the run as before — until the
+rule reaches every end (below); what follows describes it turned on at
+2° (`ohl-structure-layout run --pull-flat-line 2`).
 
 The angle a leg lies off its flange has two parts: the end's **own
 line** running out of the flange's face, and a **twist** about that
@@ -5832,8 +5835,8 @@ line. The bolts take up a twist; an end whose line runs out of the face
 would be bent in over the lap. Asked what to do with those (question
 19), the owner answered *"I feel like we should have a plate in such
 cases"*. So a light end is pulled in only where its own line runs at
-most `pull_flat_line` out of the face — by default the flatness, 2°:
-**the program's default, a practice value, not a code's** —; beyond it
+most `pull_flat_line` out of the face — meant: the flatness, 2°, **the
+program's value, a practice value, not a code's** —; beyond it
 the end is planned as before the pull-in: onto a plate bent by as much,
 or left for a hand detail. The joint's notes say why it is not pulled
 in, with both angles.
@@ -6333,7 +6336,7 @@ the same towers:
 | Plates welded in a member's own plane (L34 step 3, `LayoutSettings::own_plane_welded`, the practice's `welded`) | off | the owner's answer 6 (a galvanised bolted tower); measured with the others: 15 joints no longer whole that had a welded plate; on (a practice that welds): as before |
 | A joint written with its laps weighed against its plan without them (L34, `LayoutSettings::lap_weighed`) | on | question 17 as recommended; measured on the eight private towers: 58 joints better, none worse, 54 plates fewer (5 095 to 5 041), the joints laid out worse with lap first than without it 94 to 36, the run 4 % longer ([the lap weighed joint by joint](#the-lap-weighed-joint-by-joint)); off: as before 2026-11-29 |
 | A member's half turn weighed once more where its lapped end is refused after writing (L34, `LayoutSettings::lap_turn_again`) | off | question 24 as recommended; measured on the eight private towers: no effect (the turn chosen is taken back by the run, the files the same on and off; not traced yet), no measurable time |
-| The most a light end's own line may run out of the flange's face and the end still be pulled in (L34, `LayoutSettings::pull_flat_line`) | 2° (the flatness) | the owner's answer 19; the program's default, a practice value; measured on the eight private towers, run again on files laid out with the pull-in (before → with the limit): ends pulled in 512 → 414, joints whole 3 473 → 3 420 (6 gained, 59 lost), 33 joints better and 248 worse, ends laid out 12 941 → 12 752, plates 4 999 → 5 072 (bent 479 → 585), the run 3 % shorter; not yet reaching ends a file already marks as pulled in ([only a twist is pulled in](#only-a-twist-is-pulled-in-the-owners-answer-19)); as wide as the pull-in: as before |
+| The most a light end's own line may run out of the flange's face and the end still be pulled in (L34, `LayoutSettings::pull_flat_line`) | 5° (off: as wide as the pull-in; built in part) | the owner's answer 19; at 2° (the flatness, the value meant: the program's, a practice value): measured on the eight private towers, run again on files laid out with the pull-in (before → with the limit): ends pulled in 512 → 414, joints whole 3 473 → 3 420 (6 gained, 59 lost), 33 joints better and 248 worse, ends laid out 12 941 → 12 752, plates 4 999 → 5 072 (bent 479 → 585), the run 3 % shorter; not yet reaching ends a file already marks as pulled in ([only a twist is pulled in](#only-a-twist-is-pulled-in-the-owners-answer-19)); as wide as the pull-in: as before |
 | One bolt through two light ends and the flange (L34, `LayoutSettings::shared_bolt`; the grid of the common point 2 mm, at most 80 points worked out in full, the bolts within 1 mm to count as one: the program's values) | on | the owner's answer 2; measured on the eight private towers: 51 pairs share a bolt, 50 joints better, none worse, 42 plates fewer (5 041 to 4 999), 8 more joints whole (3 465 to 3 473); off: the files of before, byte for byte; the run 3 % longer (2 886 to 2 983 s of CPU) |
 | L1's guard's fallback taken back where it writes the joint worse (L32, `LayoutSettings::guard_taken_back`) | on | measured on the eight private towers (a run without L28 item 1): 65 joints better, 2 worse, the run 11 % longer ([item 2's joints traced](#item-2s-joints-laid-out-worse-traced-l32)); off: as before |
 

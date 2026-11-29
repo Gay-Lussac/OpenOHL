@@ -705,10 +705,14 @@ pub struct LayoutSettings {
     /// whose line itself runs out of the face would be bent in over the
     /// lap — it goes onto a plate bent by as much instead, as before the
     /// pull-in, or is left for a hand detail, and the notes say why it is
-    /// not pulled in ([`NOT_PULLED_LINE`]). Default [`PULL_FLAT_LINE`] (the
-    /// flatness: **the program's value, a practice value, not a code's**);
-    /// a value of [`LayoutSettings::pull_flat`] or more: no limit of the
-    /// line's own, as before 2026-11-29.
+    /// not pulled in ([`NOT_PULLED_LINE`]). **Built in part, off by
+    /// default**: the default is [`PULL_FLAT_START`] — as wide as the
+    /// pull-in, no limit of the line's own, the run as before 2026-11-29 —
+    /// because an end a file already marks as pulled in is still planned
+    /// so again whatever its line, and with the limit on the eight private
+    /// towers lose joints laid out whole (measured). The value meant once
+    /// the rule reaches every end is [`PULL_FLAT_LINE`] (the flatness:
+    /// **the program's value, a practice value, not a code's**).
     pub pull_flat_line: f64,
     /// O44 L34 (the owner's answers 3 and 8 together, question 13's
     /// recommendation): the plate thicknesses a plate may be **raised** to
@@ -884,7 +888,7 @@ impl Default for LayoutSettings {
             plate_free_ratio: PLATE_FREE_RATIO,
             pull_flat: PULL_FLAT_START,
             pull_flat_bolts: PULL_FLAT_BOLTS,
-            pull_flat_line: PULL_FLAT_LINE,
+            pull_flat_line: PULL_FLAT_START,
             plate_stock: PLATE_STOCK_START.to_vec(),
         }
     }
@@ -999,9 +1003,10 @@ pub const PULL_FLAT_BOLTS: usize = 2;
 
 /// The most an end's own line may run out of its flange's face and the
 /// end still be bolted flat, pulled in, degrees (O44 L34, the owner's
-/// answer 19 of 2026-11-29, [`LayoutSettings::pull_flat_line`]): the
-/// flatness ([`crate::FLAT_OFF`]) — **the program's default, a practice value,
-/// not a code's**.
+/// answer 19 of 2026-11-29, [`LayoutSettings::pull_flat_line`]) once
+/// that rule is on: the flatness ([`crate::FLAT_OFF`]) — **the program's
+/// value, a practice value, not a code's**. Not the setting's default yet
+/// (the rule is built in part and off).
 pub const PULL_FLAT_LINE: f64 = FLAT_OFF;
 
 /// Said in the notes of a light end a few degrees off its flange that is

@@ -28,8 +28,11 @@ Built, in active development, not approved yet (roadmap O44 L34).
   eight towers are the same with it on and off. Not traced further; the
   six joints stay (question 32).
 - **Answer 19 (the owner: "I feel like we should have a plate in such
-  cases"), first part.** `LayoutSettings::pull_flat_line` (new, 2° — the
-  flatness: the program's default, a practice value, not a code's),
+  cases"), first part.** `LayoutSettings::pull_flat_line` (new; **off by
+  default** — it stands at the pull-in's 5°, the run as before, because
+  the rule does not reach every end yet and loses joints laid out whole;
+  2°, the flatness, is the value measured and meant: the program's
+  value, a practice value, not a code's),
   `PULL_FLAT_LINE`, `NOT_PULLED_LINE`, `ohl-structure-layout run
   --pull-flat-line`. A light end is pulled in only where its own line
   runs at most that far out of the flange's face; else it goes onto a
