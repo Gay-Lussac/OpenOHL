@@ -93,7 +93,7 @@ pub(crate) fn face_joint(a: f64, n: usize, h: bool) -> String {
     t
 }
 
-/// L10 (the owner's photographs, 2026-11-21): the horizontal H1 and the two
+/// L10 (the photographs, 2026-11-21): the horizontal H1 and the two
 /// diagonals all on the outer face of the leg's flange need a plate; with
 /// the diagonals half a turn onto the flange's inner face (their leg then
 /// nearer the work point across the flange), all three bolt directly — no
@@ -160,7 +160,7 @@ fn the_diagonals_go_onto_the_inner_face_where_that_saves_the_plate() {
 }
 
 /// O44 L34 step 3 (the plates' rules on): the same joint is laid out the
-/// same way — the bound of the owner's answer 8 (an end's first bolt on a
+/// same way — the bound of decision 8 (an end's first bolt on a
 /// plate within the plate's free length) and the holding bolts of answer 7
 /// leave an end of the face for a hand detail in the first plan, and the
 /// pass that bolts an end on the flange's other face takes such a face
@@ -242,7 +242,7 @@ fn moved(text: &str, d: [f64; 3]) -> String {
     out
 }
 
-/// L10 (the owner's screenshot of 2026-11-21: two bolts at a laid-out
+/// L10 (the screenshot of 2026-11-21: two bolts at a laid-out
 /// joint joining nothing): the K-brace's upright in two pieces in line of
 /// bracing, not one part, the lower one with bolts on both legs in its
 /// design data — drawn at the joint, bolting onto nothing. The joint is laid out (the diagonals) but
@@ -395,7 +395,7 @@ fn the_bolts_already_there_are_kept_clear_of_far_from_the_origin() {
     assert!((far - near).abs() < 1e-9, "{near} {far}");
 }
 
-/// L9's short holds (the owner's answer to L6's question 2), the test L8
+/// L9's short holds (the decision on L6's question 2), the test L8
 /// and L9 could not write (L9's question 8): the wide-leg K-brace's two
 /// diagonals with four bolts each go onto a plate on the leg; a channel
 /// beside the work point (no single angle: left as it is) makes it stop

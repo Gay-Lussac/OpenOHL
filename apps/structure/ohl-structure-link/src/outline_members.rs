@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! **Level 3 members created from a level 2 outline** (2026-11-28, roadmap
-//! O49 stage 2; the owner's words of 2026-11-26: "Would it maybe help the
+//! O49 stage 2; the words of 2026-11-26: "Would it maybe help the
 //! joints to also automate the level 3? (choice of members) where there
 //! would be a basic choice and then plugins can adapt the values based on
 //! norms", then "Okay go ahead with the builder"; built, in active
@@ -59,7 +59,7 @@ use toml_edit::DocumentMut;
 use crate::sizing::{self, Basis, Candidate, Sizing, SizingInput};
 
 /// What a member is for, as the first choice and the families take it (the
-/// owner's order of the classes, 2026-11-19: legs, diagonals, secondary
+/// decided order of the classes, 2026-11-19: legs, diagonals, secondary
 /// bracing, redundants).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Role {
@@ -76,7 +76,7 @@ pub enum Role {
 }
 
 impl Role {
-    /// Every role, in the owner's order.
+    /// Every role, in the decided order.
     pub const ALL: [Role; 4] = [Role::Leg, Role::Diagonal, Role::Horizontal, Role::Redundant];
 
     /// Its name (in group names, on the command line).

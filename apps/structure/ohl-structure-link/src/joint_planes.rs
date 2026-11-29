@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! **The planes of a joint** (the automatic joint layout's L18, step 1;
-//! the owner, 2026-11-22: "the axes of the incoming members into a joint
+//! decided 2026-11-22: "the axes of the incoming members into a joint
 //! define planes together and we should have the parts rotated
 //! accordingly … and if there are multiple planes (e.g. multiple sizes or
 //! different forces) then we should go from high to low"). Built, in active
@@ -29,7 +29,7 @@
 //! y lies in the plane ψ = 0°, along z in ψ = 90°), the turn of the host
 //! about its own axis that lays that flange in it, and per end how far its
 //! axis runs out of that flange's plane as the host lies now (the angle
-//! between the axis and the plane, the owner's 2° rule measures this:
+//! between the axis and the plane, the decided 2° rule measures this:
 //! [`crate::FLAT_OFF`]).
 //!
 //! An end within [`ALONG_DEG`] of the host's axis (in line with it: its
@@ -40,7 +40,7 @@
 use crate::joints::JointDetail;
 
 /// The planes of two ends through the host's axis are one plane within
-/// this, degrees (seen along the host). The tool's value — the owner's 2°
+/// this, degrees (seen along the host). The tool's value — the decided 2°
 /// flatness ([`crate::FLAT_OFF`]) — not a standard's.
 pub const PLANE_TOL_DEG: f64 = crate::FLAT_OFF;
 
@@ -107,7 +107,7 @@ impl JointPlane {
         self.ends.iter().map(|e| e.off).fold(0.0, f64::max)
     }
 
-    /// Every end lies in the host's flange's plane within the owner's 2°.
+    /// Every end lies in the host's flange's plane within the decided 2°.
     pub fn in_flange(&self) -> bool {
         self.off() <= crate::FLAT_OFF
     }
@@ -135,7 +135,7 @@ pub struct HostPlanes {
 }
 
 impl HostPlanes {
-    /// The ends in planes, and of those within the owner's 2° of the
+    /// The ends in planes, and of those within the decided 2° of the
     /// host's flange's plane as it lies now.
     pub fn ends_within(&self) -> (usize, usize) {
         let all = self.planes.iter().map(|p| p.ends.len()).sum();

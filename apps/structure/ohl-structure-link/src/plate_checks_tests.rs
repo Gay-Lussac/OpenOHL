@@ -64,7 +64,7 @@ fn asce10_built() -> bool {
 
 /// The structure's parameter file for its plugin (`Plugins/sia263.toml`
 /// beside it) reaches the joint check and Member details too, not only
-/// the member check (owner 2026-11-18; before, they took the standard's
+/// the member check (decided 2026-11-18; before, they took the standard's
 /// values): a γ_M2 of 1.5 instead of 1.25 raises each bolted plate part's
 /// usage by 1.5/1.25 where γ_M2 governs it, lowers D1's tension in Member
 /// details by that much, and names the file; without the folder (or the

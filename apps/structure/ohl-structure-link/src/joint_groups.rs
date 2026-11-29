@@ -34,11 +34,11 @@
 //!   ([`ohl_structures_fe::bolt_groups::tension`]), each bolt with the
 //!   flanges it bends as it pulls (a T-stub's flange: the prying model of
 //!   Struik and de Back, worked by the plugins).
-//! - **A joint that does not fit** (owner 2026-11-19): a bolt outside the
+//! - **A joint that does not fit** (decided 2026-11-19): a bolt outside the
 //!   flange it bolts onto or the plate it holds, holes in one ply
 //!   overlapping — the group reads "does not fit", without a usage,
 //!   counted apart; never an infinite usage.
-//! - **Pieces in line not said continuous** end at the joint (owner
+//! - **Pieces in line not said continuous** end at the joint (decided
 //!   2026-11-19: on the safe side): each a member of its own there, its
 //!   steel stopping at the joint.
 //! - **What is not defined** is said, never silently skipped: a plate the
@@ -72,12 +72,12 @@ fn same_hole(d: f64) -> f64 {
 /// continuous, are named in the notes (each ends at the joint), degrees.
 const IN_LINE_DEG: f64 = 5.0;
 
-/// Starts of the words of a group that does not fit (owner 2026-11-19).
+/// Starts of the words of a group that does not fit (decided 2026-11-19).
 pub const DOES_NOT_FIT: &str = "DOES NOT FIT as given";
 
 /// Starts of the words of a group that does not fit only where the
 /// placements were assumed — not given by the user, not laid out by the
-/// joint layout (D14, the owner's decision of 2026-11-19): still failing,
+/// joint layout (D14, the decision of 2026-11-19): still failing,
 /// never a usage or a pass, counted apart.
 pub const DOES_NOT_FIT_ASSUMED: &str = "DOES NOT FIT as assumed — not detailed";
 
@@ -125,7 +125,7 @@ struct Bolt {
     /// The plies it pulls whose bending is not known, in words.
     unknown: Vec<String>,
     /// The bolt grades set on the members it carries, in words ("bolt
-    /// grade 8.8 set by command: …"; owner 2026-11-19).
+    /// grade 8.8 set by command: …"; decided 2026-11-19).
     grades: Vec<String>,
     /// Where it lies was given — by the user or the joint layout — not
     /// assumed by the joint details ([`placed_given`]; D14, 2026-11-19).
@@ -229,7 +229,7 @@ pub(crate) struct GroupPlan {
 }
 
 /// A member's own steel at its end bolts with the ends laid onto it near
-/// its end (the owner's answer of 2026-11-22 to L14's question 2): its
+/// its end (the decision of 2026-11-22 on L14's question 2): its
 /// tension capacity as the code's plugin gives it — the least over its ends
 /// of its net section, its block shear and its bolts' — against the larger
 /// of its own force and the resultant through those bolts.
@@ -338,7 +338,7 @@ impl GroupPlans {
 /// The members in line with `id` through joint `j`, `id` among them,
 /// sorted: a member running on as one part (`continuous`). And the
 /// members in line with it within [`IN_LINE_DEG`] not said continuous
-/// (owner 2026-11-19: each ends at the joint, on the safe side — named
+/// (decided 2026-11-19: each ends at the joint, on the safe side — named
 /// for the notes).
 fn run_at(j: &JointDetail, id: &str) -> (Vec<String>, Vec<String>) {
     let mut out = vec![id.to_owned()];
@@ -390,12 +390,12 @@ fn grade_agrees(l: &ohl_structures::bolts::BoltType, g: Option<&BoltGrade>) -> b
 /// The bolt data of member end `a` (its bolt set over the member's), with
 /// its library's tension capacity (its ultimate tensile load; dropped
 /// where a grade set on the member's bolts differs from the library's) and
-/// the grade set on the member's bolts over the bolts' own (owner
+/// the grade set on the member's bolts over the bolts' own (decided
 /// 2026-11-19).
 /// Whether where end `a`'s bolts lie was given — by the user, or written by
 /// the joint layout (a `[[connection]]` at the end, a plate's own bolts, the
 /// member's design data) — rather than assumed by the joint details (D14,
-/// the owner's decision of 2026-11-19): what it bolts onto, its gauges, its
+/// the decision of 2026-11-19): what it bolts onto, its gauges, its
 /// pitch, its end distance or where its steel stops. The count of its
 /// gauge lines alone (an import's holes) is not where its bolts lie.
 pub(crate) fn placed_given(a: &Arrival) -> bool {
@@ -664,7 +664,7 @@ fn flange_tee(
 }
 
 /// The plate `part` a holding bolt at `at` bends as it pulls (2026-11-19,
-/// the owner's decision of that day: the same T-stub model as an angle's
+/// the decision of that day: the same T-stub model as an angle's
 /// flange; theory page): a flange **without a web** — the pull reaches it
 /// through the bolts of the members on it (`pulls`), which hold it against
 /// no turning. Thickness `t`, yield strength `fy`; `n` the plate's normal,
@@ -923,8 +923,8 @@ fn plate_ply(
     }
 }
 
-/// The second plates' own bolts at joint `j` (O49 stage 1c, the owner's
-/// answer of 2026-11-27 to stage 1b's question 3): each second plate held
+/// The second plates' own bolts at joint `j` (O49 stage 1c, the
+/// decision of 2026-11-27 on stage 1b's question 3): each second plate held
 /// by its own bolts through a packing into the first plate (L33,
 /// `[plate.paired]`) a group of its own — those bolts carry the second
 /// plate's share of its end's force, half of it (the split L33 takes, the
@@ -1142,7 +1142,7 @@ fn paired_groups(
 }
 
 /// The member ends whose forces pass through `host`'s own end bolts at
-/// joint `j` (L14, the owner's answer of 2026-11-22 to L13's question 3).
+/// joint `j` (L14, the decision of 2026-11-22 on L13's question 3).
 /// Since L1 (d) and L13 the joint layout lays an end onto a member that
 /// **ends** at the joint; its force enters that member near its end and
 /// leaves through that member's own end bolts — with the forces of the
@@ -1840,7 +1840,7 @@ fn end_bolt_groups(
             share: 1.0,
             packings: Vec::new(),
         });
-        // (L14's question 2, the owner 2026-11-22) The member's own steel
+        // (L14's question 2, decided 2026-11-22) The member's own steel
         // at those bolts under the force followed through: its tension
         // capacity (the code's plugin's, the least over its ends of its net
         // section, block shear and bolts) against the larger of its own
@@ -2846,7 +2846,7 @@ fn outside(g: f64, w: f64) -> bool {
 
 /// A bolt's hole of diameter `h` at `g` from a flange's heel is not
 /// within its width `w` (by more than a millimetre either way): the bolt
-/// does not fit as given (owner 2026-11-19).
+/// does not fit as given (decided 2026-11-19).
 fn off_flange(g: f64, w: f64, h: f64) -> bool {
     g - h / 2.0 < -0.001 || g + h / 2.0 > w + 0.001
 }
@@ -3597,7 +3597,7 @@ fn end_steel_row(e: &EndSteel, c: &PlateCase) -> PlateUsage {
         checks: vec![(governs, usage)],
         notes: vec![format!(
             "{m}'s own steel at its end bolts (its net section, its block shear) under the \
-             forces of {words} laid onto it near its end (L14's question 2, the owner \
+             forces of {words} laid onto it near its end (L14's question 2, decided \
              2026-11-22): its tension capacity as the code's plugin gives it — the least over its \
              ends of its net section, block shear and bolts (on the safe side) — against the \
              larger of its own force alone and the resultant of its own and theirs (each along \

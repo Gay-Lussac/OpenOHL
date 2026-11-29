@@ -38,7 +38,7 @@
 //!   its modulus. The ice on members is not on the pole (said in the
 //!   case's notes: the pole check takes no ice of its own).
 //! - **The placed structure's measured foot movements** (line-values
-//!   version 11, owner 2026-11-16; [`RunInput::feet`]): put on the
+//!   version 11, decided 2026-11-16; [`RunInput::feet`]): put on the
 //!   model's supports by the line's rule ([`ohl_structures_fe::feet`]) —
 //!   each member's larger usage of with and without them, said; a pole's
 //!   tilted base leans it (the larger usage of leaning and upright).
@@ -927,7 +927,7 @@ pub fn analyse_structure_with(
     options: JointOptions,
 ) -> Result<StructureRun, String> {
     // Joint details asked for on a tower whose joint layout left
-    // provisional bolts (owner 2026-11-18): the core gives such a tower
+    // provisional bolts (decided 2026-11-18): the core gives such a tower
     // level 3 (`StructureType::detail`, third round), so the model leaves
     // the joint details out and says why (`JointUse::NotApplied`).
     let t = input.structure;
@@ -960,7 +960,7 @@ pub fn analyse_structure_with(
                 // Which form the member ends were taken in (2026-11-11).
                 run.notes.extend(m.joint_use.note());
                 // The bolt grades set on members' bolts (version 21):
-                // which, set by whom, from where (owner 2026-11-19).
+                // which, set by whom, from where (decided 2026-11-19).
                 run.notes.extend(m.bolt_grade_notes.iter().cloned());
                 // The self-weight: the counted mass where every joint is
                 // defined, else the dead-load factor (stage 4.6).
@@ -1185,7 +1185,7 @@ pub fn analyse_structure_with(
     };
     // The joint options (stage 4.4): every case solved without them too —
     // their effect said, and each member's and joint check's usage the
-    // larger of with and without them (2026-11-24, the owner's question 2
+    // larger of with and without them (2026-11-24, the decision on question 2
     // of 2026-11-23): neither option can lower a usage.
     let fes = match &plain {
         Some(p) => {

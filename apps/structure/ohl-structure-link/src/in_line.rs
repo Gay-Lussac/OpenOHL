@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Pieces in line proposed "continuous"** (O44 J9; the owner's decision
+//! **Pieces in line proposed "continuous"** (O44 J9; the decision
 //! D15 of 2026-11-19): two pieces of one member line — the same section,
 //! in line through a joint within the core's angle for one part
 //! ([`ohl_structures::connections::CONTINUOUS_ANGLE_DEG`]), the same
@@ -17,7 +17,7 @@
 //!
 //! Pieces of a **leg** with bolts (their own or their member's: the
 //! import's splice bolts, at both ends of every leg member) are proposed
-//! one part too, as **leg splice places** (O44 J7, the owner's rule of
+//! one part too, as **leg splice places** (O44 J7, the rule of
 //! 2026-11-19: "a change of section is a splice; the same section is one
 //! part unless marked"), flagged [`InLine::splice_bolts`] and listed with
 //! the leg splices ([`crate::leg_splices::leg_splices`]), not with these:
@@ -59,7 +59,7 @@ use crate::layout_run::LayoutRecord;
 
 /// How far apart the rolls of two pieces in line may be and still be
 /// proposed one part, degrees: the flatness the joint details allow a leg
-/// bolted ([`crate::FLAT_OFF`], 2° — the owner's value of 2026-11-19, not a
+/// bolted ([`crate::FLAT_OFF`], 2° — the decided value of 2026-11-19, not a
 /// standard's); confirming writes both the roll half-way between.
 pub const ROLL_TOLERANCE_DEG: f64 = crate::joints::FLAT_OFF;
 
@@ -78,7 +78,7 @@ pub struct InLine {
     /// confirming writes to both, radians; none: alike already.
     pub roll: Option<f64>,
     /// Pieces of a leg with bolts (O44 J7): a leg splice place, proposed
-    /// one part by the owner's rule (the same section is one part unless
+    /// one part by the rule (the same section is one part unless
     /// marked) and listed with the leg splices, not with the pieces in
     /// line.
     pub splice_bolts: bool,

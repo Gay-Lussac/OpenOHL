@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Orient angles from the tower's shape** (2026-11-18, owner: the legs'
+//! **Orient angles from the tower's shape** (decided 2026-11-18: the legs'
 //! turn of an imported tower is an import artefact — the export carries no
 //! member orientation — "and yeah only turn where it helps"): the rolls of
 //! a tower without orientation data (an import, a tower drawn by hand)
@@ -30,7 +30,7 @@
 //!   comparison): then each single-angle leg's run in line (and the legs
 //!   left above, from the roll they have), then each chord's, then each
 //!   face member's turned about its axis so that the most member ends at
-//!   all its joints lie within the owner's 2° of its flanges' planes
+//!   all its joints lie within the decided 2° of its flanges' planes
 //!   ([`crate::plane_rolls`]), at most 22.5° from where the outline put it
 //!   (the heel stays out); each run's residual at each joint reported.
 //! - **Plan and hip members** — horizontal angles (within

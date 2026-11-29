@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Two plates on one member end** (O44 L33, 2026-11-27; the owner's
+//! **Two plates on one member end** (O44 L33, 2026-11-27; the
 //! words of that day: "if you have two plates, one on each side it's two
 //! sided and if only one it's just one", then "Also make sure the joint
 //! layout can have 2 plates if needed and shows them properly"; built, in
@@ -587,7 +587,7 @@ fn pairs(
         .collect();
     let mut not: Vec<String> = Vec::new();
     let mut keep: Vec<PairedEnd> = Vec::new();
-    // (O49 stage 1c, the owner's answer of 2026-11-27) Where it may lie, in
+    // (O49 stage 1c, the decision of 2026-11-27) Where it may lie, in
     // order: its own bolts nearer the joint than the end's steel; the first
     // plate's leg bolts as its own where they fall within it; its own bolts
     // beside the end's, past the leg's toe. Each end the next where the one
@@ -762,8 +762,8 @@ fn left_of<'a>(
         .find(|e| e.0 == p.member && e.1 == p.joint && e.2 == p.first)
 }
 
-/// Where a second plate's own bolts may lie (O49 stage 1c, the owner's
-/// answer of 2026-11-27 to stage 1b's question 4), in the order tried.
+/// Where a second plate's own bolts may lie (O49 stage 1c, the
+/// decision of 2026-11-27 on stage 1b's question 4), in the order tried.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Room {
     /// Its own bolts on the end's gauge line nearer the joint than the
@@ -1077,7 +1077,7 @@ fn write(
     q.insert("packing", toml_edit::value(crate::mm_text(a.grip[0])));
     let mut b = toml_edit::InlineTable::new();
     b.insert("count", (p.points.len() as i64).into());
-    // Its own bolts: the joint's size (the owner, 2026-11-27: one bolt size
+    // Its own bolts: the joint's size (decided 2026-11-27: one bolt size
     // per joint) — the end's, or the leg's it shares.
     if let Some(set) = p.bolts.as_ref().or(a.bolts.value.as_ref()) {
         if let Some(id) = &set.bolt {

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! A member in detail (owner 2026-11-02: "the same view of the members
+//! A member in detail (decided 2026-11-02: "the same view of the members
 //! as for the joints where we could define where the holes and bolts are
 //! and that it would directly be shown on the joint side … see live the
 //! impacts on the bar's resistance"): its two ends as the joints see them

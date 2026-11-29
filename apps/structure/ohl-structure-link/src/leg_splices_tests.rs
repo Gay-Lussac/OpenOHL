@@ -7,7 +7,7 @@
 //! joint J with a brace D bolting onto them. Proposed, never written by a
 //! run; confirmed in one edit; the brace then bolted through the outer
 //! cover; provisional bolts where none are given; the same section with
-//! bolts proposed one part (the owner's rule); reasons against.
+//! bolts proposed one part (the rule); reasons against.
 
 use std::collections::BTreeMap;
 
@@ -132,7 +132,7 @@ fn a_change_of_section_in_a_leg_is_proposed_spliced_and_never_written_by_a_run()
 }
 
 /// Once the splice is confirmed, the brace D bolts through the outer cover
-/// onto the leg (the owner's "bracing bolted through the outer splice
+/// onto the leg (the request "bracing bolted through the outer splice
 /// cover"): seated on the cover, its bolts clamping the cover, the leg and
 /// the inner cover; the cover drawn round its bolts and checked for its
 /// whole force; nothing written runs into anything; a run again is the
@@ -283,7 +283,7 @@ fn pieces_without_bolts_get_provisional_bolts_when_confirmed() {
     assert!(again.connection("C1", "J").unwrap().bolts.is_some());
 }
 
-/// The same section with bolts (a leg): one part by the owner's rule —
+/// The same section with bolts (a leg): one part by the rule —
 /// J9's pieces in line, flagged a leg splice place; not proposed spliced.
 #[test]
 fn the_same_section_of_a_leg_with_bolts_is_proposed_one_part() {

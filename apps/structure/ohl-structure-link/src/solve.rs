@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Solve the clashes** (O44 L11, the owner, 2026-11-21: "all the errors in
+//! **Solve the clashes** (O44 L11, decided 2026-11-21: "all the errors in
 //! a menu that can be opened and the automatic layout should find the best
 //! solution to offer to solve all of it and that can be put in place with a
 //! simple click"): one joint's best whole solution, worked out on copies of
@@ -165,7 +165,7 @@ impl TurnSource {
 }
 
 /// A turn's effect over every joint the turned members reach (O44 L18, the
-/// owner: "when turning a member both sides should be reverified").
+/// request: "when turning a member both sides should be reverified").
 #[derive(Debug, Clone, PartialEq)]
 pub struct TurnReach {
     /// The joints (both ends of every member turned).
@@ -913,7 +913,7 @@ fn fix_rounds(
 /// L18) the leg's and chord's runs at the joint that their joints' planes
 /// turn ([`crate::plane_rolls`]) — side by side, each with the solution
 /// worked out again with its turn. The turn is never judged on one joint
-/// (the owner, 2026-11-22: "when turning a member both sides should be
+/// (decided 2026-11-22: "when turning a member both sides should be
 /// reverified"): every joint the turned members reach is laid out with it
 /// and checked ([`TurnReach`]); a solution leaving more clashes and problems
 /// there is refused.
@@ -927,8 +927,8 @@ fn leg_turns(
 ) -> Result<Vec<LegTurn>, String> {
     // (O44 L13) And the chord pieces running on through it (an arm's chord,
     // a body's member running on: `joint_classes::chord_pieces`), their
-    // turn read as a leg's — proposed as the leg turns are (the owner's
-    // answer to L12's question 4: off in a run, offered with a tick).
+    // turn read as a leg's — proposed as the leg turns are (the
+    // decision on L12's question 4: off in a run, offered with a tick).
     let chord_at: Vec<&str> = crate::joint_classes::chord_pieces(j0)
         .into_iter()
         .filter_map(|i| j0.arrivals.get(i))

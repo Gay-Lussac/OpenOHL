@@ -79,7 +79,7 @@ fn pieces_in_line_of_one_section_are_proposed_and_never_written_by_a_run() {
 #[test]
 fn splices_given_and_pieces_turned_apart_are_not_proposed_legs_with_bolts_flagged() {
     // Pieces of a leg with bolts: a leg splice place (J7's), proposed one
-    // part by the owner's rule and flagged so.
+    // part by the rule and flagged so.
     let legs = SPLIT.replace("class = \"bracing\"", "class = \"leg\"");
     let list = in_line_pieces(&parse(&legs), None);
     assert_eq!(list.len(), 1);

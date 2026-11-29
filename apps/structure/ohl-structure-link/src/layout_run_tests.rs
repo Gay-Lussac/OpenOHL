@@ -810,7 +810,7 @@ fn run_with(text: &str, lib: &crate::SectionLibrary) -> crate::LayoutRun {
     lay_out(text, &ask).unwrap()
 }
 
-/// The owner's step 1 (2026-11-18): the members in line through a joint
+/// The layout's step 1 (2026-11-18): the members in line through a joint
 /// joined first — one part when they are the same section, turned alike
 /// and bolt-free; the smaller nested in the bigger when it fits; a bolted
 /// splice left as it is (its bolts stay checked).
@@ -1171,7 +1171,7 @@ fn a_welded_plate_moving_the_member_far_out_is_laid_out_with_its_offset_recorded
     assert_eq!(again.text, r.text);
 }
 
-/// The owner's step 4 (2026-11-19): an end no roll lays flat goes onto a
+/// The layout's step 4 (2026-11-19): an end no roll lays flat goes onto a
 /// plate in its own plane, welded (both sides, its throat and length
 /// written: the weld checked) to a flat plate on the flange; its member
 /// lies flat on it, nothing clashes, a run again is the same, and the
@@ -1381,7 +1381,7 @@ fn a_member_named_but_not_laid_out_is_planned_where_it_is_drawn() {
     assert_eq!(run(&r.text, &settings(), None, false).text, r.text);
 }
 
-/// J1 in a run: the short redundant the owner's order filled one after
+/// J1 in a run: the short redundant the decided order filled one after
 /// the other would leave out is laid out (D1 pulled back past it), and the
 /// joint is laid out whole, running into nothing.
 #[test]
@@ -1501,7 +1501,7 @@ fn h_flat(text: &str, j: &str) -> crate::welds::Flat {
 
 /// J3 (2026-11-19): one roll for the whole member. The strut's flange at
 /// N7 turned 1.6° about H: H flat at N2 lies 1.6° off at N7; the middle
-/// turn leaves each end 0.8° off (within the owner's 2° flatness of
+/// turn leaves each end 0.8° off (within the decided 2° flatness of
 /// 2026-11-19; since L9 the 0.8° at N2 is taken by its plate, whose
 /// outline is written in H's plane): H is turned once, both its joints laid out
 /// with it (its leg bolted upright at N2, the other at N7 — an equal-leg
@@ -1641,7 +1641,7 @@ fn no_roll_for_both_ends_leaves_the_member_as_it_was() {
     assert!(!on_flange, "{:?}", o.plan);
 }
 
-/// L1 (d), what an end bolts onto chosen in the search (owner
+/// L1 (d), what an end bolts onto chosen in the search (decided
 /// 2026-11-19): the K-brace on a wide built-up main angle running through
 /// (a star of two), D1 with six 16 mm bolts — they do not land on the
 /// angle's flange and no plate is laid out on a built-up member, so today
@@ -1731,7 +1731,7 @@ fn an_end_left_bolts_onto_another_member_where_that_lays_it_out() {
     assert_eq!(go(&r.text, &s).text, r.text);
 }
 
-/// L1 (a), bottom up, then out (owner 2026-11-19): the strut's flange
+/// L1 (a), bottom up, then out (decided 2026-11-19): the strut's flange
 /// turned 8° about H, H's roll 12° — no one roll lays both its ends flat
 /// and neither lies flat now. N2 is on the body (the leg's line), N7 out
 /// of it (an arm): H is turned to lie flat at N2, its end first in the
@@ -1827,7 +1827,7 @@ fn a_half_or_quarter_turn_decides_whether_a_bent_plate_takes_an_end() {
     assert_ne!(j0, j1);
 }
 
-/// L5o (2026-11-20, the owner's decision of that day): a gusset plate on a
+/// L5o (2026-11-20, the decision of that day): a gusset plate on a
 /// leg running on through the joint (L1 into L2, said one part), which no
 /// leg's end bolts onto, is given at least two provisional bolts of its own
 /// onto the leg — within its flange, inside the plate, the default minimum

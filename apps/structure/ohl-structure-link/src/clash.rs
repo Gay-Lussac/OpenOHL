@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! Steel in the same place at a joint (stage 1 of the automatic joint
-//! layout, owner 2026-11-18: "so that it's physically doable (no crossing
+//! layout, decided 2026-11-18: "so that it's physically doable (no crossing
 //! members or beams)"). Every solid at a joint — each member's steel as
 //! placed (from where it stops to half its length: the other half is the
 //! other joint's), the plates and a splice's covers, the bolts with their

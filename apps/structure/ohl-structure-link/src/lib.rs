@@ -13,7 +13,7 @@
 //!   structure's finite-element model (`ohl_structures_fe`).
 //! - [`structure_cases`]: the cases the line sends to the placed
 //!   structures — its load case library, of which each placed structure
-//!   takes the cases of its structure groups (owner, 2026-11-15: the
+//!   takes the cases of its structure groups (decided 2026-11-15: the
 //!   library cases only; the weather cases once sent unfactored are gone);
 //!   [`structure_case_loads`] computes their loads.
 //! - [`placed_values`], [`placed_values_with`]: the same with the placed structure's line, its
@@ -467,7 +467,7 @@ pub fn line_values(loads: &[CaseLoads], line: &Line, structure: &str) -> LineVal
     out
 }
 
-/// The cases the line sends to the placed structures (owner, 2026-11-15:
+/// The cases the line sends to the placed structures (decided 2026-11-15:
 /// "the library's cases" only): its load case library, of which each
 /// placed structure takes the cases of its structure groups
 /// ([`placed_values_with`]), their unfactored values per quantity and
@@ -537,7 +537,7 @@ impl StructureCases {
     }
 
     /// These cases as the line's check takes them with **Use local
-    /// conditions** ticked (`on`; owner's answer 3 of 2026-11-14): every
+    /// conditions** ticked (`on`; decision 3 of 2026-11-14): every
     /// library case as if it said `use_local = true`
     /// (`ohl_loads::with_local`: the wires on the localized line, the body
     /// wind × each structure's `wind_static` once, the structures' local
@@ -789,7 +789,7 @@ pub fn placed_values_with(
 }
 
 /// The line's load cases `loads` (library cases, factored) as load cases
-/// of placed structure `structure` in OHL-Structure (owner 2026-11-03:
+/// of placed structure `structure` in OHL-Structure (decided 2026-11-03:
 /// "The library's cases"), one per case (a broken wire in every span: one
 /// per break, [`CaseLoads::each_break`]), named as the line's case:
 ///
@@ -1382,7 +1382,7 @@ pub fn fe_loads(
     }
     for r in table.case(case).filter(|r| r.missing.is_none()) {
         match r.at {
-            // An attachment point linked to no joint (owner 2026-11-15):
+            // An attachment point linked to no joint (decided 2026-11-15):
             // its load reaches no member, left out and said with the case
             // (not on the safe side).
             At::Point if model.unlinked_points.contains(&r.label) => {}
@@ -1523,7 +1523,7 @@ pub struct CaseResult {
     /// plate, each member's bolts in it and each weld; empty without
     /// plates (or a model of its own file).
     pub plates: Vec<PlateUsage>,
-    /// The optional climbing check (`[analysis] climbing_load`, owner
+    /// The optional climbing check (`[analysis] climbing_load`, decided
     /// 2026-11-15): every member under the climbing load alone — not this
     /// case's, the same in every case, apart from the members' usage;
     /// empty when the check is off.
@@ -1979,11 +1979,11 @@ fn analyse_one(
         notes.push(note);
     }
     // Joints moved far relative to their own members (a local
-    // near-mechanism; owner 2026-11-15): a warning.
+    // near-mechanism; decided 2026-11-15): a warning.
     if let Some(note) = ohl_structures_fe::local_displacement_note(model, &solution) {
         notes.push(note);
     }
-    // The climbing check (optional, alone: not a load case; owner
+    // The climbing check (optional, alone: not a load case; decided
     // 2026-11-15): its own list and a note.
     let climbing_check = ohl_structures_fe::check::climbing_check(model);
     if let Some(note) = ohl_structures_fe::check::climbing_note(model, &climbing_check) {

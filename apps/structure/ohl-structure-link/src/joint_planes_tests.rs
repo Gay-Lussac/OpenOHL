@@ -128,7 +128,7 @@ fn the_nearer_flange_and_how_far_out() {
 /// The K-brace (both diagonals in the leg's face) with its leg turned 5°
 /// about its axis: one plane of two ends, the turn laying the leg's flange
 /// in it −5° (as the leg-rotation check reads it), each end out by more
-/// than the owner's 2°; as the faces want it, in the flange.
+/// than the decided 2°; as the faces want it, in the flange.
 #[test]
 fn the_k_brace_planes_say_the_legs_turn() {
     let lib = library();

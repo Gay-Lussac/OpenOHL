@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The members' steel for the 3D view is the Detail view's (owner
+//! The members' steel for the 3D view is the Detail view's (decided
 //! 2026-11-05): the same corners at each end, the roll and the seat
 //! applied, built-ups and channels by their outline, closed solids.
 
@@ -252,7 +252,7 @@ fn built_ups_and_channels_by_their_outline() {
     closed_and_outward(c, &p.outline);
 }
 
-/// Two angles in a star (owner 2026-11-10: "the double in X corners are
+/// Two angles in a star (decided 2026-11-10: "the double in X corners are
 /// not well drafted as they go into another"): the member's solid is two
 /// separate angles heel to heel, no point of its section in both, the
 /// gusset's gap between their heels open; its face view two outlines;
@@ -366,7 +366,7 @@ fn inside_outline(o: &[[f64; 2]], q: [f64; 2]) -> bool {
     odd
 }
 
-/// A brace bolted onto a built-up leg (owner 2026-11-11: "Go ahead with
+/// A brace bolted onto a built-up leg (decided 2026-11-11: "Go ahead with
 /// the braces"; before, it ran uncut to the work point through the leg):
 /// onto two angles in a star and onto four in a cross it is seated on the
 /// angle facing it (shifted off its work line, lying on a face of that

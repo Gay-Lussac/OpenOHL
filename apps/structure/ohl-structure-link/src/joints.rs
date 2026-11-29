@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! A tower's joints in detail (owner 2026-11-02, stages 1 and 2 of the
+//! A tower's joints in detail (decided 2026-11-02, stages 1 and 2 of the
 //! [joint details]): at each joint, the member ends that arrive — from
 //! where (direction, face, angle to the member they bolt onto) and their
 //! condition (how held, onto what, the leg bolted, the bolts and their
@@ -266,7 +266,7 @@ pub struct Arrival {
     /// Where its steel stops from the work point along it, m: given, else
     /// worked out so it fits (before the outstanding leg of the angle it
     /// bolts onto), else 0 (assumed). Its axis still runs to the work
-    /// point (owner 2026-11-02).
+    /// point (decided 2026-11-02).
     pub cut: Valued<f64>,
     /// Its end moved sideways to fit, m (given; none: 0), and the
     /// direction it is measured in ([`ohl_structures::connections::shift_direction`]).
@@ -297,9 +297,9 @@ pub struct Arrival {
     pub modelling: bool,
     /// Its leg bolted against the face it bolts onto (a plate's, a leg's
     /// flange): how far off and the roll that lays it flat (none: not an
-    /// angle, or nothing to lie on; owner 2026-11-04).
+    /// angle, or nothing to lie on; decided 2026-11-04).
     pub flat: Option<crate::welds::Flat>,
-    /// O44 L34 (the owner's answer 5): drawn bolted flat though its leg
+    /// O44 L34 (decision 5): drawn bolted flat though its leg
     /// lies this many degrees off the face it bolts onto — pulled in by
     /// its bolts, as the automatic layout planned it (its record's
     /// `pulled_flat=` mark): its direction and its profile's axes here are
@@ -345,7 +345,7 @@ pub struct Arrival {
 }
 
 /// Something about a member end that does not fit, as the fixes take it
-/// (OHL-Structure's Problems list tries them on a copy, owner
+/// (OHL-Structure's Problems list tries them on a copy, decided
 /// 2026-11-08: "the joint is giving a lot of errors and i would like to
 /// have a tool to help resolve errors").
 #[derive(Debug, Clone, PartialEq)]
@@ -516,7 +516,7 @@ pub struct PlateDetail {
     /// From the outline's face through its thickness (unit): away from
     /// the members bolted onto it (their bolts' heads are on their side),
     /// as the IFC export extrudes it; the close-up draws the plate as a
-    /// solid from the outline this way (owner 2026-11-04: "the bolts get
+    /// solid from the outline this way (decided 2026-11-04: "the bolts get
     /// longer but without a plate"). None: no outline.
     pub through: Option<[f64; 3]>,
     /// The members bolted onto it.
@@ -525,7 +525,7 @@ pub struct PlateDetail {
     /// of the 2026-11-03 kind `welded`).
     pub welded_to: Vec<String>,
     /// Its welded plate: the plates welded together with it at the joint,
-    /// itself among them, in the file's order (alone: itself only; owner
+    /// itself among them, in the file's order (alone: itself only; decided
     /// 2026-11-04, [`ohl_structures::StructureType::welded_assemblies`]).
     pub assembly: Vec<String>,
     /// The seams where it meets the plates of its assembly listed after
@@ -1124,7 +1124,7 @@ fn joint_details_and_model_work(
             // The code's minimums of each member end onto a plate (its bolts'
             // shear capacity as the force: no analysis here, on the safe
             // side), for the plates' edges.
-            // A plate's edges by the plate's own thickness and steel (owner
+            // A plate's edges by the plate's own thickness and steel (decided
             // 2026-11-03; its material's ultimate strength, else the member's).
             let fu_of = |material: Option<&str>| {
                 material
@@ -1370,7 +1370,7 @@ fn condition(
                             .hole
                             .map(|h| h.si())
                             .or(lib.and_then(|l| l.hole.map(|h| h.si()))),
-                        // A grade set on the member's bolts (owner
+                        // A grade set on the member's bolts (decided
                         // 2026-11-19) over the typed and the library's.
                         grade: design
                             .and_then(|d| d.bolt_grade.as_ref())
@@ -1419,7 +1419,7 @@ fn condition(
     // The layout.
     let points_given = c.is_some_and(|c| !c.bolt_points.is_empty());
     // The holes in one cross-section of the member's design data (a tower
-    // program's export gives those, not the lines: owner 2026-11-04): one
+    // program's export gives those, not the lines: decided 2026-11-04): one
     // leg bolted, a line per hole; both legs, half of them per leg.
     let from_holes = design
         .and_then(|d| d.bolts)
@@ -1577,7 +1577,7 @@ fn member_bolts(design: Option<&MemberDesign>) -> Valued<BoltSet> {
                 count: b.count,
                 diameter: b.diameter,
                 hole: b.hole,
-                // A grade set on the member's bolts (owner 2026-11-19).
+                // A grade set on the member's bolts (decided 2026-11-19).
                 grade: design
                     .and_then(|d| d.bolt_grade.as_ref())
                     .map(|g| g.grade.trim().to_owned()),
@@ -1691,7 +1691,7 @@ fn leg_along_y(a: &Arrival, all: &[Arrival], seats: &PlateSeats) -> bool {
     match onto {
         Some(q) => {
             // (O44 L13) Onto a built-up member whose angles' flanges' planes
-            // hold its axis in one of them (within the owner's 2°): the leg
+            // hold its axis in one of them (within the decided 2°): the leg
             // lying in that plane — the seat chosen by the plane its axis
             // lies in, as the layout's turn ([`flat_of`]) is; before, the
             // leg most nearly parallel to either flange, so an end whose leg
@@ -1734,7 +1734,7 @@ struct PlateSeat {
     /// 2026-11-20); else (the joint's leg worked out) a plate at a built-up
     /// leg stays through the work point, as before.
     on_given: bool,
-    /// Both its faces used (O44 L11, the owner's picture: "both diagonals
+    /// Both its faces used (O44 L11, the picture given: "both diagonals
     /// could be on the same plate just bolted on different sides"): the
     /// members on its leg's outer face lie on its front, these — which sit
     /// on the inner face side of that flange — on its back, past the
@@ -1966,15 +1966,15 @@ const SEAT_STILL: f64 = 1e-6;
 /// How far off a leg bolted may lie from the face it bolts onto before
 /// Joint details says so, degrees — and still bolt flat, in the layout,
 /// in a member's whole roll (J3) and in the roll tolerance of pieces in
-/// line proposed one part (J9). The owner's value (2026-11-19: "2° for
+/// line proposed one part (J9). The decided value (2026-11-19: "2° for
 /// both"; 5° before), not a standard's.
 pub const FLAT_OFF: f64 = 2.0;
 
 /// How far off the horizontal a member may run and still be taken as
 /// lying horizontal (Orient angles' plan and hip members and its lines
-/// in one plane, the secondary bracing of the owner's order), degrees:
+/// in one plane, the secondary bracing of the decided order), degrees:
 /// the program's value, not a standard's. Kept at 5°, apart from
-/// [`FLAT_OFF`]: the owner's 2° (2026-11-19) is how flat a leg bolts, not
+/// [`FLAT_OFF`]: the decided 2° (2026-11-19) is how flat a leg bolts, not
 /// which members count as horizontal (unchanged, said in the decision).
 pub const HORIZONTAL_OFF: f64 = 5.0;
 
@@ -2020,7 +2020,7 @@ fn flat_face(
 /// record's angle, a re-seated neighbour): beyond it the mark is stale.
 const PULLED_SLACK: f64 = 0.5;
 
-/// O44 L34 (the owner's answer 5): end `a`, which the automatic layout
+/// O44 L34 (decision 5): end `a`, which the automatic layout
 /// planned **bolted flat though its leg lies a few degrees off** the face
 /// it bolts onto (the record's `pulled_flat=` mark with that angle,
 /// `planned`), drawn as its bolts pull it in: its direction and its
@@ -2517,7 +2517,7 @@ struct Nest {
 
 /// Where angle `a` sits nested in angle `o` at `joint`: heel into heel,
 /// both its legs' outer faces on the inner faces of `o`'s legs (its heel
-/// taken as ground to clear `o`'s root fillet, owner 2026-11-05). Refused
+/// taken as ground to clear `o`'s root fillet, decided 2026-11-05). Refused
 /// (in words) when either is no angle, they are not in line or `a`'s
 /// legs do not lie along `o`'s (within [`NESTED_ANGLE_DEG`]).
 fn nest(a: &Arrival, o: &Arrival, joint: [f64; 3]) -> Result<Nest, String> {
@@ -2919,7 +2919,7 @@ fn place_bolts(
         };
         seated = Some(scale(lift, dot(s.normal, sub(on, base)) / k));
     }
-    // Seated on what it bolts onto, bolts or not (owner 2026-11-05: "draw
+    // Seated on what it bolts onto, bolts or not (decided 2026-11-05: "draw
     // them at the right place in 3d"; before, an end without bolts was
     // seated only on a face given), and shifted. Without bolts and in
     // line with the member it meets (a leg running on: one part or
@@ -3095,7 +3095,7 @@ pub(crate) fn host_flange(a: &Arrival, host: &Arrival) -> Option<HostFlange> {
 /// [`host_flange`], the flange in whose plane `a`'s axis lies (the one
 /// whose normal runs most nearly square to it) rather than the one its leg
 /// bolted lies most nearly flat on: for an end no roll lays flat, whose
-/// welded plate lies in its own plane (the owner's step 4, 2026-11-19).
+/// welded plate lies in its own plane (the layout's step 4, 2026-11-19).
 pub(crate) fn host_flange_along(a: &Arrival, host: &Arrival, other: bool) -> Option<HostFlange> {
     flange_of(a, host, true, other)
 }
@@ -3622,7 +3622,7 @@ fn plate(
             paired: None,
         };
     }
-    // Its shape (owner 2026-11-02: "use the corner width it's bolted onto
+    // Its shape (decided 2026-11-02: "use the corner width it's bolted onto
     // and try to keep hidden in the shape of the corner … fitting"): each
     // member's leg bolted over its bolts (from its first bolt less its end
     // distance to its last plus it), and the joint's leg — the corner —
@@ -4756,7 +4756,7 @@ pub(crate) struct Through {
 
 /// The splice whose outer cover end `a` (bolted onto a member, lapped on
 /// its outer face) bolts through at joint `joint` (O44 J7, 2026-11-19: the
-/// owner's "bracing bolted through the outer splice cover"): a splice of
+/// request "bracing bolted through the outer splice cover"): a splice of
 /// the joint joining the member `a` bolts onto, with an outer cover on the
 /// leg of it `a` lies on. None: `a` is one of the splice's members (or
 /// onto it), one part through the joint, on an inner face, onto a plate,

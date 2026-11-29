@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The automatic joint layout (owner 2026-11-18: "click on a button and it
+//! The automatic joint layout (decided 2026-11-18: "click on a button and it
 //! makes the necessary eccentricities and creates the plates on the joint
 //! so that it's physically doable"), stage 2: the plane layout engine. A
 //! pure, deterministic function of a joint in detail and the settings: the
 //! same joint and settings give the same plan, so a run again over what a
 //! run wrote changes nothing.
 //!
-//! The order is the owner's (2026-11-18): everything pulled back (the run
+//! The order is as decided (2026-11-18): everything pulled back (the run
 //! takes its values out first), the biggest profiles in line joined first
 //! ([`joins_of`]: one part, the smaller nested in the bigger, or — other
 //! sections that do not nest, step 1c, 2026-11-19 — a splice of covers),
@@ -30,7 +30,7 @@
 //!    plane: a 2D problem in the flange's axes (along the member it bolts
 //!    onto, across the flange from its heel).
 //! 2. **Concentric first.** Its gauge line through the work point (the
-//!    owner's choice: the gauge lines meet, the end's eccentricity is
+//!    choice made: the gauge lines meet, the end's eccentricity is
 //!    gauge to centroid), the end only pulled back (its cut) until its leg
 //!    clears the flange's heel and every end placed before it by the gap
 //!    (the ends in order: bracing before redundants, the wider leg first,
@@ -50,10 +50,10 @@
 //!
 //! **Searched** (J1, 2026-11-19, [`plan_joint_with`]): the planes on the
 //! biggest members first, each plane's ends placed in every order that can
-//! matter (the owner's order first, backtracking where one does not fit),
+//! matter (the decided order first, backtracking where one does not fit),
 //! clear of the joint's fixed steel (what is not laid out) and of what the
 //! planes before laid out; the most ends, then the least eccentricity, then
-//! the owner's order win; at most [`NODE_LIMIT`] placings per joint. A
+//! the decided order win; at most [`NODE_LIMIT`] placings per joint. A
 //! member left for its own sake keeps its place as it is (J2,
 //! [`JointPlan::kept_free`]): the ends laid out keep clear of it.
 //!
@@ -62,7 +62,7 @@
 //! the bolt picked once, two in one gauge line — those are *provisional*.
 //! Members on both sides of one plate are never laid out automatically.
 //!
-//! **Step 4, a welded plate** (owner 2026-11-18: "if the angle at which the
+//! **Step 4, a welded plate** (decided 2026-11-18: "if the angle at which the
 //! profile is coming really doesn't allow for it then add a weleded plate
 //! that is also bolted to the other profiles with the other part of the
 //! plate"): an end whose leg bolted lies more than [`FLAT_OFF`] off the
@@ -82,8 +82,8 @@ use crate::joints::{
 use ohl_structures::connections::Face;
 
 /// The gap between the steel of members that do not bolt to each other,
-/// to start with, m (an invented starting value, not a standard's: the
-/// owner gave none, 2026-11-18).
+/// to start with, m (an invented starting value, not a standard's: no
+/// value given, 2026-11-18).
 pub const GAP_START: f64 = 0.010;
 /// The longest pull-back (cut) before a shift is tried, to start with, m:
 /// measured on the private real towers (2026-11-18, the larger of the
@@ -129,28 +129,28 @@ pub struct LayoutSettings {
     pub defaults: ohl_structures::bolts::DefaultBoltMinimums,
     /// Bent plates laid out (J2b, 2026-11-19; [`BendPlan`]): on by
     /// default. Off: as before them — the run plans its half turns so, the
-    /// owner's order being the flat plate first.
+    /// decided order being the flat plate first.
     pub bent_plates: bool,
     /// One joint of each kind planned and its plan applied, mapped, to the
     /// joints like it (J4, 2026-11-19; [`crate::joint_kinds`]): on by
     /// default. Off: every joint planned on its own (as before; for the
     /// comparison).
     pub once_per_kind: bool,
-    /// L1 (a), bottom up, then out (owner 2026-11-19; [`mod@crate::joint_order`]):
+    /// L1 (a), bottom up, then out (decided 2026-11-19; [`mod@crate::joint_order`]):
     /// the joints taken in that order where the order matters — the joint a
     /// kind is planned at (J4), and a member that no one roll lays flat at
     /// all its ends, none of them flat now, turned to lie flat at its end
     /// first in the order. On by default (measured on the private real
     /// towers: a little more laid out); off: as before (for the comparison).
     pub bottom_up: bool,
-    /// L1 (b), slightly more plates (owner 2026-11-19): a face bolted
+    /// L1 (b), slightly more plates (decided 2026-11-19): a face bolted
     /// directly also tried on a plate where that lays out more of the
     /// joint's ends, and an end bolted directly that would be left after
     /// writing (its clash or misfit not cleared by pulling it back) tried on
     /// a plate first; direct bolting wins a tie. On by default; off: as
     /// before.
     pub more_plates: bool,
-    /// L1 (d), what an end bolts onto chosen in the search (owner
+    /// L1 (d), what an end bolts onto chosen in the search (decided
     /// 2026-11-19): for an end left for a hand detail, the other members it
     /// could bolt onto tried too (today's rule first and the tie-break),
     /// kept at a joint only where it lays out more there after the clash
@@ -213,7 +213,7 @@ pub struct LayoutSettings {
     /// distance from it, its axis within a plate's thickness as every bent
     /// plate's. With [`Self::small_bends`]. On by default; off: as before.
     pub bend_back: bool,
-    /// L5, 2026-11-20 (the owner's idea: the diagonals "a bit forward" so
+    /// L5, 2026-11-20 (the idea: the diagonals "a bit forward" so
     /// that their bolt lies on the leg without them touching each other): on
     /// a face that goes onto a plate, an end whose bolts do not land on the
     /// flange tried pulled back further, else moved sideways by at most the
@@ -223,7 +223,7 @@ pub struct LayoutSettings {
     /// the end's `shift`, which the analysis takes. On by default; off: as
     /// before.
     pub direct_moved: bool,
-    /// L5o, 2026-11-20 (the owner's decision of that day): a flat plate on
+    /// L5o, 2026-11-20 (the decision of that day): a flat plate on
     /// a member's flange that nothing of the joint's legs bolts onto (that
     /// member running on through the joint) given two provisional bolts of
     /// its own onto that member (more where one member on it has more), as
@@ -273,13 +273,13 @@ pub struct LayoutSettings {
     /// detail in the plan (before: not checked, found after writing). On by
     /// default; off: as before.
     pub reach_clear: bool,
-    /// L9, 2026-11-21 (the owner's answer to L6's question 2): a flat plate
+    /// L9, 2026-11-21 (the decision on L6's question 2): a flat plate
     /// stopping short of the work point given its own provisional bolts onto
     /// the member it lies on (L5o) where its outline, grown round them as the
     /// joint details draw it, still runs into nothing — else none, said (as
     /// before: none on a short plate). On by default; off: as before.
     pub short_holds: bool,
-    /// L10, 2026-11-21 (the owner's idea from photographs of real towers:
+    /// L10, 2026-11-21 (the idea from photographs of real towers:
     /// members on either side of a leg's flange): where two or more ends on
     /// one face of a leg's flange go onto a plate there, or one is left for
     /// want of room beside another, one of them tried on the flange's other
@@ -295,13 +295,13 @@ pub struct LayoutSettings {
     /// outer one —, else the later class first. On by default; off: the
     /// later class first (for the comparison).
     pub face_pattern: bool,
-    /// L10 (the owner, 2026-11-21: bolts drawn at a laid-out joint that
+    /// L10 (decided 2026-11-21: bolts drawn at a laid-out joint that
     /// join nothing): a joint where an end left as it is bolts onto nothing
     /// but has bolts drawn there (given, or its member's design data) is
     /// not laid out whole — that member by hand, said with why. On by
     /// default; off: as before (such a joint could count as whole).
     pub nothing_joined: bool,
-    /// L11, 2026-11-21 (the owner, at a leg splice: "the diagonals need a
+    /// L11, 2026-11-21 (the request at a leg splice: "the diagonals need a
     /// horizontal shift and a pull back as well as a plate"): an end going
     /// onto a plate whose bolts would need more than the longest pull-back
     /// to pass the flange's edge moved sideways — the least whole
@@ -314,7 +314,7 @@ pub struct LayoutSettings {
     /// Solve the clashes tries it per joint ([`crate::solve`]), where the
     /// joint's outcome is weighed.
     pub plate_shift: bool,
-    /// L11, 2026-11-21 (the owner's picture: "both diagonals could be on
+    /// L11, 2026-11-21 (the picture given: "both diagonals could be on
     /// the same plate just bolted on different sides"): an end the plan puts
     /// on a plate in its own plane whose leg bolted lies flat in a flange's
     /// plane on its inner side, leaving over the heel, on the back of the
@@ -327,7 +327,7 @@ pub struct LayoutSettings {
     /// turned by what they say, with its pieces in line alike, kept where
     /// its joints lay out more ends, or as many on fewer plates, none fewer
     /// at any of them. **Off by default** (a chord's roll is Orient
-    /// angles'; the owner decides); on: measured.
+    /// angles'; awaiting a decision); on: measured.
     pub chord_turns: bool,
     /// L13, 2026-11-22 (L12's finding: an end's axis out of its host's
     /// flanges' planes leaves most ends for a hand detail): an end whose
@@ -341,7 +341,7 @@ pub struct LayoutSettings {
     /// again without these names, today's kept where the new is not
     /// better). On by default; off: as before.
     pub plane_hosts: bool,
-    /// L14 (the owner's answer of 2026-11-22 to L12's question 3, L10's
+    /// L14 (the decision of 2026-11-22 on L12's question 3, L10's
     /// question 5): where an end left as it is would have its bolts drawn
     /// joining nothing ([`LayoutSettings::nothing_joined`]) and a plate of
     /// the plan lies on that member's flange where its bolts are (nothing
@@ -364,7 +364,7 @@ pub struct LayoutSettings {
     /// plates, than without. On by default; off: as before (such an end
     /// planned on the angle facing it).
     pub between_plates: bool,
-    /// L33, 2026-11-27 (the owner: "make sure the joint layout can have 2
+    /// L33, 2026-11-27 (the request: "make sure the joint layout can have 2
     /// plates if needed"): an end laid onto a plate that fails the code's
     /// check by the bolt shear at that end gets a second plate on the other
     /// face of its leg, held by bolts of its own through a packing into the
@@ -383,7 +383,7 @@ pub struct LayoutSettings {
     /// planned on the outer face and drawn on the inner). On by default;
     /// off: as before.
     pub seat_as_drawn: bool,
-    /// O44 L18 (the owner, 2026-11-22: "if there are multiple planes …
+    /// O44 L18 (decided 2026-11-22: "if there are multiple planes …
     /// then we should go from high to low"): a joint's planes on members of
     /// one rank laid out from the plane of the biggest member down (its
     /// class, then its wider leg; the structure file stores no analysis
@@ -392,7 +392,7 @@ pub struct LayoutSettings {
     /// whole and more plates than the planes in the members' order (−4
     /// whole after the outline's rolls, −15 after the joints' planes').
     pub planes_high_to_low: bool,
-    /// O44 L19 (the owner, 2026-11-22: "when turning a member both sides
+    /// O44 L19 (decided 2026-11-22: "when turning a member both sides
     /// should be reverified"): the turns Orient angles set from the joints'
     /// planes and the layout record lists as not weighed yet
     /// ([`crate::layout_run::LayoutRecord::plane_turns`]) weighed by the
@@ -401,7 +401,7 @@ pub struct LayoutSettings {
     /// the turn offered ([`crate::weighed_turns`]). On by default; off: the
     /// rolls as written (L18).
     pub weigh_turns: bool,
-    /// O44 L20 (L19's question 6, the owner's "go ahead to improve" of
+    /// O44 L20 (L19's question 6, the decision "go ahead to improve" of
     /// 2026-11-23): a **level plate across two horizontals** — a plan or
     /// hip end lying on no flange of what today's rule names for it, at a
     /// joint where two other level single angles ending there (not in line)
@@ -434,7 +434,7 @@ pub struct LayoutSettings {
     /// them kept clear of it, kept only where fewer meet something and
     /// nothing else is laid out worse. On by default; off: as before.
     pub holds_clear: bool,
-    /// O44 L25 (the owner, 2026-11-24: "probably a half turn if possible
+    /// O44 L25 (decided 2026-11-24: "probably a half turn if possible
     /// then other options"): a member left with an end whose outstanding
     /// leg points into the flange laid out turned by **half a turn**, the
     /// turn weighed over every joint the member reaches after writing (each
@@ -442,7 +442,7 @@ pub struct LayoutSettings {
     /// program's, offered where it is the designer's
     /// ([`crate::flange_turns`]). On by default; off: not tried.
     pub flange_half: bool,
-    /// O44 L25 (the owner, 2026-11-24: "maybe a 90 degrees turn might be
+    /// O44 L25 (decided 2026-11-24: "maybe a 90 degrees turn might be
     /// better so you could also consider it"): the same with **a quarter
     /// turn** either way (its other leg bolted; on an unequal angle only
     /// where no leg is given), the one laying out more member ends kept,
@@ -451,12 +451,12 @@ pub struct LayoutSettings {
     /// O44 L24 (the detailing practice's fabrication order without
     /// `welded`): an end no roll lays flat may go onto a plate in its own
     /// plane welded to the flat plate (step 4). **Off by default** since
-    /// O44 L34 step 3 (the owner's answer 6 of 2026-11-28: a galvanised
+    /// O44 L34 step 3 (decision 6 of 2026-11-28: a galvanised
     /// bolted tower has no welded gussets; the detailing practice's
     /// `welded` turns it on): such an end only on a plate bent by a few
     /// degrees (L3), else left for a hand detail, said.
     pub own_plane_welded: bool,
-    /// O44 L30 (the owner, 2026-11-26: "go ahead with the second run"):
+    /// O44 L30 (decided 2026-11-26: "go ahead with the second run"):
     /// after the run, *Solve the clashes* on every joint the run left not
     /// whole, each solution applied only where the joint gets better and
     /// every joint around is no worse; every turn and move said
@@ -516,7 +516,7 @@ pub struct LayoutSettings {
     /// plate the layout makes, m (0: none — as thick as the thickest leg on
     /// it, as before L34); a plate is never made thinner than the thickest
     /// leg on it ([`LayoutSettings::plate_thickness`]). The default since
-    /// O44 L34 step 3: [`PLATE_LEAST_START`] (6 mm, the owner's answer 3).
+    /// O44 L34 step 3: [`PLATE_LEAST_START`] (6 mm, decision 3).
     pub plate_least: f64,
     /// O44 L29: the plate thicknesses the shop makes, m, ascending (empty:
     /// any — the thickness worked out, as before): a plate takes the
@@ -554,7 +554,7 @@ pub struct LayoutSettings {
     /// [`LayoutSettings::own_offset_analysed`]. On by default; off: a bent
     /// plate at most a plate's thickness off, as before.
     pub bent_offset_analysed: bool,
-    /// O44 L32 (the owner's suggestion, 2026-11-27): how the searches
+    /// O44 L32 (the suggestion, 2026-11-27): how the searches
     /// stepping over the pull-back or the shift range — a bent plate's
     /// holding bolts slid along the leg, an end moved sideways — find the
     /// least that fits ([`RangeSearch`]). The ordinary cut is computed
@@ -569,7 +569,7 @@ pub struct LayoutSettings {
     /// not guarded so again (traced on the private towers: from three ends
     /// down to one). On by default; off: as before.
     pub guard_taken_back: bool,
-    /// O44 L34 step 1 (the owner's answer 10 to the engineering review of
+    /// O44 L34 step 1 (decision 10 on the engineering review of
     /// 2026-11-28: "whole" *"not with an unheld plate or a clash left"*):
     /// after the run every joint written is looked at as written, and one
     /// with a plate that nothing holds or with a clash left is **not
@@ -579,7 +579,7 @@ pub struct LayoutSettings {
     /// end left counts whole whatever its plates and clashes (as before
     /// L34).
     pub whole_honest: bool,
-    /// O44 L34 step 2 (the owner's answer 1 to the engineering review of
+    /// O44 L34 step 2 (decision 1 on the engineering review of
     /// 2026-11-28: **lap first**): on a face that would go onto a plate
     /// because an end's bolts do not land on the flange, a secondary
     /// member's end (not a leg; at most [`LayoutSettings::lap_bolts_max`]
@@ -630,7 +630,7 @@ pub struct LayoutSettings {
     /// run — the written files are the same with it on and off; why is not
     /// traced yet. On: as described.
     pub lap_turn_again: bool,
-    /// O44 L34 (the owner's answer 2 of 2026-11-28: *"one bolt through two
+    /// O44 L34 (decision 2 of 2026-11-28: *"one bolt through two
     /// redundants and the host"*, with answer 1's second half; built
     /// 2026-11-29): where a light one-bolt end of a face that would go onto
     /// a plate cannot be lapped ([`LayoutSettings::lap_first`]) because
@@ -648,7 +648,7 @@ pub struct LayoutSettings {
     /// joggle: not built). On by default; off: as before (such an end onto
     /// a plate, or left).
     pub shared_bolt: bool,
-    /// O44 L34 step 3 (the owner's answer 7 of 2026-11-28: a plate's
+    /// O44 L34 step 3 (decision 7 of 2026-11-28: a plate's
     /// holding bolts *"at least the members' bolts on the larger side"*; a
     /// plate that cannot get them is not planned). On by default since it
     /// was measured on eight private towers (2026-11-29;
@@ -669,7 +669,7 @@ pub struct LayoutSettings {
     /// they do not fit; a plate without them still planned, how it is held
     /// said not checked).
     pub holds_required: bool,
-    /// O44 L34 step 3 (the owner's answer 8): the first bolt of an end on a
+    /// O44 L34 step 3 (decision 8): the first bolt of an end on a
     /// flat plate at most this many plate thicknesses from the work point
     /// ([`PLATE_FREE_RATIO`]; the end's own planned plate thickness, on the
     /// safe side where a thicker leg shares the plate) — beyond, the end is
@@ -678,7 +678,7 @@ pub struct LayoutSettings {
     /// default since it was measured on eight private towers (2026-11-29).
     /// 0: no bound (only the longest pull-back, as before L34).
     pub plate_free_ratio: f64,
-    /// O44 L34 (the owner's answer 5 of 2026-11-28: ends a few degrees off
+    /// O44 L34 (decision 5 of 2026-11-28: ends a few degrees off
     /// their flange **bolted flat** instead of a plate folded by a few
     /// degrees): the most a light end's leg may lie off the flange it bolts
     /// onto — more than the flatness ([`LayoutSettings::flat_off`]) — and
@@ -696,7 +696,7 @@ pub struct LayoutSettings {
     /// O44 L34 (answer 5): the most bolts an end may have to be pulled in
     /// flat ([`LayoutSettings::pull_flat`]). Default [`PULL_FLAT_BOLTS`].
     pub pull_flat_bolts: usize,
-    /// O44 L34 (the owner's answer 19 of 2026-11-29 to the question on the
+    /// O44 L34 (decision 19 of 2026-11-29 answering the question on the
     /// ends bolted flat: *"I feel like we should have a plate in such
     /// cases"*): the most an end's **own line** may run out of the face of
     /// the flange it bolts onto and the end still be bolted flat, pulled in
@@ -714,7 +714,7 @@ pub struct LayoutSettings {
     /// the rule reaches every end is [`PULL_FLAT_LINE`] (the flatness:
     /// **the program's value, a practice value, not a code's**).
     pub pull_flat_line: f64,
-    /// O44 L34 (the owner's answers 3 and 8 together, question 13's
+    /// O44 L34 (decisions 3 and 8 together, question 13's
     /// recommendation): the plate thicknesses a plate may be **raised** to
     /// where the least thickness does not do, m, ascending — where the
     /// detailing practice lists none ([`LayoutSettings::plate_thicknesses`]
@@ -729,7 +729,7 @@ pub struct LayoutSettings {
 }
 
 /// How a search over the pull-back or the shift range finds the least
-/// slide or shift that fits (O44 L32; the owner, 2026-11-27: "pulling back
+/// slide or shift that fits (O44 L32; decided 2026-11-27: "pulling back
 /// more then bringing it back or using a bisection to find the optimal
 /// value within 5mm more precision is not needed"). Whatever the form, the
 /// place taken is one that was checked and fits — never less clearance
@@ -758,7 +758,7 @@ pub enum RangeSearch {
 }
 
 /// The precision of the coarser range searches ([`RangeSearch::Bisect`],
-/// [`RangeSearch::Scan`]), m: **the owner's value** (2026-11-27: "within
+/// [`RangeSearch::Scan`]), m: **the decided value** (2026-11-27: "within
 /// 5mm more precision is not needed"), not a standard's.
 pub const RANGE_PRECISION: f64 = 0.005;
 
@@ -919,7 +919,7 @@ impl LayoutSettings {
 
 impl LayoutSettings {
     /// These settings with the plates' rules of O44 L34 step 3 **on** (the
-    /// defaults since 2026-11-29), as the owner approved them (answers 7,
+    /// defaults since 2026-11-29), as approved (decisions 7,
     /// 3, 8 and 6 of 2026-11-28):
     /// holding bolts as many as the members' bolts on the larger side, a
     /// plate without them not planned ([`LayoutSettings::holds_required`]);
@@ -941,7 +941,7 @@ impl LayoutSettings {
 }
 
 /// The least thickness of a plate the layout makes, to start with (O44 L34
-/// step 3, the owner's answer 3 of 2026-11-28: *"6 mm for stressed
+/// step 3, decision 3 of 2026-11-28: *"6 mm for stressed
 /// plates"*), m: **the program's default, a practice value** (the detailing
 /// practice's `plates.least_thickness`), not a standard's — ASCE 10-97 3.3
 /// says: "Minimum thicknesses of 1/8 in. (3 mm) for members and 3/16 in.
@@ -949,7 +949,7 @@ impl LayoutSettings {
 pub const PLATE_LEAST_START: f64 = 0.006;
 
 /// How far from the work point the first bolt of an end on a plate may
-/// lie, in thicknesses of the plate (O44 L34 step 3, the owner's answer 8:
+/// lie, in thicknesses of the plate (O44 L34 step 3, decision 8:
 /// the pull-back onto a plate *"bound by plate thickness as well as 300
 /// mm"*): the plate between the work point and that bolt taken as the
 /// strut the plate buckling check takes (the bundled ASCE 10-97 plugin's:
@@ -990,7 +990,7 @@ pub const PLATE_TOO_LONG: &str = "the plate's free length in compression";
 
 /// The most a light end's leg may lie off the flange it bolts onto and
 /// still be bolted flat on it, pulled in by its bolts, degrees (O44 L34,
-/// the owner's answer 5 of 2026-11-28, [`LayoutSettings::pull_flat`]):
+/// decision 5 of 2026-11-28, [`LayoutSettings::pull_flat`]):
 /// **the program's default, a practice value, not a code's** — the review
 /// of the layout on real towers found plates folded by 2° to 5° for
 /// one-bolt ends, which a detailer bolts flat.
@@ -1002,8 +1002,8 @@ pub const PULL_FLAT_START: f64 = 5.0;
 pub const PULL_FLAT_BOLTS: usize = 2;
 
 /// The most an end's own line may run out of its flange's face and the
-/// end still be bolted flat, pulled in, degrees (O44 L34, the owner's
-/// answer 19 of 2026-11-29, [`LayoutSettings::pull_flat_line`]) once
+/// end still be bolted flat, pulled in, degrees (O44 L34,
+/// decision 19 of 2026-11-29, [`LayoutSettings::pull_flat_line`]) once
 /// that rule is on: the flatness ([`crate::FLAT_OFF`]) — **the program's
 /// value, a practice value, not a code's**. Not the setting's default yet
 /// (the rule is built in part and off).
@@ -1186,7 +1186,7 @@ pub struct EndPlan {
     /// `pulled_flat=` mark, the joint details draw it flat. None: it lies
     /// flat, or is not laid out flat.
     pub pulled: Option<f64>,
-    /// O44 L34 (the owner's answer 2, [`LayoutSettings::shared_bolt`]): its
+    /// O44 L34 (decision 2, [`LayoutSettings::shared_bolt`]): its
     /// one bolt is also the one bolt of this member's end on the other
     /// face of the flange both bolt onto — one bolt through three plies
     /// (the end's `shares_bolt`; the other end names this one). None: its
@@ -1209,7 +1209,7 @@ pub struct PlatePlan {
     /// a member on it leaves the joint over the heel (a crossing), not cut.
     pub heel: Option<([f64; 3], [f64; 3])>,
     /// A plate in its member's own plane, welded to a flat plate of this
-    /// plan (the owner's step 4, 2026-11-19); none: a flat plate on the
+    /// plan (the layout's step 4, 2026-11-19); none: a flat plate on the
     /// flange (step 2b).
     pub own: Option<OwnPlane>,
     /// A flat plate with plates in their members' own planes welded to
@@ -1245,7 +1245,7 @@ pub struct PlatePlan {
 
 /// A plate's own bolts onto the member whose flange it lies on (J2b,
 /// 2026-11-19: a bent plate's flat on that flange, so that the flat is
-/// bolted to it as the owner asked; L5o, 2026-11-20: a flat plate on a
+/// bolted to it as asked; L5o, 2026-11-20: a flat plate on a
 /// member running on through the joint; written as `[plate.leg_bolts]`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct HoldPlan {
@@ -1293,7 +1293,7 @@ pub struct Reach {
     pub keep_to: Vec<([f64; 3], [f64; 3])>,
 }
 
-/// A plate in its member's own plane (the owner's step 4, 2026-11-19: "if
+/// A plate in its member's own plane (the layout's step 4, 2026-11-19: "if
 /// the angle at which the profile is coming really doesn't allow for it
 /// then add a welded plate that is also bolted to the other profiles with
 /// the other part of the plate"): its member's leg bolted onto it, its
@@ -1325,7 +1325,7 @@ pub struct OwnPlane {
     pub bend: Option<BendPlan>,
 }
 
-/// Two members in line through the joint joined (the owner's step 1,
+/// Two members in line through the joint joined (the layout's step 1,
 /// 2026-11-18: "line up the biggest profiles and join them either
 /// continuously if they are the same and aligned or with bolts together if
 /// they can fit within each other").
@@ -1356,7 +1356,7 @@ pub enum JoinKind {
     Nested,
     /// Two angles of different sections that do not nest, each bolted
     /// onto a splice of covers on both faces of its legs (`[[splice]]`;
-    /// the owner's step 1c, 2026-11-19). **No longer made by
+    /// the layout's step 1c, 2026-11-19). **No longer made by
     /// [`joins_of`]** since O44 J7 (2026-11-19: never written silently —
     /// proposed by [`crate::leg_splices::leg_splices`], written when
     /// confirmed); a run still takes out such a splice an older run made.
@@ -1393,7 +1393,7 @@ pub struct JointPlan {
     pub notes: Vec<String>,
     /// Of the members left for a hand detail, those whose bolted leg lies
     /// off the flange they bolt onto (no roll lays it flat): a plate in
-    /// their own plane would be needed (the owner's step 4), with the most
+    /// their own plane would be needed (the layout's step 4), with the most
     /// that plate may move the member's axis farther out of the flange
     /// (step 4's limit: its leg's thickness, m) — the plate case of the
     /// estimated eccentricities' upper bound (O45 A1,
@@ -1572,7 +1572,7 @@ struct Strip {
 
 /// An end on a flange's inner face that leaves the joint over the heel —
 /// towards the angle's other leg, where it cannot lie on the flange — laid
-/// out onto a **bent plate** (J2b, owner-approved 2026-11-19): its flat in
+/// out onto a **bent plate** (J2b, approved 2026-11-19): its flat in
 /// the end's own plane (the flange's inner face, beyond the other leg's
 /// outer face), folded along the angle's line onto the other leg's outer
 /// face and bolted there. The end stays where it is drawn (its gauge line
@@ -2217,7 +2217,7 @@ struct HoldRoom<'a> {
     avoid: Vec<Vec<[f64; 2]>>,
 }
 
-/// L5o (2026-11-20, the owner's decision of that day): the places of a
+/// L5o (2026-11-20, the decision of that day): the places of a
 /// flat plate's own provisional bolts onto the member whose flange it lies
 /// on, where nothing of the joint's legs bolts onto the plate — that member
 /// running on through the joint, or an end of it not on the plate (before:
@@ -2465,7 +2465,7 @@ fn hold_flat(
 }
 
 /// How many bolts of its own a flat plate of the ends `placed` needs onto
-/// the member it lies on (O44 L34, the owner's answer 7): its members'
+/// the member it lies on (O44 L34, decision 7): its members'
 /// bolts **on the larger side** — the ends leaving the joint towards the
 /// flange's toe together, or those leaving over its heel together,
 /// whichever have more (the ends on plates welded to it or bent from it
@@ -2529,7 +2529,7 @@ fn hold_flat_as(
     // round its members' legs from the flange's toe, cut straight short of
     // what it runs into — its own bolts would change that outline (measured
     // on the private real towers: their members then left after writing).
-    // L9 (2026-11-21, the owner's answer to L6's question 2): since then
+    // L9 (2026-11-21, the decision on L6's question 2): since then
     // given them where its outline, grown round them as `joints` draws it,
     // still runs into nothing (below); off: as before.
     if flat.short && !s.short_holds {
@@ -3104,13 +3104,13 @@ pub const NODE_LIMIT: usize = 400;
 /// whose steel, bolts or plate would run into something is pulled back
 /// past it before it is left for a hand detail).
 ///
-/// Each plane is **searched** (J1, owner-approved 2026-11-19), not filled
+/// Each plane is **searched** (J1, approved 2026-11-19), not filled
 /// one member after the other: the ends are placed in every order that
-/// can matter (the owner's order first: class, the wider leg, the larger
+/// can matter (the decided order first: class, the wider leg, the larger
 /// angle, the id), each concentric and pulled back, else with the least
 /// sideways shift, backtracking where one does not fit; the layout placing
 /// the most ends wins, then the least eccentricity (the shifts), then the
-/// first found — so the owner's order wins every tie. At most
+/// first found — so the decided order wins every tie. At most
 /// [`NODE_LIMIT`] placings per joint. What is left for a hand detail keeps
 /// its place (J2): every end laid out keeps clear of it as it is.
 pub fn plan_joint_with(
@@ -3123,7 +3123,7 @@ pub fn plan_joint_with(
     plan_joint_budget(j, s, edge, except, floors, NODE_LIMIT)
 }
 
-/// [`plan_joint_with`] with at most `limit` placings (1: the owner's order
+/// [`plan_joint_with`] with at most `limit` placings (1: the decided order
 /// filled one after the other, as before the search).
 pub(crate) fn plan_joint_budget(
     j: &JointDetail,
@@ -3136,7 +3136,7 @@ pub(crate) fn plan_joint_budget(
     plan_joint_ctx(j, s, edge, except, floors, limit, &PlanCtx::default())
 }
 
-/// What a run tells the plan of one joint beyond the settings (L1, owner
+/// What a run tells the plan of one joint beyond the settings (L1, decided
 /// 2026-11-19).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct PlanCtx {
@@ -3250,7 +3250,7 @@ fn plan_joint_ctx_work(
     // L11: planned as before (the run's guard, [`PlanCtx::plain`]): without
     // the end moved to pass the flange and the plates' both faces — so that
     // a joint laid out with fewer ends after writing than the plan without
-    // them is planned again without them (the owner: kept only where
+    // them is planned again without them (decided: kept only where
     // better).
     let plain;
     let l11_off = (ctx.plain || ctx.no_l11) && (s.plate_shift || s.both_faces);
@@ -3336,7 +3336,7 @@ fn plan_joint_searched(
         (plan, direct)
     };
     let (mut plan, mut direct) = once(s);
-    // (L34, the owner's answer 5) The ends bolted flat, pulled in, kept
+    // (L34, decision 5) The ends bolted flat, pulled in, kept
     // unless the plan without the pull-in — such an end on a plate bent by
     // as much, as before — lays out more of the joint's ends, or as many
     // on fewer plates (only where an end lies that little off its flange):
@@ -3814,7 +3814,7 @@ fn plan_avoiding(
         };
         // Laid flat first (Turn it flat): one lying off its face is the
         // caller's to turn; still off, onto a plate in its own plane
-        // welded to a flat plate on the flange (the owner's step 4), else
+        // welded to a flat plate on the flange (the layout's step 4), else
         // a hand detail.
         // (L30) How far off it lies measured on the member it is planned
         // onto here, where that is not what it names now (the joint
@@ -3825,7 +3825,7 @@ fn plan_avoiding(
             a.flat
         };
         let mut off = flat.filter(|f| f.off > s.flat_off).map(|f| f.off);
-        // (L34, the owner's answer 5) A light end a few degrees off its
+        // (L34, decision 5) A light end a few degrees off its
         // flange — not a leg, at most `pull_flat_bolts` bolts, nothing of
         // the joint bolting onto it — is bolted flat, pulled in by its
         // bolts, instead of going onto a plate bent by as much: planned as
@@ -3855,7 +3855,7 @@ fn plan_avoiding(
             && x.bolts.len() <= s.pull_flat_bolts
         {
             let axis = dot(a.direction, x.n3).abs().min(1.0).asin().to_degrees();
-            // (The owner's answer 19, 2026-11-29) Only a twist is pulled
+            // (Decision 19, 2026-11-29) Only a twist is pulled
             // in: an end whose own line runs out of the flange's face by
             // more than the line's limit goes onto a plate bent by as
             // much, as before the pull-in, or is left — said. (One the
@@ -3971,7 +3971,7 @@ fn plan_avoiding(
     let mut hold_recs: Vec<HoldRec> = Vec::new();
     // By plane, the planes on the biggest members first (what bolts onto
     // a member laid out on a leg keeps clear of it as laid out), each in
-    // the owner's order.
+    // the decided order.
     // (A plane is a flange's face, whatever member of a run through the
     // joint its ends name: in line, they share it.)
     let mut by_plane: BTreeMap<PlaneKey, Vec<usize>> = BTreeMap::new();
@@ -4196,7 +4196,7 @@ fn plan_avoiding(
             continue;
         }
         // Onto the flange directly where an end's bolts land on it (the
-        // owner's step 2a: "on a surface of the bigger ones with bolts at
+        // layout's step 2a: "on a surface of the bigger ones with bolts at
         // first"); else onto a plate on that flange (2b: "if too many are
         // needed add a plate"). The provisional bolts' plausibility rule:
         // every bolt of the group clear of the flange's other leg and root
@@ -4232,7 +4232,7 @@ fn plan_avoiding(
         let landed: BTreeSet<usize> = placed.iter().filter(|p| lands(p)).map(|p| p.k).collect();
         // L2 (c): on a face that goes onto a plate, the members the run's
         // clash rounds asked bolted directly (their bolts landing) — and
-        // (L1 c, owner 2026-11-19: "Redundant members are usually bolted
+        // (L1 c, decided 2026-11-19: "Redundant members are usually bolted
         // into another and diagonals of the shaft too") the redundants and
         // the body's diagonals whose bolts land, first — bolted directly; the
         // others onto the plate.
@@ -4260,7 +4260,7 @@ fn plan_avoiding(
                 }
             }
         }
-        // L5 (2026-11-20, the owner's idea: "move the 2 diagonal a bit
+        // L5 (2026-11-20, the idea: "move the 2 diagonal a bit
         // forward maybe to have one bolt on the main leg without them
         // touching each other"): on a face that goes onto a plate, an end
         // whose bolts do not land bolted directly where pulled back further,
@@ -4269,7 +4269,7 @@ fn plan_avoiding(
         // every bolt lands on the flange, clear of the others as they lie.
         // Where every end of the face then lands, the face is bolted
         // directly: no plate.
-        // L34 (the owner's answer 1, 2026-11-28: lap first): on a face that
+        // L34 (decision 1, 2026-11-28: lap first): on a face that
         // would go onto a plate, each secondary end whose bolts do not land
         // slid along its own axis — pulled back, or its steel run past the
         // work point to the flange's heel (inner face: its root fillet) —
@@ -4279,7 +4279,7 @@ fn plan_avoiding(
         if !direct && s.lap_first && !plated && !ctx.plain {
             let mut cur = placed.clone();
             let mut lap_ks: BTreeSet<usize> = BTreeSet::new();
-            // (L34, the owner's answer 2: one bolt through two light ends
+            // (L34, decision 2: one bolt through two light ends
             // and the flange) The ends of this face sharing the bolt of an
             // end placed on the flange's other face: (strip, that end's).
             let mut share: Vec<(usize, usize)> = Vec::new();
@@ -4772,7 +4772,7 @@ fn plan_avoiding(
             }
             kept.retain(|p| !dropped.contains(&p.k));
             let mut placed = kept;
-            // (L34 step 3, the owner's answer 8) The first bolt of an end
+            // (L34 step 3, decision 8) The first bolt of an end
             // on a flat plate no farther from the work point than the
             // plate's thickness allows ([`PLATE_FREE_RATIO`]); beyond: a
             // hand detail, said.
@@ -5374,7 +5374,7 @@ fn plan_avoiding(
                     });
                 }
             }
-            // (L34 step 3, the owner's answer 7) A plate that needs bolts
+            // (L34 step 3, decision 7) A plate that needs bolts
             // of its own onto the member it lies on and does not get them
             // is not planned: its ends (those on plates welded to it or
             // bent from it too) left for a hand detail, with why. Held
@@ -5585,7 +5585,7 @@ fn plan_avoiding(
             shared: shared_of.get(&p.k).map(|k| strips[*k].member.clone()),
         });
     }
-    // L10 (the owner, 2026-11-21: "here there are 2 bolts not used in the
+    // L10 (decided 2026-11-21: "here there are 2 bolts not used in the
     // laid out joint"): an end left as it is that bolts onto nothing here
     // but has bolts drawn (given, or its member's design data) — they join
     // nothing. The joint is then not laid out whole: that member by hand,
@@ -6237,7 +6237,7 @@ fn named_hosts_except(
                     let near = h0.is_some_and(|h| plane_off(a, h) <= PLANE_HOST_OFF);
                     // (Where nothing runs through the joint, only a plan or
                     // hip member: the base of such a joint waits for the
-                    // owner's decision on its own bolts — measured on the
+                    // decision on its own bolts — measured on the
                     // private real towers, the face members named there made
                     // more joints worse than better.)
                     let level =
@@ -6541,7 +6541,7 @@ fn host_ending_in_plane<'a>(all: &'a [Arrival], a: &Arrival) -> Option<&'a Arriv
         .min_by(|x, y| (!flat_now(x), key(x)).cmp(&(!flat_now(y), key(y))))
 }
 
-/// The members end `a` at joint `j` could bolt onto (L1 d, owner
+/// The members end `a` at joint `j` could bolt onto (L1 d, decided
 /// 2026-11-19), in today's rule's order ([`through_of`]: those running
 /// through the joint first, then the one part, by class, the wider, the
 /// piece on `a`'s side, the id): the single angles at the joint not in
@@ -6739,7 +6739,7 @@ pub fn splice_unknown(j: &JointDetail) -> Option<String> {
     })
 }
 
-/// The owner's step 1 at joint `j` (2026-11-18): of the single angles
+/// The layout's step 1 at joint `j` (2026-11-18): of the single angles
 /// running in line through it (within 20°), the biggest pair (the joint's
 /// base: the larger legs, then the nearest in line, then by id; none where
 /// a member runs on through the joint already) joined —
@@ -7049,7 +7049,7 @@ pub(crate) fn turned_end(
     Some((off, takes))
 }
 
-/// The classes of members in the owner's order (2026-11-19: "start with
+/// The classes of members in the decided order (2026-11-19: "start with
 /// aligning the main legs then diagonals and finally secondary braces with
 /// redundant members being last"): the order the layout turns them in and
 /// lays out a plane's ends and the planes in.
@@ -7068,7 +7068,7 @@ pub enum ClassRank {
     Redundant = 3,
 }
 
-/// A member's place in the owner's order of the classes from its `class`
+/// A member's place in the decided order of the classes from its `class`
 /// and its direction (unit): bracing lying horizontal (within
 /// [`crate::joints::HORIZONTAL_OFF`]) is secondary, the rest of it a
 /// diagonal.
@@ -7303,7 +7303,7 @@ fn strip_of(
     let n = f.out;
     let off = dot(add(j.position, f.heel), n) - if inside { f.t } else { 0.0 };
     let mm = |x: f64| (x * 1000.0).round() as i64;
-    // The owner's order of the classes (2026-11-19).
+    // The decided order of the classes (2026-11-19).
     let rank = class_rank(a.class.as_deref(), a.direction) as u8;
     let angle = a.angle.as_ref().map_or(0.0, |x| x.1.min(180.0 - x.1));
     // The bolts of the joint's members not laid out here lying on this face
@@ -7668,7 +7668,7 @@ fn concentric_of(x: &Strip) -> f64 {
 }
 
 /// The most a member's leg bolted may lie off the flange for a plate in
-/// its own plane, degrees (the owner's step 4, 2026-11-19): beyond it the
+/// its own plane, degrees (the layout's step 4, 2026-11-19): beyond it the
 /// plate would stand nearly square to the flat one and the member high
 /// over the flange. A starting value of the program's, not a standard's.
 pub const TILT_MAX: f64 = 75.0;
@@ -7717,7 +7717,7 @@ enum Room {
 }
 
 /// The most a member's leg bolted may lie off the flange for a plate bent
-/// by as much (L3, 2026-11-20), degrees: the owner's range of the ends
+/// by as much (L3, 2026-11-20), degrees: the decided range of the ends
 /// whose member needs rolls 5°–20° apart at its two ends; beyond, a welded
 /// plate (step 4). A starting value of the program's, not a standard's.
 pub const BEND_SMALL_MAX: f64 = 20.0;
@@ -8713,7 +8713,7 @@ pub const SHARE_TRIES: usize = 80;
 /// The step of the places [`land_shared`] tries for the common bolt, m.
 const SHARE_STEP: f64 = 0.002;
 
-/// O44 L34 (the owner's answer 2 of 2026-11-28, one bolt through two light
+/// O44 L34 (decision 2 of 2026-11-28, one bolt through two light
 /// ends and the flange, with answer 1's second half: the ends' lines
 /// through the common bolt point on the flange's band;
 /// [`LayoutSettings::shared_bolt`]): end `b` of a face and end `a`, placed
@@ -9283,15 +9283,15 @@ struct Found {
     stopped: bool,
 }
 
-/// The ends `order` of one plane (the owner's order) placed by a search
+/// The ends `order` of one plane (the decided order) placed by a search
 /// with backtracking (J1, 2026-11-19): at each step every end not placed
 /// yet is tried (concentric and pulled back, else the least shift that
 /// fits, [`place`]); an end that fits nowhere now fits nowhere later (each
 /// end placed only adds what the others keep clear of), so it is left;
-/// each that fits is placed in turn, in the owner's order, and the rest
+/// each that fits is placed in turn, in the decided order, and the rest
 /// searched again. The best: the most ends placed, then the least
 /// eccentricity (the moves off concentric, mm), then the first found — the
-/// first found is the owner's order filled one after the other, as before.
+/// first found is the decided order filled one after the other, as before.
 /// Placings already reached in another order are not searched again.
 /// `budget`: the placings left for the joint, spent.
 fn search_plane(
@@ -9397,7 +9397,7 @@ fn search_plane(
     let stopped = d.stopped;
     match d.best {
         Some((mut placed, failed, _, _)) => {
-            // In the owner's order (as the plates and the record list
+            // In the decided order (as the plates and the record list
             // them).
             placed.sort_by_key(|p| order.iter().position(|k| *k == p.k));
             Found {
