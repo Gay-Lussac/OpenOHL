@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The window's look (owner: UI review, 2026-10-26): a slightly larger
+//! The window's look (UI review, 2026-10-26): a slightly larger
 //! text, scroll bars that always show, value fields that do not look like
 //! buttons (a darker inset fill and a frame), the UI scale chosen in
 //! View › UI scale (kept between runs, each application under its own

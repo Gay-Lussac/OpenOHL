@@ -200,7 +200,7 @@ impl MemberLaw {
 /// An inclination factor by β, the angle between the wind and the
 /// member's normal (90° − θ, θ between the wind and the member), linear
 /// between the points; beyond the last angle β_n tapered with the
-/// projected area, f_n · cos β / cos β_n (owner 2026-11-15: an
+/// projected area, f_n · cos β / cos β_n (decided 2026-11-15: an
 /// assumption, continuous there, 0 along the wind).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Inclination {

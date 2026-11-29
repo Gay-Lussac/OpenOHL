@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! What the windows the tools open share, in both applications (owner,
+//! What the windows the tools open share, in both applications (decided
 //! 2026-11-14: "user friendlier for humans that don't know the program"):
 //! at the top one plain sentence of what the window does, its longer text
 //! behind a **(?)** and a **User guide ↗** button opening the tool's

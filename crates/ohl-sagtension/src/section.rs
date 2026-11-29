@@ -202,7 +202,7 @@ impl TensionSection {
     }
 
     /// Solves the section in the blocks over frictionless sheaves at a
-    /// load and temperature ([`crate::sheaves`], owner decision
+    /// load and temperature ([`crate::sheaves`], decision
     /// 2026-10-25): the same unstressed length, shared so that the wire's
     /// tension is equal on both sides of every sheave; each span its own
     /// horizontal tension. Equal level spans give the equal-H solution;

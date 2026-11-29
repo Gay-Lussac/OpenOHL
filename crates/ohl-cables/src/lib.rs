@@ -546,7 +546,7 @@ impl Cable {
     /// data sheet's spread over the cable's free thermal length there,
     /// \( w_{ref}\, e^{-lpha (t - t_{ref})} \) (composite
     /// \( lpha \), the multiplicative thermal form of the linear
-    /// calculations; owner decision 2026-10-21). The cable's mass does not
+    /// calculations; decision 2026-10-21). The cable's mass does not
     /// change: a metre of it at a higher temperature holds less of it.
     pub fn weight_at(&self, temperature: Temperature) -> ForcePerLength {
         self.weight() * self.weight_factor_at(temperature)
@@ -805,7 +805,7 @@ impl Cable {
         }
         // A unit mistake is off by far more; a solid wire fills its circle
         // and rounded data may put it a hair over (50.3 mm² at 8.00 mm):
-        // 1 % allowed (owner report 2026-10-27).
+        // 1 % allowed (reported 2026-10-27).
         let circle = std::f64::consts::FRAC_PI_4 * self.diameter.si() * self.diameter.si();
         if self.area().si() > circle * 1.01 {
             return Err(error(format!(
@@ -873,7 +873,7 @@ pub const WIRE_FILE_FORMAT: &str = "ohl-wire";
 pub const WIRE_FILE_VERSION: u32 = 3;
 
 /// The temperature of a data sheet's mass per length when the cable does
-/// not give one, °C (owner decision 2026-10-21).
+/// not give one, °C (decision 2026-10-21).
 pub const DEFAULT_REFERENCE_TEMPERATURE_C: f64 = 20.0;
 
 #[derive(Deserialize)]
@@ -899,7 +899,7 @@ impl Library {
     /// Parses one library document and adds its cables, each validated.
     /// A cable that does not read or does not check, or whose id is
     /// taken, is **left out and listed** ([`Library::skipped`]), the
-    /// others still added (owner, 2026-10-27: what is imported is kept as
+    /// others still added (decided 2026-10-27: what is imported is kept as
     /// it came, the rules checked afterwards; one faulty cable no longer
     /// stops a library). A file that is not a wire library is refused.
     pub fn add_toml(&mut self, path: &Path, text: &str) -> Result<(), CableError> {
@@ -1039,7 +1039,7 @@ mod tests {
     use super::*;
 
     /// Why `text` (one wire file) is refused, or a cable of it left out
-    /// (owner, 2026-10-27: a faulty cable is left out and said, the file
+    /// (decided 2026-10-27: a faulty cable is left out and said, the file
     /// still read); none when everything loads.
     fn refused(text: &str) -> Option<String> {
         let mut l = Library::default();
@@ -1263,7 +1263,7 @@ mod tests {
     }
 
     /// The data sheet's weight at its reference temperature, taken at
-    /// another (owner decision 2026-10-21). Hand: Drake's composite
+    /// another (decision 2026-10-21). Hand: Drake's composite
     /// α = 1.8856e-5 /K (above); 20 °C by default, so at 10 °C a metre holds
     /// e^(10 α) = 1.000188579 of the 20 °C metre's mass; given at 40 °C,
     /// at 10 °C e^(30 α).
