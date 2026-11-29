@@ -12538,7 +12538,7 @@ not approved yet)**
   results a row per place with its margins. The buildings from the point
   cloud's classes alone: the window hands the plugin no survey points,
   and the building plugin's survey codes are empty by default.
-- **2026-11-03, the window finds, the field windows run** (owner: "the
+- **2026-11-03, the window finds, the field windows run** (asked: "the
   building plugin should offer a tickable list from the survey data
   classes. same for the ground codes. it should also only offer to find
   the buildings and then setup the presets for the other field tools. not
@@ -12557,7 +12557,7 @@ not approved yet)**
   field windows already had: each case solved once, each section taken
   from its system's case.
 
-**Gusset plates seated on the corner and shaped to it (owner,
+**Gusset plates seated on the corner and shaped to it (asked
 2026-11-02: "The light orange bolt seems to be of axis … Wouldn't it be
 better to also have it on the plate?"; "the plate should use the corner
 width it's bolted onto and try to keep hidden in the shape of the
@@ -12577,7 +12577,7 @@ corner"; built, in active development, not approved yet)**
   larger); a given outline is unchanged.
 
 **Bolt libraries kept in the project; built-up members, stage B2:
-imported (owner, 2026-11-02: "maybe rework a bit the xml importer as
+imported (asked 2026-11-02: "maybe rework a bit the xml importer as
 some of these infos might be in the exported xml … Same for the built
 up sections"; built, in active development, not approved yet)**
 
@@ -12611,7 +12611,7 @@ up sections"; built, in active development, not approved yet)**
   inconsistent (found in B1).
 
 **Joint details of towers, stage 4.4 (eccentricities): a member end's
-shift taken by the analysis as a rigid end offset (owner, 2026-11-02:
+shift taken by the analysis as a rigid end offset (decided 2026-11-02:
 "a sideways move is needed to fit the members on the gusset plate. It
 aligns the forces as much as possible but the construction feasibility
 is essential … Eccentricities need to be taken into account"; built, in
@@ -12647,7 +12647,7 @@ active development, not approved yet)**
   shifted onto a cantilever column, by statics) and unit tests.
 
 **Built-up members, stage B1: built-up cross-sections calculated from
-their angles (owner, 2026-11-02: "plan the double star and 4 corners to
+their angles (decided 2026-11-02: "plan the double star and 4 corners to
 be shown or at least calculable", "Go with A"; built, in active
 development, not approved yet)**
 
@@ -12680,7 +12680,7 @@ development, not approved yet)**
   back with a star's values).
 
 **Joint details of towers, stages 4.1 and 4.2: the check takes its
-conditions from the joints (owner, 2026-11-02: "Go with … B"; built, in
+conditions from the joints (decided 2026-11-02: "Go with … B"; built, in
 active development, not approved yet)**
 
 - Each member end's eccentric and restrained: given at the end; else the
@@ -12693,7 +12693,7 @@ active development, not approved yet)**
   from OHL-Structure's display into the core
   (`ohl_structures_fe::member_ends`): the Joint details table shows what
   the check takes. A tower without connection data is checked as before
-  (the owner's "yes" of the same day); so an end without a connection
+  (decided "yes" the same day); so an end without a connection
   now shows its eccentric and restrained as the member's or assumed
   where the display worked them out from the member's data before.
 - Bolt shear, bearing and net section at each end: the end's bolts over
@@ -12716,7 +12716,7 @@ active development, not approved yet)**
 - Member-capacity plugins still receive the member's design data only
   (the plugin interface is unchanged).
 
-**Where a member lands, the Detail view's tools (owner, 2026-11-02: "the
+**Where a member lands, the Detail view's tools (asked 2026-11-02: "the
 toolbar should also be active on the joint and member view … edit, add
 and remove bolts, if necessary move the member"; "by default the forces
 should all align at one point in the joint even if the member has to
@@ -12737,7 +12737,7 @@ need to be taken into account")**:
   along the cut, across the shift), Plate around the bolts. A bolt
   added or removed turns the end's layout into its bolt points.
 
-**Member details (owner, 2026-11-02: "the same view of the members as
+**Member details (asked 2026-11-02: "the same view of the members as
 for the joints where we could define where the holes and bolts are and
 that it would directly be shown on the joint side … see live the impacts
 on the bar's resistance")**: a member's two ends are rows of the same
@@ -12749,7 +12749,7 @@ run's forces (connections do not change the model's stiffness, so the
 forces stay valid); its leg bolted laid flat in the pane beside the 3D
 view, now the **Detail view** (the joint or member selected last).
 
-**OHL-Structure's Edit tool (owner, 2026-11-02: "an edit tool … that
+**OHL-Structure's Edit tool (asked 2026-11-02: "an edit tool … that
 allows for a click on members or joints and open the necessary window to
 edit them")**: a click selects what is clicked and opens where it is
 edited — the Inspector in front (its fields), its row in its table; a
@@ -12761,13 +12761,13 @@ on them but still have only one showing": only the Joint details panel
 followed, so a view beside another tab in front stayed on its joint).
 
 **A plate without an outline lies in its bolts' face, in the Joint view
-as in the export (owner, 2026-11-02: "make the joint view follow the
+as in the export (asked 2026-11-02: "make the joint view follow the
 export for plates")**: one function (`joints::face_hull`) for both; the
 view drew it in the plane of the members' directions before, which for
 a member bolted by its long leg lay square to its bolts.
 
 **Joint details of towers, stage 5: the bolts and gusset plates in the
-structure exports (owner, 2026-11-02: "Go with … C"; built, in active
+structure exports (decided 2026-11-02: "Go with … C"; built, in active
 development, not approved yet)**
 
 - IFC4 and IFC2x3 write, for a file with `[[connection]]` or `[[plate]]`,
@@ -12797,7 +12797,7 @@ development, not approved yet)**
   stage 5's validation and theory page.
   [Structure exports › Bolts and gusset plates](structure-exports.md#bolts-and-gusset-plates).
 
-**The conductor jump when the ice drops (roadmap O13; owner,
+**The conductor jump when the ice drops (roadmap O13; decided
 2026-11-02: "Let's go with the simplified for now"; built, in active
 development, not approved yet)**
 
@@ -12810,7 +12810,7 @@ development, not approved yet)**
 - The rebound factor: no ice-shedding method with coefficients was found
   in the reference documents at hand (CIGRE TB 324 covers the static
   states only); the theory page names published studies, without their
-  numbers. Owner, the same day: "keep a logical rebound factor for now,
+  numbers. **Decision (2026-11-02):** "keep a logical rebound factor for now,
   will be decided later … can be changed as a parameter": **2 by
   default** (the undamped rebound of a load removed at once — an upper
   bound from mechanics, conservative, not a published factor), a rule's
@@ -12823,7 +12823,7 @@ development, not approved yet)**
 - A dynamic time-domain solve is left for later as a second `method`
   beside `simplified`.
 
-**Joint details of towers, stage 3: defining joints (owner, 2026-11-02:
+**Joint details of towers, stage 3: defining joints (decided 2026-11-02:
 "Go ahead with the next stage"; built, in active development, not
 approved yet)**
 
@@ -12832,7 +12832,7 @@ approved yet)**
   change one undo step (`ohl_structure_edit::connection_edits`).
 - The bolt layout window: the bolts and their layout in one go, how far
   they reach, what does not fit the leg; no design code's minimums built
-  in (the owner gives the standard's text; until then they are typed).
+  in (the standard's text still to be supplied; until then they are typed).
 - Copies: the whole joint to the joints like it (the same members by
   cross-section, class and angle within 1°, mirrors included —
   `ohl_structure_link::similar_joints`), what they bolt onto matched and
@@ -12844,10 +12844,10 @@ approved yet)**
 - Plates added (10 mm to start, said), changed, removed.
 - The joint's drawing is a pane of its own beside the 3D view (Joint
   view), opened with Joint details; the bolt layout and the preset's name
-  are forms in the panel, not windows (owner: "make it so that the joint
+  are forms in the panel, not windows (asked: "make it so that the joint
   view opens on the tower window as a new pane … it's easier to not fill
   the view with screens").
-- Owner, the same day: "a bolt library could be nice to have too so that
+- Asked the same day: "a bolt library could be nice to have too so that
   it can be easily added and imported/exported … already make a library
   for the bolts … it'll help storing the right data" — built: `.ohlb`
   files in `Bolts/` beside the structure, imported and exported as the
@@ -12868,7 +12868,7 @@ approved yet)**
   star and 4 corners to be shown or at least calculable") planned in
   [built-up members](built-up-members.md).
 
-**Joint details of towers, stages 0 to 2 (owner, 2026-11-02: "Go ahead
+**Joint details of towers, stages 0 to 2 (decided 2026-11-02: "Go ahead
 with 0-2, yes and yes"; built, in active development, not approved yet)**
 
 - The roadmap's two questions answered yes: a level 3 tower without
@@ -12900,12 +12900,12 @@ with 0-2, yes and yes"; built, in active development, not approved yet)**
   member is told from its direction and side (under 0.35 of its length
   across a face's axis; level members `plan`; else `inside`).
 
-**The magnetic field reaches ±100 m by default (owner, 2026-11-02:
+**The magnetic field reaches ±100 m by default (decided 2026-11-02:
 "Set 100m as default"; built, in active development, not approved
 yet)**
 
 - Tried on a real line of 27 km, five 220 kV circuits at 1000 A each
-  (owner: "try the new field defaults … check if cuts are needed after
+  (asked: "try the new field defaults … check if cuts are needed after
   some distance"), 34 cuts against the whole line: the 2 km cut-off
   holds (0.16 % where the field is 1 µT or more, a third of the time);
   but the 1 µT isoline lay beyond ±50 m in 30 of the 34 cuts. Measured
@@ -12920,7 +12920,7 @@ yet)**
 
 ## 2026-11-01
 
-**The field windows' results (owner, 2026-11-01; built, in active
+**The field windows' results (asked 2026-11-01; built, in active
 development, not approved yet)**
 
 - **Show plot** (was Plot) picks the profile and scrolls the results to
@@ -12943,11 +12943,11 @@ development, not approved yet)**
   the [data model](data-model.md)). The field result types in
   `ohl-electrical` read back as well as write (serde `Deserialize`).
 - Lightning rules take the shielding wires' own weather cases
-  (`shield_cases`; owner: "pick different weather cases for the earth
+  (`shield_cases`; asked: "pick different weather cases for the earth
   wires and the conductors"): each phases' case with each of them, the
   sections the rule shields from the second, the others from the first;
   a row names both. Likewise the calculation of each (`calculation`,
-  `shield_calculation`; owner: "define the computation type for the
+  `shield_calculation`; asked: "define the computation type for the
   wires … to pick the right condition for the earth wire"): none, each
   section's own; a case and calculation is solved once per run. One
   driver for the app and `ohl lightning`
@@ -12957,20 +12957,20 @@ development, not approved yet)**
   ("the list is pushed right at every click … until it's out of the
   window": the button showed the whole choice; on a real line's many
   systems it ran past the window's edge and its list with it).
-- A wire's tension against its strain (owner: "a graph of tension vs
+- A wire's tension against its strain (asked: "a graph of tension vs
   deformation of the wire based on its parameters … a point put on the
   graph at its current condition"): in the wire library and in a span's
   Properties, per subconductor, total strain, up to the rated tensile
   strength; the span marked from its horizontal to its largest tension
   (the wire's tension varies along the span) on its calculation's line.
 - An electric field volume too large for one tiled floor (over 2 GB;
-  owner: "split only when it doesn't fit, margin by distance") is
+  decided: "split only when it doesn't fit, margin by distance") is
   floored in parts as long as the margin, each part's floor over the
   ground within the volume's width plus the margin of it on a plan grid,
   each lattice point taking its part's floor; a run that fits keeps its
   one floor. The margin a parameter (`volume_margin`, 100 m). Measured:
   as close to the exact field as one floor (see the theory).
-- The wires' calculation in the checks (owner: "on which test the
+- The wires' calculation in the checks (asked: "on which test the
   condition of the cable could also be defined in the rules … go with
   the 3"): per rule in Wire tensions, String checks, the Clearances
   window, the Vertical and Radial clearances (`ohl line`, `ohl zones`)
@@ -12981,13 +12981,13 @@ development, not approved yet)**
   other rules set aside meanwhile, their places kept. A case pair: both
   cases by its rule's calculation. Line parameters and Thermal left as
   they are (the analysis: hardly any effect, or the rating none).
-- The plan and the profile only select (owner: "the tools are active
+- The plan and the profile only select (asked: "the tools are active
   on left or right click once I leave the 3D view … only have the click
   that selects things in the properties"): a left-click selects whatever
   tool is held (it stays held for the 3D view), a right-click opens the
   object's menu; the measuring tools draw in the 3D view only. A
   cross-section, a 3D view of its slab, keeps the tools.
-- The field windows by method (owner: "the 3D method to only make the
+- The field windows by method (asked: "the 3D method to only make the
   volumes … 2D where you can setup cuts … and also ask if we want the
   profiles … not all at once and clearly separated"): *Make* 2D (the cuts,
   with *profiles too* the profiles and points) or 3D (the volumes only);
@@ -13000,7 +13000,7 @@ development, not approved yet)**
   piece. The engine's settings take `profiles` (off: none).
 - View › Clearances removed ("a doubled thing with the clearances in
   checks"): Checks › Wire clearances opens the window.
-- Work on route filters the tables and the checks' lists (owner: "the
+- Work on route filters the tables and the checks' lists (asked: "the
   work on route should also filter what's available in the tables …
   and the available circuits and systems … to the one being worked
   on"; a structure on two routes in both — "Yes"; ticks outside it
@@ -13008,7 +13008,7 @@ development, not approved yet)**
   and conductor paths by their sections on the route), the scope menus
   by the route's sections; the libraries, routes and weather cases
   whole. The rows' cache keyed by the route.
-- The field settings measured and explained (owner: "give indications
+- The field settings measured and explained (asked: "give indications
   on the cutoffs and the improvement with better grids … keep it quick
   enough … make sure the theory is up to date and with explanation
   schemas"): `tests/sensitivity.rs` in ohl-electrical (run by hand);
@@ -13021,8 +13021,8 @@ development, not approved yet)**
   (8 m stays: some 3 %). *Ground from* in the field windows: the checks'
   surface, a TIN layer, or the survey's ground points made into a
   surface.
-- The field defaults reviewed (owner: "review the default values knowing
-  we want accuracy and speed so minimal compromise"; "Go ahead"): the
+- The field defaults reviewed (asked: "review the default values knowing
+  we want accuracy and speed so minimal compromise"; decided: "Go ahead"): the
   magnetic cut-off 2 km by default (0.03 % off on a 28 km line, ten times
   quicker; projects kept before keep their choice, stored as `modelled`,
   0 the whole line); the cross-section panels' cuts every 1 m; the
