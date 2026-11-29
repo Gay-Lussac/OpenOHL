@@ -122,6 +122,13 @@ struct RunArgs {
     /// shift limit, said in the notes; structure file version 33).
     #[arg(long)]
     no_shared_bolt: bool,
+    /// O44 L34: a member's half turn is not weighed once more where the
+    /// checks after writing refuse its lapped end, as before 2026-11-29
+    /// (by default it is — with its joints planned without the lap, by the
+    /// half turns' own rule — and the member turned where that lays out
+    /// more of its ends, said in the notes).
+    #[arg(long)]
+    no_lap_turn_again: bool,
     /// How many threads plan joints side by side (0: one per core of the
     /// machine; 1: one after another). The result is the same on any
     /// number.
@@ -175,6 +182,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         pull_flat: a.pull_flat,
         lap_weighed: !a.laps_unweighed,
         shared_bolt: !a.no_shared_bolt,
+        lap_turn_again: !a.no_lap_turn_again,
         ..Default::default()
     };
     let settings = if a.plates_as_before {

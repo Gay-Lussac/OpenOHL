@@ -118,9 +118,11 @@ pub fn pieces_with(j: &JointDetail, dark: bool, fine: f64, coarse: f64) -> Vec<P
     let reach = ohl_structure_link::reach(j);
     let o = j.position;
     let rel = |p: [f64; 3]| sub(p, o);
+    // (2026-11-29: a plate's own holding bolts with them — drawn below.)
     let bolts: Vec<[f64; 3]> = j
         .arrivals
         .iter()
+        .chain(j.plates.iter().flat_map(|p| p.holding_ends()))
         .flat_map(|a| a.bolts_with_axes())
         .map(|(q, _, _)| rel(q))
         .collect();
@@ -331,6 +333,46 @@ pub fn pieces_with(j: &JointDetail, dark: bool, fine: f64, coarse: f64) -> Vec<P
                 let poly: Vec<[f64; 3]> = poly.iter().map(|q| rel(*q)).collect();
                 if let Some(nv) = normal_of(&poly) {
                     add(fan(&poly), base, Some(nv), Some(part));
+                }
+            }
+        }
+    }
+    // (O44 L34, 2026-11-29) A plate's own holding bolts — its bolts onto
+    // the member it lies on (`[plate.leg_bolts]`) and onto a second member
+    // (`[plate.also_bolts]`): head, shank and nut as a member end's, where
+    // the joint details place them (the clash check's own solids); orange
+    // while the layout's (provisional, their pattern assumed), red where
+    // one runs into a part it does not bolt to. Before, the close-up drew
+    // the plate without them: a plate held by two bolts looked like one
+    // held by nothing.
+    for pl in &j.plates {
+        for h in pl.holding_ends() {
+            let Some(b) = &h.bolts.value else { continue };
+            let assumed = h.gauges.source == Source::Assumed || h.pitch.source == Source::Assumed;
+            let base = if assumed {
+                [235, 170, 60, 255]
+            } else {
+                [200, 202, 196, 255]
+            };
+            for (index, (q, axis, grip)) in h.bolts_with_axes().enumerate() {
+                let me = ohl_structure_link::ClashPart::PlateBolt {
+                    plate: pl.id.clone(),
+                    member: h.member.clone(),
+                    index,
+                    piece: ohl_structure_link::BoltPiece::Head,
+                };
+                let base = if j.clashes.iter().any(|c| c.involves(&me)) {
+                    MISFIT
+                } else {
+                    base
+                };
+                for (poly, part) in
+                    ohl_structure_link::bolt_faces(q, axis, b.diameter, grip, b.drawn)
+                {
+                    let poly: Vec<[f64; 3]> = poly.iter().map(|x| rel(*x)).collect();
+                    if let Some(nv) = normal_of(&poly) {
+                        add(fan(&poly), base, Some(nv), Some(part));
+                    }
                 }
             }
         }

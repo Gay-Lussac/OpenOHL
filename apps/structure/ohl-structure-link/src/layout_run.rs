@@ -2553,6 +2553,33 @@ fn lay_out_once(
     // L17: the members whose turn, refused after writing, was tried with
     // their joints planned without the plates between (once each).
     let mut turn_nb_tried: BTreeSet<String> = BTreeSet::new();
+    // O44 L34 (question 24's recommendation, 2026-11-29,
+    // [`LayoutSettings::lap_turn_again`]): the members with an end the
+    // plans lapped onto its flange that the checks after writing refused
+    // (the end then pulled back, put onto a plate or left), and those whose
+    // half turn was weighed once more for it (each once).
+    let mut lap_refused: BTreeSet<String> = BTreeSet::new();
+    let mut lap_turn_tried: BTreeSet<String> = BTreeSet::new();
+    // (A member the half turns of step 2b may turn: not held, not one
+    // part through a joint, not a chord or a leg, its roll not given by
+    // hand unless values given by hand are replaced, not laid out at a
+    // joint not asked.)
+    let may_half_turn = |m: &str| -> bool {
+        if held.contains(m) || one_part.contains(m) || !members_here.contains_key(m) {
+            return false;
+        }
+        if record
+            .oriented
+            .get(m)
+            .is_some_and(|(_, k)| *k == crate::OrientKind::Chord)
+            || class_of(m) == crate::joint_layout::ClassRank::Leg as u8
+        {
+            return false;
+        }
+        let automatic = record.rolled.contains_key(m) || record.oriented.contains_key(m);
+        let by_hand = member(m).is_some_and(|x| x.roll.is_some()) && !automatic;
+        !((by_hand && !ask.replace_hand) || laid_elsewhere(m).is_some())
+    };
     loop {
         for (m, x) in pending_turns.drain(..) {
             match x {
@@ -2729,6 +2756,24 @@ fn lay_out_once(
             )?;
             touched.clear();
             useless = unhelpful(&outcomes, true);
+            // (O44 L34, question 24) The laps of this pass's plans the
+            // checks after writing refused: their members noted.
+            if settings.lap_first && settings.lap_turn_again {
+                let firsts: BTreeMap<&str, &JointPlan> =
+                    plans_first.iter().map(|(j, p)| (j.as_str(), p)).collect();
+                for o in &outcomes {
+                    let Some(p0) = firsts.get(o.joint.as_str()) else {
+                        continue;
+                    };
+                    for e in p0.ends.iter().filter(|e| e.lapped) {
+                        let still = o.written
+                            && o.plan.ends.iter().any(|x| x.member == e.member && x.lapped);
+                        if !still {
+                            lap_refused.insert(e.member.clone());
+                        }
+                    }
+                }
+            }
             // L1's guard: a joint L1 changed laid out with fewer ends than
             // today's plan of it lays out — planned again as today.
             if useless.is_empty() {
@@ -3031,6 +3076,97 @@ fn lay_out_once(
                     }
                     first = None;
                     continue;
+                }
+            }
+            // O44 L34 (question 24's recommendation, 2026-11-29): a lap
+            // the checks after writing refused, at a joint of a member the
+            // half turns of step 2b may turn — the plans that weighed the
+            // turns counted the lapped end as laid out, so its half turn
+            // (the flange's other face) was never weighed. Weighed once
+            // more with the joints planned without the lap first, by step
+            // 2b's own rule (more of the member's ends planned laid out
+            // with it, its joints no fewer); kept so, the turn is made and
+            // the joints planned again (with the lap first, as every
+            // joint) — and, as any turn, taken back if no joint of the
+            // member is then laid out with it. Each member once.
+            if useless.is_empty() && settings.lap_first && settings.lap_turn_again {
+                let cands: BTreeSet<String> = lap_refused
+                    .iter()
+                    .filter(|m| {
+                        !lap_turn_tried.contains(*m)
+                            && !turned.contains_key(*m)
+                            && !refused.contains(*m)
+                            && may_half_turn(m)
+                    })
+                    .cloned()
+                    .collect();
+                lap_turn_tried.extend(lap_refused.iter().cloned());
+                if !cands.is_empty() {
+                    let weigh_s = LayoutSettings {
+                        lap_first: false,
+                        ..flat_only.clone()
+                    };
+                    let scratch = std::cell::RefCell::new(Guard::default());
+                    let base = planned_in(&turns, &weigh_s, &scratch)?;
+                    let mut with: BTreeMap<String, f64> =
+                        turns.iter().map(|(m, x)| ((*m).clone(), *x)).collect();
+                    for m in &cands {
+                        with.insert(m.clone(), half_turn_more(0.0));
+                    }
+                    let with_turns: BTreeMap<&String, f64> =
+                        with.iter().map(|(m, x)| (m, *x)).collect();
+                    let flipped = planned_in(&with_turns, &weigh_s, &scratch)?;
+                    // Ends laid out (planned) of member `m`, and at its
+                    // joints (as step 2b counts).
+                    let count = |plans: &[(String, JointPlan)], m: &str| -> (usize, usize) {
+                        let joints = &members_here[m];
+                        plans.iter().filter(|(j, _)| joints.contains(j)).fold(
+                            (0, 0),
+                            |(own, all), (_, p)| {
+                                (
+                                    own + usize::from(p.ends.iter().any(|e| e.member == m)),
+                                    all + p.ends.len(),
+                                )
+                            },
+                        )
+                    };
+                    let mut chosen: Vec<String> = Vec::new();
+                    for m in &cands {
+                        let (own0, all0) = count(&base.2, m);
+                        let (own1, all1) = count(&flipped.2, m);
+                        if own1 > own0 && all1 >= all0 {
+                            notes.push(format!(
+                                "{m}: {LAP_TURN_NOTE}: its end lapped onto the flange was \
+                                 refused by the checks after writing, and with its joints \
+                                 planned without the lap half a turn lays out {own1} of its \
+                                 ends instead of {own0} ({all1} ends at its joints instead of \
+                                 {all0})"
+                            ));
+                            chosen.push(m.clone());
+                        }
+                    }
+                    if !chosen.is_empty() {
+                        for m in chosen {
+                            // Its joints and those of the members meeting
+                            // there checked again (as for a turn refused).
+                            for j in members_here[m.as_str()].iter() {
+                                for k in joint_members.get(j.as_str()).into_iter().flatten() {
+                                    touched.extend(
+                                        members_here[*k]
+                                            .iter()
+                                            .filter(|x| targets.contains(*x))
+                                            .cloned(),
+                                    );
+                                }
+                                if targets.contains(j) {
+                                    touched.insert(j.clone());
+                                }
+                            }
+                            pending_turns.push((m, Some(half_turn_more(0.0))));
+                        }
+                        first = None;
+                        continue;
+                    }
                 }
             }
             // L8 (L7's proposal 3): a member the run named what it bolts
@@ -4159,6 +4295,21 @@ fn ids_in(doc: &DocumentMut) -> std::collections::HashSet<String> {
     out
 }
 
+/// The run's note of a member turned half a turn after its lapped end was
+/// refused (O44 L34, question 24; [`crate::LayoutSettings::lap_turn_again`])
+/// holds this.
+pub const LAP_TURN_NOTE: &str = "turned half a turn after its lap was refused";
+
+/// Half a turn more than the turn `x` (radians), as written: degrees to a
+/// hundredth, within (−180°, 180°].
+fn half_turn_more(x: f64) -> f64 {
+    let mut d = x.to_degrees() + 180.0;
+    if d > 180.0 {
+        d -= 360.0;
+    }
+    ((d * 100.0).round() / 100.0).to_radians()
+}
+
 /// What the layout made, `id` at a joint, taken out of `doc` and `rec`: a
 /// plate; a splice (step 1c) as it made it — one changed by hand since
 /// (its covers not those written) is kept, the user's, its members' ends
@@ -4177,6 +4328,14 @@ fn take_out_all(doc: &mut DocumentMut, rec: &mut LayoutRecord, ids: &[String], w
     let before = connection_edits::connection_count(doc);
     let mut plates: Vec<&str> = Vec::new();
     for id in ids {
+        // (2026-11-29) A plate's own bolts the layout gave are provisional
+        // as (plate, joint): they go with the plate. (Before, a run again
+        // that no longer made the plate at its joint — or made it under
+        // another number — left the row in the record: the joint's panel
+        // still said "provisional bolts" of a plate no longer there.)
+        if let Some((j, _)) = rec.made.get(id) {
+            rec.provisional.remove(&(id.clone(), j.clone()));
+        }
         if rec.made.get(id).is_some_and(|(_, f)| !f.contains(SPLICE)) {
             // (A plate: [`take_out_made`]'s first case.)
             rec.made.remove(id);

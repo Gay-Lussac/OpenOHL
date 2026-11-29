@@ -1914,6 +1914,33 @@ fn a_plate_on_a_leg_running_on_gets_bolts_of_its_own_holding_it() {
     // A run again: the same file.
     let again = run(&r.text, &settings(), Some(&["N2"]), false);
     assert_eq!(again.text, r.text);
+    // (2026-11-29) A run again that no longer gives the plate bolts of its
+    // own takes its row out of the record's provisional bolts with the
+    // plate it replaces (before: the row stayed, and the joint's panel said
+    // "provisional bolts" of a plate that has none, or is no longer there).
+    let later = run(
+        &r.text,
+        &LayoutSettings {
+            hold_plates: false,
+            ..settings()
+        },
+        Some(&["N2"]),
+        false,
+    );
+    let t = parse(&later.text);
+    let rec = LayoutRecord::of(&t);
+    assert!(
+        t.plates.iter().all(|q| q.leg_bolts.is_none()),
+        "{:?}",
+        t.plates
+    );
+    assert!(
+        !rec.provisional
+            .iter()
+            .any(|(m, _)| t.plates.iter().any(|q| &q.id == m) || m == id),
+        "{:?}",
+        rec.provisional
+    );
 }
 
 /// J6 (2026-11-20): the K-brace on a leg of four angles in a cross (its

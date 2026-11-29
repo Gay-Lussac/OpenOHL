@@ -150,9 +150,12 @@ fn two_light_ends_share_one_bolt_instead_of_a_plate() {
         }
         h.state_mut().open_in_detail(Handle::Joint("N2".into()));
         h.state_mut().focus(crate::layout::Panel::JointView);
-        h.state_mut().joints.yaw = 5.2;
-        h.state_mut().joints.pitch = 0.35;
-        h.state_mut().joints.zoom = 1.3;
+        // (From below the horizontal, on the flange's outer face: the two
+        // ends and the one bolt whole — from above, the horizontal's
+        // outstanding leg hides its bolt.)
+        h.state_mut().joints.yaw = 0.7;
+        h.state_mut().joints.pitch = -0.6;
+        h.state_mut().joints.zoom = 0.8;
         h.run_steps(4);
         crate::tool_window_tests::panel_shot(h, name);
     };
