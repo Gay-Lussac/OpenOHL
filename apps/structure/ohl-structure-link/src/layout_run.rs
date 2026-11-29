@@ -111,6 +111,13 @@ pub const ONTO_HAND: &str = "onto=";
 /// no field of the file.
 pub const LAP: &str = "lap";
 
+/// An end's mark in the record: bolted flat though its leg lies a few
+/// degrees off the flange it bolts onto, pulled in by its bolts (O44 L34,
+/// the owner's answer 5, [`crate::EndPlan::pulled`]) — "pulled_flat=3.4",
+/// that angle in degrees. The joint details draw such an end lying flat
+/// ([`crate::joints`]). A mark only: no field of the file.
+pub const PULLED: &str = "pulled_flat=";
+
 /// The `onto` given by hand at member `m`'s end at joint `j` before a run
 /// (the file `t`, its record `record`): the record's [`ONTO_HAND`] mark,
 /// else the file's value where the record does not take it as the
@@ -5542,7 +5549,7 @@ fn strip_joint(
             }
         }
         for f in go {
-            if f == "gauge" || f == LAP {
+            if f == "gauge" || f == LAP || f.starts_with(PULLED) {
                 continue;
             }
             // (An `onto` given by hand the layout kept: back to it, unless
@@ -5926,6 +5933,11 @@ fn write_plan(
         if e.lapped {
             fields.insert(LAP.into());
         }
+        // (L34, answer 5) Bolted flat, pulled in: the record's mark with
+        // the angle; the joint details draw the end flat.
+        if let Some(deg) = e.pulled {
+            fields.insert(format!("{PULLED}{deg:.1}"));
+        }
         if let Some(c) = e.cut {
             set(w, doc, "cut", FieldValue::SignedLength(c));
             fields.insert("cut".into());
@@ -6214,6 +6226,9 @@ fn follow_parsed(
                 "gauge" => a.map(|c| &c.shift) == b.map(|c| &c.shift),
                 // (L34) The lap's mark: the user's once the cut is.
                 LAP => a.map(|c| &c.cut) == b.map(|c| &c.cut),
+                // (L34) The pull-in's mark: the user's once what the end
+                // bolts onto is.
+                x if x.starts_with(PULLED) => a.map(|c| &c.onto) == b.map(|c| &c.onto),
                 // (An `onto` given by hand the layout kept: the user's
                 // again once the edit changes it.)
                 x if x.starts_with(ONTO_HAND) => a.map(|c| &c.onto) == b.map(|c| &c.onto),

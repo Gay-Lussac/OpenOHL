@@ -299,6 +299,14 @@ pub struct Arrival {
     /// flange): how far off and the roll that lays it flat (none: not an
     /// angle, or nothing to lie on; owner 2026-11-04).
     pub flat: Option<crate::welds::Flat>,
+    /// O44 L34 (the owner's answer 5): drawn bolted flat though its leg
+    /// lies this many degrees off the face it bolts onto — pulled in by
+    /// its bolts, as the automatic layout planned it (its record's
+    /// `pulled_flat=` mark): its direction and its profile's axes here are
+    /// those of the end lying flat (turned by that angle the shortest way
+    /// about the work point), [`Arrival::flat`] is measured so. None: drawn
+    /// as its member lies.
+    pub pulled: Option<f64>,
     /// Where it sits on the member it bolts onto (2026-11-05): given at
     /// the end (`face`), else worked out from how it is turned (on the
     /// inside face of that leg when its outstanding leg points into the
@@ -758,6 +766,19 @@ fn joint_details_and_model_work(
     // The member ends the automatic layout drew with their gauge line
     // through the work point (2026-11-18, its record's `gauge` mark).
     let record = crate::layout_run::LayoutRecord::of(&t);
+    // (L34, answer 5) The ends it planned bolted flat though their leg lies
+    // a few degrees off (its record's `pulled_flat=` mark, with the angle):
+    // drawn pulled in flat ([`pull_in`]).
+    let pulled_flat: BTreeMap<(String, String), f64> = record
+        .ends
+        .iter()
+        .filter_map(|(k, f)| {
+            let deg = f
+                .iter()
+                .find_map(|x| x.strip_prefix(crate::layout_run::PULLED))?;
+            Some((k.clone(), deg.parse().ok()?))
+        })
+        .collect();
     let on_gauge: std::collections::BTreeSet<(String, String)> = record
         .ends
         .into_iter()
@@ -925,6 +946,7 @@ fn joint_details_and_model_work(
                     other_grip: [0.0, 0.0],
                     modelling: design.is_some_and(|(_, _, check)| !check),
                     flat: None,
+                    pulled: None,
                     sits: Valued::none(),
                     continuous: t.continuous_with(&m.id, &n.id).map(str::to_owned),
                     through: None,
@@ -945,7 +967,20 @@ fn joint_details_and_model_work(
                 })
                 .collect();
             let snapshot = arrivals.clone();
-            let seats = plate_seats(&t, &n.id, &plates_here, &snapshot, &areas, &own_plane);
+            let pulled_here: std::collections::BTreeSet<&str> = pulled_flat
+                .keys()
+                .filter(|k| k.1 == n.id)
+                .map(|k| k.0.as_str())
+                .collect();
+            let seats = plate_seats(
+                &t,
+                &n.id,
+                &plates_here,
+                &snapshot,
+                &areas,
+                &own_plane,
+                &pulled_here,
+            );
             // The members nested in another here (a lap joint, `face =
             // "nested"`): by the member they nest in.
             let nested = nested_here(&t, &n.id, &snapshot);
@@ -988,6 +1023,9 @@ fn joint_details_and_model_work(
                         &seats,
                         &t.default_bolt_minimums.unwrap_or_default(),
                     );
+                    if let Some(deg) = pulled_flat.get(&(a.member.clone(), n.id.clone())) {
+                        pull_in(a, &snapshot, &seats, *deg);
+                    }
                     if level3 {
                         let host =
                             a.onto.value.as_ref().is_some_and(|o| {
@@ -1707,6 +1745,9 @@ fn plate_seats(
     all: &[Arrival],
     areas: &BTreeMap<String, f64>,
     own_plane: &std::collections::BTreeSet<String>,
+    // (L34, answer 5) The members the layout planned bolted flat here
+    // though their leg lies a few degrees off, pulled in.
+    pulled: &std::collections::BTreeSet<&str>,
 ) -> PlateSeats {
     let mut out = PlateSeats::new();
     let on_of = |p: &ohl_structures::connections::TypePlate| -> Vec<&Arrival> {
@@ -1803,9 +1844,28 @@ fn plate_seats(
                 .map(|e| cross(*d, *e))
                 .find(|c| norm(*c) > 1e-3)
         });
-        let Some(n) = given.filter(|c| norm(*c) > 1e-9).or(spanned) else {
+        let Some(mut n) = given.filter(|c| norm(*c) > 1e-9).or(spanned) else {
             continue;
         };
+        // (L34, answer 5) No outline given and an end on it pulled in flat:
+        // the plate lies on its member's flange (the one nearest the plane
+        // its members span — which the pulled end's own line is a little
+        // off), the end drawn flat on it there.
+        if given.is_none()
+            && on.iter().any(|a| pulled.contains(a.member.as_str()))
+            && let Some(q) = leg
+                .as_ref()
+                .and_then(|l| all.iter().find(|a| &a.member == l))
+                .and_then(|h| h.profile.as_ref())
+                .filter(|q| q.angle.is_some())
+        {
+            let f = if dot(n, q.axes[2]).abs() >= dot(n, q.axes[1]).abs() {
+                q.axes[2]
+            } else {
+                q.axes[1]
+            };
+            n = if dot(n, f) < 0.0 { scale(f, -1.0) } else { f };
+        }
         // (L11) Its members' sides of its leg's flange: some on the flange's
         // outer side and some on its inner side (each's own side, where its
         // bolts' heads are, against the flange's outward normal) — both of
@@ -1909,11 +1969,21 @@ pub const HORIZONTAL_OFF: f64 = 5.0;
 /// the nearer ([`crate::welds::flat_roll`]). None: not an angle, or onto
 /// nothing drawn.
 fn flat_of(a: &Arrival, all: &[Arrival], seats: &PlateSeats) -> Option<crate::welds::Flat> {
+    flat_face(a, all, seats).map(|x| x.0)
+}
+
+/// [`flat_of`] with the normal of the face `a`'s leg bolted is measured
+/// against.
+fn flat_face(
+    a: &Arrival,
+    all: &[Arrival],
+    seats: &PlateSeats,
+) -> Option<(crate::welds::Flat, [f64; 3])> {
     let p = a.profile.as_ref()?;
     p.angle?;
     let onto = a.onto.value.as_ref()?;
     if let Some(s) = seats.get(onto) {
-        return crate::welds::flat_roll(p.axes, a.leg_y, s.normal);
+        return crate::welds::flat_roll(p.axes, a.leg_y, s.normal).map(|f| (f, s.normal));
     }
     let q = all.iter().find(|b| &b.member == onto)?.profile.as_ref()?;
     // An angle's legs, or those of a built-up section's angles (they lie
@@ -1924,9 +1994,84 @@ fn flat_of(a: &Arrival, all: &[Arrival], seats: &PlateSeats) -> Option<crate::we
     let across = |n: [f64; 3]| (dot(n, p.axes[0]).abs() * 1e3).round();
     [q.axes[1], q.axes[2]]
         .into_iter()
-        .filter_map(|n| crate::welds::flat_roll(p.axes, a.leg_y, n).map(|f| (across(n), f)))
+        .filter_map(|n| crate::welds::flat_roll(p.axes, a.leg_y, n).map(|f| (across(n), f, n)))
         .min_by(|x, y| x.0.total_cmp(&y.0).then(x.1.off.total_cmp(&y.1.off)))
-        .map(|x| x.1)
+        .map(|x| (x.1, x.2))
+}
+
+/// How much farther off its face than the layout recorded an end marked
+/// pulled in flat may lie and still be drawn flat, degrees (rounding of the
+/// record's angle, a re-seated neighbour): beyond it the mark is stale.
+const PULLED_SLACK: f64 = 0.5;
+
+/// O44 L34 (the owner's answer 5): end `a`, which the automatic layout
+/// planned **bolted flat though its leg lies a few degrees off** the face
+/// it bolts onto (the record's `pulled_flat=` mark with that angle,
+/// `planned`), drawn as its bolts pull it in: its direction and its
+/// profile's axes turned about the work point, the shortest way, so that
+/// its leg bolted lies flat on that face. Everything after — its seat, its
+/// bolts, the grip, the clash check's steel — is then that of the end lying
+/// flat; the member's own line and its other end are not changed. Said in
+/// the end's notes. An end lying flat now (within [`FLAT_OFF`]) is drawn as
+/// it lies; one lying farther off than recorded (its member turned, what it
+/// bolts onto changed) is drawn as it lies too, and said: the mark is
+/// stale.
+fn pull_in(a: &mut Arrival, all: &[Arrival], seats: &PlateSeats, planned: f64) {
+    let Some((f, target)) = flat_face(a, all, seats) else {
+        return;
+    };
+    if f.off <= FLAT_OFF {
+        return;
+    }
+    if f.off > planned + PULLED_SLACK {
+        a.notes.push(format!(
+            "laid out bolted flat, pulled in by {planned:.1}°, but its leg now lies {:.1}° off \
+             what it bolts onto: drawn as it lies — lay the joint out again",
+            f.off
+        ));
+        return;
+    }
+    let leg_y = a.leg_y;
+    let Some(p) = a.profile.as_mut() else {
+        return;
+    };
+    let n = if leg_y { p.axes[2] } else { p.axes[1] };
+    let t = scale(target, 1.0 / norm(target));
+    let t = if dot(n, t) < 0.0 { scale(t, -1.0) } else { t };
+    let k = [
+        n[1] * t[2] - n[2] * t[1],
+        n[2] * t[0] - n[0] * t[2],
+        n[0] * t[1] - n[1] * t[0],
+    ];
+    let sin = norm(k);
+    if sin < 1e-12 {
+        return;
+    }
+    let k = scale(k, 1.0 / sin);
+    let cos = dot(n, t).clamp(-1.0, 1.0);
+    // Rodrigues: v cos θ + (k × v) sin θ + k (k · v)(1 − cos θ).
+    let turn = |v: [f64; 3]| -> [f64; 3] {
+        let kv = [
+            k[1] * v[2] - k[2] * v[1],
+            k[2] * v[0] - k[0] * v[2],
+            k[0] * v[1] - k[1] * v[0],
+        ];
+        add(
+            add(scale(v, cos), scale(kv, sin)),
+            scale(k, dot(k, v) * (1.0 - cos)),
+        )
+    };
+    for x in p.axes.iter_mut() {
+        *x = turn(*x);
+    }
+    a.direction = turn(a.direction);
+    a.pulled = Some(f.off);
+    a.notes.push(format!(
+        "bolted flat, pulled in by its bolt(s): its leg lies {:.1}° off what it bolts onto \
+         (the layout's, L34) — drawn and checked for clashes lying flat; the stress that locks \
+         in is in no check (NOT ON THE SAFE SIDE: see the layout's note)",
+        f.off
+    ));
 }
 
 /// Each plate's welded plate (its assembly at the joint) and the seams

@@ -478,6 +478,7 @@ pub fn map_plan(p: &crate::joint_layout::JointPlan, l: &Like) -> crate::joint_la
         left: p.left.iter().map(|h| l.words(h)).collect(),
         notes: p.notes.iter().map(|h| l.words(h)).collect(),
         off_flange: p.off_flange.iter().map(|(y, v)| (m(y), *v)).collect(),
+        pull_tried: p.pull_tried,
         hand_hosts: p.hand_hosts.iter().map(|(y, z)| (m(y), m(z))).collect(),
         like: Some(l.of.clone()),
     }

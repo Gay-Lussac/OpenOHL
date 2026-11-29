@@ -640,6 +640,24 @@ pub struct LayoutSettings {
     /// default since it was measured on eight private towers (2026-11-29).
     /// 0: no bound (only the longest pull-back, as before L34).
     pub plate_free_ratio: f64,
+    /// O44 L34 (the owner's answer 5 of 2026-11-28: ends a few degrees off
+    /// their flange **bolted flat** instead of a plate folded by a few
+    /// degrees): the most a light end's leg may lie off the flange it bolts
+    /// onto — more than the flatness ([`LayoutSettings::flat_off`]) — and
+    /// still be planned bolted flat on it, **pulled in** by its bolts,
+    /// degrees. For an end that is not a leg, with at most
+    /// [`LayoutSettings::pull_flat_bolts`] bolts, that no other end of the
+    /// joint bolts onto. The pull-in is said in the notes, recorded with
+    /// its angle (the record's `pulled_flat=` mark) and drawn: the joint
+    /// details and the clash check take such an end lying flat. Default
+    /// [`PULL_FLAT_START`] (**the program's value, a practice value, not a
+    /// code's**); 0: off — such an end onto a plate bent by as much, as
+    /// before. The steel's stress from pulling the end in is in no check:
+    /// NOT ON THE SAFE SIDE, said with its three parts in the note.
+    pub pull_flat: f64,
+    /// O44 L34 (answer 5): the most bolts an end may have to be pulled in
+    /// flat ([`LayoutSettings::pull_flat`]). Default [`PULL_FLAT_BOLTS`].
+    pub pull_flat_bolts: usize,
 }
 
 /// How a search over the pull-back or the shift range finds the least
@@ -798,6 +816,8 @@ impl Default for LayoutSettings {
             lap_refused_unlapped: false,
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,
+            pull_flat: PULL_FLAT_START,
+            pull_flat_bolts: PULL_FLAT_BOLTS,
         }
     }
 }
@@ -877,6 +897,46 @@ pub const NOT_HELD_PLAN: &str = "the plate it would go onto would be held by not
 /// farther from the work point than the plate's thickness allows (O44 L34
 /// step 3, [`LayoutSettings::plate_free_ratio`]).
 pub const PLATE_TOO_LONG: &str = "the plate's free length in compression";
+
+/// The most a light end's leg may lie off the flange it bolts onto and
+/// still be bolted flat on it, pulled in by its bolts, degrees (O44 L34,
+/// the owner's answer 5 of 2026-11-28, [`LayoutSettings::pull_flat`]):
+/// **the program's default, a practice value, not a code's** — the review
+/// of the layout on real towers found plates folded by 2° to 5° for
+/// one-bolt ends, which a detailer bolts flat.
+pub const PULL_FLAT_START: f64 = 5.0;
+
+/// The most bolts of an end that may be pulled in flat (O44 L34, answer 5,
+/// [`LayoutSettings::pull_flat_bolts`]): the program's default, not a
+/// standard's — one- and two-bolt ends (light bracing and redundants).
+pub const PULL_FLAT_BOLTS: usize = 2;
+
+/// Said in the notes of an end bolted flat though its leg lies a few
+/// degrees off its flange (O44 L34, [`LayoutSettings::pull_flat`]).
+pub const PULLED_FLAT: &str = "bolted flat, pulled in";
+
+/// The run's note of member `m`'s end bolted flat on `host`'s flange though
+/// its leg lies `deg` degrees off it (O44 L34, answer 5), `axis` degrees of
+/// that its own line out of the flange's face: what is done and, as for
+/// every NOT ON THE SAFE SIDE, what is left out, why that can be unsafe and
+/// what makes it safe.
+pub(crate) fn pulled_note(m: &str, host: &str, deg: f64, axis: f64, s: &LayoutSettings) -> String {
+    format!(
+        "{m}: {PULLED_FLAT} by its bolt(s) onto {host}'s flange — its leg lies {deg:.1}° off \
+         it (its own line {axis:.1}° out of the flange's face, the rest a twist about that \
+         line; L34: an end of at most {} bolt(s), not a leg, at most {}° off — the program's \
+         default, a practice value — is bolted flat instead of a plate folded by as much; drawn \
+         and checked for clashes lying flat). NOT ON THE SAFE SIDE: the stress the pull-in \
+         locks into the member's end, its bolt(s) and the flange is in no check — the twist \
+         of a light angle's end is small, but an end bent in by its line's {axis:.1}° over \
+         the lap can reach yield there (in practice cranked in the shop) and adds to the \
+         member's own stress at its end; safe where the member is long and light against the \
+         lap and the angle is mostly a twist (the usual fit-up of bracing), else turn the \
+         member, give a bent plate by hand or set the pull-in angle to 0 (the layout's \
+         setting; `ohl-structure-layout run --pull-flat 0`)",
+        s.pull_flat_bolts, s.pull_flat
+    )
+}
 
 /// The most bolts of an end that may be lapped onto the flange it bolts
 /// onto (O44 L34, [`LayoutSettings::lap_bolts_max`]): the program's
@@ -1017,6 +1077,12 @@ pub struct EndPlan {
     /// on the flange it bolts onto (the record's `lap` mark; its `cut` may
     /// lie below 0: its steel past the work point). False: as before.
     pub lapped: bool,
+    /// O44 L34 (answer 5, [`LayoutSettings::pull_flat`]): bolted flat
+    /// though its leg lies this many degrees off the flange it bolts onto
+    /// (more than the flatness), pulled in by its bolts — the record's
+    /// `pulled_flat=` mark, the joint details draw it flat. None: it lies
+    /// flat, or is not laid out flat.
+    pub pulled: Option<f64>,
 }
 
 /// A plate the layout makes.
@@ -1224,6 +1290,10 @@ pub struct JointPlan {
     /// estimated eccentricities' upper bound (O45 A1,
     /// [`crate::eccentricities`]).
     pub off_flange: Vec<(String, f64)>,
+    /// (L34, answer 5) An end of the joint was planned bolted flat, pulled
+    /// in ([`LayoutSettings::pull_flat`]) — laid out so or left: the plan
+    /// without the pull-in is then weighed against this one.
+    pub pull_tried: bool,
     /// Of the members left for a hand detail, what each would bolt onto
     /// (the member named, else the one running through the joint): the
     /// direction of the estimated eccentricities' upper bound (O45 A1).
@@ -1319,6 +1389,11 @@ struct Strip {
     /// are then where it is drawn with its gauge line through the work
     /// point (no move needed for that).
     tilted: Option<Tilted>,
+    /// (L34, answer 5) Bolted flat though its leg lies this many degrees
+    /// off the flange, pulled in ([`LayoutSettings::pull_flat`]); and how
+    /// far of that its own line runs out of the flange's face, degrees.
+    pulled: Option<f64>,
+    pulled_axis: f64,
     /// Its plane in 3D, from the work point: the face it lies on (a point
     /// on the heel line), out of the steel, along what it bolts onto,
     /// across the flange; the heel (the plane's 2D origin).
@@ -3147,6 +3222,22 @@ fn plan_joint_searched(
         (plan, direct)
     };
     let (mut plan, mut direct) = once(s);
+    // (L34, the owner's answer 5) The ends bolted flat, pulled in, kept
+    // unless the plan without the pull-in — such an end on a plate bent by
+    // as much, as before — lays out more of the joint's ends, or as many
+    // on fewer plates (only where an end lies that little off its flange):
+    // on a tie the pull-in.
+    if s.pull_flat > s.flat_off && plan.pull_tried {
+        let s1 = LayoutSettings {
+            pull_flat: 0.0,
+            ..s.clone()
+        };
+        let (p1, d1) = once(&s1);
+        if better(&p1, &plan) {
+            plan = p1;
+            direct = d1;
+        }
+    }
     // L15: the plates between a built-up member's angles kept unless the
     // plan without them lays out more ends, or as many on fewer plates (only
     // where some end was planned across such a gap): on a tie the plate
@@ -3529,6 +3620,18 @@ fn plan_avoiding(
             })
             .map(|a| a.member.as_str())
             .collect();
+    // (L34, answer 5) The members another end of the joint bolts onto (as
+    // named, else the member running through): never pulled in flat — what
+    // bolts onto them is seated on them as they lie.
+    let hosts_here: BTreeSet<&str> = j
+        .arrivals
+        .iter()
+        .filter_map(|b| match b.onto.value.as_deref() {
+            Some(o) => Some(o),
+            None => through_member(j, b).map(|h| h.member.as_str()),
+        })
+        .collect();
+    let is_host = |m: &str| hosts_here.contains(m);
     for a in &j.arrivals {
         if let Some(why) = except.get(&a.member) {
             plan.by_hand(&a.member, format!("{}: {why}", a.member));
@@ -3590,7 +3693,49 @@ fn plan_avoiding(
         } else {
             a.flat
         };
-        let off = flat.filter(|f| f.off > s.flat_off).map(|f| f.off);
+        let mut off = flat.filter(|f| f.off > s.flat_off).map(|f| f.off);
+        // (L34, the owner's answer 5) A light end a few degrees off its
+        // flange — not a leg, at most `pull_flat_bolts` bolts, nothing of
+        // the joint bolting onto it — is bolted flat, pulled in by its
+        // bolts, instead of going onto a plate bent by as much: planned as
+        // an end lying flat, the pull-in said, recorded and drawn. One the
+        // joint details already draw pulled in (a file laid out before, as
+        // written) is planned so again.
+        let mut pulled: Option<Strip> = None;
+        let was = a.pulled.filter(|_| off.is_none());
+        if let Some(deg) = off.or(was)
+            && s.pull_flat > s.flat_off
+            && (deg <= s.pull_flat + 1e-9 || was.is_some())
+            && !is_host(a.member.as_str())
+            && let Ok(x) = strip_of(
+                j,
+                a,
+                host,
+                s,
+                edge,
+                (&others, except),
+                None,
+                false,
+                None,
+                s.pull_flat.max(FLAT_OFF),
+            )
+            && x.rank.0 != ClassRank::Leg as u8
+            && !x.bolts.is_empty()
+            && x.bolts.len() <= s.pull_flat_bolts
+        {
+            off = None;
+            let axis = dot(a.direction, x.n3).abs().min(1.0).asin().to_degrees();
+            pulled = Some(Strip {
+                pulled: Some(deg),
+                pulled_axis: axis,
+                ..x
+            });
+        }
+        if let Some(x) = pulled {
+            plan.pull_tried = true;
+            strips.push(x);
+            continue;
+        }
         // Off: on the flange in whose plane its axis lies most nearly, else
         // on the other.
         // (L15) Across a gap between a built-up member's angles: onto a
@@ -3611,10 +3756,11 @@ fn plan_avoiding(
                 a.member, host.member
             ));
         }
+        let who = (others.as_slice(), except);
         let strip =
-            strip_of(j, a, host, s, edge, (&others, except), off, false, between).or_else(|e| {
+            strip_of(j, a, host, s, edge, who, off, false, between, FLAT_OFF).or_else(|e| {
                 if off.is_some() {
-                    strip_of(j, a, host, s, edge, (&others, except), off, true, None).map_err(|_| e)
+                    strip_of(j, a, host, s, edge, who, off, true, None, FLAT_OFF).map_err(|_| e)
                 } else {
                     Err(e)
                 }
@@ -5066,6 +5212,10 @@ fn plan_avoiding(
                 x.member, b.count, b.from
             ));
         }
+        if let Some(deg) = x.pulled {
+            plan.notes
+                .push(pulled_note(&x.member, &x.host, deg, x.pulled_axis, s));
+        }
         plan.ends.push(EndPlan {
             member: x.member.clone(),
             cut: x.hand_cut.is_none().then_some(match &x.tilted {
@@ -5081,6 +5231,7 @@ fn plan_avoiding(
             },
             bolts: x.give.clone(),
             lapped: lapped_ks.contains(&p.k),
+            pulled: x.pulled,
         });
     }
     // L10 (the owner, 2026-11-21: "here there are 2 bolts not used in the
@@ -5330,7 +5481,8 @@ fn level_holds(
                 failed = Some(format!("{} not at the joint", x.member));
                 break;
             };
-            let mut y = match strip_of(j, e, b, s, edge, who, None, false, None) {
+            let flat_max = x.pulled.map_or(FLAT_OFF, |_| s.pull_flat.max(FLAT_OFF));
+            let mut y = match strip_of(j, e, b, s, edge, who, None, false, None, flat_max) {
                 Ok(y) => y,
                 Err(w) => {
                     failed = Some(format!("{} on {}'s flange: {w}", x.member, b.member));
@@ -5526,7 +5678,8 @@ fn level_holds(
         let d = xb.d;
         let from_words = format!("{m} bolt(s) of {:.0} mm", d * 1000.0);
         plan.notes.push(format!(
-            "{}: {m} provisional bolt(s) holding a level plate on {on} too ({from_words}; a level              plate across two horizontals, L20)",
+            "{}: {m} provisional bolt(s) holding a level plate on {on} too ({from_words}; a level \
+             plate across two horizontals, L20)",
             b.member
         ));
         let also = HoldPlan {
@@ -6620,6 +6773,10 @@ fn strip_of(
     // (L15) Across a gap between built-up `host`'s angles: the back it lies
     // on, the gap and whether the other angle's leg lies straight across.
     between: Option<(crate::joints::HostFlange, f64, bool)>,
+    // How far its axis may run out of the flange's face and still lie flat
+    // on it, degrees: the flatness ([`FLAT_OFF`]); for an end pulled in
+    // flat (L34, [`LayoutSettings::pull_flat`]) that angle.
+    flat_max: f64,
 ) -> Result<Strip, String> {
     let p = a.profile.as_ref().expect("checked");
     let g = p.angle.expect("checked");
@@ -6671,7 +6828,7 @@ fn strip_of(
     // the flange (step 4) up to the most a plate in its own plane takes,
     // leaving the flange's face outwards.
     let axis_ok = match tilt {
-        None => lu >= FLAT_OFF.to_radians().cos(),
+        None => lu >= flat_max.to_radians().cos(),
         Some(_) => lu >= TILT_MAX.to_radians().cos(),
     };
     if !axis_ok {
@@ -7034,6 +7191,8 @@ fn strip_of(
         host_rank: class_rank(host.class.as_deref(), host.direction) as u8,
         over,
         tilted,
+        pulled: None,
+        pulled_axis: 0.0,
         inside,
         obstacles,
         partners,
@@ -7978,6 +8137,7 @@ pub fn hand_cut_floor(j: &JointDetail, a: &Arrival) -> f64 {
             None,
             false,
             None,
+            FLAT_OFF,
         )
         .ok()?;
         if x.over.is_some() || x.between.is_some() || x.u[1].abs() < LAP_SLOPE_MIN {
@@ -8405,6 +8565,7 @@ pub(crate) fn hold_by_base(
             on_gauge: false,
             onto: Onto::Plate(k),
             lapped: false,
+            pulled: None,
             bolts,
         });
         let head = format!("{m}: ");
