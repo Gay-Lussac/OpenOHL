@@ -10,7 +10,7 @@
 
 use serde::{Deserialize, Serialize};
 
-/// The field distance (owner, 2026-11-16): a field check pulls in the
+/// The field distance (decided 2026-11-16): a field check pulls in the
 /// lines within this distance of the checked wires, m. A setting of the
 /// check; said in every result.
 pub const FIELD_DISTANCE: f64 = 500.0;

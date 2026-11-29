@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The loads on shared towers (ADR-0013, phase 10; owner 2026-11-16:
+//! The loads on shared towers (ADR-0013, phase 10; decided 2026-11-16:
 //! "shared towers checked under each line's cases, the worst kept").
 //!
 //! A tower carrying wires of several lines is, on a network, one

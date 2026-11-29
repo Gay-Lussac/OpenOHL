@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The magnetic field on a working set with the lines near it (ADR-0013,
-//! phase 10; owner 2026-11-16: "fields pulling in lines within 500 m").
+//! phase 10; decided 2026-11-16: "fields pulling in lines within 500 m").
 //!
 //! The working set's line is computed as one (its currents' phases and
 //! directions together, `ohl_electrical::magnetic`): the working set's
@@ -439,13 +439,13 @@ pub fn beyond_note(distance: f64) -> String {
 }
 
 /// The words of every "wires beyond the field distance" note, magnetic
-/// and electric alike (owner 2026-11-24: every NOT ON THE SAFE SIDE says
+/// and electric alike (decided 2026-11-24: every NOT ON THE SAFE SIDE says
 /// why): `left_out`, which wires are left out; why that is not on the
 /// safe side (their field is missing, so the real field can be higher);
 /// `way_out`, what takes them in.
 pub fn beyond_words(left_out: &str, way_out: &str) -> String {
     format!(
-        "NOT ON THE SAFE SIDE: {left_out} are left out (the field distance; owner 2026-11-16): \
+        "NOT ON THE SAFE SIDE: {left_out} are left out (the field distance; decided 2026-11-16): \
          their field is not in the result, so the real field can be higher; {way_out}"
     )
 }

@@ -62,7 +62,7 @@ pub const LINE_ANGLE_2D_DEG: f64 = 5.0;
 /// How far the wires' places relative to each other may differ between a
 /// span's two structures before the span counts as one between
 /// differently arranged structures (2D not to be used), m. A choice of
-/// the program (to confirm by the owner).
+/// the program (awaiting confirmation).
 pub const ARRANGEMENT_TOLERANCE_M: f64 = 0.5;
 
 /// How many times the limit line's reach the wires should be modelled
@@ -70,7 +70,7 @@ pub const ARRANGEMENT_TOLERANCE_M: f64 = 0.5;
 pub const MODELLED_LENGTH_FACTOR: f64 = 5.0;
 
 /// The profiles', cuts' and volumes' reach to either side by default, m
-/// (owner, 2026-11-02; before: 50 m). Measured on a 220 kV line of five
+/// (decided 2026-11-02; before: 50 m). Measured on a 220 kV line of five
 /// circuits at 1000 A each: the 1 µT isoline 1 m above the ground lay 52 to
 /// 90 m from the axis in 30 of 34 cuts, cut short at ±50 m.
 pub const WIDTH: f64 = 100.0;
@@ -267,7 +267,7 @@ pub enum Heights2d {
     Mean,
 }
 
-/// The current into a circuit at one of its end points (owner,
+/// The current into a circuit at one of its end points (decided
 /// 2026-10-29: "inputs and outputs for each end point of the circuit").
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct EndCurrent {
@@ -292,7 +292,7 @@ pub struct CircuitCurrent {
     pub reverse: bool,
 }
 
-/// The current of one phase of a circuit, typed (owner, 2026-11-11: "a
+/// The current of one phase of a circuit, typed (decided 2026-11-11: "a
 /// current per wire"): its magnitude and its angle, so that the phases
 /// need not be balanced. A circuit given so takes every one of its phases
 /// from here ([`Settings::phase_currents`]); the angle is the current's
@@ -310,7 +310,7 @@ pub struct PhaseCurrent {
     pub angle_deg: f64,
 }
 
-/// An earth wire's current, typed instead of computed (owner,
+/// An earth wire's current, typed instead of computed (decided
 /// 2026-11-11): the same in every span of its section, along the line
 /// (from the line's first structure towards its last).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -395,7 +395,7 @@ pub struct Settings {
     pub step: f64,
     /// The profiles; empty: every span at its lowest point.
     pub stations: Vec<StationSpec>,
-    /// Profiles computed at all (owner, 2026-11-01: asked for apart from
+    /// Profiles computed at all (decided 2026-11-01: asked for apart from
     /// the cuts and volumes; off: no profile, `stations` aside).
     pub profiles: bool,
     /// Grids on a horizontal plane at `height` over these spans (3D),
@@ -429,7 +429,7 @@ pub struct Settings {
     pub levels: Vec<f64>,
 }
 
-/// A vertical cut across the line (owner, 2026-10-31: "cuts are made on
+/// A vertical cut across the line (decided 2026-10-31: "cuts are made on
 /// the alignment not the circuits or span"): at a station of an
 /// alignment, its plane perpendicular to the alignment — at an angle
 /// point along the bisector — as the cross-section panels place theirs
@@ -1179,7 +1179,7 @@ impl Currents {
         })
     }
 
-    /// Takes the currents typed per phase (owner, 2026-11-11): a circuit
+    /// Takes the currents typed per phase (decided 2026-11-11): a circuit
     /// named takes every phase from them — all of its phases must be
     /// given — in place of its balanced current; what is said of it in
     /// `notes` is its phases and their sum, the net current.
@@ -1564,7 +1564,7 @@ fn polar_text(i: C) -> String {
     format!("{:.1} A at {angle:.1}°", i.norm())
 }
 
-/// What a result with balanced currents says (owner, 2026-11-11): far
+/// What a result with balanced currents says (decided 2026-11-11): far
 /// from the line a net current governs, and balanced input has none.
 pub const BALANCED_NOTE: &str = "NOT ON THE SAFE SIDE far from the line: the phases' currents \
      are balanced (each circuit's sum to zero), so no net current is in the result — the field \
@@ -1716,7 +1716,7 @@ pub struct TowerCurrent {
     pub current: C,
 }
 
-/// The earth wires as a network over the whole line (owner, 2026-10-29:
+/// The earth wires as a network over the whole line (decided 2026-10-29:
 /// the towers' steel): each structure bonding its earth wires, at one
 /// voltage, and leading current into the ground through its earthing
 /// resistance \( R_n \); each span's earth wires carrying
@@ -2602,7 +2602,7 @@ fn arrangement_change(src: &Sources<'_>, span: &LineSpan, axis: &Axis) -> f64 {
 
 /// The note saying which of `asked` cuts were not computed and why (none:
 /// every cut computed): each failed cut is said, the others' results kept
-/// (owner, 2026-11-14).
+/// (decided 2026-11-14).
 pub(crate) fn failed_cuts_note(asked: usize, failed: &[String]) -> Option<String> {
     (!failed.is_empty()).then(|| {
         format!(
@@ -3346,7 +3346,7 @@ pub fn run_keeping(
             })
         };
         let views = src.line.alignment_views();
-        // Each cut on its own (owner, 2026-11-14: one cut that fails — a
+        // Each cut on its own (decided 2026-11-14: one cut that fails — a
         // wire not connected, a span off the route — no longer stops the
         // others): its error said in the notes, the others computed.
         let mut failed: Vec<String> = Vec::new();

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Where a field is shown (owner, 2026-10-29): **vertical cuts across the
+//! Where a field is shown (decided 2026-10-29): **vertical cuts across the
 //! line** (what happens near buildings), cuts **from above** (the grids at
 //! a height above the ground, [`crate::magnetic`]) and **volumes** —
 //! isosurfaces of levels in the 3D view. For any field given as a
@@ -103,7 +103,7 @@ fn floor_cost(tiles: usize) -> u64 {
 }
 
 impl Progress {
-    /// `n` more steps the run will take (owner, 2026-11-10: "step 1 of x
+    /// `n` more steps the run will take (decided 2026-11-10: "step 1 of x
     /// increasing, then resetting to 0 with step 2"): said before they
     /// begin, so the count stands from the start.
     pub fn plan_steps(&self, n: usize) {
@@ -634,7 +634,7 @@ pub const MARGIN: f64 = 1.1;
 /// bisector, mitred (the offset point lies `s` from both straights), and
 /// along a straight the direction turns evenly from one end's to the
 /// other's — so a lattice laid on it bends with the line without gaps or
-/// overlaps at its angles (owner, 2026-10-29: continuity between tiles).
+/// overlaps at its angles (decided 2026-10-29: continuity between tiles).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Path {
     /// The points (x, y, ground elevation).
@@ -738,7 +738,7 @@ impl Path {
     }
 
     /// The station of the place on the path's line nearest to plan point
-    /// `p`, m (owner, 2026-11-01: a volume's lattice point to its part's
+    /// `p`, m (decided 2026-11-01: a volume's lattice point to its part's
     /// floor).
     pub fn station(&self, p: [f64; 2]) -> f64 {
         let mut best = (f64::INFINITY, 0.0);
@@ -945,7 +945,7 @@ pub struct VolumeValues {
     /// (1: the level lies beyond the box everywhere, 0: not reached).
     pub above: Vec<f64>,
     /// Per level: the thin, short pieces of surface left out
-    /// ([`THIN_PIECE`], [`SHORT_PIECE`]; owner, 2026-10-31: beads along an
+    /// ([`THIN_PIECE`], [`SHORT_PIECE`]; decided 2026-10-31: beads along an
     /// earth wire, a tube centimetres thick the lattice met here and
     /// there).
     pub left_out: Vec<usize>,
@@ -1007,7 +1007,7 @@ pub fn volume(
 /// [`volume`] beside the volumes computed before it (`earlier`, their
 /// boxes): a coarse cell lying wholly in one of them is left to it — its
 /// fine points are not computed again and no surface is drawn in it here
-/// (owner, 2026-11-10: the same surfaces computed and shown several times
+/// (decided 2026-11-10: the same surfaces computed and shown several times
 /// where volumes overlap). The cells across an earlier box's edge are
 /// computed here, so the two volumes' surfaces overlap by at most a coarse
 /// cell and leave no gap. `name`: the volume in the run's steps.
@@ -1079,7 +1079,7 @@ fn volume_in_parts(
             "{full} lattice points: too many (a coarser step or a smaller box)"
         ));
     }
-    // In parts along the run (owner, 2026-11-01: "modelled in parts to
+    // In parts along the run (decided 2026-11-01: "modelled in parts to
     // keep the amount of memory used low in long lines"): each part's
     // lattice alone in memory, whole coarse cells, the plane where two
     // meet shared.
@@ -1154,7 +1154,7 @@ fn volume_in_parts(
 /// The most points a volume's lattice may have.
 pub const MAX_POINTS: usize = 2_000_000_000;
 
-/// The most points of a part of a volume's lattice held at once (owner,
+/// The most points of a part of a volume's lattice held at once (decided
 /// 2026-11-01): some 160 MB of values; a volume larger than this is
 /// computed in parts along its run ([`volume`]).
 pub const PART_POINTS: usize = 20_000_000;
@@ -1503,7 +1503,7 @@ mod tests {
     use super::*;
 
     /// The time left counts the floors still to solve, not only the
-    /// points (owner, 2026-10-30: "announcing 25 seconds since 5
+    /// points (decided 2026-10-30: "announcing 25 seconds since 5
     /// minutes"): a floor solved, its points computed, nine planned
     /// floors still say about nine floors' time.
     #[test]
@@ -1604,7 +1604,7 @@ mod tests {
         }
     }
 
-    /// Owner, 2026-11-10: where two volumes overlap, the place is computed
+    /// Decided 2026-11-10: where two volumes overlap, the place is computed
     /// and drawn once. A second volume half over the first leaves the
     /// cells wholly in the first to it: fewer points, no surface there
     /// (but for the cells across the first's edge), the same surface
@@ -1678,7 +1678,7 @@ mod tests {
         assert!(inside.computed * 20 < inside.full);
     }
 
-    /// A volume in parts (owner, 2026-11-01: less memory on long lines):
+    /// A volume in parts (decided 2026-11-01: less memory on long lines):
     /// along the bent tube, parts of a few coarse cells give the same
     /// surface as one part — the same triangles, the same points
     /// computed, every vertex on the tube.
