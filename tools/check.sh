@@ -32,7 +32,7 @@
 #   the same for the lines to let through.
 # Build folders are pruned at the end (tools/prune-target.sh).
 set -e
-# No debug information in the check's builds (owner, 2026-10-29: no
+# No debug information in the check's builds (decided 2026-10-29: no
 # unnecessary disk use): on macOS the line tables keep every object file
 # beside the binaries for the debugger (some 30 GB); a failing test still
 # says its file and line. CARGO_PROFILE_DEV_DEBUG set before keeps its

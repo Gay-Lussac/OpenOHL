@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 # License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 #
-# Keeps a Cargo build folder to the builds in use (owner, 2026-10-24: the
+# Keeps a Cargo build folder to the builds in use (decided 2026-10-24: the
 # build folder had grown to 300 GB of old builds; 2026-10-29: only the last
 # 2 builds of every crate kept, tools/prune_builds.py, before the rest). Cargo never removes an
 # artifact it no longer needs: every change of the code or of a build's
@@ -67,7 +67,7 @@ prune() {
 
 before=$(size_gb)
 # Every profile: the last 2 builds of each crate kept, the older removed
-# (owner, 2026-10-29; tools/prune_builds.py).
+# (decided 2026-10-29; tools/prune_builds.py).
 for profile in "$dir"/* "$dir"/*/*; do
     [ -d "$profile/.fingerprint" ] || continue
     python3 -I "$here/prune_builds.py" "$profile" 2 >/dev/null || true

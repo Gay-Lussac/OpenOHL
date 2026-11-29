@@ -7,7 +7,7 @@
     python3 -I tools/prune_builds.py PROFILE_DIR [KEEP] [DAYS]
 
 PROFILE_DIR: e.g. target/debug. KEEP: builds kept per crate and kind
-(default 2; owner, 2026-10-29: "only keep the last 2 builds at all
+(default 2; decided 2026-10-29: "only keep the last 2 builds at all
 times"). DAYS: also every build none of whose files was read for DAYS
 days, removed whole (2026-10-31: removed file by file, a library kept its
 `.rmeta` and lost its `.rlib`, its record stayed, and the doc tests failed,
