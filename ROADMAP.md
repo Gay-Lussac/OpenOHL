@@ -5209,23 +5209,29 @@ only where it helps):
    joint checks and the second plate on the first plate's leg bolts (or
    stopped short of them) — O49 stage 1c; its own bolts the joint's bolt
    size (the owner: one bolt size per joint).
-- [ ] L34. **The joint layout made physically sound** (the owner,
+- [ ] L34. **The joint layout made physically sound** (asked
   2026-11-28: *"Can you please also review the physical aspects of the
-  joint layout so that what's done make sense"*; an engineering review of
-  the results on real towers, kept privately, with ten questions each
-  with a recommendation; the owner: *"Go ahead with recommendations"* —
-  [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-28-owner-answers-the-joint-layout-made-physically-sound-the-reviews-ten-recommendations-l34)).
+  joint layout so that what's done make sense"*). An engineering review of
+  the results on real towers, kept privately, made ten points, each with
+  a recommendation. **Decision (2026-11-28):** *"Go ahead with
+  recommendations"* — the review's ten points, listed under **Decisions**
+  below ([decision log](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-28-owner-answers-the-joint-layout-made-physically-sound-the-reviews-ten-recommendations-l34)).
   In three steps, each measured before the next
   ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-joint-layout-made-physically-sound-l34)).
-  **Step 1 and the first rule of step 2 built 2026-11-28; step 3's four
-  rules built 2026-11-28, measured on the eight private towers and on by
-  default since 2026-11-29; ends up to 5° off their flange bolted flat
-  (answer 5), a plate's thickness from the stock list by the bound of
-  its free length and the lap weighed joint by joint (question 17) built
-  and measured 2026-11-29 — in active development, not approved yet; the
-  rest of step 2, the plate's thickness by the checks and the bent
-  plates' rule open.**
-  - [x] Step 1, **honest counts** (answer 10): after every run each joint
+
+  **State (2026-11-29):** step 1 and the first rule of step 2 built
+  2026-11-28; step 3's four rules built 2026-11-28, measured on the eight
+  private towers and on by default since 2026-11-29; the shared bolt
+  (review point 2), ends up to 5° off their flange bolted flat (review
+  point 5), a plate's thickness from the stock list by the bound of its
+  free length (decision 13) and the lap weighed joint by joint (decision
+  17) built and measured 2026-11-29; decision 19 built in part, off by
+  default — all in active development, not approved yet. Still to build:
+  the rest of step 2, the plate's thickness by the checks, the bent
+  plates' rule and the decisions of 2026-11-29 (list below).
+
+  **What is built** (each measured on the eight private towers):
+  - [x] Step 1, **honest counts** (review point 10): after every run each joint
     written is looked at as written; one with a plate that nothing holds
     (no bolts of its own onto a member, no member's end bolts holding it,
     not between a built-up member's angles, none of its bolts through a
@@ -5239,7 +5245,7 @@ only where it helps):
     plate that nothing holds, 142 a clash left; the look takes about 2 s
     per tower.
   - [ ] Step 2, **lap first**:
-    - [x] (answer 1, its first half) a light end (not a leg, at most two
+    - [x] (review point 1, its first half) a light end (not a leg, at most two
       bolts) whose bolts do not land on the flange it bolts onto is slid
       along its own line — its steel past the work point, to the heel or
       the root fillet at most, never past the toe — until its bolts lie
@@ -5251,8 +5257,8 @@ only where it helps):
       (2). Measured on the eight private towers: 803 ends lapped (462 past
       the work point), plates 8 499 to 8 108, joints whole (honest) 2 410
       to 2 581 (183 gained, 12 lost), 423 joints better and 75 worse
-      (traced and fixed, below), the run's time the same. Most one-bolt ends stay on plates: for 44 % of the ends not lapped the bolt's nut would sit in a member on the flange's other face (the shared bolt of answer 2), for 25 % other steel is in the way, for 18 % another end of the face, for 14 % a bolt already there (shares counted on one tower).
-    - [x] (answers 2 and 1's second half, 2026-11-29) **one bolt through
+      (traced and fixed, below), the run's time the same. Most one-bolt ends stay on plates: for 44 % of the ends not lapped the bolt's nut would sit in a member on the flange's other face (the shared bolt of review point 2), for 25 % other steel is in the way, for 18 % another end of the face, for 14 % a bolt already there (shares counted on one tower).
+    - [x] (review points 2 and 1's second half, 2026-11-29) **one bolt through
       two light ends and the flange between them**
       ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#one-bolt-through-two-light-ends-and-the-flange-the-owners-answer-2);
       `LayoutSettings::shared_bolt`, on; `ohl-structure-layout run
@@ -5267,18 +5273,18 @@ only where it helps):
       bolts left unshared, said; a mark that no longer holds void, said.
       The pass that bolts an end on a flange's other face (L10) takes a
       face of any single angle whose ends are all light one-bolt ends.
-      Taken as the fifth agent recommended (opposite faces; the other
-      face tried for a same-face pair; no stacking; one bolt size), the
-      owner may redirect. Measured on the eight private towers:
+      Taken as recommended (2026-11-29): opposite faces; the other
+      face tried for a same-face pair; no stacking; one bolt size.
+      Measured on the eight private towers:
       51 pairs share a bolt (at legs 16, bracing 31, redundants 4;
       shifts 4.7 to 23.3 mm, median 13.8), **50 joints better, none
       worse**, joints whole 3 465 to 3 473, plates 5 041 to 4 999, ends
       laid out 12 929 to 12 941, the run 3 % longer; off, the files of
       before byte for byte. Small, as counted: the large group is two
-      light ends on the *same* face (question 25).
-    - [ ] (9) clipped corners (the heel rule of the lap is what a clip
+      light ends on the *same* face (decision 25).
+    - [ ] (review point 9) clipped corners (the heel rule of the lap is what a clip
       relaxes; the clip drawn, its net section checked).
-    - [x] (answer 5, 2026-11-29) **ends a few degrees off their flange
+    - [x] (review point 5, 2026-11-29) **ends a few degrees off their flange
       bolted flat**: a light end (not a leg, at most two bolts, nothing
       of the joint bolting onto it) whose leg lies more than the
       flatness (2°) and at most 5° off its flange — the program's
@@ -5299,7 +5305,7 @@ only where it helps):
       gained, 12 lost), 417 joints better and 66 worse (knock-ons of
       turns), the run 8 % longer. Measured too: at 304 of the 514 the
       end's own line runs more than 2° out of the face (not a twist:
-      such an end is cranked in the shop) — question 19.
+      such an end is cranked in the shop) — decision 19.
     - [x] **the joints lap first wrote worse traced** (39 on five towers
       by the old measure: 28 not worse by the honest count — the ends
       "lost" stood on plates that nothing held —, 11 a lap written, then
@@ -5314,8 +5320,7 @@ only where it helps):
       past the work point down to the heel rule, the table's cut takes a
       value below 0 (file version 32), the pull-back fix starts from the
       real cut.
-    - [x] **the lap weighed joint by joint** (2026-11-29, question 17 as
-      recommended; `LayoutSettings::lap_weighed`, `PlanCtx::no_lap`,
+    - [x] **the lap weighed joint by joint** (2026-11-29, decision 17; `LayoutSettings::lap_weighed`, `PlanCtx::no_lap`,
       `ohl-structure-layout run --laps-unweighed`): a joint written with
       its laps is weighed, after the checks after writing, against its
       plan without the lap first — fewer ends, or as many on more
@@ -5332,7 +5337,7 @@ only where it helps):
       member bolts onto otherwise. Nine of the eleven are laid out the
       same with and without lap first since step 3's rules.
     - [ ] **a turn weighed again where a lap is refused after writing**
-      (the six joints above; question 24 as recommended): **built
+      (the six joints above; decision 24): **built
       2026-11-29, measured without effect, off by default**
       (`LayoutSettings::lap_turn_again`, `ohl-structure-layout run
       --lap-turn-again`). Where the checks after writing refuse a lapped
@@ -5343,7 +5348,7 @@ only where it helps):
       and chosen (one of their ends laid out instead of none), and the
       run then takes the turn back: the written files of the eight
       towers are the same with it on and off. Why is not traced yet —
-      the six joints stay.
+      the six joints stay (question 32).
   - [x] Step 3, **plates that are real** (built 2026-11-28, measured and
     **on by default 2026-11-29**; `LayoutSettings::plates_before_l34` and
     `ohl-structure-layout run --plates-as-before` turn the four off):
@@ -5371,8 +5376,7 @@ only where it helps):
     rows → 2 814 / 272 / 28 of 3 999; plates whose holding is not checked
     2 593 → 38; bent plates 916 / 825 / 726 → 805 / 708 / 582 (their rule
     not built).
-  - [x] (2026-11-29, questions 13 and 15 taken as recommended — the
-    owner may redirect) **a plate's thickness from the stock list by the
+  - [x] (2026-11-29, decisions 13 and 15) **a plate's thickness from the stock list by the
     bound of its free length**: where an end's first bolt lies beyond
     28.9 thicknesses of the plate as it would be, the plate takes the
     thinnest thickness of the stock list that reaches — the detailing
@@ -5382,7 +5386,7 @@ only where it helps):
     practice's words); none that thick: the end left as before, said
     with how far the thickest reaches. The words of an end left because
     the gap between a built-up member's angles is thinner than the
-    least plate thickness stay with the end (question 14). Measured on
+    least plate thickness stay with the end (decision 14). Measured on
     the eight private towers (with the ends bolted flat → with it): about 1 000 plates raised to 8, 10 or 12 mm, joints whole 3 146 →
     **3 465** (325 gained, 6 lost), ends laid out 11 926 → 12 927, plates
     4 605 → 5 095, ends bolted directly 5 877 → 5 570 (a plate carrying
@@ -5404,7 +5408,7 @@ only where it helps):
     thickness passes on a quarter of the bends (20 to 25 mm) and most
     plates with a member of two or more bolts would be 12 to 25 mm
     thick; at a tenth of it 6 to 8 mm does on half the bends and on
-    seven tenths of the buckling rows. No check changed: questions 21 to
+    seven tenths of the buckling rows. No check changed: decisions 21 to
     23.
   - [ ] **The plate's thickness by the checks and the bent plates' rule**
     (not built): with the load cases' forces where the file has them,
@@ -5412,19 +5416,8 @@ only where it helps):
     row; a bent plate no listed thickness makes pass not planned (its
     end by hand, said). Sketched: a pass after the run like the second
     plate's (L33), the thickness asked and the bends refused as inputs
-    of the planner, the joints concerned laid out again. Waits on
-    question 23 (the measure without load cases).
-  - [ ] Step 3's rest: **the bent plates' rule** (a plate bent only where
-    the bend check passes with the member's force, or its bolts' capacity
-    where there are no loads — else by hand; see the item above); the
-    joint's close-up drawing a plate's own holding bolts.
-  - [ ] Still as approved, not built: the code's force-free minimum
-    distances plus a fabrication tolerance, one basis everywhere (4); a
-    list after writing of nuts on a fillet, toe edges below the minimum,
-    bolts off the flange and member bolts too near a plate's outline;
-    the new values into the detailing practice (holding bolts, the free
-    length's ratio, lap on/off and its bolt limit are settings of the
-    run only).
+    of the planner, the joints concerned laid out again. Without load
+    cases the checks do not choose (decision 23).
   - [x] (2026-11-29) **Small repairs.** A plate's provisional bolts go
     from the layout record with the plate: a run again that no longer
     made a plate at its joint, or made it under another number, left its
@@ -5437,7 +5430,7 @@ only where it helps):
     again from below the horizontal, and before and after pictures of
     the plates' holding bolts.
   - [ ] (2026-11-29) **An end whose own line runs out of the flange's
-    face gets a plate, not a pull-in** (the owner's answer 19; **built
+    face gets a plate, not a pull-in** (decision 19; **built
     in part, off by default**, in active development):
     `LayoutSettings::pull_flat_line` (by default as wide as the pull-in,
     5°: no limit of the line's own, the run as before; 2°, the flatness,
@@ -5457,7 +5450,7 @@ only where it helps):
     marks as pulled in is planned so again whatever its line (171 of the
     270 stay on these files) — the limit has to reach those too (the
     marks taken out of the run's planning copy); then the practice
-    value, measured again.
+    value, measured again (question 33).
   - [x] (2026-11-29) **Where the missing half is, counted** (no code;
     the eight private towers as the shared bolt left them: 6 852 joints,
     3 473 whole). Of the 3 379 not whole, 487 have nothing the layout
@@ -5479,7 +5472,7 @@ only where it helps):
     left 83; more pull-back than the longest 26 / 78; too short 0 / 90;
     through a splice cover 20 / 15. What kept the light ends left from
     lapping: another light end in the **same face** at 1 820 ends (every
-    reason of 430 joints: stacking, answer 25), the heel or a bolt or a
+    reason of 430 joints: stacking, decision 25), the heel or a bolt or a
     plate in the plane 1 005 (220 joints, a third the heel: clipped
     corners), steel behind the face 631 (145), a light end on the
     **other** face 450 (85 joints: the shared bolt widened), a bolt
@@ -5491,248 +5484,320 @@ only where it helps):
     does not make yet** — built-up members (J6's rest: 576), a level
     plate for a plan's members (233), the half turns weighed as a sum
     over a member's joints (about 300), ends where nothing runs through
-    (129): questions 28 to 31.
-  > Questions for the owner, each with a recommendation. (1) Honest
-  > counts make the share of joints whole fall a great deal on files with
-  > many plates (the plates were never held; nothing got worse) →
-  > Recommended: keep on; judge the layout by the new count only. (2) A
-  > plate with at least one holding bolt counts as held (whether the
-  > bolts are enough is the joint checks' question until step 3 gives as
-  > many as the members' bolts) → Recommended: accept until step 3. (3)
-  > Where every member end of a joint is on one plate the plate counts as
-  > the joint itself (held) → Recommended: accept (nothing else to be
-  > held to); say if such joints should be listed for review all the
-  > same. (4) Lapping slides the end along its own line and puts the
-  > middle of its bolts on the middle of the flange's usable band (about
-  > the usual back mark), not at the least distances → Recommended: keep;
-  > give the shop's gauge table in the detailing practice later (the
-  > review's C5). (5) An end may be lapped with at most two bolts, never
-  > a leg (the program's default) → Recommended: keep 2 until the shared
-  > bolt and the clip are built, then measure 3. (6) A lapped end's steel
-  > stops at the heel on the outer face (no overhang past the heel) →
-  > Recommended: keep until clipped corners are built; an overhang of the
-  > heel on the outer face then as a practice setting. (7) The bending of
-  > the member bolted onto from bolts lying off its centroid line is not
-  > in the analysis (true of every end bolted directly, before L34 too;
-  > said in the theory and the safe-side page with its three parts) →
-  > Recommended: accept as the codes' usual framing condition for light
-  > ends; a hand check where one end's force is large. (8) The rest of
-  > step 2 and step 3 → Recommended: next, in this order: the plates'
-  > rules (7, 3, 8, 6: they decide which plates are left at all), then
-  > the gauge-line move with the shared bolt (1b, 2), clips (9), ends
-  > bolted flat (5), the one basis for distances (4). (9, 2026-11-28)
-  > "The larger side" for the holding bolts taken as the side of the
-  > line of the member the plate lies on, a K's two diagonals together,
-  > the count a floor also where loads exist → Recommended: accept; the
-  > joint checks decide on top with the forces. (10) Step 3's rules are
-  > built but off until measured, although approved on → Recommended:
-  > measure on the eight towers next and turn them on with the
-  > detailing practice's defaults in the same step. (11) A flat plate
-  > with nothing on it but welded or bent plates rarely finds room for
-  > its holding bolts beside their seams: with the rule on such plates
-  > are not planned → Recommended: accept; build the ends bolted flat up
-  > to 5° (answer 5) next for the small bends this takes away. (12) The
-  > bound of answer 8 is measured from the work point (the check itself
-  > measures to the plate's edge or a leg's bolt) → Recommended: accept
-  > as the layout's bound; the check decides with the forces. **Asked
-  > 2026-11-29, after the measurement** (question 10 is done: the rules
-  > are on): (13) The bound of answer 8 alone leaves 141 joints no longer
-  > whole (ends "by hand" whose plate would be longer than 28.9
-  > thicknesses) → Recommended: keep the bound; next let the layout take
-  > a **thicker plate** from the practice's list where that brings the
-  > first bolt within the bound (a 10 mm plate reaches 289 mm), said and
-  > marked as every plate thicker than its legs. (14) The least
-  > thickness holds for a plate between a built-up member's angles: a
-  > gap under 6 mm gets no plate (195 such plates on the eight towers,
-  > 96 joints no longer whole) → Recommended: keep (a stressed plate
-  > under 6 mm is what answer 3 refuses; the gap is the member's own
-  > steel — a wider gap or a practice with a smaller least thickness
-  > lays them out), and say the real reason at the end. (15) With every
-  > member at its bolts' capacity at once 70 % of the holding-bolt rows
-  > and nearly every plate with a Whitmore width still fail (at a tenth
-  > of it: 28 and 410) → Recommended: accept the rules as the layout's
-  > floor before forces are known; where load cases exist let the layout
-  > size holding bolts and plate thickness from the checks (as L33 does
-  > for the second plate) — after the bent plates' rule. (16) On a file
-  > laid out before, a joint the new rules leave keeps the old layout's
-  > plates in the file (listed as left, with reasons) → Recommended:
-  > keep (nothing of the user's file is deleted silently); offer "take
-  > the earlier layout out at the joints left" as a tick in Lay out
-  > joints. (17) The reaction "a lap refused after writing is planned
-  > again not lapped" measured useless (5 joints, 4 worse, none of the
-  > 11) and is off → Recommended: build the joint-level comparison
-  > instead (roadmap item above), then remove the setting. **Taken as
-  > recommended 2026-11-29 (the main session's order; the owner may
-  > redirect): built, the setting removed.** (18) The
-  > detailing practice's defaults changed (no welds, 6 mm): a file's own
-  > practice listing only plates under 6 mm without a least thickness is
-  > now refused, said with what to give → Recommended: accept. **Asked
-  > 2026-11-29, with the ends bolted flat**: (19) Of the 514 ends pulled
-  > in, 304 have their own line more than 2° out of the flange's face (56
-  > more than 3.5°) — not a twist the bolts take up but an end bent in
-  > over the lap, in practice cranked in the shop; the rule as approved
-  > takes them (at most 5° in all), each said with its line's angle and
-  > NOT ON THE SAFE SIDE → Recommended: keep the rule as approved; add
-  > the line's own limit to the detailing practice with the other new
-  > values (a practice that does not crank ends gives 1° or 2°: those
-  > ends then go onto a plate bent by as much, or by hand), and list the
-  > ends whose line is more than 2° out in the review of the joints. (20)
-  > A member no one roll lays flat at both its ends is turned flat at
-  > one end and lies off by the whole difference at the other; for a
-  > light member the middle roll would halve what each end is pulled in
-  > by (and bring ends 5° to 10° apart within the rule) → Recommended:
-  > build after the plates' thickness, measured (it changes the turns,
-  > so every joint of such a member). **Questions 13 and 15: taken as
-  > recommended 2026-11-29, the owner may redirect** (13: the thicker
-  > plate by the bound, built; 15: the rules as the layout's floor, the
-  > checks to choose where load cases exist — not built). **Asked
-  > 2026-11-29, from the rows worked by hand**: (21) The bend row puts
-  > the whole eccentricity of the lapped angle (P·e, 40 to 85 % of the
-  > moment at small bends) on the plate's elastic section at the bend,
-  > though the plate is the softest part and the codes take the
-  > eccentric connection in the member's own capacity → Recommended:
-  > keep the equilibrium parts as they are (the force across the bend
-  > held by the flat on the flange, the in-plane moment, the force and
-  > the shear) and bound P·e by the plate's plastic moment at the bend
-  > (beyond it the plate yields and the member takes the rest, as its own
-  > check assumes) — a change of the bundled plugins' bend check, built
-  > only on the owner's word; a plate folded 90° under a force across the
-  > fold fails either way, rightly. (22) The plate buckling row measures
-  > the free length to the plate's far edge or a leg's bolt, not to the
-  > plate's own holding bolts nor to the edge of the flange it lies on,
-  > and caps the strut at the member's leg width (every row measured) →
-  > Recommended: take the plate's own holding bolts within the spread as
-  > holding it, as a leg's bolts are (the median free length falls from
-  > 169 to about 70 mm); keep the width's cap and K = 2 as the
-  > conservative assumptions they are said to be. (23) Without load
-  > cases, "every member at its bolts' capacity" as the measure for the
-  > checks to choose a thickness would make most plates with a member of
-  > two or more bolts 12 to 20 mm thick (a 45 × 6 mm strip carries less
-  > than two bolts' capacity even at yield) and refuse every bent plate
-  > → Recommended: without load cases the checks do not choose — the
-  > least thickness and the bound do, said in the run's notes —; with
-  > load cases they choose from the stock list and a bent plate no
-  > listed thickness makes pass is not planned; if a measure without
-  > loads is wanted, the member's own capacity (not its bolts') or a
-  > share of the bolts' capacity as a practice value. **Asked
-  > 2026-11-29, with the lap weighed joint by joint**: (24) Six joints
-  > (one joint and its mirror image on three towers) are still laid out
-  > worse with lap first than without: the run decides a member's turn
-  > with plans, and a plan counts a lapped end as laid out; the lap is
-  > refused after writing and the turn that would have bolted the end
-  > directly was never made → Recommended: where a lap is refused after
-  > writing at a joint of a member the run could turn, weigh that
-  > member's turn once more with the joint planned without the lap
-  > (as L17 tries a refused turn again without the plates between);
-  > small, after the shared bolt, measured. **Asked 2026-11-29, with the
-  > shared bolt**: (25) Two light ends on the **same** face of a flange
-  > stacked on one bolt (the second on the first, with a pack or a
-  > joggle; the plane next to the flange then carries both forces — a
-  > changed bolt-shear input) is not built: before the shared bolt 4 598
-  > light ends had a light end of the joint in the same face in their
-  > way, the only blocker for 1 747 → Recommended: do not stack; first
-  > measure what the other face gives (built), then, if the owner wants
-  > it, stacking as a practice option off by default, with a pack plate
-  > (never a joggle by default) and the plane next to the flange checked
-  > for the sum of both forces' magnitudes. (26) The common bolt moves
-  > both ends sideways (the larger shift made least); alternatives: only
-  > the second end moved (one end with a larger shift, the first
-  > untouched), or a smaller limit for shared bolts than the shift limit
-  > → Recommended: as built (the smaller eccentricities), the limit a
-  > practice value with the others. (27) The flange's bearing at the shared hole is
-  > checked by the joint checks' group as it stands — the two forces
-  > summed as vectors, case by case (the load on the hole); the order
-  > named an extra row with the sum of the two magnitudes (more severe,
-  > not the mechanics) → Recommended: no extra row; if the owner wants
-  > the margin, a practice option adding it.
-  >
-  > **Answered by the owner 2026-11-29** (his words: *"25 ok 23 ok 21 ok
-  > and write it in the theory it will need to be adapted based on the
-  > codes plugins 22 ok 19 how is it in practice? I feel like we should
-  > have a plate in such cases. 20 it should make one end flat and use a
-  > construction with plates at the other. Mostly from the feet up to
-  > the arm's end. If I'm understanding the point correctly. 16 can be
-  > removed if approved. Rest as recommended"*;
-  > [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-29-owner-answers-the-joint-layouts-questions-13-to-27-l34)).
-  > What follows from them — where it is the main session's reading of
-  > the words, said so:
-  > **(25) answered: as recommended** — two light ends of one face are
-  > not stacked on one bolt by default; stacking becomes a practice
-  > option, off by default, with a pack plate (no joggle), the plane
-  > next to the flange checked for the sum of the two forces'
-  > magnitudes. Not built yet.
-  > **(23) answered: as recommended** — without load cases the checks
-  > do not choose a plate's thickness (the least thickness and the bound
-  > of its free length do, said in the run's notes); with load cases
-  > they choose from the stock list, and a bent plate no listed
-  > thickness makes pass is not planned. Not built yet.
-  > **(21) answered: approved, "write it in the theory … adapted based
-  > on the codes plugins"** — the bend row's P·e bounded by the plate's
-  > plastic moment at the bend: a change of the bundled code plugins'
-  > check, written in the theory, each code plugin adapting it by its
-  > own code. Not built yet.
-  > **(22) answered: as recommended** — the plate's own holding bolts
-  > within the spread hold the plate in the plate buckling row; the
-  > width's cap and K = 2 stay. Not built yet.
-  > **(19) answered: a plate** (*"I feel like we should have a plate in
-  > such cases"*) — reading: an end whose **own line** runs out of the
-  > flange's face is not pulled in; the pull-in stays for a twist only.
-  > The line's own angle gets its own limit, a practice value, default
-  > the practice's flatness (2°); above it the end goes onto a plate
-  > bent by as much, as before the pull-in, or is left for a hand
-  > detail, said. Not built yet.
-  > **(20) answered: no middle roll** (*"it should make one end flat and
-  > use a construction with plates at the other. Mostly from the feet up
-  > to the arm's end"*) — reading: a member no one roll lays flat at
-  > both its ends lies flat at one end and gets a construction with
-  > plates at the other; the flat end is, as a preference ("mostly"),
-  > the end met first going from the feet up the body and out along an
-  > arm. **Its open point** — whether a pure twist of 2° to 5° at the
-  > far end is still bolted flat (answer 5) or gets a plate too —
-  > **settled by the owner the same day: *"For 20 ok for 2 to 5 degrees
-  > to bolt it flat"***: at the far end a pure twist of 2° to 5° is
-  > bolted flat, pulled in by answer 5's rule; anything else gets a
-  > plate. That is the decided behaviour; an "always a plate at the far
-  > end" value is not built. Not built yet.
-  > **(16) answered: "can be removed if approved"** — the earlier
-  > layout at joints the run now leaves may be taken out when the user
-  > approves it: a tick in Lay out joints, off by default, the window
-  > saying how many plates and ends it takes out before Apply, one undo
-  > step, a flag on the command line; never silently. Not built yet.
-  > **Rest as recommended** — (24) the half turn weighed once more
-  > where a lap is refused after writing (being built); (26) the common
-  > bolt as built, its limit a practice value; (27) no extra bearing
-  > row; (14), (18) accepted; (13), (15), (17) as taken; (1), (3) to
-  > (7), (9), (11), (12) accepted as built or recommended.
-  > **Asked 2026-11-29, from the count of the joints not whole**:
-  > (28) 487 joints have nothing the layout lays out and count as "not
-  > whole" among the 6 852 asked → Recommended: count them apart
-  > ("nothing to lay out"), the share of joints whole then 3 473 of
-  > 6 365; a count only. (29) Members of a horizontal plan arriving
-  > more than 20° off at a leg or a face member are the only cause at
-  > 233 joints → Recommended: a **level plate** next after the approved
-  > items — a plate in the plan's plane bolted onto the horizontal
-  > flanges of the members meeting there, held as answer 7 asks, no
-  > weld; where only a leg is there, by hand. (30) A half turn is kept
-  > only where no joint of the member gets worse; 631 ends are left with
-  > their outstanding leg towards the flange because the turn would
-  > make another joint worse → Recommended: weigh a refused turn once
-  > more as a sum over the member's joints (more ends laid out in all,
-  > no joint that was whole lost), measured. (31) Ends bolting onto a
-  > built-up member (247 joints) and joints of only built-up members
-  > (329) → Recommended: J6's rest after (29): first the end lapped or
-  > bolted onto the flange of the nearer angle, then built-up members
-  > arriving; a plate joining ends where nothing runs through (129
-  > joints) after that. (32) The half turn weighed again where a lap is
-  > refused (question 24) is built but changes nothing on the eight
-  > towers → Recommended: keep it off; trace on the six joints why the
-  > run takes the turn back before spending more on it. (33) Answer 19
-  > holds so far for ends decided anew; on a file laid out with the
-  > pull-in the ends already marked stay pulled in → Recommended: make
-  > the limit reach them (next), then judge the 59 joints no longer
-  > whole — their ends now ask for a plate bent by 2° to 5° that often
-  > does not fit.
-- [x] L35. **The run made faster** (the owner, 2026-11-28: *"find ways to
+    (129): decisions 28 to 31.
+
+  **Decisions.** The review's ten points (approved 2026-11-28, see
+  above): (1) lap first — a light end slid along its own line onto the
+  flange (first half, built), the gauge-line move with the shared bolt
+  (second half, built with 2); (2) one bolt through two light ends and
+  the flange between them (built); (3) a least plate thickness of 6 mm
+  (built); (4) the code's force-free minimum distances plus a fabrication
+  tolerance, one basis everywhere (not built); (5) ends up to 5° off their
+  flange bolted flat (built; narrowed by decision 19); (6) no plates
+  welded in a member's own plane (built); (7) holding bolts as many as the
+  members' bolts on the larger side (built); (8) an end's first bolt on a
+  plate within 28.9 plate thicknesses of the work point (built);
+  (9) clipped corners (not built); (10) honest counts (built).
+
+  The questions asked as the work was measured — 1 to 12 on 2026-11-28,
+  13 to 33 on 2026-11-29 — were decided in three lines:
+
+  **Decision (2026-11-29)**, on questions 13 to 27: *"25 ok 23 ok 21 ok
+  and write it in the theory it will need to be adapted based on the
+  codes plugins 22 ok 19 how is it in practice? I feel like we should
+  have a plate in such cases. 20 it should make one end flat and use a
+  construction with plates at the other. Mostly from the feet up to
+  the arm's end. If I'm understanding the point correctly. 16 can be
+  removed if approved. Rest as recommended"*
+  ([decision log](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-29-owner-answers-the-joint-layouts-questions-13-to-27-l34)).
+  "Rest as recommended" is read as covering the earlier questions 1 to
+  12 too. Where what follows is a reading of the words, it says so.
+
+  **Decision (2026-11-29)**, on question 20's open point: *"For 20 ok for
+  2 to 5 degrees to bolt it flat"*.
+
+  **Decision (2026-11-29)**, on questions 28 to 31: *"28 to 31 ok as
+  recommended"*.
+
+  1. **Honest counts lower the share whole.** On files with many plates
+     the share of joints whole falls a great deal (the plates were never
+     held; nothing got worse). Recommended: keep on; judge the layout by
+     the new count only. **Decision (2026-11-29):** accepted as built.
+  2. **One holding bolt counts as held.** A plate with at least one
+     holding bolt counts as held (whether the bolts are enough is the
+     joint checks' question until step 3 gives as many as the members'
+     bolts). Recommended: accept until step 3. Step 3 is built and on by
+     default since 2026-11-29.
+  3. **A plate carrying every end is the joint.** Where every member end
+     of a joint is on one plate the plate counts as the joint itself
+     (held). Recommended: accept (nothing else to be held to); such
+     joints could still be listed for review. **Decision (2026-11-29):**
+     accepted as recommended.
+  4. **Where a lapped end's bolts go.** Lapping slides the end along its
+     own line and puts the middle of its bolts on the middle of the
+     flange's usable band (about the usual back mark), not at the least
+     distances. Recommended: keep; give the shop's gauge table in the
+     detailing practice later (the review's C5). **Decision
+     (2026-11-29):** accepted as recommended.
+  5. **At most two bolts, never a leg.** An end may be lapped with at
+     most two bolts, never a leg (the program's default). Recommended:
+     keep 2 until the shared bolt and the clip are built, then measure 3.
+     **Decision (2026-11-29):** accepted as recommended.
+  6. **No overhang past the heel.** A lapped end's steel stops at the
+     heel on the outer face. Recommended: keep until clipped corners are
+     built; an overhang of the heel on the outer face then as a practice
+     setting. **Decision (2026-11-29):** accepted as recommended.
+  7. **The bending of the member bolted onto.** The bending from bolts
+     lying off its centroid line is not in the analysis (true of every
+     end bolted directly, before L34 too; said in the theory and the
+     safe-side page with its three parts). Recommended: accept as the
+     codes' usual framing condition for light ends; a hand check where
+     one end's force is large. **Decision (2026-11-29):** accepted as
+     recommended.
+  8. **The order of the rest.** Recommended: the plates' rules (7, 3, 8,
+     6: they decide which plates are left at all), then the gauge-line
+     move with the shared bolt (1b, 2), clips (9), ends bolted flat (5),
+     the one basis for distances (4). Followed: the plates' rules, the
+     shared bolt and the ends bolted flat are built; clips and the one
+     basis are still to build.
+  9. **"The larger side" for the holding bolts** (asked 2026-11-28):
+     taken as the side of the line of the member the plate lies on, a
+     K's two diagonals together, the count a floor also where loads
+     exist. Recommended: accept; the joint checks decide on top with the
+     forces. **Decision (2026-11-29):** accepted as recommended.
+  10. **Step 3's rules on.** Built but off until measured, although
+      approved on. Recommended: measure on the eight towers next and turn
+      them on with the detailing practice's defaults in the same step.
+      Done 2026-11-29: the rules are on.
+  11. **Flat plates beside welded or bent plates.** A flat plate with
+      nothing on it but welded or bent plates rarely finds room for its
+      holding bolts beside their seams: with the rule on such plates are
+      not planned. Recommended: accept; build the ends bolted flat up to
+      5° (review point 5) next for the small bends this takes away.
+      **Decision (2026-11-29):** accepted as recommended (the ends bolted
+      flat are built).
+  12. **The bound measured from the work point.** The bound of review
+      point 8 is measured from the work point (the check itself measures
+      to the plate's edge or a leg's bolt). Recommended: accept as the
+      layout's bound; the check decides with the forces. **Decision
+      (2026-11-29):** accepted as recommended.
+  13. **A thicker plate where the bound leaves the end.** The bound alone
+      leaves 141 joints no longer whole (ends "by hand" whose plate would
+      be longer than 28.9 thicknesses). Recommended: keep the bound; let
+      the layout take a thicker plate from the practice's list where that
+      brings the first bolt within the bound (a 10 mm plate reaches
+      289 mm), said and marked as every plate thicker than its legs.
+      **Decision (2026-11-29):** taken as recommended, then confirmed
+      ("Rest as recommended"). Built (above).
+  14. **The least thickness between a built-up member's angles.** A gap
+      under 6 mm gets no plate (195 such plates on the eight towers, 96
+      joints no longer whole). Recommended: keep (a stressed plate under
+      6 mm is what review point 3 refuses; the gap is the member's own
+      steel — a wider gap or a practice with a smaller least thickness
+      lays them out), and say the real reason at the end. **Decision
+      (2026-11-29):** accepted as recommended; the words stay with the
+      end (built).
+  15. **The rules as the floor before forces are known.** With every
+      member at its bolts' capacity at once 70 % of the holding-bolt rows
+      and nearly every plate with a Whitmore width still fail (at a tenth
+      of it: 28 and 410). Recommended: accept the rules as the layout's
+      floor; where load cases exist let the layout size holding bolts and
+      plate thickness from the checks (as L33 does for the second plate)
+      — after the bent plates' rule. **Decision (2026-11-29):** taken as
+      recommended, then confirmed. The checks' choice is not built.
+  16. **The earlier layout at the joints the run now leaves.** On a file
+      laid out before, such a joint keeps the old layout's plates (listed
+      as left, with reasons). Recommended: keep (nothing of the user's
+      file is deleted silently); offer "take the earlier layout out at
+      the joints left" as a tick in Lay out joints. **Decision
+      (2026-11-29):** *"16 can be removed if approved"* — the earlier
+      layout may be taken out when the user approves it: a tick in Lay
+      out joints, off by default, the window saying how many plates and
+      ends it takes out before Apply, one undo step, a flag on the command
+      line; never silently. Not built yet.
+  17. **A refused lap planned again.** The reaction "a lap refused after
+      writing is planned again not lapped" measured useless (5 joints, 4
+      worse, none of the 11) and is off. Recommended: build the
+      joint-level comparison instead, then remove the setting.
+      **Decision (2026-11-29):** taken as recommended, then confirmed:
+      built, the setting removed.
+  18. **The detailing practice's new defaults.** With no welds and 6 mm,
+      a file's own practice listing only plates under 6 mm without a
+      least thickness is now refused, said with what to give.
+      Recommended: accept. **Decision (2026-11-29):** accepted.
+  19. **An end whose own line runs out of the flange's face.** Of the 514
+      ends pulled in, 304 have their own line more than 2° out of the
+      flange's face (56 more than 3.5°) — not a twist the bolts take up
+      but an end bent in over the lap, in practice cranked in the shop.
+      Recommended was: keep the rule as approved, add the line's own
+      limit to the detailing practice (a practice that does not crank
+      ends gives 1° or 2°) and list the ends whose line is more than 2°
+      out in the review of the joints.
+      **Earlier decision (2026-11-28):** *"Go ahead with
+      recommendations"* — review point 5: a light end up to 5° off its
+      flange (at most 5° in all) bolted flat, pulled in by its bolts,
+      each said with its line's angle and NOT ON THE SAFE SIDE.
+      **Decision (2026-11-29), in force:** *"19 how is it in practice? I
+      feel like we should have a plate in such cases"* — read as: an end
+      whose **own line** runs out of the flange's face is not pulled in;
+      the pull-in stays for a twist only. The line's own angle gets its
+      own limit, a practice value, default the practice's flatness (2°);
+      above it the end goes onto a plate bent by as much, as before the
+      pull-in, or is left for a hand detail, said. Built in part, off by
+      default (above); the ends a file already marks as pulled in are
+      question 33.
+  20. **A member no one roll lays flat at both ends.** It is turned flat
+      at one end and lies off by the whole difference at the other.
+      Recommended was a middle roll for a light member (halving what each
+      end is pulled in by), built after the plates' thickness, measured.
+      **Decision (2026-11-29):** *"20 it should make one end flat and use
+      a construction with plates at the other. Mostly from the feet up to
+      the arm's end. If I'm understanding the point correctly"* — read
+      as: no middle roll; the member lies flat at one end and gets a
+      construction with plates at the other; the flat end is, as a
+      preference ("mostly"), the end met first going from the feet up the
+      body and out along an arm. **Decision (2026-11-29)** on the open
+      point whether a pure twist at the far end is still bolted flat:
+      *"For 20 ok for 2 to 5 degrees to bolt it flat"* — at the far end a
+      pure twist of 2° to 5° is bolted flat, pulled in by review point
+      5's rule; anything else gets a plate. An "always a plate at the far
+      end" value is not built. Not built yet.
+  21. **The bend row's eccentricity.** The bend row puts the whole
+      eccentricity of the lapped angle (P·e, 40 to 85 % of the moment at
+      small bends) on the plate's elastic section at the bend, though the
+      plate is the softest part and the codes take the eccentric
+      connection in the member's own capacity. Recommended: keep the
+      equilibrium parts (the force across the bend held by the flat on
+      the flange, the in-plane moment, the force and the shear) and bound
+      P·e by the plate's plastic moment at the bend (beyond it the plate
+      yields and the member takes the rest, as its own check assumes); a
+      plate folded 90° under a force across the fold fails either way,
+      rightly. **Decision (2026-11-29):** *"21 ok and write it in the
+      theory it will need to be adapted based on the codes plugins"* — a
+      change of the bundled code plugins' bend check, written in the
+      theory, each code plugin adapting it by its own code. Not built
+      yet.
+  22. **The plate buckling row's free length.** It is measured to the
+      plate's far edge or a leg's bolt, not to the plate's own holding
+      bolts nor to the edge of the flange it lies on, and the strut is
+      capped at the member's leg width (every row measured).
+      Recommended: take the plate's own holding bolts within the spread
+      as holding it, as a leg's bolts are (the median free length falls
+      from 169 to about 70 mm); keep the width's cap and K = 2 as the
+      conservative assumptions they are said to be. **Decision
+      (2026-11-29):** as recommended. Not built yet.
+  23. **The measure for the checks without load cases.** "Every member at
+      its bolts' capacity" would make most plates with a member of two or
+      more bolts 12 to 20 mm thick (a 45 × 6 mm strip carries less than
+      two bolts' capacity even at yield) and refuse every bent plate.
+      Recommended: without load cases the checks do not choose — the
+      least thickness and the bound do, said in the run's notes —; with
+      load cases they choose from the stock list and a bent plate no
+      listed thickness makes pass is not planned; a measure without loads,
+      if wanted, the member's own capacity (not its bolts') or a share of
+      the bolts' capacity as a practice value. **Decision (2026-11-29):**
+      as recommended. Not built yet.
+  24. **A turn never made because a lap was counted.** Six joints (one
+      joint and its mirror image on three towers) are still laid out
+      worse with lap first than without: the run decides a member's turn
+      with plans, a plan counts a lapped end as laid out, the lap is
+      refused after writing and the turn that would have bolted the end
+      directly was never made. Recommended: where a lap is refused after
+      writing at a joint of a member the run could turn, weigh that
+      member's turn once more with the joint planned without the lap (as
+      L17 tries a refused turn again without the plates between); small,
+      after the shared bolt, measured. **Decision (2026-11-29):** as
+      recommended. Built 2026-11-29, measured without effect, off by
+      default (above; question 32).
+  25. **Two light ends on the same face stacked on one bolt.** Not built:
+      before the shared bolt 4 598 light ends had a light end of the
+      joint in the same face in their way, the only blocker for 1 747
+      (stacking means the second end on the first, with a pack or a
+      joggle; the plane next to the flange then carries both forces — a
+      changed bolt-shear input). Recommended: do not stack; first measure
+      what the other face gives (built), then, if wanted, stacking as a
+      practice option off by default, with a pack plate (never a joggle by
+      default) and the plane next to the flange checked for the sum of
+      both forces' magnitudes. **Decision (2026-11-29):** as recommended —
+      not stacked by default; stacking a practice option, off by default,
+      with a pack plate (no joggle), the plane next to the flange checked
+      for the sum of the two forces' magnitudes. Not built yet.
+  26. **Which end the common bolt moves.** It moves both ends sideways
+      (the larger shift made least); the alternatives were only the second
+      end moved, or a smaller limit for shared bolts than the shift limit.
+      Recommended: as built (the smaller eccentricities), the limit a
+      practice value with the others. **Decision (2026-11-29):** as
+      recommended.
+  27. **The flange's bearing at the shared hole.** Checked by the joint
+      checks' group as it stands — the two forces summed as vectors, case
+      by case (the load on the hole); the order named an extra row with
+      the sum of the two magnitudes (more severe, not the mechanics).
+      Recommended: no extra row; if the margin is wanted, a practice
+      option adding it. **Decision (2026-11-29):** as recommended, no
+      extra row.
+  28. **The joints with nothing to lay out.** 487 joints have nothing the
+      layout lays out and count as "not whole" among the 6 852 asked.
+      **Decision (2026-11-29):** as recommended — counted apart ("nothing
+      to lay out"), the share of joints whole then 3 473 of 6 365; a count
+      only.
+  29. **A level plate for a horizontal plan's members.** Members of a
+      horizontal plan arriving more than 20° off at a leg or a face member
+      are the only cause at 233 joints. **Decision (2026-11-29):** as
+      recommended — a level plate next after the approved items: a plate
+      in the plan's plane bolted onto the horizontal flanges of the
+      members meeting there, held as review point 7 asks, no weld; where
+      only a leg is there, by hand.
+  30. **A refused half turn weighed over the member's joints.** A half
+      turn is kept only where no joint of the member gets worse; 631 ends
+      are left with their outstanding leg towards the flange because the
+      turn would make another joint worse. **Decision (2026-11-29):** as
+      recommended — a refused turn weighed once more as a sum over the
+      member's joints (more ends laid out in all, no joint that was whole
+      lost), measured.
+  31. **Built-up members.** Ends bolting onto a built-up member (247
+      joints) and joints of only built-up members (329). **Decision
+      (2026-11-29):** as recommended — J6's rest after decision 29: first
+      the end lapped or bolted onto the flange of the nearer angle, then
+      built-up members arriving; a plate joining ends where nothing runs
+      through (129 joints) after that.
+  32. **The half turn weighed again changes nothing.** Built (decision
+      24) but without effect on the eight towers. Recommended: keep it
+      off; trace on the six joints why the run takes the turn back before
+      spending more on it. Being built.
+  33. **Decision 19 on files laid out with the pull-in.** It holds so far
+      for ends decided anew; the ends already marked stay pulled in.
+      Recommended: make the limit reach them (next), then judge the 59
+      joints no longer whole — their ends now ask for a plate bent by 2°
+      to 5° that often does not fit. Being built.
+
+  **Still to build** (decided, in this order where one is given):
+  - Decisions 32 and 33 (being built), then decision 19's practice value,
+    measured again.
+  - The approved review points not built: the shared bolt widened (a
+    light end on the other face, 85 joints); clipped corners (9: the heel
+    rule of the lap is what a clip relaxes; the clip drawn, its net
+    section checked); the code's force-free minimum distances plus a
+    fabrication tolerance, one basis everywhere (4); a list after writing
+    of nuts on a fillet, toe edges below the minimum, bolts off the flange
+    and member bolts too near a plate's outline; the new values into the
+    detailing practice (holding bolts, the free length's ratio, lap on/off
+    and its bolt limit are settings of the run only). Together these
+    reach at most 150 to 200 joints.
+  - The plate's thickness by the checks and the bent plates' rule
+    (decisions 15 and 23; a plate bent only where the bend check passes
+    with the member's force, else by hand), with the bend row's P·e bound
+    (21) and the holding bolts in the buckling row (22).
+  - Stacking as a practice option (25, at most 430 joints); the earlier
+    layout taken out on a tick (16); one end flat, plates at the other
+    (20); the shared bolt's limit a practice value (26).
+  - The joints with nothing to lay out counted apart (28); a level plate
+    for a plan's members (29, 233 joints); a refused half turn weighed
+    over the member's joints (30, about 300); built-up members (31, J6's
+    rest: 576), then a plate joining ends where nothing runs through
+    (129).
+
+  **Open questions:** none; questions 32 and 33 are being built.
+- [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not
   approved yet; speed only, every result the same.** A run lays the tower
@@ -5748,7 +5813,7 @@ only where it helps):
   before, are the same byte for byte. Measured on them: a tower as imported
   about 2 times faster by the clock (3.5 to 5.5 minutes → 1.5 to 3), a tower
   laid out before run again 5 to 7 times faster (20 to 43 minutes → 4 to 8).
-  > **Owner:** (to answer; the recommendation after the arrow) 1. The run
+  > **Open questions** (the recommendation after the arrow): 1. The run
   > uses every core of the machine by default (the window too) → keep; a
   > setting in the window only if wanted. 2. Next for speed: the joints in
   > detail kept up to date instead of made from the file's text after every
