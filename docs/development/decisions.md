@@ -7695,6 +7695,14 @@ details, the file name kept; the time limit raised for bundled plugins
 only; built, in active development, not approved yet;
 [theory](../theory/asce10.md), [plugins](plugins.md#the-full-records-parameters-foot-movements-bundled-codes)).
 
+- **Where ASCE 10-97 lives.** **Earlier decision (2026-10-27):** "For the
+  tower the asce 10-97 should be an option in the core if safer even the
+  default not a plugin" ([ASCE 10-97 in the core, the
+  default](#2026-10-27)). **Decision (2026-11-11):** "Go ahead with the
+  interface first once done we'll move the codes into plugins" ([a plugin
+  interface for the members' code check](#2026-11-11)); the order of the
+  move approved on 2026-11-17. Today: ASCE 10-97 is a plugin bundled with
+  the applications, still the default.
 - **ASCE 10-97 moved, not rewritten** (`plugins/codes/asce10`, AGPL like
   `sia263`): the members' check (the core's `asce10.rs` and its part of
   `check.rs`: the usage, the clauses not covered, the redundant-force
@@ -13758,21 +13766,22 @@ explained** (decided 2026-10-29)
 
 ## 2026-10-28
 
-**The results table in the remaining windows (owner, 2026-10-28)**
+**The results table in the remaining windows** (decided 2026-10-28)
 
 - `check_ui::ResultTable` (sortable, filling its tab, units in the
   headers, search, group, CSV) now in Structure loads (its loads),
   Bill of materials, Safety volumes, Line parameters, Thermal rating and
   Performed checks; Galloping and As-built wires had it already.
-- Our choices, to confirm: Line parameters shows circuits, stretches and
+- Choices made, to be confirmed (confirmed 2026-10-28, see [check windows phase 2 confirmed](#2026-10-28)): Line parameters shows circuits, stretches and
   couplings as rows of one table (grouped by circuit) instead of
   expanding a circuit; Performed checks acts on the report selected
   (actions above the table) instead of buttons in each row; Thermal
   rating's heat terms (Joule, solar, convection, radiation)
-  are no longer shown on hover of a rating; the Structure loads' usage view stays its own table
+  are no longer shown on hover of a rating (superseded on 2026-10-28:
+  back on hover); the Structure loads' usage view stays its own table
   (its colours by usage) for now.
 
-**The scope in every check window (owner, 2026-10-28)**
+**The scope in every check window** (decided 2026-10-28)
 
 - The shared scope picker (circuits, routes and alignments, sections)
   now in Wire tensions, String checks, Internal clearances, Galloping
@@ -13785,12 +13794,12 @@ explained** (decided 2026-10-29)
   and the new optional `sections`), else a project setting per project
   line (`app.galloping.<line>`, `app.wirefit.<line>`; the distance
   between conductors' setting gains `scope`).
-- Our choice, to confirm: the checks are solved on the whole line and
+- Choice made, to be confirmed (confirmed 2026-10-28, see [check windows phase 2 confirmed](#2026-10-28)): the checks are solved on the whole line and
   only the spans in scope are checked (exact, not faster); the distance
   between conductors keeps a pair when one of its spans is on a route
   ticked.
 
-**Wire clearances on the ground windows' design (owner, 2026-10-28)**
+**Wire clearances on the ground windows' design** (decided 2026-10-28)
 
 - The Clearances window runs **every weather case of its rules** (not
   only the case shown): the cases in *2 Scope* (all by default; those
@@ -13812,19 +13821,20 @@ explained** (decided 2026-10-29)
   `CheckScope::cases` added; `check_case` unchanged, so one case gives the
   same results as before; tests for several cases with their envelope
   and for case pairs.
-- Our choices, to confirm: a case pair takes each case **at its own
+- Choices made, to be confirmed (confirmed 2026-10-28, see [check windows phase 2 confirmed](#2026-10-28)): a case pair takes each case **at its own
   wind** (from each side checked), not at every step of the wind (the
   steps of two cases against each other would multiply the positions);
-  the swing arc stays the ground windows' (not between wires); rules to
+  the swing arc stays the ground windows' (not between wires; superseded
+  on 2026-10-28: a swing arc between wires built); rules to
   other lines are still checked by `ohl line --other-line` only; the
   window's Count counts positions (and case pairs) below the rule, no
   longer the points.
 
-**Check windows, phase 2: the shared rule table (owner, 2026-10-28)**
+**Check windows, phase 2: the shared rule table** (decided 2026-10-28)
 
-- The owner approved the check-window standard (sections 2–4 of the
-  review's draft) and asked for phase 2: "keep it standard between all
-  tests" — the same widgets, names and order in every window.
+- **Decision (2026-10-28):** the check-window standard approved
+  (sections 2–4 of the review's draft), and phase 2: "keep it standard
+  between all tests" — the same widgets, names and order in every window.
 - One rule table for every check window with rules
   (`check_ui::RuleTable`, `ohl-app` `rule_table`): Vertical / Radial
   clearances, the Clearances window (wire clearances), Wire tensions,
@@ -13850,13 +13860,13 @@ explained** (decided 2026-10-29)
   near the ends and at structures. Each is written into the file only
   when changed (the file's own text kept otherwise); a rule added or
   copied in the table goes after the file's tables. No format change.
-- Our choice, to confirm: Remove asks in a line under the buttons
+- Choice made, to be confirmed (confirmed 2026-10-28, see [check windows phase 2 confirmed](#2026-10-28)): Remove asks in a line under the buttons
   (*Remove it* / *Keep it*), as before, rather than in a pop-up; a rule's
   name is kept when its field is left (not at every key).
 
-**Existing line on the sheets: removed parts in their own role (owner, 2026-10-28)**
+**Existing line on the sheets: removed parts in their own role** (decided 2026-10-28)
 
-- Owner: "when picking an existing line and a project line, everything
+- **Decision (2026-10-28):** "when picking an existing line and a project line, everything
   from the existing that is removed should be drawn in orange in the LeV
   plugin and everything that is the same should be drawn in black".
 - A template's role may name `removed = "<role>"`: the parts of a version
@@ -13870,12 +13880,13 @@ explained** (decided 2026-10-29)
   every weather case drawn) and the versions in the role `project`.
 - The shipped default template does not set it (an existing line stays
   drawn whole); the private LeV template sets `existing` → `removal`, and
-  its removal colour is yellow, as ESTI 235 1.3.4 asks (first orange;
-  owner, 2026-10-28: "Keep it yellow as per the esti requirements").
+  its removal colour is yellow, as ESTI 235 1.3.4 asks (**Earlier
+  decision (2026-10-28):** orange; **Decision (2026-10-28):** "Keep it
+  yellow as per the esti requirements").
 
-**Tick menus scroll within the screen (owner, 2026-10-28)**
+**Tick menus scroll within the screen** (reported 2026-10-28)
 
-- Owner: in Wire tensions the weather cases "are not scrollable and span
+- Reported (2026-10-28): in Wire tensions the weather cases "are not scrollable and span
   a bigger height than the screen". Every tick menu (`menu::options_menu`:
   the weather cases of every check window, the display options) now
   scrolls once taller than 80 % of the screen (a menu that was taller
@@ -13883,9 +13894,9 @@ explained** (decided 2026-10-29)
   submenu kept a button's click from reaching it); a tick still keeps it
   open.
 
-**Magnetic field setup kept quick (owner, 2026-10-28)**
+**Magnetic field setup kept quick** (reported 2026-10-28)
 
-- Owner: the setup page was laggy, "could it be applied once we start
+- Reported (2026-10-28): the setup page was laggy, "could it be applied once we start
   the calculation?". The window wrote its inputs into the project at
   every change and listed the line's spans (each section's place along
   the alignments) two to three times per frame.
@@ -13893,13 +13904,15 @@ explained** (decided 2026-10-29)
   (still read when the project opens or another line is worked on), and
   the spans are listed once per version of the line.
 
-**Check windows phase 2 confirmed, with changes (owner, 2026-10-28)**
+**Check windows phase 2 confirmed, with changes** (decided 2026-10-28)
 
 - Case pairs: a rule compares the wires in the same weather case by
   default; its case pairs compare different cases (each at its full
   wind) — kept.
-- **Swing arc between wires** (owner: "please do but explain it clearly
-  on how it works"): the Clearances window's *swing arc* swings the
+- **Swing arc between wires** (**Decision (2026-10-28):** "please do but
+  explain it clearly on how it works"; it replaces "the swing arc stays
+  the ground windows'" of [wire clearances on the ground windows'
+  design](#2026-10-28)): the Clearances window's *swing arc* swings the
   line's wires together by one wind (`ohl_clearance::wire_arc`): per
   windy case and side, the pressure from 0 to the case's, each span at
   its own angle (tan φ linear in the pressure between its still-air and
@@ -13918,14 +13931,15 @@ explained** (decided 2026-10-29)
   (same rule file text or same rules read) is listed under the plugin
   only.
 - Scoped checks solving the whole line, the tables' layout — kept.
-- Corrections (owner: "the functionality stays the same"): the shared
+- Corrections (**Decision (2026-10-28):** "the functionality stays the
+  same"): the shared
   table's cells take a hover text (`Cell::tip`); Thermal rating's heat
   terms on hover and Line parameters' transposition note on a circuit
   are back.
 
-**Optimised sheets: least empty paper, each sheet turned as suits it (owner, 2026-10-28)**
+**Optimised sheets: least empty paper, each sheet turned as suits it** (decided 2026-10-28)
 
-- Owner: "both is always allowed if ticked in the parameters it should
+- **Decision (2026-10-28):** "both is always allowed if ticked in the parameters it should
   mostly avoid empty space".
 - The candidates are ranked by warnings, then **empty paper** (new: the
   panels' width past the route drawn and the profile panel's height above
@@ -13938,15 +13952,15 @@ explained** (decided 2026-10-29)
   the route on portrait. `Optimise::turned_only` keeps only those when
   the same paper is chosen for every route.
 - Warnings stay first: a datum step (a vertical shift of the profile) or
-  cut wires count more than empty paper (owner, same day: keep the
-  vertical shift minimal).
+  cut wires count more than empty paper (**Decision (2026-10-28):** keep
+  the vertical shift minimal).
 - A real mountain line (local check): the sheets chosen went from all
   portrait (3.6 m² empty panels) to landscape and portrait mixed
   (2.7 m²), the same 2 warnings (elevations overlapping).
 
-**A span over a deep valley keeps its wires on the sheet (owner, 2026-10-28)**
+**A span over a deep valley keeps its wires on the sheet** (reported 2026-10-28)
 
-- Owner: on a sheet of a mountain line "some wires are not drawn across
+- Reported (2026-10-28): on a sheet of a mountain line "some wires are not drawn across
   a valley". A span whose ground and wires' lowest points did not fit was
   drawn from the ground's lowest point with its top cut; over a valley
   about 180 m deep at 1:200 the wires were wholly above the panel.
@@ -13955,20 +13969,22 @@ explained** (decided 2026-10-29)
   point with a little ground below), the ground cut at the bottom with a
   break mark and its lowest height written (`ground_cut`), warned. Every
   other case is unchanged.
-- Owner: "in the cases of valleys it makes sense to use a bigger sheet to
+- **Decision (2026-10-28):** "in the cases of valleys it makes sense to use a bigger sheet to
   have most of the area displayed and also keep the vertical shift of
   pylons to a minimal", and "usually vertical is 1:500". The optimised
   paper choice already ranks the fewest warnings (datum steps, cut tops)
   first, so with different sizes allowed it puts valleys on larger
   sheets; the private LeV plan set now proposes 1:500 in height. Whether
-  portrait sheets should be allowed for such lines is the owner's choice
-  (asked).
+  portrait sheets should be allowed for such lines was asked; decided the
+  same day (both orientations whenever ticked), see [optimised
+  sheets](#2026-10-28).
 
 ## 2026-10-27
 
-**Member-capacity extension point for plugins (owner, 2026-10-27)**
+**Member-capacity extension point for plugins** (decided 2026-10-27)
 
-- Approved with the design data ("go ahead with the changes"); secondary
+- **Decision (2026-10-27):** approved with the design data ("go ahead
+  with the changes"); secondary
   once ASCE 10-97 went into the core, built after it so that other codes
   can come as plugins. Optional export `member-capacity` (`code.wit`,
   additive to 0.3, found by name): `methods()` and
@@ -13987,13 +14003,15 @@ explained** (decided 2026-10-29)
 - To confirm: the design data passed as a TOML table rather than a
   record (one format for the plugin to read, the same keys as the files).
 
-**ASCE 10-97 member capacities in the core, the default (owner, 2026-10-27)**
+**ASCE 10-97 member capacities in the core, the default** (decided 2026-10-27)
 
-- The owner, verbatim: "For the tower the asce 10-97 should be an option
-  in the core if safer even the default not a plugin". This overrides,
-  for this method, the standing rule that design-code methods live in
-  plugins; the plugin extension point for other codes stays approved
-  but secondary.
+- **Decision (2026-10-27):** "For the tower the asce 10-97 should be an
+  option in the core if safer even the default not a plugin". This
+  overrides, for this method, the standing rule that design-code methods
+  live in plugins; the plugin extension point for other codes stays
+  approved but secondary. Superseded on 2026-11-11 and 2026-11-18: ASCE
+  10-97 moved out of the core into a bundled plugin, still the default,
+  see [ASCE 10-97 moved out of the core](#2026-11-18-second-round).
 - `[analysis] capacity = "asce10-97"` (the default) or `"simple"`
   (`.ohlfe` version 4; a structure file raised to 8 when OHL-Structure
   sets it; `ohl structures fe --capacity`; OHL-Structure's Design sheet,
@@ -14040,9 +14058,9 @@ explained** (decided 2026-10-29)
   thickness; the bolt shear from `ultimate` (0.62 f_ub on 0.75 A); the
   slenderness limits only said.
 
-**Member design data in the structure model (owner, 2026-10-27)**
+**Member design data in the structure model** (decided 2026-10-27)
 
-- The owner: "go ahead with the changes" — member design data carried in
+- **Decision (2026-10-27):** "go ahead with the changes" — member design data carried in
   the structure model, so that a capacity method (built in, or a plugin)
   has what a design code needs. Per member, optional, in
   `[member.design]` (structure file version 8, `.ohlfe` version 4; older
@@ -14061,7 +14079,7 @@ explained** (decided 2026-10-29)
 - To confirm: the root radius is not a design field (the profile's
   `r` and `width_thickness` cover it); bolts alike at both ends.
 
-**Single angles checked axially by default (owner, 2026-10-27)**
+**Single angles checked axially by default** (decided 2026-10-27)
 
 - From the same comparison: the check added frame end moments to light
   single angles modelled as frames, giving usages 1.2–16 times the tower
@@ -14075,7 +14093,7 @@ explained** (decided 2026-10-29)
   interaction (`.ohlfe` version 4). Other sections keep the interaction.
   Marked as a simplification in the theory page (Member usage).
 
-**Structure solver guards: implausible displacements, stalled P-Delta (owner, 2026-10-27)**
+**Structure solver guards: implausible displacements, stalled P-Delta** (decided 2026-10-27)
 
 - From a comparison of the structure analysis with a commercial tower
   program on a real line's lattice towers (kept privately): a
@@ -14102,12 +14120,12 @@ explained** (decided 2026-10-29)
 - To confirm: the limit of half the structure's size (an error, no
   warning level below it), and 1.2·10⁻⁵ for the second try.
 
-**Check windows: Setup and Results tabs, shared parts, Internal clearances under Wire clearances (owner, 2026-10-27)**
+**Check windows: Setup and Results tabs, shared parts, Internal clearances under Wire clearances** (decided 2026-10-27)
 
 - The second review of the check windows (what is inside them: the order
   of the parts, the scope, the rule editors, the result tables;
   [UI review 2026-10-27](ui-review-2026-10-27.md)) proposed one layout.
-  The owner's answers:
+  Decisions (2026-10-27):
   - "Two tabs, yes": every check window has **Setup** and **Results
     (n)**. The setup scrolls; the results table **fills its tab** (its
     height follows the window: no scroll inside a scroll, no handle).
@@ -14151,7 +14169,7 @@ explained** (decided 2026-10-29)
   Scope); Structure loads, Bill of materials and Spot structures have the
   shared Run footer (their tables unchanged); Performed checks unchanged
   (no footer). Default size 860 × 760 px.
-- **Recommended, applied; the owner may change**: Vegetation, Safety
+- **Recommended, applied** (taken as recommended 2026-10-27): Vegetation, Safety
   volumes and Distance between conductors keep their setup in the
   project (`app.vegetation`, `app.safety_volumes`, `app.phase_distance`,
   `app.unequal_wind` per project line, [data model](data-model.md));
@@ -14175,18 +14193,19 @@ explained** (decided 2026-10-29)
   Galloping, As-built wires; the tables of Structure loads, Bill of
   materials, Safety volumes and Line parameters on `ResultTable`.
 
-**Vegetation: a voltage above a distance table's last row warns in the report (owner, 2026-10-27)**
+**Vegetation: a voltage above a distance table's last row warns in the report** (decided 2026-10-27)
 
-- Asked whether Vegetation should refuse it like the clearance rules: "Yes
-  it should drop a warning in the report". The span is still checked with
+- Asked whether Vegetation should refuse it like the clearance rules:
+  **Decision (2026-10-27):** "Yes it should drop a warning in the
+  report". The span is still checked with
   the last row's distance (on the unsafe side, said), and the report
   lists the spans and the voltage (`VegetationCheck::warnings`, printed by
   `ohl` and shown with the window's notes). The clearance rules keep
   refusing such a voltage before any check.
 
-**Magnetic field window: its inputs kept in the project (owner, 2026-10-27)**
+**Magnetic field window: its inputs kept in the project** (decided 2026-10-27)
 
-- "Save the window inputs with the project": the case, currents and
+- **Decision (2026-10-27):** "Save the window inputs with the project": the case, currents and
   directions, model, earth wires, profiles, limit and points are a project
   setting per project line (`app.magnetic_field.<line>`), written when they
   change (not while dragging or typing), read when the project opens or
@@ -14194,12 +14213,12 @@ explained** (decided 2026-10-29)
   they travel with the project and do not depend on a file path. A read-
   only user keeps changes for the session.
 
-**Check windows: one design, room to breathe, the result's weather case (owner, 2026-10-27)**
+**Check windows: one design, room to breathe, the result's weather case** (decided 2026-10-27)
 
-- The owner: some check windows could be sent to a panel, others were
-  panels already; one design for all of them, more room (lists that can
-  be made taller, longer scrolling rather than cramming), and a clearance
-  result should show the weather case on the span that led to it, as the
+- Asked (2026-10-27): some check windows could be sent to a panel, others
+  were panels already; one design for all of them, more room (lists that
+  can be made taller, longer scrolling rather than cramming), and a
+  clearance result should show the weather case on the span that led to it, as the
   distance between conductors under unequal wind does. Survey:
   [UI review 2026-10-27](ui-review-2026-10-27.md).
 - **One design: every check and result window is a dockable tool window**
@@ -14233,7 +14252,7 @@ explained** (decided 2026-10-29)
   page, or a Distance between conductors pair, clicked, puts its weather
   case **first** in `Model::section_cases` for the sections it involves
   — every view, pick and highlight goes through that function, so each
-  copy stays clickable and highlighted (the owner's rule), the other
+  copy stays clickable and highlighted (the standing rule), the other
   cases drawn after it; the case shown for the line is not changed (the
   Distance between conductors used to change it for the whole line and
   restore it on close: replaced). Said beside the finding in the 3D view
@@ -14251,18 +14270,23 @@ explained** (decided 2026-10-29)
   it (rather than only the result's case); the white note in the 3D view;
   the default list heights; Bill of materials counted among the result
   windows; Spot structures left as a tool window without the 📌.
+  Decided the same day, see [check windows: decisions](#2026-10-27): the
+  list heights and Bill of materials' 📌 confirmed; superseded on
+  2026-10-27: the note in the object's colour without a box (not white),
+  Spot structures dockable like the others.
 
-**Check windows: the owner's answers (owner, 2026-10-27)**
+**Check windows: decisions** (decided 2026-10-27)
 
-- Every check and result window the same: "keep it standard between
-  all". Each check or result window opened from the menus goes through
+- Every check and result window the same: **Decision (2026-10-27):**
+  "keep it standard between all". Each check or result window opened from the menus goes through
   `check_help::window` with a `dockable::Panel` of its own (floating with
   📌, docked state per session); checked against the menus: the
   Clearances page and Spot structures were the last ones left.
-- Bill of materials keeps its 📌; **Spot structures**: "keep it standard
-  too" — dockable (`Panel::Spot`), the shared spacing, its list
+- Bill of materials keeps its 📌; **Spot structures**: **Decision
+  (2026-10-27):** "keep it standard too" — dockable (`Panel::Spot`), the shared spacing, its list
   resizable.
-- **The Clearances page becomes a window**: "yes standardise". A check
+- **The Clearances page becomes a window**: **Decision (2026-10-27):**
+  "yes standardise". A check
   window like the others (`Panel::Clearances`, floating first, 📌/⬈),
   opened from where the page was: Checks › Wire clearances › Show
   results, Check wire clearances (menu, quick bar), Add a rule file, and
@@ -14274,8 +14298,9 @@ explained** (decided 2026-10-29)
   steps). Saved state: the dock layout is not saved between runs (`Tab`
   is not serialized), so no old layout can name the page; nothing to
   migrate.
-- **Resizable lists in the settings windows**: "yes if the list is
-  scrollable and risks getting big". `check_help::list` (a per-list id,
+- **Resizable lists in the settings windows**: **Decision
+  (2026-10-27):** "yes if the list is scrollable and risks getting
+  big". `check_help::list` (a per-list id,
   the old height as default) and the shared spacing in Default values,
   Weather case groups, Merge duplicate weather cases, History, Versions
   (revisions, changes, reviews), Class colours, Survey data display
@@ -14289,10 +14314,10 @@ explained** (decided 2026-10-29)
 - Confirmed as they are: the spacing (`ITEM_SPACING` 10 × 6 px,
   `GRID_SPACING` 14 × 6 px) and the list heights (`LIST_HEIGHT` 320 px).
 
-**Electric and magnetic fields in the core, magnetic field first (owner, 2026-10-27)**
+**Electric and magnetic fields in the core, magnetic field first** (decided 2026-10-27)
 
-- The owner asked for the electric and magnetic fields, the magnetic
-  field first. Biot–Savart and the line charges are textbook, so the
+- **Decision (2026-10-27):** the electric and magnetic fields, the
+  magnetic field first. Biot–Savart and the line charges are textbook, so the
   fields join the line parameters in `ohl-electrical`; an ordinance's
   limits and rules (for Switzerland the NISV: 1 µT at places of sensitive
   use, the thermal limit current, the governing load-flow directions)
@@ -14301,7 +14326,7 @@ explained** (decided 2026-10-29)
   steps 4 (magnetic field) and 5 (electric field); reference the BAFU's
   NISV enforcement guide (2007 draft, sections 2.4, 8.1.4, 8.7).
 
-**Magnetic field, first slice: the choices made (roadmap O18 step 4, 2026-10-27; to confirm by the owner)**
+**Magnetic field, first slice: the choices made** (roadmap O18 step 4, 2026-10-27; to be confirmed)
 
 - **What is reported**: B, the rms of the vector (the guide's equation 2,
   IEC 62110's resultant field), and beside it the cycle's largest value
@@ -14352,14 +14377,14 @@ explained** (decided 2026-10-29)
   (clippy's size rule); no behaviour change. `cross_section` exposes its
   span axis and phase data to the crate (no behaviour change).
 
-**LiDAR clearance checks: speed accepted as it is (owner, 2026-10-27)**
+**LiDAR clearance checks: speed accepted as it is** (decided 2026-10-27)
 
-- "I think the speed up is good now": the point reading keeps its exact
+- **Decision (2026-10-27):** "I think the speed up is good now": the point reading keeps its exact
   corridor (no coarser corridor; the points-read count stays as it is).
 
-**Replace mode: a span drawn again to an older copy of its far end (owner, 2026-10-27)**
+**Replace mode: a span drawn again to an older copy of its far end** (reported 2026-10-27)
 
-- Owner report: importing a by-pass variant left three earth wires
+- Reported (2026-10-27): importing a by-pass variant left three earth wires
   between the substation and the first tower, where one should stay. The
   project held the substation twice, 20 m apart (two lines' exports), and
   the variant drew its spans to the other copy, so the old spans were not
@@ -14368,10 +14393,10 @@ explained** (decided 2026-10-29)
   lacks is now removed when the import has a span from the same structure
   ending within 10 % of the span's length of the project's far end
   (`REPLACED_SPAN_END`); the far end goes too when nothing else hangs on
-  it. Listed with the reason and keepable, removed by default (as the
-  owner wanted here).
+  it. Listed with the reason and keepable, removed by default (as asked
+  in the report).
 
-**Internal clearances: a string's end only with an electrified volume (owner, 2026-10-27)**
+**Internal clearances: a string's end only with an electrified volume** (decided 2026-10-27)
 
 - While a string has no electrified volume, the internal clearance check
   measures only the conductor to the structure: the string's wire point
@@ -14379,10 +14404,10 @@ explained** (decided 2026-10-29)
   surface (nearer than the bare point). A string with electrified
   volumes keeps its end row beside its shapes.
 
-**LiDAR clearance checks: speed, progress, scope, time limit (owner, 2026-10-27)**
+**LiDAR clearance checks: speed, progress, scope, time limit** (reported 2026-10-27)
 
-- The owner's vertical and radial runs on a real project with a design
-  code's preset did not finish (900 s). Measured: the *screen* rules'
+- Reported (2026-10-27): the vertical and radial runs on a real project
+  with a design code's preset did not finish (900 s). Measured: the *screen* rules'
   1000 m (today) became the reach of the wire index, each segment listed
   in some 40 000 cells (single-threaded, unchecked by the time limit);
   then the corridor test of the points on one thread. Now the index
@@ -14408,8 +14433,8 @@ explained** (decided 2026-10-29)
   time spent and left; Stop at any time (the tab got Stop too).
 - **Scope**: the routes and, inside them, the alignments checked, next to
   the circuits and kept the same way: in the rule file's `[check]`
-  (`routes`, `alignments`; the owner: "same storage, same UI pattern" as
-  the circuits) — in both windows and now also in the Clearances tab
+  (`routes`, `alignments`; **Decision (2026-10-27):** "same storage,
+  same UI pattern" as the circuits) — in both windows and now also in the Clearances tab
   (circuits too); default the whole line. A section with a structure on
   a route or alignment chosen is checked whole. `ohl zones --route
   --alignment`; `ohl line --clearance-route --clearance-alignment`
@@ -14423,13 +14448,13 @@ explained** (decided 2026-10-29)
   with what makes a run faster. `ohl zones --time-limit` defaults to it.
 - Built, in active development, not approved yet.
 
-**Soil resistivity measured at the structures (owner, 2026-10-27)**
+**Soil resistivity measured at the structures** (decided 2026-10-27)
 
 - Every structure may carry the soil resistivity measured at it, Ω·m
   (`Structure.soil_resistivity_ohm_m`; none: not measured), typed in the
   Structures table's **soil ρ Ω·m** column or the structure's window.
-  First taken as the footing (earthing) resistance in Ω; the owner
-  corrected it to the soil resistivity.
+  First taken as the footing (earthing) resistance in Ω; corrected the
+  same day to the soil resistivity.
 - The line parameters take on each span the **geometric mean** of its two
   structures' values (one measured: that one; neither: the line's
   `electrical` value, else 100 Ω·m assumed and said with the number of
@@ -14441,7 +14466,7 @@ explained** (decided 2026-10-29)
   projects keep it with the structure. `ohl electrical parameters --soil`
   sets the line's value; measured structures still give theirs.
 
-**Electrical module, first part: cross-sections and line parameters (owner, 2026-10-27; roadmap O18 steps 0 and 1)**
+**Electrical module, first part: cross-sections and line parameters** (decided 2026-10-27; roadmap O18 steps 0 and 1)
 
 - A headless crate `ohl-electrical` (no GUI, no plugin calls). The
   **cross-section** (`CrossSection`) is the one record the electrical
@@ -14476,8 +14501,8 @@ explained** (decided 2026-10-29)
   capacitances (stretches in parallel at one voltage); textbooks average
   the potential coefficients (equal charges) — 0.7–1.4 % apart on the
   lines checked. The program's choice is the physical one; the validation
-  case checks the textbook value from the program's matrices. *To confirm
-  by the owner.*
+  case checks the textbook value from the program's matrices. *To be
+  confirmed.*
 - Frequency from the system, 50 Hz when it gives none (said); DC systems
   left out of the AC parameters (said).
 - `ohl electrical parameters` and Checks › Electrical › Line parameters…
@@ -14486,9 +14511,9 @@ explained** (decided 2026-10-29)
   lecture (2019), Overbye's triple-bundle example, and Carson's integral
   by quadrature (13 cases); see [Line parameters](../theory/line-parameters.md).
 
-**A check plugin may suggest its check's weather (owner, 2026-10-27)**
+**A check plugin may suggest its check's weather** (decided 2026-10-27)
 
-- The owner: the LeV unequal wind check should take 10 °C + 650 Pa by
+- **Decision (2026-10-27):** the LeV unequal wind check should take 10 °C + 650 Pa by
   default; the window took the project's windiest case. A new optional
   export `check-weather` (additive to 0.3) lets a check plugin name the
   weather for a check (temperature, wind pressure, ice or not); the
@@ -14496,14 +14521,15 @@ explained** (decided 2026-10-29)
   chosen (else the windiest of that temperature, else as before). The
   core keeps no code-specific value.
 
-**Screens said plainly and one rule for every voltage (owner, 2026-10-27)**
+**Screens said plainly and one rule for every voltage** (decided 2026-10-27)
 
 - A code's horizontal distance (a lamp post's b = 5 m + 0.01 m/kV in plan,
   a crowd corridor, buildings outside the overpass zone) had to be written
   as "vertical 1000 m within a band of ±b", one rule per voltage since the
-  band was one number, and showed as an absurd 1000 m requirement (owner:
-  "not right"; asked 2026-10-21, decided now: keep the screen, say it
-  plainly; "group the voltages under one rule"). A rule may now be a
+  band was one number, and showed as an absurd 1000 m requirement
+  (reported: "not right"; asked 2026-10-21; **Decision (2026-10-27):**
+  keep the screen, say it plainly; "group the voltages under one
+  rule"). A rule may now be a
   **screen** (`screen = true`): its vertical requirement is b by the wire's
   voltage, every point of its classes within b in plan reported; the
   results give the distance in plan and b ("6.10 m in plan, within b =
@@ -14516,11 +14542,11 @@ explained** (decided 2026-10-29)
   were (2026-10-20/21): a wire at a voltage the table does not list takes
   its next higher row (the larger distance; it had no rule before).
 
-**Plugins may suggest system styles: colour, line code per phase, phase angle (owner, 2026-10-27)**
+**Plugins may suggest system styles: colour, line code per phase, phase angle** (decided 2026-10-27)
 
 - A utility's line-modelling standard gives the circuits' colours by
   their order, a line pattern to tell phases of one colour apart, and the
-  phase angles. The owner: the pattern has to be **per phase** (drawn by
+  phase angles. **Decision (2026-10-27):** the pattern has to be **per phase** (drawn by
   system, all phases of a system share its colour, so the pattern tells
   them apart) — which is OpenOHL's existing line code per phase; and to
   preset the system colours and the phase angles. A new optional export
@@ -14529,7 +14555,7 @@ explained** (decided 2026-10-29)
   only when ticked (off by default: they feed the electrical
   calculations), in one command with the wire colours.
 
-**Another project into this one: an id the import uses twice over (owner report, 2026-10-27)**
+**Another project into this one: an id the import uses twice over** (reported 2026-10-27)
 
 - Importing a re-delivered line into its earlier version stopped with
   "section sec11 → sec13: refused: section sec13 exists already": the
@@ -14539,7 +14565,7 @@ explained** (decided 2026-10-29)
   kept apart) as usual; two of the import at one project object's place:
   the second kept apart, said.
 
-**A shared UI crate for both applications: a plan (owner, 2026-10-27)**
+**A shared UI crate for both applications: a plan** (2026-10-27)
 
 - Both applications keep their own copy of the look (`style.rs`), the
   notices, the hotbar drawing, the glyph test. The plan
@@ -14548,10 +14574,11 @@ explained** (decided 2026-10-29)
   drawing, the check footer.
 - Not built: the separation rule lists what `ohl-structure-app` may use
   besides its own crates (the model and format crates, `ohl-render`,
-  `ohl-plugins`); a new UI crate is not among them, so adding it is the
-  owner's decision before the first step.
+  `ohl-plugins`); a new UI crate is not among them, so adding it awaited
+  a decision before the first step (decided 2026-11-07: the plan
+  approved, see [a shared UI crate, `ohl-ui`](#2026-11-07)).
 
-**One name per object: a sweep (owner, 2026-10-27, partial)**
+**One name per object: a sweep** (decided 2026-10-27, partial)
 
 "Same object, same name everywhere": user-visible texts of both
 applications and the user guide searched for the synonyms the glossary
@@ -14578,7 +14605,7 @@ tool bar), **clamp** as the object on a wire (the glossary retires it
 only as a point). Not swept in this pass: the decision log's old
 entries (kept), comments and rustdoc, the theory pages.
 
-**Clearances tab: a usability pass (owner, 2026-10-27)**
+**Clearances tab: a usability pass** (decided 2026-10-27)
 
 The UI review of 2026-10-26 had skipped "Clearances tab rework". Looked
 at as a line engineer's page; nothing removed, results and formats
@@ -14604,7 +14631,7 @@ unchanged:
   selection) as the other "go to" links do.
 - Not done: screenshots for the docs (none taken in this pass).
 
-**Several objects selected: Shift and Cmd/Ctrl+click (owner, 2026-10-27)**
+**Several objects selected: Shift and Cmd/Ctrl+click** (decided 2026-10-27)
 
 - The selection held one object. Now Shift+click adds, Cmd+click
   (Ctrl+click on Windows and Linux) adds or takes out, in the 3D, plan
@@ -14633,7 +14660,7 @@ unchanged:
 - Not in the cross-section views yet (they highlight the selection
   only).
 
-**The Tables page keeps its rows (owner, 2026-10-27)**
+**The Tables page keeps its rows** (decided 2026-10-27)
 
 - A table's rows were built every frame (each structure's sections
   counted, routes and circuits found, the load types read from the
@@ -14647,7 +14674,7 @@ unchanged:
   revision up. Display only: the same rows; filter, sort and Apply
   unchanged. Measured in performance.md (Tables page).
 
-**The server encodes each broadcast once (owner, 2026-10-27)**
+**The server encodes each broadcast once** (decided 2026-10-27)
 
 - Left open on 2026-10-26 (see "Not done" there): every broadcast
   (edits, locks, the users' list) was serialised to JSON once per client,
@@ -14661,7 +14688,7 @@ unchanged:
   after its edit), the same limits; tests that every receiver holds one
   buffer and that three users receive the same edit.
 
-**Library files the export lacks are added on project import (owner, 2026-10-27)**
+**Library files the export lacks are added on project import** (decided 2026-10-27)
 
 - An export cut off before its cable data imported with no cables and
   every section unsolved. File › New project from another program… and
@@ -14678,7 +14705,7 @@ unchanged:
   wire file). A file of no library kind is refused before reading.
 - No format changes.
 
-**Replace mode: sections crossing the stretch's end are split; circuits the variant lacks are removed (owner, 2026-10-27)**
+**Replace mode: sections crossing the stretch's end are split; circuits the variant lacks are removed** (decided 2026-10-27)
 
 - A project section running through a tower the variant removes and on
   beyond the stretch's end was removed whole, the part outside too. Now
@@ -14691,10 +14718,10 @@ unchanged:
   at all (e.g. one the variant re-equips a tower without) stay removed by
   default, as for the others; the list offers to keep them.
 
-**Imports get everything in, the rules are checked afterwards; curves held flat (owner, 2026-10-27)**
+**Imports get everything in, the rules are checked afterwards; curves held flat** (decided 2026-10-27)
 
-- The owner: "what's important is that the imports get everything in; the
-  rules are to be checked afterwards." A wire file is no longer refused
+- **Decision (2026-10-27):** "what's important is that the imports get
+  everything in; the rules are to be checked afterwards." A wire file is no longer refused
   for one faulty wire type: the wire library leaves that wire type out
   with its reason (`Library::skipped`) and loads the rest; the import
   keeps the file as the export gave it (safe mode no longer strips
@@ -14702,8 +14729,8 @@ unchanged:
   log and library page, `ohl line` warnings).
 - A stress-strain curve that stops rising before 1 % strain, without a
   range given (as some programs export it; an OPGW's aluminium layer turning
-  at 0.63 %), was refused. The owner chose to accept it and hold the
-  curve flat from where it stops rising: the layer takes no more load
+  at 0.63 %), was refused. **Decision (2026-10-27):** accept it and hold
+  the curve flat from where it stops rising: the layer takes no more load
   beyond, the wire stretches more (conservative for clearances, marked as
   such in the theory page), said when the library loads and warned about
   in every state beyond it. With a range given, a curve that turns inside
@@ -14715,11 +14742,11 @@ unchanged:
   section of a joined pair takes the first's system and phase, same
   voltage; else the joining jumper is left out), each mend said in the
   notes, to be checked afterwards. **In Replace mode the variant's names
-  win** (owner, 2026-10-27: the variant is the new state): a project
+  win** (**Decision (2026-10-27):** the variant is the new state): a project
   section joined to an imported one takes the imported one's system and
   phase, and the names run along the whole conductor (the project's
   sections outside the stretch too); in Add mode the project's win.
-- Versions › Project lines › Working tree (owner report, 2026-10-27): the
+- Versions › Project lines › Working tree (reported 2026-10-27): the
   lanes were in the order of the lines' names, and the revisions claimed
   in that order, so a variant whose name sorted first was drawn above the
   line it came from and could take that line's revisions. The lines now
@@ -14730,17 +14757,18 @@ unchanged:
 - Versions › Project lines › Working tree: a project line with nothing
   of its own committed and uncommitted work was drawn joined to its
   source twice (its start ring and its open dot); the open dot now follows
-  its start ring (owner report).
+  its start ring (reported 2026-10-27).
 
-**Another project into this one: Replace mode for a variant, a window that fits (owner, 2026-10-27)**
+**Another project into this one: Replace mode for a variant, a window that fits** (decided 2026-10-27)
 
 - **The window was too big**: with many objects in both, Import went off
   the screen and the window did not scroll. Now what is to settle
   scrolls (its height kept to the screen), and the summary line, Import
   and the status stay below it.
 - **Replace mode, the default** (`ohl_io::import_into::ImportMode`;
-  `ohl project import-into --mode replace|add`): "usually each thing that
-  is the same in both should be replaced by the new one", and an import
+  `ohl project import-into --mode replace|add`): **Decision
+  (2026-10-27):** "usually each thing that is the same in both should be
+  replaced by the new one", and an import
   that covers part of the line is a variant of that stretch — the line
   outside it kept, inside it the import's towers, sections and jumpers
   instead of the project's. What appears in both defaults to the
@@ -14772,11 +14800,11 @@ unchanged:
   the sections that do not solve are only those on two cables whose ids
   the wire library refuses (spaces in the id, from the export).
 
-**Safe mode for projects from other programs; solid wires filling their circle (owner, 2026-10-27)**
+**Safe mode for projects from other programs; solid wires filling their circle** (decided 2026-10-27)
 
 - Exports with faults (an id given twice, empty values, joined sections
   given two systems, a wire file with a cable twice or one that does not
-  load) refused the whole import. The owner asked for a safe mode that
+  load) refused the whole import. Asked (2026-10-27): a safe mode that
   imports what is there with a warning that some things may be missing.
   The host now reads a project plugin's line and wire files as far as they
   read (`ohl_io::projects::line_safe`, `safe_cables`), each fault said as a
@@ -14790,7 +14818,7 @@ unchanged:
   The check guards against unit mistakes (factors of 10 or more): it now
   allows 1 % over the circle for rounded data.
 
-**LiDAR class schemes never block the points; plugins may ship them (owner, 2026-10-27)**
+**LiDAR class schemes never block the points; plugins may ship them** (decided 2026-10-27)
 
 - Since the old names were dropped (2026-10-26), a class scheme file still
   in the old format stopped the LiDAR import (app and `ohl pointcloud
@@ -14804,7 +14832,7 @@ unchanged:
   the manifest, inside the plugin's folder), offered as **From a plugin**
   in the LiDAR import and in Class colours.
 
-**Another project into this one: towers in both, cables by id (owner, 2026-10-27)**
+**Another project into this one: towers in both, cables by id** (decided 2026-10-27)
 
 Found when combining several exports of neighbouring lines that share
 junction towers and cables: every project-plugin import names its wire
@@ -14843,7 +14871,7 @@ either); towers in two exports came in twice or replaced each other.
   structure, section or jumper of the same id was always a duplicate,
   kept as the project's by default: the import lost it. An alignment
   point at the same place alike but for its id is the same.
-- **Cables by id, one of each in the project** (owner, the same day):
+- **Cables by id, one of each in the project** (decided 2026-10-27):
   the import's wire files are read cable by cable; one the project has
   with the same data is left out; a new one is added **to the project's
   wire file** (the first by name when it has several, said in a note),
@@ -14877,9 +14905,9 @@ either); towers in two exports came in twice or replaced each other.
   new and differing, type files); the real exports were checked locally
   only.
 
-**Plugins may suggest wire colours (owner, 2026-10-27)**
+**Plugins may suggest wire colours** (decided 2026-10-27)
 
-- The owner asked for a utility's wire colour table (by owner, voltage,
+- Asked (2026-10-27): a utility's wire colour table (by owner, voltage,
   frequency and phase) to come from its plugin. Plugins could not set or
   suggest colours: a new optional export `wire-colours` (extension point
   `wire-colours`), additive to interface version 0.3 like
@@ -14893,7 +14921,7 @@ either); towers in two exports came in twice or replaced each other.
   command. Nothing is coloured behind the user's back, and a project
   opened without the plugin keeps its colours.
 
-**A plugin held below its asked limits says so when it fails (owner report, 2026-10-27)**
+**A plugin held below its asked limits says so when it fails** (reported 2026-10-27)
 
 - Since the security review (2026-10-26, M6) a WebAssembly plugin whose
   manifest asks for more time or memory runs with the defaults (5 s,
@@ -14909,11 +14937,11 @@ either); towers in two exports came in twice or replaced each other.
   settings (the applications' data folder, found without the window
   library; a test keeps the folder equal to the applications').
 
-**Version 0.0.2: the macOS download holds only the two apps (owner, 2026-10-27)**
+**Version 0.0.2: the macOS download holds only the two apps** (decided 2026-10-27)
 
 - The v0.0.1 disk image also carried the command line, the examples,
-  the licence and a read-me beside the apps. The owner wants the
-  Applications folder kept clean: from 0.0.2 the disk image holds only
+  the licence and a read-me beside the apps. **Decision (2026-10-27):**
+  the Applications folder kept clean: from 0.0.2 the disk image holds only
   OHL-Design, OHL-Structure and the Applications shortcut (the licence is
   inside each app). The `ohl` command line and the example line are a
   separate, optional download on the same release page.
