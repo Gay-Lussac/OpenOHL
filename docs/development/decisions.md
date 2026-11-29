@@ -8,6 +8,75 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-11-29 (owner answers: the joint layout's questions 13 to 27, L34)
+
+The owner answered the open questions of roadmap O44 L34 (relayed by the
+main session). His words, verbatim:
+
+> "25 ok 23 ok 21 ok and write it in the theory it will need to be
+> adapted based on the codes plugins 22 ok 19 how is it in practice? I
+> feel like we should have a plate in such cases. 20 it should make one
+> end flat and use a construction with plates at the other. Mostly from
+> the feet up to the arm's end. If I'm understanding the point
+> correctly. 16 can be removed if approved. Rest as recommended"
+
+What follows from them. Where a line is the main session's **reading**
+of the words rather than the words themselves, it is marked so; the
+owner may correct a reading.
+
+- **25 — ok (as recommended).** Two light ends on the same face of a
+  flange are not stacked on one bolt by default. Stacking is a practice
+  option, off by default, with a pack plate (never a joggle), and the
+  shear plane next to the flange is checked for the sum of the two
+  forces' magnitudes. Not built yet.
+- **23 — ok (as recommended).** Without load cases the checks do not
+  choose a plate's thickness: the least thickness and the bound of the
+  plate's free length do, said in the run's notes. With load cases the
+  checks choose from the stock list, and a bent plate that no listed
+  thickness makes pass is not planned (its end by hand, said). Not built
+  yet.
+- **21 — ok, "write it in the theory it will need to be adapted based
+  on the codes plugins".** The bend check's P·e is bounded by the
+  plate's plastic moment at the bend. This is a change of the bundled
+  code plugins' check, approved by the owner; it is written in the
+  theory, and each code plugin adapts it by its own code. Not built yet.
+- **22 — ok (as recommended).** In the plate buckling row the plate's
+  own holding bolts within the spread hold the plate (as a leg's bolts
+  do); the width's cap and K = 2 stay as the conservative assumptions
+  they are said to be. Not built yet.
+- **19 — "how is it in practice? I feel like we should have a plate in
+  such cases."** *Reading:* an end whose own line runs out of the
+  flange's face gets a plate, not a pull-in; the pull-in (answer 5)
+  stays for a twist only. The line's own angle gets its own limit, a
+  practice value, by default the practice's flatness (2°); above it the
+  end goes onto a plate bent by as much (as before the pull-in) or is
+  left for a hand detail, said. Not built yet.
+- **20 — "it should make one end flat and use a construction with
+  plates at the other. Mostly from the feet up to the arm's end. If I'm
+  understanding the point correctly."** No middle roll. *Reading:* a
+  member that no one roll lays flat at both its ends lies flat at one
+  end, and the other end gets a construction with plates; the flat end
+  is, as a preference ("mostly"), the end met first going from the feet
+  up the body and out along an arm. **Open, asked back to the owner by
+  the main session:** whether a pure twist of 2° to 5° at the far end is
+  still bolted flat (answer 5) or gets a plate too. To be built with a
+  setting for it — default: a twist within the pull-in rule is pulled
+  in, anything else a plate; the other value: always a plate at the far
+  end — and both measured. Not built yet.
+- **16 — "can be removed if approved."** The earlier layout kept at
+  joints the run now leaves may be taken out when the user approves it:
+  a tick in Lay out joints, off by default; the window says how many
+  plates and ends it takes out before Apply; one undo step; a flag on
+  the command line. Never silently. Not built yet.
+- **"Rest as recommended."** 24: the half turn of a member weighed once
+  more where a lap is refused after writing — to build (in work).
+  26: the common bolt as built (both ends moved, the larger shift made
+  least), its limit a practice value. 27: no extra bearing row. 14 and
+  18: accepted. 13, 15, 17: as taken on 2026-11-29. 1, 3 to 7, 9, 11,
+  12: accepted as built or recommended.
+
+No code, format, core or plugin change with this entry.
+
 ## 2026-11-29 (joint layout: one bolt through two light ends and the flange — the owner's answer 2, L34)
 
 Built, in active development, not approved yet

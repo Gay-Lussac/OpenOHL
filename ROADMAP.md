@@ -5567,6 +5567,63 @@ only where it helps):
   > named an extra row with the sum of the two magnitudes (more severe,
   > not the mechanics) → Recommended: no extra row; if the owner wants
   > the margin, a practice option adding it.
+  >
+  > **Answered by the owner 2026-11-29** (his words: *"25 ok 23 ok 21 ok
+  > and write it in the theory it will need to be adapted based on the
+  > codes plugins 22 ok 19 how is it in practice? I feel like we should
+  > have a plate in such cases. 20 it should make one end flat and use a
+  > construction with plates at the other. Mostly from the feet up to
+  > the arm's end. If I'm understanding the point correctly. 16 can be
+  > removed if approved. Rest as recommended"*;
+  > [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-29-owner-answers-the-joint-layouts-questions-13-to-27-l34)).
+  > What follows from them — where it is the main session's reading of
+  > the words, said so:
+  > **(25) answered: as recommended** — two light ends of one face are
+  > not stacked on one bolt by default; stacking becomes a practice
+  > option, off by default, with a pack plate (no joggle), the plane
+  > next to the flange checked for the sum of the two forces'
+  > magnitudes. Not built yet.
+  > **(23) answered: as recommended** — without load cases the checks
+  > do not choose a plate's thickness (the least thickness and the bound
+  > of its free length do, said in the run's notes); with load cases
+  > they choose from the stock list, and a bent plate no listed
+  > thickness makes pass is not planned. Not built yet.
+  > **(21) answered: approved, "write it in the theory … adapted based
+  > on the codes plugins"** — the bend row's P·e bounded by the plate's
+  > plastic moment at the bend: a change of the bundled code plugins'
+  > check, written in the theory, each code plugin adapting it by its
+  > own code. Not built yet.
+  > **(22) answered: as recommended** — the plate's own holding bolts
+  > within the spread hold the plate in the plate buckling row; the
+  > width's cap and K = 2 stay. Not built yet.
+  > **(19) answered: a plate** (*"I feel like we should have a plate in
+  > such cases"*) — reading: an end whose **own line** runs out of the
+  > flange's face is not pulled in; the pull-in stays for a twist only.
+  > The line's own angle gets its own limit, a practice value, default
+  > the practice's flatness (2°); above it the end goes onto a plate
+  > bent by as much, as before the pull-in, or is left for a hand
+  > detail, said. Not built yet.
+  > **(20) answered: no middle roll** (*"it should make one end flat and
+  > use a construction with plates at the other. Mostly from the feet up
+  > to the arm's end"*) — reading: a member no one roll lays flat at
+  > both its ends lies flat at one end and gets a construction with
+  > plates at the other; the flat end is, as a preference ("mostly"),
+  > the end met first going from the feet up the body and out along an
+  > arm. **Open, asked back to the owner:** whether a pure twist of 2°
+  > to 5° at the far end is still bolted flat (answer 5) or gets a plate
+  > too — to be built with a setting for it (default: a twist within the
+  > pull-in rule is pulled in, anything else a plate; the other value:
+  > always a plate at the far end), both measured. Not built yet.
+  > **(16) answered: "can be removed if approved"** — the earlier
+  > layout at joints the run now leaves may be taken out when the user
+  > approves it: a tick in Lay out joints, off by default, the window
+  > saying how many plates and ends it takes out before Apply, one undo
+  > step, a flag on the command line; never silently. Not built yet.
+  > **Rest as recommended** — (24) the half turn weighed once more
+  > where a lap is refused after writing (being built); (26) the common
+  > bolt as built, its limit a practice value; (27) no extra bearing
+  > row; (14), (18) accepted; (13), (15), (17) as taken; (1), (3) to
+  > (7), (9), (11), (12) accepted as built or recommended.
 - [x] L35. **The run made faster** (the owner, 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not
