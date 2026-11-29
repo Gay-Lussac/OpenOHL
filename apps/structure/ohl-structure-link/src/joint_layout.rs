@@ -599,17 +599,18 @@ pub struct LayoutSettings {
     /// bracing and redundants (the review's evidence: one- and two-bolt
     /// ends are nine tenths of the ends on plates); not a standard's value.
     pub lap_bolts_max: usize,
-    /// O44 L34 (lap first's joints written worse, traced 2026-11-28): an
-    /// end lapped that the checks after writing would pull back, put onto
-    /// a plate or leave is first planned again **not lapped** at that
-    /// joint (`PlanCtx::unlapped`). **Off by default**: measured on eight
-    /// private towers (2026-11-29) it changed five joints — four of them
-    /// from whole to not whole (their plan without the lap has a plate
-    /// that nothing holds) — and none of the eleven joints it was built
-    /// for (there the lap is refused another way than through the lapped
-    /// end's own pull-back, plate or leave). Kept as a setting for the
-    /// next measurement of those joints.
-    pub lap_refused_unlapped: bool,
+    /// O44 L34 (the lap's joint-level comparison, question 17's
+    /// recommendation, 2026-11-29): a joint written with its laps
+    /// ([`LayoutSettings::lap_first`]) is weighed, after the checks after
+    /// writing, against its plan without them — laid out with fewer ends,
+    /// or as many on more plates, it is planned again without the lap
+    /// first (`PlanCtx::no_lap`), and should that then lay out less than
+    /// the laps did, with them again and kept so (never a third try). As
+    /// the run's guards weigh the plates between a built-up member's
+    /// angles (L15, L16). On by default; off: a lap the checks after
+    /// writing refuse stays in the plan while the rounds pull its end back
+    /// or put it onto a plate (as before 2026-11-29).
+    pub lap_weighed: bool,
     /// O44 L34 step 3 (the owner's answer 7 of 2026-11-28: a plate's
     /// holding bolts *"at least the members' bolts on the larger side"*; a
     /// plate that cannot get them is not planned). On by default since it
@@ -825,7 +826,7 @@ impl Default for LayoutSettings {
             whole_honest: true,
             lap_first: true,
             lap_bolts_max: LAP_BOLTS_MAX,
-            lap_refused_unlapped: false,
+            lap_weighed: true,
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,
             pull_flat: PULL_FLAT_START,
@@ -3093,12 +3094,14 @@ pub(crate) struct PlanCtx {
     /// out with fewer ends after writing with them than without, or as
     /// many on more plates.
     pub no_level: bool,
-    /// Members not lapped at this joint (O44 L34, lap first, traced on the
-    /// private towers): lapped, their steel or bolts ran into something
-    /// after writing — the joint is planned again as without the lap
-    /// first, before the run's rounds pull the end back or put it onto a
-    /// plate (a lap is kept only where it is written clear).
-    pub unlapped: BTreeSet<String>,
+    /// Planned without the lap first (O44 L34, the lap's joint-level
+    /// comparison, [`LayoutSettings::lap_weighed`]): the run's guard found
+    /// the joint laid out with fewer ends after writing with its laps than
+    /// without them, or as many on more plates (a lap written and refused
+    /// by the checks after writing, the end then pulled back or put onto a
+    /// plate) — a lap is kept only where the joint is written no worse
+    /// with it.
+    pub no_lap: bool,
 }
 
 /// How many faces bolted directly are tried on a plate per joint (L1 b,
@@ -3179,8 +3182,11 @@ fn plan_joint_ctx_work(
     // (L20) Without the level plates' bolts onto their second holders and
     // the plates in their members' own planes farther out (item 2).
     let level_off = ctx.no_level && (s.level_plates || s.own_offset_analysed);
-    let s = if l11_off || between_off || level_off {
+    // (L34) Without the lap first.
+    let lap_off = ctx.no_lap && s.lap_first;
+    let s = if l11_off || between_off || level_off || lap_off {
         plain = LayoutSettings {
+            lap_first: s.lap_first && !lap_off,
             plate_shift: s.plate_shift && !l11_off,
             both_faces: s.both_faces && !l11_off,
             between_plates: s.between_plates && !between_off,
@@ -4156,7 +4162,7 @@ fn plan_avoiding(
             let mut cur = placed.clone();
             let mut lap_ks: BTreeSet<usize> = BTreeSet::new();
             for i in 0..cur.len() {
-                if landed.contains(&cur[i].k) || ctx.unlapped.contains(&strips[cur[i].k].member) {
+                if landed.contains(&cur[i].k) {
                     continue;
                 }
                 let x = &strips[cur[i].k];

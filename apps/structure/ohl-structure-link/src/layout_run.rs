@@ -2195,6 +2195,10 @@ fn lay_out_once(
                         before_plain: BTreeMap::new(),
                         plain_names: BTreeMap::new(),
                         unplain: guard.borrow().unplain.clone(),
+                        lap: BTreeMap::new(),
+                        no_lap: guard.borrow().no_lap.clone(),
+                        lap_tried: BTreeMap::new(),
+                        lap_kept: guard.borrow().lap_kept.clone(),
                     });
                     let turns: BTreeMap<&String, f64> = t.iter().map(|(m, x)| (m, *x)).collect();
                     let p = planned_in(&turns, &turn_s, &scratch)?;
@@ -2620,8 +2624,7 @@ fn lay_out_once(
                       except: &BTreeMap<String, String>,
                       floors: &BTreeMap<String, (f64, String)>,
                       plated: &BTreeSet<String>,
-                      direct: &BTreeSet<String>,
-                      unlapped: &BTreeSet<String>|
+                      direct: &BTreeSet<String>|
          -> Option<JointPlan> {
             let j = details.joint(joint)?;
             let edge = edge_rule(model);
@@ -2636,11 +2639,14 @@ fn lay_out_once(
                     &settings,
                     &order,
                     joint,
-                    (plated, direct, unlapped),
-                    guard.borrow().plain.contains(joint),
-                    guard.borrow().no_l11.contains(joint),
-                    guard.borrow().no_between.contains(joint),
-                    guard.borrow().no_level.contains(joint),
+                    (plated, direct),
+                    [
+                        guard.borrow().plain.contains(joint),
+                        guard.borrow().no_l11.contains(joint),
+                        guard.borrow().no_between.contains(joint),
+                        guard.borrow().no_level.contains(joint),
+                        guard.borrow().no_lap.contains(joint),
+                    ],
                 ),
             );
             p.joins = joins
@@ -2805,6 +2811,30 @@ fn lay_out_once(
                         }
                     }
                 }
+                // O44 L34 (the lap's joint-level comparison, its way
+                // back): a joint the guard planned without the lap first
+                // that lays out less after writing than it did with its
+                // laps — planned with them again, and kept so (the best
+                // plan already known; never a third try). Before the
+                // other guards, which leave such a joint alone in this
+                // pass: its plan without the laps is given up, not
+                // weighed further (L1's guard, taking it for a joint
+                // that laid out nothing, planned it as today and left it
+                // so — measured on a private tower).
+                let mut kept34: Vec<String> = Vec::new();
+                for o in &outcomes {
+                    let Some(&with) = g.lap_tried.get(&o.joint) else {
+                        continue;
+                    };
+                    if g.no_lap.contains(&o.joint)
+                        && !g.plain.contains(&o.joint)
+                        && !back15.contains(&o.joint)
+                        && !kept15.contains(&o.joint)
+                        && worse(outcome(o), with)
+                    {
+                        kept34.push(o.joint.clone());
+                    }
+                }
                 let mut back: Vec<String> = Vec::new();
                 for o in &outcomes {
                     let Some(&n) = g.changed.get(&o.joint) else {
@@ -2816,6 +2846,7 @@ fn lay_out_once(
                         && !g.unplain.contains(&o.joint)
                         && !back15.contains(&o.joint)
                         && !kept15.contains(&o.joint)
+                        && !kept34.contains(&o.joint)
                     {
                         back.push(o.joint.clone());
                     }
@@ -2876,6 +2907,7 @@ fn lay_out_once(
                         && !unback.contains(&o.joint)
                         && !back15.contains(&o.joint)
                         && !kept15.contains(&o.joint)
+                        && !kept34.contains(&o.joint)
                     {
                         back11.push(o.joint.clone());
                     }
@@ -2906,12 +2938,56 @@ fn lay_out_once(
                         && !back11.contains(&o.joint)
                         && !back15.contains(&o.joint)
                         && !kept15.contains(&o.joint)
+                        && !kept34.contains(&o.joint)
                     {
                         back20.push(o.joint.clone());
                     }
                 }
                 for j in &back20 {
                     g.no_level.insert(j.clone());
+                    touched.insert(j.clone());
+                }
+                // O44 L34's guard (the lap's joint-level comparison,
+                // [`LayoutSettings::lap_weighed`]): a joint the lap first
+                // changed laid out with fewer ends than its plan without
+                // it lays out, or as many on more plates (a lap written
+                // and refused by the checks after writing, its end then
+                // pulled back or put onto a plate) — planned again without
+                // it; what it laid out with its laps kept, to come back
+                // to. Last of the guards: a joint another guard plans
+                // again in this pass is weighed after that.
+                let guarded = |j: &String| {
+                    back.contains(j)
+                        || unback.contains(j)
+                        || back11.contains(j)
+                        || back15.contains(j)
+                        || kept15.contains(j)
+                        || back20.contains(j)
+                        || kept34.contains(j)
+                };
+                let mut back34: Vec<String> = Vec::new();
+                for o in &outcomes {
+                    let Some(&alt) = g.lap.get(&o.joint) else {
+                        continue;
+                    };
+                    let now = outcome(o);
+                    if worse(now, alt)
+                        && !g.no_lap.contains(&o.joint)
+                        && !g.plain.contains(&o.joint)
+                        && !g.lap_kept.contains(&o.joint)
+                        && !guarded(&o.joint)
+                    {
+                        back34.push(o.joint.clone());
+                        g.lap_tried.insert(o.joint.clone(), now);
+                    }
+                }
+                for j in &back34 {
+                    g.no_lap.insert(j.clone());
+                    touched.insert(j.clone());
+                }
+                for j in &kept34 {
+                    g.no_lap.remove(j);
+                    g.lap_kept.insert(j.clone());
                     touched.insert(j.clone());
                 }
                 for j in &back {
@@ -2939,6 +3015,8 @@ fn lay_out_once(
                     || !back15.is_empty()
                     || !kept15.is_empty()
                     || !back20.is_empty()
+                    || !back34.is_empty()
+                    || !kept34.is_empty()
                 {
                     drop(g);
                     if settings.onto_search {
@@ -3623,17 +3701,8 @@ fn plans_of(
     let mut out: BTreeMap<String, JointPlan> = BTreeMap::new();
     let mut g = guard.borrow_mut();
     let in_plan = settings.more_plates;
-    let ctx_with = |j: &str, plain: bool, no_l11: bool, no_between: bool, no_level: bool| {
-        ctx_of(
-            settings,
-            order,
-            j,
-            (&BTreeSet::new(), &BTreeSet::new(), &BTreeSet::new()),
-            plain,
-            no_l11,
-            no_between,
-            no_level,
-        )
+    let ctx_with = |j: &str, f: [bool; 5]| {
+        ctx_of(settings, order, j, (&BTreeSet::new(), &BTreeSet::new()), f)
     };
     // (Speed only, 2026-11-28: the plans the pass below asks for at every
     // joint — its own, and today's for the guard — worked out side by side
@@ -3641,16 +3710,17 @@ fn plans_of(
     // pass itself in its order, as before, finds them. Which joints take a
     // plan of their kind is known without planning: the first of a kind in
     // the order plans.)
-    let warmed: BTreeMap<(&str, [bool; 4]), crate::memo::Key> = {
+    let warmed: BTreeMap<(&str, [bool; 5]), crate::memo::Key> = {
         let mut will_plan: BTreeSet<&str> = BTreeSet::new();
         let mut items: Vec<(&crate::JointDetail, Vec<crate::joint_layout::PlanCtx>)> = Vec::new();
-        let mut flags: Vec<Vec<[bool; 4]>> = Vec::new();
+        let mut flags: Vec<Vec<[bool; 5]>> = Vec::new();
         for j in &joints {
             let f = [
                 g.plain.contains(&j.id),
                 g.no_l11.contains(&j.id),
                 g.no_between.contains(&j.id),
                 g.no_level.contains(&j.id),
+                g.no_lap.contains(&j.id),
             ];
             let any = f.iter().any(|x| *x);
             let mapped = !any
@@ -3665,13 +3735,13 @@ fn plans_of(
                 }
             }
             if in_plan && !f[0] {
-                fs.push([true, f[1], f[2], f[3]]);
+                fs.push([true, f[1], f[2], f[3], f[4]]);
             }
             if !fs.is_empty() {
                 items.push((
                     *j,
                     fs.iter()
-                        .map(|f| ctx_with(&j.id, f[0], f[1], f[2], f[3]))
+                        .map(|f| ctx_with(&j.id, *f))
                         .collect(),
                 ));
                 flags.push(fs);
@@ -3700,19 +3770,23 @@ fn plans_of(
         let no_l11 = g.no_l11.contains(&j.id);
         let no_between = g.no_between.contains(&j.id);
         let no_level = g.no_level.contains(&j.id);
+        let no_lap = g.no_lap.contains(&j.id);
+        let own_with5 =
+            |plain: bool, no_l11: bool, no_between: bool, no_level: bool, no_lap: bool| {
+                let f = [plain, no_l11, no_between, no_level, no_lap];
+                crate::joint_layout::plan_joint_ctx_keyed(
+                    warmed.get(&(j.id.as_str(), f)).copied(),
+                    j,
+                    settings,
+                    &edge,
+                    &BTreeMap::new(),
+                    &BTreeMap::new(),
+                    crate::joint_layout::NODE_LIMIT,
+                    &ctx_with(&j.id, f),
+                )
+            };
         let own_with4 = |plain: bool, no_l11: bool, no_between: bool, no_level: bool| {
-            crate::joint_layout::plan_joint_ctx_keyed(
-                warmed
-                    .get(&(j.id.as_str(), [plain, no_l11, no_between, no_level]))
-                    .copied(),
-                j,
-                settings,
-                &edge,
-                &BTreeMap::new(),
-                &BTreeMap::new(),
-                crate::joint_layout::NODE_LIMIT,
-                &ctx_with(&j.id, plain, no_l11, no_between, no_level),
-            )
+            own_with5(plain, no_l11, no_between, no_level, no_lap)
         };
         let own_with3 = |plain: bool, no_l11: bool, no_between: bool| {
             own_with4(plain, no_l11, no_between, no_level)
@@ -3721,7 +3795,7 @@ fn plans_of(
         let own = |plain: bool| own_with(plain, no_l11);
         let mut p = match kinds
             .get(&j.id)
-            .filter(|_| !plain && !no_l11 && !no_between && !no_level)
+            .filter(|_| !plain && !no_l11 && !no_between && !no_level && !no_lap)
             .and_then(|l| planned.get(&l.of).map(|p| (l, p)))
         {
             Some((l, rep)) => {
@@ -3733,7 +3807,7 @@ fn plans_of(
             }
             None => {
                 let p = own(plain);
-                if !plain && !no_l11 && !no_between && !no_level {
+                if !plain && !no_l11 && !no_between && !no_level && !no_lap {
                     planned.insert(j.id.clone(), p.clone());
                 }
                 p
@@ -3823,6 +3897,24 @@ fn plans_of(
                     .insert(j.id.clone(), (pre.ends.len(), pre.plates.len()));
             }
         }
+        // O44 L34 (the lap's joint-level comparison): the plan without the
+        // lap first, for the guard (only where an end is lapped).
+        // (The entry of a pass before, planned otherwise, out first.)
+        if !plain && !no_lap {
+            g.lap.remove(&j.id);
+        }
+        if !plain
+            && !no_lap
+            && settings.lap_first
+            && settings.lap_weighed
+            && p.ends.iter().any(|e| e.lapped)
+        {
+            let pre = own_with5(false, no_l11, no_between, no_level, true);
+            if pre.ends != p.ends || pre.plates != p.plates {
+                g.lap
+                    .insert(j.id.clone(), (pre.ends.len(), pre.plates.len()));
+            }
+        }
         // L1 (b, c in the plan): today's plan of the joint, for the guard.
         if in_plan && !plain {
             let today = own(true);
@@ -3843,16 +3935,12 @@ fn plans_of(
 /// What the run tells joint `j`'s plan: the members put onto a plate by the
 /// clash rounds (L1 b), those bolted directly instead of on a plate (L2 c),
 /// of the tower's body (L1 c), planned as today (the guard).
-#[allow(clippy::too_many_arguments)]
 fn ctx_of(
     settings: &LayoutSettings,
     order: &JointOrder,
     j: &str,
-    (plated, direct, unlapped): (&BTreeSet<String>, &BTreeSet<String>, &BTreeSet<String>),
-    plain: bool,
-    no_l11: bool,
-    no_between: bool,
-    no_level: bool,
+    (plated, direct): (&BTreeSet<String>, &BTreeSet<String>),
+    [plain, no_l11, no_between, no_level, no_lap]: [bool; 5],
 ) -> crate::joint_layout::PlanCtx {
     crate::joint_layout::PlanCtx {
         plated: plated.clone(),
@@ -3862,7 +3950,7 @@ fn ctx_of(
         no_l11,
         no_between,
         no_level,
-        unlapped: unlapped.clone(),
+        no_lap,
     }
 }
 
@@ -3917,6 +4005,22 @@ struct Guard {
     /// O44 L32: the joints taken back to their plan before L1's guard
     /// (it laid them out worse), not guarded so again.
     unplain: BTreeSet<String>,
+    /// O44 L34 (the lap's joint-level comparison,
+    /// [`LayoutSettings::lap_weighed`]): the joints whose plan the lap
+    /// first changed, with the ends and plates their plan without it lays
+    /// out; a joint laid out with fewer ends after the clash rounds, or as
+    /// many on more plates, is planned again without it
+    /// ([`Guard::no_lap`]).
+    lap: BTreeMap<String, (usize, usize)>,
+    /// O44 L34: the joints planned without the lap first.
+    no_lap: BTreeSet<String>,
+    /// O44 L34: the joints planned without the lap first by the guard,
+    /// with the ends and plates they laid out with their laps after
+    /// writing.
+    lap_tried: BTreeMap<String, (usize, usize)>,
+    /// O44 L34: the joints planned with their laps again (without them
+    /// they laid out less), no longer guarded so.
+    lap_kept: BTreeSet<String>,
 }
 
 /// Join `x` at joint `j` written into `doc` (its end's `kind` and `onto`,
@@ -4193,7 +4297,6 @@ type Replan<'a> = dyn Fn(
         &BTreeMap<String, (f64, String)>,
         &BTreeSet<String>,
         &BTreeSet<String>,
-        &BTreeSet<String>,
     ) -> Option<JointPlan>
     + 'a;
 
@@ -4296,9 +4399,6 @@ fn write_rounds(
     // L2 (c): the members at each joint bolted directly for a clash instead
     // of on their plate.
     let mut directed: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-    // (L34, traced) The members at each joint lapped whose lap ran into
-    // something after writing: not lapped there again.
-    let mut unlapped: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     // The plates' outlines cut at the heel, by joint and plate (kept while
     // the joint's plan stays).
     let mut outlines: BTreeMap<(String, usize), Vec<[f64; 3]>> = BTreeMap::new();
@@ -4322,7 +4422,6 @@ fn write_rounds(
         floors.insert(o.joint.clone(), c.floors.clone());
         plated.insert(o.joint.clone(), c.plated.clone());
         directed.insert(o.joint.clone(), c.directed.clone());
-        unlapped.insert(o.joint.clone(), c.unlapped.clone());
         for (k, x) in &c.outlines {
             outlines.insert((o.joint.clone(), *k), x.clone());
         }
@@ -5021,35 +5120,6 @@ fn write_rounds(
             if bad.is_empty() {
                 continue;
             }
-            // O44 L34 (lap first, the joints it wrote worse traced on the
-            // private towers, 2026-11-28): an end lapped onto its flange
-            // that the checks after writing would pull back, put onto a
-            // plate or leave is first **not lapped** — the joint planned
-            // again as it is planned without the lap for that end (L5's
-            // sideways move, a plate with its holding bolts…), nothing else
-            // asked of it. Before, the lap kept its place in the plan (it
-            // comes before those) while the rounds pulled it back three
-            // times and then put it onto a plate: joints bolted directly
-            // or whole without the lap ended on plates or not whole.
-            // ([`LayoutSettings::lap_refused_unlapped`], off by default:
-            // measured on the eight towers it changed five joints, four
-            // for the worse, and none of the eleven traced.)
-            let ul = unlapped.entry(o.joint.clone()).or_default();
-            let laps: Vec<String> = o
-                .plan
-                .ends
-                .iter()
-                .filter(|_| ask.settings.lap_refused_unlapped)
-                .filter(|e| e.lapped && !ul.contains(&e.member))
-                .filter(|e| out.contains_key(&e.member) || pull.contains_key(&e.member))
-                .map(|e| e.member.clone())
-                .collect();
-            for m in &laps {
-                out.remove(m);
-                pull.remove(m);
-                ul.insert(m.clone());
-            }
-            let ul = ul.clone();
             for m in out.keys() {
                 pull.remove(m);
             }
@@ -5121,7 +5191,7 @@ fn write_rounds(
                             pl: &BTreeSet<String>,
                             dl: &BTreeSet<String>| {
                 (round + 1 < CLASH_ROUNDS)
-                    .then(|| (r.replan)(&o.joint, ex, fl, pl, dl, &ul))
+                    .then(|| (r.replan)(&o.joint, ex, fl, pl, dl))
                     .flatten()
             };
             let mut again = plan_now(ex, fl, &pl, &dl);
@@ -5248,7 +5318,6 @@ fn write_rounds(
                 floors: floors.get(&o.joint).cloned().unwrap_or_default(),
                 plated: plated.get(&o.joint).cloned().unwrap_or_default(),
                 directed: directed.get(&o.joint).cloned().unwrap_or_default(),
-                unlapped: unlapped.get(&o.joint).cloned().unwrap_or_default(),
                 outlines: outlines
                     .iter()
                     .filter(|((j, _), _)| j == &o.joint)
@@ -5334,9 +5403,6 @@ struct Checked {
     plated: BTreeSet<String>,
     /// The members its clashes bolted directly instead of on a plate (L2 c).
     directed: BTreeSet<String>,
-    /// The members lapped whose lap ran into something after writing: not
-    /// lapped at this joint (L34).
-    unlapped: BTreeSet<String>,
     /// Its plates' outlines cut at the heel, by plate.
     outlines: Vec<(usize, Vec<[f64; 3]>)>,
     /// Its clashes after.

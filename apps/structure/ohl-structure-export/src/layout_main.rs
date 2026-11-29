@@ -107,6 +107,13 @@ struct RunArgs {
     /// notes with NOT ON THE SAFE SIDE). 0: never — as before.
     #[arg(long, default_value_t = ohl_structure_link::PULL_FLAT_START)]
     pull_flat: f64,
+    /// O44 L34: a joint written with a lapped end is not weighed against
+    /// its plan without the lap, as before 2026-11-29 (by default a joint
+    /// that lays out fewer ends with its laps after the checks after
+    /// writing, or as many on more plates, is planned again without
+    /// them, and with them again should that lay out less).
+    #[arg(long)]
+    laps_unweighed: bool,
     /// How many threads plan joints side by side (0: one per core of the
     /// machine; 1: one after another). The result is the same on any
     /// number.
@@ -158,6 +165,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         two_plates: !a.no_two_plates,
         whole_honest: !a.whole_as_before,
         pull_flat: a.pull_flat,
+        lap_weighed: !a.laps_unweighed,
         ..Default::default()
     };
     let settings = if a.plates_as_before {
