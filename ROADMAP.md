@@ -5441,6 +5441,82 @@ only where it helps):
     270 stay on these files) — the limit has to reach those too (the
     marks taken out of the run's planning copy); then the practice
     value, measured again (question 33).
+  - [x] (2026-11-29) **Decision 19 finished: an end whose own line runs
+    out of the flange's face gets a plate — on by default, a value of
+    the detailing practice** (this replaces the item above; in active
+    development). **Decision (2026-11-29):** *"I feel like we should
+    have a plate in such cases."* A light end a few degrees off its
+    flange is pulled in only where its own line runs at most 2° out of
+    the face (a twist) — the flatness, the program's value, the
+    detailing practice's `limits.pull_in_line_deg` (0° to 5°, the
+    editor's *Bolted flat: the end's own line out of the face, at
+    most*; **structure file version 34** where a file's practice gives
+    it, the practice's own version 3; `LayoutSettings::pull_flat_line`,
+    `ohl-structure-layout run --pull-flat-line`) —; else onto a plate
+    bent by as much, or left for a hand detail where none fits, said.
+    **It reaches every end**: a run takes the marks of a file laid out
+    before out of its planning copy and decides each end anew (tested);
+    the "171 ends that stay pulled in" were a counting mistake (the
+    notes of the ends refused counted as ends pulled in). Measured on
+    the eight private towers (no limit of the line's own → 2°): ends
+    pulled in 512 → 215, **none with its line more than 2° out** (270
+    before); joints whole 3 473 → 3 420 (6 gained, 59 lost), 33 joints
+    better and 248 worse, ends laid out 12 941 → 12 752, plates 4 999 →
+    5 072 (bent 479 → 585), the run's time the same. **The ends no
+    longer pulled in, traced**: 99 go onto a plate bent by as much; 176
+    that were bolted flat are left for a hand detail, said — about 110
+    because they bolt onto a built-up member (a plate on a built-up
+    member's angle is not laid out: J6's rest, decision 31), 20 to 28
+    with their back on the flange's inner face running towards the
+    angle's other leg, 11 to 29 where no bent plate fits, 11 whose
+    plate cannot get its holding bolts. Of the 59 joints no longer
+    whole 41 have such an end, 18 are knock-ons (a neighbour's new bent
+    plate, another turn). Tried and taken out again: such an end
+    planned on the face its back is turned to (7 joints more whole, 47
+    worse).
+  - [x] (2026-11-29) **The half turn weighed again where a lap is
+    refused after writing (question 24): traced, on by default**
+    (`LayoutSettings::lap_turn_again`, `ohl-structure-layout run
+    --no-lap-turn-again`). Without a limit of the line's own the case
+    does not arise in the layout the run keeps (the member's end there
+    is on a plate; the files the same on and off). With the line's
+    limit at 2° it does: the two members of each tower concerned are
+    turned and stay turned — **six joints more laid out whole, none
+    worse** (in the numbers above).
+  - [ ] (2026-11-29) **One end flat, plates at the other (decision
+    20).** **Decision (2026-11-29):** *"it should make one end flat and
+    use a construction with plates at the other. Mostly from the feet
+    up to the arm's end."*; on the far end: *"For 20 ok for 2 to 5
+    degrees to bolt it flat"*. Read and measured: the run makes no
+    middle roll (one roll only where every end lies flat within 2°); at
+    the far end a twist of 2° to 5° is bolted flat and anything else
+    gets a plate — that is decision 19's rule, on. The flat end is the
+    first bottom up, then out, where the member lies flat at none of
+    its ends; where it lies flat at one it stays so. **Built and
+    measured, off by default**: the first end also where another end
+    lies flat (`LayoutSettings::first_end_flat`, `ohl-structure-layout
+    run --first-end-flat`; each roll said and recorded) — on the eight
+    private towers 535 members so turned, joints whole 3 414 → 3 399
+    (13 gained, 28 lost), joints better / worse 113 / 134. Fewer joints whole, so not
+    on: open question 34.
+  - [ ] **Decision 16, not built yet**: the tick in Lay out joints that
+    takes the earlier layout out at the joints the run now leaves (off
+    by default; the window saying before the run how many plates and
+    ends go and where; one undo step; a flag on the command line; the
+    run's notes saying what went).
+  - [x] (2026-11-29) **The count read again with decisions 19, 20 and
+    28** (the eight private towers, 6 852 joints): **3 420 joints whole
+    of the 6 365 the layout can lay out** (decision 28: the 487 with
+    nothing to lay out — 329 where only built-up members end, 158 where
+    every member runs on or nothing bolts — counted apart, neither
+    whole nor left); before decision 19: 3 473 of 6 365. What decision
+    19 moved: the family "a leg off the flange it bolts onto" grows by
+    the ends no longer pulled in (176 ends, 41 joints; about 110 of the
+    ends at built-up members: decision 31 reaches them); the ranking of
+    the families is unchanged — a leg off the flange, built-up members,
+    a plate that cannot be held, refused after writing, the inner face.
+    In the windows and the command line the share is still shown of all
+    joints asked: to change with the next part.
   - [x] (2026-11-29) **Where the missing half is, counted** (no code;
     the eight private towers as the shared bolt left them: 6 852 joints,
     3 473 whole). Of the 3 379 not whole, 487 have nothing the layout
@@ -5753,16 +5829,22 @@ only where it helps):
   32. **The half turn weighed again changes nothing.** Built (decision
       24) but without effect on the eight towers. Recommended: keep it
       off; trace on the six joints why the run takes the turn back before
-      spending more on it. Being built.
+      spending more on it. **Done 2026-11-29**: traced — without decision
+      19's limit the case does not arise in the layout the run keeps;
+      with it the turn is made and stays, six joints more whole, none
+      worse: on by default.
   33. **Decision 19 on files laid out with the pull-in.** It holds so far
       for ends decided anew; the ends already marked stay pulled in.
       Recommended: make the limit reach them (next), then judge the 59
       joints no longer whole — their ends now ask for a plate bent by 2°
-      to 5° that often does not fit. Being built.
+      to 5° that often does not fit. **Done 2026-11-29**: the limit
+      reaches every end (it did: the first count was mistaken), on by
+      default, a value of the detailing practice; the joints lost traced
+      — mostly ends bolting onto a built-up member (decision 31).
 
   **Still to build** (decided, in this order where one is given):
-  - Decisions 32 and 33 (being built), then decision 19's practice value,
-    measured again.
+  - (Done 2026-11-29: decisions 32 and 33 and decision 19's practice
+    value, measured again — the items above.)
   - The approved review points not built: the shared bolt widened (a
     light end on the other face, 85 joints); clipped corners (9: the heel
     rule of the lap is what a clip relaxes; the clip drawn, its net
@@ -5778,15 +5860,35 @@ only where it helps):
     with the member's force, else by hand), with the bend row's P·e bound
     (21) and the holding bolts in the buckling row (22).
   - Stacking as a practice option (25, at most 430 joints); the earlier
-    layout taken out on a tick (16); one end flat, plates at the other
-    (20); the shared bolt's limit a practice value (26).
-  - The joints with nothing to lay out counted apart (28); a level plate
+    layout taken out on a tick (16); the shared bolt's limit a practice
+    value (26). (One end flat, plates at the other, 20: read and
+    measured 2026-11-29, the item above — open question 34.)
+  - The joints with nothing to lay out counted apart (28: in the
+    roadmap's numbers since 2026-11-29 — 3 420 whole of 6 365 —, in the
+    windows and the command line still to do); a level plate
     for a plan's members (29, 233 joints); a refused half turn weighed
     over the member's joints (30, about 300); built-up members (31, J6's
     rest: 576), then a plate joining ends where nothing runs through
     (129).
 
-  **Open questions:** none; questions 32 and 33 are being built.
+  **Open questions** (2026-11-29, each with its recommendation):
+  34. **Decision 20's "mostly from the feet up".** Turning a member that
+      lies flat at one end to its first end bottom up, then out, lays
+      out fewer joints whole (3 414 → 3 399: 13 gained, 28 lost; 535
+      members turned; 113 joints better, 134 worse). Recommended: keep
+      it off — the first end where the member lies flat at none, else
+      the end that lies flat —; if the first end is wanted more often,
+      weigh it member by member (kept only where the member's joints
+      are no worse), with decision 30's weighing.
+  35. **The line's limit of the ends bolted flat costs 53 joints whole
+      net**, nearly all at built-up members where no plate is laid out
+      yet. Recommended: keep the limit at 2° (decision 19); decision 31
+      brings those ends back; a practice that cranks ends may give up
+      to 5°.
+  36. **An end at most 5° off planned on the face its back is turned
+      to** instead of the face its line leaves from was measured and
+      taken out (7 joints more whole, 47 worse). Recommended: leave it
+      out; look at it again with decision 31.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not

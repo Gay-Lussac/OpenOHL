@@ -8,6 +8,78 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-11-29 (joint layout: decision 19 finished — a plate where an end's own line runs out of the face, on by default, a practice value; the half turn after a refused lap on; decision 20 read and measured; decisions 28 to 31 — L34)
+
+Built, in active development, not approved yet (roadmap O44 L34).
+
+- **Decision (2026-11-29):** *"28 to 31 ok as recommended"* (recorded
+  in the roadmap's list). Of it here: (28) the joints with nothing the layout lays out are counted apart: the share
+  reads joints whole of the joints the layout can lay out (the eight
+  private towers: 3 420 of 6 365; 487 apart). In the roadmap's numbers
+  now; the windows and the command line still show the share of all
+  joints asked. (29) a level plate for a horizontal plan's members,
+  (30) a refused half turn weighed as a sum over the member's joints,
+  (31) built-up members (J6's rest) after (29): approved, not built.
+- **Decision 19 finished.** **Decision (2026-11-29):** *"I feel like we
+  should have a plate in such cases."* `LayoutSettings::pull_flat_line`
+  is 2° by default (`PULL_FLAT_LINE`, the flatness — the program's
+  value, not a code's). It is a value of the detailing practice:
+  `DetailingPractice::pull_in_line_deg`, `limits.pull_in_line_deg`, 0°
+  to 5° (`PULL_IN_LINE_RANGE`), the editor's line *Bolted flat: the
+  end's own line out of the face, at most*, the plugin's answer read
+  the same way.
+- **File format: structure file version 34**
+  (`ohl_structures::LAYOUT_PRACTICE_PULL_LINE_VERSION`) — written only
+  where a file's own `[layout_practice.limits]` gives
+  `pull_in_line_deg`; the practice's own format version 3
+  (`practice::VERSION_3`), written only where the value is not the
+  default; versions 1 and 2 as before. A core constant only (the
+  version number and its note); no engine, WIT or plugin change.
+- **The rule did reach every end**: `strip` takes the record's marks of
+  a file laid out before out of the planning copy; the "171 ends that
+  stay" were the notes of the ends refused counted as ends pulled in.
+  A test lays a joint out at 5°, runs it again at 2° and gets the file
+  of the run never laid out.
+- **Measured** (eight private towers; before → the default now): ends
+  pulled in 512 → 215 (their line more than 2° out: 270 → 0), joints
+  whole 3 473 → 3 420 (6 gained, 59 lost), 33 better, 248 worse, ends
+  laid out 12 941 → 12 752, plates 4 999 → 5 072 (bent 479 → 585). Of
+  the ends no longer pulled in 99 go onto a bent plate and 176 are
+  left, said: about 110 at built-up members (no plate on a built-up
+  member's angle yet), 20 to 28 on the inner face running towards the
+  other leg, 11 to 29 where no bent plate fits, 11 without room for
+  holding bolts.
+- **The words of an end off its flange at a built-up member** say what
+  it is (*"its bolted leg lies 3° off … the plate bent by as much would
+  lie on …, which is built up"*); before: *"its bolts do not all land
+  on …'s flange"*. In the list of joints left such an end is now in the
+  class "leg off the flange".
+- **Tried, not kept**: an end at most 5° off planned on the face its
+  back is turned to (7 joints more whole, 47 worse) — taken out.
+- **Question 24: on by default** (`lap_turn_again`,
+  `--no-lap-turn-again`). With the line's limit at 2°: six joints more
+  whole, none worse. Without the limit the case does not arise in the
+  layout the run keeps (files the same on and off).
+- **Decision 20, read and measured.** **Decision (2026-11-29):** *"it
+  should make one end flat and use a construction with plates at the
+  other. Mostly from the feet up to the arm's end."*; *"For 20 ok for 2
+  to 5 degrees to bolt it flat"*. The run makes no middle roll; with
+  decision 19 the far end is a twist bolted flat or a plate. New
+  setting `LayoutSettings::first_end_flat` (`--first-end-flat`), **off
+  by default**: a member lying flat at an end that is not its first
+  bottom up, then out, turned to the first — 535 members on the
+  eight towers, joints whole 3 414 → 3 399 (13 gained, 28 lost), better / worse
+  113 / 134. Open question 34.
+- **Not built**: decision 16's tick (the earlier layout taken out at
+  the joints left).
+- Interfaces: `LayoutSettings::pull_flat_line` (default changed),
+  `first_end_flat` (new), `lap_turn_again` (default changed);
+  `DetailingPractice::pull_in_line_deg`, `has_pull_in_line`,
+  `practice::{VERSION_3, PULL_IN_LINE_RANGE}`;
+  `LAYOUT_PRACTICE_PULL_LINE_VERSION`, `STRUCTURE_FILE_VERSION` 34;
+  command line `--pull-flat-line` (default 2), `--first-end-flat`,
+  `--no-lap-turn-again` (was `--lap-turn-again`).
+
 ## 2026-11-29 (joint layout: small repairs, the count of the joints not whole, decision 19's first part — L34)
 
 Built, in active development, not approved yet (roadmap O44 L34).
