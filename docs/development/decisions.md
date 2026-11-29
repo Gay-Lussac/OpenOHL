@@ -1325,7 +1325,7 @@ development, not approved yet;
 
 **The optional climbing check takes every member, not only the flat ones**
 (a safety gap: [theory](../theory/structures-fe.md#optional-checks-redundant-members-force-climbing-load)).
-Since 2026-11-15 `[analysis] climbing_load` checked only the members within
+Since [2026-11-15](#2026-11-15) `[analysis] climbing_load` checked only the members within
 30° of the horizontal and said the steeper ones NOT ON THE SAFE SIDE. The
 30° was our own limit: ASCE 10-97 commentary C2.2 speaks of members "used
 for support by maintenance personnel when climbing", whatever their slope,
@@ -8870,7 +8870,9 @@ yet):
   simply supported, own weight added, against first yield (ASCE 10-97
   commentary C2.2, PDF p. 38: 1100 N "applied independently of all other
   loads without permanent distortion"); a list of its own, not in the load
-  cases' usage. Steeper members not checked (said).
+  cases' usage. Steeper members not checked (said) — superseded on
+  2026-11-25: every member, whatever its slope, see [the climbing load
+  on every member](#2026-11-25-structure-analysis-the-climbing-load-on-every-member-whatever-its-slope).
 - **A joint moving far against its own members**: a warning (not a
   refusal) when a joint moves more than 10 % of its members' mean length
   relative to the mean of their other ends — the sagging grillage the
@@ -9431,7 +9433,12 @@ not approved yet:
   *Load cases…* (the library, the same form) and *Load cases per group…*
   (a new window on the check pages' guidelines: numbered sections with
   (?) help and a user guide page of its own, every change one command).
-- **Groups only.** A structure takes the union of the cases of the groups
+- **Groups only.** **Earlier decision (2026-11-03):** "on each pylon you
+  should have a load case for structure that can be different per
+  structure and composed of cases from the library" — a set of its own
+  per structure, else its type's ([2026-11-03](#2026-11-03)). **Decision
+  (2026-11-15):** the plan of 2026-11-14 approved ("go ahead with your
+  recommendations"): groups only. A structure takes the union of the cases of the groups
   it is in (two groups: both, the safe side); in no group, every case; in
   groups ticking none only, none (the former *takes no load case*). No
   own set per structure and no set per type any more: a structure's
@@ -12260,10 +12267,8 @@ approved yet.
   local conditions, tags); written with `ohl_loads`' writer at the
   lowest version needed, saved as one undoable project change; **Fields
   (expert)** keeps the text editor (comments kept there only).
-- Per-pylon sets in the application: a structure's Properties (as its
-  type or its own ticks; Apply to the other selected), Line › Criteria ›
-  Load cases per structure type, the Structures table's load cases
-  column; each change one command.
+- Per-pylon sets in the application — superseded on 2026-11-15: see
+  [load cases made simple](#2026-11-15) (groups only).
 - **One rule for the local conditions**: a check's switch and a case's
   `use_local` mean the same; the switch sets `use_local` on every case
   (`ohl_loads::with_local`) and the line goes in as it is, so
@@ -12276,7 +12281,8 @@ approved yet.
 - OHL-Structure: a placed structure's load cases are its set of the
   library with the library's factors (line-values file version 5,
   `library_cases`), its own recipes extra; the weather cases sent stay
-  line results for every structure, a broken-wire case sent breaks all
+  line results for every structure (superseded on 2026-11-15: see [load
+  cases made simple](#2026-11-15)), a broken-wire case sent breaks all
   its wires and leaves its removed conductors out; `WindFrom` takes any
   angle (a number; old files read), `OwnLoads.snow` puts snow on the
   members' plan (the rule of `ohl_loads`).
@@ -12318,9 +12324,9 @@ development, not approved yet.
   point; a type with wind bands only gives no surface: not counted, said
   (not on the safe side). Every assumption is marked in the theory page.
 - Per-pylon sets: `Structure::load_cases` and the types' defaults
-  `structure_loads.type_load_cases` in the line file and OHL XML; a
-  structure takes its own, else its type's, else every case; names are
-  checked against the library when the loads are computed.
+  `structure_loads.type_load_cases` in the line file and OHL XML.
+  Superseded on 2026-11-15: see [load cases made simple](#2026-11-15)
+  (groups only; such sets are read into groups).
 
 **Use local conditions, one switch per check; weather case groups only
 for picking cases** (asked 2026-11-03: "maybe it's easier to remove the
