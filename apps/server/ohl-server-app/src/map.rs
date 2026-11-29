@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The map: 2D, read-only, simplified (owner's answer 4, 2026-11-28).
+//! The map: 2D, read-only, simplified (decision 4, 2026-11-28).
 //! Routes coloured by voltage, owner or state; shared towers marked;
 //! structures as dots past a zoom (asked for the area in view); overlays
 //! of the assignments, the working sets in use, the locks and the stale
 //! results. No background by default: region outlines the admin imports
 //! from a GeoJSON file, kept with this app's settings on this computer
-//! (never on the server; owner's answer 5); and (stage C, the owner's
-//! question 1 of stages A–B) the owner's own map server, a URL the admin
+//! (never on the server; decision 5); and (stage C, the decision on
+//! question 1 of stages A–B) an own map server, a URL the admin
 //! types — off and empty by default, so no request goes anywhere until
 //! then: one image of the view, in the network's own coordinate system
 //! ([`tile_url`]), fetched on a thread of its own once the view rests.
@@ -42,7 +42,7 @@ pub const BACKGROUND_REST: Duration = Duration::from_millis(400);
 /// A background image is this large at most, bytes.
 pub const BACKGROUND_MAX_BYTES: u64 = 32 << 20;
 
-/// The owner's own map server (off and empty by default).
+/// An own map server (off and empty by default).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Background {
     /// Its URL template: `{x0}`, `{y0}`, `{x1}`, `{y1}` (the view in the
@@ -213,7 +213,7 @@ pub struct MapView {
     pub view: Option<[f64; 4]>,
     /// The last frame's drawing time, ms (measured: the 12k country).
     pub draw_ms: f64,
-    /// The owner's own map server.
+    /// An own map server.
     pub background: Background,
     bg: BackgroundState,
     /// A polygon being drawn (its corners), the region of an assignment's
@@ -586,7 +586,7 @@ impl MapView {
         let view = [tl[0], br[1], br[0], tl[1]];
         self.view = Some(view);
         let fg = ui.visuals().text_color();
-        // The owner's own map server's image, under everything.
+        // An own map server's image, under everything.
         self.background_ui(ui, &painter, rect, view, &map.crs);
         // The region outlines (no background otherwise).
         for r in &self.regions {
