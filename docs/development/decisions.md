@@ -1,14 +1,14 @@
 # Decision log
 
-Every decision of the owner, and every change to how a calculation or a
-format works, is recorded here with its date, newest first. The theory
+Every decision, and every change to how a calculation or a format
+works, is recorded here with its date, newest first. The theory
 pages, the user guide and the [data model](data-model.md) describe the
 result; this page says *what was decided, when and why*. Nothing here is
 approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
-## 2026-11-29 (joint layout: small repairs, the count of the joints not whole, answer 19's first part — L34)
+## 2026-11-29 (joint layout: small repairs, the count of the joints not whole, decision 19's first part — L34)
 
 Built, in active development, not approved yet (roadmap O44 L34).
 
@@ -21,14 +21,14 @@ Built, in active development, not approved yet (roadmap O44 L34).
 - **The joint's close-up draws a plate's own holding bolts**
   (`close_up::pieces_with`, from `PlateDetail::holding_ends`). No change
   to what is checked or counted.
-- **Question 24 (as recommended): built, off by default.**
+- **Decision 24 (2026-11-29, as recommended): built, off by default.**
   `LayoutSettings::lap_turn_again`, `ohl-structure-layout run
   --lap-turn-again`. Measured: the half turn is weighed and chosen for
   the members concerned, then taken back by the run; the files of the
   eight towers are the same with it on and off. Not traced further; the
   six joints stay (question 32).
-- **Answer 19 (the owner: "I feel like we should have a plate in such
-  cases"), first part.** `LayoutSettings::pull_flat_line` (new; **off by
+- **Decision 19 (2026-11-29): "I feel like we should have a plate in
+  such cases" — first part built.** `LayoutSettings::pull_flat_line` (new; **off by
   default** — it stands at the pull-in's 5°, the run as before, because
   the rule does not reach every end yet and loses joints laid out whole;
   2°, the flatness, is the value measured and meant: the program's
@@ -48,10 +48,9 @@ Built, in active development, not approved yet (roadmap O44 L34).
 - No file format change, no core, WIT or plugin change. Interfaces:
   the two settings and the two command-line switches above.
 
-## 2026-11-29 (owner answers: the joint layout's questions 13 to 27, L34)
+## 2026-11-29 (decisions: the joint layout's questions 13 to 27, L34)
 
-The owner answered the open questions of roadmap O44 L34 (relayed by the
-main session). His words, verbatim:
+Decisions on the questions of roadmap O44 L34. The words, verbatim:
 
 > "25 ok 23 ok 21 ok and write it in the theory it will need to be
 > adapted based on the codes plugins 22 ok 19 how is it in practice? I
@@ -60,58 +59,64 @@ main session). His words, verbatim:
 > the feet up to the arm's end. If I'm understanding the point
 > correctly. 16 can be removed if approved. Rest as recommended"
 
-What follows from them. Where a line is the main session's **reading**
-of the words rather than the words themselves, it is marked so; the
-owner may correct a reading.
+What they decide, per number. Where a line is a **reading** of the
+words rather than the words themselves, it is marked so.
 
-- **25 — ok (as recommended).** Two light ends on the same face of a
+- **25 — Decision (2026-11-29):** "25 ok" (as recommended). Two light ends on the same face of a
   flange are not stacked on one bolt by default. Stacking is a practice
   option, off by default, with a pack plate (never a joggle), and the
   shear plane next to the flange is checked for the sum of the two
   forces' magnitudes. Not built yet.
-- **23 — ok (as recommended).** Without load cases the checks do not
+- **23 — Decision (2026-11-29):** "23 ok" (as recommended). Without load cases the checks do not
   choose a plate's thickness: the least thickness and the bound of the
   plate's free length do, said in the run's notes. With load cases the
   checks choose from the stock list, and a bent plate that no listed
   thickness makes pass is not planned (its end by hand, said). Not built
   yet.
-- **21 — ok, "write it in the theory it will need to be adapted based
-  on the codes plugins".** The bend check's P·e is bounded by the
-  plate's plastic moment at the bend. This is a change of the bundled
-  code plugins' check, approved by the owner; it is written in the
-  theory, and each code plugin adapts it by its own code. Not built yet.
-- **22 — ok (as recommended).** In the plate buckling row the plate's
+- **21 — Decision (2026-11-29):** "21 ok and write it in the theory it
+  will need to be adapted based on the codes plugins". The bend check's
+  P·e is bounded by the plate's plastic moment at the bend. This is a
+  change of the bundled code plugins' check, approved; it is written in
+  the theory, and each code plugin adapts it by its own code. Not built yet.
+- **22 — Decision (2026-11-29):** "22 ok" (as recommended). In the plate buckling row the plate's
   own holding bolts within the spread hold the plate (as a leg's bolts
   do); the width's cap and K = 2 stay as the conservative assumptions
   they are said to be. Not built yet.
-- **19 — "how is it in practice? I feel like we should have a plate in
-  such cases."** *Reading:* an end whose own line runs out of the
-  flange's face gets a plate, not a pull-in; the pull-in (answer 5)
-  stays for a twist only. The line's own angle gets its own limit, a
+- **19 — an end a few degrees off its flange whose own line runs out
+  of the flange's face.** **Earlier decision (2026-11-28, point 5 of
+  [the review's recommendations](#2026-11-28-decisions-the-joint-layout-made-physically-sound-the-reviews-ten-recommendations-l34)):**
+  "Go ahead with recommendations" — ends a few degrees off their flange
+  bolted flat (pulled in) for light one- and two-bolt members, up to an
+  angle the practice gives. **Decision (2026-11-29):** "19 how is it in
+  practice? I feel like we should have a plate in such cases."
+  *Reading:* an end whose own line runs out of the flange's face gets a
+  plate, not a pull-in; the pull-in (decision 5) stays for a twist
+  only. The line's own angle gets its own limit, a
   practice value, by default the practice's flatness (2°); above it the
   end goes onto a plate bent by as much (as before the pull-in) or is
   left for a hand detail, said. Not built yet.
-- **20 — "it should make one end flat and use a construction with
-  plates at the other. Mostly from the feet up to the arm's end. If I'm
-  understanding the point correctly."** No middle roll. *Reading:* a
+- **20 — Decision (2026-11-29):** "it should make one end flat and use
+  a construction with plates at the other. Mostly from the feet up to
+  the arm's end. If I'm understanding the point correctly." No middle
+  roll. *Reading:* a
   member that no one roll lays flat at both its ends lies flat at one
   end, and the other end gets a construction with plates; the flat end
   is, as a preference ("mostly"), the end met first going from the feet
-  up the body and out along an arm. The open point, asked back to the owner by
-  the main session — whether a pure twist of 2° to 5° at the far end is
-  still bolted flat (answer 5) or gets a plate too — **was settled by
-  the owner the same day, verbatim: "For 20 ok for 2 to 5 degrees to
-  bolt it flat".** So: at the far end of such a member a pure twist of
-  2° to 5° is bolted flat (pulled in, answer 5's rule); anything else
+  up the body and out along an arm. The point left open — whether a
+  pure twist of 2° to 5° at the far end is still bolted flat (decision
+  5) or gets a plate too — **Decision (2026-11-29):** "For 20 ok for 2
+  to 5 degrees to bolt it flat". So: at the far end of such a member a pure twist of
+  2° to 5° is bolted flat (pulled in, decision 5's rule); anything else
   gets a plate. That is the decided behaviour; the value "always a plate
   at the far end" is not built and not measured. Not built yet.
-- **16 — "can be removed if approved."** The earlier layout kept at
-  joints the run now leaves may be taken out when the user approves it:
+- **16 — Decision (2026-11-29):** "16 can be removed if approved." The
+  earlier layout kept at joints the run now leaves may be taken out when
+  the person using the program approves it:
   a tick in Lay out joints, off by default; the window says how many
   plates and ends it takes out before Apply; one undo step; a flag on
   the command line. Never silently. Not built yet.
-- **"Rest as recommended."** 24: the half turn of a member weighed once
-  more where a lap is refused after writing — to build (in work).
+- **The rest — Decision (2026-11-29):** "Rest as recommended." 24: the half turn of a member weighed once
+  more where a lap is refused after writing — to build.
   26: the common bolt as built (both ends moved, the larger shift made
   least), its limit a practice value. 27: no extra bearing row. 14 and
   18: accepted. 13, 15, 17: as taken on 2026-11-29. 1, 3 to 7, 9, 11,
@@ -119,24 +124,23 @@ owner may correct a reading.
 
 No code, format, core or plugin change with this entry.
 
-## 2026-11-29 (joint layout: one bolt through two light ends and the flange — the owner's answer 2, L34)
+## 2026-11-29 (joint layout: one bolt through two light ends and the flange — decision 2, L34)
 
 Built, in active development, not approved yet
 ([theory](../theory/joint-layout.md#one-bolt-through-two-light-ends-and-the-flange-the-owners-answer-2),
 roadmap O44 L34).
 
-- **The owner's answer 2** (2026-11-28, with answer 1's second half):
-  one bolt through two redundants and the member they bolt onto, the
+- **Decision 2 (2026-11-28,** with decision 1's second half): one bolt
+  through two redundants and the member they bolt onto, the
   ends' lines through the common bolt point on the flange's gauge band.
-- **Taken as recommended 2026-11-29 (the main session's order, on the
-  fifth agent's recommendations; the owner may redirect):** (a) ends on
+- **Taken as recommended (2026-11-29):** (a) ends on
   the **two faces of one flange** share (three plies: end, flange, end),
   and for two ends on the same face the other face is tried for one of
   them (the run's existing pass, half a turn weighed on the whole tower,
   now for any single angle's flange whose face holds only light one-bolt
-  ends); (b) **stacking two ends on one face is not built** — an owner
-  question (25) with the count; (c) **one bolt size per joint** (the
-  owner, 2026-11-27): shared only where both ends' bolts are the same
+  ends); (b) **stacking two ends on one face is not built** — an open
+  question (25) with the count; (c) **one bolt size per joint**
+  (decision of 2026-11-27): shared only where both ends' bolts are the same
   diameter and grade, else left unshared and said — a member's own bolt
   is never changed; (d) each end's shift within the shift limit, said
   with the eccentricity it makes.
@@ -152,9 +156,9 @@ roadmap O44 L34).
   checks' group of the bolts onto a member already does — it sums, case
   by case, the forces of bolts that are one physical bolt; the shared
   bolt is entered there as one hole (taken where the end that draws it
-  has it). The order named an additive row with the sum of the two
-  forces' magnitudes; the group's same-case vector sum is the load on
-  the hole, so no row was added (said in the report).
+  has it). An additive row with the sum of the two forces' magnitudes
+  was asked for; the group's same-case vector sum is the load on the
+  hole, so no row was added.
 - **The eccentricity** of the shift: in the analysis at level 4 and at
   level 3 with the estimated eccentricities; else NOT ON THE SAFE SIDE,
   said per end with its three parts. Clauses read: ASCE 10-97 5.1.3,
@@ -184,10 +188,12 @@ Built, in active development, not approved yet
 ([theory](../theory/joint-layout.md#the-lap-weighed-joint-by-joint),
 roadmap O44 L34).
 
-- **Question 17 taken as recommended** (the main session's order of
-  2026-11-29; **the owner may redirect**): the joint-level comparison
-  built, the reaction "a lap refused after writing is planned again not
-  lapped" (measured useless) and its setting removed.
+- **Question 17 taken as recommended (2026-11-29):** the joint-level
+  comparison built, the reaction "a lap refused after writing is planned
+  again not lapped" (measured useless) and its setting removed.
+  **Earlier decision (2026-11-29, [step 3](#2026-11-29-joint-layout-the-plates-rules-measured-on-eight-towers-and-on-by-default-two-interplays-solved-the-laps-reaction-off-l34-step-3)):**
+  the reaction turned off, kept as a setting. **Decision (2026-11-29):**
+  the reaction and its setting removed.
 - **What is weighed.** A joint whose plan has a lapped end is compared,
   after the checks after writing and their rounds, with its own plan
   without the lap first (`PlanCtx::no_lap`): laid out with fewer ends,
@@ -197,8 +203,8 @@ roadmap O44 L34).
   rule as the run's guard on the plates between a built-up member's
   angles (L15, L16) — no new measure invented for the lap: a lapped end
   is not ranked above an end on a held plate.
-- **Why after writing and not in the plan** (as the pull-in of answer 5
-  is weighed): the lap is planned face by face and always saves its own
+- **Why after writing and not in the plan** (as the pull-in of decision
+  5 is weighed): the lap is planned face by face and always saves its own
   face a plate; what it costs shows at the joint's other faces (an end
   that shared the plate now needs its own, often a bent one) and after
   writing (a lap refused by the clash check).
@@ -236,9 +242,8 @@ Built, in active development, not approved yet
 [the rows by hand](../theory/joint-layout.md#why-the-bend-and-the-plate-buckling-rows-fail-by-hand),
 roadmap O44 L34).
 
-- **The owner's questions 13 and 15 taken as recommended** (the main
-  session's order of 2026-11-29; **the owner may redirect**): 13 — where
-  the bound of answer 8 leaves an end, a thicker plate from the
+- **Questions 13 and 15 taken as recommended (2026-11-29):** 13 — where
+  the bound of decision 8 leaves an end, a thicker plate from the
   practice's list; 15 — the plates' rules as the layout's floor before
   forces are known, the checks to choose where load cases exist.
 - **Decision: the stock list** is the detailing practice's list of plate
@@ -258,7 +263,7 @@ roadmap O44 L34).
 - **Question 14 as recommended**: a gap between a built-up member's
   angles under the least thickness gets no plate; the end keeps that
   reason in its words where another plan of the joint is taken, with
-  what lays it out (a wider gap — the owner's steel, never changed —, or
+  what lays it out (a wider gap — the steel as given, never changed —, or
   a practice with a smaller least thickness).
 - **Measured** (eight private towers): with the ends bolted flat → with the
   thickness by the bound: joints whole 3 146 → 3 465 (325 gained, 6
@@ -276,21 +281,21 @@ roadmap O44 L34).
   plate's far edge with K = 2, the demand every bolt's capacity at once.
   **Decision: no check changed**; what is more severe than the mechanics
   (the lap's whole eccentricity on the plate at the bend; the free
-  length past the plate's own holding bolts) is put to the owner
+  length past the plate's own holding bolts) is left to a decision
   (questions 21, 22), and the measure without load cases too (23).
 - **Not built**: the thickness by the checks and the bent plates' rule
   (sketched in the roadmap); the work point on the gauge line with the
   shared bolt; the lap's joint-level comparison.
 
-## 2026-11-29 (joint layout: ends a few degrees off their flange bolted flat, pulled in — the owner's answer 5, L34)
+## 2026-11-29 (joint layout: ends a few degrees off their flange bolted flat, pulled in — decision 5, L34)
 
 Built, in active development, not approved yet
 ([theory](../theory/joint-layout.md#ends-a-few-degrees-off-their-flange-bolted-flat-the-owners-answer-5),
 [user guide](../user-guide/joint-layout.md#ends-a-few-degrees-off-bolted-flat),
 roadmap O44 L34).
 
-- **The owner's answer 5** (2026-11-28, "Go ahead with
-  recommendations"): ends a few degrees off their flange bolted flat
+- **Decision 5 (2026-11-28):** "Go ahead with recommendations" — ends
+  a few degrees off their flange bolted flat
   instead of a plate folded by 2° to 5°, for one- and two-bolt members,
   up to an angle the practice gives; the pull-in said.
 - **Counted first** (the run before, eight private towers): of 805 bent
@@ -318,7 +323,8 @@ roadmap O44 L34).
   of the 514 ends the member's own line runs more than 2° out of the
   flange's face (such an end is cranked in the shop). Each note gives
   the two parts and says NOT ON THE SAFE SIDE with its three parts
-  (owner question 19, with a recommendation).
+  (question 19, with a recommendation; decided 2026-11-29, see
+  [the decisions on questions 13 to 27](#2026-11-29-decisions-the-joint-layouts-questions-13-to-27-l34)).
 - **Measured** (eight private towers, before → with the rule): joints
   whole 3 056 → 3 146 (102 gained, 12 lost), ends laid out 11 629 →
   11 926, plates 4 845 → 4 605, bent plates 805 → 598, clashes left at
@@ -340,9 +346,9 @@ roadmap O44 L34).
   plates' rules on against off — joints whole (honest) 2 577 → 3 040,
   plates that nothing holds 4 055 → 0, plates 8 081 → 4 841, every plate
   6 mm or more.
-- **Decision: step 3's four rules on by default**, as the owner approved
-  them — holding bolts as many as the members' bolts on the larger side
-  and a plate without them not planned (answer 7), a least plate
+- **Decision: step 3's four rules on by default**, as approved
+  (2026-11-28) — holding bolts as many as the members' bolts on the larger side
+  and a plate without them not planned (decision 7), a least plate
   thickness of 6 mm (3), the first bolt on a plate at most 28.9 plate
   thicknesses from the work point (8), no plates welded in a member's
   own plane (6). **Why**: the joints whole rise by a fifth, and what is
@@ -369,8 +375,9 @@ roadmap O44 L34).
 - **Decision: the rounds' reaction "a lap refused after writing planned
   again not lapped" off** (`LayoutSettings::lap_refused_unlapped`, a
   setting now). Measured: five joints change, four from whole to not
-  whole, none of the eleven traced joints. The joint-level comparison
-  (with its laps against without) is what is left to build.
+  whole, none of the eleven traced joints. Superseded on 2026-11-29: the
+  reaction and its setting removed, the joint-level comparison built,
+  see [the lap weighed joint by joint](#2026-11-29-joint-layout-the-lap-weighed-joint-by-joint--question-17-as-recommended-l34).
 - **Kept as decided before, with what it costs said**: the least
   thickness holds for a plate between a built-up member's angles (L29):
   195 such plates under 6 mm on the eight towers, 96 joints no longer
@@ -381,15 +388,15 @@ roadmap O44 L34).
   the joints the run wrote only (before, the earlier layout's values at
   joints left were counted with them — a few dozen then, 1 218 plates
   now).
-- Owner questions 13 to 18 with recommendations: roadmap O44 L34.
+- Open questions 13 to 18 with recommendations: roadmap O44 L34.
 
 ## 2026-11-28 (O49 stage 2: level 3 members created from a level 2 outline)
 
 Built, in active development, not approved yet
 ([theory](../theory/outline-members.md),
-[user guide](../user-guide/outline-members.md), roadmap O49 stage 2), on
-the owner's go-ahead of 2026-11-26 for the member sizer's plan ("Okay go
-ahead with the builder") and the standing "continue the structure plans,
+[user guide](../user-guide/outline-members.md), roadmap O49 stage 2).
+**Decision (2026-11-26):** "Okay go ahead with the builder" (the member
+sizer's plan), with the standing decision "continue the structure plans,
 report only".
 
 - **What it does**: Design › Create the members from the outline… and
@@ -398,8 +405,8 @@ report only".
   one, a first choice per group, then the member sizer (stage 1) from
   that start. Proposals only: Apply writes the ticked groups (section,
   proposed group, class where the file had none) as one undo step.
-- **Decided while building** (each a question for the owner in the
-  roadmap where it is a choice):
+- **Decided while building** (each an open question in the roadmap
+  where it is a choice):
   - *The first choice is the program's own starting rule, not a code's*:
     slenderness at most 100 (legs), 150 (diagonals, horizontals), 200
     (redundants), the largest force at most 50 % of A·f_y and, in
@@ -422,7 +429,7 @@ report only".
     Role column.
   - *Groups*: existing groups kept; proposed for members with neither a
     group nor a section — the same role, pieces in line within the
-    core's 1° one part (the owner's rule of 2026-11-19: the same section
+    core's 1° one part (the rule decided 2026-11-19: the same section
     is one part), mirror images about x and y one group.
   - *No section passes*: the group is not written by Apply, whatever is
     ticked; its members stay outline members and the structure stays
@@ -472,18 +479,18 @@ Built, in active development, not approved yet
   such an edit writes structure file version 32; the "steel stops at"
   fix starts from the real cut. The member's own view stops at the work
   point (it shows the member from work point to work point).
-- **Step 3's four rules built, off by default until measured** (the
-  owner approved them on): holding bolts as many as the members' bolts
+- **Step 3's four rules built, off by default until measured** (as
+  approved, they are to be on): holding bolts as many as the members' bolts
   on the larger side, the plate grown along the member for them, a plate
-  without them not planned (answer 7); a least plate thickness of 6 mm
-  (answer 3; ASCE 10-97 3.3 suggests 3/16 in. (5 mm) for connection
+  without them not planned (decision 7); a least plate thickness of 6 mm
+  (decision 3; ASCE 10-97 3.3 suggests 3/16 in. (5 mm) for connection
   plates); an end's first bolt on a plate at most 200 / (2 √12) ≈ 28.9
-  plate thicknesses from the work point (answer 8; ASCE 10-97 3.4's KL/r
+  plate thicknesses from the work point (decision 8; ASCE 10-97 3.4's KL/r
   < 200 with the plate buckling check's strut); no plates welded in a
-  member's own plane (answer 6). **Why off**: every step of L34 is
+  member's own plane (decision 6). **Why off**: every step of L34 is
   measured before it changes what a run writes, and the eight-tower runs
   were not yet possible; two interplays showed on invented joints (the
-  bound of answer 8 keeps an end from the pass that bolts it on the
+  bound of decision 8 keeps an end from the pass that bolts it on the
   flange's other face; more holding bolts take a second plate's room).
   `LayoutSettings::plates_real_l34` turns them on for the measurement.
 - **Decided while building**: "the larger side" is the side of the line
@@ -491,7 +498,7 @@ Built, in active development, not approved yet
   heel) whose members have more bolts together — a K's two diagonals
   count together; at least two bolts; the count is a floor also where
   loads exist (the joint checks decide on top). A bent plate's flat (two
-  holding bolts) carries at most two member bolts. The bound of answer 8
+  holding bolts) carries at most two member bolts. The bound of decision 8
   is measured from the work point with the end's own planned plate
   thickness.
 
@@ -502,7 +509,7 @@ Built the same day, in active development, not approved yet
 [user guide](../user-guide/joint-layout.md#joints-counted-honestly-ends-lapped),
 roadmap O44 L34):
 
-- **Honest counts** (the owner's answer 10): a joint the layout wrote is
+- **Honest counts** (decision 10): a joint the layout wrote is
   not counted whole with a plate that nothing holds or a clash left at
   it; looked at as written after every run (`not_whole`), two new reason
   classes for the joints left (*plate-not-held*, *clash-left*). The
@@ -511,7 +518,7 @@ roadmap O44 L34):
   written): 2 410 joints whole instead of 4 234 — 1 778 of those had a
   plate that nothing holds, 142 a clash left; the look takes about 2 s
   per tower.
-- **Lap first** (answer 1, its first half): a light end (not a leg, at
+- **Lap first** (decision 1, its first half): a light end (not a leg, at
   most two bolts — the program's default) whose bolts do not land on the
   flange it bolts onto is slid along its own line, its steel past the
   work point to the heel or root fillet at most and never past the toe,
@@ -519,12 +526,12 @@ roadmap O44 L34):
   **Decided while building**: the end is *not* moved sideways — its line
   stays through the work point, so no eccentricity is added and nothing
   changes for the analysis; the sideways move onto the gauge line of the
-  member bolted onto (the answer's second half, an eccentricity) is left
+  member bolted onto (the decision's second half, an eccentricity) is left
   for the cases sliding does not solve. A setting, on by default
   (`lap_first`, `lap_bolts_max` = 2). Measured on the eight private towers: 803 ends lapped (462 past the
   work point), plates 8 499 to 8 108, joints whole (honest) 2 410 to
   2 581 (183 gained, 12 lost), 423 joints better and 75 worse (traced
-  and fixed: the entry above), the run's time the same. Most one-bolt ends stay on plates: for 44 % of the ends not lapped the bolt's nut would sit in a member on the flange's other face (the shared bolt of answer 2), for 25 % other steel is in the way, for 18 % another end of the face, for 14 % a bolt already there (shares counted on one tower).
+  and fixed: the entry above), the run's time the same. Most one-bolt ends stay on plates: for 44 % of the ends not lapped the bolt's nut would sit in a member on the flange's other face (the shared bolt of decision 2), for 25 % other steel is in the way, for 18 % another end of the face, for 14 % a bolt already there (shares counted on one tower).
 - **File format**: structure file **version 32** — a member end's `cut`
   may lie below 0 (its steel past the work point; refused before);
   written at 32 only when an end has such a cut
@@ -535,14 +542,14 @@ roadmap O44 L34):
   lying off its centroid line (every end bolted directly, before L34
   too) is not in the analysis — NOT ON THE SAFE SIDE with its three
   parts in the theory page and the safe-side page.
-- **Not built** of the ten answers: 1's second half, 2, 9, 5 (step 2)
+- **Not built** of the ten decisions: 1's second half, 2, 9, 5 (step 2)
   and 7, 3, 8, 6, 4 (step 3); the new values are settings of the run,
-  not yet values of the detailing practice. Owner questions with
+  not yet values of the detailing practice. Open questions with
   recommendations: roadmap O44 L34.
 
-## 2026-11-28 (owner answers: the joint layout made physically sound, the review's ten recommendations, L34)
+## 2026-11-28 (decisions: the joint layout made physically sound, the review's ten recommendations, L34)
 
-The owner (2026-11-28): *"Can you please also review the physical aspects
+The request (2026-11-28): *"Can you please also review the physical aspects
 of the joint layout so that what's done make sense"*. An engineering
 review of the layout's results on real towers followed (kept privately;
 the capacity method ASCE 10-97, every member taken at its own end bolts'
@@ -552,7 +559,7 @@ rest does not — most ends sit on a gusset plate where a detailer laps the
 end onto the flange and bolts it, two thirds of the plates are bolted to
 nothing, and the plates, bends and holding bolts are as thin and as few
 as the rules allow. It asked ten questions, each with a recommendation.
-The owner, the same day: ***"Go ahead with recommendations"***. Recorded
+**Decision (2026-11-28):** "Go ahead with recommendations". Recorded
 here before anything is built (roadmap O44 L34); each rule becomes a
 setting or a value of the detailing practice, on by default as approved:
 
@@ -573,7 +580,10 @@ setting or a value of the detailing practice, on by default as approved:
    today. One basis everywhere.
 5. **Ends a few degrees off their flange**: bolted flat (pulled in by
    their bolts) for light one- and two-bolt members up to an angle the
-   practice gives, instead of a plate folded by that little.
+   practice gives, instead of a plate folded by that little. Narrowed on
+   2026-11-29 (an end whose own line runs out of the flange's face gets
+   a plate; the pull-in stays for a twist): see
+   [the decisions on questions 13 to 27](#2026-11-29-decisions-the-joint-layouts-questions-13-to-27-l34), point 19.
 6. **Welded gussets in a galvanised bolted tower**: off by default.
 7. **Holding bolts**: at least the members' bolts on the larger side;
    from the forces where loads exist.
@@ -591,7 +601,7 @@ layout's record.
 
 ## 2026-11-28 (joint layout: the run made faster — its repeated work kept, several cores, the old layout taken out in one pass)
 
-**Speed only: every result the same.** The owner, 2026-11-28: *"review the
+**Speed only: every result the same.** The request (2026-11-28): *"review the
 joint automatic layout process, find ways to make it better and mostly
 faster as it takes a long time to run on the private examples"*. Built the
 same day, in active development, not approved yet
@@ -620,8 +630,8 @@ same day, in active development, not approved yet
   set of turns (both listed in the performance page).
 ## 2026-11-28 (OHL-Server, the admin app: stages C to F built)
 
-Started the same day (the owner: "go with the admin app"), with the
-questions 1 (the owner's own map server as a background) and 8 (a
+Started the same day (**Decision (2026-11-28):** "go with the admin
+app"), with the questions 1 (an own map server as a background) and 8 (a
 polygon drawn as a scope) of stages A–B taken into C; built, in active
 development, not approved yet ([OHL-Server](../user-guide/ohl-server.md),
 [ADR-0013's amendment](../adr/0013-country-server.md#security-and-operations),
@@ -636,7 +646,7 @@ development, not approved yet ([OHL-Server](../user-guide/ohl-server.md),
 - **C**: the pages Shared towers (with the twins, shown never merged);
   on the map a polygon drawn as an assignment's region (a region whose
   edges cross is refused by `Scope::check` — the server's rule too) and
-  the owner's own map server as a background (a URL template in the
+  an own map server as a background (a URL template in the
   network's coordinates, empty and off by default: no request anywhere
   until typed; one image of the view once it rests).
 - **D**: the Libraries page; library maintainers change **their**
@@ -655,8 +665,8 @@ development, not approved yet ([OHL-Server](../user-guide/ohl-server.md),
   the See as page; network settings changed on Operations › Settings.
 - A connection closed because its user's rights changed is joined again
   by the app at once (on the same page) — A–B's own rights changes too.
-- My choices, each an owner question with a recommendation in ROADMAP
-  O17: one image of the view (not tiles), the import on the authority,
+- Choices made while building, each an open question with a
+  recommendation in ROADMAP O17: one image of the view (not tiles), the import on the authority,
   the audit for network admins only and its reading not audited, who
   may edit a shared tower shown to line admins of its line, the admin
   app's library changes limited to the maintainers' commands, the
@@ -691,8 +701,8 @@ approved yet ([OHL-Server](../user-guide/ohl-server.md),
 - `ohl network serve --backup-dir FOLDER --drill-database URL`;
   `ohl_store_pg::connect::with_password_file` (host mode's password file
   without setting the environment).
-- My choices, each an owner question with a recommendation in ROADMAP
-  O17: no tile background yet, reads not audited, the drill database not
+- Choices made while building, each an open question with a
+  recommendation in ROADMAP O17: no tile background yet, reads not audited, the drill database not
   emptied by the server, backups only into the server's folder, route
   voltage/owner from the line's systems, a reduced Overview for line
   admins, no Migrate button, no drawn polygon yet, invitations shown once,
@@ -700,10 +710,10 @@ approved yet ([OHL-Server](../user-guide/ohl-server.md),
 
 ## 2026-11-28 (OHL-Server, the admin app: the plan's seven questions answered)
 
-The owner, 2026-11-28: "go with the admin app i'll build a physical server
-first before we test it". The seven questions of the plan of 2026-11-18
-(ROADMAP O17, "OHL-Server, an app for admins") are **taken as
-recommended 2026-11-28; the owner may redirect**:
+**Decision (2026-11-28):** "go with the admin app i'll build a physical
+server first before we test it". The seven questions of the plan of
+2026-11-18 (ROADMAP O17, "OHL-Server, an app for admins") are **taken as
+recommended (2026-11-28)**:
 
 1. A desktop app (egui, like OHL-Design and OHL-Structure), not a page in
    the browser.
@@ -716,7 +726,7 @@ recommended 2026-11-28; the owner may redirect**:
    their rights allow.
 4. The map is read-only.
 5. The map's background: none by default; region outlines the admin
-   imports; optionally the owner's own tile server (a URL setting, no
+   imports; optionally an own tile server (a URL setting, no
    third-party default, no requests to third parties).
 6. The admin rights in OHL-Design stay for a project hosted from a file;
    for the database server they are only in OHL-Server.
@@ -726,7 +736,7 @@ recommended 2026-11-28; the owner may redirect**:
 
 ## 2026-11-27 (O49 stage 1c: long joints, packings, bolts per size, one bolt size per joint, the second plate's room)
 
-Built the same day from the owner's answers below, in active development,
+Built the same day from the decisions below, in active development,
 not approved yet ([member sizing](../theory/member-sizing.md),
 [SIA 263](../theory/sia263.md#long-joints-and-packings-o49-stage-1c-2026-11-27),
 [joint groups](../theory/joint-groups.md), [joint layout](../theory/joint-layout.md)).
@@ -763,12 +773,12 @@ not approved yet ([member sizing](../theory/member-sizing.md),
   the joint's size; the joints left with mixed sizes listed. No file
   format change (structure file version 31 kept).
 
-## 2026-11-27 (owner: O49 stage 1b and L33 recommendations approved; one bolt size per joint)
+## 2026-11-27 (decisions: O49 stage 1b and L33 recommendations approved; one bolt size per joint)
 
-The owner, on the six questions of O49 stage 1b and L33: *"Okay with
-recommendations go ahead"*; then, the same day: *"for the bolts please try
-to use the same ones for a joint. this would ease the construction once
-outside"*. Built as O49 stage 1c (roadmap), in active development, not
+**Decision (2026-11-27)** on the six questions of O49 stage 1b and L33:
+*"Okay with recommendations go ahead"*. **Decision (2026-11-27)**, the
+same day: *"for the bolts please try to use the same ones for a joint.
+this would ease the construction once outside"*. Built as O49 stage 1c (roadmap), in active development, not
 approved yet.
 
 1. **The second plate and its own bolts for half the end's force, the
@@ -797,7 +807,7 @@ approved yet.
 **Members one part with another decided as a whole part at once; L1's
 guard's fallback taken back where it writes a joint worse; the passes kept at three;
 the pull-back and shift searches every 5 mm** (roadmap O44 L32, L28's questions 3, 6 and 7 and the
-owner's pull-back suggestion of 2026-11-27; built, in active development,
+pull-back decision of 2026-11-27; built, in active development,
 not approved yet;
 [theory](../theory/joint-layout.md#a-whole-part-decided-at-once-l32)).
 
@@ -806,7 +816,7 @@ not approved yet;
   candidate, as L19 weighs a run: every joint any of them reaches, L28's
   rule, every member at its roll with the far-out welded plates or every
   member held at its roll without them — never apart. A row for every
-  member (no format change). Measured on the eight private towers (the default run): 59 parts decided (26 with, 33 without the plates); A alone 25 joints better, 16 worse, 15 ends fewer; found on the way: the run's own turns write the pieces of a part with rolls 180° apart (33 of the 59 with the plates) — an owner question. L32 as built (A, B, D): 105 joints better, 21 worse, 68 member ends more, 2.9 % more CPU time.
+  member (no format change). Measured on the eight private towers (the default run): 59 parts decided (26 with, 33 without the plates); A alone 25 joints better, 16 worse, 15 ends fewer; found on the way: the run's own turns write the pieces of a part with rolls 180° apart (33 of the 59 with the plates) — an open question. L32 as built (A, B, D): 105 joints better, 21 worse, 68 member ends more, 2.9 % more CPU time.
 - **Item 2's worse joints traced** (L28's 14, on today's program): the
   turns the far-out plates change at a member's other joint (a bracing's
   half turn; a piece of a part half-turned alone) — decided in the default
@@ -818,17 +828,18 @@ not approved yet;
   again. Measured on the eight private towers (a run without L28 item 1, as item 2 was measured): 65 joints better, 2 worse, the run 11 % longer.
 - **A fourth pass** (L28's passes and rounds at four): before L32 no tower's third pass held a roll; with L32 one tower's did — there a fourth pass decided one member more (kept with the plates), every joint laid out the same, the run 7 % longer. Kept at three.
 - **The pull-back and shift searches** (`LayoutSettings::range_search`,
-  `RangeSearch`, `RANGE_PRECISION` 5 mm — the owner's value): the four
+  `RangeSearch`, `RANGE_PRECISION` 5 mm — the value decided 2026-11-27): the four
   searches that stepped a millimetre at a time over the pull-back or shift
   range (a bent plate's holding bolts slid, the shifts of L5, L11 and an
   end's concentric place) can search the far end first and back by
   bisection, or every 5 mm; the place taken is always one checked and
   found to fit; the ordinary cut stays computed exactly. Measured on the eight private towers (a run without L28 item 1): the run's time about the same whatever the form (within 1 %: the searches are a very small part of it); bisection 2 joints better, 2 worse (not kept); **the 5 mm scan no joint worse, 14 better** (plates 0.3 % longer in all) — kept as the default (`RangeSearch::Scan`), the millimetre search selectable.
 
-## 2026-11-27 (owner answers: the joint layout's L28 recommendations; the pull-back searches to 5 mm)
+## 2026-11-27 (decisions: the joint layout's L28 recommendations; the pull-back searches to 5 mm)
 
-**The joint layout's L28 questions** (roadmap O44 L28; owner, 2026-11-27:
-*"Okay with recommendations go ahead"*), each as recommended: (1) the
+**The joint layout's L28 questions** (roadmap O44 L28). **Decision
+(2026-11-27):** *"Okay with recommendations go ahead"* — each as
+recommended: (1) the
 turns the far-out welded plates change decided with and without them, on
 by default; (2) ties and mixed cases kept going to the roll without the
 plates (the approved rule); (3) members one part with another decided next
@@ -839,16 +850,16 @@ joints laid out worse traced next, by joint kind; (7) the one tower whose
 third pass still held a roll accepted for now, a fourth pass measured with
 the next step. All three next steps are O44 L32.
 
-**The pull-back searches** (owner, the same day): *"For the pull back
+**The pull-back searches. Decision (2026-11-27):** *"For the pull back
 value, maybe it's worth pulling back more then bringing it back or using a
 bisection to find the optimal value within 5mm more precision is not
 needed"* — the searches that step a millimetre at a time over the
 pull-back or shift range may search to 5 mm (the only place computed
-precision is coarsened, by the owner's leave), always taking a place that
+precision is coarsened, by this decision), always taking a place that
 was checked and fits; measured as O44 L32 item D.
 ## 2026-11-27 (the bolts in the member sizer, shear planes from the geometry, two plates on one end: O49 stage 1b, O44 L33)
 
-The owner: *"Are the bolt capacities checked too? And if it's a one sided bolt or 2 (if you have two plates, one on each side it's to sided and if only one it's just one. This changes capacity in most codes"*; on the plan: *"Yes please. Also make sure
+The request (2026-11-27): *"Are the bolt capacities checked too? And if it's a one sided bolt or 2 (if you have two plates, one on each side it's to sided and if only one it's just one. This changes capacity in most codes"*. **Decision (2026-11-27)** on the plan: *"Yes please. Also make sure
 the joint layout can have 2 plates if needed and shows them properly"*.
 Built, in active development, not approved yet.
 
@@ -865,7 +876,9 @@ Built, in active development, not approved yet.
   first** (`[plate.paired]`, version 31): statics — a plate bolted only by
   the end's bolts carries no net force. Its share: half the end's force,
   the split the codes' per-plane bolt shear rule gives; the first plate
-  keeps the full force (conservative). Owner question.
+  keeps the full force (conservative). Decided 2026-11-27: kept until a
+  code clause gives a split, see
+  [the decisions on stage 1b](#2026-11-27-decisions-o49-stage-1b-and-l33-recommendations-approved-one-bolt-size-per-joint), point 1.
 - **The sizer when the bolts govern**: bolt shear does not depend on the
   section — a group failing only by it gets more of its own bolts, else a
   larger library bolt, never a heavier section for that reason; bearing,
@@ -881,10 +894,11 @@ Built, in active development, not approved yet.
 
 **For each member group the lightest section of the project's library
 that passes the code's check, the code's limits and the joint-fit limits,
-proposed, never applied silently** (roadmap O49; the owner, 2026-11-26:
-*"Would it maybe help the joints to also automate the level 3? (choice of
+proposed, never applied silently** (roadmap O49; the request,
+2026-11-26: *"Would it maybe help the joints to also automate the level 3? (choice of
 members) where there would be a basic choice and then plugins can adapt
-the values based on norms"*, then *"Okay go ahead with the builder"*;
+the values based on norms"*, then **Decision (2026-11-26):** *"Okay go
+ahead with the builder"*;
 built, in active development, not approved yet;
 [theory](../theory/member-sizing.md),
 [user guide](../user-guide/member-sizing.md)).
@@ -925,7 +939,7 @@ built, in active development, not approved yet;
   function both now take (`joint_fit::practice_for`, Lay out joints'
   window changed to call it); the leg takes its bolt at mid-leg, the
   member holds its bolts, a listed plate takes its leg; pieces in line of
-  one group and section one part (the owner's rule of 2026-11-19).
+  one group and section one part (the rule decided 2026-11-19).
 - **Core changes, each the smallest**: the `member-limits` export and its
   host call (`ohl_plugins`, `ohl_member_check::limits`); the bundled
   plugins' capacities keep L/r and w/t for it (`asce10`); nothing else in
@@ -947,7 +961,7 @@ built, in active development, not approved yet;
 **A pass after the run solving the joints left (a tick, off by default),
 the joints left sorted by reason, a command-line tool; an end naming
 nothing has how flat it lies measured on what it is planned onto (on by
-default)** (roadmap O44 L30, L27's question 4; the owner, 2026-11-26: *"Okay
+default)** (roadmap O44 L30, L27's question 4; **Decision (2026-11-26):** *"Okay
 go ahead with the second run then and also setup ways to study the latest
 joint and lay them out. The goal is not to reach 100% but not far off so
 that a human can relatively quickly check the missing joints"*; built, in
@@ -999,7 +1013,7 @@ active development, not approved yet;
 
 **A list of the joints the automatic layout did not lay out whole, with
 why, grouped by reason, and a reviewer's tick per joint stored with the
-joint** (roadmap O44 L31; the owner, 2026-11-26: *"setup ways to study the
+joint** (roadmap O44 L31; **Decision (2026-11-26):** *"setup ways to study the
 latest joint and lay them out. The goal is not to reach 100% but not far
 off so that a human can relatively quickly check the missing joints"*;
 built, in active development, not approved yet;
@@ -1007,7 +1021,7 @@ built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#the-joints-left-for-review-l31)).
 
 - **Where**: a tool window, *Design › Review the joints left…* (also from
-  Joint details at a joint left), not a panel: it opens over the owner's
+  Joint details at a joint left), not a panel: it opens over the default
   two panes, a click on a joint selecting it and its members in the 3D
   view and opening it in the Detail view (its details on the left), so
   that the list, the joint's details and its drawing are seen together.
@@ -1015,7 +1029,7 @@ built, in active development, not approved yet;
   order; Enter (*Reviewed, next ›*) ticks the joint shown and goes on.
   From the joint, *Lay out this joint…* and *Solve the clashes…* open the
   existing windows (one Solve the clashes per joint, no per-clash button:
-  the owner's rule of 2026-11-21).
+  the rule decided 2026-11-21).
 - **Which joints**: counted, the joints where two or more members meet and
   any other the layout record names; whole, laid out by a run with no
   member left for a hand detail; left, every other — including those the
@@ -1063,7 +1077,7 @@ built, in active development, not approved yet;
 
 ## 2026-11-26 (the code checks are plugins: one plugin per code family, SIA 260 to 265 in one SIA plugin)
 
-The owner, 2026-11-26: the code checks are plugin based; SIA 261, 262,
+**Decision (2026-11-26):** the code checks are plugin based; SIA 261, 262,
 263 and 265 (with SIA 260) should in the end be in one SIA plugin for
 OHL-Design and OHL-Structure, the other codes the same way later; what a
 code needs to work is to be reachable to its plugin. Today SIA 263 and
@@ -1073,8 +1087,8 @@ on structures are still in the core. Next: the inventory of the code
 rules still in the core and the plan of the move (roadmap O4), agreed
 before the interface changes are built. The website says the direction.
 
-**The inventory and the plan, written the same day** (planned, to be
-agreed by the owner; nothing changed in the code;
+**The inventory and the plan, written the same day** (planned, awaiting
+a decision; nothing changed in the code;
 [roadmap O4](https://github.com/Gay-Lussac/OpenOHL/blob/main/ROADMAP.md)).
 Still in the core: SIA 265 wood poles, ASCE/SEI 48-19 and SIA 263 pole
 shafts (the pole check), SIA 261's member force coefficients and
@@ -1088,13 +1102,13 @@ worlds' `describe` differ, so the new world takes the design-code one);
 SIA 261 structure wind and snow; a `pole-check` export with the three pole
 codes; SIA 260/261 load cases for OHL-Design; SIA 262 when concrete
 members exist; then the ASCE family (`asce`, with ASCE MOP 74's load
-cases). Every interface addition additive (ADR-0012). Nine questions to
-the owner, each with a recommendation, are in the roadmap.
+cases). Every interface addition additive (ADR-0012). Nine open
+questions, each with a recommendation, are in the roadmap.
 
 ## 2026-11-26 (joint layout: the detailing practice measured, its plate thicknesses and its editor, O44 L29)
 
-**The owner's answer of 2026-11-25** ("use recommendations for l23 to
-l25") to O44 L24's questions 2 to 5, built in that order (built, in
+**Decision (2026-11-25):** "use recommendations for l23 to l25" — on
+O44 L24's questions 2 to 5, built in that order (built, in
 active development, not approved yet;
 [theory](../theory/joint-layout.md#the-practice-measured-its-plate-thicknesses-and-its-editor-l29),
 [user guide](../user-guide/detailing-practice.md)). Kept as they were
@@ -1116,7 +1130,7 @@ stricter than 2°, the bundled codes giving no practice.
    run again about five times as long, not a little faster as L24
    expected (the L24 text corrected). **Decided**: the defaults stay the
    layout as it was (L24), also where a value did better on these towers
-   (a 15 mm shift, a 3 × bend radius) — offered to the owner.
+   (a 15 mm shift, a 3 × bend radius) — left as an open question.
 2. **The plate's thickness rules as data** (question 3):
    `[layout_practice.plates]` `least_thickness` and `thicknesses` (the
    shop's stock). A plate is the thinnest listed at least as thick as the
@@ -1161,9 +1175,8 @@ stricter than 2°, the bundled codes giving no practice.
 
 **Each turn the far-out welded plates change is decided with and without
 them; a plate bent once may carry its axis offset up to 40 mm where no
-welded plate fits** (roadmap O44 L28, L23's questions 3 and 5 — the owner's
-"use recommendations for l23 to l25" of 2026-11-25; the owner busy: built
-on its own, reported;
+welded plate fits** (roadmap O44 L28, L23's questions 3 and 5 — **Decision (2026-11-25):**
+"use recommendations for l23 to l25"; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#the-turns-the-far-out-welded-plates-change-decided-with-and-without-them-l28)).
 
 - **Before**: the run's half and quarter turns (steps 2b, L3b) and L10's
@@ -1218,12 +1231,13 @@ on its own, reported;
   left out: that offset's moment; why it can be unsafe: those members'
   usage can be too low; what makes it safe: the estimated eccentricities at
   level 3, or those members checked by hand).
-- **Owner questions**: in the roadmap's L28 block, each with a
-  recommendation.
+- **Questions**: in the roadmap's L28 block, each with a
+  recommendation; decided 2026-11-27 (as recommended), see
+  [the decisions on L28](#2026-11-27-decisions-the-joint-layouts-l28-recommendations-the-pull-back-searches-to-5-mm).
 
 ## 2026-11-26 (the plugin fixes: the default bolt sent with the members; a rolled angle's own leg a rolled edge)
 
-**The owner's answers of 2026-11-25** ("Ok for plugin fixes") to O19 stage
+**Decision (2026-11-25):** "Ok for plugin fixes" — on O19 stage
 5's question 4 and O44 L16's question 4, built (built, in active
 development, not approved yet;
 [ASCE 10-97](../theory/asce10.md#tension),
@@ -1271,8 +1285,8 @@ development, not approved yet;
      `crates/ohl-member-check/tests/default_bolts.rs`.
 2. **A rolled angle's own leg a rolled edge** (a core change).
    - **Before**: the edge sent to the code plugin's bolt distances was
-     sheared unless the connection said `rolled_edge = true` (the owner's
-     rule of 2026-11-03), for every part.
+     sheared unless the connection said `rolled_edge = true` (the rule
+     decided 2026-11-03), for every part.
    - **Now**: a member's own leg (no plate thickness given) of a rolled
      angle profile (single, double, star or cross angle; every angle of the
      section library taken as hot-rolled) is sent as a rolled edge unless
@@ -1378,7 +1392,7 @@ hanging in the spacers was said NOT ON THE SAFE SIDE, not checked.
   so every subconductor gives the same loads. Said in the notes, NOT ON
   THE SAFE SIDE: a set hung from two strings or more at separate points,
   modelled as one point, misses the couple of the one-sided pull (add it
-  by hand; a set on two points is an owner question, O48).
+  by hand; a set on two points is an open question, O48).
 - **No format change** (`LoadCase::hanging` is not in files, as
   `of_set`), **no plugin interface change**; a case solved outside the
   checks (not expanded) gives the gone reading and says the other is not
@@ -1391,10 +1405,10 @@ hanging in the spacers was said NOT ON THE SAFE SIDE, not checked.
   hand checks. On the example line with its first section made a twin bundle and one subconductor of span 2 broken (2026-11-25): at the suspension structure next to the break 0.63 kN along the line gone against 0.29 kN hanging, but 12.3 kN down hanging against 9.5 kN gone, and at the section's two dead-ends 49.1 and 49.5 kN along the line hanging against 43.8 and 44.9 kN gone (the wires left pull harder) — neither reading bounds every force; the run took 0.94 s against 0.90 s with the whole phase broken. Other cases
   unchanged.
 
-## 2026-11-25 (owner answers: the plugin fixes' questions; the joint layout's L23 to L25 recommendations)
+## 2026-11-25 (decisions: the plugin fixes' questions; the joint layout's L23 to L25 recommendations)
 
-**The plugin fixes' open questions** (roadmap O19 stage 5 and O44 L16
-question 4; owner, 2026-11-25: "Ok for plugin fixes"): a built-up member's
+**The plugin fixes' questions** (roadmap O19 stage 5 and O44 L16
+question 4). **Decision (2026-11-25):** "Ok for plugin fixes" — a built-up member's
 bearing on one ply until the plate between is defined, kept; the default
 bolt for a member without bolts in its data — the largest its leg's usual
 gauge takes, or the structure's most used bolt — sent with the members to
@@ -1403,8 +1417,9 @@ angle's own leg sent as a rolled edge unless its connection says
 `rolled_edge = false` (a core change, approved, to build); the clearance
 checks taking the calculation level kept under O7 item 7.
 
-**The joint layout's L23 to L25 questions** (roadmap O44; owner,
-2026-11-25: "use recommendations for l23 to l25"), each as recommended:
+**The joint layout's L23 to L25 questions** (roadmap O44). **Decision
+(2026-11-25):** "use recommendations for l23 to l25" — each as
+recommended:
 L23 — the held plate's bolts re-planned and the plate grown along its
 holder dropped; each turn the welded plates change decided with and
 without them next; measuring with the bundled code plugin loaded; the
@@ -1421,7 +1436,7 @@ changes.
 ## 2026-11-25 (one model per line: the Join routes command built)
 
 **File › Join routes from another project… and `ohl project join`**
-(roadmap O17, *One model per line*; owner, 2026-11-25: "Ok with
+(roadmap O17, *One model per line*; **Decision (2026-11-25):** "Ok with
 recommendations"; built, in active development, not approved yet;
 [user guide](../user-guide/join-routes.md)).
 
@@ -1445,7 +1460,7 @@ recommendations"; built, in active development, not approved yet;
   library entries' matching (`match_entry`: same / differs / new / a
   one-entry file's name taken). The network import's behaviour is
   unchanged.
-- **Decided in the build** (each an owner question in the roadmap with
+- **Decided in the build** (each an open question in the roadmap with
   its recommendation): electrical systems, circuits (by id or name) and
   structure groups of the same id are renamed like the network kinds,
   never taken as the same; a load case's own list (one per case) is
@@ -1481,7 +1496,7 @@ recommendations"; built, in active development, not approved yet;
 
 **A line and its branches are one model; separate lines are separate
 models, meeting at substations and on towers carrying another line's
-circuits as twins** (roadmap O17, *One model per line*; owner,
+circuits as twins** (roadmap O17, *One model per line*; decided
 2026-11-25). Nothing is built by this entry.
 
 - **The rule**: a line branching (a Y or T connection, two or more routes
@@ -1495,7 +1510,8 @@ circuits as twins** (roadmap O17, *One model per line*; owner,
   to be built (its twins offered to become shared towers, the user
   deciding, none ticked by default; the open project's tower kept and the
   other line's sections re-attached by point label, those without a match
-  refused and listed; owner, 2026-11-25: "Ok with recommendations").
+  refused and listed; **Decision (2026-11-25):** "Ok with
+  recommendations").
 - **Twins unchanged**: listed by the import for an admin, never merged,
   taken as one tower by the scoped checks; they cover substation portals
   holding several lines' starts. The admin's command merging twins,
@@ -1506,7 +1522,7 @@ circuits as twins** (roadmap O17, *One model per line*; owner,
 **Confirming pieces in line one part gives the pieces already one part
 with any of them the chain's roll too; L25's weighing made in passes, so
 that a run again finds nothing more to weigh** (roadmap O44 L27, L26's
-question 4; the owner busy: traced and fixed on its own, reported;
+question 4; traced and fixed;
 [theory](../theory/joint-layout.md#a-run-again-on-a-laid-out-file-l27)).
 
 - **Found**: laying a laid-out tower file out again — the pieces in line
@@ -1554,11 +1570,11 @@ question 4; the owner busy: traced and fixed on its own, reported;
 
 **Four "left" items of the server's follow-ups of 2026-11-24, and a
 scoped check's result made independent of the machine's load** (ROADMAP
-O17; owner, 2026-11-23: "go ahead with the server too"; built, in active
+O17; **Decision (2026-11-23):** "go ahead with the server too"; built, in active
 development, not approved yet).
 
 1. **The usage of a shared tower on every line's loads** (the first
-   follow-up's owner question 1, recommended "next, the usage check of a
+   follow-up's question 1, recommended "next, the usage check of a
    shared tower on the combined loads";
    [theory](../theory/scoped-checks.md#the-usage-of-a-shared-tower-on-every-lines-loads),
    [user guide](../user-guide/structure-loads-window.md#the-usage-of-a-shared-tower-on-every-lines-loads)).
@@ -1648,7 +1664,7 @@ development, not approved yet).
 ## 2026-11-25 (joint checks: a weld's sides, one fillet or two, and their check, O44 J7b)
 
 **A weld gets its sides — the number of fillets — and the check of each**
-(roadmap O44 J7b; the owner's decision of 2026-11-19: *"a weld gets a
+(roadmap O44 J7b; **Decision (2026-11-19):** *"a weld gets a
 `sides` (fillet count) field and its check"*;
 [theory](../theory/joint-plates.md#a-welds-sides-j7b)).
 
@@ -1700,8 +1716,8 @@ development, not approved yet).
 **A stand-off — a welded assembly of three parts lifting an end whose
 outstanding leg points into the flange — was built, weighed per member
 after L25's turns, measured on the private towers and taken out again:
-none passed** (roadmap O44 L26; L25's question 2; the owner, 2026-11-24:
-*"probably a half turn if possible then other options"*;
+none passed** (roadmap O44 L26; L25's question 2; **Decision
+(2026-11-24):** *"probably a half turn if possible then other options"*;
 [theory](../theory/joint-layout.md#a-stand-off-where-neither-turn-helps-built-measured-not-kept-l26)).
 
 - **The form tried**: the plane's flat plate on the flange; a web square
@@ -1728,7 +1744,7 @@ none passed** (roadmap O44 L26; L25's question 2; the owner, 2026-11-24:
   eighth tower's run ended without a result (not measured).
 - **Not kept**: the code taken out again (the rule met only trivially:
   nothing gained, and a part no plugin checks per load case); the members
-  stay left for a hand detail as after L25. Next (owner questions in the
+  stay left for a hand detail as after L25. Next (open questions in the
   roadmap): the crowded joints traced and solved first; a lighter web only
   with a plugin check per load case, asked first.
 - **Found on the way**: laying the base's file out again changed three of
@@ -1739,8 +1755,8 @@ none passed** (roadmap O44 L26; L25's question 2; the owner, 2026-11-24:
 
 **The members left with an end whose outstanding leg points into the
 flange are laid out turned by half a turn and by a quarter turn, each
-weighed over every joint the member reaches** (roadmap O44 L25; the
-owner, 2026-11-24: *"probably a half turn if possible then other
+weighed over every joint the member reaches** (roadmap O44 L25;
+**Decision (2026-11-24):** *"probably a half turn if possible then other
 options"*, *"maybe a 90 degrees turn might be better so you could also
 consider it"*; L25's two open questions taken as recommended: L25 now, the
 quarter turn of an unequal angle allowed and said with the leg it bolts;
@@ -1778,7 +1794,7 @@ quarter turn of an unequal angle allowed and said with the leg it bolts;
   Every member weighed there is an equal-leg angle (the unequal angle's
   quarter turn tested on an invented body only). Each turn alone on four
   of the towers: the half turn 23 joints better, the quarter turn 30, both
-  weighed 38 (none worse in any): both kept, as the owner asked. The
+  weighed 38 (none worse in any): both kept, as decided. The
   weighing lays each tower out four or five more times
   (once per tower). **Kept** (the rule met: no joint worse).
 
@@ -1787,8 +1803,7 @@ quarter turn of an unequal angle allowed and said with the leg it bolts;
 The audit of 2026-11-24 (every NOT ON THE SAFE SIDE text says why) listed
 places where a check leaves something out and **no input makes it
 safe**. Each is turned into a check on the safe side where that needs no
-owner's decision (built, in active development, not approved yet; the
-owner busy: built on its own, reported):
+decision (built, in active development, not approved yet):
 
 - **The pole check takes a post insulator's moment**
   ([post insulators](../theory/post-insulators.md),
@@ -1837,7 +1852,7 @@ owner busy: built on its own, reported):
   unchanged. No plugin interface changed. Tested by hand (an invented
   L 80 × 8, 15 mm beyond).
 - **An end bolted through a splice's outer cover: its offset taken; the
-  packing an owner question**
+  packing an open question**
   ([joint layout](../theory/joint-layout.md#bracing-bolted-through-the-outer-cover)).
   Before: the end lies the cover's thickness farther out of the leg — in
   neither the analysis nor the member's check — and the cover is a
@@ -1870,7 +1885,7 @@ owner busy: built on its own, reported):
   larger: no interface changed. Tested by hand (1 kN square to the flat
   at 0.2 m, 50 N m of twist, 30 N m in the plane). Results rise only at
   bends where frame members (end moments) meet.
-- **Not built, an owner question: a plate in compression lying on a
+- **Not built, an open question: a plate in compression lying on a
   flange** (a short plate, a level plate on its holders). Its strut check
   (K = 2 to its edge) takes it as held where it lies on the flange — by
   contact on one side where it has no bolts of its own there; the fix
@@ -1880,7 +1895,7 @@ owner busy: built on its own, reported):
 
 ## 2026-11-25 (joint layout: a detailing practice as data, O44 L24)
 
-**The owner's approval** (2026-11-24, the plan in roadmap O44 L24): make
+**Decision (2026-11-24,** the plan in roadmap O44 L24): make
 the joint layout's detailing *rules* pluggable as data; keep the engine
 that builds, checks and validates the layout in the program (thousands
 of joints per tower; one source of truth with the joint details; safety
@@ -1888,8 +1903,9 @@ stays with the core — a plugin never certifies its own result). Step 1,
 this entry: a "detailing practice" preset, as data, with the plugin
 interface change it needs. Step 2 (a "propose a joint" hook for joints
 left for a hand detail): later. **The plan's six design questions were
-built as recommended, awaiting the owner's confirmation** (the owner
-approved the plan "go with what you said"). Built
+built as recommended** (the plan approved: "go with what you said");
+**Decision (2026-11-25):** confirmed ("use recommendations for l23 to
+l25"), see [the decisions of 2026-11-25](#2026-11-25-decisions-the-plugin-fixes-questions-the-joint-layouts-l23-to-l25-recommendations). Built
 (`ohl_structure_link::practice`; built, in active development, not
 approved yet; [theory](../theory/joint-layout.md#the-detailing-practice-l24),
 [plugins](plugins.md#detailing-practice)).
@@ -1955,8 +1971,7 @@ approved yet; [theory](../theory/joint-layout.md#the-detailing-practice-l24),
 ## 2026-11-25 (joint layout: three steps measured, none kept, L23)
 
 **L22's questions 2 and 3, L21's item 3 and L19's question 7b tried and
-measured; none changes the program** (roadmap O44 L23; the owner busy:
-built on its own, reported;
+measured; none changes the program** (roadmap O44 L23;
 [theory](../theory/joint-layout.md#a-plates-own-holding-bolts-tested-by-the-clash-check-after-writing-tried-not-kept-l23)).
 
 - **A plate's own holding bolts tested by the clash check after writing**
@@ -1972,7 +1987,7 @@ built on its own, reported;
   and L10's other faces chosen as if L20 item 2's plates did not exist
   (as L16 does for the plates between): 24 joints better, 28 worse, 30
   ends fewer — those plates gain mostly through turns. **Not kept**; next
-  (an owner question): each turn they change weighed over every joint its
+  (a question, decided 2026-11-25 as recommended): each turn they change weighed over every joint its
   member reaches, as L19 weighs the plane turns.
 - **The joggle** (L19's question 7b): **not built** — a straight leg tilted
   over the flange lies a plate's thickness above it at its lowest point
@@ -1989,15 +2004,15 @@ built on its own, reported;
   loaded (roadmap L23 item 4).
 - **Measured** (private towers): in the roadmap block and the theory page.
 
-## 2026-11-24 (joint layout: the owner's answers to L19–L22, the joint layout and plugins)
+## 2026-11-24 (joint layout: decisions on L19–L22, the joint layout and plugins)
 
-**The owner approved every recommendation of L19's, L20's, L21's and
-L22's questions** (roadmap O44; 2026-11-24). Answers given the same day:
+**Decision (2026-11-24):** every recommendation of L19's, L20's, L21's
+and L22's questions approved (roadmap O44). Decisions the same day:
 
 - **L19's question 7c** (an end whose outstanding leg points into the
   flange, so that a plate in its own plane would have it stand on the
-  flat plate): *"probably a half turn if possible then other options"*,
-  and added: *"maybe a 90 degrees turn might be better so you could also
+  flat plate): **Decision (2026-11-24):** *"probably a half turn if
+  possible then other options"*, and *"maybe a 90 degrees turn might be better so you could also
   consider it"*. So: for such members both a half turn and a quarter turn
   (either way; an equal-leg angle then bolts its other leg onto the
   flange, an unequal one its other, wider or narrower, leg — its bolts,
@@ -2008,9 +2023,9 @@ L22's questions** (roadmap O44; 2026-11-24). Answers given the same day:
   tower; a stand-off (a welded assembly of three parts) later, where
   neither turn works. Not built in L23 (time): planned as its own step
   (roadmap O44 L25).
-- **The joint layout and plugins** (the owner's idea of 2026-11-24; the
-  plan written in L23, roadmap O44 L24): *"For the joint in plugin go with
-  what you said"* — approved as proposed: step 1, a "detailing practice"
+- **The joint layout and plugins** (an idea of 2026-11-24; the plan
+  written in L23, roadmap O44 L24): **Decision (2026-11-24):** *"For the
+  joint in plugin go with what you said"* — approved as proposed: step 1, a "detailing practice"
   preset as data (the fabrication order, face preferences, shift and
   pull-back limits, the 2° flatness, plate shapes and thickness rules,
   bolt patterns), supplied by code plugins or the project's file, the
@@ -2025,7 +2040,7 @@ L22's questions** (roadmap O44; 2026-11-24). Answers given the same day:
   questions are in the roadmap with recommendations.
 ## 2026-11-24 (clearance reports: the rigid-structures note by the line's calculation level)
 
-**The owner's answer** (2026-11-24) on the clearance reports' note
+**Decision (2026-11-24)** on the clearance reports' note
 "NOT ON THE SAFE SIDE: the structures rigid in the wire solve …": *at
 calculation level 3 yes, keep it; at level 4 no* — drop it at level 4
 only where that level really takes the structures' flexibility in the
@@ -2040,7 +2055,7 @@ approved yet).
   clearances say so, the others carry `ohl_line::rigid_check_note`). The
   old note even said "calculation levels 3 and 4 take the structures'
   flexibility", which is not so for these checks. So **at level 4 the note
-  is kept**, precise, as the answer asks where something stays rigid.
+  is kept**, precise, as the decision asks where something stays rigid.
 - **Now** (`ohl_clearance::rigid_structures`, `rigid_structures_at`):
   levels 1–2 the note as before, without the wrong claim ("the clearance
   checks do not take the structures' flexibility at any calculation level
@@ -2064,8 +2079,8 @@ approved yet).
 
 ## 2026-11-24 (structure analysis: a case refused where the joint options are taken back at more than 10 % of the joints, O19 stage 4.4)
 
-**The owner's answer** to stage 4.4's question 5 of 2026-11-24 (approved
-the same day, "go ahead with recommendations"): where the taking back of
+**Decision (2026-11-24)** on stage 4.4's question 5: "go ahead with
+recommendations" — where the taking back of
 the end releases and bolt slip reaches more than 10 % of a tower's joints,
 the case is refused instead of giving a model that is in large parts the
 one without the options, said with the share, until the friction branch
@@ -2097,8 +2112,8 @@ development, not approved yet;
 
 ## 2026-11-24 (bolt distances: ASCE 10-97's force per bolt without an analysis capped by its bearing, O44 L16 question 4)
 
-**The owner's answer** to O44 L16's question 4 (approved 2026-11-24, "go
-ahead with recommendations"): the plugin's force basis without an
+**Decision (2026-11-24)** on O44 L16's question 4: "go ahead with
+recommendations" — the plugin's force basis without an
 analysis is the smaller of the bolt's shear capacity and its bearing in
 the part (a code plugin change, the source cited; the joint checks still
 check the bearing), and the toe of a rolled angle is taken as a rolled
@@ -2107,7 +2122,7 @@ change; built, in active development, not approved yet;
 [theory](../theory/asce10.md#minimum-distances-of-bolts)). **Not built:
 the rolled toe** — which edge is sheared is decided by OpenOHL's core
 (`ohl_structures_fe::bolt_rules::basis`: sheared unless the connection
-says `rolled_edge = true`, the owner's rule of 2026-11-03) and sent to
+says `rolled_edge = true`, the rule decided 2026-11-03) and sent to
 the plugin as `sheared-edge`; the plugin cannot tell an angle's toe from a
 plate's edge, so taking the toe as rolled is a core change, asked first
 (the rule that plugins stay independent of the core; roadmap O44 L16).
@@ -2130,8 +2145,8 @@ plate's edge, so taking the toe as rolled is a core change, asked first
 
 ## 2026-11-24 (member checks: a built-up member's bearing on one ply until the plate between is defined, O19 stage 5)
 
-**The owner's answer** to stage 5's question 2 of 2026-11-23 (approved
-2026-11-24, "go ahead with recommendations"): at member level a built-up
+**Decision (2026-11-24)** on stage 5's question 2 of 2026-11-23: "go
+ahead with recommendations" — at member level a built-up
 member's bearing takes the thickness of one ply until the plate between
 is known — on the safe side; a change of both code plugins. Built (no
 core or interface change; built, in active development, not approved
@@ -2160,8 +2175,8 @@ yet; [ASCE 10-97](../theory/asce10.md#connections),
 
 ## 2026-11-24 (member checks: a bolt hole in each leg of a member without bolts in its data, O19 stage 5)
 
-**The owner's answer** to stage 5's question 1 of 2026-11-23 (approved
-2026-11-24, "go ahead with recommendations"): a member whose design data
+**Decision (2026-11-24)** on stage 5's question 1 of 2026-11-23: "go
+ahead with recommendations" — a member whose design data
 gives no bolts or holes takes a hole in each leg until the bolts are known
 — on the safe side, said. Built in both bundled code plugins (`asce10`,
 `sia263`; no core or interface change; built, in active development, not
@@ -2195,7 +2210,7 @@ approved yet;
 
 ## 2026-11-24 (every "not on the safe side" says why)
 
-**The owner's rule** (verbatim): *"with the 'not on the safe side' please
+**Decision (2026-11-24):** *"with the 'not on the safe side' please
 always explain why it's written"*. Every NOT ON THE SAFE SIDE text says
 **what** is left out or assumed, **why** that can make the result unsafe
 (which quantity can be larger in reality, or the capacity smaller) and
@@ -2230,7 +2245,7 @@ always explain why it's written"*. Every NOT ON THE SAFE SIDE text says
 
 **The plan places a plate's own holding bolts clear of the plates, ends
 and bolts it lays out at the joint after that plate** (roadmap O44 L22,
-L21's question 4; the owner busy: built on its own, reported; built, in
+L21's question 4; built, in
 active development, not approved yet;
 [theory](../theory/joint-layout.md#a-plates-own-holding-bolts-placed-clear-of-what-the-plan-lays-out-l22)).
 
@@ -2260,8 +2275,7 @@ active development, not approved yet;
 ## 2026-11-24 (joint layout: a plate's own holding bolts in the clash check, L21 item 2)
 
 **A plate's own bolts onto the member holding it are pieces of the clash
-check** (roadmap O44 L21, L20's question 3; the owner busy: built on its
-own, reported; built, in active development, not approved yet;
+check** (roadmap O44 L21, L20's question 3; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#a-plates-own-holding-bolts-in-the-clash-check-l21-item-2)).
 
 - **Before**: `[plate.leg_bolts]` (L5o) and `[plate.also_bolts]` (L20)
@@ -2280,8 +2294,7 @@ own, reported; built, in active development, not approved yet;
 ## 2026-11-24 (joint checks: the force a level plate passes between its two holders, L21)
 
 **Each holder of a level plate takes the force the plate may pass from
-the other holder** (roadmap O44 L21, L20's question 2; the owner busy:
-built on its own, reported; built, in active development, not approved
+the other holder** (roadmap O44 L21, L20's question 2; built, in active development, not approved
 yet; [theory](../theory/joint-groups.md#the-force-a-level-plate-passes-between-its-two-holders-l21)).
 
 - **Before** (L20): each holder's holding bolts carried the other ends'
@@ -2302,7 +2315,7 @@ yet; [theory](../theory/joint-groups.md#the-force-a-level-plate-passes-between-i
   force through the plate; a force circulating round the joint from its
   own deformation is not counted (the joint one point in the analysis;
   the lower-bound theorem, the bolts' deformation capacity taken as
-  enough, as everywhere a group's force is shared elastically) — an owner
+  enough, as everywhere a group's force is shared elastically) — an open
   question.
 - **Measured** (private towers): in the roadmap block.
 
@@ -2310,9 +2323,10 @@ yet; [theory](../theory/joint-groups.md#the-force-a-level-plate-passes-between-i
 
 **The electric field with other lines: the network's check and
 OHL-Design's Electric field window on an offline file** (ROADMAP O17,
-the second follow-up's "left" and its owner question 4, recommended
+the second follow-up's "left" and its question 4, recommended
 "solved together … the worst over the relative angles found without
-sampling"; owner, 2026-11-23: "go ahead with the server too"; built, in
+sampling"; **Decision (2026-11-23):** "go ahead with the server too";
+built, in
 active development, not approved yet;
 [theory](../theory/electric-field.md#other-lines-solved-together),
 [checks on a working set](../theory/scoped-checks.md#electric-field),
@@ -2337,7 +2351,7 @@ active development, not approved yet;
   electric field's quick ground model); \\( Pq = V \\) by faer's LU on all
   cores. The jumpers are left out of the system (this line alone keeps
   them).
-- **The phase angles** (the owner question's recommendation): the system
+- **The phase angles** (the question's recommendation): the system
   is linear, so it is solved **by parts** (one line's phases of one
   frequency, every other wire at zero; one LU, two right-hand sides per
   part), and the worst over the parts' unknown angles is
@@ -2347,7 +2361,7 @@ active development, not approved yet;
   result), never above the parts added by size (Cauchy–Schwarz).
 - **The result at a point**: the larger of this line alone in its own
   model and the lines together (decided here: neither model may lower the
-  other; owner question 1).
+  other; question 1).
 - **The network's check**: a new scoped check `electric_field` (`case`,
   `distance`?, `limit_kv_m`?; the protocol's `check` message gains the
   kind, no schema change) → `ohl_scope::electric::electric_field`; the
@@ -2389,7 +2403,7 @@ active development, not approved yet;
 
 **OHL-Design's Magnetic field window adds the field of an offline
 working set's other lines** (ROADMAP O17: the 2026-11-23 follow-up's
-last "left" but one; its owner question 1 recommended "next, those two
+last "left" but one; its question 1 recommended "next, those two
 computed with them in the windows themselves by the network's code";
 built, in active development, not approved yet;
 [the user guide](../user-guide/magnetic-field.md#other-lines-on-an-offline-working-sets-file)).
@@ -2430,8 +2444,8 @@ built, in active development, not approved yet;
   CHECKED** (red) for a reach beyond the export (spans of the read-only
   parts around the working set reach farther than it holds), neighbours
   left out of the export, a neighbour not solved or not read, and **the
-  volumes** (their surfaces are this line's field alone, decided: the
-  owner's question below); **NOT ON THE SAFE SIDE** for the wires beyond
+  volumes** (their surfaces are this line's field alone, decided for now:
+  question 2 below); **NOT ON THE SAFE SIDE** for the wires beyond
   500 m, a given point far from the spans computed, a circuit at 0 A.
 - **The electric field** stays as on 2026-11-23 (the lines within 500 m
   named, NOT ALL CHECKED): the network computes no electric field with
@@ -2447,23 +2461,26 @@ built, in active development, not approved yet;
   summed at five times more points.
 - **The desktop format unchanged** (the current typed is not kept).
 
-> **Owner:** (to answer, 2026-11-24; the recommendation after the arrow)
-> 1. The other lines taken within 500 m of the sections whose spans the
-> window computes (not of each output point)? → yes: the network's
-> selection; spans beyond the working set say NOT ALL CHECKED when the
-> export does not reach.
-> 2. The volumes' surfaces without the other lines (NOT ALL CHECKED)? →
-> yes for now; the surfaces from the summed field next.
-> 3. The other lines' current typed in the window, not kept with the
-> project? → yes for now; kept with the window's inputs if used.
+**Open questions (asked 2026-11-24)**, each with its recommendation:
+
+1. **Which other lines.** The other lines taken within 500 m of the
+   sections whose spans the window computes (not of each output point)?
+   **Recommended:** yes: the network's selection; spans beyond the
+   working set say NOT ALL CHECKED when the export does not reach.
+2. **The volumes.** The volumes' surfaces without the other lines (NOT
+   ALL CHECKED)? **Recommended:** yes for now; the surfaces from the
+   summed field next.
+3. **The other lines' current.** The other lines' current typed in the
+   window, not kept with the project? **Recommended:** yes for now; kept
+   with the window's inputs if used.
 
 ## 2026-11-24 (country server: Structure loads with the shared towers' other lines)
 
 **OHL-Design's Structure loads window computes an offline working set's
 shared towers with the export's other lines** (ROADMAP O17: the
-follow-up of 2026-11-23's "left"; its owner question 1 recommended
+follow-up of 2026-11-23's "left"; its question 1 recommended
 "next, those two computed with them in the windows themselves by the
-network's code"; the owner, 2026-11-23: "go ahead with the server too";
+network's code"; **Decision (2026-11-23):** "go ahead with the server too";
 built, in active development, not approved yet;
 [the user guide](../user-guide/structure-loads-window.md#shared-towers-offline-working-set)).
 
@@ -2496,8 +2513,7 @@ built, in active development, not approved yet;
   the file: the network computes it for a working set holding it), the
   result's own reasons (a line's sections not read or not solved, its
   cases not read), a check reaching beyond the export, neighbours left
-  out of the export. **Decided as conservative** (the owner's question
-  below): the Loads and Usage views keep this line's own loads; the
+  out of the export. **Decided as conservative** (question 1 below): the Loads and Usage views keep this line's own loads; the
   Usage view says in red that the usage of the shared towers is this
   line's loads alone (NOT ALL CHECKED for them) — the combined loads are
   not fed into the usage check yet. **Found**: the window's notes were
@@ -2512,15 +2528,18 @@ built, in active development, not approved yet;
   it solved in every case of every line on it.
 - **The desktop format unchanged.**
 
-> **Owner:** (to answer, 2026-11-24; the recommendation after the arrow)
-> 1. The shared towers in a view of their own (the Loads and Usage views
-> keep this line's own loads, the usage of the shared towers NOT ALL
-> CHECKED)? → yes for now; next, the usage check of a shared tower on
-> the combined loads (each line's case its own, the worst kept).
-> 2. The shared towers computed with every Run (seconds per tower on a
-> shared machine), not on a button? → yes: a run without them would be
-> incomplete on such a file; a tick to leave them out (said NOT ALL
-> CHECKED) if they prove slow.
+**Open questions (asked 2026-11-24)**, each with its recommendation:
+
+1. The shared towers in a view of their own (the Loads and Usage views
+   keep this line's own loads, the usage of the shared towers NOT ALL
+   CHECKED)? **Recommended:** yes for now; next, the usage check of a
+   shared tower on the combined loads (each line's case its own, the
+   worst kept). That next step was built on 2026-11-25 (the usage of a
+   shared tower on every line's loads).
+2. The shared towers computed with every Run (seconds per tower on a
+   shared machine), not on a button? **Recommended:** yes: a run without
+   them would be incomplete on such a file; a tick to leave them out
+   (said NOT ALL CHECKED) if they prove slow.
 
 ## 2026-11-24 (structure analysis: the joint options' taking back where it failed, O19 stage 4.4 follow-up)
 
@@ -2559,16 +2578,16 @@ both — traced; built, in active development, not approved yet;
   to 43 % of their joints, 11 s to 64 s a case; still failing: releases 3,
   slip 2, both 4 (2 of them P-Delta not converging) — joints held out of a
   face only by members in that face, which the model without the options
-  carries only through the joints' stabilisation. Owner questions (5) and
+  carries only through the joints' stabilisation. Open questions (5) and
   (6) in the roadmap.
 
 ## 2026-11-24 (structure analysis: the joint options never lower a usage, O19 stage 4.4 follow-up)
 
 **With the end releases or the bolt slip on, each member's and joint
 check's usage is the larger of with and without them** (roadmap O19 stage
-4.4, the owner's question 2 of 2026-11-23 — "build it before the slip is
-used in design"; the owner's "go ahead … so the work goes through the
-night"; built, in active development, not approved yet;
+4.4, question 2 of 2026-11-23 — "build it before the slip is used in
+design"; **Decision (2026-11-23):** "go ahead … so the work goes through
+the night"; built, in active development, not approved yet;
 [theory](../theory/structures-fe.md#end-releases-and-bolt-slip-from-the-joints-bolts-options);
 no file format change):
 
@@ -2636,23 +2655,23 @@ hand calculation written out in
 `benchmarks/structures-fe/reference_joint_capacities.py`, all to 10⁻⁹. The
 private comparison with a tower program's capacities on the real towers found
 two kinds of members ours rates higher (no holes given; a built-up member's
-bearing on both its angles) — owner questions in the roadmap; nothing
+bearing on both its angles) — open questions in the roadmap; nothing
 changed in the plugins (they are independent of the core, and a change of
-what they check is the owner's).
+what they check needs a decision).
 
 ## 2026-11-23 (structure analysis: end releases and bolt slip as options, O19 stage 4.4)
 
 **End releases and bolt slip from the joints' bolts, options of the analysis
 measured before any default** (roadmap O19 stage 4.4, queue item C8 of
-2026-11-18; the owner's "Go ahead" on the queue, 2026-11-23 "go ahead … so
-the work goes through the night"; built, in active development, not
+2026-11-18; **Decision** on the queue: "Go ahead"; **Decision
+(2026-11-23):** "go ahead … so the work goes through the night"; built, in active development, not
 approved yet; [theory](../theory/structures-fe.md#end-releases-and-bolt-slip-from-the-joints-bolts-options);
 no file format change):
 
 - **Both off by default, stored in no file**: OHL-Structure's Results ticks
   (for the session), `ohl structures fe --end-releases --bolt-slip`, the
-  validation's `structures.fe` inputs. A file field (and its version) waits
-  for the owner's answer below — a version bump now would also have met
+  validation's `structures.fe` inputs. A file field (and its version)
+  awaits a decision — a version bump now would also have met
   the joint layout's format work running at the same time.
 - **End releases**: one bolt → both bending rotations of the end released
   (a member so at both ends is a bar); one row of bolts in one leg of an
@@ -2691,8 +2710,7 @@ no file format change):
 **An end on a plate in its own plane whose axis that plate puts more than
 a plate's thickness out of the flange is laid out up to 40 mm, the offset
 recorded and carried into the analysis by the estimated eccentricities**
-(roadmap O44 L20, L19's question 7a; the owner busy: built on its own,
-reported; built, in active development, not approved yet;
+(roadmap O44 L20, L19's question 7a; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#the-welded-plates-axis-offset-carried-into-the-analysis-l20-item-2)).
 
 - **Layout** (`LayoutSettings::own_offset_analysed`, on): up to
@@ -2721,8 +2739,7 @@ reported; built, in active development, not approved yet;
 **A level plan or hip end lying on no flange of what it bolts onto goes
 onto a plate lying on the level legs of two horizontals meeting at the
 joint, held by its own bolts onto both** (roadmap O44 L20, L19's question
-6 and the owner's "go ahead to improve" of 2026-11-23; the owner busy:
-built on its own, reported; built, in active development, not approved
+6 and **Decision (2026-11-23):** "go ahead to improve"; built, in active development, not approved
 yet; [theory](../theory/joint-layout.md#a-level-plate-across-two-horizontals-l20)).
 
 - **Format** (structure file version 26, `PLATE_ALSO_BOLTS_VERSION`; older
@@ -2761,15 +2778,16 @@ yet; [theory](../theory/joint-layout.md#a-level-plate-across-two-horizontals-l20
   `[plate.leg_bolts]` since L5o — asked.
 - **Measured**: in the roadmap block and on the theory page (L20 docs).
 - **Not built** (time): L19's question 7a (the own-plane welded plate's
-  axis offset into the analysis) and 7b (the joggle); 7c waits for the
-  owner.
+  axis offset into the analysis) and 7b (the joggle); 7c awaiting a
+  decision (decided 2026-11-24, see
+  [the decisions on L19–L22](#2026-11-24-joint-layout-decisions-on-l19l22-the-joint-layout-and-plugins)).
 
 ## 2026-11-23 (country server: a revision of main made by the server so any designer can export)
 
 **Main's unrecorded changes recorded by the network's server itself
-before an offline export** (ROADMAP O17: phase 12's "left"; the owner's
-question 2 of phase 12, answered 2026-11-20 "go ahead with
-recommendations": "yes for now; a revision of main made by the server
+before an offline export** (ROADMAP O17: phase 12's "left"; question 2
+of phase 12, **Decision (2026-11-20):** "go ahead with
+recommendations" — "yes for now; a revision of main made by the server
 itself (audited) when someone exports, next — so any designer can
 export"; built, in active development, not approved yet;
 [the user guide](../user-guide/server.md#offline-working-sets-phase-12-in-active-development)).
@@ -2792,8 +2810,7 @@ export"; built, in active development, not approved yet;
   made); it moves nothing, gives the exporter nothing more (the file
   holds only what they may see), and is made **on a protected main too**
   (decided as recorded: the session's rule for a protected branch is for
-  changes; this revision changes nothing — the owner's question 1
-  below). The session sees the server's author as an admin of every
+  changes; this revision changes nothing — question 1 below). The session sees the server's author as an admin of every
   model (`ModelRoles`), for this one act.
 - **Tested** on PostgreSQL (`offline_working_sets_go_out_and_come_back`):
   the designer of one route exports while main has never been recorded
@@ -2801,19 +2818,21 @@ export"; built, in active development, not approved yet;
   revision by `network:server` naming her, in the audit under her name;
   her next export records nothing first.
 
-> **Owner:** (to answer, 2026-11-23; the recommendation after the arrow)
-> 1. The server's revision also on a protected main (it records what main
-> holds; no review)? → yes: it changes nothing a review would look at.
-> 2. Always the server's revision, even when the exporter could record
-> every change themselves? → yes: one author for main's bookkeeping,
-> the exporter named in the message and the audit.
-> 3. Its author `network:server` (not a user)? → yes.
+**Open questions (asked 2026-11-23)**, each with its recommendation:
+
+1. The server's revision also on a protected main (it records what main
+   holds; no review)? **Recommended:** yes: it changes nothing a review
+   would look at.
+2. Always the server's revision, even when the exporter could record
+   every change themselves? **Recommended:** yes: one author for main's
+   bookkeeping, the exporter named in the message and the audit.
+3. Its author `network:server` (not a user)? **Recommended:** yes.
 
 ## 2026-11-23 (country server: the check windows with an offline file's neighbours)
 
 **OHL-Design's check windows read an offline working set's neighbours**
-(ROADMAP O17: phase 16's and phase 12's "left"; the owner, 2026-11-23:
-"go ahead with the server too"; built, in active development, not
+(ROADMAP O17: phase 16's and phase 12's "left"; **Decision
+(2026-11-23):** "go ahead with the server too"; built, in active development, not
 approved yet; [the user guide](../user-guide/offline-working-set.md#checks-with-the-exports-neighbours)).
 Before, the Offline working set window ran the network's checks with
 the neighbours an offline file holds, but the ordinary check windows ran
@@ -2855,7 +2874,7 @@ line --other-line`").
   CHECKED — no violation among what was checked* instead of *Every rule
   met* — also for a network's working set joined (its "neighbours not
   pulled in" was a note under a ✔ before: found and fixed).
-- **Decided as conservative** (the owner's questions below): **Structure
+- **Decided as conservative** (the questions below): **Structure
   loads, the fields and plugins name the neighbours instead of adding
   them** — the towers shared with another line of the export (the same
   type within 0.5 m, as the network finds twins), the lines within 500 m
@@ -2876,32 +2895,32 @@ line --other-line`").
 - **The desktop format unchanged**: one application setting key added
   (the settings are free keys, documented in the data model).
 
-> **Owner:** (to answer, 2026-11-23; the recommendation after the arrow)
-> 1. Structure loads, the fields and plugins name the export's
-> neighbours (NOT ALL CHECKED) instead of adding them; the Offline
-> working set window adds them for the loads on shared towers and the
-> magnetic field? → yes for now; next, those two computed with them in
-> the windows themselves by the network's code.
-> 2. The server's answer on the export kept in the exported file as an
-> application setting (not in the line, its revisions or a bundle)? →
-> yes.
-> 3. The neighbours solved in the weather case and wind position of this
-> line's check (the same weather at the same place), each with its own
-> settings and wires? → yes, as the network's checks.
-> 4. Rules to other lines across weather cases still not in the window,
-> NOT ALL CHECKED when the export's neighbours are there? → yes, until
-> the network's checks take case pairs.
-> 5. The verdict NOT ALL CHECKED whenever a reason holds, also on a
-> network's working set joined? → yes.
+**Open questions (asked 2026-11-23)**, each with its recommendation:
+
+1. Structure loads, the fields and plugins name the export's neighbours
+   (NOT ALL CHECKED) instead of adding them; the Offline working set
+   window adds them for the loads on shared towers and the magnetic
+   field? **Recommended:** yes for now; next, those two computed with
+   them in the windows themselves by the network's code.
+2. The server's answer on the export kept in the exported file as an
+   application setting (not in the line, its revisions or a bundle)?
+   **Recommended:** yes.
+3. The neighbours solved in the weather case and wind position of this
+   line's check (the same weather at the same place), each with its own
+   settings and wires? **Recommended:** yes, as the network's checks.
+4. Rules to other lines across weather cases still not in the window,
+   NOT ALL CHECKED when the export's neighbours are there?
+   **Recommended:** yes, until the network's checks take case pairs.
+5. The verdict NOT ALL CHECKED whenever a reason holds, also on a
+   network's working set joined? **Recommended:** yes.
 
 ## 2026-11-23 (joint layout: turns weighed over every joint they reach, L19)
 
 **The turns Orient angles sets from the joints' planes are weighed by the
 layout run: each kept only where every joint its members reach is laid
 out no worse and one better, else taken back and offered** (roadmap O44
-L19, L18's questions 1 and 2 and the owner's rule of 2026-11-22, "when
-turning a member both sides should be reverified"; the owner busy: built
-on its own, reported; built, in active development, not approved yet;
+L19, L18's questions 1 and 2 and **Decision (2026-11-22):** "when
+turning a member both sides should be reverified"; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#turns-weighed-over-every-joint-they-reach-l19)).
 
 - **Listed by Orient angles** (format: the layout record's `plane_turns`
@@ -2945,10 +2964,10 @@ on its own, reported; built, in active development, not approved yet;
   tower (six towers, twice, load 2.6–7.6): the layout after Orient angles
   median 45.0 / 70.9 s unweighed, 265.7 / 335.3 s weighed (about five and
   a half layouts), 426.7 / 433.9 s both weighed — once per imported tower.
-  Owner questions in the roadmap.
-- **The owner, 2026-11-23**: asked about plates with several bends and
-  welded assemblies of several plates — "go ahead to improve" (roadmap O44
-  L19, item 3). Measured first (an upper bound from the reasons the layout
+  Open questions in the roadmap.
+- **Plates with several bends and welded assemblies of several plates.
+  Decision (2026-11-23):** "go ahead to improve" (roadmap O44 L19, item
+  3). Measured first (an upper bound from the reasons the layout
   gives for the ends it leaves, the weighed column, 78 private towers):
   6 780 ends whose own-plane welded plate would have their outstanding leg
   stand on the flat plate (not freed by a flap in their plane), 5 674 whose
@@ -2960,7 +2979,7 @@ on its own, reported; built, in active development, not approved yet;
   plates. Nothing built: a flap in the member's plane does not free an
   outstanding leg pointing into the flange, and a joggle does not take out
   a tilt (most of the second kind are more than 15° off); the axis offset
-  taken into the analysis recommended first (owner question in the
+  taken into the analysis recommended first (open question in the
   roadmap).
 - **Not built**: a level or bent plate across two horizontals (L17's
   question 5, the roadmap's item 2) — counted only: 6 793 plan and hip
@@ -2971,8 +2990,8 @@ on its own, reported; built, in active development, not approved yet;
 
 ## 2026-11-23 (joint layout: lay out by planes first, rolls from the joints' planes, L18)
 
-**The owner's decisions of 2026-11-22** (roadmap O44 L18; the owner: "the
-axes of the incoming members into a joint define planes together and we
+**Decision (2026-11-22)** (roadmap O44 L18): "the axes of the incoming
+members into a joint define planes together and we
 should have the parts rotated accordingly and then shifted and either
 bolted to each other when possible and if not with a new plate, and if
 there are multiple planes … then we should go from high to low"):
@@ -3002,7 +3021,7 @@ no format change):
 
 - **The planes of a joint** (`joint_planes`): each other end's axis and the
   host's span a plane through the host's axis; ends within 2° (the tool's
-  value, the owner's flatness) one plane; listed high to low (the biggest
+  value, the flatness decided before) one plane; listed high to low (the biggest
   member, then the force where given — the structure file stores none —,
   then the number of ends).
 - **Orient angles v2** (`plane_rolls`, the default; the outline alone kept
@@ -3017,10 +3036,10 @@ no format change):
   L11's proposals applied 38 046 whole (plates 68 392, 2 776 / 1 414);
   both 38 317 (4 450 / 2 593); v2 with each run's turn kept only where every
   joint it reaches is laid out better 37 882 (ends 135 444, 1 935 / 293) —
-  owner questions in the roadmap.
+  open questions in the roadmap.
 - **Lay out joints' default tick** for a plane turn of a run whose roll is
   the program's: on only where every joint it reaches is laid out better
-  with it (the run's guard), else proposed — the owner's "both sides
+  with it (the run's guard), else proposed — the decision "both sides
   reverified" for the automatic case.
 - **Plane by plane, high to low** (step 3): the plan already lays a joint
   out plane by plane (directly where every bolt lands, else one plate per
@@ -3035,7 +3054,7 @@ no format change):
 **The ends across one gap between a built-up member's angles share one
 plate between them; a turn refused after writing is first tried with its
 joints planned without the plates between** (roadmap O44 L17, L16's
-questions 2 and 3; the owner busy: built on its own, reported; built, in
+questions 2 and 3; built, in
 active development, not approved yet;
 [theory](../theory/joint-layout.md#one-plate-in-one-gap-a-turn-tried-as-before-the-plates-between-l17);
 no format change).
@@ -3059,7 +3078,7 @@ no format change).
   37 100 → 37 315, member ends 133 075 → 133 265, plates 69 391 → 69 295,
   members left after the clash rounds 11 366 → 11 179, not fitting as
   given 48 → 48, a run again identical 78 of 78; joint by joint 273 better
-  and 47 worse (owner question); against L14 main 1 761 better and 321
+  and 47 worse (open question); against L14 main 1 761 better and 321
   worse.
 
 ## 2026-11-22 (joint layout: the newest step never leaving a joint worse; the plan's face as drawn, L16)
@@ -3067,8 +3086,7 @@ no format change).
 **The plates between a built-up member's angles (L15) no longer change a
 member's roll nor leave a joint worse through the run's fallbacks; an end
 is planned on the face the joint details draw it on** (roadmap O44 L16,
-L15's questions 3 and 4 and its item 4; the owner busy: built on its own,
-reported; built, in active development, not approved yet;
+L15's questions 3 and 4 and its item 4; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#the-newest-step-never-leaving-a-joint-worse-the-plans-face-as-drawn-l16);
 no format change).
 
@@ -3102,23 +3120,23 @@ no format change).
   4.5-1 and 4.5.3 Eq. 4.5-7) with the force per bolt, without an analysis,
   the bolt's own design shear capacity (4.3.2); more conservative than the
   code needs where the bearing limit of 4.4 caps the force a bolt can pass
-  into the thin part (owner question; a plugin's value, not changed).
+  into the thin part (open question; a plugin's value, not changed).
 - **Measured** on the 78 private towers (L15 main → items 1 and 2 → with
   the face as drawn): joints whole 37 059 → 37 031 → 37 100, member ends
   133 015 → 133 060 → 133 075, plates 69 226 → 69 197 → 69 391, members
   left after the clash rounds 11 670 → 11 744 → 11 366, not fitting as
   given 50 → 48 → 48, a run again identical 78 of 78; joint by joint
   against L14 main 218 worse → 81 (1 490 → 1 517 better); the face as
-  drawn alone 227 better and 221 worse (owner question); the time per
+  drawn alone 227 better and 221 worse (open question); the time per
   tower +2 % to +3 %.
 
 ## 2026-11-22 (joint checks: a member's own steel and its plate under the force followed through, L14's question 2)
 
-**The owner's answers of 2026-11-22**: L13's questions 1 to 7 approved as
-recommended ("for L13 go with recommendations"); L14's question 2 — **yes**
-("you should check the impact on the bolt on the other member to make it
-safe"); L14's other questions (1, 3 to 6) not answered explicitly: kept as
-built and recommended.
+**Decision (2026-11-22):** "for L13 go with recommendations" — L13's
+questions 1 to 7 approved as recommended. **Decision (2026-11-22)** on
+L14's question 2 — **yes**: "you should check the impact on the bolt on
+the other member to make it safe". L14's other questions (1, 3 to 6) not
+decided explicitly: kept as built and recommended.
 
 **At a member's own end bolts that carry ends laid onto it, its own steel
 there and a plate's own checks under those bolts now take the force followed
@@ -3159,7 +3177,7 @@ before).
 
 **An end across the gap between a built-up member's angles goes onto a plate
 between them, as thick as the gap** (roadmap O44 L15, L14's item 3 — J6's
-rest; the owner busy: built on its own, reported; built, in active
+rest; built, in active
 development, not approved yet;
 [theory](../theory/joint-layout.md#a-plate-between-a-built-up-members-angles-l15)).
 **Format: structure file version 25**, a plate's `between` (it lies between
@@ -3172,7 +3190,7 @@ written at 25 only when a plate says so.
   pointing across it (L13's seat by the plane puts plan members there).
 - **The plate**: on that back, as thick as the gap (the section's), laid
   out only where the gap is at least half the thickest leg on it
-  (`BETWEEN_LEAST`, the program's value — owner question); a plane of its
+  (`BETWEEN_LEAST`, the program's value — open question); a plane of its
   own; the ends on its far face pulled back clear of the other angle (the
   member's own steel across the gap now in their way); never bolted
   directly in the gap.
@@ -3197,7 +3215,7 @@ written at 25 only when a plate says so.
   35 964 → 37 059, member ends 130 902 → 133 015, plates 67 928 → 69 226,
   members left after the clash rounds 12 260 → 11 670, joints that do not
   fit as given 50 → 50, a run again identical 78 of 78; joint by joint
-  1 490 better and 218 worse (owner question); 3 327 plates between the
+  1 490 better and 218 worse (open question); 3 327 plates between the
   angles; the joint checks of their members' bolts fail as often as the
   run's other plates' (5 % of rows against 6.9 %), checked as thick as
   they are.
@@ -3210,7 +3228,7 @@ written at 25 only when a plate says so.
 
 **Where nothing runs through a joint, the base member's own end bolts are
 bolted onto the gusset lying on its flange and hold it** (roadmap O44 L14,
-the owner's answer of 2026-11-22 to L12's question 3, also L10's question
+the decision of 2026-11-22 on L12's question 3, also L10's question
 5; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#the-base-members-end-bolts-as-the-gussets-holding-bolts-l14)).
 **Format: structure file version 24**, a plate's `held_by` (the member whose
@@ -3246,7 +3264,7 @@ only when a plate names one.
 
 **Where an end is bolted onto a member that ends at the joint, that
 member's own end bolts carry the end's force with its own** (roadmap O44
-L14, the owner's answer of 2026-11-22 to L13's question 3; built, in
+L14, the decision of 2026-11-22 on L13's question 3; built, in
 active development, not approved yet;
 [theory](../theory/joint-groups.md#the-force-through-a-members-own-end-bolts-l14)).
 No format change; the code plugins' interface unchanged (`joint-check-groups`
@@ -3291,7 +3309,7 @@ takes the new group as any bearing group).
 **The leg and chord turns the joints ask for are offered in Lay out joints'
 preview with a tick each, and the chord turns in Solve the clashes; the
 disagreement of Orient angles' chord turn with the joints traced** (roadmap
-O44 L13, the owner's answers to L12's questions 4 and 5; built, in active
+O44 L13, the decisions on L12's questions 4 and 5; built, in active
 development, not approved yet;
 [theory](../theory/joint-layout.md#leg-and-chord-turns-offered-never-applied-silently),
 [user guide](../user-guide/joint-layout.md#leg-or-chord-turned-against-its-joints)).
@@ -3318,13 +3336,13 @@ No format change.
 
 **The joint details choose an end's leg bolted on a built-up member by the
 plane its axis lies in, and choose it against the member the layout plans
-it onto where it names nothing** (roadmap O44 L13, the owner's answer to
+it onto where it names nothing** (roadmap O44 L13, the decision on
 L12's question 2; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#an-end-on-a-built-up-member-seated-by-the-plane-its-axis-lies-in)).
 No format change; every file's joint details read it so.
 
 - Onto a built-up member whose angles' flanges' planes hold the end's axis
-  in one of them (within the owner's 2°): the leg lying in that plane.
+  in one of them (within the 2° rule): the leg lying in that plane.
 - Bolting onto nothing named: its leg chosen against the member running
   through the joint (what the layout plans it onto) — before, its long leg,
   so the layout measured such an end against the flange its other leg lay
@@ -3345,7 +3363,7 @@ No format change; every file's joint details read it so.
 
 **An end whose axis lies in no flange's plane of today's choice is named
 onto a member ending at the joint in whose flange's plane it lies** (roadmap
-O44 L13, the owner's answer to L12's question 2; the owner busy; built, in
+O44 L13, the decision on L12's question 2; built, in
 active development, not approved yet;
 [theory](../theory/joint-layout.md#an-ends-host-chosen-by-the-plane-its-axis-lies-in-l13)).
 No format change.
@@ -3354,7 +3372,7 @@ No format change.
   out of today's choice's flanges' planes (`PLANE_HOST_OFF`, the program's
   value, measured), held in no flange's plane of a member running through,
   is named onto a single angle **ending** at the joint whose flange's plane
-  holds its axis (within the owner's 2°) — of a class at least its own and
+  holds its axis (within the 2° rule) — of a class at least its own and
   as wide (the id between equals: never two named onto each other), the one
   its leg already lies flat on first; no chains of such names; where nothing
   runs through the joint, only a plan or hip member (the base of such a
@@ -3385,9 +3403,9 @@ No format change.
   their outstanding legs are not level): each end goes onto its own host's
   flange or a plate there.
 
-## 2026-11-22 (owner): joint layout L12 — questions 1 to 6 approved
+## 2026-11-22 (decided): joint layout L12 — questions 1 to 6 approved
 
-The owner, 2026-11-22, on the questions of the joint layout's
+**Decision (2026-11-22)** on the questions of the joint layout's
 [L12](#2026-11-21-joint-layout-the-joints-grouped-by-what-comes-in-and-how-it-lies-l12)
 (roadmap O44): "Ok with recommendations go ahead".
 
@@ -3408,16 +3426,15 @@ The owner, 2026-11-22, on the questions of the joint layout's
    traced.
 5. The leg turns L11 proposes offered with a tick in Lay out joints'
    preview, as Solve the clashes does per joint.
-6. The owner's 2° rule kept for the ends 2° to 5° out of their host's
+6. The 2° rule kept for the ends 2° to 5° out of their host's
    flange plane.
 
 ## 2026-11-21 (joint layout: the joints grouped by what comes in and how it lies, L12)
 
 **Every joint described and grouped; a chord turned against its joints as
-a setting, off** (roadmap O44 L12: the owner's words of 2026-11-21,
+a setting, off** (roadmap O44 L12: the request of 2026-11-21,
 "grouping the joints based on how they are laid out and what kind of
-members come in … see if we would need to apply per group methods"; the
-owner busy; built, in active development, not approved yet;
+members come in … see if we would need to apply per group methods"; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#the-joints-grouped-by-what-comes-in-and-how-it-lies-l12),
 [user guide](../user-guide/joint-layout.md#a-joints-group)). No format
 change.
@@ -3426,7 +3443,7 @@ change.
   host (what the other ends bolt onto — class first, as the layout ranks
   it, then the steel area as drawn), what runs through along it, its
   place, and per incoming end how far its axis runs out of the host's
-  flanges' planes (in within 2°, the owner's rule; a few degrees out within
+  flanges' planes (in within 2°, the rule decided before; a few degrees out within
   16°; out beyond — the program's values) and how far its leg lies off.
 - **The group: what the ends bolt onto · what comes in · how they lie.**
   Chosen on the 78 private real towers, as imported and after Orient
@@ -3446,7 +3463,7 @@ change.
   L11's leg turn read for a chord, turned in rounds before the members'
   own turns, kept per chord where its joints lay out more ends or as many
   on fewer plates and none fewer at any, until nothing flagged helps. Off:
-  a chord's roll is Orient angles' (as a leg's), the owner decides.
+  a chord's roll is Orient angles' (as a leg's), turned only by hand.
   Measured on the 78 private towers with it on: joints whole 35 656 →
   35 884, ends +846, plates +266, 858 joints better and 60 worse, the time
   per tower four times (median 41 → 164 s); a run again the same text on 5 of 6 towers tried (on the sixth some chords turned back: not stable there; off, as before). Its turns are
@@ -3457,9 +3474,9 @@ change.
 - `leg_roll::leg_rolls` now calls `piece_rolls` with the leg pieces (the
   same results, tested).
 
-## 2026-11-21 (owner): joint layout L11 — questions 1 and 2 approved
+## 2026-11-21 (decided): joint layout L11 — questions 1 and 2 approved
 
-The owner, 2026-11-21 (evening), on the questions of the joint layout's
+**Decision (2026-11-21, evening)** on the questions of the joint layout's
 [L11](#2026-11-21-joint-layout-solve-the-clashes-face-lining-steps-a-leg-turned-against-its-joints-l11)
 (roadmap O44):
 
@@ -3468,8 +3485,8 @@ The owner, 2026-11-21 (evening), on the questions of the joint layout's
 2. One-click **Apply** of a solution, including the layout's own proposals
    at the joint (pieces in line one part, a leg splice place), marked as
    such, one undo step: approved.
-3. to 8. Not answered yet; the owner asked first for the joints to be
-   grouped by how they are laid out and what comes in (L12).
+3. to 8. Not decided yet; the joints were asked first to be grouped by
+   how they are laid out and what comes in (L12).
 
 ## 2026-11-21: an older project's lines kept as differences upgraded on their whole state
 
@@ -3509,8 +3526,8 @@ No format change.
 **Joint details' problems grouped with one Solve the clashes; an end moved
 sideways to pass the flange on a plate; one plate per plane; both faces of
 one plate; a leg turned against its joints found from the joints** (roadmap
-O44 L11: the owner's four pictures of a real tower and their words of
-2026-11-21; the owner busy; built, in active development, not approved
+O44 L11: four pictures of a real tower and the words with them of
+2026-11-21; built, in active development, not approved
 yet; [theory](../theory/joint-layout.md#solve-the-clashes-an-end-moved-to-pass-the-flange-on-a-plate-both-faces-of-one-plate-a-leg-turned-against-its-joints-l11),
 [user guide](../user-guide/joint-layout.md#solve-the-clashes)). No format
 change.
@@ -3532,7 +3549,7 @@ change.
   plates. **Off in a run, tried by Solve the clashes per joint** (measured
   on a sample of six private towers: alone it laid out fewer ends at 11
   joints and more at 8, plates +2 — not better, so not on by default; the
-  owner's splice joint is laid out whole with it, one plate per leg plane).
+  splice joint of the pictures is laid out whole with it, one plate per leg plane).
 - **The run's guard extended** (`PlanCtx::no_l11`): a joint L11's steps
   changed that lays out fewer ends after writing than its plan without them
   is planned again without them.
@@ -3557,7 +3574,7 @@ change.
   worse, a run again identical 78/78; the time per tower (six towers, back
   to back) median 35 → 38.5 s. Leg pieces flagged after Orient angles 114 of
   9 429 (on 22 towers).
-- Approved orders as starting points (the owner): the new steps run after
+- Approved orders as starting points (decided): the new steps run after
   the plan's own (the shift where the pull-back would fail; both faces as a
   pass on the finished plan), measured joint by joint; a general per-joint
   procedure replacing the special passes was **not** rewritten — see the
@@ -3567,10 +3584,9 @@ change.
 
 **Members on either side of a leg's flange, bolts that join nothing, a
 plate drawn in its flange's plane, an end's own head and nut touching its
-own plate** (roadmap O44 L10: the owner's idea from photographs of real
-towers, the owner's picture of two bolts at a laid-out joint joining
-nothing, and L9's questions 6 to 8 as the owner answered them; the owner
-busy; built, in active development, not approved yet;
+own plate** (roadmap O44 L10: an idea from photographs of real
+towers, a picture of two bolts at a laid-out joint joining
+nothing, and L9's questions 6 to 8 as decided; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#members-on-either-side-of-a-legs-flange-bolts-that-join-nothing-a-plate-in-its-flanges-plane-l10),
 [user guide](../user-guide/joint-layout.md),
 [joint details](joint-details.md)). No format change.
@@ -3582,7 +3598,7 @@ busy; built, in active development, not approved yet;
   a turn of the member, the same leg bolted —, the diagonals onto the inner
   face first (the photographs' pattern). Kept for a member only where its
   joints then lay out more ends, or as many on fewer plates, joint by joint
-  none worse (the owner's weighing rule); applied only where every end so
+  none worse (the weighing rule decided before); applied only where every end so
   moved lies no farther from the work point across the flange than it lies
   now (on its plate or on the flange) — onto the inner face it lies nearer;
   the other way only proposed in the run's notes, with the bending stress
@@ -3590,7 +3606,7 @@ busy; built, in active development, not approved yet;
   turned already in the run, legs and chords, rolls given by hand: not
   tried.
 - **The move across the flange is a seat, not a `shift`** (a departure from
-  the brief, which asked for the shift): the format's `shift` moves an end
+  the request, which asked for the shift): the format's `shift` moves an end
   in the face (towards what it bolts onto) and the analysis takes it so;
   written there the member would be drawn and analysed beside its place.
   The analysis leaves out every seat across a flange (outer face, inner
@@ -3598,19 +3614,21 @@ busy; built, in active development, not approved yet;
   for every end, as before; an end moved onto the inner face lies nearer
   the work point than before, so less is left out.
 - **Bolts that join nothing** (`LayoutSettings::nothing_joined`, on; the
-  owner's picture, traced): an end left as it is that bolts onto nothing at
+  picture, traced): an end left as it is that bolts onto nothing at
   the joint (two pieces in line not confirmed one part, their splice not
   given) is drawn with its bolts — given, or its member's design data,
   often on both legs —, which join nothing. Such a joint was counted as
   laid out whole; now that member is by hand, said with why. Its bolts are
   not moved onto the layout's plate as the plate's holding bolts (they are
-  the end's own, checked as such): a question to the owner.
+  the end's own, checked as such): an open question (decided 2026-11-22
+  with L12's question 3: allowed, see
+  [the L12 decisions](#2026-11-22-decided-joint-layout-l12--questions-1-to-6-approved)).
 - **A plate in its flange's plane** (the joint details; every file; L9's
   question 6): a plate without an outline given, on a single angle's
   flange, its members all within 2° of that flange, is drawn in the
   flange's plane (before: in its first member's plane, up to 2° off).
   **An end's own head and nut on its own plate** (the clash check): within
-  2° of the plate they touch it (the owner's 2° rule), as on a flange.
+  2° of the plate they touch it (the 2° rule), as on a flange.
   Measured first: the plate's plane alone laid out less; with the heads and
   nuts touching, the most.
 - **L9's question 7 traced, not fixed**: of the plates into steel after
@@ -3621,7 +3639,7 @@ busy; built, in active development, not approved yet;
 - **L9's question 8**: tests from invented joints for the bolts already
   there far from the origin and a short plate's own bolts; an end keeping
   its partner's bolts still not (no invented joint reaches it).
-- **The owner's second picture** (two diagonals on both faces of one plate
+- **The second picture** (two diagonals on both faces of one plate
   instead of a flat and a bent plate): traced — on the same tower laid out
   as the measurements run, that joint lays out both diagonals directly, no
   plate; ends on both faces of one plate not built (L11).
@@ -3632,11 +3650,11 @@ busy; built, in active development, not approved yet;
   78/78; the face step alone (ends +145, joints whole −28, plates +25); the time per tower (six towers, back
   to back) median 33 → 35 s, the largest 34.5 → 38 s (load 2 to 3).
 
-## 2026-11-21 (owner): joint layout L9 — kept, move forward
+## 2026-11-21 (decided): joint layout L9 — kept, move forward
 
-The owner, 2026-11-21, on the eight questions of the joint layout's
+**Decision (2026-11-21)** on the eight questions of the joint layout's
 [L9](#2026-11-21-joint-layout-a-plate-read-in-its-own-plane-plates-planned-as-written-l9)
-(roadmap O44; the owner: "Keep what's built and move forward"):
+(roadmap O44): "Keep what's built and move forward":
 
 1. A plate's plane read from all its corners: kept as built.
 2. An end on a plate seated on the plate's member where that member is drawn: kept as built.
@@ -3652,7 +3670,7 @@ The owner, 2026-11-21, on the eight questions of the joint layout's
 **The web viewer's "Sign in with your organisation", OHL-Design's
 Offline working set window for a network, and network schema 8
 deleting the branches' old rows of the spatial index** (ROADMAP O17:
-phase 15's "left" and its owner questions 2 and 8, phase 12's "left";
+phase 15's "left" and its open questions 2 and 8, phase 12's "left";
 built, in active development, not approved yet;
 [the web viewer's sign-in](../user-guide/sign-in.md#in-the-web-viewer),
 [the window](../user-guide/offline-working-set.md),
@@ -3739,29 +3757,30 @@ built, in active development, not approved yet;
   (the members' axes', as before L9). This agrees with the comment L9
   wrote; no behaviour changed.
 
-> **Owner:** (to answer, 2026-11-21; the recommendation after the arrow)
-> 1. The web viewer's tokens in the page's memory only, a reload signing
-> in again? → yes, as built (a session storage of tokens only if users
-> ask).
-> 2. The page's `connect-src` names the issuer's origin only; a provider
-> splitting its token endpoint onto another origin not reached from the
-> page? → yes, as built; a server setting naming that origin if a real
-> provider needs it.
-> 3. The desktop and the web viewer the same OIDC client (the audience),
-> both redirects registered with it? → yes, as built (one audience the
-> server checks).
-> 4. The Offline working set window under Versions › Offline copy, its
-> four steps in one window? → yes, as built.
-> 5. An export answered after its window stopped waiting writes no file
-> (the export stays recorded on the server)? → yes, as built; export
-> again.
-> 6. An existing file never replaced by an export or a bundle? → yes, as
-> built.
-> 7. `ohl-server`'s `offline-checks` feature, the desktop without a
-> PostgreSQL client? → yes, as built.
-> 8. Schema 8 deletes the old branch rows in the migration's own
-> transaction (no `VACUUM`: the database's administrators or autovacuum
-> give the space back)? → yes, as built.
+**Open questions (asked 2026-11-21)**, each with its recommendation:
+
+1. The web viewer's tokens in the page's memory only, a reload signing
+   in again? **Recommended:** yes, as built (a session storage of tokens
+   only if users ask).
+2. The page's `connect-src` names the issuer's origin only; a provider
+   splitting its token endpoint onto another origin not reached from the
+   page? **Recommended:** yes, as built; a server setting naming that
+   origin if a real provider needs it.
+3. The desktop and the web viewer the same OIDC client (the audience),
+   both redirects registered with it? **Recommended:** yes, as built
+   (one audience the server checks).
+4. The Offline working set window under Versions › Offline copy, its
+   four steps in one window? **Recommended:** yes, as built.
+5. An export answered after its window stopped waiting writes no file
+   (the export stays recorded on the server)? **Recommended:** yes, as
+   built; export again.
+6. An existing file never replaced by an export or a bundle?
+   **Recommended:** yes, as built.
+7. `ohl-server`'s `offline-checks` feature, the desktop without a
+   PostgreSQL client? **Recommended:** yes, as built.
+8. Schema 8 deletes the old branch rows in the migration's own
+   transaction (no `VACUUM`: the database's administrators or autovacuum
+   give the space back)? **Recommended:** yes, as built.
 
 ## 2026-11-21 (joint layout: a plate read in its own plane, plates planned as written, L9)
 
@@ -3769,7 +3788,7 @@ built, in active development, not approved yet;
 where the plate's member is drawn, a welded plate's flat plate planned as
 written, holding bolts on plates stopping short of the work point, the
 run faster** (roadmap O44 L9, L8's questions 4 to 6 in L8's recommended
-order, the owner busy; built, in active development, not approved yet;
+order; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#a-plate-read-in-its-own-plane-plates-planned-as-written-short-plates-held-l9),
 [user guide](../user-guide/joint-layout.md),
 [joint details](joint-details.md),
@@ -3805,7 +3824,7 @@ No format change.
   nothing bolted on it was nobody's and its clashes were written unsaid —
   **not on the safe side before L9**; fixed.
 - **Holding bolts on a plate stopping short of the work point**
-  (`LayoutSettings::short_holds`, on; the owner's answer to L6's question
+  (`LayoutSettings::short_holds`, on; the decision on L6's question
   2): given (as L5o's) where the plate's outline, grown round them as the
   joint details draw it, still runs into nothing and keeps each of them
   its distances (the largest its plane's ends keep, and the code's for the
@@ -3831,8 +3850,8 @@ No format change.
 **A member the run named but does not lay out planned where the file
 draws it, the bolts of a member left as it is kept on the end it bolts
 onto, the bolts already there found wherever the structure lies**
-(roadmap O44 L8, L7's proposals 3 to 6 in L7's recommended order, the
-owner busy; built, in active development, not approved yet;
+(roadmap O44 L8, L7's proposals 3 to 6 in L7's recommended order;
+built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#a-joint-planned-where-its-members-are-drawn-the-partners-bolts-kept-l8),
 [user guide](../user-guide/joint-layout.md),
 [joint details](joint-details.md)). No format change.
@@ -3856,7 +3875,7 @@ owner busy; built, in active development, not approved yet;
   hand detail in the plan, said, its place not kept free — before, laid
   out and then taken back after writing. A member left by the run's own
   rounds is not asked. Kept although it lays out slightly fewer ends in
-  all (the owner's question in the roadmap); tried and not kept: a
+  all (an open question in the roadmap); tried and not kept: a
   per-joint guard planning without it.
 - **Found measuring, fixed**: the bolts already there on a face (of the
   members not laid out) were placed with the joint's position added once
@@ -3882,7 +3901,7 @@ owner busy; built, in active development, not approved yet;
 
 **An end seated on its member where that member is drawn, a plate's own
 bolts named on the right leg at a joint like another, the measured columns
-traced** (roadmap O44 L7, the owner's answers to L6 of 2026-11-20; built,
+traced** (roadmap O44 L7, from the decisions on L6 of 2026-11-20; built,
 in active development, not approved yet;
 [theory](../theory/joint-layout.md#an-end-seated-where-its-member-is-drawn-the-measuring-traced-l7),
 [joint details](joint-details.md)). No format change.
@@ -3918,26 +3937,26 @@ in active development, not approved yet;
   after writing 4 089 → 3 117 ends, nuts into plates 1 519 → 1 204, joints
   not fitting as given 28 → 35, a run again identical 78/78.
 
-## 2026-11-20 (owner): joint layout L6 answers
+## 2026-11-20 (decided): joint layout L6's questions
 
-The owner, 2026-11-20, on the seven questions of the joint layout's
+**Decision (2026-11-20)** on the seven questions of the joint layout's
 [L6](#2026-11-20-joint-layout-holding-bolts-plates-on-built-up-members-l6)
 (roadmap O44):
 
 1. The flat plates' provisional holding bolts stay as built: two, or the
    most bolts of any one member on the plate. Follow-up: their count from
-   SIA 263 (the owner: "you can try with SIA 263 later"), together with
+   SIA 263 ("you can try with SIA 263 later"), together with
    O45 B, read from the standard itself.
 2. No holding bolts on plates stopping short of the work point nor on
    built-up members yet: accepted. The short plates come next, the
    built-up members later.
-3. J6's plates on built-up members stay (the owner: "we need them for
-   complex cases").
+3. J6's plates on built-up members stay ("we need them for complex
+   cases").
 4. The root radius of a built-up member's angles kept by the nuts: kept.
 5. The order for the clashes after writing (plates into steel left as it
    is, then members left as they are no longer fitting, then heads and
-   nuts against plates) is a starting point, not a fixed rule (the owner:
-   "if it needs change to make it better it should not be a fixed
+   nuts against plates) is a starting point, not a fixed rule ("if it
+   needs change to make it better it should not be a fixed
    decision"): changed where the measurements show a better order or
    approach, said with why.
 6. The difference between main measured again and L5's measured column:
@@ -3950,7 +3969,7 @@ The owner, 2026-11-20, on the seven questions of the joint layout's
 **An index by place in the session, a bundle's branch made ready on the
 exports' thread, and OHL-Design's Sign in to a network window** (ROADMAP
 O17: phase 14's "not built yet" and phase 13's sign-in windows, within
-the owner's approvals of phase 12's question 6 and phase 13; built, in
+the approvals of phase 12's question 6 and phase 13; built, in
 active development, not approved yet;
 [measured](performance.md#synthetic-country-the-rest-of-the-exports-thread-2026-11-20),
 [user guide](../user-guide/sign-in.md),
@@ -4039,7 +4058,7 @@ active development, not approved yet;
   `sign_in` (data model); `bench-offline --during-reach` also measures a
   move while a bundle is brought back.
 
-> **Owner:** (to answer, 2026-11-20; the recommendation after the arrow)
+> **Open questions** (asked 2026-11-20; the recommendation after the arrow)
 > 1. An extent narrowed by an index by place, every candidate tested as
 > before (the same extent, tested)? → yes, as built.
 > 2. A network's database keeps only the main lines' spatial index (a
@@ -4068,8 +4087,8 @@ active development, not approved yet;
 
 **The flat plates' own bolts onto the member running through (L5o), a
 plate on the angle of a built-up member facing the ends (J6's safe part),
-the clashes after writing counted (L5m)** (roadmap O44 L6, the owner's
-order of 2026-11-20; built, in active development, not approved yet;
+the clashes after writing counted (L5m)** (roadmap O44 L6, the order
+decided on 2026-11-20; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#holding-bolts-plates-on-built-up-members-and-the-clashes-after-writing-l6),
 [user guide](../user-guide/joint-layout.md),
 [joint details](joint-details.md)). No format change.
@@ -4102,9 +4121,9 @@ order of 2026-11-20; built, in active development, not approved yet;
   holding is not checked 24 491 → 21 565, not fitting as given 26 → 26, a
   run again identical 78/78.
 
-## 2026-11-20 (owner): joint layout L5 recommendations approved
+## 2026-11-20 (decided): joint layout L5 recommendations approved
 
-The owner, 2026-11-20 ("Go ahead with it"): the eight questions of the
+**Decision (2026-11-20):** "Go ahead with it" — the eight questions of the
 joint layout's [L5](#2026-11-20-joint-layout-ends-moved-to-bolt-directly-l5)
 (roadmap O44) answered as recommended:
 
@@ -4126,15 +4145,15 @@ joint layout's [L5](#2026-11-20-joint-layout-ends-moved-to-bolt-directly-l5)
 
 ## 2026-11-20 (country server, phase 14)
 
-**Scale validation, and the offline export on a thread of its own the
-owner approved the same day** (ROADMAP O17 phase 14 and phase 12's
+**Scale validation, and the offline export on a thread of its own,
+approved the same day** (ROADMAP O17 phase 14 and phase 12's
 question 6; built, in active development, not approved yet;
 [measured](performance.md#synthetic-country-phase-14-scale-validation-and-the-exports-thread-2026-11-20),
 [commands](../user-guide/network-commands.md#measurements-each-but-bench-scoped-edits-the-network-use-a-database-made-for-it),
 [user guide](../user-guide/server.md#offline-working-sets-phase-12-in-active-development)).
 
-- **The exports' thread** (owner, 2026-11-20: phase 12's question 6, "a
-  thread of its own"): an offline working set's export is **decided on
+- **The exports' thread** (**Decision (2026-11-20)** on phase 12's
+  question 6: "a thread of its own"): an offline working set's export is **decided on
   the authority** — the reach checked, the working set seen whole and
   exportable by the user's rights, main's unrecorded changes recorded
   first (a revision, phase 11's rule) and the base taken, the line's and
@@ -4221,7 +4240,7 @@ question 6; built, in active development, not approved yet;
   back runs on the authority; a real country's lines measured on a
   server of their own (the private import measured locally only).
 
-> **Owner:** (to answer, 2026-11-20; the recommendation after the arrow)
+> **Open questions** (asked 2026-11-20; the recommendation after the arrow)
 > 1. An export decided on the authority and written on a thread of its
 > own; a change landing meanwhile marks it stale instead of being
 > replayed into the file? → yes, as built (a replay would make the file
@@ -4250,7 +4269,7 @@ question 6; built, in active development, not approved yet;
 server with its fixes, OIDC sign-in as an option, invitations reissued
 and expiring, backups with a restore drill, migrations refused without
 a recent backup, TLS to a database on another host, Compose files; and
-the checks' worker thread the owner approved the same day** (ROADMAP O17
+the checks' worker thread, approved the same day** (ROADMAP O17
 phase 13; the plan's answer of 2026-11-16: "Compose and OIDC, the owner's
 IT deciding" — both built as options; built, in active development, not
 approved yet;
@@ -4325,7 +4344,7 @@ approved yet;
   `OHL_DATABASE_CA`, rustls with ring (`tokio-postgres-rustls`); **a
   host that is not this computer is refused without TLS** unless
   `sslmode=disable` is said (warned once); no system or bundled roots
-  (the owner's CA). The password from the string or
+  (an own CA). The password from the string or
   `OHL_DATABASE_PASSWORD_FILE`; the PostgreSQL tools get it in their
   environment.
 - **Compose** (`deploy/compose/`): PostgreSQL 17 with PostGIS 3.5 (the
@@ -4335,7 +4354,7 @@ approved yet;
   hours, 28 kept), healthchecks, fake example secrets read as Compose
   secrets; read by a test (YAML), not run here (no Docker). Not needed
   for the desktop.
-- **The checks' worker** (owner, 2026-11-20: phase 10's question 1): a
+- **The checks' worker** (approved 2026-11-20: phase 10's question 1): a
   scoped check runs on a thread of its own from **a snapshot** taken on
   the authority when it starts — its working set and rights decided
   there; the tile index within its 10 km and a copy of each model's line
@@ -4363,7 +4382,7 @@ approved yet;
   per task in the database (migrations, the server, backups); WAL
   archiving driven by `ohl`; OHL-Server's Operations page (stage F).
 
-> **Owner:** (to answer, 2026-11-20; the recommendation after the arrow)
+> **Open questions** (asked 2026-11-20; the recommendation after the arrow)
 > 1. Long work queued behind the commands, one per user, four in all? →
 > yes, as built; with the worker a check no longer holds the edits.
 > 2. A check reads at most 10 km around its working set, a field 2 km? →
@@ -4387,9 +4406,9 @@ approved yet;
 > 10. The checks' worker: a snapshot of the lines within 10 km, the
 > report written on the authority? → yes, as built; the export next.
 
-## 2026-11-20 (owner): country server phases 7, 10, 11 and 12 — recommendations approved
+## 2026-11-20 (decided): country server phases 7, 10, 11 and 12 — recommendations approved
 
-The owner, 2026-11-20: "Go ahead with recommendations" — the open
+**Decision (2026-11-20):** "Go ahead with recommendations" — the
 questions of phases 7, 10, 11 and 12 answered as recommended. Built
 already or "later" items staying in the roadmap; two built with phase 13
 (marked).
@@ -4462,7 +4481,7 @@ already or "later" items staying in the roadmap; two built with phase 13
 **O44, L5** (built 2026-11-20, in active development, not approved yet;
 [theory](../theory/joint-layout.md#ends-moved-to-bolt-directly-one-bolt-through-the-leg-looked-into-l5),
 [user guide](../user-guide/joint-layout.md), [joint details](joint-details.md);
-no format change). From the owner's idea of the same day ("move the 2
+no format change). From an idea of the same day ("move the 2
 diagonal a bit forward maybe to have one bolt on the main leg without them
 touching each other. The second bolt needs the plate anyway but maybe
 shorter"):
@@ -4507,13 +4526,13 @@ whole 49.7 % → 50.4 %, ends 65.0 % → 65.3 %, plates 65 878 → 61 800
 tower. The bend check under the line's
 checking cases: L3's bends 80 % → 57 % pass, J2b's 49 % → 24 % (against the
 one vertical case). The packing plate: +1.0 point of the joints whole on a
-sample. The owner's questions, and the proposals to lay out more joints
+sample. The questions, and the proposals to lay out more joints
 (L5a–L5o, with one way to weigh them per joint), are in the roadmap (O44
 L5).
 
-## 2026-11-20 (owner): joint layout L2, L3, L3b recommendations approved
+## 2026-11-20 (decided): joint layout L2, L3, L3b recommendations approved
 
-The owner, 2026-11-20 ("Go ahead with recommendations"): the questions of
+**Decision (2026-11-20):** "Go ahead with recommendations" — the questions of
 the joint layout's [L2](#2026-11-20-joint-layout-the-bent-plates-own-bolts-clash-aware-planning-l2)
 (six), [L3](#2026-11-20-joint-layout-l2s-follow-ups-a-plate-bent-by-a-few-degrees-l3)
 (six) and [L3b](#2026-11-20-joint-layout-the-bent-ends-turn-the-end-running-back-to-its-bend-l3b)
@@ -4561,7 +4580,7 @@ approved yet;
   an object, or a deny touches the line), narrowed to the working set
   their connection follows on that model, if any; a user who may edit
   every route of the line and follows no working set has no rule (as a
-  project without working sets — the owner's question 1). Tested on both
+  project without working sets — question 1 below). Tested on both
   stores (the store suite's `shared_towers_on_main`) and on the server
   (a route's designer refused deleting the tower another route uses,
   naming it; her move marking the other route stale, its designer told;
@@ -4607,7 +4626,7 @@ approved yet;
   **export on each object of the working set** and something editable
   on each of its routes (a branch over them is made when it comes back);
   its context and neighbours seen only, as a join's replica holds them
-  (the owner's question 3). **What its user may not see is left out and
+  (question 3 below). **What its user may not see is left out and
   counted, never written**: another line's section whose solve reads a
   hidden object (section by section), a neighbour line's library file it
   may not see, and — **decided as conservative** — the line's own
@@ -4616,7 +4635,7 @@ approved yet;
   not recorded in a revision are recorded first, by the exporter, by
   phase 11's rule for a branch over a working set** (a commit records
   only what its user may edit: otherwise refused, "ask whoever may edit
-  them all to commit the main line" — the owner's question 2).
+  them all to commit the main line" — question 2 below).
 - **Recorded**: the file's first revision is the **export's revision**
   (by the exporter, its message naming the export's number and the base);
   the server keeps a row per export (`offline_export`, **network schema
@@ -4625,8 +4644,8 @@ approved yet;
   the hash of its JSON, no object copied —, the working set's objects,
   routes and picks, the reach, the bundles brought back. In the audit
   (`export working set`). **No reservation** (the plan's answer).
-- **Written on the authority** between two commands (synchronously: the
-  owner's question 6), into the requester's file (the command line) or
+- **Written on the authority** between two commands (synchronously:
+  question 6 below), into the requester's file (the command line) or
   sent in the answer (the protocol: base64, within a message's 64 MB).
 - **Meta keys added** (the desktop's format unchanged): `network.offline`
   (the export's record: network, model, user, time, base, export, picks,
@@ -4715,7 +4734,7 @@ approved yet;
   clouds and terrain in an export; a server-made revision of main's
   changes so that any designer may export (now: whoever may record them).
 
-> **Owner:** (answered 2026-11-20: as recommended — [the owner's entry](#2026-11-20-owner-country-server-phases-7-10-11-and-12--recommendations-approved); the recommendation after the arrow)
+> **Questions (asked 2026-11-20). Decision (2026-11-20):** "Go ahead with recommendations" — each as recommended ([the decisions](#2026-11-20-decided-country-server-phases-7-10-11-and-12--recommendations-approved); the recommendation after the arrow)
 > 1. Edits directly on main: a user's routes are those they may edit
 > something on, narrowed to the working set their connection follows; who
 > may edit every route and follows none edits as before? → yes, as built;
@@ -4741,9 +4760,9 @@ approved yet;
 > 9. Library files and settings not changed offline (requests on the
 > network)? → yes, as built.
 
-## 2026-11-20 (owner): country server phase 9's 10 recommendations approved
+## 2026-11-20 (decided): country server phase 9's 10 recommendations approved
 
-The owner, 2026-11-20: "go ahead with recommendations" — the ten
+**Decision (2026-11-20):** "go ahead with recommendations" — the ten
 questions of [phase 9](#2026-11-20-country-server-phase-9) answered as
 recommended:
 
@@ -4770,13 +4789,14 @@ recommended:
     whole (built the same day in the rights' one function, tested).
 
 The branches' use index, left by phase 9, was built with phase 11 too.
-Phase 7's eight questions are not answered yet.
+Phase 7's eight questions were not answered yet that day (decided later
+the same day: [phases 7, 10, 11 and 12](#2026-11-20-decided-country-server-phases-7-10-11-and-12--recommendations-approved)).
 
 ## 2026-11-20 (country server, phase 11)
 
 **Version control at scale: split trees, branches over working sets,
-merges at shared towers; the owner's questions of phases 7 and 9 left
-"with phase 11"** (ROADMAP O17 phase 11; built, in active development,
+merges at shared towers; the questions of phases 7 and 9 left "with
+phase 11"** (ROADMAP O17 phase 11; built, in active development,
 not approved yet;
 [ADR-0013](../adr/0013-country-server.md#versions-at-the-scale-of-a-country),
 [data model](data-model.md#server-database-postgresql),
@@ -4850,7 +4870,7 @@ not approved yet;
   a direct merge is refused, "it needs a review by its owners", a
   review's merge (approved) goes through. Reviews of the whole line are
   its owners' (deciding a review needs review on the whole line).
-- **Rights** (the owner's questions of phase 7, through the one function
+- **Rights** (the questions of phase 7, through the one function
   `ohl_session::rights`): **a commit needs edit only on what it records**
   — the line's changes since its revision, each decided as create, edit
   or delete (a branch made from a line with uncommitted changes records
@@ -4927,7 +4947,7 @@ not approved yet;
   to a network's clients yet (the server's operations are there);
   OHL-Design has no window for branches over a working set yet.
 
-> **Owner:** (answered 2026-11-20: as recommended — [the owner's entry](#2026-11-20-owner-country-server-phases-7-10-11-and-12--recommendations-approved); the recommendation after the arrow)
+> **Questions (asked 2026-11-20). Decision (2026-11-20):** "Go ahead with recommendations" — each as recommended ([the decisions](#2026-11-20-decided-country-server-phases-7-10-11-and-12--recommendations-approved); the recommendation after the arrow)
 > 1. Split trees only on a network's models, the desktop's project file
 > keeping flat trees? → yes, as built (the format unchanged).
 > 2. A model exported with split trees: readable by this build and later
@@ -4958,7 +4978,7 @@ marked stale when it changes** (ROADMAP O17 phase 10; the plan's answers
 of 2026-11-16 — a hidden neighbour computed on the server and reported
 without its details, shared towers checked under each line's cases, the
 worst kept, fields pulling in lines within 500 m, plugin checks declaring
-an optional reach; **owner, 2026-11-20: "You can go ahead with
+an optional reach; **Decision (2026-11-20): "You can go ahead with
 recommendations and the changes to pull nearby lines"** — the engine
 change and the optional plugin-interface step approved; built, in active
 development, not approved yet;
@@ -4998,7 +5018,7 @@ development, not approved yet;
   with its sections within the field distance, the other lines' fields
   **added by size** (their phase angles to this line's not known:
   conservative); the wires beyond the field distance left out — **NOT ON
-  THE SAFE SIDE**, said in every result (the owner's 500 m, a setting).
+  THE SAFE SIDE**, said in every result (500 m as decided, a setting).
 - **Structure loads** (`ohl_scope::loads`): twins (the same type within
   0.5 m) are one tower; under each line's load cases (its own library's,
   else the shipped defaults) every line's sections there solved and the
@@ -5070,7 +5090,7 @@ development, not approved yet;
   shared towers' flexible solve (level 3/4); plugin checks run on the
   server (they run in OHL-Design).
 
-> **Owner:** (answered 2026-11-20: as recommended — [the owner's entry](#2026-11-20-owner-country-server-phases-7-10-11-and-12--recommendations-approved); the recommendation after the arrow)
+> **Questions (asked 2026-11-20). Decision (2026-11-20):** "Go ahead with recommendations" — each as recommended ([the decisions](#2026-11-20-decided-country-server-phases-7-10-11-and-12--recommendations-approved); the recommendation after the arrow)
 > 1. Checks computed on the authority between commands (a long check
 > holds the edits) → a worker thread of their own next, the parts taken
 > on the authority.
@@ -5217,7 +5237,7 @@ not approved yet;
   (a locked kind; an entry that differs, as a change for a maintainer —
   never replaced silently); in the report. **Decided here**: the model
   keeps its own files and no pin until Update library pins (the import
-  keeps the current state, owner 2026-11-16).
+  keeps the current state, decided 2026-11-16).
 - **The export** (decided, as the task asked): the pinned entries must be
   in the file, and are — they are the line's own library files; nothing
   else of the network's library is copied. Its `ols_meta` gains
@@ -5277,7 +5297,7 @@ not approved yet;
   (phase 7 sends a line's file whole to whoever sees it; the network's
   library is filtered per entry); branches' use index (phase 11).
 
-> **Owner:** (to answer, 2026-11-20; the recommendation after the arrow)
+> **Questions (asked 2026-11-20). Decision (2026-11-20):** "go ahead with recommendations" — each as recommended ([the decisions](#2026-11-20-decided-country-server-phase-9s-10-recommendations-approved); the recommendation after the arrow)
 > 1. A release changes no line; lines in design follow the latest by
 > `update-pins --following` (one command for all) and are shown behind:
 > or should a release move every line in design by itself (logged, stale
@@ -5313,9 +5333,9 @@ not approved yet;
 
 **Rights and roles on a network: one function deciding for the commands
 and for everything the server sends; assignments by scope, denies by
-network admins, the audit, "see as user"** (ROADMAP O17 phase 7; the
-owner's "rights and roles applied to almost every element and library",
-2026-11-18; built, in active development, not approved yet;
+network admins, the audit, "see as user"** (ROADMAP O17 phase 7;
+**Decision (2026-11-18):** "rights and roles applied to almost every
+element and library"; built, in active development, not approved yet;
 [ADR-0013](../adr/0013-country-server.md#rights-and-roles-on-almost-every-element-and-library),
 [data model](data-model.md#server-database-postgresql),
 [user guide](../user-guide/server.md#a-networks-server-in-active-development),
@@ -5413,7 +5433,7 @@ owner's "rights and roles applied to almost every element and library",
 - **Who joins**: only the network's users (`net_user`, enabled), each
   with their personal invitation — the general one admits nobody, and
   `ohl network serve --newcomers` is refused on a network (default deny,
-  owner 2026-11-19: "only users an admin added may join a network").
+  decided 2026-11-19: "only users an admin added may join a network").
 - **Rights changes** (`ohl_store_pg::rights::RightsCommand`, the command
   line `ohl network rights …`): users, groups, members and roles by
   network admins only (a membership or a role reaches every scope its
@@ -5474,14 +5494,14 @@ owner's "rights and roles applied to almost every element and library",
   move applied and broadcast p95 9.8 ms; a view of 12 tiles for a
   region's viewer 83 ms (a network admin's 90 ms); the start 2.8 s
   (phase 5: 2.5 s).
-- **Not yet**: the OHL-Server admin app (its plan waits for the owner);
+- **Not yet**: the OHL-Server admin app (its plan awaits a decision);
   rights in the desktop's own server of a project file (unchanged: its
   three roles and edit grants); library locks, requests and releases
   (phase 9: the permissions lock and request exist, the scopes too);
   history, diffs and reviews served to a network's clients (not served
   yet; the stream keeps each change's objects for them); OIDC (phase 13).
 
-> **Owner:** (answered 2026-11-20: as recommended — [the owner's entry](#2026-11-20-owner-country-server-phases-7-10-11-and-12--recommendations-approved); the recommendation after the arrow)
+> **Questions (asked 2026-11-20). Decision (2026-11-20):** "Go ahead with recommendations" — each as recommended ([the decisions](#2026-11-20-decided-country-server-phases-7-10-11-and-12--recommendations-approved); the recommendation after the arrow)
 > 1. A designer of a part of a route may not make new objects there
 > (only a whole route, a region or the line allows it): allow them inside
 > the part as it is after the command? → yes, with branches over working
@@ -5536,8 +5556,8 @@ no format change):
   real towers): looked into, not fixed — the hole is the end of the very
   member the plate is held to, not laid out at that joint, drawn after
   writing where the plan did not see it (its `onto` named only in the
-  planning copy, or its end off its flange); not a simple fix (a question
-  to the owner).
+  planning copy, or its end off its flange); not a simple fix (an open
+  question).
 - Unchanged: the bend check C12, the plugins, the 2° / 5° tolerances, the
   20° bound and the edge-distance rule (L3's questions 4–6 open), C10 (the
   tilted inner-face ends not laid out).
@@ -5546,7 +5566,7 @@ Measured on the 78 private real towers (the theory page): joints laid out
 whole 49.71 % → 49.78 %, ends 64.66 % → 64.85 % ((1) +39 joints whole and
 +199 ends alone, (2) +8 and +132), joints not fitting as given 28 → 28, the
 L3 bends 4 085 → 4 398 (84 % pass the strict check under one vertical case),
-a run again identical 78 of 78, the time per tower 3–6 % more. The owner's
+a run again identical 78 of 78, the time per tower 3–6 % more. The
 questions are in the roadmap (O44 L3b).
 
 ## 2026-11-20 (joint layout: L2's follow-ups, a plate bent by a few degrees L3)
@@ -5576,8 +5596,8 @@ not approved yet; [theory](../theory/joint-layout.md#l2s-follow-ups-2026-11-20),
 - **(c) An `onto` given by hand kept in the record — for every run**: the
   record's `onto=<member>` mark; a run again keeps it.
 - **L3, a plate bent by a few degrees — kept, a switch** (`small_bends`,
-  on): an end at most 20° off its flange (the program's bound, the owner's
-  range) goes first onto a plate bent by as much from step 4's flat plate
+  on): an end at most 20° off its flange (the program's bound, the range
+  decided) goes first onto a plate bent by as much from step 4's flat plate
   — away from the flange, or towards it past the flange's toe, whichever
   moves the member's axis least —, then welded as before. `[plate.bend]`
   as J2b's: **no new format field**. The bend's curved part
@@ -5589,7 +5609,7 @@ not approved yet; [theory](../theory/joint-layout.md#l2s-follow-ups-2026-11-20),
   takes the bend**: unchanged rules (J3, L1 a) — an end flat now stays
   flat, else the end first bottom up, then out lies flat, so the arms' and
   the top's end (or the higher one) takes the bend; preferring the end
-  with fewer members is not built (a question to the owner). The bend
+  with fewer members is not built (an open question). The bend
   check C12 applies unchanged (no contact relief; plugins unchanged).
 
 Measured on the 78 private real towers (the theory page): joints laid out
@@ -5597,11 +5617,11 @@ whole 48.6 % → 49.7 %, ends 61.8 % → 64.7 % (the short plates most of
 Part 1's share), joints not fitting as given 42 → 28, the welded plates
 2 758 → 11 (4 085 bent ones written), a run again identical 78 of 78; the
 L3 bends under the strict check and one vertical case: 83 % pass (median
-usage 0.20). The owner's questions are in the roadmap (O44 L3).
+usage 0.20). The questions are in the roadmap (O44 L3).
 
 ## 2026-11-20 (joint layout: the bent plate's own bolts, clash-aware planning L2)
 
-**O44, the J2b follow-up of L1 and L2 with the owner's ideas of
+**O44, the J2b follow-up of L1 and L2 with the ideas of
 2026-11-19** (built 2026-11-20, in active development, not approved yet;
 [theory](../theory/joint-layout.md#clash-aware-planning-l2),
 [user guide](../user-guide/joint-layout.md),
@@ -5648,11 +5668,11 @@ whole 42.7 % → 48.6 % (the arms and the top 39.5 % → 49.0 %), ends
 56.5 % → 61.8 %, joints not fitting 29.7 % → 24.7 % (as given 41 → 42),
 the clash-kind reasons 36 837 → 22 960 (8 945 of them now said in the
 plan), plates +15 %, a run again identical 78 of 78, the time per tower about the same (median 19.3 s → 17–18 s on six towers laid out back to back; the largest about a tenth more). The
-owner's questions are in the roadmap (O44 L2).
+questions are in the roadmap (O44 L2).
 
-## 2026-11-20 (joint layout: the owner's quick round L1)
+## 2026-11-20 (joint layout: the quick round L1)
 
-**O44 L1 with the owner's ideas of 2026-11-19** (approved the same day in
+**O44 L1 with the ideas of 2026-11-19** (approved the same day in
 this order: L1 the quick round, L2 clash-aware planning, L3 a plate bent
 by a few degrees, L4 a joint's detail copied to the other towers of the
 line; built 2026-11-20, in active development, not approved yet;
@@ -5695,11 +5715,11 @@ after-writing checks alone take the joints not fitting as given from 475
 to 41; with (a), (b) and (d) joints laid out whole 41.5 % → 42.7 %
 (body 44.0 % → 45.2 %, arms and top 38.3 % → 39.5 %), ends 55.3 % →
 56.5 %, plates +4.5 %, a run again identical 78 of 78, the time per tower
-about 1.7 times. The owner's questions are in the roadmap (O44 L1).
+about 1.7 times. The questions are in the roadmap (O44 L1).
 
 ## 2026-11-19 (joint layout: leg splices proposed, bracing through the outer cover)
 
-**O44 J7a with the owner's decisions of 2026-11-19** ("a change of
+**O44 J7a with the decisions of 2026-11-19** ("a change of
 section is a splice; the same section is one part unless marked; a
 command proposes the splice places and the user confirms"; "bracing
 bolted through the outer splice cover: yes, after the splice places";
@@ -5720,7 +5740,7 @@ built the same day, in active development, not approved yet;
   given by hand, built up, knees, turned apart, nesting.
 - **Confirmed one part, the same section's bolts are not checked there:
   NOT ON THE SAFE SIDE** where a splice of one section is really there —
-  the owner's rule; such a splice is marked by giving it by hand.
+  the rule as decided; such a splice is marked by giving it by hand.
 - **Bracing through the outer cover**: an end lapped on a spliced piece's
   leg where an outer cover lies is seated on the cover, its bolts through
   the cover, the leg and the inner covers; the cover drawn round its
@@ -5740,12 +5760,12 @@ proposals confirmed): every leg place confirmed, joints laid out whole
 39.1 % → 41.5 %, ends 53.1 % → 55.3 %, misfits as given 525 → 475; 503
 splices and 10 572 pairs one part; 1 336 bracing ends through a cover,
 1 242 left (the splice's own bolts in the way); a run again identical 78
-of 78. The owner's questions are in the roadmap (O44 J7a).
+of 78. The questions are in the roadmap (O44 J7a).
 
-## 2026-11-19 (owner: 2° for both — a leg's flatness and the roll tolerance of pieces in line)
+## 2026-11-19 (decided: 2° for both — a leg's flatness and the roll tolerance of pieces in line)
 
-**The owner's answers to O44 J3 question 4 and J9 questions 1 and 2**
-(owner 2026-11-19: "2° for both"; built the same day, in active
+**Decisions on O44 J3 question 4 and J9 questions 1 and 2**
+(**Decision (2026-11-19):** "2° for both"; built the same day, in active
 development, not approved yet):
 
 - **How far a leg bolted may lie off the face it bolts onto and still
@@ -5754,7 +5774,7 @@ development, not approved yet):
   its own plane, step 4; the ends' axes along a flange's face; the bent
   plate's and the welded plate's limits), the whole member's roll (J3:
   its ends' turns within 2° of each other, each end then within 1° of
-  flat) and Orient angles' window. The value is the owner's, not a
+  flat) and Orient angles' window. The value is the one decided, not a
   standard's: a leg bolted within it is drawn and checked as flat (the
   bolts pulling it flat) — an assumption, nearer the safe side than 5°.
 - **The roll tolerance of pieces in line proposed one part (J9): 2°**
@@ -5762,7 +5782,7 @@ development, not approved yet):
   `FLAT_OFF`).
 - **Not changed:** which members count as horizontal (Orient angles' plan
   and hip members and its lines in one plane, the secondary bracing of
-  the owner's order of the classes) keeps its 5°, now a constant of its
+  the decided order of the classes) keeps its 5°, now a constant of its
   own (`HORIZONTAL_OFF`): it is not how flat a leg bolts, and changing it
   would move members between classes. The nesting tolerance (5°,
   `NESTED_ANGLE_DEG`) and the core's 1° for one part are unchanged.
@@ -5777,7 +5797,7 @@ proposals confirmed): joints laid out whole 41.9 % → 39.1 %, member ends
 
 ## 2026-11-19 (joint layout: pieces in line proposed one part, the mutual-host guard)
 
-**O44 J9 with the owner's decisions D15 and D16** (below; built the same
+**O44 J9 with decisions D15 and D16** (below; built the same
 day, in active development, not approved yet;
 [theory](../theory/joint-layout.md#pieces-in-line-one-part-confirmed-j9),
 [user guide](../user-guide/joint-layout.md),
@@ -5785,7 +5805,9 @@ day, in active development, not approved yet;
 
 - **Pieces in line proposed one part (D15).** Pieces of one section in
   line through a joint (the core's 1°), the same reference and
-  orientation, rolls within 5°, nothing given there of how they are
+  orientation, rolls within 5° (superseded on 2026-11-19: 2°, see
+  [the decision](#2026-11-19-decided-2-for-both--a-legs-flatness-and-the-roll-tolerance-of-pieces-in-line)),
+  nothing given there of how they are
   joined: proposed `continuous` in Lay out joints' preview; *Confirm* per
   joint or *Confirm all*, one undo step each. Never a silent default:
   until confirmed each piece ends at the joint, in the checks and the
@@ -5793,13 +5815,13 @@ day, in active development, not approved yet;
   bolts (J7's splices), a splice, `kind`, `onto` or bolts given at the
   joint. **Rolls a little apart** (Orient angles turns each piece on its
   own; 0.1° to 1.1° on real towers): confirming writes each chain of
-  pieces the mean of their rolls — 5° is the program's tolerance (the
-  flatness `FLAT_OFF`), not a standard's.
+  pieces the mean of their rolls — the tolerance is the program's (the
+  flatness `FLAT_OFF`, 5° then, 2° since the decision above), not a
+  standard's.
 - **The mutual-host guard (D16).** Of two ends a plan would lay onto each
   other (or onto a piece in line with the other), the one running
   through, else the larger, stays host; the other's own end is left, said.
-- **Ends on a member ending at the joint** (the owner's instruction with
-  D16): bolted directly only with every bolt on that member's steel past
+- **Ends on a member ending at the joint** (decided with D16): bolted directly only with every bolt on that member's steel past
   its cut by the end distance, else onto a plate, else a hand detail; of
   two pieces in line, the one on the end's side is named. *Conservative*
   (pieces not confirmed taken to end there).
@@ -5816,10 +5838,10 @@ proposal confirmed, joints that do not fit 31.8 % → 28.8 % (as given
 36.2 % whole, 839 as given; the guard alone 42.1 % whole, a quarter of the
 ends lost; a run again identical 78 of 78.
 
-## 2026-11-19 (owner: 22 recommendations approved)
+## 2026-11-19 (decided: 22 recommendations approved)
 
-**The owner's answers of 2026-11-19 to the open questions of O45, O19
-stage 4.5, O44 J2b and O17 phase 6** (owner: "Okay go with
+**Decisions of 2026-11-19 on the open questions of O45, O19 stage 4.5,
+O44 J2b and O17 phase 6** (**Decision (2026-11-19):** "Okay go with
 recommendations"; the numbers are this entry's own). Five needed code and
 were built the same day, in active development, not approved yet (A1,
 B8, C12, D14, E22); the rest are recorded in the roadmap under their items.
@@ -5831,8 +5853,8 @@ B8, C12, D14, E22); the rest are recorded in the roadmap under their items.
   out of its face — is never in the solve: the member's own check takes
   its moment N·e whole and sign-free (about each local axis the sizes of
   its parts' moments added, uniform along it), at frame joints as where
-  only bars meet. A change of the core's finite-element crate, approved by
-  the owner: `Member::free_offsets` ([data model](data-model.md),
+  only bars meet. A change of the core's finite-element crate, approved:
+  `Member::free_offsets` ([data model](data-model.md),
   [theory](../theory/structures-fe.md#eccentric-member-ends-rigid-end-offsets)).
   *Conservative*: the member holds the whole moment whatever the sign; the
   joint's other members are relieved of nothing (statically admissible).
@@ -5928,12 +5950,12 @@ B8, C12, D14, E22); the rest are recorded in the roadmap under their items.
 
 ## 2026-11-19 (joint layout: one roll per member, laid out once per kind)
 
-**O44 J3 and J4** (owner 2026-11-19, step 5 of the order; built the same
+**O44 J3 and J4** (decided 2026-11-19, step 5 of the order; built the same
 day, in active development, not approved yet;
 [theory](../theory/joint-layout.md#one-roll-for-the-whole-member-j3),
 [user guide](../user-guide/joint-layout.md)):
 
-- **The owner's order of the classes** (owner 2026-11-19: "You can do 90
+- **The order of the classes** (**Decision (2026-11-19):** "You can do 90
   degrees turn or more if necessary also start with aligning the main
   legs then diagonals and finally secondary braces with redundant members
   being last"): the layout turns the members class by class — the legs
@@ -5946,7 +5968,7 @@ day, in active development, not approved yet;
   kept unless *Replace values given by hand*. The same order ranks the
   ends of a plane and the planes in J1's search (before: by class leg,
   bracing, redundant, then the bigger member — the diagonals and the
-  horizontals, both `bracing`, by size): the owner's order used, both
+  horizontals, both `bracing`, by size): the decided order used, both
   measured (below).
 - **One roll for the whole member** (J3): the turn chosen from both ends'
   needs together; an equal-leg angle's leg bolted may change between its
@@ -5980,7 +6002,7 @@ day, in active development, not approved yet;
 
 ## 2026-11-19 (joint layout: the bent plate)
 
-**O44 J2b, the bent plate** (the owner's example joint of a gusset plate
+**O44 J2b, the bent plate** (an example joint given of a gusset plate
 folded to follow two planes; approved the same day "before J3"; built
 the same day, in active development, not approved yet;
 [theory](../theory/joint-layout.md#a-bent-plate-round-the-other-leg-j2b),
@@ -5998,7 +6020,7 @@ the same day, in active development, not approved yet;
   the bent plates off), then the bent plate, then a hand detail. Step 4's
   welded plate keeps the ends no roll lays flat: a bent version of it is
   not built (with the same offset limit it would lay out about the same
-  ends) — a question to the owner.
+  ends) — an open question.
 - **The file**: `[plate.bend]` on the second flat (`to`, `angle`,
   `inner_radius`, `line`), **structure file version 22** written only
   when a plate is bent (21: the bolt grade's of the same day); the two
@@ -6013,8 +6035,9 @@ the same day, in active development, not approved yet;
 - **Checks**: each flat as a flat plate through the plate checks as they
   are; the holding bolts and the leg's bearing under them by the joints'
   own checks; the bend's own bending **not checked, NOT ON THE SAFE SIDE
-  where it governs**, said on the plate (a code check in the plugins: a
-  question to the owner).
+  where it governs**, said on the plate (a code check in the plugins: an
+  open question). Superseded on 2026-11-19: checked in both code plugins
+  (C12), see [the decisions](#2026-11-19-decided-22-recommendations-approved).
 - **Estimated eccentricities**: an end on a bent plate is estimated with
   the plate's offset 0, no longer an upper bound.
 - **Measured** on the 78 private real tower files: joints laid out
@@ -6026,15 +6049,15 @@ the same day, in active development, not approved yet;
 
 **OHL-Design on a network: working sets picked and snapped, a partial
 replica fed by rows, context tiles around the camera; the idle solve of
-the context case; no whole-line copy in the packager** (the owner's order
-of 2026-11-19, item 6; built, in active development, not approved yet;
+the context case; no whole-line copy in the packager** (the order
+decided on 2026-11-19, item 6; built, in active development, not approved yet;
 [ADR-0013](../adr/0013-country-server.md),
 [user guide](../user-guide/working-set.md),
 [data model](data-model.md#a-working-sets-replica-phase-6-2026-11-19),
 [running it and its tests](postgresql.md),
 [measured](performance.md#synthetic-country-phase-6-working-sets-and-context-2026-11-19)).
 
-- **Picking** (owner, 2026-11-16): whole routes (a list or the map), a
+- **Picking** (decided 2026-11-16): whole routes (a list or the map), a
   station range along a route's first alignment, from one structure to
   another, or an area drawn on the map (a polygon). **Snapped out to
   whole tension sections**: every section with a span in a pick (or its
@@ -6086,7 +6109,7 @@ of 2026-11-19, item 6; built, in active development, not approved yet;
   hash of its JSON (64-bit FNV-1a), and gets only what differs — whatever
   happened meanwhile, with or without a log entry. **Decided here**: a
   64-bit hash (a collision would leave one object unsent: about n²/2⁶⁵
-  for n objects); a question for the owner below.
+  for n objects); question 3 below.
 - **Edits** of a working set go to the server on its model (the whole
   model validates them, shared towers' rules included); the part's own
   refusals (no change of the context, no deletion in a part) apply to a
@@ -6131,7 +6154,7 @@ of 2026-11-19, item 6; built, in active development, not approved yet;
   next; the replica's import entry holds every object twice (see the
   questions).
 
-> **Owner:** (to answer, 2026-11-19; the recommendation after the arrow)
+> **Questions (asked 2026-11-19). Decision (2026-11-19):** "Okay go with recommendations" — each as recommended ([the decisions](#2026-11-19-decided-22-recommendations-approved), E17 to E22; the recommendation after the arrow)
 > 1. Other sections on a working set's structures with no span in it:
 > context, read-only (as built), or members of the working set (a part
 > of a route then grows, on the synthetic country to the whole route)?
@@ -6148,12 +6171,12 @@ of 2026-11-19, item 6; built, in active development, not approved yet;
 > (a change of how the session writes an import)? → yes.
 
 Answered the same day — every recommendation, the empty import command
-built: [the owner's answers](#2026-11-19-owner-22-recommendations-approved).
+built: [the decisions](#2026-11-19-decided-22-recommendations-approved).
 
 ## 2026-11-19 (estimated eccentricities at level 3)
 
 **O45 A1–A3, the joints' eccentricities set automatically** (step 4 of
-the order of 2026-11-19; the owner's decisions of the same day; built, in
+the order of 2026-11-19; the decisions of the same day; built, in
 active development, not approved yet;
 [theory](../theory/estimated-eccentricities.md),
 [user guide](../user-guide/structure-analysis.md)):
@@ -6189,19 +6212,19 @@ active development, not approved yet;
   a quarter of the ends); usages rise a great deal, and on some towers the
   solve with the upper bounds does not settle (an eccentric single brace
   holding an angle frame in line: the offset lets the joint turn) — the
-  case fails, said. **Proposed: off by default** until the owner decides
+  case fails, said. **Proposed: off by default** until a decision
   on an offset taken in its member's own check only for the ends of
   unknown sign (a core change, asked, not built), and after J3 / the bent
   plate bring the upper bounds down; the questions are in the roadmap
   (O45). Answered the same day, the offset of unknown sign in its member's
-  own check built: [the owner's answers](#2026-11-19-owner-22-recommendations-approved).
+  own check built: [the decisions](#2026-11-19-decided-22-recommendations-approved).
 - Format: the record's key `estimated_eccentricities` (additive, written
   only when on); `JointPlan` gains `off_flange` and `hand_hosts`;
   `StructureRun::estimates` ([data model](data-model.md)).
 
 ## 2026-11-19 (bolt grades by command, a bolt's tension capacity, a gusset plate's prying)
 
-**The owner's decisions of 2026-11-19 on the bolts, built** (O19 stage
+**The decisions of 2026-11-19 on the bolts, built** (O19 stage
 4.5; built, in active development, not approved yet;
 [theory](../theory/joint-groups.md#bolt-strengths-a-grade-set-by-command)):
 
@@ -6249,7 +6272,7 @@ active development, not approved yet;
 
 ## 2026-11-19 (the joints' own checks: the follow-ups, bolts in tension with prying)
 
-**The owner's decisions of 2026-11-19 on the joint checks, built**
+**The decisions of 2026-11-19 on the joint checks, built**
 (step 3 of the order of 2026-11-19, O19 stage 4.5; built, in active
 development, not approved yet; [theory](../theory/joint-groups.md)):
 
@@ -6303,7 +6326,7 @@ development, not approved yet; [theory](../theory/joint-groups.md)):
 
 ## 2026-11-19 (O42: the solve after an edit; the writer's lock released)
 
-**Owner decisions of 2026-11-19**, on the questions the in-place work
+**Decisions of 2026-11-19**, on the questions the in-place work
 left:
 
 - The solver's internals in `ohl-line` may change so that a case's
@@ -6382,14 +6405,14 @@ a store still uses the first's connection.
 
 ## 2026-11-19 (joint layout: a search per joint, the place of a member left kept)
 
-**O44 J1 and J2** (owner, 2026-11-19: "plan ideas to get the automatic
-layout working", approved with the recommendations, in the order J1–J8;
+**O44 J1 and J2** (**Decision (2026-11-19):** "plan ideas to get the
+automatic layout working", approved with the recommendations, in the order J1–J8;
 built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#the-search-per-joint-j1),
 [user guide](../user-guide/joint-layout.md)):
 
 - **J1, a search per joint**: each plane's ends placed in every order
-  that can matter, the owner's order first (so it wins every tie), the
+  that can matter, the decided order first (so it wins every tie), the
   most ends then the least eccentricity winning, at most 400 placings per
   joint (said where reached); each end clear of the joint's fixed steel
   (what is not laid out: the clash check's pieces, seen from above in the
@@ -6411,16 +6434,16 @@ built, in active development, not approved yet;
 - **Measured** on the 78 private real towers: whole joints 27.6 % → 44.1 %,
   ends laid out 48.9 % → 62.8 %, a whole tower 1.5 to 1.9 times as long
   (10–15 s). The order search alone changed nothing there: said, kept.
-- **The owner's example joints** (2026-11-19): direct flange connections
+- **The example joints given** (2026-11-19): direct flange connections
   and mid-panel gusset plates are invented test joints now; the bent
   plate at a corner is not built (a new element) and proposed next.
 - No format change.
 
 ## 2026-11-19 (O42 and O46: edits in OHL-Design in place; the tests' PostgreSQL)
 
-**OHL-Design's line is kept in step with the session in place** (owner,
-2026-11-19: "per element modified instead of validating the whole
-thing"; roadmap O42, first in the order; built, in active development,
+**OHL-Design's line is kept in step with the session in place**
+(**Decision (2026-11-19):** "per element modified instead of validating
+the whole thing"; roadmap O42, first in the order; built, in active development,
 not approved yet; [performance](performance.md#ohl-design-an-edit-taken-in-place-o42-2026-11-19)).
 
 - **What changes**: after a command the session applied in place, the
@@ -6451,7 +6474,7 @@ not approved yet; [performance](performance.md#ohl-design-an-edit-taken-in-place
   each; most taken in place). Every edit any test of the desktop makes is
   also compared, while testing, with the line made again whole.
 - **Kept**: only the cases shown are solved at once, the others after
-  the 2 s settle (owner, 2026-11-18); no result is computed coarser, no
+  the 2 s settle (decided 2026-11-18); no result is computed coarser, no
   file changes.
 - **The solve's routes once per update**: a case's update made the
   line's route views again for each section it solved (its wind's side)
@@ -6462,7 +6485,7 @@ not approved yet; [performance](performance.md#ohl-design-an-edit-taken-in-place
   the whole line each (left, on the roadmap).
 
 **The tests' PostgreSQL: one cluster per test program, the flake
-fixed** (owner, 2026-11-19: "the server seems to have very long tests
+fixed** (asked 2026-11-19: "the server seems to have very long tests
 can they be optimised?"; roadmap O46; built, in active development, not
 approved yet; [the scheme](postgresql.md#the-tests),
 [timings](performance.md#the-tests-of-the-server-the-store-the-session-and-the-command-line-o46-2026-11-19)).
@@ -6490,12 +6513,12 @@ approved yet; [the scheme](postgresql.md#the-tests),
   command, steps, files and assertions; nothing it asserts depends on the
   mesh's fineness.
 
-## 2026-11-19 (owner decisions on the open questions)
+## 2026-11-19 (decisions on the open questions)
 
-**Every plan on the roadmap; the owner's answers to the plans' open
-questions** (owner, 2026-11-19: "put all different plans we did in the
-roadmap and then remove the .md and work from there", and "Okay go ahead"
-on the recommendations below). The plans kept privately until now are
+**Every plan on the roadmap; the decisions on the plans' open
+questions** (**Decision (2026-11-19):** "put all different plans we did
+in the roadmap and then remove the .md and work from there", and
+**Decision (2026-11-19):** "Okay go ahead" on the recommendations below). The plans kept privately until now are
 carried into the [roadmap](https://github.com/Gay-Lussac/OpenOHL/blob/main/ROADMAP.md),
 with the order of the work (*Next, in order*). Nothing below is built by
 this entry; each item says where it is on the roadmap.
@@ -6506,7 +6529,7 @@ this entry; each item says where it is on the roadmap.
   orientation differences shown, never used to hide a pair, the admin
   deciding; the import's "imported from FILE" revision by default, with
   `--no-revision`; renamed ids nested accepted, never the same code twice;
-  `tools/check.sh` requires the PostgreSQL tests on the owner's machine
+  `tools/check.sh` requires the PostgreSQL tests on the maintainer's machine
   (`OHL_REQUIRE_PG_TESTS=1`; the CI stays manual and skips them); `ohl
   network init --name`.
 - **Country server, phase 5** (O17): the context case solved ahead when
@@ -6565,9 +6588,10 @@ this entry; each item says where it is on the roadmap.
 ## 2026-11-19 (lattice towers: weight and quantities)
 
 **A tower's parts counted and weighed; the self-weight from the counted
-mass where every joint is defined** (owner, 2026-11-18: "go ahead" on the
-lattice-tower open items, queue C item 7 — joint details stage 4.6, and
-2026-11-02: "the self-weight factor stays until every joint is defined";
+mass where every joint is defined** (**Decision (2026-11-18):** "go
+ahead" on the lattice-tower open items, queue C item 7 — joint details
+stage 4.6; **Decision (2026-11-02):** "the self-weight factor stays until
+every joint is defined";
 built, in active development, not approved yet;
 [theory](../theory/structure-weight.md)).
 
@@ -6584,9 +6608,9 @@ built, in active development, not approved yet;
   members to where their steel stops, a weld without a size left out).
   The steel of a plate: the heaviest member on it; nothing on it, and
   every weld: SIA 261 Table 28's 78.5 kN/m³.
-- **The switch, a conservative envelope** (coordinator, 2026-11-19,
-  pending the owner's answer to "should the heavy count be at least the
-  members × the factor"): the counting is not validated against real
+- **The switch, a conservative envelope** (taken 2026-11-19, awaiting a
+  decision on "should the heavy count be at least the members × the
+  factor"): the counting is not validated against real
   tower weights and leaves out galvanising, fillers and fittings, so the
   counted mass may only raise a load. Where every joint is defined,
   OHL-Structure's runs take, where the weight loads the tower (a case's
@@ -6615,7 +6639,7 @@ built, in active development, not approved yet;
   switches; the plates and bolts scaled to all ends give about 1.14 (up to
   1.20) against the typed 1.15 to 2.4 (median 1.3). The line's checks (the core) keep the
   factor.
-- **Kept to the brief's limits**: `ohl-structures` gained the one key,
+- **Kept within the agreed limits**: `ohl-structures` gained the one key,
   `ohl-structure-link` the counting and the switch (run.rs, lib.rs), no
   change in `ohl-structures-fe`.
 ## 2026-11-19 (country server, phase 5)
@@ -6623,8 +6647,8 @@ built, in active development, not approved yet;
 **The server on the network's database: every model in memory, each
 command one transaction with what its clients' interest needs, the
 operation stream by interest with heartbeats and catch-up, tile packages
-of the context, protocol 3** (owner, 2026-11-18: go ahead with the server
-plan, report only; built, in active development, not approved yet;
+of the context, protocol 3** (**Decision (2026-11-18):** go ahead with
+the server plan; built, in active development, not approved yet;
 [ADR-0013](../adr/0013-country-server.md), the
 [data model](data-model.md#the-servers-messages-protocol-3),
 [running it and its tests](postgresql.md)).
@@ -6760,8 +6784,9 @@ plan, report only; built, in active development, not approved yet;
 
 **The PostgreSQL store: a model of the network opened as a project; the
 same store tests on both stores; project files imported into the
-network, one model exported as a project file** (owner, 2026-11-18: "yes
-install PostgreSQL and PostGIS", go ahead with the server plan; built, in
+network, one model exported as a project file** (**Decision
+(2026-11-18):** "yes install PostgreSQL and PostGIS", go ahead with the
+server plan; built, in
 active development, not approved yet;
 [ADR-0013](../adr/0013-country-server.md), the
 [data model](data-model.md#server-database-postgresql),
@@ -6839,8 +6864,8 @@ active development, not approved yet;
   rows, users (also as network users with the matching shipped role on
   the model), edit grants, surfaces — as one transaction with **one** log
   entry, then a revision "imported from FILE"; **twin towers** (another
-  model's structure within 0.5 m in plan, of the same type — an estimate
-  for the owner) listed, never merged; the file's history, other project
+  model's structure within 0.5 m in plan, of the same type — an estimate,
+  for review) listed, never merged; the file's history, other project
   lines, tags, point clouds and backgrounds left in it and listed; the
   report as text, HTML and JSON (`--report DIR`); in the audit. A part of
   a line, a file without a line, a code taken: refused, nothing left
@@ -6877,7 +6902,7 @@ active development, not approved yet;
 **The bolt groups under the members' forces together and the bearing of
 the member they bolt onto, a usage per joint** (queue C item 6 of the
 lattice towers' open items, stage 4.5 of the
-[joint details](joint-details.md); owner 2026-11-18: "Go ahead"; built,
+[joint details](joint-details.md); **Decision (2026-11-18):** "Go ahead"; built,
 in active development, not approved yet;
 [theory](../theory/joint-groups.md)).
 
@@ -6927,15 +6952,16 @@ in active development, not approved yet;
   ("NOT CHECKED, NOT ON THE SAFE SIDE: how plate … is held … is not
   given"): a leg running on through a joint has no bolts there in the file
   (`kind = "continuous"`), so a plate's own bolts onto it cannot be given
-  yet — a question to the owner; bolts not placed; a thickness not known.
+  yet — an open question; bolts not placed; a thickness not known.
 - No file format changed; `PlatePart` gains `Holding`, `Bearing`,
   `NotChecked`.
 
 ## 2026-11-19 (buckling lengths from what braces a member)
 
 **Lattice members' buckling lengths are worked out from what braces
-them** (stage 4.3 of the [joint details](joint-details.md); owner "Go
-ahead" on the lattice-tower open items, queue B, 2026-11-18; built, in
+them** (stage 4.3 of the [joint details](joint-details.md);
+**Decision (2026-11-18):** "Go ahead" on the lattice-tower open items,
+queue B; built, in
 active development, not approved yet;
 [ASCE 10-97](../theory/asce10.md#buckling-lengths-from-what-braces-the-member),
 [SIA 263](../theory/sia263.md#flexural-buckling)).
@@ -7007,8 +7033,8 @@ active development, not approved yet;
 ## 2026-11-18 (put the project's strings in a library)
 
 **A one-off command for existing projects: every string written inline
-gets an entry of the project's insulator library** (owner, 2026-11-18:
-"yes do the one-off command for existing projects"; built, in active
+gets an entry of the project's insulator library** (**Decision
+(2026-11-18):** "yes do the one-off command for existing projects"; built, in active
 development, not approved yet;
 [user guide](../user-guide/structure-library.md#put-the-projects-strings-in-a-library)).
 
@@ -7039,7 +7065,7 @@ development, not approved yet;
 ## 2026-11-18 (an edit re-solves the weather cases shown; the others later)
 
 **An edit re-solves at once only the weather cases shown; the others are
-worked out later** (owner, 2026-11-18: "when something is edited in that
+worked out later** (**Decision (2026-11-18):** "when something is edited in that
 window it recomputes all weather cases where it could only recompute the
 displayed one which would be quicker"; built, in active development, not
 approved yet; [user guide](../user-guide/desktop-app.md)).
@@ -7062,8 +7088,8 @@ approved yet; [user guide](../user-guide/desktop-app.md)).
 
 **The Edit window of a structure without a type chooses which string
 hangs there, not its parameters; a click in its view shows the object's
-row; its wire points are set by their string's two angles** (owner,
-2026-11-18: "this window should allow the change of string but not of
+row; its wire points are set by their string's two angles**
+(**Decision (2026-11-18):** "this window should allow the change of string but not of
 the strings parameter like weight, strength shape and so on"; "when we
 click on something on the small window … the table on the left [should]
 be switched to the right one and show the point data … also the wire
@@ -7106,8 +7132,8 @@ development, not approved yet;
 ## 2026-11-18 (dragging keeps the strings' lengths)
 
 **A dragged wire point turns its string about its attachment point; a
-dragged attachment point takes its strings along** (owner, 2026-11-18:
-"moving the attachement point should move the whole string (translation)
+dragged attachment point takes its strings along** (**Decision
+(2026-11-18):** "moving the attachement point should move the whole string (translation)
 and moving the wire point should only influence the angel of the string
 (same length and same attachement point -> rotation centered on the
 attachement point)"; built, in active development, not approved yet;
@@ -7115,7 +7141,7 @@ attachement point)"; built, in active development, not approved yet;
 
 - **Where**: the structure screen's drags (`type_workspace`), so also a
   placed structure's **Edit** window (`placed_editor`, the structure
-  screen on a structure without a type — the owner's report), and the
+  screen on a structure without a type — where it was reported), and the
   line's 3D view handles (`handles`): one rule, `ohl-app`
   `string_drag::drag`, on the points, wire points and strings in any
   axes.
@@ -7137,7 +7163,7 @@ attachement point)"; built, in active development, not approved yet;
   where the dragged leg takes it); refused where the legs cannot meet.
 - **What hangs below** a wire point that moves (a chain): moved by the
   same displacement (its strings keep their lengths and directions).
-- **No drag changes a length** (owner, 2026-11-18: "in this window from
+- **No drag changes a length** (**Decision (2026-11-18):** "in this window from
   the edit button the length of the string should not be editable as
   it's only in the string library"): no key frees it; another length is
   another library entry, chosen for the string.
@@ -7149,8 +7175,7 @@ attachement point)"; built, in active development, not approved yet;
 
 ## 2026-11-19 (joint layout: welded plates, splices)
 
-**The owner's steps 4 and 1c** (owner 2026-11-18, the method; brief of
-2026-11-19, "report only"; built, in active development, not approved
+**Steps 4 and 1c** (of the method decided on 2026-11-18; built, in active development, not approved
 yet; [theory](../theory/joint-layout.md), [user guide](../user-guide/joint-layout.md)):
 
 - **A welded plate** for an end no roll lays flat: a plate in its own
@@ -7162,7 +7187,7 @@ yet; [theory](../theory/joint-layout.md), [user guide](../user-guide/joint-layou
   the flange than on a flat plate: the analysis keeps every axis through
   the work point, so a larger joint eccentricity would be left out
   silently — **on the safe side**: a hand detail, said. Whether to allow
-  more (and take it into the analysis) is a question to the owner.
+  more (and take it into the analysis) is an open question.
 - **A splice of covers** for two angles in line of other sections that do
   not nest, both with bolts, nothing else bolting onto them at the joint
   (step 1c); the bolts' shear planes from the covers, a count given still
@@ -7178,7 +7203,7 @@ yet; [theory](../theory/joint-layout.md), [user guide](../user-guide/joint-layou
 
 ## 2026-11-18 (joint layout tuned on real towers)
 
-**The automatic joint layout tuned on two real towers** (owner,
+**The automatic joint layout tuned on two real towers** (asked
 2026-11-18: "for the automatic joint layout it doesn't work too much on
 real structures … can you please tune it based on 1 or 2 pylons"; built,
 in active development, not approved yet; [theory](../theory/joint-layout.md),
@@ -7206,7 +7231,7 @@ in active development, not approved yet; [theory](../theory/joint-layout.md),
 - **A clash leaves the members in it, not the whole joint**: those
   members as they were, with the clash, the rest of the joint laid out
   and checked again (up to four rounds).
-- **The owner's order of steps** (same day: "pull everything back then
+- **The order of steps** (decided the same day: "pull everything back then
   line up the biggest profiles and join them …"; then "i might have been
   too confident in the method with 90% but i'm confident those few rules
   can help"): step 1 built — the biggest pair in line joined as one part
@@ -7232,11 +7257,12 @@ in active development, not approved yet; [theory](../theory/joint-layout.md),
 
 **Towers shared by several routes: a working set per user, the rules
 that keep the other routes connected, stale marks with notices, a
-review on protected lines, connection conflicts in merges** (owner,
-2026-11-16: the plan's question 5 answered as recommended — changes that
+review on protected lines, connection conflicts in merges**
+(**Decision (2026-11-16):** the plan's question 5 answered as recommended — changes that
 only move the other line allowed, its results stale and its owners told,
 a review only on protected or built lines, parts used only by the other
-line need rights on it; 2026-11-18: "continue structures + server plans";
+line need rights on it; **Decision (2026-11-18):** "continue structures +
+server plans";
 built, in active development, not approved yet;
 [ADR-0013](../adr/0013-country-server.md), the
 [data model](data-model.md#towers-shared-by-several-routes-2026-11-18),
@@ -7312,7 +7338,7 @@ the [user guide](../user-guide/shared-towers.md)).
   a project line of your own and submit it for review". The existing
   review flow; an approved review's merge is not a user's edit. The
   desktop has no per-route "built" mark: the protected project line
-  stands for it (a question for the owner).
+  stands for it (an open question).
 - **Parts** (`a_part_checks_the_users_it_recorded`): the rules 1–7
   against the recorded users and the context it holds; rule 8 for
   objects it does not hold is the whole line's (the part's check stays a
@@ -7356,8 +7382,8 @@ the [user guide](../user-guide/shared-towers.md)).
 **An edit costs what it touches: commands applied in place, a reference
 index, the local validation; the whole validation, the index and the wind
 sides worked out without searches; a session over a part of a line;
-longer sections in the synthetic country** (owner, 2026-11-18: phases 0–3
-approved; "it could be nice to compartimentalise the validation per
+longer sections in the synthetic country** (**Decision (2026-11-18):**
+phases 0–3 approved; "it could be nice to compartimentalise the validation per
 route", then "which validation need the whole system? Mostly just edit
 and validate whatever is modified. Your option is also valid"; built, in
 active development, not approved yet;
@@ -7403,7 +7429,7 @@ active development, not approved yet;
 
   Clearances, crossings and loads are engineering checks, not part of the
   validation: scoped in phase 10. **Per-route blocks of findings are not
-  kept** (the owner's refinement: optional): a valid line has none, and
+  kept** (optional, as decided): a valid line has none, and
   the reach above is finer than a route (an edit on one route re-checks
   the objects of other routes that refer to it — a shared tower's
   sections, a jumper or spacer between routes, a conductor path through
@@ -7464,8 +7490,8 @@ active development, not approved yet;
 
 ## 2026-11-18 (lattice towers: the safe-side items)
 
-**Queue A of the lattice towers' open items** (owner, 2026-11-18: "Go
-ahead", queue A first; built, in active development, not approved yet).
+**Queue A of the lattice towers' open items** (**Decision (2026-11-18):**
+"Go ahead", queue A first; built, in active development, not approved yet).
 Every change makes a usage equal or larger; the results say where
 something is still not on the safe side.
 
@@ -7510,8 +7536,8 @@ something is still not on the safe side.
   free length from the bolts nearest the joint to the nearest bolt of a
   leg on the plate within that spread, else to the plate's edge (other
   members' bolts not taken as holding it); K = 2, the largest classic
-  case (no tests of these plates: the conservative value, a question to
-  the owner); the code's own column curve (ASCE 10-97 3.6 with E =
+  case (no tests of these plates: the conservative value, an open
+  question); the code's own column curve (ASCE 10-97 3.6 with E =
   200 000 MPa of its Appendix A; SIA 263 4.5.1 on curve c, Figure 7's for
   solid sections, E = 210 kN/mm² of 3.2.2.1). One bolt (no Whitmore
   width) or no free length: not checked, said NOT ON THE SAFE SIDE.
@@ -7544,8 +7570,8 @@ something is still not on the safe side.
 
 **The bolt tools' force basis into the code plugins; default minimum bolt
 distances; Member details follow the parameter file; provisional bolts
-keep a tower at level 3 everywhere** (owner, 2026-11-18, on round 2's
-open points: "1 yes go ahead, 2 ok but put a default minimum, 3 yes fix
+keep a tower at level 3 everywhere** (**Decision (2026-11-18)** on
+round 2's open points: "1 yes go ahead, 2 ok but put a default minimum, 3 yes fix
 it"; the core change for provisional bolts approved the same day; built,
 in active development, not approved yet).
 
@@ -7601,9 +7627,9 @@ in active development, not approved yet).
 
 **A country server with PostgreSQL started: the decisions written down
 (ADR-0013), a synthetic country to measure on, the session's SQL moving
-behind a store interface** (owner, 2026-11-16: "PostgreSQL is good", the
-plan's recommendations accepted, "Just reduce the synthetic test"; owner,
-2026-11-18: "the rights and roles should be applied to almost every
+behind a store interface** (**Decision (2026-11-16):** "PostgreSQL is
+good", the plan's recommendations accepted, "Just reduce the synthetic
+test"; **Decision (2026-11-18):** "the rights and roles should be applied to almost every
 element and library", "the single user model should still be saved under
 the current format but the server could use the postgresql as a place to
 store all the models and models element then each model could be exported
@@ -7638,7 +7664,7 @@ to ADR-0004, 0005, 0008 and 0010, the draft
   assignments), library reviews, requests that may be refused, releases;
   built lines pinned, designs in progress following the latest.
 - **Measured first** (phase 1): `ohl synth country` (`crates/ohl-synth`)
-  makes a synthetic country of the owner's size — 12 000 pylons, 2.47
+  makes a synthetic country of the size asked for — 12 000 pylons, 2.47
   systems per pylon, 10.5 % of them shared by two routes, 147 routes,
   4 195 km, 50 936 sections, 43 041 jumpers — deterministically (its
   SHA-256 tested per seed); LiDAR only on four sample tiles, the
@@ -7663,8 +7689,8 @@ to ADR-0004, 0005, 0008 and 0010, the draft
 
 **ASCE 10-97, the default member check, moved out of the core into a
 bundled plugin; a plugin's settings reach its joint checks and Member
-details; a longer time limit for the bundled plugins** (owner,
-2026-11-18, on round 1's open points: settings to the joints and Member
+details; a longer time limit for the bundled plugins** (**Decision
+(2026-11-18)** on round 1's open points: settings to the joints and Member
 details, the file name kept; the time limit raised for bundled plugins
 only; built, in active development, not approved yet;
 [theory](../theory/asce10.md), [plugins](plugins.md#the-full-records-parameters-foot-movements-bundled-codes)).
@@ -7692,7 +7718,7 @@ only; built, in active development, not approved yet;
   (`member_ends::bolt_shear_per_bolt`: a bolt's shear capacity as ASCE
   10-97 4.3.2 gives it, 0.62 f_ub on the root area, whatever the code —
   kept so that the distances asked of a plugin stay what they were;
-  listed for the owner); a model of a design code solved and checked
+  listed for a decision); a model of a design code solved and checked
   without its plugin (tests, a library caller) reports every member not
   checked and caps its tension-only members by their Euler load only — the
   runners (OHL-Structure, `ohl structures fe`, the line, the validation)
@@ -7734,8 +7760,8 @@ only; built, in active development, not approved yet;
 ## 2026-11-18
 
 **SIA 263:2013 moved out of the core into a bundled plugin; the plugin
-interface completed for it** (owner, 2026-11-17, on the order proposed on
-2026-11-11: *"yes go ahead with your recommendations"*; built, in active
+interface completed for it** (**Decision (2026-11-17)** on the order
+proposed on 2026-11-11: *"yes go ahead with your recommendations"*; built, in active
 development, not approved yet;
 [theory](../theory/sia263.md), [plugins](plugins.md#the-full-records-parameters-foot-movements-bundled-codes)).
 
@@ -7765,7 +7791,7 @@ development, not approved yet;
   plugin is found (`Model::method_compression`). Before, ASCE 10-97's
   design compression capped it even under a plugin's method — another
   code in its place; changed (a small engine change, needed for the same
-  numbers: listed for the owner).
+  numbers: listed for a decision).
 - **SIA 263:2013 moved, not rewritten** (`plugins/codes/sia263`, the
   `structure-code-plugin` world): the members' check (the core's
   `sia263.rs` and its part of `check.rs`), the plates and welds
@@ -7802,8 +7828,9 @@ development, not approved yet;
 
 ## 2026-11-17
 
-**Calculation level 4 faster, no digit changed** (owner: *"go ahead with
-the level 4 speed-up"*, with the standing rule *quality before speed*:
+**Calculation level 4 faster, no digit changed** (**Decision
+(2026-11-17):** *"go ahead with the level 4 speed-up"*, with the standing
+rule *quality before speed*:
 speed work may only coarsen the display, never computed precision;
 built, in active development, not approved yet;
 [performance](performance.md#calculation-level-4-how-it-is-made-fast-2026-11-17)).
@@ -7843,7 +7870,7 @@ built, in active development, not approved yet;
   only the columns of the wires' stiffness that reach its points (the
   others give zero, which adds nothing); the elimination runs down
   contiguous columns.
-- **Not built (approximations, for the owner)**: see the performance page
+- **Not built (approximations, awaiting a decision)**: see the performance page
   — the tangent only when the Newton step needs it, P-Delta started from
   the last pass's state, the first-order check of a warm-started
   active set skipped, the last P-Delta factorisation as the tangent, a
@@ -7852,8 +7879,8 @@ built, in active development, not approved yet;
 
 **Stiff jumpers along the falling wind, their second shape in still air,
 those swapping between the band's pressures; a spacer section that did
-not converge** (owner, on the open questions of the jumper review: *"Go
-ahead with recommendations"*; built, in active development, not approved
+not converge** (**Decision (2026-11-17)** on the open questions of the
+jumper review: *"Go ahead with recommendations"*; built, in active development, not approved
 yet; [theory](../theory/jumpers.md#as-the-wind-falls-again)).
 
 - **The falling wind** (`jumper::WindPath::falling_from`,
@@ -7928,7 +7955,7 @@ yet; [theory](../theory/jumpers.md#as-the-wind-falls-again)).
 ## 2026-11-16
 
 **Calculation level 4 — the structures in full (structure flexibility,
-phase 6)** (owner: *"go ahead with 6"*; the plan's answers of 2026-11-15:
+phase 6)** (**Decision (2026-11-16):** *"go ahead with 6"*; the plan's answers of 2026-11-15:
 *"keep the larger of rigid and flexible, otherwise your
 recommendations"*, and the speed note: the structures in parallel with a
 progress bar, the member and code checks once at the end; built, in
@@ -7981,10 +8008,10 @@ active development, not approved yet;
   not in them, said).
 
 **Towers built from their plans, moved by their measured foot movements
-and the reference case's lean** (owner: *"the tower should not be
+and the reference case's lean** (**Decision (2026-11-16):** *"the tower should not be
 initially built from a scan but from plans then adjusted based on the
 movement of the feet and the lean of the weather case"*; with the
-owner's answers to the questions of the reference state; built, in
+decisions on the questions of the reference state; built, in
 active development, not approved yet;
 [user guide](../user-guide/calculation-level.md#foot-movements),
 [theory](../theory/structure-flexibility.md#foot-movements)).
@@ -8000,8 +8027,8 @@ active development, not approved yet;
   line-values file (**version 11**, `feet`), which shows them and solves
   the placed structure on its moved feet. Not in OHL XML.
 - **The structure engine** takes **prescribed support displacements**
-  (`ohl_structures_fe::Loads::prescribed`; asked for by the owner's
-  instruction): the linear and P-Delta solves, the tension-only members'
+  (`ohl_structures_fe::Loads::prescribed`; asked for by the decision
+  above): the linear and P-Delta solves, the tension-only members'
   active set, the condensation and the deflected body. Without any,
   every solve is as before, bit for bit (compared with the solver before
   the change on the example structures, a tension-only panel and a pole
@@ -8012,8 +8039,7 @@ active development, not approved yet;
   date), in every calculation-level-3 setup (each point's answer moved by
   the feet in every case), and — **without a reference state in use** —
   as the structures moved by their foot movements alone, solved without
-  loads, **automatically** (the coordinator's recommendation, said in
-  every result); drawn in the 3D view on their moved feet.
+  loads, **automatically** (as recommended, said in every result); drawn in the 3D view on their moved feet.
 - **The structure checks** take them: a structure on more feet than it
   needs (a lattice tower on four) is strained by a foot moved apart from
   the others (a differential settlement). The check solves each case
@@ -8021,7 +8047,7 @@ active development, not approved yet;
   safe side: the settlement's forces counted where they load a member,
   never taken to relieve one; a pole's tilted base leans it (the larger
   usage of leaning and upright). The same in OHL-Structure.
-- **The owner's answers to the reference state's questions**: (1) the
+- **The decisions on the reference state's questions**: (1) the
   structure loads stay as drawn, rigid (on the safe side) — kept and said;
   (2) levels 3 and 4 starting from (linearising at) the reference state
   are left to phase 6 (theory: not yet); (3) the command line takes a
@@ -8032,14 +8058,14 @@ active development, not approved yet;
   (4) this entry; (5) project lines shown beside and the server's scene
   say "structures as drawn" when their line has a reference state or
   foot movements (the Python bindings read no line).
-- **The window's warning** is now the owner's rule: model the towers
+- **The window's warning** is now the rule decided: model the towers
   from their design plans, not from scanned positions; points placed
   from a scan already contain the lean (counted twice with a reference
   case).
 
-**The swing band's levels are a spacing: a level every 200 Pa** (owner,
-on the question whether the setting should be the spacing itself: *"Yes
-go with spacing"*; built, in active development, not approved yet;
+**The swing band's levels are a spacing: a level every 200 Pa**
+(**Decision (2026-11-16):** on the question whether the setting should be the spacing itself:
+*"Yes go with spacing"*; built, in active development, not approved yet;
 [theory](../theory/clearances.md#wind-positions)).
 
 - **The setting**: **band level every … Pa** (the clearance windows, the
@@ -8069,7 +8095,7 @@ go with spacing"*; built, in active development, not approved yet;
   300 Pa 5 instead of 11, 500 Pa 7 instead of 11.
 
 **A stiff jumper's shape: never an unstable equilibrium, and the one it
-keeps as the wind rises from still air** (owner: *"Yes investigate the
+keeps as the wind rises from still air** (**Decision (2026-11-16):** *"Yes investigate the
 jumpers"*; built, in active development, not approved yet;
 [theory](../theory/clearances.md#wind-positions)).
 
@@ -8113,11 +8139,11 @@ jumpers"*; built, in active development, not approved yet;
   its NOT ON THE SAFE SIDE note stays.
 
 **A reference state of the structures (structure flexibility, phase
-5b)** (owner: *"Would it be possible to define a weather case at which
+5b)** (asked: *"Would it be possible to define a weather case at which
 the structure is drawn in OHL design where it would solve at level 4 and
 then keep it for later for example level 2 solves. This could be useful
-to make the model match the lidar scans"*; the proposal accepted: *"Yes
-please"*; built, in active development, not approved yet;
+to make the model match the lidar scans"*; **Decision (2026-11-16):** the proposal accepted:
+*"Yes please"*; built, in active development, not approved yet;
 [user guide](../user-guide/calculation-level.md#the-reference-state-of-the-structures),
 [theory](../theory/structure-flexibility.md#the-reference-state-of-the-structures)).
 
@@ -8159,18 +8185,18 @@ please"*; built, in active development, not approved yet;
   already present at stringing left out" in the level-2 results.
 - **Not taken** (said): level 3 (each case its own deflection), the
   **structure loads** and the loads sent to OHL-Structure (kept as drawn,
-  rigid: on the safe side — the coordinator's choice, for the owner to
-  confirm), internal clearances (the body is not deflected in the check).
+  rigid: on the safe side — confirmed the same day, the reference
+  state's question 1 above), internal clearances (the body is not deflected in the check).
 - **LiDAR**: the As-built wires window compares with the reference state
-  by default when it is current (coordinator's default; the owner may
-  change it), a **Structures** switch for as drawn; `ohl lidar
+  by default when it is current (a default that may be changed), a
+  **Structures** switch for as drawn; `ohl lidar
   fit-wires --structure-reference ignore` likewise.
 - **Command line**: `--structure-reference use|ignore` (default use) on
   every command reading a line; `ohl line --solve-reference CASE
   [--save-reference FILE]`.
 
 **Structure flexibility, phase 5: the line's calculation level, the
-checks taking it** (owner: "Go ahead with the next steps"; built, in
+checks taking it** (**Decision (2026-11-16):** "Go ahead with the next steps"; built, in
 active development, not approved yet;
 [user guide](../user-guide/calculation-level.md),
 [theory](../theory/structure-flexibility.md#checks-at-level-3)).
@@ -8225,7 +8251,7 @@ active development, not approved yet;
 
 **The swing band takes intermediate solved pressures (levels); cases
 differing by their pressure alone share their solves; a span the band
-does not hold is checked at its steps** (owner: *"try the correction
+does not hold is checked at its steps** (**Decision (2026-11-16):** *"try the correction
 with a bit more cases for the band and for the calculations going
 through multiple windy cases, we should find a way to simplify the
 number of computation needed based on the different wind cases. For
@@ -8281,7 +8307,7 @@ new solve"*). Built, in active development, not approved yet;
   bit for bit what solving each alone gives (tested), and the two copies
   of one wind across the line (from 90° and from 270°) share every blown
   solve. A wind from another direction (along the line, at an angle) is
-  its own family, never derived from another (owner, same day). On the
+  its own family, never derived from another (decided the same day). On the
   real line's 76 windy cases stepped by 10 Pa with the band: 11,266
   solves asked, 3,541 made (−69 %); its 150 windy cases (each wind from
   90° and 270°): 22,340 asked, 3,557 made (−84 %); one family (10 °C,
@@ -8299,7 +8325,7 @@ new solve"*). Built, in active development, not approved yet;
 
 **A joint is an attach joint only while attachment points are on it;
 OHL-Design's Structure types page asks onto the joint or an offset**
-(owner: *"if no attach points are left on the joint then no it shouldn't
+(**Decision (2026-11-16):** *"if no attach points are left on the joint then no it shouldn't
 be attach anymore"* and, for the question, *"also in OHL design"*).
 Built, in active development, not approved yet.
 
@@ -8341,7 +8367,7 @@ Built, in active development, not approved yet.
   the point, listed in the Delete confirmation (`Removal::capacities`).
 
 **Both wind sides always drawn; the danger trees, safety volumes and
-unequal wind check a wind at an angle with its mirror** (owner: *"Display
+unequal wind check a wind at an angle with its mirror** (**Decision (2026-11-16):** *"Display
 weather case should indeed not have 'both, left or right' for wind. We
 should just display both sides at once."* and *"Please also check how
 this impacts the wind arc in the clearances and danger tree... maybe it
@@ -8403,7 +8429,7 @@ needs a slight rework."*). Built, in active development:
   line](../theory/wind.md#clearances-and-the-views)). A case with its own
   direction checks that wind and its mirror only, not the across
   envelope (said there as an assumption).
-- **The project lines shown next to the line** (owner, same day:
+- **The project lines shown next to the line** (decided the same day:
   "yes"): both sides too, by the same rule and code
   (`Model::want_others` asks `Model::mirror_wanted` for each case, the
   other line's `Solved::mirror` and `mirror_hidden` as the line's): the
@@ -8418,7 +8444,7 @@ needs a slight rework."*). Built, in active development:
   too, as the line itself (`Solved::with_mirror` when not yet solved).
 
 **Structure flexibility, phase 4: calculation level 3 in the structure
-loads** (owner: "Yes"; built, in active development, not approved yet;
+loads** (**Decision (2026-11-16):** "Yes"; built, in active development, not approved yet;
 [theory](../theory/structure-flexibility.md#structure-loads-at-level-3)).
 The Structure loads window's **Structures flexible (level 3)** (kept with
 the project's setup, off by default) and `ohl line … --load-cases …
@@ -8430,8 +8456,8 @@ progress stage of its own), each structure's **own wind and ice of the
 case in its deflection** (the check's member wind, ice and snow, or the
 pole's shaft wind and ice, unfactored, on the same tangent), a **broken
 wire as a whole-line solve** (with `"every"`, one per span), at
-unfactored loads with the case's factors on the resulting forces. As the
-owner decided, **never below rigid**: each load at a point is per
+unfactored loads with the case's factors on the resulting forces. As
+decided, **never below rigid**: each load at a point is per
 component the larger of the rigid and the flexible solve's; the model and
 pole checks take both solves each on its own and keep the worse (the
 envelope of components is no upper bound of a member force), the member
@@ -8448,7 +8474,7 @@ circuit's point on the next tower takes up to 40 % more longitudinal
 load than rigid gives it (kept); vertical loads change by at most
 0.05 %; the level-3 solve governs a member check by less than 0.01 %.
 
-**Every wire solve about a local origin** (owner: "fix the rounding";
+**Every wire solve about a local origin** (**Decision (2026-11-16):** "fix the rounding";
 built, in active development, not approved yet;
 [theory](../theory/wirefe.md#newtonraphson)). The wire solver
 (`ohl_wirefe::Model::solve`, and the wires' stiffness at their supports)
