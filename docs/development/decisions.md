@@ -57,12 +57,14 @@ owner may correct a reading.
   member that no one roll lays flat at both its ends lies flat at one
   end, and the other end gets a construction with plates; the flat end
   is, as a preference ("mostly"), the end met first going from the feet
-  up the body and out along an arm. **Open, asked back to the owner by
-  the main session:** whether a pure twist of 2° to 5° at the far end is
-  still bolted flat (answer 5) or gets a plate too. To be built with a
-  setting for it — default: a twist within the pull-in rule is pulled
-  in, anything else a plate; the other value: always a plate at the far
-  end — and both measured. Not built yet.
+  up the body and out along an arm. The open point, asked back to the owner by
+  the main session — whether a pure twist of 2° to 5° at the far end is
+  still bolted flat (answer 5) or gets a plate too — **was settled by
+  the owner the same day, verbatim: "For 20 ok for 2 to 5 degrees to
+  bolt it flat".** So: at the far end of such a member a pure twist of
+  2° to 5° is bolted flat (pulled in, answer 5's rule); anything else
+  gets a plate. That is the decided behaviour; the value "always a plate
+  at the far end" is not built and not measured. Not built yet.
 - **16 — "can be removed if approved."** The earlier layout kept at
   joints the run now leaves may be taken out when the user approves it:
   a tick in Lay out joints, off by default; the window says how many
