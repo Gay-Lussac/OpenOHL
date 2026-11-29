@@ -495,7 +495,15 @@ it makes what a detailer gives a gusset:
   the gap — a gap under 6 mm gets no plate).
 - **Not too long for its thickness**: the first bolt of an end on a plate
   lies at most about 29 plate thicknesses from the work point (173 mm on
-  a 6 mm plate); beyond, the end is left for a hand detail, said.
+  a 6 mm plate). Since 2026-11-29 a plate that would be too long takes
+  the **thinnest thickness of the stock list that reaches** — the
+  detailing practice's list of plate thicknesses, or, where it lists
+  none, the program's series 6, 8, 10, 12, 15, 20 mm —, said per plate
+  in the joint's notes (*"… is 10 mm thick … — raised to keep D1's first
+  bolt, 212 mm from the work point, within 29 plate thicknesses …"*) and
+  counted with the plates thicker than their legs (NOT ON THE SAFE SIDE:
+  their members sit farther out of the flange). Beyond the thickest
+  listed, the end is left for a hand detail, said.
 - **No welded plates** unless the [detailing practice](detailing-practice.md)
   allows welding.
 
@@ -508,6 +516,7 @@ listed with the joints left, with its reasons.
 
 | Setting | Where | Default | Effect on the results | Time |
 |---|---|---|---|---|
+| A plate too long for its thickness raised to the stock thickness that reaches | the detailing practice's plate thicknesses (**Design › Detailing practice…**); without a list the program's series (the layout's settings, `plate_stock`; empty: no plate raised) | on, 6 / 8 / 10 / 12 / 15 / 20 mm | on eight private towers about 1 000 plates raised to 8, 10 or 12 mm, ends laid out 11 926 to 12 927, joints whole 3 146 to 3 465 (325 gained, 6 lost), plates 4 605 to 5 095, ends bolted directly 5 877 to 5 570 (a plate with every end of a face now wins over a plan that left one); the plate buckling rows failing at a tenth of bolt capacity 422 to 633 (longer plates) | the run 10 % shorter (3 074 to 2 774 s of CPU on the eight towers), measured |
 | The plates' four rules | `ohl-structure-layout run --plates-as-before` turns them off; the least thickness and the welding also in **Design › Detailing practice…** | on (holding bolts as many as the members' bolts on the larger side, a plate without them not made; the first bolt at most 28.9 thicknesses out; 6 mm; no welds) | on eight private towers: no plate that nothing holds (4 055 before), every plate 6 mm or more (6 082 of 8 081 were thinner), joints whole 2 577 to 3 056 (802 gained, 323 lost), ends laid out 15 427 to 11 629, plates 8 081 to 4 845; plates failing the buckling check at a tenth of their members' bolt capacity 1 588 to 410 | the run 15 % shorter (3 347 to 2 852 s of CPU on the eight towers), measured |
 
 ### Ends a few degrees off bolted flat

@@ -5219,8 +5219,10 @@ only where it helps):
   **Step 1 and the first rule of step 2 built 2026-11-28; step 3's four
   rules built 2026-11-28, measured on the eight private towers and on by
   default since 2026-11-29; ends up to 5° off their flange bolted flat
-  (answer 5) built and measured 2026-11-29 — in active development, not
-  approved yet; the rest of step 2 and the bent plates' rule open.**
+  (answer 5) and a plate's thickness from the stock list by the bound of
+  its free length built and measured 2026-11-29 — in active development,
+  not approved yet; the rest of step 2, the plate's thickness by the
+  checks and the bent plates' rule open.**
   - [x] Step 1, **honest counts** (answer 10): after every run each joint
     written is looked at as written; one with a plate that nothing holds
     (no bolts of its own onto a member, no member's end bolts holding it,
@@ -5322,12 +5324,53 @@ only where it helps):
     rows → 2 814 / 272 / 28 of 3 999; plates whose holding is not checked
     2 593 → 38; bent plates 916 / 825 / 726 → 805 / 708 / 582 (their rule
     not built).
+  - [x] (2026-11-29, questions 13 and 15 taken as recommended — the
+    owner may redirect) **a plate's thickness from the stock list by the
+    bound of its free length**: where an end's first bolt lies beyond
+    28.9 thicknesses of the plate as it would be, the plate takes the
+    thinnest thickness of the stock list that reaches — the detailing
+    practice's list, else the program's series 6, 8, 10, 12, 15, 20 mm
+    (`LayoutSettings::plate_stock`) —, said per plate and counted with
+    the plates thicker than their legs (NOT ON THE SAFE SIDE, the
+    practice's words); none that thick: the end left as before, said
+    with how far the thickest reaches. The words of an end left because
+    the gap between a built-up member's angles is thinner than the
+    least plate thickness stay with the end (question 14). Measured on
+    the eight private towers (with the ends bolted flat → with it): about 1 000 plates raised to 8, 10 or 12 mm, joints whole 3 146 →
+    **3 465** (325 gained, 6 lost), ends laid out 11 926 → 12 927, plates
+    4 605 → 5 095, ends bolted directly 5 877 → 5 570 (a plate carrying
+    every end of a face now wins over a plan that bolted some directly
+    and left one), the run 10 % shorter; the plate buckling rows failing
+    at a tenth of the bolts' capacity 422 → 633 (the plates raised are as
+    long as the bound allows).
+  - [x] (2026-11-29) **why the bend and the plate buckling rows fail,
+    worked out by hand** before the checks choose a thickness
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#why-the-bend-and-the-plate-buckling-rows-fail-by-hand)):
+    the bend's section is a few centimetres of 6 mm plate taken
+    elastically under the member's whole force times 40 to 60 mm (its
+    eccentricity out of the plate, wholly on the plate, and at a 90° fold
+    the cantilever to the holding bolts) plus an in-plane moment; the
+    buckling strut is only as wide as the member's leg (every row), its
+    free length runs to the plate's far edge with K = 2 (the plate's own
+    holding bolts and the flange under it not counted), and the demand
+    is every member's bolt capacity at once. At that demand a listed
+    thickness passes on a quarter of the bends (20 to 25 mm) and most
+    plates with a member of two or more bolts would be 12 to 25 mm
+    thick; at a tenth of it 6 to 8 mm does on half the bends and on
+    seven tenths of the buckling rows. No check changed: questions 21 to
+    23.
+  - [ ] **The plate's thickness by the checks and the bent plates' rule**
+    (not built): with the load cases' forces where the file has them,
+    the next stock thickness that passes the plate buckling and the bend
+    row; a bent plate no listed thickness makes pass not planned (its
+    end by hand, said). Sketched: a pass after the run like the second
+    plate's (L33), the thickness asked and the bends refused as inputs
+    of the planner, the joints concerned laid out again. Waits on
+    question 23 (the measure without load cases).
   - [ ] Step 3's rest: **the bent plates' rule** (a plate bent only where
     the bend check passes with the member's force, or its bolts' capacity
-    where there are no loads — else by hand); the words of an end left
-    because the gap between a built-up member's angles is thinner than
-    the least plate thickness (today the words of the plan without that
-    plate); the joint's close-up drawing a plate's own holding bolts.
+    where there are no loads — else by hand; see the item above); the
+    joint's close-up drawing a plate's own holding bolts.
   - [ ] Still as approved, not built: the code's force-free minimum
     distances plus a fabrication tolerance, one basis everywhere (4); a
     list after writing of nuts on a fillet, toe edges below the minimum,
@@ -5423,7 +5466,39 @@ only where it helps):
   > light member the middle roll would halve what each end is pulled in
   > by (and bring ends 5° to 10° apart within the rule) → Recommended:
   > build after the plates' thickness, measured (it changes the turns,
-  > so every joint of such a member).
+  > so every joint of such a member). **Questions 13 and 15: taken as
+  > recommended 2026-11-29, the owner may redirect** (13: the thicker
+  > plate by the bound, built; 15: the rules as the layout's floor, the
+  > checks to choose where load cases exist — not built). **Asked
+  > 2026-11-29, from the rows worked by hand**: (21) The bend row puts
+  > the whole eccentricity of the lapped angle (P·e, 40 to 85 % of the
+  > moment at small bends) on the plate's elastic section at the bend,
+  > though the plate is the softest part and the codes take the
+  > eccentric connection in the member's own capacity → Recommended:
+  > keep the equilibrium parts as they are (the force across the bend
+  > held by the flat on the flange, the in-plane moment, the force and
+  > the shear) and bound P·e by the plate's plastic moment at the bend
+  > (beyond it the plate yields and the member takes the rest, as its own
+  > check assumes) — a change of the bundled plugins' bend check, built
+  > only on the owner's word; a plate folded 90° under a force across the
+  > fold fails either way, rightly. (22) The plate buckling row measures
+  > the free length to the plate's far edge or a leg's bolt, not to the
+  > plate's own holding bolts nor to the edge of the flange it lies on,
+  > and caps the strut at the member's leg width (every row measured) →
+  > Recommended: take the plate's own holding bolts within the spread as
+  > holding it, as a leg's bolts are (the median free length falls from
+  > 169 to about 70 mm); keep the width's cap and K = 2 as the
+  > conservative assumptions they are said to be. (23) Without load
+  > cases, "every member at its bolts' capacity" as the measure for the
+  > checks to choose a thickness would make most plates with a member of
+  > two or more bolts 12 to 20 mm thick (a 45 × 6 mm strip carries less
+  > than two bolts' capacity even at yield) and refuse every bent plate
+  > → Recommended: without load cases the checks do not choose — the
+  > least thickness and the bound do, said in the run's notes —; with
+  > load cases they choose from the stock list and a bent plate no
+  > listed thickness makes pass is not planned; if a measure without
+  > loads is wanted, the member's own capacity (not its bolts') or a
+  > share of the bolts' capacity as a practice value.
 - [x] L35. **The run made faster** (the owner, 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not
