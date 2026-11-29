@@ -319,7 +319,7 @@ fn a_tension_only_member_with_an_offset_end() {
     }
 }
 
-/// An offset whose sign is not known (2026-11-19, the owner's decision on
+/// An offset whose sign is not known (2026-11-19, the decision on
 /// O45 A1) at a frame joint, by hand: T (a truss) pulled by P = 10 kN, its
 /// end at N2 — where the frame C meets it — with a free offset of e = 20 mm
 /// across it (−z) and a second part of 10 mm out of its face (+y), each of

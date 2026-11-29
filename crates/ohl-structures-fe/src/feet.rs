@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Measured foot movements of a structure on its model (owner
+//! Measured foot movements of a structure on its model (decided
 //! 2026-11-16): each foot's movement put on its support joint as a
 //! prescribed displacement ([`crate::Prescribed`]) — the one rule of the
 //! line's structure checks, its reference state and OHL-Structure.

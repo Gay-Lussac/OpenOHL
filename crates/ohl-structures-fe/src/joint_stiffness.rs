@@ -736,8 +736,8 @@ pub(crate) fn any(model: &Model) -> bool {
 pub const TAKE_BACK_RINGS: usize = 3;
 
 /// The largest share of a model's joints at which the end releases and
-/// the bolt slip may be taken back in one case (O19 stage 4.4, the owner's
-/// answer of 2026-11-24): beyond it the case is refused with the options
+/// the bolt slip may be taken back in one case (O19 stage 4.4, the
+/// decision of 2026-11-24): beyond it the case is refused with the options
 /// ([`FeError::TakenBack`]) — the model would be in large parts the one
 /// without them, with members kept rigid beside slipping ones drawing their
 /// force — until the bolt slip has a friction branch. Up to it the result
@@ -1110,8 +1110,8 @@ pub struct Effect {
 }
 
 /// Whether a member's usage `without` the joint options governs over its
-/// usage `with` them (stage 4.4 follow-up, 2026-11-24, the owner's
-/// question 2 of 2026-11-23): strictly larger ([`crate::check::usage_order`],
+/// usage `with` them (stage 4.4 follow-up, 2026-11-24, the
+/// decision on question 2 of 2026-11-23): strictly larger ([`crate::check::usage_order`],
 /// NaN above any number), or a usage where with them there is none. Equal:
 /// the solve with the options governs. Each member's usage is the larger of
 /// the two, so neither option can lower a usage — as the foot movements

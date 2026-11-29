@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Prescribed support displacements (measured foot movements, owner
+//! Prescribed support displacements (measured foot movements, decided
 //! 2026-11-16): none changes nothing (bit for bit); a settled support of a
 //! continuous beam against the closed form; a settled foot of a
 //! four-legged tower against an independent solve (the foot released and

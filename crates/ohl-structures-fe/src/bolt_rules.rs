@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! Where the bolts of a member end may go, by the design code of the
-//! model's capacity method (owner 2026-11-03: "Can the tool to add bolts
+//! model's capacity method (decided 2026-11-03: "Can the tool to add bolts
 //! or move them on joints or members actually take the codes into account
 //! and either snap on existing lines or offer to create a new one that
 //! respect the norm? … And if the code changes that it adapts to the
@@ -171,7 +171,7 @@ pub fn rules(model: &Model, idx: usize, end: usize, force: Option<f64>) -> Optio
     rules_in(model, idx, end, force, None)
 }
 
-/// [`rules`] in another connected part than the member's leg (owner
+/// [`rules`] in another connected part than the member's leg (decided
 /// 2026-11-03: a plate's edges by the plate's own thickness and steel):
 /// `part` its thickness, m, and its ultimate strength, Pa (none: the
 /// member's). None from the core (see [`rules`]).
@@ -186,7 +186,7 @@ pub fn rules_in(
 }
 
 /// The structure's default minimums for the bolts of member `idx`'s end
-/// `end` where no code gives any (owner 2026-11-18, third round: the
+/// `end` where no code gives any (decided 2026-11-18, third round: the
 /// simple check, a plugin without minimum distances, one that returns
 /// none): [`Model::bolt_defaults`] times the bolts' diameter, said as
 /// "default minimum, assumed, not a code's" with `why` (no code's). `part`
@@ -266,7 +266,7 @@ pub struct Basis {
 }
 
 /// Whether the edge a bolt's edge distance runs to is taken as sheared
-/// (2026-11-26, roadmap O44 L16 question 4, the owner's answer of
+/// (2026-11-26, roadmap O44 L16 question 4, the decision of
 /// 2026-11-25): the connection's `rolled_edge` where given; else a
 /// member's own leg (`in_part` false: no other part's thickness given) of
 /// a rolled angle profile — a single angle or the angles of a built-up
