@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Field presets from a plugin (owner 2026-10-31: "implement in the core
+//! Field presets from a plugin (decided 2026-10-31: "implement in the core
 //! what's required for the building plugin"): the manifest's
 //! `[field-input]` table (what points the host gathers for the plugin),
 //! the optional `field-presets` export (where cuts and points are needed,

@@ -318,7 +318,7 @@ pub mod joint_check_groups_tension {
 pub const JOINT_CHECK_GROUPS_TENSION_EXPORT: &str = "ohl:plugin/joint-check-groups-tension@0.1.0";
 
 /// The records of the `joint-check-groups-prying` interface (2026-11-19,
-/// the owner's decision of that day): the bolts in tension with the plates
+/// the decision of that day): the bolts in tension with the plates
 /// they bend (flanges without a web) besides the flanges, sent with the
 /// `joint-check-groups` records.
 pub mod joint_check_groups_prying {
@@ -332,7 +332,7 @@ pub mod joint_check_groups_prying {
 pub const JOINT_CHECK_GROUPS_PRYING_EXPORT: &str = "ohl:plugin/joint-check-groups-prying@0.1.0";
 
 /// The records of the `joint-check-bends` interface (2026-11-19, the
-/// owner's decision of that day): a bent plate's bend — the section along
+/// decision of that day): a bent plate's bend — the section along
 /// its bend line and what acts on it per load case — checked by the
 /// plugin's code; the cases and results are `joint-check-groups`'.
 pub mod joint_check_bends {
@@ -1762,7 +1762,7 @@ impl WasmHost {
     /// This host with `root` the folder of the plugins bundled with
     /// OpenOHL (its own `plugins/codes`, found beside the program): a
     /// plugin inside it is given at least [`Limits::BUNDLED_CALL_TIMEOUT`]
-    /// a call (2026-11-18, owner: the design codes moved out of the core
+    /// a call (decided 2026-11-18: the design codes moved out of the core
     /// check a whole structure with every load case in one call); every
     /// other plugin keeps its limits ([`Limits::default`], raised only as
     /// its manifest asks and the user allowed).
@@ -4098,7 +4098,7 @@ mod tests {
 
     /// A plugin failing while held below its manifest's `[limits]` (not
     /// allowed yet) says how to allow it: out of memory it fails as a
-    /// plain trap (owner 2026-10-27, a large file through a project
+    /// plain trap (decided 2026-10-27, a large file through a project
     /// plugin).
     #[test]
     fn a_held_plugin_says_how_to_allow_it() {

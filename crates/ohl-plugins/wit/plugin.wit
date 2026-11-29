@@ -349,7 +349,7 @@ world system-styles-export {
 }
 
 /// Field presets a plugin gives (optional export of any plugin, extension
-/// point `field-presets`; owner 2026-10-31: the core extension points for
+/// point `field-presets`; decided 2026-10-31: the core extension points for
 /// a building plugin): from the points the host gathers as the
 /// manifest's `[field-input]` table asks (LiDAR points of some class
 /// roles, the ground thinned, survey points of some codes, near the line)
