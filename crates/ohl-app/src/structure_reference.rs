@@ -10,7 +10,9 @@
 //!   case solved at calculation level 3 — 4 when the calculation level
 //!   chosen above is full structures — on its own thread,
 //!   [`ohl_loads::reference::solve_reference`], then kept with the line by
-//!   one undoable command), **Remove** (one command too).
+//!   one undoable command), **Remove** (one command too). Neither solves
+//!   a weather case at the click (Decision 2026-11-29): every case is
+//!   solved again when it is needed ([`crate::edit`], `Model::sync`).
 //! - **Checked** whenever the line comes from the project (an edit, its
 //!   undo, a library read again, the project opened: [`check`]); a state
 //!   out of date is never used, and the views and results say so. A
@@ -327,9 +329,41 @@ pub fn view_note(model: &Model) -> Option<(String, bool)> {
     })
 }
 
-/// Paints [`view_note`] at the bottom left of `rect`.
+/// What the 3D view says while weather cases are being solved in the
+/// background (after a change of the reference state in use every case
+/// is solved again when needed, those drawn first): which, and that
+/// their wires are drawn once solved; none when nothing is being solved.
+pub fn solving_note(model: &Model) -> Option<String> {
+    let names: Vec<String> = model
+        .solving
+        .iter()
+        .filter_map(|(k, _, _)| model.cases.get(*k))
+        .map(|c| format!("\"{}\"", c.case.name))
+        .collect();
+    (!names.is_empty()).then(|| {
+        format!(
+            "Being solved: weather case{} {} — the wires drawn once solved",
+            if names.len() == 1 { "" } else { "s" },
+            names.join(", ")
+        )
+    })
+}
+
+/// Paints [`view_note`] at the bottom left of `rect`, and above it
+/// [`solving_note`].
 pub fn paint_note(painter: &egui::Painter, rect: egui::Rect, model: &Model) {
-    let Some((text, warn)) = view_note(model) else {
+    let note = view_note(model);
+    if let Some(text) = solving_note(model) {
+        let up = if note.is_some() { 26.0 } else { 8.0 };
+        painter.text(
+            rect.left_bottom() + egui::vec2(8.0, -up),
+            egui::Align2::LEFT_BOTTOM,
+            text,
+            egui::FontId::proportional(12.0),
+            egui::Color32::from_rgb(215, 215, 220),
+        );
+    }
+    let Some((text, warn)) = note else {
         return;
     };
     let colour = if warn {
@@ -499,8 +533,11 @@ pub fn ui(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
     ui.label(
         egui::RichText::new(format!(
             "Time: once per solve — the structures set up (one condensation per structure) and \
-             the case's coupled solve (2–5 line solves; on the example line 0.6 s); every later \
-             rigid solve as fast as before. {}",
+             the case's coupled solve (2–5 line solves; on the example line 0.6 s). Kept, \
+             Removed or undone: no weather case is solved at the click — each is solved again \
+             when it is needed (the cases drawn in the background, the 3D view saying so; any \
+             other when shown, picked or asked for by a check, a table or a report), every \
+             later rigid solve as fast as before. {}",
             crate::calc_level::beside(ohl_line::StructuresInSolve::Linear)
         ))
         .small()
