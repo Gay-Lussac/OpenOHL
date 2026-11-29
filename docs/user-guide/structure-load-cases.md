@@ -6,8 +6,7 @@ itself, act on it; the structure application evaluates them for each
 placed structure into a **load table** — per case and point (or member),
 the transverse, longitudinal and vertical load — and solves it.
 Specification: [Structure load cases: line forces and the structure's
-own loads](../development/structure-load-cases-spec.md) (owner,
-2026-10-25), and [Building structures](../development/structure-building.md)
+own loads](../development/structure-load-cases-spec.md) (decided 2026-10-25), and [Building structures](../development/structure-building.md)
 §2 (decisions 5 to 7).
 
 Status: built, in active development (not approved yet)
@@ -28,7 +27,7 @@ cases of its structure groups of the line's load case library, with the
 library's factors, read-only here ([The line's load cases: the
 library](structure-app.md#the-lines-load-cases-the-library); [Load cases
 per group](load-cases-per-group.md)) — and **nothing else** since
-2026-11-15 (owner: the weather cases once sent unfactored from Line ›
+2026-11-15 (decided: the weather cases once sent unfactored from Line ›
 Criteria › Loads for structures are gone; [How load cases reach a
 structure](load-cases-to-structures.md) shows the whole flow). The
 structure's own (extra) load cases described here take the **unfactored**
@@ -137,7 +136,7 @@ structure opened on its own); it can be typed into the table.
 
 ### A share of the spans' pull (`back`, `ahead`)
 
-*Built, in active development, not approved yet* (owner, 2026-11-10:
+*Built, in active development, not approved yet* (decided 2026-11-10:
 the line calculates the forces and transmits them; the load cases are
 made on the structure from those forces and factors).
 
@@ -245,12 +244,11 @@ wind.
 
 **Ice and additional weight**: a thickness t of a density ρ all round
 each member's outline: its weight per metre ρ g (P t + π t²), P the
-outline's **full perimeter** — an angle's inside faces too (owner,
-2026-10-25). *Conservative assumption*: a real layer bridges an angle's
+outline's **full perimeter** — an angle's inside faces too (decided 2026-10-25). *Conservative assumption*: a real layer bridges an angle's
 inside corner; taking every face is on the safe side. A load per metre is
 taken as given. Either × the member's length × the factor, down. Several
 ice loads each weigh on the bare outline. **With a wind on the body in
-the same case**, each iced member is 2 t wider for the wind (owner: yes;
+the same case**, each iced member is 2 t wider for the wind (decided: yes;
 the sum of 2 t of each ice load on it). *Conservative assumption*: the
 iced outline is taken as the bare one grown by t on both sides, its
 corners not rounded; the faces' solidity and shielding stay those of the

@@ -2,7 +2,7 @@
 
 ![The Detailing practice window: the practice in force (the program's default here: no welded plates, plates at least 6 mm, each said below the fields), five numbered sections — what the shop makes, faces, limits, plates, the picked bolt — each field with its (?), and Save in the structure file](../images/structure-tools/tool-detailing-practice.png)
 
-(2026-11-26, roadmap O44 L29, the owner's L24 question 5; built, in
+(2026-11-26, roadmap O44 L29, decision on L24's question 5; built, in
 active development, not approved yet.) **What it is for:** shops and
 utilities detail towers differently — some never weld, some keep every
 gusset round the work point, some make plates only in their stock
@@ -113,7 +113,7 @@ analysis.
 ## Lay out joints' own settings
 
 The gap, pull-back and shift of **Lay out joints** stay the user's choice
-for each run (the owner's L24 question 4): the practice gives their
+for each run (decision on L24's question 4): the practice gives their
 starting values. Where a run's own go beyond the practice in force — a
 smaller gap, a longer pull-back, a larger shift, or a gap below the 2 mm
 the clash check sees — Lay out joints says so under its settings, in the

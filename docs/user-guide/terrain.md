@@ -139,7 +139,7 @@ is taken this much smaller; default 0.15 m (conservative: the measured
 worst excess plus an allowance); a smaller value is on your
 responsibility. Written only when not the default (older programs refuse
 a file with it: an unknown key); a design code's preset may set it.
-`jumper_band_margin` (2026-10-21, the owner's decision; a length ≥ 0):
+`jumper_band_margin` (2026-10-21, the decision; a length ≥ 0):
 the jumpers' bands' own margin, default 0 m — no widening: a jumper's
 band then does not hold it between its blowouts (a simplification on
 your responsibility; exact: the steps), so enter a value for your
@@ -475,7 +475,7 @@ distance_wind = "1.2 m"        # optional: in the cases with wind (invented)
 | `string_ends` | each string's wire point (its bottom) as solved, not in still air — only on a string with an electrified volume (2026-10-27): without one the wire point is the conductor's clamp, already measured with the conductor (to its surface), so only the conductor's distance to the structure is given |
 | `shapes` | the volumes on the strings (2026-10-25): each string's electrified shapes as parts, and every part measured against the grounded shapes too; `false`: neither (the first part's check) |
 | `reach` | above 0 m; default 20 m |
-| `distance_wind` | optional (2026-10-25, the owner's rule): the distance to keep in the cases **with wind** (a wind pressure above 0), in the forms of `distance`; none: `distance` in every case |
+| `distance_wind` | optional (the rule decided 2026-10-25): the distance to keep in the cases **with wind** (a wind pressure above 0), in the forms of `distance`; none: `distance` in every case |
 
 A voltage with a low and a high row, with and without wind (the distances
 INVENTED):

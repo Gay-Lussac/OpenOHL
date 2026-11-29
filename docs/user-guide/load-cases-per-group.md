@@ -1,7 +1,6 @@
 # Load cases per group
 
-Status: built, in active development (not approved yet; owner,
-2026-11-15). This page is the user guide of the window **Line ›
+Status: built, in active development (not approved yet; decided 2026-11-15). This page is the user guide of the window **Line ›
 Structures › Load cases per group…**: which structures take which load
 cases. The window's *user guide ↗* buttons open its sections.
 
@@ -10,7 +9,7 @@ Structures › **Load cases…**, the [load case library](loads.md)), then
 put the structures in **groups** and tick, per group, the cases its
 structures take.
 
-**Per position, not per type** (owner, 2026-11-15: "Okay for automatic
+**Per position, not per type** (decided 2026-11-15: "Okay for automatic
 grouping but manual should always be available where load cases rules
 are defined and on which pylon they apply with a list of them. Not per
 type but per position"): picking structures by hand is the first way —
@@ -157,7 +156,7 @@ every case.
 
 ## A load case's own list
 
-*Built, in active development, not approved yet* (owner, 2026-11-15).
+*Built, in active development, not approved yet* (decided 2026-11-15).
 Each load case can have one **own list**, made and changed where the case
 is defined — Line › Structures › Load cases… › the case › **8 Applies
 to** ([Load cases](loads.md#applies-to-which-structures-take-the-case)) —
@@ -176,7 +175,7 @@ or takes away exactly that case — never more (the safe side).
 
 ### A load case's own list with rules
 
-*2026-11-15* (owner: the 60 N/m ice case "should only be applied above
+*2026-11-15* (decided: the 60 N/m ice case "should only be applied above
 1000m"). An own list may have **rules** — the same as a group's (types, line
 angle, station, dead end, ground elevation), set in this window on the own
 list's row, **5 Rules (optional)**. With rules, the case applies **only

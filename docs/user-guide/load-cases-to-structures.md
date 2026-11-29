@@ -6,7 +6,7 @@ loads a structure is checked with: in OHL-Design (the line) and in
 OHL-Structure (one placed structure). Each step has its own page; the
 links say where.
 
-**The model** (owner, 2026-11-14): *the line transfers what the wires
+**The model** (decided 2026-11-14): *the line transfers what the wires
 do* — the forces at the attachment points, per load case, per wire set,
 of the back and the ahead spans. *The structure side decides what acts
 on the structure* — factors, the cases it takes, shares of the back and
@@ -14,7 +14,7 @@ ahead pull, points left out — *and checks it*. A construction stage (a
 phase not yet strung, a reduced pull) is a load case made in
 OHL-Structure, not a setting of the line.
 
-**Made simple** (owner, 2026-11-15: "simply defining load cases and then
+**Made simple** (decided 2026-11-15: "simply defining load cases and then
 have them attributed in groups of pylons"): the load cases are made once,
 in the library; **groups of structures** say which structure takes which
 ([Load cases per group](load-cases-per-group.md)); OHL-Structure gets a

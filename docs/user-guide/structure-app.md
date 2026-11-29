@@ -213,7 +213,7 @@ the type follows in the line.
 ### The line's links (from OHL-Design)
 
 The two applications tell each other when attachment points are linked
-or moved (owner, 2026-11-15: *"2 two apps should communicate with each
+or moved (decided 2026-11-15: *"2 two apps should communicate with each
 other when attachment points are linked to a joint or moved"*), through
 the files they already share — no network:
 
@@ -585,7 +585,7 @@ line from its top in that direction (its exit angle).
 An attachment point is linked to a **joint** of the structure
 ([Glossary](glossary.md#structures)) — the joint it sits on — or, since
 2026-11-15, **stands alone**, linked to no joint (a new point does, and
-an unlinked one: owner, *"an attachment point by itself then linked"*).
+an unlinked one: **Decision:** *"an attachment point by itself then linked"*).
 A point and a joint are **separate objects**, even with the same name:
 a joint is found by its id, a point by its label, never one by the
 other. A **string hangs from an attachment point, never from a joint**
@@ -603,7 +603,7 @@ applies at the joint (where a frame member meets it; [Results](#results)).
 A joint has a **kind**: *attach* (strings hang here), *support* (the
 structure stands here), or none — set in the Joints table, or worked
 out (*auto*). A joint is an attach joint only while attachment points
-are on it (owner, 2026-11-16): when its last point leaves — moved to
+are on it (decided 2026-11-16): when its last point leaves — moved to
 another joint (the list, Link, Move attachment point, OHL-Design's Move
 attachment point on the type), unlinked or deleted — its kind goes back
 to *auto* (none, or support where the structure stands on it), in the
@@ -1072,7 +1072,7 @@ out. Each change is one undo step.
   member's own end bolts carry the end's force with its own: the bolt
   groups follow the force through, and the joint has a row *Part* "its end
   bolts with P1 laid onto it" (each bolt's shear and the member's bearing
-  under it, onto a plate the plate's too). Since the owner's answer of the
+  under it, onto a plate the plate's too). Since the decision of the
   same day, a row *Part* "its own steel at its end bolts with P1 laid onto
   it" checks that member's net section and block shear there (its tension
   capacity by the design code's plugin against the larger of its own force
@@ -1089,8 +1089,7 @@ out. Each change is one undo step.
     together by the code, and each flange's bending. What governs names
     it ("bolt tension: pull … kN, prying … kN …", "bolt shear and tension
     together …", "bending of L1 under the bolt's pull …"). A gusset
-    plate's own prying and bending are worked out too (the owner's
-    decision of 2026-11-19: the plate a flange without a web, "bending of
+    plate's own prying and bending are worked out too (the decision of 2026-11-19: the plate a flange without a web, "bending of
     plate G1 under the bolt's pull …"); only where its outline or the
     members' bolts on it are not known is it said NOT ON THE SAFE SIDE
     (its bending is then not worked out; give the outline or place the
@@ -1114,7 +1113,7 @@ out. Each change is one undo step.
     **does not fit as assumed — not detailed**, in orange, counted apart
     again (the run's summary, the report) — still failing, never a pass:
     detail the joint (by hand or Design › Lay out joints…) and run again
-    (the owner's decision of 2026-11-19).
+    (the decision of 2026-11-19).
   - **Pieces of a leg in line that are not said continuous** each end at
     the joint (on the safe side, said in the notes: "… not said
     continuous: each taken as ending at the joint"). Where they are one
@@ -1689,7 +1688,7 @@ their point (a member's at its middle), **m per kN** long.
 
 ### The line's load cases: the library
 
-Owner, 2026-11-03: "The library's cases" (built, in active development,
+Decided 2026-11-03: "The library's cases" (built, in active development,
 not approved yet). A placed structure opened from the line gets **the
 cases of its structure groups** of the line's load case library (the
 union of its groups' cases; in no group, every case; [Load cases per
@@ -1737,7 +1736,7 @@ all together, its removed conductors left out) with its own factors.
 Older line-values files (version 4 and before) and lines without a load
 case library give none: the own cases as before.
 
-**Gone since 2026-11-15** (owner: Loads for structures is gone): the
+**Gone since 2026-11-15** (decided: Loads for structures is gone): the
 weather cases once sent unfactored to every structure (`storm — wind
 from the left`, `everyday (weather case)`, `high wind — S1 span 2
 broken`). An older line-values file still holding some runs them as

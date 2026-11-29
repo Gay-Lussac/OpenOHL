@@ -559,7 +559,7 @@ the export writes one continuous drawing.
 The route plan's window step by step, with its automatic paper:
 [Route plan](route-plan.md).
 
-Beside the profile sheets (2026-10-24, the owner's request,
+Beside the profile sheets (requested 2026-10-24,
 roadmap O14; built, in active development (not approved yet)), three
 plans, each with its own menu item and **its own window** (2026-11-08):
 **Plans & sheets › Route plan…**, **Situation plans…** and **Phase

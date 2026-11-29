@@ -1,6 +1,6 @@
 # Staking table
 
-*Built 2026-11-14, in active development (not approved yet); owner: "can
+*Built 2026-11-14, in active development (not approved yet); **Request:** "can
 you go ahead and make a staking table".* The staking table lists what a
 survey crew needs to **set the structures out on site**: where each
 structure stands along its alignment and in coordinates, the ground

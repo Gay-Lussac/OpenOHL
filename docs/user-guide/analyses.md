@@ -691,7 +691,7 @@ the given points, the settings and the case; [data
 model](../development/data-model.md#field-results-json)).
 
 <a id="both-fields"></a>**Both fields in one run** (2026-10-31; built,
-in active development, not approved yet; the owner: "Ok for 1 but keep
+in active development, not approved yet; **Decision:** "Ok for 1 but keep
 it clean"): `ohl electrical fields` takes the options both fields share
 once — the line, the case, the ground, the profiles, `--cut`,
 `--volume`, `--points`, `--width`, `--above` … —, the magnetic field's
@@ -783,7 +783,7 @@ gives the cuts and points the fields need at each of them:
   7 m building has places at 1.5, 4.5 and 7.5 m).
 
 By default the buildings and their ground come from the point cloud's
-classes alone (the roles `building` and `ground`; owner 2026-11-02):
+classes alone (the roles `building` and `ground`; decided 2026-11-02):
 `building_codes` and `ground_codes` are empty. The host still hands the
 plugin the survey points near the line (`survey-codes = ["*"]` in its
 manifest); give codes to use them. The ground around
@@ -971,7 +971,7 @@ plugin's field presets (above).
 (fields)…** (2026-11-02, reworked 2026-11-03; built, in active
 development, not approved yet): finds the buildings near the line and
 **sets up the field windows** with them; the fields are run there, not
-in this window (owner 2026-11-03). A plugin with field presets ([the
+in this window (decided 2026-11-03). A plugin with field presets ([the
 building-cuts plugin](#building-cuts), or your own) finds the buildings
 and gives the cuts across the line at each of them and the places of
 sensitive use.

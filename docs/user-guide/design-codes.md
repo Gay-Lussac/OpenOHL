@@ -143,8 +143,8 @@ clearances](terrain.md#internal-clearance-rules-internal_rule), 2026-10-25) and 
 When a preset is applied in the desktop application — the **Preset** (a dropdown) of
 the rule tables (the Clearances window, the Vertical and Radial clearance
 windows, Wire tensions, String checks, Internal clearances), the vegetation panel — its weather cases are
-matched to the project's **by weather first, then by name** (the owner's
-rule of 2026-10-21):
+matched to the project's **by weather first, then by name** (the
+rule decided 2026-10-21):
 
 - A preset case with **the same weather** as one of your cases — whatever
   the names — **uses your case**: the preset's rules are rewritten to
@@ -225,7 +225,7 @@ The two files (named as given, default the plugin's name) go into the
 project's libraries — kept in the project file like any library file —
 or next to a line file; a file of that name is replaced. With a weather
 case file already in use, the code's cases are matched to yours by
-weather first (2026-10-24, the owner's request: no case created twice):
+weather first (requested 2026-10-24: no case created twice):
 one with the same weather as one of yours (temperature, ice, wind and
 what else a calculation reads — not the name) **is yours**, and the
 code's load cases name it; only the others are added, after your cases,
@@ -266,7 +266,7 @@ raises the file to version 2 only then). The example plugins give none
 yet: their structures take the weather case's pressure and the
 transverse factor.
 
-**A broken wire** (roadmap O9; owner 2026-10-19: the core gets the
+**A broken wire** (roadmap O9; decided 2026-10-19: the core gets the
 broken-wire case, the codes' security loads stay in their plugins). A
 plugin writes a code's broken-wire cases as load cases with a
 `[case.broken]` table in the `.ohllc` text it generates

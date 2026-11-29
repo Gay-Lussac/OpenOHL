@@ -216,8 +216,7 @@ the joint ([Glossary](glossary.md#structures)).
    not on it (farther than 1 mm), the **Link *point* of *structure* to
    joint *joint*** window asks how (below).
 
-**The window** (only when the point is not on the joint; owner,
-2026-11-15)
+**The window** (only when the point is not on the joint; decided 2026-11-15)
 
 | Field | What it does |
 |---|---|
@@ -246,8 +245,7 @@ the joint ([Glossary](glossary.md#structures)).
 ## Move attachment point
 
 **What it is for.** Move attachment point moves an attachment point of a
-structure with a 3D type to another **joint** of that type (owner,
-2026-11-15) — for this structure only, or in the type, for all its
+structure with a 3D type to another **joint** of that type (decided 2026-11-15) — for this structure only, or in the type, for all its
 structures. It is the tool for a structure added with a 3D type where
 there was none: its points are linked as the type links them, and here
 one is moved to the joint it belongs on. The strings hanging from the
@@ -408,7 +406,7 @@ string](tools-general.md#edit-on-a-string)) with the post's own fields:
 
 - A fixed post holds its wire point alone: another string ending at the
   same wire point is refused (a braced post is a hinged one).
-- **The braced shape pivots** (owner, 2026-11-15): its one brace from
+- **The braced shape pivots** (decided 2026-11-15): its one brace from
   straight above its base leaves it free to turn about the vertical
   through its base, so its top swings along the line until the spans'
   pulls on it balance — the conductor holds it there, as it holds a

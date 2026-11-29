@@ -111,7 +111,7 @@ members and why).
 
 ![Choose the members on the invented truss whose bottom chord has 16 mm bolts at AC and 20 mm at CE, both of 10 kN per plane: the Bolts column shows two lines for the group, one per bolt size](../images/structure-tools/tool-member-sizing-bolts-per-size.png)
 
-**One bolt size per joint** (the owner, 2026-11-27: *"for the bolts please
+**One bolt size per joint** (**Decision (2026-11-27):** *"for the bolts please
 try to use the same ones for a joint. this would ease the construction
 once outside"*): more bolts of the joint's size come first; where a
 member's bolts must go to a larger bolt, the other bolts of the old size at

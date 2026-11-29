@@ -44,7 +44,7 @@ with the **Load cases library…** button) and every case in it, with:
 
 The list is read again whenever the library is saved in its page (or the
 file changes): a case added, edited, renamed or deleted there is listed
-at once, without opening the project again (owner report 2026-11-15).
+at once, without opening the project again (reported 2026-11-15).
 
 ## 3 Structure groups
 
@@ -82,7 +82,7 @@ whose own list excludes it). Here:
   that are ticked and opens Load cases per group, where **New group** and
   **Add the selected** make them a group with cases of its own.
 
-**Structures on no alignment** (owner 2026-11-15: "put the structures
+**Structures on no alignment** (decided 2026-11-15: "put the structures
 outside of the alignment by default out of the calculations and all at
 the bottom of the list"): a structure with no station on any alignment is
 not computed unless ticked, wherever it is listed; the results list it as

@@ -1,6 +1,6 @@
 # OHL-Server, the admin app
 
-*Stages A to F built 2026-11-28 (ROADMAP O17, the owner's answers of
+*Stages A to F built 2026-11-28 (ROADMAP O17, the decisions of
 the same day), in active development, not approved yet.* OHL-Server
 (`ohl-server-app`) is the third application of OpenOHL, beside OHL-Design
 and OHL-Structure: an app **for the admins of a network's server**
@@ -16,7 +16,7 @@ change to the network's append-only audit
 ([ADR-0013](../adr/0013-country-server.md),
 [security review](../development/server-security-review.md#the-admin-messages-2026-11-28)).
 
-Who may open it (the owner's answer 3): **network admins**, **line
+Who may open it (decision 3): **network admins**, **line
 admins** (for their lines) and **library maintainers** (for their
 libraries). Each sees only the pages and objects their rights allow; a
 user who neither manages rights nor maintains a library is refused (and
@@ -228,7 +228,7 @@ filled too.
 ### Background from your own map server
 
 None by default, and **no request goes anywhere** until you type a URL
-and tick **background** (the owner's answer 5: no third-party default).
+and tick **background** (decision 5: no third-party default).
 The map then asks your organisation's own map server for **one image of
 the view** in the network's own coordinate system, once the view rests
 (0.4 s), on a thread of its own; panning and zooming keep the last image
@@ -246,7 +246,7 @@ no redirect followed; a PNG or JPEG. The URL is kept with the app's
 settings on this computer, never on the server. Your map server learns
 the area you look at.
 
-| Before (no background) | After (an image of the owner's map server) |
+| Before (no background) | After (an image of an own map server) |
 |---|---|
 | ![](../images/ohl-server/ohl-server-map.png) | ![](../images/ohl-server/ohl-server-background.png) |
 
@@ -370,7 +370,7 @@ whole.
 **Twin towers**: pick a line and a distance (0.5 m, the import's), then
 **Find twins**: its towers within that distance of another line's tower
 of the same type — likely one tower in two models. They are **shown,
-never merged** (twins stay as they are, the owner 2026-11-25). Only
+never merged** (twins stay as they are, decided 2026-11-25). Only
 towers you may see on both lines are listed.
 
 ![Shared towers, who may edit one, and a line's twins](../images/ohl-server/ohl-server-shared.png)
@@ -478,7 +478,7 @@ Reading the audit changes nothing and is not itself audited.
 
 ## Not built yet
 
-Nothing of stages A–F is left out; the owner's questions on what was
+Nothing of stages A–F is left out; the open questions on what was
 built are in ROADMAP O17. Later: the map's background from tiles (one
 image of the view today), the import off the authority (it needs the
 writer).

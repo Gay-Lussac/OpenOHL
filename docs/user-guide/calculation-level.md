@@ -66,7 +66,7 @@ member holds…).
 | Galloping, ice shedding, lightning, distance between conductors | rigid, said |
 | Views, tables, sagging tables, stringing charts, drawings | rigid (the sagging tables by definition: the structures as drawn are the structures as strung) |
 
-**Never less safe than rigid** (owner, 2026-11-15): every check that
+**Never less safe than rigid** (decided 2026-11-15): every check that
 takes the level checks the rigid solve and the level-3 (or level-4) solve
 of each case and keeps the worse. Choosing level 3 or 4 can only find
 more, never less, than rigid; the change against rigid is said.
@@ -132,7 +132,7 @@ structures.
 
 ## The reference state of the structures
 
-*Built, in active development.* Owner (2026-11-16): *"Would it be
+*Built, in active development.* **Request (2026-11-16):** *"Would it be
 possible to define a weather case at which the structure is drawn in OHL
 design where it would solve at level 4 and then keep it for later for
 example level 2 solves. This could be useful to make the model match the
@@ -202,12 +202,12 @@ Check those at level 3, where each case finds its own deflection.
 | Where | Why |
 |---|---|
 | Level 3 (and 4) | each case finds its own deflection from the structures as strung; the reference state is the level-3 solve of its own case (said: "the line's reference case not used at calculation level 3") |
-| [Structure loads](structure-loads-window.md) and the loads sent to OHL-Structure | kept as drawn, rigid: on the safe side (loads never below rigid, owner 2026-11-15), said |
+| [Structure loads](structure-loads-window.md) and the loads sent to OHL-Structure | kept as drawn, rigid: on the safe side (loads never below rigid, decided 2026-11-15), said |
 | Internal clearances | the structure body is not deflected in the check: the structures and their strings as drawn, said |
 | The As-built wires window unticked | its **Structures** switch (below) |
 | Sections solved by the ruling span | their points are not moved |
 
-**How towers are built** (owner, 2026-11-16: *"the tower should not be
+**How towers are built** (decided 2026-11-16: *"the tower should not be
 initially built from a scan but from plans then adjusted based on the
 movement of the feet and the lean of the weather case"*):
 
@@ -270,7 +270,7 @@ can be taken there), a movement in a direction the support does not hold
 (it turns freely) — each leaves out a lean or a settlement's forces, so a
 clearance or a usage can be worse than shown; give the movement at a
 support joint to take it. The structure loads (the wires' forces) stay as drawn,
-rigid (on the safe side, owner 2026-11-16).
+rigid (on the safe side, decided 2026-11-16).
 
 ## On the command line
 
