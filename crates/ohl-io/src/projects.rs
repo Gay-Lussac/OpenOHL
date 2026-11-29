@@ -73,7 +73,7 @@ impl ImportedProject {
     }
 }
 
-/// The library files that may be added to an import (owner, 2026-10-27):
+/// The library files that may be added to an import (decided 2026-10-27):
 /// kind in the project and file extension. The structure loads
 /// (`*.loads.csv`) are not among them.
 pub const LIBRARY_EXTENSIONS: [(&str, &str); 14] = [
@@ -210,7 +210,7 @@ impl ProjectImporter for PluginProject {
             .import_project(&self.id, data, &options)
             .map_err(|e| e.to_string())?
             .map_err(|e| format!("plugin {}: {e}", self.name))?;
-        // Safe mode (owner, 2026-10-27): what reads is imported, the rest
+        // Safe mode (decided 2026-10-27): what reads is imported, the rest
         // said in the notes.
         let (line, mut safe) = line_safe(&p.line)
             .map_err(|e| format!("plugin {} returned an invalid line: {e}", self.name))?;
@@ -245,7 +245,7 @@ const LISTS: [&str; 10] = [
     "conductor_paths",
 ];
 
-/// Reads a line a plugin gives, in **safe mode** (owner, 2026-10-27: an
+/// Reads a line a plugin gives, in **safe mode** (decided 2026-10-27: an
 /// export with faults is imported as far as it reads, with a warning).
 /// The line as it is when it reads and checks; else, step by step, each
 /// step said in the notes (`warning: …`):
@@ -365,7 +365,7 @@ pub(crate) fn mend(line: &mut Line, notes: &mut Vec<String>) {
     mend_preferring(line, notes, &|_: &str| false);
 }
 
-/// [`mend`], the names of the sections `preferred` says win (owner,
+/// [`mend`], the names of the sections `preferred` says win (decided
 /// 2026-10-27: a variant imported in Replace mode is the new state): of
 /// two joined sections, one preferred and one not, the other takes the
 /// preferred one's system and phase — and counts as preferred from then
@@ -506,7 +506,7 @@ pub(crate) fn mend_preferring(
     }
 }
 
-/// Safe mode for the wire files a plugin gives (owner, 2026-10-27:
+/// Safe mode for the wire files a plugin gives (decided 2026-10-27:
 /// the import gets everything in, the rules are checked afterwards): the
 /// files are kept as the plugin gave them; what the wire library will
 /// leave out when it loads them (a cable that does not check, an id given
@@ -673,7 +673,7 @@ mod tests {
     }
 
     /// Safe mode: a line with faults is read as far as it reads, each
-    /// fault said (owner, 2026-10-27).
+    /// fault said (decided 2026-10-27).
     #[test]
     fn a_faulty_line_is_read_as_far_as_it_reads() {
         // As given: read, nothing said.

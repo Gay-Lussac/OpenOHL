@@ -838,7 +838,7 @@ mod tests {
         let text = std::fs::read_to_string(dir.join("example-parameters.toml")).unwrap();
         let list = rule_presets(&host, &dir, &text).unwrap();
         // The presets offered combine the law's with a utility's practice
-        // (the stricter governs, owner 2026-10-21): their ground rules are
+        // (the stricter governs, decided 2026-10-21): their ground rules are
         // at least the law's for a span line.
         let ground: Vec<&ohl_clearance::Rule> = list
             .iter()

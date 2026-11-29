@@ -1,4 +1,4 @@
-//! Towers in the project and in the import (owner, 2026-10-27): kept once
+//! Towers in the project and in the import (decided 2026-10-27): kept once
 //! as the project's — its id, position, orientation and type — and
 //! compared set by set, each set of the import added, left out, or (at
 //! another place than the project's set of that number) kept as the
