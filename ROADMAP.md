@@ -5251,13 +5251,32 @@ only where it helps):
       the work point), plates 8 499 to 8 108, joints whole (honest) 2 410
       to 2 581 (183 gained, 12 lost), 423 joints better and 75 worse
       (traced and fixed, below), the run's time the same. Most one-bolt ends stay on plates: for 44 % of the ends not lapped the bolt's nut would sit in a member on the flange's other face (the shared bolt of answer 2), for 25 % other steel is in the way, for 18 % another end of the face, for 14 % a bolt already there (shares counted on one tower).
-    - [ ] (answer 1, its second half) the end's work point moved onto the
-      gauge line of the member bolted onto (a sideways move: a shift, an
-      eccentricity the level 4 analysis reads) where sliding does not
-      fit; (2) one bolt through two redundants and the member they bolt
-      onto — it needs that move; (9) clipped corners (the heel rule of
-      the lap is what a clip relaxes; the clip drawn, its net section
-      checked).
+    - [x] (answers 2 and 1's second half, 2026-11-29) **one bolt through
+      two light ends and the flange between them**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#one-bolt-through-two-light-ends-and-the-flange-the-owners-answer-2);
+      `LayoutSettings::shared_bolt`, on; `ohl-structure-layout run
+      --no-shared-bolt`): two one-bolt ends (not legs, the same bolt) on
+      the two faces of one flange placed anew with one common bolt on the
+      flange's band, each line moved sideways to it within the shift
+      limit, the larger of the two shifts made least; the ends'
+      `shares_bolt` (**structure file version 33**) and the record; one
+      bolt drawn and counted through three plies; each end's check its
+      own (one plane, its own force), the flange's bearing under both
+      forces by the joint checks' group as it stands; ends with different
+      bolts left unshared, said; a mark that no longer holds void, said.
+      The pass that bolts an end on a flange's other face (L10) takes a
+      face of any single angle whose ends are all light one-bolt ends.
+      Taken as the fifth agent recommended (opposite faces; the other
+      face tried for a same-face pair; no stacking; one bolt size), the
+      owner may redirect. Measured on the eight private towers:
+      51 pairs share a bolt (at legs 16, bracing 31, redundants 4;
+      shifts 4.7 to 23.3 mm, median 13.8), **50 joints better, none
+      worse**, joints whole 3 465 to 3 473, plates 5 041 to 4 999, ends
+      laid out 12 929 to 12 941, the run 3 % longer; off, the files of
+      before byte for byte. Small, as counted: the large group is two
+      light ends on the *same* face (question 25).
+    - [ ] (9) clipped corners (the heel rule of the lap is what a clip
+      relaxes; the clip drawn, its net section checked).
     - [x] (answer 5, 2026-11-29) **ends a few degrees off their flange
       bolted flat**: a light end (not a leg, at most two bolts, nothing
       of the joint bolting onto it) whose leg lies more than the
@@ -5527,7 +5546,27 @@ only where it helps):
   > writing at a joint of a member the run could turn, weigh that
   > member's turn once more with the joint planned without the lap
   > (as L17 tries a refused turn again without the plates between);
-  > small, after the shared bolt, measured.
+  > small, after the shared bolt, measured. **Asked 2026-11-29, with the
+  > shared bolt**: (25) Two light ends on the **same** face of a flange
+  > stacked on one bolt (the second on the first, with a pack or a
+  > joggle; the plane next to the flange then carries both forces — a
+  > changed bolt-shear input) is not built: before the shared bolt 4 598
+  > light ends had a light end of the joint in the same face in their
+  > way, the only blocker for 1 747 → Recommended: do not stack; first
+  > measure what the other face gives (built), then, if the owner wants
+  > it, stacking as a practice option off by default, with a pack plate
+  > (never a joggle by default) and the plane next to the flange checked
+  > for the sum of both forces' magnitudes. (26) The common bolt moves
+  > both ends sideways (the larger shift made least); alternatives: only
+  > the second end moved (one end with a larger shift, the first
+  > untouched), or a smaller limit for shared bolts than the shift limit
+  > → Recommended: as built (the smaller eccentricities), the limit a
+  > practice value with the others. (27) The flange's bearing at the shared hole is
+  > checked by the joint checks' group as it stands — the two forces
+  > summed as vectors, case by case (the load on the hole); the order
+  > named an extra row with the sum of the two magnitudes (more severe,
+  > not the mechanics) → Recommended: no extra row; if the owner wants
+  > the margin, a practice option adding it.
 - [x] L35. **The run made faster** (the owner, 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not

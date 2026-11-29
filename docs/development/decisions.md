@@ -8,6 +8,65 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-11-29 (joint layout: one bolt through two light ends and the flange — the owner's answer 2, L34)
+
+Built, in active development, not approved yet
+([theory](../theory/joint-layout.md#one-bolt-through-two-light-ends-and-the-flange-the-owners-answer-2),
+roadmap O44 L34).
+
+- **The owner's answer 2** (2026-11-28, with answer 1's second half):
+  one bolt through two redundants and the member they bolt onto, the
+  ends' lines through the common bolt point on the flange's gauge band.
+- **Taken as recommended 2026-11-29 (the main session's order, on the
+  fifth agent's recommendations; the owner may redirect):** (a) ends on
+  the **two faces of one flange** share (three plies: end, flange, end),
+  and for two ends on the same face the other face is tried for one of
+  them (the run's existing pass, half a turn weighed on the whole tower,
+  now for any single angle's flange whose face holds only light one-bolt
+  ends); (b) **stacking two ends on one face is not built** — an owner
+  question (25) with the count; (c) **one bolt size per joint** (the
+  owner, 2026-11-27): shared only where both ends' bolts are the same
+  diameter and grade, else left unshared and said — a member's own bolt
+  is never changed; (d) each end's shift within the shift limit, said
+  with the eccentricity it makes.
+- **Both ends are placed anew** at one common point, the larger of the
+  two shifts made least (not only the second end moved: on the invented
+  joint the second end alone would have to move 42 mm, past the limit,
+  so nothing would be shared; with both moved, 16 mm each). The end placed first
+  is moved only together with the second, and only where nothing of the
+  joint bolts onto it.
+- **The checks: nothing changed, nothing added.** Each end keeps its own
+  check (its own force, one shear plane: its own face of the flange). The
+  flange's bearing at the one hole under both forces is what the joint
+  checks' group of the bolts onto a member already does — it sums, case
+  by case, the forces of bolts that are one physical bolt; the shared
+  bolt is entered there as one hole (taken where the end that draws it
+  has it). The order named an additive row with the sum of the two
+  forces' magnitudes; the group's same-case vector sum is the load on
+  the hole, so no row was added (said in the report).
+- **The eccentricity** of the shift: in the analysis at level 4 and at
+  level 3 with the estimated eccentricities; else NOT ON THE SAFE SIDE,
+  said per end with its three parts. Clauses read: ASCE 10-97 5.1.3,
+  C2.4, C3.7.4; SIA 263:2013 6.3.5.2, 6.5.1.
+- **File format: structure file version 33** — a member end's
+  `shares_bolt` (`TypeConnection::shares_bolt`, `SHARED_BOLT_VERSION`),
+  written only where an end shares; older files read as before. **Core
+  change, additive:** that field, its constant and one validation line
+  in `ohl-structures`; `connection_edits::FIELDS` gets the field. No WIT
+  or plugin change.
+- **Interfaces:** `LayoutSettings::shared_bolt` (new, on),
+  `EndPlan::shared`, `Arrival::shares`, the module
+  `ohl_structure_link::shared_bolt`, `Arrival::bolts_with_axes` gives a
+  shared bolt once (the end that draws it), `ohl-structure-layout run
+  --no-shared-bolt`.
+- **Measured on the eight private towers (6 852 joints):** 51 pairs share a bolt at 51 joints (shifts 4.7 to 23.3 mm, median
+  13.8); 50 joints better, none worse; joints whole 3 465 to 3 473,
+  plates 5 041 to 4 999, ends laid out 12 929 to 12 941; the review's
+  bend and plate buckling rows unchanged, 42 holding-bolt rows fewer;
+  the run 3 % longer. Turned off, the eight files are those of before
+  byte for byte. Small, as the count before building said; the large
+  group (two light ends on the same face) waits for question 25.
+
 ## 2026-11-29 (joint layout: the lap weighed joint by joint — question 17 as recommended, L34)
 
 Built, in active development, not approved yet
