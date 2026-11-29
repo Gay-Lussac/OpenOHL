@@ -154,7 +154,7 @@ fn with_a_second_moment_the_shortened_halves_are_bowed() {
 }
 
 /// The same model, its second moment given, with `--tension-compression
-/// none` (owner 2026-11-15): the shortened halves slack — not bowed —,
+/// none` (decided 2026-11-15): the shortened halves slack — not bowed —,
 /// said with the law in the note and in the CSV.
 #[test]
 fn without_compression_the_shortened_halves_are_slack_too() {

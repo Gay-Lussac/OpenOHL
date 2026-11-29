@@ -971,7 +971,7 @@ pub fn open_existing(path: &Path) -> Result<Session, String> {
     Session::open(path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// Opens an existing project file to read it only (owner 2026-11-15:
+/// Opens an existing project file to read it only (decided 2026-11-15:
 /// every command that only reads or computes): read-only, nothing written
 /// — its bytes and modification time unchanged, no `-wal` or `-shm` made
 /// beside it; an older build's file is upgraded in memory only

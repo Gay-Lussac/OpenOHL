@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! `ohl structures fe` with the optional checks of 2026-11-15 (owner):
+//! `ohl structures fe` with the optional checks of 2026-11-15 (decided):
 //! `--redundant-force` / `[analysis] redundant_force` and
 //! `--climbing-load` / `[analysis] climbing_load`, both off by default, on
 //! an invented column braced by two redundant members.

@@ -86,7 +86,7 @@ impl Prepared {
         &self.rules
     }
 
-    /// Checks with `rules` from now on (owner, 2026-11-01: the rules of
+    /// Checks with `rules` from now on (decided 2026-11-01: the rules of
     /// one calculation at a time, [`ohl_clearance::calculation::only`];
     /// the same rules in the same places).
     pub fn set_rules(&mut self, rules: Vec<Rule>) {
@@ -213,7 +213,7 @@ fn lowest<'a>(results: impl Iterator<Item = &'a WireResult> + Clone) -> String {
 
 fn marker(extras: &mut ViewerExtras, rule: &Rule, label: String, r: &WireResult) {
     // A vertical clearance's mark straight above (below) its target, at
-    // the wire's height (owner, 2026-10-22).
+    // the wire's height (decided 2026-10-22).
     let worst = [(r.vertical, true), (r.radial, false)]
         .into_iter()
         .filter_map(|(h, v)| h.map(|h| (h.drawn(v).0, h.distance)))
@@ -415,7 +415,7 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
             Err(e) => println!("  note: rule \"{}\": surface {n} not read: {e}", r.name),
         }
     }
-    // "Down to the ground" by the terrain's classes (owner, 2026-11-11):
+    // "Down to the ground" by the terrain's classes (decided 2026-11-11):
     // the rules that do not give it take it when all their classes are
     // classes the terrain surface is built from (--ground-role); said.
     for n in ohl_clearance::rules::default_to_ground(
@@ -564,7 +564,7 @@ pub fn check(
 ) -> Result<CaseWires, String> {
     let rules = &p.rules;
     let mut wires = wires_of(line, shapes, jumpers);
-    // The routes and alignments chosen only (owner, 2026-10-27).
+    // The routes and alignments chosen only (decided 2026-10-27).
     if let Some((sections, jumpers)) = &p.scope {
         wires.retain(|w| match w.section.strip_prefix("jumper:") {
             Some(j) => jumpers.contains(j),

@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! `ohl lightning` on the shielded example (`examples/lightning`): the
-//! shielding wires in their own weather case (owner, 2026-11-01: "pick
+//! shielding wires in their own weather case (decided 2026-11-01: "pick
 //! different weather cases for the earth wires and the conductors").
 
 use std::path::{Path, PathBuf};
@@ -107,7 +107,7 @@ fn the_shielding_wires_hang_in_their_own_case() {
         (phases_cool - phases_hot).abs() < 1e-9,
         "the phases as they were"
     );
-    // The shielding wires by the ruling span (owner, 2026-11-01: the
+    // The shielding wires by the ruling span (decided 2026-11-01: the
     // calculation of each), the phases by their own: named in the rows.
     let rs = run(&dir, "rs", "shield_calculation = \"initial-rs\"\n");
     assert_eq!(
@@ -121,7 +121,7 @@ fn the_shielding_wires_hang_in_their_own_case() {
     std::fs::remove_dir_all(&dir).ok();
 }
 
-/// A cross-section at each structure (owner, 2026-11-15, "yes if fast
+/// A cross-section at each structure (decided 2026-11-15, "yes if fast
 /// else only as today"): with a 100 m step the cuts at the middle of the
 /// steps lie 38.75 m to 50 m from the structures, beyond the phases'
 /// exposure to the 8 kA sphere next to them (up to 30 m at a 5 m step):

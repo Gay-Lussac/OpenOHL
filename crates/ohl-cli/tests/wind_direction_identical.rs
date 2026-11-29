@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The wind at any direction (owner 2026-11-15: "the current cases need
+//! The wind at any direction (decided 2026-11-15: "the current cases need
 //! to be identical"): the example lines solved in every weather case and
 //! load case without a direction — and an old (version 4) load case file
 //! with the structure bodies' angles in the old convention — give the same
