@@ -3701,9 +3701,8 @@ fn plans_of(
     let mut out: BTreeMap<String, JointPlan> = BTreeMap::new();
     let mut g = guard.borrow_mut();
     let in_plan = settings.more_plates;
-    let ctx_with = |j: &str, f: [bool; 5]| {
-        ctx_of(settings, order, j, (&BTreeSet::new(), &BTreeSet::new()), f)
-    };
+    let ctx_with =
+        |j: &str, f: [bool; 5]| ctx_of(settings, order, j, (&BTreeSet::new(), &BTreeSet::new()), f);
     // (Speed only, 2026-11-28: the plans the pass below asks for at every
     // joint — its own, and today's for the guard — worked out side by side
     // on the machine's cores first and kept ([`crate::memo::warm`]); the
@@ -3738,12 +3737,7 @@ fn plans_of(
                 fs.push([true, f[1], f[2], f[3], f[4]]);
             }
             if !fs.is_empty() {
-                items.push((
-                    *j,
-                    fs.iter()
-                        .map(|f| ctx_with(&j.id, *f))
-                        .collect(),
-                ));
+                items.push((*j, fs.iter().map(|f| ctx_with(&j.id, *f)).collect()));
                 flags.push(fs);
             }
         }

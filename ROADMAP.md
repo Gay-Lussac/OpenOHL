@@ -5219,10 +5219,11 @@ only where it helps):
   **Step 1 and the first rule of step 2 built 2026-11-28; step 3's four
   rules built 2026-11-28, measured on the eight private towers and on by
   default since 2026-11-29; ends up to 5° off their flange bolted flat
-  (answer 5) and a plate's thickness from the stock list by the bound of
-  its free length built and measured 2026-11-29 — in active development,
-  not approved yet; the rest of step 2, the plate's thickness by the
-  checks and the bent plates' rule open.**
+  (answer 5), a plate's thickness from the stock list by the bound of
+  its free length and the lap weighed joint by joint (question 17) built
+  and measured 2026-11-29 — in active development, not approved yet; the
+  rest of step 2, the plate's thickness by the checks and the bent
+  plates' rule open.**
   - [x] Step 1, **honest counts** (answer 10): after every run each joint
     written is looked at as written; one with a plate that nothing holds
     (no bolts of its own onto a member, no member's end bolts holding it,
@@ -5283,20 +5284,36 @@ only where it helps):
       by the old measure: 28 not worse by the honest count — the ends
       "lost" stood on plates that nothing held —, 11 a lap written, then
       refused by the checks after writing and pulled back and plated by
-      the run's rounds): an end lapped that those checks would pull back,
-      plate or leave is first planned again not lapped (`PlanCtx::unlapped`).
-      **Measured on the eight towers 2026-11-29: it changes five joints,
+      the run's rounds): first built, an end lapped that those checks
+      would pull back, plate or leave planned again not lapped.
+      **Measured on the eight towers 2026-11-29: it changed five joints,
       four from whole to not whole, and none of the eleven** (there the
       lap is refused another way than through the lapped end itself) —
-      now a setting, off (`LayoutSettings::lap_refused_unlapped`). A
+      turned off, then taken out with the comparison below. A
       lapped end edited by hand: the face view's drag keeps its place
       past the work point down to the heel rule, the table's cut takes a
       value below 0 (file version 32), the pull-back fix starts from the
       real cut.
-    - [ ] **the eleven joints still written worse with a lap**: the
-      joint as written with its laps weighed against its plan without
-      them, the laps taken back where it is worse (as L1's guard takes
-      its fallback back, L32).
+    - [x] **the lap weighed joint by joint** (2026-11-29, question 17 as
+      recommended; `LayoutSettings::lap_weighed`, `PlanCtx::no_lap`,
+      `ohl-structure-layout run --laps-unweighed`): a joint written with
+      its laps is weighed, after the checks after writing, against its
+      plan without the lap first — fewer ends, or as many on more
+      plates: laid out again without it; less still: with its laps again
+      and kept (the run's guard, as for the plates between a built-up
+      member's angles). The reaction on a refused lap and its setting
+      are taken out. **Measured on the eight private towers: 58 joints
+      better, none worse, plates 5 095 to 5 041 (bent 535 to 479), about
+      60 laps taken back, the run 4 % longer; the joints laid out worse
+      with lap first than in a run without it 94 to 36** — none of the
+      36 with a lapped end: at six (two of the eleven traced, the same
+      joint on three towers) the run without laps turns a light member
+      that the run with laps does not; at thirty the run named what a
+      member bolts onto otherwise. Nine of the eleven are laid out the
+      same with and without lap first since step 3's rules.
+    - [ ] **a turn weighed again where a lap is refused after writing**
+      (the six joints above): the turns are weighed with plans that
+      count a lapped end as laid out; question 24.
   - [x] Step 3, **plates that are real** (built 2026-11-28, measured and
     **on by default 2026-11-29**; `LayoutSettings::plates_before_l34` and
     `ohl-structure-layout run --plates-as-before` turn the four off):
@@ -5447,7 +5464,9 @@ only where it helps):
   > joints. (17) The reaction "a lap refused after writing is planned
   > again not lapped" measured useless (5 joints, 4 worse, none of the
   > 11) and is off → Recommended: build the joint-level comparison
-  > instead (roadmap item above), then remove the setting. (18) The
+  > instead (roadmap item above), then remove the setting. **Taken as
+  > recommended 2026-11-29 (the main session's order; the owner may
+  > redirect): built, the setting removed.** (18) The
   > detailing practice's defaults changed (no welds, 6 mm): a file's own
   > practice listing only plates under 6 mm without a least thickness is
   > now refused, said with what to give → Recommended: accept. **Asked
@@ -5498,7 +5517,17 @@ only where it helps):
   > load cases they choose from the stock list and a bent plate no
   > listed thickness makes pass is not planned; if a measure without
   > loads is wanted, the member's own capacity (not its bolts') or a
-  > share of the bolts' capacity as a practice value.
+  > share of the bolts' capacity as a practice value. **Asked
+  > 2026-11-29, with the lap weighed joint by joint**: (24) Six joints
+  > (one joint and its mirror image on three towers) are still laid out
+  > worse with lap first than without: the run decides a member's turn
+  > with plans, and a plan counts a lapped end as laid out; the lap is
+  > refused after writing and the turn that would have bolted the end
+  > directly was never made → Recommended: where a lap is refused after
+  > writing at a joint of a member the run could turn, weigh that
+  > member's turn once more with the joint planned without the lap
+  > (as L17 tries a refused turn again without the plates between);
+  > small, after the shared bolt, measured.
 - [x] L35. **The run made faster** (the owner, 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not

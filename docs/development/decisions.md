@@ -8,6 +8,57 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-11-29 (joint layout: the lap weighed joint by joint — question 17 as recommended, L34)
+
+Built, in active development, not approved yet
+([theory](../theory/joint-layout.md#the-lap-weighed-joint-by-joint),
+roadmap O44 L34).
+
+- **Question 17 taken as recommended** (the main session's order of
+  2026-11-29; **the owner may redirect**): the joint-level comparison
+  built, the reaction "a lap refused after writing is planned again not
+  lapped" (measured useless) and its setting removed.
+- **What is weighed.** A joint whose plan has a lapped end is compared,
+  after the checks after writing and their rounds, with its own plan
+  without the lap first (`PlanCtx::no_lap`): laid out with fewer ends,
+  or with as many on more plates, it is planned again without the lap
+  first; should that lay out less than the laps did, with its laps again
+  and kept so (never a third try). The same measure and the same two-way
+  rule as the run's guard on the plates between a built-up member's
+  angles (L15, L16) — no new measure invented for the lap: a lapped end
+  is not ranked above an end on a held plate.
+- **Why after writing and not in the plan** (as the pull-in of answer 5
+  is weighed): the lap is planned face by face and always saves its own
+  face a plate; what it costs shows at the joint's other faces (an end
+  that shared the plate now needs its own, often a bent one) and after
+  writing (a lap refused by the clash check).
+- **The way back comes before the other guards** (found on the first
+  measurement, a private tower): a joint planned without its laps that
+  then lays out nothing was taken by L1's guard for one of its own
+  joints, planned as before L1 — where nothing is lapped — and left not
+  written. The lap's way back is now worked out first and the other
+  guards leave such a joint alone in that pass.
+- **Measured on the eight private towers (6 852 joints):** 58 joints
+  better, none worse; plates 5 095 to 5 041 (bent 535 to 479); ends
+  12 927 to 12 929; joints whole 3 465, unchanged; about 60 laps taken
+  back (842 to 782 ends lapped); the run 4 % longer (2 774 to 2 887 s
+  of CPU). Against a run without lap first: 94 joints worse before
+  (56 of them with a lapped end), 36 after (none with a lapped end).
+- **Not undone by it, said:** what the laps changed in the run's other
+  choices — a member's turn (six joints: two of the eleven traced on
+  2026-11-28, the same joint on three towers; question 24) and the names
+  of what a member bolts onto (thirty joints).
+- **No invented joint shows a lap taken back** (said, not hidden): the
+  cases measured need a built-up chord and a second end off its flange;
+  the tests cover the plan without the lap, the comparison leaving a lap
+  written clear alone, and the run's results being the same with the
+  kept plans (L35's test); the eight towers' runs are the evidence for
+  the rest.
+- Interfaces: `LayoutSettings::lap_weighed` (new, on),
+  `LayoutSettings::lap_refused_unlapped` (removed), `ohl-structure-layout
+  run --laps-unweighed` (new). No file format change, no core or plugin
+  change.
+
 ## 2026-11-29 (joint layout: a plate's thickness from the stock list by the bound of its free length; why the bend and the plate buckling rows fail, by hand — L34)
 
 Built, in active development, not approved yet
