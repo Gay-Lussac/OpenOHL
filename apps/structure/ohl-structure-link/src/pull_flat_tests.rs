@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Ends a few degrees off their flange bolted flat (O44 L34, the owner's
-//! answer 5, [`crate::LayoutSettings::pull_flat`]) on an invented joint: a
+//! Ends a few degrees off their flange bolted flat (O44 L34,
+//! decision 5, [`crate::LayoutSettings::pull_flat`]) on an invented joint: a
 //! two-bolt bracing whose leg lies 4° off the leg's flange is bolted flat,
 //! pulled in — no bent plate —, the pull-in said, recorded and drawn; more
 //! than the angle, or more bolts than a light end's, or the setting off: a
-//! plate bent by as much, as before. Since the owner's answer 19
+//! plate bent by as much, as before. Since decision 19
 //! (2026-11-29, [`crate::LayoutSettings::pull_flat_line`]) only a twist is
 //! pulled in: the invented joint's leg is rolled, so the bracing's own
 //! line runs 2.6° out of the flange's face — with the line's limit at
@@ -21,7 +21,7 @@ use crate::layout_run::{LayoutRecord, PULLED};
 use crate::layout_run_tests::{d1_spoiled, parse, run};
 
 /// The tests' settings with the line's own limit as wide as the pull-in
-/// (the rule as before the owner's answer 19).
+/// (the rule as before decision 19).
 fn settings() -> LayoutSettings {
     LayoutSettings {
         pull_flat_line: crate::PULL_FLAT_START,
@@ -29,7 +29,7 @@ fn settings() -> LayoutSettings {
     }
 }
 
-/// The owner's answer 19: the same end — its leg 4° off the flange, its
+/// Decision 19: the same end — its leg 4° off the flange, its
 /// own line 2.6° out of the flange's face — is **not** pulled in with the
 /// line's limit at the flatness (2°, not the default yet): onto a plate bent by as
 /// much, as before the pull-in, and the notes say why. A limit above the

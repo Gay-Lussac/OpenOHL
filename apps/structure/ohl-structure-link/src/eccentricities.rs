@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Estimated eccentricities** (O45 A1–A2, owner 2026-11-19; built, in
+//! **Estimated eccentricities** (O45 A1–A2, decided 2026-11-19; built, in
 //! active development, not approved yet): at level 3 — the joints not all
 //! detailed, the members checked in the simple form — the analysis may
 //! take the member ends' sideways shifts the joint layout would make, as
@@ -44,7 +44,7 @@
 //! estimate, as the level 4 analysis does for a value in the file — else
 //! the joint's leg), n out of the face (u × the member). An upper bound's
 //! sign is not known, nor is the side of a plate's offset (2026-11-19, the
-//! owner's decision on A1): such an offset is never in the solve — it is
+//! decision on A1): such an offset is never in the solve — it is
 //! the member's offset of unknown sign
 //! ([`ohl_structures_fe::Member::free_offsets`]), taken only in its own
 //! check, the moment N·e whole and sign-free, at frame joints as where only

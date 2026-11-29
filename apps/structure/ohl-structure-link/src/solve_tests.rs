@@ -160,7 +160,7 @@ fn nothing_better_is_said() {
 }
 
 /// Two pieces of a horizontal in line through a joint, not given one part,
-/// with their design data's bolts (the owner's picture of bolts joining
+/// with their design data's bolts (the picture given of bolts joining
 /// nothing): the layout alone leaves the horizontal by hand; Solve the
 /// clashes confirms the pieces one part (the layout's proposal, marked) and
 /// the joint is laid out with nothing left.
@@ -199,7 +199,7 @@ fn pieces_in_line_with_bolts_joining_nothing_are_confirmed_one_part() {
     );
 }
 
-/// O44 L13 (the owner's answer to L12's question 4): a chord (bracing
+/// O44 L13 (the decision on L12's question 4): a chord (bracing
 /// running on, not a leg) turned 5° against its joint is proposed turned
 /// back as a leg piece is — offered, never applied unless ticked.
 #[test]

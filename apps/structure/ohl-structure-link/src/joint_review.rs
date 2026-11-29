@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **The joints left, for review** (O44 L31; the owner, 2026-11-26: *"setup
+//! **The joints left, for review** (O44 L31; decided 2026-11-26: *"setup
 //! ways to study the latest joint and lay them out. The goal is not to reach
 //! 100% but not far off so that a human can relatively quickly check the
 //! missing joints"*): every joint the automatic layout did not lay out

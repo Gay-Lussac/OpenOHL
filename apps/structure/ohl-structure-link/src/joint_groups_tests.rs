@@ -53,7 +53,7 @@ fn rows(text: &str, forces: &BTreeMap<String, f64>) -> Vec<PlateUsage> {
 
 /// The leg's bearing under a diagonal lapped onto it (ASCE 10-97, the
 /// default): one group for the leg D1 bolts onto (L2: L1 and L2 in line
-/// but not said continuous, so each ends at the joint — owner 2026-11-19,
+/// but not said continuous, so each ends at the joint — decided 2026-11-19,
 /// on the safe side, said), its two bolts each carrying half of D1's force
 /// (ASCE 10-97 4.1), the most loaded named with its check and clause;
 /// twice the force, twice the usage (the code's checks are linear in it
@@ -275,7 +275,7 @@ fn a_plate_on_a_leg_running_on_is_held_by_its_own_bolts() {
     );
 }
 
-/// D14 (the owner's decision of 2026-11-19): D1's bolts with 70 mm holes
+/// D14 (the decision of 2026-11-19): D1's bolts with 70 mm holes
 /// (wider than the leg's 61 mm flange) placed only as the joint details
 /// assume them (its design data's bolts, no connection at the end): the
 /// leg's group "does not fit as assumed — not detailed" — failing, no
@@ -416,7 +416,7 @@ fn bolts_pulled_out_of_the_plane_are_checked_in_tension() {
     }
 }
 
-/// The bolt grade set by command (owner 2026-11-19): a library bolt
+/// The bolt grade set by command (decided 2026-11-19): a library bolt
 /// without strengths (as a tower program's export gives them) leaves the
 /// plate's holding bolts' tension not checked, said NOT ON THE SAFE SIDE;
 /// SIA 263:2013 Table 2's 8.8 set on the members' bolts gives them its
@@ -512,7 +512,7 @@ fn laid_onto_h1() -> String {
     )
 }
 
-/// L14 (the owner's answer of 2026-11-22 to L13's question 3): a member
+/// L14 (the decision of 2026-11-22 on L13's question 3): a member
 /// ending at the joint with an end laid onto it — its own end bolts carry
 /// that end's force too. H1's end bolts get a group of their own (shear,
 /// bearing on H1) under H1's and P1's forces; the leg's bearing under H1's
@@ -568,7 +568,7 @@ fn a_members_end_bolts_carry_the_ends_laid_onto_it() {
         "{:?}",
         l1.notes
     );
-    // (L14's question 2, the owner 2026-11-22) H1's own steel at its end
+    // (L14's question 2, decided 2026-11-22) H1's own steel at its end
     // bolts: checked under the larger of its own force and the resultant —
     // nothing said NOT ON THE SAFE SIDE there any more.
     assert!(
@@ -605,7 +605,7 @@ fn a_members_end_bolts_carry_the_ends_laid_onto_it() {
     );
 }
 
-/// L14's question 2 (the owner 2026-11-22: "check the impact on the bolt on
+/// L14's question 2 (decided 2026-11-22: "check the impact on the bolt on
 /// the other member to make it safe"): H1 ending at N2 bolted onto a plate
 /// on the leg, P1 laid onto H1 near its end — the plate's own checks under
 /// H1's bolts take the larger of H1's force and the resultant through them

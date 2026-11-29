@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The volumes on a structure's strings for OHL-Structure's view (owner,
+//! The volumes on a structure's strings for OHL-Structure's view (decided
 //! 2026-10-25: through this crate, the one boundary): each string's
 //! shapes — its insulator assembly's (`.ohli` `[[shape]]`) — placed as
 //! the line places them ([`ohl_clearance::volumes::place`]), on the

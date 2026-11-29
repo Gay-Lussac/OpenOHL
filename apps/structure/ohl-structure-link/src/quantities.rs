@@ -691,7 +691,7 @@ pub struct SelfWeight {
 /// dead-load factor, said why. Then by `self_weight_from`
 /// ([`SelfWeightFrom`]):
 ///
-/// - the envelope (the default, until the owner validates the counting):
+/// - the envelope (the default, until the counting is validated):
 ///   where the weight loads the tower (a case's self-weight factor of 1 or
 ///   more) the larger of the heavy count and the members × the dead-load
 ///   factor; where it holds the tower (below 1) the lesser of the light

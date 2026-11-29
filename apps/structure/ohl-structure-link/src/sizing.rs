@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **The member sizer** (2026-11-26, roadmap O49 stage 1, the owner's
+//! **The member sizer** (2026-11-26, roadmap O49 stage 1, the
 //! words of that day: "Would it maybe help the joints to also automate the
 //! level 3? (choice of members) where there would be a basic choice and
 //! then plugins can adapt the values based on norms", then "Okay go ahead
@@ -226,7 +226,7 @@ impl GroupChange {
     }
 }
 
-/// One bolt size per joint (O49 stage 1c, the owner's words of
+/// One bolt size per joint (O49 stage 1c, the words of
 /// 2026-11-27: "for the bolts please try to use the same ones for a joint.
 /// this would ease the construction once outside"): the joints with
 /// bolts of one size and those with several, before and after.
@@ -858,7 +858,7 @@ pub enum Basis {
     /// No section of its family passes the check at the target: the one
     /// using least of those meeting the code's limits.
     LeastUsage,
-    /// (Stage 1c, the owner's answer of 2026-11-27) No section passes, the
+    /// (Stage 1c, the decision of 2026-11-27) No section passes, the
     /// bolts govern (their shear) and no bolt proposal fits: its current
     /// section kept — a heavier one does not raise the bolt shear.
     BoltsKept,
@@ -1163,7 +1163,7 @@ fn pick(
                     .into();
             }
             (None, None, Some(_)) if bolt_blocked[g].is_some() => {
-                // (Stage 1c, the owner's answer of 2026-11-27) The bolts
+                // (Stage 1c, the decision of 2026-11-27) The bolts
                 // govern and no bolt proposal fits: the current section
                 // kept, not the lightest of equally failing ones.
                 basis[g] = Basis::BoltsKept;
@@ -2162,7 +2162,7 @@ pub(crate) fn size_from(
     {
         let j = &joint_sizes_words;
         notes.push(format!(
-            "one bolt size per joint (the owner, 2026-11-27): joints with one bolt size {} to {}, \
+            "one bolt size per joint (decided 2026-11-27): joints with one bolt size {} to {}, \
              with several {} to {}{}",
             j.single[0],
             j.single[1],

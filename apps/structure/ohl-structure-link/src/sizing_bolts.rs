@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! **The member sizer when the bolts govern** (O49 stage 1b, 2026-11-27;
-//! the owner's words of that day: "Are the bolt capacities checked too?",
+//! the words of that day: "Are the bolt capacities checked too?",
 //! then "Yes please"; built, in active development, not approved yet).
 //!
 //! A member's bolt shear capacity — its bolts' count, shear planes and
@@ -25,12 +25,12 @@
 //! Members whose bolts are given at their ends (`[[connection]]`, level 4)
 //! or not given have no bolt proposal (said).
 //!
-//! **Per bolt size within a group** (O49 stage 1c, the owner's answer of
+//! **Per bolt size within a group** (O49 stage 1c, the decision of
 //! 2026-11-27): a group's members are taken by their bolts' size — the
 //! diameter and the grade ([`SizeKey`]) — each size its own proposal
 //! ([`BoltSet`], [`sets`]): its count, else the next larger bolt.
 //!
-//! **One bolt size per joint wherever it can** (the owner, 2026-11-27:
+//! **One bolt size per joint wherever it can** (decided 2026-11-27:
 //! "for the bolts please try to use the same ones for a joint. this would
 //! ease the construction once outside"): more bolts of the joint's size
 //! first (the count above); where a member's bolts go to a larger size,

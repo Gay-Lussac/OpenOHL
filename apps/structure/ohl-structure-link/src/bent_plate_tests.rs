@@ -322,7 +322,7 @@ fn a_bent_plate_is_weighed_from_its_developed_area() {
     );
 }
 
-/// The bend's own bending checked by both code plugins (C12, the owner's
+/// The bend's own bending checked by both code plugins (C12, the
 /// decision of 2026-11-19): the joint as laid out, P1 pulling 20 kN — a row
 /// "plate …/…, its bend" with a usage by ASCE 10-97 Eq. 3.13-1 or SIA 263
 /// 4.3.5.4 (6), its section the bend's length by the 7 mm plate; twice the

@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! **Turns weighed over every joint they reach** (the automatic joint
-//! layout's L19; the owner, 2026-11-22: "when turning a member both sides
+//! layout's L19; decided 2026-11-22: "when turning a member both sides
 //! should be reverified"). Built, in active development, not approved yet.
 //!
 //! An angle has one roll along its whole length, and a leg's or chord's run
@@ -15,7 +15,7 @@
 //!
 //! 1. every listed turn taken back (each member at the roll it had before)
 //!    and the tower laid out — the base;
-//! 2. stage by stage in the owner's order — the legs' and chords' runs,
+//! 2. stage by stage in the decided order — the legs' and chords' runs,
 //!    then other turns (none written by the program; a measurement may add
 //!    the leg-rotation check's), then the face members' runs — the stage's
 //!    turns all applied on top of those kept so far and the tower laid out
@@ -90,7 +90,7 @@ impl TurnCandidate {
 }
 
 /// The stage of a turn of kind `kind`: the legs' and chords' runs first
-/// (0), then any other turn (1), then the face members' (2) — the owner's
+/// (0), then any other turn (1), then the face members' (2) — the decided
 /// order.
 pub fn stage_of(kind: &str) -> u8 {
     match kind {
@@ -572,7 +572,7 @@ fn weigh(
             // (the run's guard) — and where no joint elsewhere is laid out
             // worse at a member the layout turned otherwise beside it (a
             // bracing's one roll turned for its end at the turned member:
-            // the owner's "both sides reverified" past the turned members).
+            // the request "both sides reverified" past the turned members).
             let (blamed, left) = knock_on(&prev, &r, &tried, &reach, cands, &at_joint, &nodes_of)?;
             stage_left = left;
             let keep: BTreeSet<usize> = tried

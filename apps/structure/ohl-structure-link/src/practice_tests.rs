@@ -776,7 +776,7 @@ fn a_run_again_with_the_practice_at_the_files_end_writes_a_file_that_reads() {
 }
 
 /// The window's own gap, pull-back and shift stay the user's per run (the
-/// owner's L24 question 4): where they go beyond the practice given, said
+/// L24 decision 4): where they go beyond the practice given, said
 /// — in the run's notes too; no practice given says nothing.
 #[test]
 fn settings_beyond_the_practice_are_said() {

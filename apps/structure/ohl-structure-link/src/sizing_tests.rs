@@ -762,7 +762,7 @@ fn a_larger_bolt_by_its_capacity() {
     assert_eq!(m20.words(), "2 × 20 mm (M20)");
 }
 
-/// O49 stage 1c (the owner's answer of 2026-11-27): a proposal per bolt
+/// O49 stage 1c (the decision of 2026-11-27): a proposal per bolt
 /// size within a group. The bottom group's AC bolted by 16 mm, CE by 20 mm,
 /// both at 10 kN per plane (the ASCE 10-97 plugin): each size its own
 /// proposal, more of its own bolts; stage 1b gave none (the sizes differ).
@@ -800,7 +800,7 @@ fn a_proposal_per_bolt_size_within_a_group() {
     assert!(applied.contains("diameter = \"20 mm\""), "{applied}");
 }
 
-/// O49 stage 1c (the owner's answer of 2026-11-27): the bolts govern and no
+/// O49 stage 1c (the decision of 2026-11-27): the bolts govern and no
 /// bolt proposal is possible (the bottom members' ends laid out, their
 /// bolts given there): the group keeps its current section, said — not the
 /// lightest of equally failing sections (stage 1's "least usage").
@@ -857,7 +857,7 @@ fn bolts_governing_without_a_proposal_keep_the_section() {
     );
 }
 
-/// O49 stage 1c (the owner, 2026-11-27): one bolt size per joint. AC goes
+/// O49 stage 1c (decided 2026-11-27): one bolt size per joint. AC goes
 /// from 16 mm to 20 mm: the 16 mm bolts at its joints go with it, and on
 /// through the joints those reach that had 16 mm alone (the whole truss);
 /// CD kept (its leg does not take it): its joint C stops it — said, and

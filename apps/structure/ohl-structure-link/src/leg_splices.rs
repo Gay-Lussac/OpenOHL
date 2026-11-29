@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Leg splices proposed** (O44 J7, part a; the owner's decisions of
+//! **Leg splices proposed** (O44 J7, part a; the decisions of
 //! 2026-11-19): "a change of section is a splice; the same section is one
 //! part unless marked; a command proposes the splice places and the user
 //! confirms". Lay out joints' preview lists them; **never written
@@ -27,7 +27,7 @@
 //! 2026-11-19, which wrote such splices itself before J7).
 //!
 //! Pieces of **one section** of a leg with bolts are J9's pieces in line
-//! ([`crate::InLine::splice_bolts`]): proposed one part by the owner's
+//! ([`crate::InLine::splice_bolts`]): proposed one part by the
 //! rule, listed with the splices.
 //!
 //! Not proposed, said why (pieces of a leg; pieces of no leg are listed

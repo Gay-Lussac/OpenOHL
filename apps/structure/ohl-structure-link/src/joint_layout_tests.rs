@@ -479,7 +479,7 @@ fn cut_of(p: &JointPlan, m: &str) -> Option<f64> {
     p.ends.iter().find(|e| e.member == m).and_then(|e| e.cut)
 }
 
-/// J1 (2026-11-19): the owner's order filled one member after the other
+/// J1 (2026-11-19): the decided order filled one member after the other
 /// leaves the short redundant R1 out (D1 placed first takes the room near
 /// the work point, R1 cannot be pulled back far enough within half its
 /// length less its bolts); the search places R1 first and pulls D1 back
@@ -516,7 +516,7 @@ fn the_search_lays_out_what_one_after_the_other_leaves() {
 }
 
 /// J1: the search is deterministic (the same joint, the same plan; ties
-/// go to the owner's order), and a plan written and planned again is kept.
+/// go to the decided order), and a plan written and planned again is kept.
 #[test]
 fn the_search_gives_the_same_plan_and_keeps_a_plan_written() {
     for (deg, len) in [(20.0, 0.4), (25.0, 0.5), (30.0, 0.6)] {
@@ -580,7 +580,7 @@ fn a_member_left_by_hand_keeps_its_place() {
 /// A main angle running on through a joint in the middle of a panel, two
 /// diagonals of its face bolted directly on its flange with two bolts each,
 /// their ends close together (direct flange connections, step 2a: an
-/// example joint the owner sent, 2026-11-19, rebuilt here).
+/// example joint sent, 2026-11-19, rebuilt here).
 #[test]
 fn diagonals_bolt_directly_on_a_main_angle_running_through() {
     // A main angle much wider than the diagonals (an invented section
@@ -639,7 +639,7 @@ fn diagonals_bolt_directly_on_a_main_angle_running_through() {
 /// The same joint with the diagonals' bolts too many for the main angle's
 /// flange: one gusset plate on the flange (as thick as the thickest leg on
 /// it), both diagonals bolted onto it (a mid-panel gusset plate, step 2b:
-/// the owner's third example, 2026-11-19, rebuilt here).
+/// the third example sent, 2026-11-19, rebuilt here).
 #[test]
 fn a_gusset_plate_on_a_main_angle_in_the_middle_of_a_panel() {
     let text = format!(
@@ -781,14 +781,14 @@ fn an_end_keeps_the_bolts_of_the_members_left_bolting_onto_it() {
     assert_eq!(plan_joint(&j, &settings(), &|_, _| None), p);
 }
 
-/// L1 (b), slightly more plates (owner 2026-11-19): a member the run's
+/// L1 (b), slightly more plates (decided 2026-11-19): a member the run's
 /// clash rounds put onto a plate takes its face onto one, though its
 /// bolts land on the flange (D1 and D2 lie on one face of L: both onto the
 /// one plate); without, both bolted directly as before.
 #[test]
 fn a_face_put_onto_a_plate_goes_onto_one_though_its_bolts_land() {
     use std::collections::{BTreeMap, BTreeSet};
-    // The main angle running through, wide (as in the owner's example of
+    // The main angle running through, wide (as in the example sent of
     // diagonals bolted directly on it, above): the bolts land.
     let (lib, text) = wide_main();
     let j = joint_details(&text, &lib, &Default::default())
@@ -1078,7 +1078,7 @@ fn an_end_naming_nothing_has_its_flatness_measured_on_its_planned_host() {
     assert!(!on_own(&before), "{before:?}");
 }
 
-/// O44 L34 step 3 (plates that are real, the owner's answers 7, 3 and 8)
+/// O44 L34 step 3 (plates that are real, decisions 7, 3 and 8)
 /// on the invented K brace. Two diagonals on one side of the leg's line
 /// (a K: both count): a plate gets **as many holding bolts as its members'
 /// bolts on the larger side** — D1's three and D2's two: five —, the plate

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Why a joint is not laid out whole** (O44 L30, the owner, 2026-11-26:
+//! **Why a joint is not laid out whole** (O44 L30, decided 2026-11-26:
 //! "setup ways to study the latest joint and lay them out. The goal is not
 //! to reach 100% but not far off so that a human can relatively quickly
 //! check the missing joints"). Built, in active development, not approved

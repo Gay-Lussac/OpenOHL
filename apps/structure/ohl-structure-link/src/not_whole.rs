@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Honest counts** (O44 L34 step 1; the owner's answer 10 to the
+//! **Honest counts** (O44 L34 step 1; decision 10 on the
 //! engineering review of 2026-11-28: a joint is "whole" *"not with an
 //! unheld plate or a clash left"*). Built, in active development, not
 //! approved yet.
