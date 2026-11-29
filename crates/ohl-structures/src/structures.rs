@@ -329,8 +329,13 @@ pub const STRUCTURE_FILE_FORMAT: &str = "ohl-structure";
 /// joint layout's L34, lap first) lets a member end's `cut` lie below 0 —
 /// its steel past the work point, lapped onto the flange of the member it
 /// bolts onto ([`crate::connections::CUT_BELOW_ZERO_VERSION`]); a file is
-/// written at 32 only when an end has such a cut.
-pub const STRUCTURE_FILE_VERSION: u32 = 32;
+/// written at 32 only when an end has such a cut. Version 33 (2026-11-29,
+/// the automatic joint layout's L34) adds a member end's `shares_bolt` —
+/// its one bolt also the one bolt of another member's end on the other
+/// face of the flange both bolt onto, one bolt through three plies
+/// ([`crate::connections::SHARED_BOLT_VERSION`]); a file is written at 33
+/// only when an end gives one.
+pub const STRUCTURE_FILE_VERSION: u32 = 33;
 
 /// The structure file version of a joint's review tick (`reviewed` on a
 /// `[[node]]`, O44 L31, 2026-11-26).

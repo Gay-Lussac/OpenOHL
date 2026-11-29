@@ -839,6 +839,11 @@ fn clashes_of(
                 };
                 match other {
                     Member(m) if m == member => Together::Yes,
+                    // (L34) A bolt shared with another end on the flange's
+                    // other face: through that end's leg too, its nut on it.
+                    Member(m) if !other_leg && e.shares.as_ref().is_some_and(|s| &s.with == m) => {
+                        Together::Yes
+                    }
                     Member(m) if onto.is_some_and(|o| same_run(o, m)) && built_up(m) => {
                         Together::Yes
                     }

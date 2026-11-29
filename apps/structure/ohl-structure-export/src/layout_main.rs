@@ -114,6 +114,14 @@ struct RunArgs {
     /// them, and with them again should that lay out less).
     #[arg(long)]
     laps_unweighed: bool,
+    /// O44 L34: two light one-bolt ends on the two faces of one flange are
+    /// not given one bolt through both and the flange, as before
+    /// 2026-11-29 (by default, where such an end cannot be lapped for the
+    /// other on the flange's other face and their bolts are the same, the
+    /// two share one bolt — each line moved sideways to it within the
+    /// shift limit, said in the notes; structure file version 33).
+    #[arg(long)]
+    no_shared_bolt: bool,
     /// How many threads plan joints side by side (0: one per core of the
     /// machine; 1: one after another). The result is the same on any
     /// number.
@@ -166,6 +174,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         whole_honest: !a.whole_as_before,
         pull_flat: a.pull_flat,
         lap_weighed: !a.laps_unweighed,
+        shared_bolt: !a.no_shared_bolt,
         ..Default::default()
     };
     let settings = if a.plates_as_before {

@@ -611,6 +611,24 @@ pub struct LayoutSettings {
     /// writing refuse stays in the plan while the rounds pull its end back
     /// or put it onto a plate (as before 2026-11-29).
     pub lap_weighed: bool,
+    /// O44 L34 (the owner's answer 2 of 2026-11-28: *"one bolt through two
+    /// redundants and the host"*, with answer 1's second half; built
+    /// 2026-11-29): where a light one-bolt end of a face that would go onto
+    /// a plate cannot be lapped ([`LayoutSettings::lap_first`]) because
+    /// another light one-bolt end of the joint lies on the **other face of
+    /// the same flange**, bolted directly, with a bolt of the same size and
+    /// grade, the two **share that bolt**: the end's line is moved sideways
+    /// (its `shift`, at most [`LayoutSettings::shift_limit`]) and slid
+    /// along itself until its one bolt is the other end's — one bolt
+    /// through three plies (leg, flange, leg), no plate. The end already
+    /// placed is not moved. Said in the notes of both ends (the shift with
+    /// the eccentricity it makes and, where the analysis does not take it,
+    /// NOT ON THE SAFE SIDE with its three parts), written as the ends'
+    /// `shares_bolt` (structure file version 33) and in the record. Two
+    /// ends on the **same** face are not stacked on one bolt (a pack or a
+    /// joggle: not built). On by default; off: as before (such an end onto
+    /// a plate, or left).
+    pub shared_bolt: bool,
     /// O44 L34 step 3 (the owner's answer 7 of 2026-11-28: a plate's
     /// holding bolts *"at least the members' bolts on the larger side"*; a
     /// plate that cannot get them is not planned). On by default since it
@@ -827,6 +845,7 @@ impl Default for LayoutSettings {
             lap_first: true,
             lap_bolts_max: LAP_BOLTS_MAX,
             lap_weighed: true,
+            shared_bolt: true,
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,
             pull_flat: PULL_FLAT_START,
@@ -1115,6 +1134,12 @@ pub struct EndPlan {
     /// `pulled_flat=` mark, the joint details draw it flat. None: it lies
     /// flat, or is not laid out flat.
     pub pulled: Option<f64>,
+    /// O44 L34 (the owner's answer 2, [`LayoutSettings::shared_bolt`]): its
+    /// one bolt is also the one bolt of this member's end on the other
+    /// face of the flange both bolt onto — one bolt through three plies
+    /// (the end's `shares_bolt`; the other end names this one). None: its
+    /// bolts are its own.
+    pub shared: Option<String>,
 }
 
 /// A plate the layout makes.
@@ -3840,6 +3865,22 @@ fn plan_avoiding(
         let lu = x.tilted.as_ref().map_or(1.0, |t| t.lu);
         x.floor = floors.get(&x.member).map(|(f, w)| (f * lu, w.clone()));
     }
+    // (L34, the shared bolt) Each strip's bolt: diameter, grade, library
+    // bolt — the provisional ones the layout gives it, else its own.
+    let strips_bolts: Vec<(f64, Option<String>, Option<String>)> = strips
+        .iter()
+        .map(|x| match (&x.give, find(&x.member)) {
+            (Some(b), _) => (b.diameter, None, b.bolt.clone()),
+            (None, Some(a)) => a
+                .bolts
+                .value
+                .as_ref()
+                .map_or((x.d, None, None), |b| {
+                    (b.diameter, b.grade.clone(), b.bolt.clone())
+                }),
+            (None, None) => (x.d, None, None),
+        })
+        .collect();
     // The fixed steel (J1/J2, 2026-11-19): every part of the joint that is
     // not laid out in this plan — the members in line, running on, not
     // single angles, given by hand, and those left for a hand detail (their
@@ -3915,6 +3956,19 @@ fn plan_avoiding(
     let mut placed_all: Vec<Placed> = Vec::new();
     // (L34) The ends lapped onto the flange they bolt onto (strip indices).
     let mut lapped_ks: BTreeSet<usize> = BTreeSet::new();
+    // (L34) The ends sharing one bolt through the flange between them
+    // (strip indices, both ways).
+    let mut shared_of: BTreeMap<usize, usize> = BTreeMap::new();
+    // (The bolt of a strip: its size, grade and library bolt — two ends
+    // share a bolt only where these are the same.)
+    let bolt_id = |k: usize| -> (i64, Option<String>, Option<String>) {
+        let x = &strips_bolts[k];
+        (
+            (x.0 * 1e5).round() as i64,
+            x.1.clone().map(|g| g.to_lowercase()),
+            x.2.clone(),
+        )
+    };
     let mut plate_of: BTreeMap<usize, usize> = BTreeMap::new();
     let mut bent_wait: BTreeMap<PlaneKey, Vec<Placed>> = BTreeMap::new();
     let mut budget = limit;
@@ -4161,6 +4215,16 @@ fn plan_avoiding(
         if !direct && s.lap_first && !plated && !ctx.plain {
             let mut cur = placed.clone();
             let mut lap_ks: BTreeSet<usize> = BTreeSet::new();
+            // (L34, the owner's answer 2: one bolt through two light ends
+            // and the flange) The ends of this face sharing the bolt of an
+            // end placed on the flange's other face: (strip, that end's).
+            let mut share: Vec<(usize, usize)> = Vec::new();
+            // (Those other ends as placed anew: each may be moved too, so that
+            // the larger of the two shifts is least.)
+            let mut share_a: Vec<Placed> = Vec::new();
+            // (Why an end that met a light end on the other face does not
+            // share its bolt, for the notes.)
+            let mut unshared: Vec<String> = Vec::new();
             for i in 0..cur.len() {
                 if landed.contains(&cur[i].k) {
                     continue;
@@ -4176,14 +4240,117 @@ fn plan_avoiding(
                 if let Some(q) = land_lapped(&strips, &cur[i], &others, s, from) {
                     lap_ks.insert(q.k);
                     cur[i] = q;
+                } else if s.shared_bolt {
+                    let (bk, host) = (cur[i].k, x.host.clone());
+                    // The light one-bolt ends placed before on the same
+                    // flange's other face, bolted directly, not yet sharing.
+                    let cands: Vec<usize> = placed_all
+                        .iter()
+                        .filter(|a| {
+                            !plate_of.contains_key(&a.k)
+                                && !shared_of.contains_key(&a.k)
+                                && !share.iter().any(|q| q.1 == a.k)
+                                && shares_flange(&strips[bk], &strips[a.k])
+                                && !strips.iter().any(|z| z.host == strips[a.k].member)
+                        })
+                        .map(|a| a.k)
+                        .collect();
+                    for ak in cands {
+                        if bolt_id(ak) != bolt_id(bk) {
+                            let grade = |k: usize| {
+                                strips_bolts[k]
+                                    .1
+                                    .as_ref()
+                                    .map_or(String::new(), |g| format!(" {g}"))
+                            };
+                            unshared.push(format!(
+                                "{}: {SHARED_NOT} {} on the other face of {host}'s flange — their \
+                                 bolts differ (M{:.0}{} and M{:.0}{}): one bolt through both \
+                                 would need the larger one for both, and a member's own bolt is \
+                                 never changed by the layout (give both ends the same bolt to \
+                                 share it)",
+                                strips[bk].member,
+                                strips[ak].member,
+                                strips_bolts[bk].0 * 1000.0,
+                                grade(bk),
+                                strips_bolts[ak].0 * 1000.0,
+                                grade(ak),
+                            ));
+                            continue;
+                        }
+                        // (The other end may be moved too: what is in its
+                        // way as the plan stands now.)
+                        let polys = fixed_in(&strips[ak], j, &pieces, &fixed, &laid3);
+                        strips[ak].fixed = polys;
+                        if s.exact_plan {
+                            let y = &strips[ak];
+                            let thick = s.plate_planned(y.own_t).max(y.t);
+                            let top = y.out_w + thick;
+                            let far = thick + (BOLT_DRAWN[2] + BOLT_DRAWN[3]) * y.d;
+                            let up = fixed_slab(y, j, &pieces, &fixed, &laid3, (FACE_TOUCH, top));
+                            let down =
+                                fixed_slab(y, j, &pieces, &fixed, &laid3, (-far, -FACE_TOUCH));
+                            strips[ak].fixed_out = up;
+                            strips[ak].fixed_far = down;
+                        }
+                        let a_now = placed_all
+                            .iter()
+                            .find(|q| q.k == ak)
+                            .cloned()
+                            .expect("placed");
+                        let mates: Vec<Placed> = placed_all
+                            .iter()
+                            .filter(|q| q.k != ak && strips[q.k].plane == strips[ak].plane)
+                            .cloned()
+                            .collect();
+                        let from_a = laid_cut
+                            .get(&strips[ak].host)
+                            .copied()
+                            .unwrap_or(strips[ak].host_cut);
+                        if let Some((qb, qa)) = land_shared(
+                            &strips,
+                            (&cur[i], &others, from),
+                            (&a_now, &mates, from_a),
+                            s,
+                        ) {
+                            share.push((bk, ak));
+                            share_a.push(qa);
+                            lap_ks.insert(bk);
+                            cur[i] = qb;
+                            break;
+                        }
+                    }
                 }
             }
             let all = cur
                 .iter()
                 .all(|p| landed.contains(&p.k) || lap_ks.contains(&p.k));
+            if !(!lap_ks.is_empty() && all) {
+                plan.notes.append(&mut unshared);
+            }
             if !lap_ks.is_empty() && all {
                 for p in cur.iter().filter(|p| lap_ks.contains(&p.k)) {
                     let x = &strips[p.k];
+                    // (L34) Sharing the bolt of an end on the other face.
+                    if let Some(&(_, ak)) = share.iter().find(|q| q.0 == p.k) {
+                        let y = &strips[ak];
+                        let qa = share_a.iter().find(|q| q.k == ak).expect("placed anew");
+                        shared_of.insert(p.k, ak);
+                        shared_of.insert(ak, p.k);
+                        plan.notes.push(shared_note(
+                            x,
+                            y,
+                            (p.moved - concentric_of(x)).abs(),
+                            p.cut,
+                        ));
+                        plan.notes.push(shared_note(
+                            y,
+                            x,
+                            (qa.moved - concentric_of(y)).abs(),
+                            qa.cut,
+                        ));
+                        continue;
+                    }
                     let past = if p.cut < -1e-9 {
                         format!(
                             "its steel run {} past the work point (onto the flange towards its \
@@ -4207,6 +4374,18 @@ fn plan_avoiding(
                          sideways: no eccentricity added)",
                         x.member, x.host
                     ));
+                }
+                // (L34, the shared bolt) The other end of each pair as placed
+                // anew: its steel, its cut and its place in the plan.
+                for qa in &share_a {
+                    let m = strips[qa.k].member.clone();
+                    laid3.retain(|l| l.0 != m);
+                    laid3.extend(solids_of(&strips, std::slice::from_ref(qa), 0.0, s, None));
+                    laid_cut.insert(m, cut_of(&strips[qa.k], qa));
+                    if let Some(q) = placed_all.iter_mut().find(|q| q.k == qa.k) {
+                        *q = qa.clone();
+                    }
+                    lapped_ks.insert(qa.k);
                 }
                 lapped_ks.extend(lap_ks.iter().copied());
                 laid3.extend(solids_of(&strips, &cur, 0.0, s, None));
@@ -5339,6 +5518,7 @@ fn plan_avoiding(
             bolts: x.give.clone(),
             lapped: lapped_ks.contains(&p.k),
             pulled: x.pulled,
+            shared: shared_of.get(&p.k).map(|k| strips[*k].member.clone()),
         });
     }
     // L10 (the owner, 2026-11-21: "here there are 2 bolts not used in the
@@ -8170,7 +8350,7 @@ fn cut_need(
     s: &LayoutSettings,
     moved: f64,
 ) -> (f64, Option<String>) {
-    let (need, by) = cut_need_lap(strips, k, placed, s, moved, false);
+    let (need, by) = cut_need_lap(strips, k, placed, s, moved, false, None);
     (need.max(0.0), by)
 }
 
@@ -8262,7 +8442,10 @@ pub fn hand_cut_floor(j: &JointDetail, a: &Arrival) -> f64 {
 /// that keeps strip `k` on the flange's side of its heel (on the inner
 /// face: of its root fillet), clear of everything [`cut_need`] keeps it
 /// clear of, and, for an end leaving the joint over the heel, not past the
-/// flange's toe.
+/// flange's toe. `skip` (the shared bolt, [`land_shared`]): the member on
+/// the flange's other face whose bolt it shares — that member's steel
+/// behind the face and its bolt's nut over it are the bolt's own plies, not
+/// in the way.
 fn cut_need_lap(
     strips: &[Strip],
     k: usize,
@@ -8270,6 +8453,7 @@ fn cut_need_lap(
     s: &LayoutSettings,
     moved: f64,
     lap: bool,
+    skip: Option<&str>,
 ) -> (f64, Option<String>) {
     let x = &strips[k];
     let lat = [x.lat[0] + moved, x.lat[1] + moved];
@@ -8316,7 +8500,8 @@ fn cut_need_lap(
         }
     }
     // The fixed steel in its plane (J1/J2): clear of it by the gap.
-    for (name, poly) in &x.fixed {
+    let kept = |name: &String| skip.is_none_or(|m| m != name);
+    for (name, poly) in x.fixed.iter().filter(|f| kept(&f.0)) {
         let c = poly_need(x, lat, poly, s.gap);
         if c > need {
             need = c;
@@ -8327,14 +8512,14 @@ fn cut_need_lap(
     // nuts and shanks behind the face (each bolt's disc, the nut's
     // corner radius), clear of the fixed steel by the gap.
     let band = [x.out_band[0] + moved, x.out_band[1] + moved];
-    for (name, poly) in &x.fixed_out {
+    for (name, poly) in x.fixed_out.iter().filter(|f| kept(&f.0)) {
         let c = poly_need(x, band, poly, s.gap);
         if c > need {
             need = c;
             by = Some(name.clone());
         }
     }
-    for (name, poly) in &x.fixed_far {
+    for (name, poly) in x.fixed_far.iter().filter(|f| kept(&f.0)) {
         for (along, line) in &x.bolts {
             let l = x.gauges.get(*line).copied().unwrap_or(0.0) + moved;
             let c = poly_need(x, [l - x.nut, l + x.nut], poly, s.gap) + x.nut - along;
@@ -8383,7 +8568,7 @@ fn land_lapped(
     }
     let limit = s.pull_back.min(x.half - bolt_run(x));
     let floor = x.floor.as_ref().map(|f| f.0);
-    let (need, _) = cut_need_lap(strips, p.k, others, s, p.moved, true);
+    let (need, _) = cut_need_lap(strips, p.k, others, s, p.moved, true, None);
     // (A clash after writing asked a least cut: never below it.)
     let mut lo = floor.map_or(need, |f| need.max(f)).max(-limit);
     let mut hi = limit;
@@ -8419,6 +8604,210 @@ fn land_lapped(
             cut,
             moved: p.moved,
         })
+}
+
+/// Said in the notes of an end whose one bolt is shared with an end on the
+/// other face of the flange (O44 L34, [`LayoutSettings::shared_bolt`]).
+pub const SHARED: &str = "shares its bolt with";
+
+/// Said in the notes of an end that met a light end on the other face of
+/// its flange but does not share its bolt (their bolts differ).
+pub const SHARED_NOT: &str = "does not share a bolt with";
+
+/// A strip that may share its one bolt (O44 L34): a single angle's end
+/// lying flat on a flange, not a leg, one bolt, not onto a bent plate, a
+/// splice's cover or between a built-up member's angles, not pulled in.
+fn may_share(z: &Strip) -> bool {
+    z.tilted.is_none()
+        && z.over.is_none()
+        && z.between.is_none()
+        && z.through.is_none()
+        && z.pulled.is_none()
+        && z.rank.0 != ClassRank::Leg as u8
+        && z.bolts.len() == 1
+}
+
+/// Strips `x` and `y` lie on the two faces of one flange of one member
+/// (O44 L34, the shared bolt): the same member bolted onto, the flange's
+/// direction the same, their faces back to back, the flange's thickness
+/// apart.
+fn shares_flange(x: &Strip, y: &Strip) -> bool {
+    may_share(x)
+        && may_share(y)
+        && x.host == y.host
+        && x.inside != y.inside
+        && dot(x.y3, y.y3).abs() > 0.999
+        && dot(x.n3, y.n3) < -0.999
+        && (dot(sub(y.face3, x.face3), x.n3).abs() - x.t).abs() < 5e-4
+}
+
+/// How many places of the common bolt [`land_shared`] works out in full
+/// (the nearest to both ends' own lines first): **the program's value**, a
+/// bound on the time only.
+pub const SHARE_TRIES: usize = 80;
+
+/// The step of the places [`land_shared`] tries for the common bolt, m.
+const SHARE_STEP: f64 = 0.002;
+
+/// O44 L34 (the owner's answer 2 of 2026-11-28, one bolt through two light
+/// ends and the flange, with answer 1's second half: the ends' lines
+/// through the common bolt point on the flange's band;
+/// [`LayoutSettings::shared_bolt`]): end `b` of a face and end `a`, placed
+/// before on the other face of the same flange and bolted directly, placed
+/// anew so that their one bolts are **one bolt** at a common point of the
+/// flange's band (between the root fillet, the nut clear of it, and the
+/// toe's edge distance). Each end's line is moved sideways to that point
+/// (its shift, at most the shift limit) and the end slid along itself
+/// (within the longest pull-back either way; never below a least cut a
+/// clash asked), its steel on the flange's side of the heel and not past
+/// the toe as a lapped end's, clear of the ends of its own face as they
+/// lie (`…​.1`) and of the fixed steel — the other end of the pair behind
+/// the face and its bolt are the shared bolt's own plies. Of the points
+/// that fit (a [`SHARE_STEP`] grid over the band and `a`'s bolt as it
+/// lies), the one making **the larger of the two shifts least** (then
+/// their sum). `…​.2`: where the steel of what each bolts onto starts. None:
+/// nothing fits within [`SHARE_TRIES`] points, or the two are not such a
+/// pair ([`shares_flange`]: the bolts' sizes are the caller's to compare),
+/// or an end's cut or shift is given by hand.
+fn land_shared(
+    strips: &[Strip],
+    b: (&Placed, &[Placed], f64),
+    a: (&Placed, &[Placed], f64),
+    s: &LayoutSettings,
+) -> Option<(Placed, Placed)> {
+    let (x, y) = (&strips[b.0.k], &strips[a.0.k]);
+    let free = |z: &Strip| z.hand_cut.is_none() && !z.hand_shift && z.shift_per.is_some();
+    if !shares_flange(x, y) || !free(x) || !free(y) {
+        return None;
+    }
+    // A point of `x`'s plane in `y`'s.
+    let to_y = |g: [f64; 2]| -> [f64; 2] {
+        let g3 = add(add(x.heel3, scale(x.x3, g[0])), scale(x.y3, g[1]));
+        let rel = sub(g3, y.heel3);
+        [dot(rel, y.x3), dot(rel, y.y3)]
+    };
+    let to_x = |g: [f64; 2]| -> [f64; 2] {
+        let g3 = add(add(y.heel3, scale(y.x3, g[0])), scale(y.y3, g[1]));
+        let rel = sub(g3, x.heel3);
+        [dot(rel, x.x3), dot(rel, x.y3)]
+    };
+    // An end with its one bolt at `g` (its plane): its cut and its move.
+    let solve = |z: &Strip, g: [f64; 2]| -> (f64, f64) {
+        let (along, line) = z.bolts[0];
+        let rel = sub2(g, z.w);
+        (
+            round_to(dot2(rel, z.u) - along, 1e-4),
+            dot2(rel, z.v) - z.gauges.get(line).copied().unwrap_or(0.0),
+        )
+    };
+    // The cheap bounds: the shift, the slide, a least cut asked, the heel
+    // (and the toe), the band.
+    let rough = |z: &Strip, g: [f64; 2], from: f64| -> Option<(f64, f64, f64)> {
+        let (cut, moved) = solve(z, g);
+        let shift = (moved - concentric_of(z)).abs();
+        let limit = s.pull_back.min(z.half - bolt_run(z));
+        let ok = shift <= s.shift_limit + 1e-9
+            && limit > 0.0
+            && cut.abs() <= limit + 1e-9
+            && z.floor.as_ref().is_none_or(|f| cut >= f.0 - 1e-9)
+            && cut
+                >= heel_need(z, [z.lat[0] + moved, z.lat[1] + moved], s.gap, true).0 - 1e-4
+            && g[1] >= z.t + z.r + z.nut - 1e-4
+            && g[1] <= z.width - z.edge + 1e-4
+            && (!z.host_ends || (g[0] - z.w[0]) * z.host_along >= from + z.host_end - 1e-4);
+        ok.then_some((cut, moved, shift))
+    };
+    // The points: the other end's bolt as it lies, and a grid over the
+    // band about the work point.
+    let (al, aline) = y.bolts[0];
+    let mut points: Vec<[f64; 2]> = vec![to_x(y.at(
+        a.0.cut + al,
+        y.gauges.get(aline).copied().unwrap_or(0.0) + a.0.moved,
+    ))];
+    let (lo_y, hi_y) = (x.t + x.r + x.nut, x.width - x.edge);
+    let reach = 3.0 * s.shift_limit;
+    let nx = (reach / SHARE_STEP).ceil() as i64;
+    let ny = ((hi_y - lo_y) / SHARE_STEP).floor().max(0.0) as i64;
+    for i in -nx..=nx {
+        for k in 0..=ny {
+            points.push([
+                x.w[0] + i as f64 * SHARE_STEP,
+                lo_y + k as f64 * SHARE_STEP,
+            ]);
+        }
+    }
+    let mut fits: Vec<(i64, i64, usize, Placed, Placed)> = Vec::new();
+    for (n, g) in points.iter().enumerate() {
+        let (Some(pb), Some(pa)) = (rough(x, *g, b.2), rough(y, to_y(*g), a.2)) else {
+            continue;
+        };
+        let tenth = |v: f64| (v * 1e4).round() as i64;
+        fits.push((
+            tenth(pb.2.max(pa.2)),
+            tenth(pb.2 + pa.2),
+            n,
+            Placed {
+                k: b.0.k,
+                cut: pb.0,
+                moved: pb.1,
+            },
+            Placed {
+                k: a.0.k,
+                cut: pa.0,
+                moved: pa.1,
+            },
+        ));
+    }
+    fits.sort_by_key(|f| (f.0, f.1, f.2));
+    // In full: clear of everything a lapped end keeps clear of.
+    let clear = |q: &Placed, others: &[Placed], skip: &str| -> bool {
+        let z = &strips[q.k];
+        let (need, _) = cut_need_lap(strips, q.k, others, s, q.moved, true, Some(skip));
+        q.cut >= need - 1e-4 && partner_misfit(z, q.cut, q.moved, s).is_none()
+    };
+    fits.into_iter()
+        .take(SHARE_TRIES)
+        .find(|f| clear(&f.3, b.1, &y.member) && clear(&f.4, a.1, &x.member))
+        .map(|f| (f.3, f.4))
+}
+
+/// The run's note of end `x` sharing the one bolt of end `y` on the other
+/// face of the flange both bolt onto (O44 L34), moved `by` m sideways to
+/// it and cut at `cut`: what is done, the eccentricity it makes and, where
+/// the analysis does not take it, NOT ON THE SAFE SIDE with what is left
+/// out, why that can be unsafe and what makes it safe.
+fn shared_note(x: &Strip, y: &Strip, by: f64, cut: f64) -> String {
+    let past = if cut < -1e-9 {
+        format!("its steel run {} past the work point", mm_text(-cut))
+    } else {
+        format!("pulled back {}", mm_text(cut))
+    };
+    let moved = if by > 5e-5 {
+        format!(
+            "its line moved {} sideways to that bolt (its shift: its force passes the work \
+             point by {}, an eccentricity the analysis takes as a rigid end offset at the \
+             calculation level with the joints fully modelled, and at level 3 with the estimated \
+             eccentricities on; at level 3 without them NOT ON THE SAFE SIDE: left out is the \
+             moment of its force times {} in {} and in the member itself; that can be unsafe \
+             where {} is slender or the member is near its capacity, the bending is in no \
+             check; it is safe where that option or level 4 is on, or both have that reserve)",
+            mm_text(by),
+            mm_text(by),
+            mm_text(by),
+            x.host,
+            x.host
+        )
+    } else {
+        "its line still through the work point (no shift: no eccentricity added)".to_owned()
+    };
+    format!(
+        "{}: {SHARED} {} through {}'s flange (L34, one bolt through three plies: its leg, the \
+         flange, {}'s leg on the other face — no plate) — {moved}, {past}; each end in one \
+         shear plane (its own face of the flange) under its own force, the flange's bearing \
+         at that hole under both forces together (the joint checks' bolts onto {}); one bolt \
+         size for both (the same bolt)",
+        x.member, y.member, x.host, y.member, x.host
+    )
 }
 
 /// The least slope of an end across the flange it bolts onto (the sine of
@@ -8673,6 +9062,7 @@ pub(crate) fn hold_by_base(
             onto: Onto::Plate(k),
             lapped: false,
             pulled: None,
+            shared: None,
             bolts,
         });
         let head = format!("{m}: ");

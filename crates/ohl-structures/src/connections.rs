@@ -41,6 +41,10 @@
 //! # face = "outside"  # where on what it bolts onto (2026-11-05): outside
 //! #   (default), inside (the inside face of its leg), nested (an angle
 //! #   heel into heel inside the other: a lap joint, one shear plane)
+//! # shares_bolt = "D7"  # version 33 (2026-11-29): its one bolt is also the
+//! #   one bolt of D7's end at this joint, on the other face of the flange
+//! #   both bolt onto — one bolt through the three plies (D7's end names
+//! #   this member the same way)
 //!
 //! [[connection]]          # one part through the joint (2026-11-05):
 //! member = "L1"           #   no bolts, the two members in line, of the
@@ -506,6 +510,18 @@ pub struct TypeConnection {
     /// Where it sits on what it bolts onto (2026-11-05; none: outside).
     #[serde(default)]
     pub face: Option<Face>,
+    /// Its one bolt is shared (2026-11-29, structure file version 33,
+    /// [`SHARED_BOLT_VERSION`]; the automatic joint layout's L34, the
+    /// owner's answer 2 of 2026-11-28: "one bolt through two redundants and
+    /// the host"): the member named has an end at this joint on the other
+    /// face of the flange both bolt onto, its one bolt at the same place —
+    /// **one bolt through the three plies** (this end's leg, the flange,
+    /// the other end's leg). That end names this member the same way. Each
+    /// end keeps its own layout, its own force and its one shear plane (its
+    /// face of the flange); the bolt is drawn and counted once, its grip
+    /// through all three. None: its bolts are its own.
+    #[serde(default)]
+    pub shares_bolt: Option<String>,
 }
 
 /// The direction a member end's `shift` is measured in: across the
@@ -699,6 +715,14 @@ pub const PLATE_PAIRED_VERSION: u32 = 31;
 /// Before, a cut below 0 was refused. The member's axis still runs to the
 /// work point (the analysis is unchanged by it).
 pub const CUT_BELOW_ZERO_VERSION: u32 = 32;
+
+/// The structure file version of a member end's `shares_bolt`
+/// (2026-11-29, the automatic joint layout's L34: one bolt through two
+/// light ends on the two faces of the flange they bolt onto,
+/// [`TypeConnection::shares_bolt`]). A file is written at 33 only when an
+/// end gives one; an older program refuses such a file (rather than draw
+/// and count two bolts in one hole).
+pub const SHARED_BOLT_VERSION: u32 = 33;
 
 /// The second plate of a member end lying between two plates
 /// (`[plate.paired]`, 2026-11-27, structure file version 31, the
@@ -1521,6 +1545,15 @@ impl StructureType {
             // bolts onto); it must be a number.
             if c.cut.is_some_and(|v| !v.si().is_finite()) {
                 return Err(format!("{at}: cut must be a number"));
+            }
+            // (Version 33, [`SHARED_BOLT_VERSION`]) The bolt shared with
+            // another member's end: a member of the structure, not itself.
+            if let Some(o) = &c.shares_bolt
+                && (o == &c.member || !self.members.iter().any(|m| &m.id == o))
+            {
+                return Err(format!(
+                    "{at}: shares_bolt names another member of the structure"
+                ));
             }
         }
         let mut plates = std::collections::BTreeSet::new();

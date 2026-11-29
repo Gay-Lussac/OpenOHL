@@ -122,6 +122,11 @@ fn bolt_parts(
     automatic: bool,
     tally: &mut Tally,
 ) -> Vec<Part> {
+    // (L34) A bolt shared with another end of the joint: counted once,
+    // with the end that draws it (its grip through the three plies).
+    if a.shares.as_ref().is_some_and(|s| !s.draws) {
+        return Vec::new();
+    }
     let mut grips: BTreeMap<i64, usize> = BTreeMap::new();
     let mut placed = 0;
     for (_, _, grip) in a.bolts_with_axes() {
@@ -342,7 +347,11 @@ pub(crate) fn quantities_of(
                 ConnectionKind::Bolted => match &a.bolts.value {
                     Some(b) => {
                         let hole = hole_area(b.hole.unwrap_or(b.diameter));
-                        let through: f64 = a.bolts_with_axes().map(|(_, _, g)| hole * g[0]).sum();
+                        // (Its own leg's holes: also that of a shared bolt
+                        // the other end draws, L34.)
+                        let through: f64 = hole
+                            * (a.bolt_points.len() as f64 * a.grip[0]
+                                + a.other_points.len() as f64 * a.other_grip[0]);
                         *member_holes.entry(a.member.clone()).or_default() += through;
                         parts.extend(bolt_parts(a, &j.id, b, bolts, automatic, &mut tally));
                     }
