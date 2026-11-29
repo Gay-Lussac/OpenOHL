@@ -591,6 +591,10 @@ fn pieces_in_line_are_proposed_and_confirmed_in_one_undo_step() {
     }
     // Nothing written by the preview.
     assert_eq!(h.state().file.as_ref().unwrap().text(), before);
+    // (Scrolled into view first: the window's settings and counts above it
+    // are longer since L34's tick and share.)
+    h.get_by_label("Confirm all (1)").scroll_to_me();
+    h.run_steps(12);
     h.get_by_label("Confirm all (1)").click();
     h.run_steps(2);
     let f = h.state().file.as_ref().unwrap();
@@ -727,6 +731,12 @@ fn leg_splices_are_proposed_and_confirmed_in_one_undo_step() {
     }
     // Nothing written by the preview.
     assert_eq!(h.state().file.as_ref().unwrap().text(), before);
+    // (Scrolled into view first, as above.)
+    h.get_all_by_label_contains("Confirm all (1)")
+        .next()
+        .unwrap()
+        .scroll_to_me();
+    h.run_steps(12);
     h.get_all_by_label_contains("Confirm all (1)")
         .next()
         .unwrap()
