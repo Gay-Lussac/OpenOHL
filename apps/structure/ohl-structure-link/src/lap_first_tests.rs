@@ -286,13 +286,13 @@ fn the_pull_back_fix_starts_from_a_lapped_ends_real_cut() {
     assert!(to < 0.0);
 }
 
-/// A lap the checks after writing would not keep is not planned again
-/// (O44 L34, the joints lap first wrote worse traced): with the member
-/// named in the plan's context as not lapped at this joint, the joint is
+/// A joint the run's guard plans without its laps (O44 L34, the lap's
+/// joint-level comparison: written with them it laid out worse than its
+/// plan without them): with the plan's context saying so, the joint is
 /// planned as without the lap — the end onto a plate, its cut not below 0
 /// —, the same plan as with lap first off.
 #[test]
-fn an_end_named_as_not_lapped_is_planned_as_without_the_lap() {
+fn a_joint_named_as_not_lapped_is_planned_as_without_the_lap() {
     let text = tower();
     let d = joint_details(&text, &lib(), &Default::default()).unwrap();
     let j = d.joint("N2").unwrap();
@@ -312,7 +312,7 @@ fn an_end_named_as_not_lapped_is_planned_as_without_the_lap() {
     let e = lapped.ends.iter().find(|e| e.member == "D1").unwrap();
     assert!(e.lapped && matches!(e.onto, Onto::Member(_)), "{e:?}");
     let ctx = crate::joint_layout::PlanCtx {
-        unlapped: std::collections::BTreeSet::from(["D1".to_owned()]),
+        no_lap: true,
         ..Default::default()
     };
     let not = plan(&ctx, &s);
@@ -328,4 +328,58 @@ fn an_end_named_as_not_lapped_is_planned_as_without_the_lap() {
     let e = not.ends.iter().find(|e| e.member == "D1").unwrap();
     assert!(!e.lapped && e.cut.unwrap() >= 0.0, "{e:?}");
     assert!(matches!(e.onto, Onto::Plate(_)), "{e:?}");
+}
+
+/// The lap's joint-level comparison (O44 L34,
+/// [`LayoutSettings::lap_weighed`]) leaves a lap that is written clear
+/// alone: the joint with its lap — one end bolted directly, no plate — is
+/// not worse than its plan without it (the end on a plate with its two
+/// holding bolts), so the run with the comparison is the run without it,
+/// and the plan without the lap is another plan (what the run's guard
+/// weighs it against: as many ends on one plate more).
+#[test]
+fn a_lap_written_clear_is_kept_by_the_joints_comparison() {
+    let text = tower();
+    let on = run(&text, &settings());
+    let off = run(
+        &text,
+        &LayoutSettings {
+            lap_weighed: false,
+            ..settings()
+        },
+    );
+    assert!(settings().lap_weighed, "on by default");
+    assert_eq!(on.text, off.text);
+    let o = on.joints.iter().find(|o| o.joint == "N2").unwrap();
+    let e = o.plan.ends.iter().find(|e| e.member == "D1").unwrap();
+    assert!(e.lapped && o.whole(), "{:?}", o.hand);
+    // What the guard weighs it against.
+    let d = joint_details(&text, &lib(), &Default::default()).unwrap();
+    let plan = |no_lap: bool| {
+        crate::joint_layout::plan_joint_ctx(
+            d.joint("N2").unwrap(),
+            &settings(),
+            &|_, _| None,
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+            crate::joint_layout::NODE_LIMIT,
+            &crate::joint_layout::PlanCtx {
+                no_lap,
+                ..Default::default()
+            },
+        )
+    };
+    let (with, without) = (plan(false), plan(true));
+    assert_eq!(
+        (with.ends.len(), with.plates.len()),
+        (1, 0),
+        "{:?}",
+        with.hand
+    );
+    assert_eq!(
+        (without.ends.len(), without.plates.len()),
+        (1, 1),
+        "{:?}",
+        without.hand
+    );
 }
