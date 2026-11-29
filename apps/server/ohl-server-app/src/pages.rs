@@ -794,7 +794,7 @@ impl App {
         }
     }
 
-    /// The owner's own map server as the background (stage C): off and
+    /// An own map server as the background (stage C): off and
     /// empty by default — no request goes anywhere until a URL is typed
     /// and shown.
     fn background_controls(&mut self, ui: &mut egui::Ui) {
