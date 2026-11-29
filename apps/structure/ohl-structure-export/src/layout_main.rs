@@ -107,6 +107,13 @@ struct RunArgs {
     /// notes with NOT ON THE SAFE SIDE). 0: never — as before.
     #[arg(long, default_value_t = ohl_structure_link::PULL_FLAT_START)]
     pull_flat: f64,
+    /// O44 L34 (the owner's answer 19): the most such an end's own line
+    /// may run out of the flange's face, degrees, and the end still be
+    /// bolted flat (only a twist is pulled in; above it the end goes onto
+    /// a plate bent by as much or is left, said). As large as --pull-flat:
+    /// no limit of the line's own, as before 2026-11-29.
+    #[arg(long, default_value_t = ohl_structure_link::PULL_FLAT_LINE)]
+    pull_flat_line: f64,
     /// O44 L34: a joint written with a lapped end is not weighed against
     /// its plan without the lap, as before 2026-11-29 (by default a joint
     /// that lays out fewer ends with its laps after the checks after
@@ -122,13 +129,14 @@ struct RunArgs {
     /// shift limit, said in the notes; structure file version 33).
     #[arg(long)]
     no_shared_bolt: bool,
-    /// O44 L34: a member's half turn is not weighed once more where the
-    /// checks after writing refuse its lapped end, as before 2026-11-29
-    /// (by default it is — with its joints planned without the lap, by the
-    /// half turns' own rule — and the member turned where that lays out
-    /// more of its ends, said in the notes).
+    /// O44 L34 (question 24): a member's half turn is weighed once more
+    /// where the checks after writing refuse its lapped end — with its
+    /// joints planned without the lap, by the half turns' own rule — and
+    /// the member turned where that lays out more of its ends, said in the
+    /// notes. Off by default: measured without effect on eight private
+    /// towers (the turn chosen is taken back by the run; not traced yet).
     #[arg(long)]
-    no_lap_turn_again: bool,
+    lap_turn_again: bool,
     /// How many threads plan joints side by side (0: one per core of the
     /// machine; 1: one after another). The result is the same on any
     /// number.
@@ -180,9 +188,10 @@ fn run(a: &RunArgs) -> Result<(), String> {
         two_plates: !a.no_two_plates,
         whole_honest: !a.whole_as_before,
         pull_flat: a.pull_flat,
+        pull_flat_line: a.pull_flat_line,
         lap_weighed: !a.laps_unweighed,
         shared_bolt: !a.no_shared_bolt,
-        lap_turn_again: !a.no_lap_turn_again,
+        lap_turn_again: a.lap_turn_again,
         ..Default::default()
     };
     let settings = if a.plates_as_before {
