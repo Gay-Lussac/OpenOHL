@@ -788,6 +788,20 @@ strut of Whitmore's width by the column curve of 3.6, an assumption on
 the safe side ([joint plates](joint-plates.md#a-plate-in-compression-an-assumption);
 2026-11-18).
 
+**A bent plate's bend** is checked by Eq. 3.13-1 on the gross elastic
+section ([the bend in bending](joint-layout.md#the-bend-in-bending-2026-11-19)).
+Since 2026-11-29 (O44 L34, decision 21) the part of its moment that is
+the eccentricity of the angles bolted by one leg onto the plate is taken
+as the standard takes that eccentricity — in the member's own design
+(3.7.4.2, Eqs. 3.7-6 and 3.7-7; 3.10.2, 3.10.3; the first sentences of
+3.12 and 3.13) — and on the plate only up to the yield of its section at
+the bend: where the bend would yield under it, the row shows the usage of
+the equilibrium parts alone, at least 100 % (at yield), and is marked NOT
+ON THE SAFE SIDE with its three parts. The standard has no rule for a
+connection plate's bending and no plastic section capacity (3.14.1): the
+bound is the program's own rule
+([theory](joint-layout.md#the-bend-rows-eccentricity-on-the-plate-up-to-its-yield-the-rest-in-the-member-decision-21)).
+
 ## Not covered by the program
 
 Unsafe where one of them governs; the standard's clause is the reference.

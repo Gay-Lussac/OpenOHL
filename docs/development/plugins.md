@@ -1274,6 +1274,32 @@ further optional export carries them:
   case); a plugin without it: the bend's row reads "NOT CHECKED by <plugin>,
   NOT ON THE SAFE SIDE (a failure there would not be found): the bend's own bending — … has no check of a bent
   plate's bend", as before. Both bundled plugins have it.
+- `joint-check-bends-eccentric` (2026-11-29, roadmap O44 L34, decision
+  21 of that day: the bend's check takes the eccentricity of the angles
+  bolted by one leg as its code takes it; `code.wit`, additive: found by
+  its export name, its records using `joint-check-bends`' `bend-input`
+  and `joint-check-groups`' `group-result`; the host binds it in the
+  world `joint-check-groups-prying-export`, looked up on its own):
+  `check-bends-eccentric(method, bend-input, list<bend-eccentric>) ->
+  result<list<group-result>, string>`, the same call as `check-bends`
+  with, per bend (`bend-eccentric`: `id`, `moments`), per load case the
+  part of `bend-load.moment` that is **the lap's eccentricity** — the
+  forces across the bend of the single angles bolted by one leg whose
+  own check takes an eccentric connection, each times its line's
+  distance out of the flat's middle plane, by size (N m; a bend left
+  out, or a case beyond its list: none). The rest of `moment` is
+  equilibrium and stays as `check-bends` takes it. The bundled plugins
+  take that part on the plate only up to the yield of its section at
+  the bend (a usage of 1, or that of the equilibrium parts alone where
+  larger; NOT ON THE SAFE SIDE with its three parts on such a row) and
+  cite where their code takes the eccentric connection in the member
+  (ASCE 10-97 3.7.4.2, 3.10.2; SIA 263 5.4.1.2, 6.2.4.4, 6.3.5.2).
+  Called by `ohl_structure_link` (`bends::bend_rows`, through
+  `ohl_member_check::joints::check_bends_eccentric`, one call); **a
+  plugin without it** (no change for it): called by `check-bends` with
+  the whole moment as before — more severe —, the row saying so
+  ([theory](../theory/joint-layout.md#the-bend-rows-eccentricity-on-the-plate-up-to-its-yield-the-rest-in-the-member-decision-21)).
+  Both bundled plugins have it.
 - `joint-check-welds` (2026-11-25, roadmap O44 J7b, the decision
   of 2026-11-19: a weld gets its sides and their check; `code.wit`,
   additive: found by its export name, its records using

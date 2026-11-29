@@ -43,6 +43,7 @@ members' forces together, 2026-11-19), `joint-check-groups-tension` (their
 bolts in tension, with prying, 2026-11-19), `joint-check-groups-prying`
 (the gusset plates' own prying and bending too, 2026-11-19),
 `joint-check-bends` (a bent plate's bend, 2026-11-19),
+`joint-check-bends-eccentric` (the lap's eccentricity at it, 2026-11-29),
 `joint-check-welds` (a weld with its sides, 2026-11-25),
 `joint-check-groups-packing` (packings in the bolts' grips, 2026-11-27),
 `bolt-distances`, `bolt-distances-full`), moved out of the core on 2026-11-18 (SIA 263 first,

@@ -40,6 +40,19 @@
 //!   (St-Venant), counted as a bending stress 6T/(w t²), at least its von
 //!   Mises and Tresca equivalent: on the safe side.
 //!
+//! - **the lap's eccentricity apart** (O44 L34, decision 21 of
+//!   2026-11-29): of M, the part Σ |Nᵢ (dᵢ · a)| eᵢ of the **single angles
+//!   bolted by one leg whose own check takes an eccentric connection** is
+//!   sent beside M ([`bend_eccentric`]; the plugin's
+//!   `joint-check-bends-eccentric`): the member and the plate share that
+//!   moment by their stiffness, and the codes take such a connection's
+//!   eccentricity in the member's own capacity — the plugin says how its
+//!   code takes it at the bend. The eccentricity of any other member (a
+//!   tube, a built-up member, an angle whose check is told the connection
+//!   is concentric) stays in M as an equilibrium moment, as before: on the
+//!   safe side. A plugin without that export gets the whole M on the bend,
+//!   as before (said on the row).
+//!
 //! The rows are the joint checks' (`PlatePart::Bend`): a usage per case
 //! with the plugin's check and clause, or "NOT CHECKED by (the plugin), NOT ON
 //! THE SAFE SIDE: …" without a usage.
@@ -62,6 +75,10 @@ pub(crate) struct OnBend {
     along: f64,
     /// Its force line's distance out of the flat's middle plane, m.
     lever: f64,
+    /// A single angle bolted by one leg whose own check takes an eccentric
+    /// connection (decision 21): its force times `lever` is the lap's
+    /// eccentricity, sent apart ([`bend_eccentric`]).
+    one_leg: bool,
     /// The in-plane lever of its force about the bend's middle, m
     /// (((c − o) × d) · n).
     in_plane: f64,
@@ -265,6 +282,10 @@ fn bend_plan(
             across: dot(x.direction, a),
             along: dot(x.direction, l),
             lever,
+            one_leg: x.eccentric.value == Some(true)
+                && x.profile
+                    .as_ref()
+                    .is_some_and(|pr| pr.angle.is_some() && pr.parts.is_empty()),
             in_plane: dot(cross(sub(c, o), x.direction), n),
             end: x.end.min(1),
             direction: x.direction,
@@ -348,6 +369,21 @@ pub(crate) fn bend_load(
     }
     m += n.abs() * plan.angle.sin().abs() * plan.hold + m_size;
     [n, v.abs() + v_out, m, m_in.abs()]
+}
+
+/// Of [`bend_load`]'s moment about the bend line, the part that is the
+/// **lap's eccentricity** (O44 L34, decision 21): Σ |Nᵢ (dᵢ · a)| eᵢ over
+/// the single angles bolted by one leg whose own check takes an eccentric
+/// connection, N m ([module](self)).
+pub(crate) fn bend_eccentric(
+    plan: &BendPlan,
+    axial: &std::collections::BTreeMap<String, f64>,
+) -> f64 {
+    plan.members
+        .iter()
+        .filter(|x| x.one_leg)
+        .map(|x| (axial.get(&x.member).copied().unwrap_or(0.0) * x.across).abs() * x.lever)
+        .sum()
 }
 
 fn row(
@@ -438,10 +474,20 @@ pub(crate) fn bend_rows(
             notes: b.notes.clone(),
         })
         .collect();
-    let checked = if sent.is_empty() {
-        by_plugin::GroupsChecked::Results(Vec::new())
+    // (L34, decision 21) The lap's eccentricity of each bend, per case.
+    let eccentric: Vec<by_plugin::bends_eccentric::BendEccentric> = plans
+        .iter()
+        .enumerate()
+        .filter(|(_, b)| b.unknown.is_none())
+        .map(|(k, b)| by_plugin::bends_eccentric::BendEccentric {
+            id: k as u32,
+            moments: cases.iter().map(|c| bend_eccentric(b, c.2)).collect(),
+        })
+        .collect();
+    let (checked, apart) = if sent.is_empty() {
+        (by_plugin::GroupsChecked::Results(Vec::new()), true)
     } else {
-        by_plugin::check_bends(
+        by_plugin::check_bends_eccentric(
             p,
             &w::BendInput {
                 structure: structure.to_owned(),
@@ -455,6 +501,7 @@ pub(crate) fn bend_rows(
                     .collect(),
                 bends: sent,
             },
+            &eccentric,
         )
     };
     cases
@@ -486,6 +533,14 @@ pub(crate) fn bend_rows(
                         return r;
                     };
                     r.notes.extend(x.notes.iter().cloned());
+                    if !apart && bend_eccentric(b, c.2) > 0.0 {
+                        r.notes.push(format!(
+                            "the eccentricity of the angle(s) bolted by one leg taken wholly on \
+                             the bend: {} has no joint-check-bends-eccentric (more severe than a \
+                             code that takes it in the member; on the safe side)",
+                            p.plugin
+                        ));
+                    }
                     let Some(u) = x.usages.iter().find(|u| u.load_case as usize == n) else {
                         r.governs = format!(
                             "{not_checked}: the plugin returned no usage for this load case"
@@ -530,6 +585,7 @@ mod tests {
                 across: 0.8,
                 along: 0.6,
                 lever: 0.02,
+                one_leg: true,
                 in_plane: 0.05,
                 end: 0,
                 direction: [0.8, 0.6, 0.0],
@@ -595,6 +651,25 @@ mod tests {
         // The rows take them too.
         let rows = bend_rows(&[p], "S", None, &[("one", 1.0, &f)], &[&ends]);
         assert!((rows[0][0].force - 8e3).abs() < 1e-9);
+    }
+
+    /// Decision 21, by hand: of the 0.48 kN m about the bend line, D1's
+    /// 8 kN across the bend × 20 mm = 0.16 kN m is the lap's eccentricity
+    /// where D1 is a single angle bolted by one leg whose own check takes
+    /// an eccentric connection; none of it where it is not (it then stays
+    /// an equilibrium moment on the bend); the same in compression.
+    #[test]
+    fn the_laps_eccentricity_is_sent_apart_for_angles_bolted_by_one_leg() {
+        let mut p = plan();
+        let mut f = std::collections::BTreeMap::new();
+        f.insert("D1".to_owned(), 10e3);
+        assert!((bend_eccentric(&p, &f) - 160.0).abs() < 1e-9);
+        assert!((bend_load(&p, &f, None)[2] - 480.0).abs() < 1e-9);
+        f.insert("D1".to_owned(), -10e3);
+        assert!((bend_eccentric(&p, &f) - 160.0).abs() < 1e-9);
+        p.members[0].one_leg = false;
+        assert_eq!(bend_eccentric(&p, &f), 0.0);
+        assert!((bend_load(&p, &f, None)[2] - 480.0).abs() < 1e-9);
     }
 
     /// Without a design code's plugin, and a bend that cannot be worked

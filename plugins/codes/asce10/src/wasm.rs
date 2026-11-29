@@ -1351,54 +1351,82 @@ use exports::ohl::plugin::joint_check_bends as jbe;
 
 impl jbe::Guest for Asce10 {
     fn check_bends(method: String, input: jbe::BendInput) -> Result<Vec<jgr::GroupResult>, String> {
-        ours(&method)?;
-        params::parse(&input.parameters)?;
-        let strengths: Vec<f64> = input.cases.iter().map(|c| c.strength).collect();
-        Ok(input
-            .bends
-            .iter()
-            .map(|b| {
-                let r = bends::check_bend(
-                    &bends::Bend {
-                        part: b.part.clone(),
-                        thickness: b.thickness,
-                        fy: b.fy,
-                        width: b.width,
-                        inner_radius: b.inner_radius,
-                        welded: b.welded,
-                    },
-                    &b.loads
-                        .iter()
-                        .map(|l| bends::BendLoad {
-                            axial: l.axial,
-                            shear: l.shear,
-                            moment: l.moment,
-                            moment_in_plane: l.moment_in_plane,
-                        })
-                        .collect::<Vec<_>>(),
-                    &strengths,
-                );
-                jgr::GroupResult {
-                    id: b.id,
-                    usages: r
-                        .usages
-                        .into_iter()
-                        .enumerate()
-                        .filter_map(|(n, u)| {
-                            u.map(|(usage, check)| jgr::CaseUsage {
-                                load_case: n as u32,
-                                usage,
-                                check,
-                            })
-                        })
-                        .collect(),
-                    governs: r.governs,
-                    notes: r.notes,
-                    not_safe: (!r.not_safe.is_empty()).then(|| r.not_safe.join("; ")),
-                }
-            })
-            .collect())
+        bends_checked(&method, &input, &[])
     }
+}
+
+use exports::ohl::plugin::joint_check_bends_eccentric as jbx;
+
+impl jbx::Guest for Asce10 {
+    fn check_bends_eccentric(
+        method: String,
+        input: jbe::BendInput,
+        eccentric: Vec<jbx::BendEccentric>,
+    ) -> Result<Vec<jgr::GroupResult>, String> {
+        bends_checked(&method, &input, &eccentric)
+    }
+}
+
+/// The bends of `input`, the lap's eccentricity of each from `eccentric`
+/// (a bend left out: none of its moment).
+fn bends_checked(
+    method: &str,
+    input: &jbe::BendInput,
+    eccentric: &[jbx::BendEccentric],
+) -> Result<Vec<jgr::GroupResult>, String> {
+    ours(method)?;
+    params::parse(&input.parameters)?;
+    let strengths: Vec<f64> = input.cases.iter().map(|c| c.strength).collect();
+    Ok(input
+        .bends
+        .iter()
+        .map(|b| {
+            let none = Vec::new();
+            let ecc = eccentric
+                .iter()
+                .find(|e| e.id == b.id)
+                .map_or(&none, |e| &e.moments);
+            let r = bends::check_bend_eccentric(
+                &bends::Bend {
+                    part: b.part.clone(),
+                    thickness: b.thickness,
+                    fy: b.fy,
+                    width: b.width,
+                    inner_radius: b.inner_radius,
+                    welded: b.welded,
+                },
+                &b.loads
+                    .iter()
+                    .map(|l| bends::BendLoad {
+                        axial: l.axial,
+                        shear: l.shear,
+                        moment: l.moment,
+                        moment_in_plane: l.moment_in_plane,
+                    })
+                    .collect::<Vec<_>>(),
+                ecc,
+                &strengths,
+            );
+            jgr::GroupResult {
+                id: b.id,
+                usages: r
+                    .usages
+                    .into_iter()
+                    .enumerate()
+                    .filter_map(|(n, u)| {
+                        u.map(|(usage, check)| jgr::CaseUsage {
+                            load_case: n as u32,
+                            usage,
+                            check,
+                        })
+                    })
+                    .collect(),
+                governs: r.governs,
+                notes: r.notes,
+                not_safe: (!r.not_safe.is_empty()).then(|| r.not_safe.join("; ")),
+            }
+        })
+        .collect())
 }
 
 use exports::ohl::plugin::joint_check_welds as jwe;

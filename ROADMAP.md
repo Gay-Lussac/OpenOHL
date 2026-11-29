@@ -5215,10 +5215,15 @@ only where it helps):
   (review point 2), ends up to 5° off their flange bolted flat (review
   point 5), a plate's thickness from the stock list by the bound of its
   free length (decision 13) and the lap weighed joint by joint (decision
-  17) built and measured 2026-11-29; decision 19 built in part, off by
-  default — all in active development, not approved yet. Still to build:
-  the rest of step 2, the plate's thickness by the checks, the bent
-  plates' rule and the decisions of 2026-11-29 (list below).
+  17) built and measured 2026-11-29; decision 19 (a plate where an end's
+  own line runs out of the face) on by default; the earlier layout taken
+  out on a tick (decision 16), the share of the joints the layout can lay
+  out (decision 28), the plate buckling row's free length to the plate's
+  own holding bolts (decision 22) and the bend row's eccentricity on the
+  plate only up to its yield (decision 21) built and measured 2026-11-29
+  — all in active development, not approved yet. Still to build: the
+  rest of step 2, the plate's thickness by the checks where load cases
+  exist (decision 23), and the decisions 25 and 29 to 31 (list below).
 
   **What is built** (each measured on the eight private towers):
   - [x] Step 1, **honest counts** (review point 10): after every run each joint
@@ -5411,6 +5416,28 @@ only where it helps):
     own). Measured on the eight private towers, the same files, every
     member at its bolts' capacity, rows failing at 100 / 20 / 10 %:
     plate buckling 2 242 / 1 357 / 633 of 2 246 → 2 208 / 408 / 117 of 2 246.
+  - [x] (2026-11-29) **Decision 21: the bend row's eccentricity on the
+    plate only up to its yield, the rest in the member**
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-bend-rows-eccentricity-on-the-plate-up-to-its-yield-the-rest-in-the-member-decision-21);
+    in active development). Of the moment about the bend line, the part
+    that is the eccentricity of the single angles bolted by one leg whose
+    own check takes an eccentric connection is sent apart (the additive
+    interface `joint-check-bends-eccentric`); the bundled plugins take it
+    on the plate elastically where the bend then passes, and otherwise
+    take the bend as yielding under it — the plate at most its plastic
+    moment, the member the rest: the row shows the usage of the
+    equilibrium parts alone, at least 100 % (at yield), marked NOT ON
+    THE SAFE SIDE with its three parts. The equilibrium parts (the force
+    across the bend held by the flat on the flange, the moment in the
+    plate's plane, the force, the shear) as before. Written per code:
+    ASCE 10-97 (3.7.4.2, 3.10.2, 3.10.3, 3.12, 3.13; no rule for a plate's
+    bending, no plastic capacity: 3.14.1), SIA 263:2013 (5.4.1.2, 5.4.1.6,
+    6.2.4.4 to 6.2.4.6, 6.3.5.2; 4.3.4.1), EN 50341-1:2001 (7.3.5.2.1,
+    7.3.5.3, 7.3.6.1.3, J.4, J.8, J.9.1; no bundled plugin applies it).
+    Measured on the eight private towers, the same files, every member at
+    its bolts' capacity, rows failing at 100 / 20 / 10 %: bends 585 / 531
+    / 453 of 585 → 585 / 392 / 272 of 585 (at yield, passing and marked: none / 189 / 309).
+    Open question 37.
   - [ ] **The plate's thickness by the checks and the bent plates' rule**
     (not built): with the load cases' forces where the file has them,
     the next stock thickness that passes the plate buckling and the bend
@@ -5777,8 +5804,8 @@ only where it helps):
       rightly. **Decision (2026-11-29):** *"21 ok and write it in the
       theory it will need to be adapted based on the codes plugins"* — a
       change of the bundled code plugins' bend check, written in the
-      theory, each code plugin adapting it by its own code. Not built
-      yet.
+      theory, each code plugin adapting it by its own code. Built
+      2026-11-29 (above; its reading: open question 37).
   22. **The plate buckling row's free length.** It is measured to the
       plate's far edge or a leg's bolt, not to the plate's own holding
       bolts nor to the edge of the flange it lies on, and the strut is
@@ -5914,8 +5941,14 @@ only where it helps):
     reach at most 150 to 200 joints.
   - The plate's thickness by the checks and the bent plates' rule
     (decisions 15 and 23; a plate bent only where the bend check passes
-    with the member's force, else by hand), with the bend row's P·e bound
-    (21) and the holding bolts in the buckling row (22).
+    with the member's force, else by hand): next — the two rows it
+    chooses by are as decided since 2026-11-29 (the bend row's
+    eccentricity, 21; the holding bolts in the buckling row, 22). A pass
+    after the run like the second plate's, where the file has load cases:
+    the next listed thickness that passes, preferring one whose bend
+    stays below yield with the whole eccentricity (open question 37); a
+    bent plate none makes pass not planned, said; without load cases a
+    note only.
   - Stacking as a practice option (25, at most 430 joints); the shared
     bolt's limit a practice value (26). (The earlier layout taken out on
     a tick, 16: built 2026-11-29.) (One end flat, plates at the other, 20: read and
@@ -5928,6 +5961,19 @@ only where it helps):
     (129).
 
   **Open questions** (2026-11-29, each with its recommendation):
+  37. **Decision 21's reading: a bend that yields under the lap's
+      eccentricity shows 100 % and passes.** Bounding P·e by the plate's
+      plastic moment and adding it to the other stresses would still fail
+      every row where the bound is reached (the plastic moment alone is
+      1.5 times the elastic limit), so nothing would change. Built
+      instead as the decision's own words say — "beyond it the plate
+      yields and the member takes the rest": such a row passes where its
+      equilibrium parts pass, shows 100 % (at yield) and is marked NOT ON
+      THE SAFE SIDE with its three parts (repeated yielding under
+      recurring loads is not checked). Recommended: keep; when the checks
+      choose a plate's thickness (decision 23), prefer the thinnest
+      listed thickness whose bend stays below yield with the whole
+      eccentricity, and take a plate at yield only where none does, said.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not

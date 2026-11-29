@@ -51,6 +51,7 @@ use ohl_plugins::bolt_distances_full as dist_full;
 use ohl_plugins::joint_check as wit;
 pub use ohl_plugins::joint_check::{CaseUsage, JointInput, LoadCase, Part, PartResult};
 pub use ohl_plugins::joint_check_bends as bends;
+pub use ohl_plugins::joint_check_bends_eccentric as bends_eccentric;
 use ohl_plugins::joint_check_full as full;
 pub use ohl_plugins::joint_check_groups as groups;
 pub use ohl_plugins::joint_check_groups_packing as packing;
@@ -495,6 +496,48 @@ pub fn check_joint_groups_prying(
             (
                 GroupsChecked::NotChecked(format!("the joint's bolt groups' check failed: {e}")),
                 TensionChecked::No,
+            )
+        }
+    }
+}
+
+/// The bends of `input` as [`check_bends`] checks them, with the lap's
+/// eccentricity of each (`eccentric`; 2026-11-29, roadmap O44 L34,
+/// decision 21): through the plugin's `joint-check-bends-eccentric` export
+/// when it has it — then the second value is true — else as
+/// [`check_bends`] (the whole moment on the bend, as before: more severe);
+/// one call counted either way.
+pub fn check_bends_eccentric(
+    p: &PluginMethod,
+    input: &bends::BendInput,
+    eccentric: &[bends_eccentric::BendEccentric],
+) -> (GroupsChecked, bool) {
+    let dir = match installed(p) {
+        Ok(d) => d,
+        Err(e) => return (GroupsChecked::NotChecked(e), false),
+    };
+    let host = match crate::host() {
+        Ok(h) => h,
+        Err(e) => {
+            return (
+                GroupsChecked::NotChecked(format!("the plugin host does not start: {e}")),
+                false,
+            );
+        }
+    };
+    let mut with = input.clone();
+    with.parameters = p.parameters.as_ref().map_or(String::new(), |x| x.1.clone());
+    match host.check_bends_eccentric(&dir, &p.method, &with, eccentric) {
+        Ok(Some(r)) => {
+            JOINT_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            (GroupsChecked::Results(r), true)
+        }
+        Ok(None) => (check_bends(p, input), false),
+        Err(e) => {
+            JOINT_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            (
+                GroupsChecked::NotChecked(format!("the bends' check failed: {e}")),
+                false,
             )
         }
     }

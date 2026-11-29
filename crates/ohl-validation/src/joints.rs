@@ -14,6 +14,8 @@ use ohl_core::units::{Force, Length, Quantity, Stress};
 use ohl_member_check::joints::{self as mc, GroupsChecked, JointsChecked};
 use ohl_plugins::bolt_distances_full as bd;
 use ohl_plugins::joint_check as jc;
+use ohl_plugins::joint_check_bends as be;
+use ohl_plugins::joint_check_bends_eccentric as bx;
 use ohl_plugins::joint_check_groups as gr;
 use ohl_plugins::joint_check_groups_tension as gt;
 use ohl_plugins::joint_check_welds as we;
@@ -27,6 +29,7 @@ pub(crate) fn register(registry: &mut Registry) {
     registry.register(Box::new(BoltDistances));
     registry.register(Box::new(MemberBoltDistances));
     registry.register(Box::new(Welds));
+    registry.register(Box::new(Bends));
 }
 
 /// A value with a unit from a table (`"16 mm"`), SI; none: not given.
@@ -458,6 +461,97 @@ impl Calculation for Welds {
             if let Some(u) = r.usages.first() {
                 out.insert(format!("usage_{}", r.id), u.usage);
             }
+        }
+        Ok(out)
+    }
+}
+
+/// `structures.bends`: a bent plate's bend checked by a design code's
+/// plugin, the lap's eccentricity apart where given (2026-11-29, roadmap
+/// O44 L34, decision 21: `joint-check-bends-eccentric`).
+struct Bends;
+
+impl Calculation for Bends {
+    fn id(&self) -> &'static str {
+        "structures.bends"
+    }
+
+    fn description(&self) -> &'static str {
+        "Bent plates' bends checked by a design code's plugin (inputs: method, bends = \
+         [{thickness, width, fy, inner_radius (default 2 t), axial, shear (default 0), and as \
+         numbers in N m: moment (about the bend line, the whole), moment_in_plane, eccentric \
+         (the part of moment that is the eccentricity of the angles bolted by one leg; absent \
+         on every bend: the plain check-bends call)}]); outputs usage_<i> (the bend's usage in \
+         its one case, strength 1) and not_safe_<i> (1 where the plugin marks the row not on \
+         the safe side, else 0)"
+    }
+
+    fn run(&self, inputs: &Inputs) -> Result<Outputs, String> {
+        let p = method(inputs)?;
+        let mut bends = Vec::new();
+        let mut eccentric = Vec::new();
+        for (i, t) in tables(inputs, "bends").into_iter().enumerate() {
+            let thickness = need::<Length>(t, "thickness")?;
+            bends.push(be::Bend {
+                id: i as u32,
+                joint: "J".into(),
+                part: "P1/P2".into(),
+                thickness,
+                fy: q::<Stress>(t, "fy")?,
+                fu: None,
+                width: need::<Length>(t, "width")?,
+                inner_radius: q::<Length>(t, "inner_radius")?.unwrap_or(2.0 * thickness),
+                angle: number(t, "angle").unwrap_or(0.0).to_radians(),
+                welded: false,
+                loads: vec![be::BendLoad {
+                    axial: need::<Force>(t, "axial")?,
+                    shear: q::<Force>(t, "shear")?.unwrap_or(0.0),
+                    moment: number(t, "moment").unwrap_or(0.0),
+                    moment_in_plane: number(t, "moment_in_plane").unwrap_or(0.0),
+                }],
+                notes: Vec::new(),
+            });
+            if let Some(e) = number(t, "eccentric") {
+                eccentric.push(bx::BendEccentric {
+                    id: i as u32,
+                    moments: vec![e],
+                });
+            }
+        }
+        let input = be::BendInput {
+            structure: "validation".into(),
+            parameters: String::new(),
+            cases: vec![gr::LoadCase {
+                name: "case".into(),
+                strength: 1.0,
+            }],
+            bends,
+        };
+        let checked = if eccentric.is_empty() {
+            mc::check_bends(&p, &input)
+        } else {
+            let (c, apart) = mc::check_bends_eccentric(&p, &input, &eccentric);
+            if !apart && matches!(c, GroupsChecked::Results(_)) {
+                return Err(format!(
+                    "{} has no joint-check-bends-eccentric export",
+                    p.plugin
+                ));
+            }
+            c
+        };
+        let results = match checked {
+            GroupsChecked::Results(r) => r,
+            GroupsChecked::NotChecked(e) => return Err(e),
+        };
+        let mut out = Outputs::new();
+        for r in results {
+            if let Some(u) = r.usages.first() {
+                out.insert(format!("usage_{}", r.id), u.usage);
+            }
+            out.insert(
+                format!("not_safe_{}", r.id),
+                if r.not_safe.is_some() { 1.0 } else { 0.0 },
+            );
         }
         Ok(out)
     }

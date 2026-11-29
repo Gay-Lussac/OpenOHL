@@ -1545,6 +1545,9 @@ world joint-check-groups-prying-export {
     /// A bent plate's bend (2026-11-19): it takes `joint-check-groups`'
     /// records too; looked up on its own as the others.
     export joint-check-bends;
+    /// The lap's eccentricity at a bend (2026-11-29, O44 L34): it takes
+    /// `joint-check-bends`' records; looked up on its own as the others.
+    export joint-check-bends-eccentric;
     /// A weld with its sides (2026-11-25): it takes `joint-check-groups`'
     /// records too; looked up on its own as the others.
     export joint-check-welds;
@@ -1667,6 +1670,45 @@ interface joint-check-bends {
     /// plugin's `member-check` methods): one result per bend (its id), a
     /// usage per load case with the check and clause that give it.
     check-bends: func(method: string, input: bend-input) -> result<list<group-result>, string>;
+}
+
+/// The lap's eccentricity at a bent plate's bend (optional export of any
+/// plugin beside `joint-check-bends`, found by its export name; 2026-11-29,
+/// roadmap O44 L34, decision 21 of that day: the bend's check takes the
+/// eccentricity of the angles bolted by one leg onto the plate as its code
+/// takes it; added to interface version 0.3 without changing anything
+/// else). The same call as `check-bends`, with, per bend and load case, the
+/// part of `bend-load.moment` that is **the lap's eccentricity**: the
+/// forces across the bend of the single angles bolted by one leg onto the
+/// flat whose own check takes an eccentric connection, each times its
+/// line's distance out of the flat's middle plane, by size. That part is
+/// not an equilibrium moment of the plate alone — the member and the plate
+/// share it by their stiffness, and a code takes the eccentric connection
+/// of such an angle in the member's own capacity; the plugin says how its
+/// code takes it. The rest of `moment` (the force across the bend held by
+/// the flat on the flange, a frame member's end moments, the eccentricity
+/// of any other member) is equilibrium and stays as `check-bends` takes
+/// it. A plugin without this export is called by `check-bends` with the
+/// whole moment on the bend, as before (more severe). SI units throughout.
+interface joint-check-bends-eccentric {
+    use joint-check-groups.{group-result};
+    use joint-check-bends.{bend-input};
+
+    /// The lap's eccentricity at one bend of `bend-input.bends`.
+    record bend-eccentric {
+        /// The bend's number.
+        id: u32,
+        /// Per load case (the order of `bend-input.cases`): the part of
+        /// that case's `bend-load.moment` that is the lap's eccentricity,
+        /// N m (size; at most that moment).
+        moments: list<f64>,
+    }
+
+    /// Checks the bends of `input` by method `method` as `check-bends`
+    /// does, the lap's eccentricity of each from `eccentric` (one per bend
+    /// of `input`; a bend left out, or a case beyond its list: none of its
+    /// moment is the lap's eccentricity).
+    check-bends-eccentric: func(method: string, input: bend-input, eccentric: list<bend-eccentric>) -> result<list<group-result>, string>;
 }
 
 /// A weld between two plates with its fillets (optional export of any
@@ -2522,7 +2564,9 @@ world member-limits-export {
 /// members' forces together by `joint-check-groups` (2026-11-19) and their
 /// bolts in tension, with prying, by `joint-check-groups-tension`
 /// (2026-11-19), the plates' prying too by `joint-check-groups-prying`
-/// (2026-11-19), a bent plate's bend by `joint-check-bends` (2026-11-19),
+/// (2026-11-19), a bent plate's bend by `joint-check-bends` (2026-11-19)
+/// and the lap's eccentricity at it by `joint-check-bends-eccentric`
+/// (2026-11-29, O44 L34),
 /// a weld with its sides by `joint-check-welds` (2026-11-25), the
 /// packings in its bolt groups' grips by `joint-check-groups-packing`
 /// (2026-11-27, O49 stage 1c), its members
@@ -2542,6 +2586,7 @@ world structure-code-plugin {
     export joint-check-groups-tension;
     export joint-check-groups-prying;
     export joint-check-bends;
+    export joint-check-bends-eccentric;
     export joint-check-welds;
     export joint-check-groups-packing;
     export bolt-distances;

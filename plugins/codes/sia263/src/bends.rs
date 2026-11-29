@@ -27,7 +27,50 @@
 //!   the zone) with a smaller radius: NOT ON THE SAFE SIDE, said; without a
 //!   weld the table does not apply (said where the radius is below it).
 
+//!
+//! **The lap's eccentricity** (the interface's `joint-check-bends-eccentric`,
+//! 2026-11-29, roadmap O44 L34, decision 21): the part M_e of M that is the
+//! force across the bend of the single angles bolted by one leg onto the
+//! flat times their lines' distance out of the plate.
+//!
+//! - *What SIA 263:2013 says*: the bending from a connection's
+//!   eccentricity is taken in the bar's own check (5.4.1.2; a single angle
+//!   placed eccentrically buckles about its minor axis with L_K = 0.9 L,
+//!   5.4.1.6); a single angle bolted by one row has its connection's
+//!   resistance limited for the eccentricity (6.2.4.4, 6.2.4.5; several
+//!   rows: 6.2.4.6 asks for particular attention); for an angle joined by
+//!   one leg to another part the eccentricity is taken either in the
+//!   angle's section or in the other part (6.3.5.2, in the welds' chapter).
+//!   A section's plastic resistance may be used with internal forces worked
+//!   out elastically (4.3.4.1; 5.1.3 for bending).
+//! - *What the program adds* (its own engineering rule): the eccentricity
+//!   is taken **in the angle** — the member's check has it (5.4.1.2 in
+//!   compression, 6.2.4.4 in tension) —, and the plate keeps of it only
+//!   what it attracts: where the bend passes formula (6) with the whole
+//!   M_e on its elastic section, the row is as before; where it does not,
+//!   the bend is taken as **yielding under the eccentricity**, the plate
+//!   taking at most what its section has left — never more than its
+//!   plastic moment w t² f_y / (4 γ_M1) — and the member the rest: the row
+//!   shows a usage of 1 (at yield), or the usage of the equilibrium parts
+//!   alone (N, V, M − M_e, M_in by formula (6), elastic) where that is
+//!   larger. A bend failing by its equilibrium parts fails as before.
+//! - *Conservative*: the equilibrium parts keep the elastic stresses (no
+//!   plastic resistance relied on in the cold-bent zone) at one point.
+//! - *NOT ON THE SAFE SIDE*, said on every row that yields ([`YIELDS`]).
+
 use crate::params::gamma_m1;
+
+/// Said (not on the safe side) of a bend that yields under the lap's
+/// eccentricity: what is left out, why it can be unsafe, what makes it
+/// safe.
+pub const YIELDS: &str = "the bend yields under the eccentricity of the angle(s) bolted by one \
+     leg onto it: the plate is taken as yielding there and the member as carrying the rest of \
+     that moment (its own check: SIA 263 5.4.1.2, 6.2.4.4). Left out: how often the load comes \
+     back (fatigue, 4.7, is not checked) and the cold-bent zone's ductility — a bend that \
+     yields again and again can crack though each case passes. Safe with a plate thick enough \
+     that the bend stays below f_y/γ_M1 with the whole eccentricity under the loads that recur, \
+     with the end bolted directly onto the flange or between two plates, or with the bend \
+     checked by hand for repeated loads";
 
 /// One bend as the interface gives it.
 #[derive(Debug, Clone, PartialEq)]
@@ -84,8 +127,21 @@ pub fn least_radius_welded(t: f64) -> f64 {
     }
 }
 
-/// The bend `b` in every case (`strengths`: each case's strength factor).
+/// The bend `b` in every case (`strengths`: each case's strength factor),
+/// the whole moment about the bend line on its elastic section.
 pub fn check_bend(b: &Bend, loads: &[BendLoad], strengths: &[f64]) -> BendResult {
+    check_bend_eccentric(b, loads, &[], strengths)
+}
+
+/// [`check_bend`] with, per case, the part of the moment about the bend
+/// line that is the lap's eccentricity (`eccentric`, N m; a case beyond the
+/// list: none) — the [module](self)'s rule for it.
+pub fn check_bend_eccentric(
+    b: &Bend,
+    loads: &[BendLoad],
+    eccentric: &[f64],
+    strengths: &[f64],
+) -> BendResult {
     let mut out = BendResult::default();
     let (w, t) = (b.width, b.thickness);
     let k = least_radius_welded(t);
@@ -133,6 +189,61 @@ pub fn check_bend(b: &Bend, loads: &[BendLoad], strengths: &[f64]) -> BendResult
         let eq = (sigma * sigma + 3.0 * tau * tau).sqrt();
         let r = fd * strength;
         let u = if r > 0.0 { eq / r } else { f64::INFINITY };
+        // The lap's eccentricity (decision 21): within the section's yield
+        // it stays on the plate (the row as before); beyond, the bend
+        // yields, the member takes the rest, and the equilibrium parts
+        // alone decide.
+        let m_e = eccentric
+            .get(n)
+            .map_or(0.0, |m| m.abs().min(l.moment.abs()));
+        if m_e > 0.0 && u > 1.0 && r > 0.0 {
+            let m_eq = l.moment.abs() - m_e;
+            let sigma_eq = l.axial.abs() / a + m_eq / wel + l.moment_in_plane.abs() / wel_in;
+            let eq_eq = (sigma_eq * sigma_eq + 3.0 * tau * tau).sqrt();
+            let u_eq = eq_eq / r;
+            let m_pl = w * t * t * r / 4.0;
+            let shown = u_eq.max(1.0);
+            let words = format!(
+                "the bend of {} ({:.0} × {:.0} mm): N {:.1} kN, M {:.2} kN m — of it {:.2} kN m \
+                 the eccentricity of the angle(s) bolted by one leg —, M in its plane {:.2} kN m, \
+                 V {:.1} kN: with the whole eccentricity √(σ² + 3τ²) {:.0} MPa, above f_y/γ_M1 \
+                 {:.0} MPa — the bend yields under it: the plate takes at most what its section \
+                 has left (its plastic moment w t² f_y/(4 γ_M1) {:.2} kN m; the eccentricity \
+                 {:.1} times it), the member the rest (SIA 263:2013 5.4.1.2, 6.2.4.4: the \
+                 eccentricity in the bar's own check; 6.3.5.2; the program's rule for the \
+                 plate). Without it: σ = N/A + M/W_el + M_in/W_el,in {:.0} MPa, τ = V/A {:.0} \
+                 MPa, √(σ² + 3τ²) {:.0} MPa, {:.0} % of f_y/γ_M1 (4.3.5.4, formula (6), elastic: \
+                 5.2.1, 5.2.6; γ_M1 {}) — shown: {:.0} %{}",
+                b.part,
+                w * 1000.0,
+                t * 1000.0,
+                l.axial / 1000.0,
+                l.moment / 1000.0,
+                m_e / 1000.0,
+                l.moment_in_plane / 1000.0,
+                l.shear / 1000.0,
+                eq / 1e6,
+                fd / 1e6,
+                m_pl / 1000.0,
+                m_e / m_pl,
+                sigma_eq / 1e6,
+                tau / 1e6,
+                eq_eq / 1e6,
+                u_eq * 100.0,
+                gamma_m1(),
+                shown * 100.0,
+                if u_eq > 1.0 { "" } else { " (at yield)" }
+            );
+            if !out.not_safe.iter().any(|x| x == YIELDS) {
+                out.not_safe.push(YIELDS.into());
+            }
+            if worst.is_none_or(|x| crate::check::usage_order(shown, x).is_gt()) {
+                worst = Some(shown);
+                out.governs = words.clone();
+            }
+            out.usages.push(Some((shown, words)));
+            continue;
+        }
         let words = format!(
             "the bend of {} ({:.0} × {:.0} mm): N {:.1} kN, M {:.2} kN m, M in its plane {:.2} kN m, \
              V {:.1} kN — σ = N/A + M/W_el + M_in/W_el,in {:.0} MPa, τ = V/A {:.0} MPa, √(σ² + 3τ²) \
@@ -173,6 +284,70 @@ mod tests {
             inner_radius: 0.02,
             welded: false,
         }
+    }
+
+    /// Decision 21, by hand, γ_M1 = 1.05: 50 × 6 mm, f_y 355 MPa, f_y/γ_M1
+    /// = 338.10 MPa: A = 300 mm², W_el = 300 mm³, W_el,in = 2 500 mm³, the
+    /// plate's plastic moment 50 × 6² × 338.10/4 = 152 143 N mm = 0.152
+    /// kN m. (a) N 20 kN, M 0.45 kN m of which 0.40 the eccentricity, M_in
+    /// 0.2 kN m: with all of it 1 646.7 MPa (4.87 f_y/γ_M1): the bend
+    /// yields; the equilibrium parts 66.7 + 166.7 + 80 = 313.3 MPa, 92.67 %
+    /// — shown 100 % (at yield), said not on the safe side. (b) N 30 kN, M
+    /// 0.65 (0.60 the eccentricity), M_in 0.3 kN m: 386.7 MPa, 114.37 %:
+    /// fails by the equilibrium parts. (c) Within yield (N 5 kN, M 0.05
+    /// kN m all the eccentricity): 183.3 MPa, 54.23 %, as before.
+    #[test]
+    fn the_laps_eccentricity_by_hand() {
+        let b = Bend {
+            part: "P2/P1".into(),
+            thickness: 0.006,
+            fy: Some(355e6),
+            width: 0.05,
+            inner_radius: 0.012,
+            welded: false,
+        };
+        let l = |axial, moment, moment_in_plane| BendLoad {
+            axial,
+            shear: 0.0,
+            moment,
+            moment_in_plane,
+        };
+        let loads = [
+            l(20e3, 450.0, 200.0),
+            l(30e3, 650.0, 300.0),
+            l(5e3, 50.0, 0.0),
+        ];
+        let r = check_bend_eccentric(&b, &loads, &[400.0, 600.0, 50.0], &[1.0, 1.0, 1.0]);
+        let u: Vec<f64> = r.usages.iter().map(|x| x.as_ref().unwrap().0).collect();
+        let fd = 355.0 / 1.05;
+        assert_eq!(u[0], 1.0, "{u:?}");
+        assert!(
+            (u[1] - (100.0 + 500.0 / 3.0 + 120.0) / fd).abs() < 1e-9,
+            "{u:?}"
+        );
+        assert!(
+            (u[2] - (50.0 / 3.0 + 500.0 / 3.0) / fd).abs() < 1e-9,
+            "{u:?}"
+        );
+        let w0 = &r.usages[0].as_ref().unwrap().1;
+        assert!(
+            w0.contains("the bend yields") && w0.contains("93 % of f_y"),
+            "{w0}"
+        );
+        assert!(w0.contains("0.15 kN m") && w0.contains("5.4.1.2"), "{w0}");
+        assert!(w0.ends_with("(at yield)"), "{w0}");
+        assert_eq!(r.not_safe, [YIELDS]);
+        let plain = check_bend(&b, &loads, &[1.0, 1.0, 1.0]);
+        assert_eq!(
+            check_bend_eccentric(&b, &loads, &[], &[1.0, 1.0, 1.0]),
+            plain
+        );
+        assert!(plain.not_safe.is_empty());
+        let p0 = plain.usages[0].as_ref().unwrap().0;
+        assert!(
+            (p0 - (200.0 / 3.0 + 1500.0 + 80.0) / fd).abs() < 1e-9,
+            "{p0}"
+        );
     }
 
     /// By hand, γ_M1 = 1.05 (4.1.3): 200 × 10 mm, f_y 355 MPa, f_y/γ_M1 =
