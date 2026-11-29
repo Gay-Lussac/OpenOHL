@@ -9867,7 +9867,7 @@ the sheets, add a explanation page as for the checks").
 ## 2026-11-12
 
 **Distance between conductors and under unequal wind: a user guide page
-and the windows reworked** (owner: "update the [the design-code plugin]
+and the windows reworked** (asked 2026-11-12: "update the [the design-code plugin]
 tests phase distance and differential wind as for the other tests").
 Part 1: [Distance between
 conductors](../user-guide/distance-between-conductors.md), one page for
@@ -9890,8 +9890,9 @@ not checked (nearby spans off). A public test plugin,
 code), runs both checks in the tests and the review screenshots, so
 neither is skipped without the private plugin.
 
-**Distance between conductors: l_k 0 at every section end** (owner: "for
-tension strings the l_k should be 0", seen wrong on a real line whose
+**Distance between conductors: l_k 0 at every section end**
+(**Decision (2026-11-12):** "for tension strings the l_k should be 0",
+seen wrong on a real line whose
 project marked no string as a tension string, although its export holds
 tension insulators). The conductors' l_k is now 0 at a section's first
 and last point whatever the strings there are marked
@@ -9899,15 +9900,16 @@ and last point whatever the strings there are marked
 tension string 0; a tension string hanging from one suspension string,
 that string's length).
 
-**Vegetation: the swing arc on by default** (owner: "yes swing arc on
-for both"). A new Vegetation window starts with the swing arc on (band
+**Vegetation: the swing arc on by default** (**Decision (2026-11-12):**
+"yes swing arc on for both"; earlier the same day the default had stayed
+the arc off, awaiting a decision). A new Vegetation window starts with the swing arc on (band
 margin 0.15 m); saved settings keep their choice. **Wire clearances: not
 changed yet** — measured in a debug build on the example line, the wire
 clearance check took 81 s with the swing arc against 0.86 s without
-(about 95 times), so the default is put back to the owner with the
-measured time before it changes.
+(about 95 times), so the default awaits a decision, with the measured
+time, before it changes.
 
-**The Magnetic and Electric field windows in three pages** (owner: "For
+**The Magnetic and Electric field windows in three pages** (asked 2026-11-12: "For
 the electric field and magnetic fields, I would like to have the page
 easier to understand (and actually have 3 pages): one to make the 3D
 volumes, the 2D profiles and the 2D cuts. For the 2D profiles and cuts I
@@ -9935,7 +9937,7 @@ model; before, they were left out of a run without profiles). Kept
 inputs: `page` added; older projects open on the page that made what
 they asked ([data model](data-model.md)). The guide pages [Magnetic field](../user-guide/magnetic-field.md) and [Electric field](../user-guide/electric-field.md) in three parts matching the pages (what each gives, how it works, the methods compared, the parameters shown with default, effect and time); each heading's **user guide ↗** opens its page's part.
 **Vegetation: a page of its own, the window as the clearance windows**
-(owner: "do the vegetation next" / "go ahead with the vegetation"). Part
+(asked 2026-11-12: "do the vegetation next" / "go ahead with the vegetation"). Part
 1: [Vegetation and danger trees](../user-guide/vegetation.md) — what it
 answers, the check in six steps with the existing drawings and one new
 (`check-windows/9-vegetation-check-step-by-step.svg`), every setting
@@ -9957,11 +9959,13 @@ its effect (and time where it costs); *1 What it checks*, *2 Scope*,
 the band margin's warning, the solves of a windy case, what blocks Run,
 the questionable trees' list and its note, and a new warning under the
 wind — a windy case with neither the arc nor the steps — also written in
-the results' notes (`vegetation::BLOWOUTS_ONLY`; the default stays the
-arc off, the owner's to change; the command line does not say it yet).
+the results' notes (`vegetation::BLOWOUTS_ONLY`; the command line does
+not say it yet). The default stayed the arc off, awaiting a decision —
+superseded on 2026-11-12: see [the swing arc on by
+default](#2026-11-12), above.
 The results table leaves room for the questionable trees' list (it
 covered *Worst points*).
-**Wire clearances: the same treatment** (owner: "also do the same on the
+**Wire clearances: the same treatment** (asked 2026-11-12: "also do the same on the
 wire clearance after"). Part 1: [Wire clearances](../user-guide/wire-clearances.md)
 — what the check answers, the check in seven steps with the existing
 drawings and one new (`check-windows/9-wire-check-step-by-step.svg`), the
@@ -9986,7 +9990,7 @@ for the ground and points between the blowouts
 `zone::RADIAL_POINTS_NOTE`. Hovers say the effect of the rule fields;
 the menu no longer says "in the weather case shown" (every case of the
 rules runs since 2026-10-28).
-**Plugins ship their own help pages** (owner: "do the vegetation next
+**Plugins ship their own help pages** (asked 2026-11-12: "do the vegetation next
 and also the [design-code] plugin functions with the helper pages in the
 plugin itself", then "start the [design-code] plugin pages too"; the
 plugin's name left out, its pages are its own). Until now a plugin could
@@ -10003,8 +10007,8 @@ Plugin manager (both applications) get the plugin's *user guide* /
 6: every check window has its own page) extended to plugins. The public
 example `hello-wasm` ships an overview page with a drawing. [Help
 pages](plugins.md#help-pages).
-**Wire tensions: the same treatment as the vertical clearances** (owner:
-"next do the wire tensions window"). Part 1: [Wire
+**Wire tensions: the same treatment as the vertical clearances** (asked
+2026-11-12: "next do the wire tensions window"). Part 1: [Wire
 tensions](../user-guide/wire-tensions.md) — what it answers, the check
 in five steps (the theory's drawing of T and H and one new,
 `check-windows/wire-tension-check-step-by-step.svg`), every setting
@@ -10025,8 +10029,8 @@ is compared (the horizontal tension) instead of a measure the rule does
 not use. Kept visible: *set the factor*, the status and errors, what
 blocks Run, the footer's time; a result note *NOT ON THE SAFE SIDE* now
 in the warning colour.
-**Safety volumes: the same treatment** (owner, the check windows one by
-one, "and the safety volumes"). Part 1: [Safety
+**Safety volumes: the same treatment** (asked 2026-11-12, the check
+windows one by one: "and the safety volumes"). Part 1: [Safety
 volumes](../user-guide/safety-volumes.md) — what it answers (the space
 work near the line must stay out of), the volumes in six steps with the
 theory's drawings and one new
@@ -10043,7 +10047,7 @@ own (*4 Wind*; *5 Model* holds *Wires by* and the mesh). **A new window
 starts with the swing arc** (band margin 0.15 m, both sides), as the
 clearance windows since today: the arc only adds positions, the volumes
 never smaller; a saved run or setup keeps its wind; `ohl safety-volume
---wind` still defaults to `none` (for the owner to decide). The results
+--wind` still defaults to `none` (awaiting a decision). The results
 now say, written above the table, what they do not hold
 (`safety_volume::safe_side_notes`): the structures rigid (always), a
 windy case at its full blowouts only (no arc, no steps), the jumpers on
@@ -10051,13 +10055,13 @@ their bands without a margin; the window says the last two under the
 wind. Units in the labels (*Margin [m]*, *Tolerance [m]*), hovers saying
 the effect, a *Results* heading with its **user guide ↗**.
 
-**Radial clearances to LiDAR points: said in the results** (owner: "yes
-add the line to the results"). Whenever the radial check measures to
+**Radial clearances to LiDAR points: said in the results** (**Decision
+(2026-11-12):** "yes add the line to the results"). Whenever the radial check measures to
 points of a class, its results carry `zone::RADIAL_POINTS_NOTE`: the
 distance is only to the points scanned, what the scan missed is not
 checked. Not on the safe side, now said rather than only in the guide.
 **Internal clearances: a line of the Clearances group of its own**
-(owner: "move the internal clearances out of the wire clearances. It
+(asked 2026-11-12: "move the internal clearances out of the wire clearances. It
 should be another line with ground clearances and wire clearances").
 Checks › Clearances now has three lines: **Ground clearances**, **Wire
 clearances** and **Internal clearances** (a submenu holding
@@ -10084,7 +10088,7 @@ the fold), and every note of the results — those *NOT ON THE SAFE SIDE*
 or *NOT CHECKED* now in the warning colour. Each field of a rule says
 its effect on hover; units in the labels. No capability removed.
 
-**Radial clearances: the same treatment as the vertical** (owner: "once
+**Radial clearances: the same treatment as the vertical** (asked 2026-11-12: "once
 the vertical clearances are done please apply the exact same treatment to
 the radial clearances"). Part 1: [Radial
 clearances](../user-guide/radial-clearances.md) — what it answers, the
@@ -10106,7 +10110,7 @@ THE SAFE SIDE* note was already shared (window and results). The setup
 order (1 What it checks … 5 Model) and the rules list were already the
 vertical's; hover texts now say the effect and time of *Calculation*,
 *Solved by* and the search distance. **The grey lines into the help**
-(owner: "yes move the grey lines into the help for both"): in both
+(**Decision (2026-11-12):** "yes move the grey lines into the help for both"): in both
 windows each section's and field's explanation is in its **(?)** (the
 short line, then the longer text: `check_help::question_both`,
 `check_ui::section_help`, `check_help::wind_choice_with(.., lines:
@@ -10115,7 +10119,7 @@ false)`); the warnings (the jumpers' note, a band margin below 0.15 m,
 written. The vegetation panel and the safety volumes keep their lines.
 
 **The Magnetic and Electric field windows: a page of their own each,
-the setup reviewed as the vertical clearances' was** (owner: "can you
+the setup reviewed as the vertical clearances' was** (asked 2026-11-12: "can you
 also put the magnetic field and electric field too in the list").
 [Magnetic field](../user-guide/magnetic-field.md): what it answers, how
 it works step by step with the theory's drawings, every setting in the
@@ -10168,17 +10172,17 @@ changes. Fixed on the way: *What it checks* said 16 stretches (24 since
 2026-11-01) and the volume floor's help said 2 GB whatever the memory set
 in Line › Calculation options (now that value).
 
-**The manual inside the applications** (owner: "also the guide book
+**The manual inside the applications** (asked 2026-11-12: "also the guide book
 should be included in the app"). The macOS image (`tools/package-macos.sh`)
 and the release folder (`.github/workflows/release.yml`, so the Windows
 installer and the Linux archive) carry the built book in `book/` beside
 the programs, where Help and the windows' user guide buttons already
 look first; the Markdown sources stay as the fallback. Offline, the
 theory pages' formulas show as their source (MathJax is loaded from the
-internet); bundling it is offered to the owner, not done.
+internet); bundling it is offered, awaiting a decision, not done.
 
 **Magnetic field: no "whole line"; electric field: memory as a setting,
-checked before Run; sheet layout in the background** (owner: "in the
+checked before Run; sheet layout in the background** (asked 2026-11-12: "in the
 magnetic field parameters, I would have the 2000 m limit as default and
 the option for the full line to be removed … we can always increase the
 limit to simulate it"; "on [a real line] when I set the electric field
@@ -10207,7 +10211,7 @@ height, the page is really laggy").
   the window froze for the comparison of every size at each settled
   change.
 
-**A "CAD" navigation scheme in both applications** (owner: "a way to
+**A "CAD" navigation scheme in both applications** (asked 2026-11-12: "a way to
 control the view similarly as in [a common commercial CAD program] so
 that people used to it can also switch the controls to them"; and: "the
 user needs to click on the tools of the hotbar to change it but they
@@ -10228,7 +10232,7 @@ middle turns it and a double middle-click turns it back. Kept per
 application; the controls help follows the scheme.
 
 **The snap point: a red dot where a click would pick, in both
-applications** (owner: "I would like to have a highlight of what I'm
+applications** (asked 2026-11-12: "I would like to have a highlight of what I'm
 clicking on with a transparent red point when I move the mouse that's
 dependent on the snap settings and can be a bit outer from the point
 where I actually click"). While the pointer moves over a view (OHL-Design:
@@ -10248,7 +10252,7 @@ Painter, colour and settings are shared in `ohl_ui::snap_marker`. Not in
 OHL-Structure's Detail view yet.
 
 **Vertical clearances: a page of its own, defaults, the rules list, the
-cut view** (owner: "let's start with the vertical clearances. First I
+cut view** (asked 2026-11-12: "let's start with the vertical clearances. First I
 would like to have a link to the user guide as now but with a better page
 specifically for vertical clearances that explains the parameters, how
 it's solved and visually shows what it does. Most of the drawings already
@@ -10275,7 +10279,8 @@ page and the vegetation panel's wind link to it.
 Part 2, the window. **Defaults**: a new vertical window (and a rule file
 without `[wind]`) starts with the swing arc on, the band margin 0.15 m,
 the wind from both sides (`clearance_zones::default_wind`; the radial
-window keeps the arc off, the owner's words being the vertical window's);
+window keeps the arc off, the words asked being the vertical window's —
+changed the same day: see [the radial clearances](#2026-11-12), above);
 the zone was already 1 m / 0.2 m. Why other values were seen: a rule file
 or preset whose rules gave no `vertical_band` / `vertical_depth` set the
 window's zone to the `ohl line` band (0.5 m, 0 m for a ground rule) and a
@@ -10315,7 +10320,7 @@ the same two points in the 3D view, the controls following a scheme
 change).
 
 **A plugin removed or installed again asks again for more time or
-memory** (owner: "if a plugin that requires more time or memory to work
+memory** (asked 2026-11-12: "if a plugin that requires more time or memory to work
 was accepted. if we uninstall it and reinstall it it should ask again").
 What the user allowed is kept per plugin version in the shared plugin
 settings; removing a plugin in the plugin manager, or installing it
@@ -10325,9 +10330,9 @@ copied or deleted by hand is not noticed.
 
 ## 2026-11-11
 
-**Completing the code-check plugin interface: decided, not built yet (owner, 2026-11-11)**
+**Completing the code-check plugin interface: decided, not built yet (2026-11-11)**
 
-The owner: "you can go ahead". What is decided here is the shape; none
+**Decision (2026-11-11):** "you can go ahead". What is decided here is the shape; none
 of it is built yet — the interface is as the entry below describes it
 (members only, run by OHL-Structure only).
 
@@ -10384,7 +10389,8 @@ of it is built yet — the interface is as the entry below describes it
   6. the two codes' validation benchmarks and theory pages running
      against the plugins;
   7. the pole export (above), for the pole codes only.
-- **Proposed order for the move** (to be confirmed by the owner):
+- **Proposed order for the move** (approved on 2026-11-17, see [SIA
+  263:2013 moved out of the core](#2026-11-18)):
   1. finish items 1 to 4;
   2. SIA 263:2013 first — the younger of the two in the core and not the
      default, so a mistake in the move cannot change a default result;
@@ -10403,9 +10409,9 @@ of it is built yet — the interface is as the entry below describes it
      ASCE 10-97, no file is rewritten and no file version is raised for
      it; `simple` stays in the core.
 
-**A plugin interface for the members' code check (owner, 2026-11-11)**
+**A plugin interface for the members' code check (decided 2026-11-11)**
 
-The owner: "Go ahead with the interface first once done we'll move the
+**Decision (2026-11-11):** "Go ahead with the interface first once done we'll move the
 codes into plugins"; earlier: "maybe the code check should actually be
 moved out of the core in plugins that can access the infos they need.
 Same as for the rules in the clearances". Built, in active development
@@ -10488,9 +10494,9 @@ Same as for the rules in the clearances". Built, in active development
   Member details says "resistance: from <plugin> after a run". Details:
   [plugins.md](plugins.md#member-checks).
 
-**Level 4 and the option "joint details in the calculation" (owner, 2026-11-11)**
+**Level 4 and the option "joint details in the calculation" (decided 2026-11-11)**
 
-The owner: "the structural calculations should be kept on their simpler form with an option to consider the full joint once it's modelled, maybe as a level 4 structure. Without the full joint details it should be level 3". Built, in active development (not approved yet).
+**Decision (2026-11-11):** "the structural calculations should be kept on their simpler form with an option to consider the full joint once it's modelled, maybe as a level 4 structure. Without the full joint details it should be level 3". Built, in active development (not approved yet).
 
 - **Level 4** (`Detail::Joints`, "full design with joint details"): a
   level 3 lattice whose every checked member end has its joint detail —
@@ -10533,9 +10539,9 @@ The owner: "the structural calculations should be kept on their simpler form wit
   "40 to do" of the example tower were 40 advice items (X-braces crossing
   without a joint).
 
-**An internal clearance rule by the system's insulation level (owner, 2026-11-11)**
+**An internal clearance rule by the system's insulation level (decided 2026-11-11)**
 
-The owner: "Insulation level stays in the plugin for the preset but if
+**Decision (2026-11-11):** "Insulation level stays in the plugin for the preset but if
 it needs to be in the core to apply it to the clearances I would put it
 in the core." It is needed in the core for one check: the internal
 clearances are run by the core and could not tell a circuit's level, so
@@ -10553,8 +10559,8 @@ a preset had to give the stricter (high) row to every conductor.
 - **Never skipped silently.** A circuit whose voltage only rules of the
   other level take is said once: "NOT CHECKED, NOT ON THE SAFE SIDE: no
   internal rule for <circuit> (insulation high)". (A voltage that no
-  rule names at all is not said today, as before — seen on the way, for
-  the owner.)
+  rule names at all is not said today, as before — seen on the way,
+  open.)
 - **Earth wires** have no system: not parts, as before.
 - **Named in the results**: the rule's name with its condition,
   `Phase to steel (insulation low)`, in the rows, the CSV and
@@ -10568,10 +10574,10 @@ a preset had to give the stricter (high) row to every conductor.
 - **Not touched:** the plugin interface; a plugin's own
   `insulation_level` column stays the preset's.
 
-**"Down to the ground" by default for the terrain's classes (owner, 2026-11-11)**
+**"Down to the ground" by default for the terrain's classes (decided 2026-11-11)**
 
-On the open question which classes take `to_ground` by default, the
-owner: "use the same as for the TIN; if none then mention it."
+On the open question which classes take `to_ground` by default,
+**Decision (2026-11-11):** "use the same as for the TIN; if none then mention it."
 
 - **The set.** The classes the terrain surface is built from: those with
   the **ground role** in the class scheme in use
@@ -10655,7 +10661,7 @@ owner: "use the same as for the TIN; if none then mention it."
 - **What is not, and why.** **No law, no coefficient, no citation of a
   law.** The sources are not in hand: Harvey & Larson, IEEE Trans.
   PAS-89 no. 3, 1970, pp. 380–386; CIGRE WG 22.05, Electra 75, 1981,
-  pp. 63–98 — to be supplied by the owner. Nothing is typed from memory;
+  pp. 63–98 — still to be supplied. Nothing is typed from memory;
   the theory page names what is missing; the family of forms is the
   design note's and is not confirmed against the sources (the format is
   unreleased and may change). Tests and benchmarks use invented
@@ -10692,8 +10698,8 @@ owner: "use the same as for the TIN; if none then mention it."
   not zero; OHL XML attributes of `<object>`.
 - **The keys are not the design's.** The design names them `across` and
   `along`; those keys are already a box shape's sizes on the same object
-  (JSON and XML). Hence `force_across` / `force_along` — the owner may
-  rename them before approval (unreleased).
+  (JSON and XML). Hence `force_across` / `force_along` — they may be
+  renamed before approval (unreleased).
 - **Ruling span.** It leaves point loads out; it now says so on the
   section in every weather case, naming them — the constant forces and
   (the design's recommendation, taken) the weights it always left out,
@@ -10743,7 +10749,7 @@ owner: "use the same as for the TIN; if none then mention it."
   through the line: their load states are loads per metre, which a
   weather case cannot give exactly.
 
-**Stringing at a final condition and by catenary constant (roadmap O22 item 3; owner "go ahead and through with O22 too")**
+**Stringing at a final condition and by catenary constant (roadmap O22 item 3; decided: "go ahead and through with O22 too")**
 
 - **What.** A section's stringing value may hold *after creep* or
   *after load* (`"condition": "creep" | "load"`), and may be a catenary
@@ -10773,9 +10779,9 @@ owner: "use the same as for the TIN; if none then mention it."
 - **Validation.** `finstr-001…004`: the references of `tbcreep-001`,
   `tbcreep-002` and `nlstate-001` run backwards.
 
-**Line parameter totals over the wires' length (owner, 2026-11-11)**
+**Line parameter totals over the wires' length (decided 2026-11-11)**
 
-The owner approved roadmap O23 item 1 ("go ahead"). A span's totals were
+**Decision (2026-11-11):** roadmap O23 item 1 approved ("go ahead"). A span's totals were
 its values per kilometre times its horizontal length: low by the sag
 (0.1–0.3 %, said) and by the slope (1.5 % at 10°, 6.4 % at 20°, not
 said).
@@ -10807,9 +10813,9 @@ said).
   10° with 12 m of sag: 1.77 % more), each computed.
 - The magnetic and electric fields do not use these totals.
 
-**A current per wire for the magnetic field; balanced input says what it leaves out (owner, 2026-11-11)**
+**A current per wire for the magnetic field; balanced input says what it leaves out (decided 2026-11-11)**
 
-The owner approved roadmap O23 item 2 ("go ahead"). One balanced current
+**Decision (2026-11-11):** roadmap O23 item 2 approved ("go ahead"). One balanced current
 per circuit was the only input; an unbalance leaves a net current, which
 governs the field far from the line, and balanced input has none.
 
@@ -10845,9 +10851,9 @@ governs the field far from the line, and balanced input has none.
 - **Not done.** The electric field takes no per-phase voltages; a typed
   earth wire current is one value for all its spans.
 
-**The highest operating voltage and the insulation level of a system; the electric field's voltage (owner, 2026-11-11)**
+**The highest operating voltage and the insulation level of a system; the electric field's voltage (decided 2026-11-11)**
 
-The owner approved roadmap O23 item 4 ("go ahead") and added: "maybe in
+**Decision (2026-11-11):** roadmap O23 item 4 approved ("go ahead"), with: "maybe in
 the circuit table or system table where the voltage is given, it could
 also be given the maximal operating voltage and maybe the insulation too
 (high or low) for the cases where it's needed and by default it takes
@@ -10876,7 +10882,7 @@ high."
 - **Plugins.** Neither value was added to the plugin interface's records
   (`system-info`, `wire-group`): a record field changes the interface,
   which stays 0.3. A plugin sees them only in the line file JSON handed
-  to an exporter. Open for the owner: an interface raise to hand them
+  to an exporter. Open question: an interface raise to hand them
   to the design-code hooks.
 - **A plugin column of the same name** (a plugin may declare its own
   `insulation_level` column) cannot collide: it is stored as
@@ -10891,9 +10897,9 @@ high."
   table changes nothing (a cell equal to what it shows is not an edit):
   an explicit `high` is reached from `low`, or in the file.
 
-**Trees without ground nearby are listed as questionable (owner, 2026-11-11)**
+**Trees without ground nearby are listed as questionable (decided 2026-11-11)**
 
-The owner approved roadmap O25 item 1 ("go ahead"). A vegetation point
+**Decision (2026-11-11):** roadmap O25 item 1 approved ("go ahead"). A vegetation point
 with no ground below it, or no ground point within the search distance,
 has no tree base: its fall-in was not worked out and it was only
 counted — not on the safe side for that point, and nowhere to be found.
@@ -10926,9 +10932,9 @@ counted — not on the safe side for that point, and nowhere to be found.
   give the coordinates); a guessed base (the nearest ground height) was
   not taken: it would turn an unknown into a number.
 
-**A vertical clearance rule "down to the ground" (owner, 2026-11-11)**
+**A vertical clearance rule "down to the ground" (decided 2026-11-11)**
 
-The owner approved roadmap O24 item 1 ("go ahead"). A vertical rule
+**Decision (2026-11-11):** roadmap O24 item 1 approved ("go ahead"). A vertical rule
 looks above and below each point within its band in plan; a wire passing
 beside a tall object, below its top, was measured upwards to the top and
 could pass — on the unsafe side unless the class also had a radial rule
@@ -10964,7 +10970,7 @@ or a screen.
   tick for a rule with LiDAR classes, its effect and its time on hover;
   the row says "down to the ground".
 
-**Some subconductors of a bundle broken (roadmap O22 item 7; owner "Go ahead with the braces then O22")**
+**Some subconductors of a bundle broken (roadmap O22 item 7; decided: "Go ahead with the braces then O22")**
 
 - **What.** `[[case.broken]] subconductors = k`: k of the n
   subconductors of a bundle break in the span. None given, or n: the
@@ -11003,7 +11009,7 @@ or a screen.
 - No schema page exists under `docs/schema/` for load case files; the
   data model and the user guide carry the change.
 
-**A share of a span's pull per wire set at a shared attachment point (roadmap O22 item 7; owner "Go ahead with the braces then O22")**
+**A share of a span's pull per wire set at a shared attachment point (roadmap O22 item 7; decided: "Go ahead with the braces then O22")**
 
 - **What was wrong.** A structure load case's `sets` only picked the
   points; `back` / `ahead` then scaled the **point's** pull. At a point
@@ -11029,7 +11035,7 @@ or a screen.
   effect. No schema page exists under `docs/schema/` for this file; the
   data model and the user guide carry it.
 
-**The bimetallic model said on the results (roadmap O22 item 1; owner "Go with O22 but not 2 4 and 5", 2026-11-10)**
+**The bimetallic model said on the results (roadmap O22 item 1; decided 2026-11-10: "Go with O22 but not 2 4 and 5")**
 
 - **The premise corrected.** The roadmap item first said the default
   (the outer strands in compression without limit) gave the smaller hot
@@ -11063,10 +11069,10 @@ or a screen.
   19 and 20 are cited as the brochure cites them: the papers themselves
   were not at hand, said in the theory page.
 
-**Braces seated and cut against built-up members (owner, 2026-11-11)**
+**Braces seated and cut against built-up members (decided 2026-11-11)**
 
-The owner, after the built-up sections were drawn as their parts: "Go
-ahead with the braces". An angle bolted onto a built-up member ran uncut
+**Decision (2026-11-11)**, after the built-up sections were drawn as
+their parts: "Go ahead with the braces". An angle bolted onto a built-up member ran uncut
 to the work point, through the leg's steel, because the seat and the cut
 needed a single angle at both ends.
 
@@ -11102,9 +11108,9 @@ needed a single angle at both ends.
   left as it is: a single angle seated on the inner face of a single
   angle is cut at that angle's heel, not past its other leg's thickness.
 
-**Plans and sheets: a name of one's own; name and folder last (owner, 2026-11-11)**
+**Plans and sheets: a name of one's own; name and folder last (decided 2026-11-11)**
 
-The owner: "for all plans, I would like the path to be given to be the
+Asked (2026-11-11): "for all plans, I would like the path to be given to be the
 last thing to do, as well as the possibility to give the plan a name,
 not just the export name given by the app."
 
