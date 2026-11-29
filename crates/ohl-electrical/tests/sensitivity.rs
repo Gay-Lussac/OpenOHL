@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The field settings' sensitivity on the example double circuit
-//! (`examples/electrical`, two spans), for the theory pages (owner,
+//! (`examples/electrical`, two spans), for the theory pages (decided
 //! 2026-11-01: "give indications on the cutoffs and the improvement with
 //! better grids"): run by hand, release build —
 //! `cargo test --release -p ohl-electrical --test sensitivity -- --ignored --nocapture`.

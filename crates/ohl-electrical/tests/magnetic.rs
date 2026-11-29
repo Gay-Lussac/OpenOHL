@@ -497,7 +497,7 @@ fn cut_at(at: magnetic::CutAt) -> magnetic::CutSpec {
     }
 }
 
-/// A cut is placed on the alignment (owner, 2026-10-31: "cuts are made on
+/// A cut is placed on the alignment (decided 2026-10-31: "cuts are made on
 /// the alignment not the circuits or span"): at an angle point along the
 /// bisector, on exactly the plane the cross-section panels take
 /// (`ohl_line::route::plane_at`, which OHL-Design's panels call); the span
@@ -978,7 +978,7 @@ fn a_section_given_backwards_carries_the_current_on() {
     assert!((a - b).abs() < 1e-2 * a, "{a} {b}");
 }
 
-/// Currents in and out at a circuit's end points (owner, 2026-10-29):
+/// Currents in and out at a circuit's end points (decided 2026-10-29):
 /// the jumpered example's circuit North has its ends at T1 and T3; 1000 A
 /// in at T1 and out at T3 is the circuit's 1000 A along the line, in at T3
 /// the same reversed; the ends are listed; a sum not 0, a structure not an
@@ -1082,7 +1082,7 @@ fn per_phase(circuit: &str, amps: [f64; 3], angles: [f64; 3]) -> Vec<magnetic::P
         .collect()
 }
 
-/// A current per wire (owner, 2026-11-11). The phases typed at the
+/// A current per wire (decided 2026-11-11). The phases typed at the
 /// balanced values give the balanced field; three equal in-phase currents
 /// (a pure net current of 3 × 100 A) give, far from the line, the field
 /// of one conductor carrying their sum, μ0 I / (2π d) = 0.12 µT at 500 m
@@ -1260,7 +1260,7 @@ fn currents_per_phase_and_the_net_current() {
     assert!(e.contains("give one of the two"), "{e}");
 }
 
-/// An earth wire's current typed instead of computed (owner,
+/// An earth wire's current typed instead of computed (decided
 /// 2026-11-11): typed at the value the phases induce, the field is the
 /// induced one's; it is carried with the earth wire currents off, in
 /// every span; alone (no phase current) it is one conductor's field, as
@@ -1402,7 +1402,7 @@ fn an_earth_wire_current_typed() {
 }
 
 /// A cut that cannot be placed (a span that does not exist) does not stop
-/// the others (owner, 2026-11-14): the good cut computed, the bad one said
+/// the others (decided 2026-11-14): the good cut computed, the bad one said
 /// in the notes as not computed, with why.
 #[test]
 fn a_failed_cut_leaves_the_others() {

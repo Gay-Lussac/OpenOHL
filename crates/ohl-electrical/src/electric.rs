@@ -3,10 +3,10 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The electric field of the line (roadmap O18 step 5; built, in active
-//! development, not approved yet; owner, 2026-10-29: "E field comes after
+//! development, not approved yet; decided 2026-10-29: "E field comes after
 //! this").
 //!
-//! **Charges.** From the cross-section where they are (owner,
+//! **Charges.** From the cross-section where they are (decided
 //! 2026-10-31: from the span's mean cross-section they read the field 3–4 %
 //! low where the wires hang lowest, against hvlbuzz): the potential
 //! coefficients of the line parameters (a perfectly conducting earth, air
@@ -28,7 +28,7 @@
 //! steel when asked ([`SteelMember`], pieces held at zero potential); or,
 //! the faster choice, at every point a plane fitted to the terrain under
 //! it ([`Settings::ground_radius`]) and the images of all charges in it
-//! (owner, 2026-10-29: exact for level or evenly sloping ground — a
+//! (decided 2026-10-29: exact for level or evenly sloping ground — a
 //! simplification on uneven ground). **2D** ([`Model::TwoD`]): the cross-section's wires as
 //! infinite line charges over level ground at the cross-section.
 //!
@@ -266,7 +266,7 @@ pub struct Charges3d {
     steel: Vec<SteelPiece>,
 }
 
-/// An earthed steel member of a structure (owner, 2026-10-31: the steel
+/// An earthed steel member of a structure (decided 2026-10-31: the steel
 /// near the pylons, off by default): its axis (structure's members as
 /// placed, m) and its radius (half its section's width, m).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -458,7 +458,7 @@ pub struct Settings {
     pub step: f64,
     /// The profiles; empty: every span at its lowest point.
     pub stations: Vec<StationSpec>,
-    /// Profiles computed at all (owner, 2026-11-01: asked for apart from
+    /// Profiles computed at all (decided 2026-11-01: asked for apart from
     /// the cuts and volumes; off: no profile, `stations` aside).
     pub profiles: bool,
     /// Given points.
@@ -469,23 +469,23 @@ pub struct Settings {
     /// side, m (3D).
     pub ground_radius: f64,
     /// The ground: a tiled conducting floor around each profile, group of
-    /// points, cut and volume (the default; owner, 2026-10-29: "keep the
+    /// points, cut and volume (the default; decided 2026-10-29: "keep the
     /// tiled implementation"), or a plane under each point (quick: not
     /// conservative on bumps, see the theory).
     pub ground_model: GroundModel,
     /// With the tiled floor: the tiles' side under the cuts across the
-    /// line, m (owner, 2026-10-29: coarser by default, a parameter).
+    /// line, m (decided 2026-10-29: coarser by default, a parameter).
     pub cut_tile: f64,
     /// With the tiled floor: the tiles' side under the volumes, m (the
     /// floor along the volume's whole run and `volume_margin` beyond).
     pub volume_tile: f64,
     /// With the tiled floor: how far the floor under a volume reaches
-    /// beyond it every way, m (owner, 2026-11-01: a setting;
+    /// beyond it every way, m (decided 2026-11-01: a setting;
     /// [`VOLUME_MARGIN`] by default); also each part's floor of a volume
     /// too large for one ([`volume_parts`]).
     pub volume_margin: f64,
     /// 3D: the stretches each span is cut into, each at the charge of its
-    /// own cross-section (owner, 2026-11-01: a parameter; [`STRETCHES`]
+    /// own cross-section (decided 2026-11-01: a parameter; [`STRETCHES`]
     /// by default).
     pub stretches: usize,
     /// The jumpers carry their phase's charge (3D).
@@ -498,7 +498,7 @@ pub struct Settings {
     pub volumes: Vec<magnetic::VolumeSpec>,
     /// The levels drawn, kV/m, ascending: display only.
     pub levels: Vec<f64>,
-    /// The structures' steel, earthed (owner, 2026-10-31: off by default,
+    /// The structures' steel, earthed (decided 2026-10-31: off by default,
     /// none): solved with each tiled floor it stands on; not with the
     /// plane under each point nor in 2D (said).
     pub steel: Vec<SteelMember>,
@@ -656,7 +656,7 @@ pub struct VoltageUsed {
 /// The voltages used, by circuit label.
 pub(crate) type VoltagesUsed = BTreeMap<String, VoltageUsed>;
 
-/// A circuit's voltage between phases, kV (owner, 2026-11-11): the one
+/// A circuit's voltage between phases, kV (decided 2026-11-11): the one
 /// given for the run, else its system's highest operating voltage where
 /// the line gives one, else its nominal voltage.
 pub fn circuit_voltage(
@@ -827,10 +827,10 @@ pub fn charges(wires: &[Wire], volts: &[C]) -> Option<Vec<C>> {
 type ChargeMap = BTreeMap<(String, usize), Vec<(f64, C)>>;
 
 /// The stretches a span is cut into along its length for the 3D charges,
-/// each at the charge of the cross-section at its middle (owner,
+/// each at the charge of the cross-section at its middle (decided
 /// 2026-10-31): the charge follows the sag (from the span's mean
 /// cross-section it read the field 3–4 % low at midspan against hvlbuzz).
-/// 24 by default (owner, 2026-11-01: "increase a bit the default";
+/// 24 by default (decided 2026-11-01: "increase a bit the default";
 /// [`Settings::stretches`]): measured on the example double circuit
 /// against 64, a profile's largest value 1: 7 % off near a structure,
 /// 4: 1.2 %, 8: 0.16 %, 16: 0.03 %, 24: 0.005 %, the time unchanged.
@@ -1256,7 +1256,7 @@ pub fn run_keeping(
             }
         }
     }
-    // The profiles' floors solved side by side (owner, 2026-10-31: "see
+    // The profiles' floors solved side by side (decided 2026-10-31: "see
     // for time optimisations"; a floor's dense system takes seconds on one
     // core): several at once, each with its own memory.
     let mut profile_floors: Vec<Option<Floor>> = (0..stations.len()).map(|_| None).collect();
@@ -1515,7 +1515,7 @@ pub fn run_keeping(
     if model3d.is_some() {
         let kv = |ps: &[[f64; 3]]| -> Vec<f64> { e_at(ps).into_iter().map(|e| e / 1e3).collect() };
         let views = src.line.alignment_views();
-        // Each cut on its own (owner, 2026-11-14): one that fails is said
+        // Each cut on its own (decided 2026-11-14): one that fails is said
         // in the notes, the others computed.
         let mut failed: Vec<String> = Vec::new();
         for (k, c) in settings.cuts.iter().enumerate() {
@@ -1668,7 +1668,7 @@ pub fn run_keeping(
                             &name,
                         )?
                     } else {
-                        // Too large for one floor (owner, 2026-11-01):
+                        // Too large for one floor (decided 2026-11-01):
                         // a floor per part, each lattice point taking
                         // its part's.
                         let mut floors = Vec::with_capacity(parts);
@@ -1776,7 +1776,7 @@ pub fn run_keeping(
 // ---------------------------------------------------------------------------
 // The reference ground: a tiled conducting floor.
 
-/// The ground as a conducting floor of tiles (owner, 2026-10-29: "a
+/// The ground as a conducting floor of tiles (decided 2026-10-29: "a
 /// comparison with a tiled floor … in a valley area as well as flatland").
 /// Around a profile's station, square tiles of side `fine` within
 /// `fine_along` along the line and the profile's width and `fine_margin`
@@ -1944,7 +1944,7 @@ impl Floor {
     /// line from the first to the last of `core`), every tile whose centre
     /// lies within `reach` of the line `core` (plan points) in plan,
     /// solved under `charges`; the ground's elevation from `ground`
-    /// (owner, 2026-11-01: the floor of a part of a volume, the ground
+    /// (decided 2026-11-01: the floor of a part of a volume, the ground
     /// within the margin by distance — a line angle's other leg, a line
     /// nearby — and no tiles folding over each other at an angle).
     pub fn around(
@@ -2081,7 +2081,7 @@ fn plan_cells(core: &[[f64; 2]], reach: f64, tile: f64) -> Vec<(f64, f64)> {
 }
 
 /// How a volume of `length` along its run and `width` either side is
-/// floored (owner, 2026-11-01: "split only when it doesn't fit"): one
+/// floored (decided 2026-11-01: "split only when it doesn't fit"): one
 /// floor along the whole run and `margin` beyond when it fits
 /// [`floor_memory`] — `(1, its tiles)` —, else `parts` equal parts of the
 /// run each with its own floor over the ground within `width + margin`
@@ -2110,7 +2110,7 @@ pub fn floor_bytes(tiles: usize) -> f64 {
 
 /// The smallest tile, m, from `from` up in steps of 0.5 m to `to`, whose
 /// floor (`tiles` of a tile size) fits [`floor_memory`]: what a window
-/// offers at least, so that a run is not refused for its memory (owner,
+/// offers at least, so that a run is not refused for its memory (decided
 /// 2026-11-12). `None`: not even `to` fits.
 pub fn smallest_tile(from: f64, to: f64, tiles: impl Fn(f64) -> usize) -> Option<f64> {
     let mut t = from;
@@ -2123,11 +2123,11 @@ pub fn smallest_tile(from: f64, to: f64, tiles: impl Fn(f64) -> usize) -> Option
     None
 }
 
-/// The most memory one floor may take by default, bytes (owner,
+/// The most memory one floor may take by default, bytes (decided
 /// 2026-10-31: laptops of 16 to 32 GB): 2 GB, some 11 000 tiles. A larger
 /// floor is refused, said, rather than slowing the computer down by
 /// swapping. The applications may set another limit
-/// ([`set_floor_memory`]; owner, 2026-11-12: a setting of the whole
+/// ([`set_floor_memory`]; decided 2026-11-12: a setting of the whole
 /// software, offered up to the memory this computer has).
 pub const FLOOR_MEMORY: f64 = 2.0e9;
 
@@ -2381,7 +2381,7 @@ fn solve_floor(
             });
         }
     });
-    // LU with partial pivoting on all cores (faer; owner, 2026-10-31: some
+    // LU with partial pivoting on all cores (faer; decided 2026-10-31: some
     // 20 times nalgebra's on one core at 4 600 tiles, the same values to
     // 1e-14).
     let lu = faer::MatRef::from_column_major_slice(&table, n, n).partial_piv_lu();
@@ -2497,7 +2497,7 @@ type LineCharge = (f64, f64, Vec<(f64, C)>);
 
 /// A cross-section's line charges for the 2D model: (across, height above
 /// the cross-section's ground, per frequency the charge per metre), from
-/// its own wires (owner, 2026-10-31: against hvlbuzz the span's mean
+/// its own wires (decided 2026-10-31: against hvlbuzz the span's mean
 /// cross-section read the field 3–4 % low where the wires hang lowest):
 /// \\( q = P^{-1} V \\) of this cross-section, the bundle's charge shared by
 /// its subconductors.
@@ -2642,7 +2642,7 @@ pub fn csv(e: &ElectricField) -> String {
 mod tests {
     use super::*;
 
-    /// Earthed steel solved with the floor (owner, 2026-10-31): a long
+    /// Earthed steel solved with the floor (decided 2026-10-31): a long
     /// earthed bar parallel to a charged wire over flat ground takes the
     /// induced charge of 2D, \\( q_2 = -\frac{p_{21}}{p_{22}} q_1 \\) (the
     /// potential coefficients with images): the field 1 m above the ground
@@ -2811,7 +2811,7 @@ mod tests {
     /// Exact: a long wire 20 m above the bottom of a 90° V-valley (its
     /// sides z = |y|): the charge and three images (a 90° wedge). The
     /// plane under each point and the tiled floor against it, 1 m above the
-    /// ground across the valley (owner, 2026-10-29: "can you test the per
+    /// ground across the valley (decided 2026-10-29: "can you test the per
     /// point plane too?").
     #[test]
     fn a_v_valley_exactly() {

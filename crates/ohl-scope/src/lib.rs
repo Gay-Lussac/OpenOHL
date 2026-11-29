@@ -13,7 +13,7 @@
 //!   too; the reach is the largest of the wire rules' and grows with what
 //!   is found (the voltages met, the highest wire) until it holds.
 //! - [`fields`]: the magnetic field with the lines within the field
-//!   distance (500 m, owner 2026-11-16) — the wires beyond it left out:
+//!   distance (500 m, decided 2026-11-16) — the wires beyond it left out:
 //!   **NOT ON THE SAFE SIDE**, said in every result.
 //! - [`loads`]: the loads on shared towers (twins of other lines) with
 //!   every line's sections on them, under each line's load cases, the

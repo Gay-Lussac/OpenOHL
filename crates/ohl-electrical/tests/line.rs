@@ -225,7 +225,7 @@ fn sloping(rise: f64) -> Line {
     Line::from_json(&v.to_string()).unwrap()
 }
 
-/// The totals are taken over the wires' own length (owner, 2026-11-11),
+/// The totals are taken over the wires' own length (decided 2026-11-11),
 /// not the span's horizontal length: per span the mean of the circuit's
 /// phases, each along the wire as solved.
 ///
@@ -371,7 +371,7 @@ fn earth_wire_and_methods() {
     }
 }
 
-/// Soil resistivities measured at the structures (owner, 2026-10-27): a
+/// Soil resistivities measured at the structures (decided 2026-10-27): a
 /// span takes the geometric mean of its two structures' (one measured:
 /// that one; none: the line's). Measured the same everywhere gives what
 /// the line's own value gives; a span without either is said assumed.

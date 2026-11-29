@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The **lightning shielding check** (owner, 2026-10-31; built, in active
+//! The **lightning shielding check** (decided 2026-10-31; built, in active
 //! development, not approved yet): whether the shielding wires keep
 //! lightning off the phase conductors, in cross-sections square to each
 //! span every `step` m, the wires as solved in a weather case — by a
@@ -657,7 +657,7 @@ pub fn runs(rules: &[LightningRule], names: &[&str], checked: usize) -> Vec<(usi
 /// line's order (an error: the section left out, said).
 pub type Solved = Vec<Result<ohl_line::solve::SectionShape, String>>;
 
-/// Runs `rules` over weather `cases` (owner, 2026-11-01: the shielding
+/// Runs `rules` over weather `cases` (decided 2026-11-01: the shielding
 /// wires may hang in other weather cases and calculations than the
 /// phases): each rule in each of its cases among the first `checked`
 /// ([`runs`]), the sections it shields taken from the shielding wires'
@@ -858,7 +858,7 @@ pub fn check(
         }
     }
     // The wires not reaching the cross-sections next to their structures:
-    // one note (owner, 2026-10-31: one warning, not a long list).
+    // one note (decided 2026-10-31: one warning, not a long list).
     const SHORT: &str = ": the wire does not reach the cross-sections next to its structures (its strings do), left out there";
     let short: Vec<String> = report
         .notes
@@ -918,7 +918,7 @@ fn check_span(
         Default::default();
     let mut cuts = Vec::new();
     // At the middle of each step, each standing for one step, and at the
-    // span's two structures (owner, 2026-11-15, "yes if fast else only as
+    // span's two structures (decided 2026-11-15, "yes if fast else only as
     // today": an exposure shorter than a step at a structure, where the
     // phases hang highest, is no longer missed; measured on the example:
     // 2.5 % more computing time, under 0.02 s). Each cut stands for half
