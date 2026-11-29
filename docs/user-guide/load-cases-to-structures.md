@@ -30,9 +30,9 @@ Each word means one thing, everywhere in OpenOHL.
 | Word | What it is | Where it is kept |
 |---|---|---|
 | **Weather case** | Wind, ice and temperature. No factors. | The weather case file (`.ohlwc`) of the project ([Weather cases](weather.md)). |
-| **Load case** | A weather case, the wires' condition (as strung, after creep…) and factors (vertical, transverse, longitudinal, strength φ); optionally the wind, ice and snow on the structures, broken or removed wires, *use local conditions*. Written in the Load cases library form or by a design-code plugin. | The load case library (`.ohllc`) of the project ([Load cases](loads.md)). |
+| **Load case** | A weather case, the wires' condition (as strung, after creep…) and factors (vertical, transverse, longitudinal, strength φ); optionally the wind, ice and snow on the structures, broken or removed wires, *use local conditions*, the ice and wind on single spans relative to the structure (span rules, version 8). Written in the Load cases library form or by a design-code plugin. | The load case library (`.ohllc`) of the project ([Load cases](loads.md)). |
 | **Structure group** | Structures — picked by hand (per position, the first way), or by rules (types, line angle, station, dead end: an optional helper) — and the load cases of the library they take. A structure takes the cases of all its groups; in no group, every case; in groups ticking none, none. | The line file (`structure_groups`, version 18). |
-| **Own list** (of a load case) | The structures picked for, or excluded from, one load case, ticked where the case is defined (Load cases… › 8 Applies to). Picked: the case on top of their groups'; excluded: not that case, whatever their groups give. | The line file, as a structure group with `load_case` (version 18). |
+| **Own list** (of a load case) | The structures picked for, or excluded from, one load case, ticked where the case is defined (Load cases… › 9 Applies to). Picked: the case on top of their groups'; excluded: not that case, whatever their groups give. | The line file, as a structure group with `load_case` (version 18). |
 | **Library case** (in OHL-Structure) | A load case of the structure's groups, rebuilt as a load case of OHL-Structure with the library's factors (the wires' forces, the self weight, the wind, ice and snow on the body). Read-only there. | The line-values file `<type>.<structure>.line-values.json`, written by OHL-Design. |
 | **Extra load case** | A load case you make in OHL-Structure: *1. line forces* (a library case's **unfactored** forces × your factors, at the points you choose, with shares of the back and ahead pull — broken-wire cases too) and *2. loads on the structure itself*. | The structure type file (`.ohls`); `.ohlslc` only to copy cases. |
 | **Typed values** | Numbers typed over the load table (a client's load tree, a value checked by hand). They replace the computed value of that row. | `<type>.<structure>.loads.csv`, per placed structure, kept in the project. |
@@ -70,7 +70,7 @@ Each word means one thing, everywhere in OpenOHL.
 | Window | What you do there |
 |---|---|
 | Line › Criteria › **Weather cases** | The weather. No factors here. |
-| Line › Structures › **Load cases…** | The load cases: weather case, wires, factors, broken and removed wires, wind, ice and snow on the structures, *use local conditions* ([the form](loads.md#the-load-cases-library-a-form)); and in its **8 Applies to**, which structures take each case — a list of every structure with how it gets the case, ticked on or off per structure ([Applies to](loads.md#applies-to-which-structures-take-the-case)). |
+| Line › Structures › **Load cases…** | The load cases: weather case, wires, factors, broken and removed wires, wind, ice and snow on the structures, *use local conditions* ([the form](loads.md#the-load-cases-library-a-form)); and in its **9 Applies to**, which structures take each case — a list of every structure with how it gets the case, ticked on or off per structure ([Applies to](loads.md#applies-to-which-structures-take-the-case)). |
 | Line › Structures › **Load cases per group…** | The groups of structures and the cases each takes ([its page](load-cases-per-group.md)). The Structures table's **load cases** column and a structure's **Properties › Load cases** show its groups and cases. |
 | Checks › **Structure loads** | The line's check of every structure, in the cases ticked there. **Use local conditions** applies the structures' local factors to every case. |
 | **Open in OHL-Structure…** (a placed structure) | Starts OHL-Structure with this place's loads. |
@@ -121,7 +121,7 @@ group](load-cases-per-group.md)):
   station, dead end) gains or loses structures as the line is edited;
   the usage notes and OHL-Structure's status block say which groups a
   structure is in.
-- Then each case's **own list** (Load cases… › 8 Applies to): picked
+- Then each case's **own list** (Load cases… › 9 Applies to): picked
   there, a structure takes that case too (in no group it has every case
   already); excluded there, it does not take that case — exactly that
   one, said in the Structures table, its Properties, the groups window
@@ -166,6 +166,17 @@ in OHL-Structure and read its results there.
 
 - `ice (span 2 broken)`: one break of a library case breaking every span
   in turn; each break is a case of its own in OHL-Structure.
+- `unbalanced ice (back and ahead swapped)`: one way of a library case
+  with span rules (ice and wind on single spans, version 8,
+  [Load cases](loads.md#version-8-ice-and-wind-on-single-spans-casespans));
+  each way is a case of its own in OHL-Structure (`(as written)`,
+  `(back and ahead swapped)`, `(left and right swapped)`, both swapped).
+  The rules are relative to the structure: the line forces a placed
+  structure gets are those of the line solved with the rules about
+  **that** structure (its spans behind it iced, say), so two neighbours
+  see different line states in the same case — as the code means. Its
+  extra load cases' *line forces* take those forces, unfactored, like any
+  library case's.
 - `wind (library)`: the library case `wind`, renamed because one of your
   extra cases is also called `wind`.
 - In older line-values files only: `storm — wind from the left` (a

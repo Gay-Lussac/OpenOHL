@@ -2936,6 +2936,39 @@ pub struct Section {
     /// ([`Fields`]).
     #[serde(default, skip_serializing_if = "Fields::is_empty")]
     pub fields: Fields,
+    /// A load case's own weather on some of its spans, for one solve
+    /// (decided 2026-11-29, a load case's `[[case.spans]]` in `ohl_loads`:
+    /// unbalanced ice and wind, relative to the structure the loads are
+    /// for). **Never in files**: empty in every line read, set only on a
+    /// copy of the line a load case solves. Read by the finite-element
+    /// solve as each span's own case (clipped in, as
+    /// [`solve::SpanCases`]): its ice and wind times these factors over its
+    /// local ones, and an added weight. The final state (creep, load) and
+    /// the ruling span take the line's own factors only. Empty: the
+    /// section solved as before, bit for bit.
+    #[serde(skip)]
+    pub case_spans: Vec<CaseSpan>,
+}
+
+/// A span's weather in one load case ([`Section::case_spans`]): factors
+/// on the case's ice load and wind pressure there (over its local ones),
+/// and an added vertical load.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CaseSpan {
+    /// The span (0 = the section's first).
+    pub span: usize,
+    /// The factor on the ice **load** (weight per metre of wire): a load
+    /// given scaled; a thickness made the one whose ice weighs that much
+    /// on the wire at the same density
+    /// ([`ohl_weather::WeatherCase::with_ice_load_factor`]), so the iced
+    /// diameter the wind meets follows.
+    pub ice: f64,
+    /// The factor on the wind pressure.
+    pub wind: f64,
+    /// An added downward load, N per metre of each subconductor (as cut,
+    /// as its own weight), with no wind area (e.g. a fictitious overload
+    /// of a code's longitudinal security case).
+    pub weight: f64,
 }
 
 /// A span's local wind ([`Section::wind_factors`]): the factor on the
@@ -3101,6 +3134,7 @@ impl From<SectionFile> for Section {
             wind_factors: f.wind_factors,
             ice_factors: f.ice_factors,
             fields: f.fields,
+            case_spans: Vec::new(),
         };
         for l in f.loads {
             s.add_point_load(&l);
@@ -3322,6 +3356,22 @@ impl Section {
             .iter()
             .find(|w| w.span == span)
             .map_or(1.0, |w| w.factor)
+    }
+
+    /// A load case's own weather on span `span` ([`Section::case_spans`]),
+    /// if it gives one.
+    pub fn case_span(&self, span: usize) -> Option<&CaseSpan> {
+        self.case_spans.iter().find(|c| c.span == span)
+    }
+
+    /// The wind factor of span `span` in the solve: its local one times a
+    /// load case's own ([`Section::case_spans`]).
+    pub fn solve_wind_factor(&self, span: usize) -> f64 {
+        let local = self.wind_factor(span);
+        match self.case_span(span) {
+            Some(c) => local * c.wind,
+            None => local,
+        }
     }
 
     /// Whether a span has a local ice other than the case's.

@@ -8,6 +8,56 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-11-29 (Load cases: ice and wind on single spans)
+
+Built, in active development (not approved yet).
+
+**Decision (2026-11-29):** "go ahead with the ice and wind on a single
+span." The design codes' unbalanced cases — ice reduced on the spans on
+one side of a support, ice on the cross-arms on one side of its centre
+line, a fictitious overload on the spans in one direction, the wind on
+the spans to one side — could not be written: a load case put one
+weather case on the whole line. What follows:
+
+- **The format** (`.ohllc` version 8, written only when a case uses it;
+  every older file and every case without it read and solved bit for
+  bit as before): a case's **span rules** (`[[case.spans]]`) relative to
+  the structure the loads are for — `side` (back, ahead, both), `spans`
+  (the n next to it), `wires` (all, phases, earth), `wire_side` (left,
+  right of the centre line), `sets`, `circuit`; `ice` (a factor on the
+  ice **load**: the codes give their unbalanced ice as a share of the
+  load; a thickness is turned into the one weighing that much, so the
+  iced diameter follows), `wind`, `weight` (× each wire's own weight);
+  the first rule taking a span of a wire gives it. Designed general, for
+  the unbalanced cases of other codes too; the core knows no code's
+  factors.
+- **Both ways by default** (`mirror = true`): a code's "one side" may be
+  either; each way is its own case and the checks keep the worst — the
+  safe side. `mirror = false` solves as written, said in the notes.
+- **Each structure its own solve**: the rules are relative to the
+  structure, so each structure takes the line solved with them about
+  itself and keeps only its own loads. At calculation level 2 the
+  structures whose sections are apart share a line solve (exact: the
+  sections are independent); at level 3 and 4 one coupled solve per
+  structure (the structures' deflection couples the sections). The
+  spans are counted along the sections through the structure (exact at
+  level 2; at level 3 and 4 marked NOT ON THE SAFE SIDE with what is
+  left out, why and what makes it safe).
+- **In the solve** (`ohl_line::Section::case_spans`, never in files): a
+  span's own case, clipped in; the strings at a point take the larger
+  wind of its spans (conservative); the stretch of the after-creep and
+  after-load conditions and the stringing take the line's own factors;
+  the jumpers and the structure bodies the weather case's (NOT ON THE
+  SAFE SIDE where a rule's factor is above 1, said with the three
+  parts).
+- **What refuses**: the allowable spans (Method 1) are not checked in
+  such a case — they describe one weather on every span; said in the
+  usage notes. The clearances take weather cases, not load cases:
+  nothing to refuse there.
+- **The form**: Line › Structures › Load cases… › section 4 *Ice and wind
+  on single spans* (the later sections renumbered 5 to 9), with the
+  number of line solves on the line open.
+
 ## 2026-11-29 (OHL-Design: the work after an edit no longer grows with the number of weather cases)
 
 Built, in active development (not approved yet).

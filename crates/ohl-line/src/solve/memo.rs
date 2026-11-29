@@ -206,6 +206,16 @@ pub(super) fn prepared(
     cable: &Cable,
     budget: &Budget,
 ) -> Result<Arc<Prepared>, LineError> {
+    // A load case's own weather on its spans (2026-11-29) is no part of
+    // the stringing: the same as the section without it.
+    let bare;
+    let section = match without_case_spans(section) {
+        Some(s) => {
+            bare = s;
+            &bare
+        }
+        None => section,
+    };
     let holders = holders_of(line, section)?;
     let final_condition = !section.stringing.condition().is_initial();
     let k = if final_condition {
@@ -278,6 +288,15 @@ pub(super) fn gap_mechanics(
     Ok(m)
 }
 
+/// The section without a load case's own weather on its spans
+/// ([`Section::case_spans`]); none when it has none.
+fn without_case_spans(section: &Section) -> Option<Section> {
+    (!section.case_spans.is_empty()).then(|| Section {
+        case_spans: Vec::new(),
+        ..section.clone()
+    })
+}
+
 /// [`super::final_state`], from the memo when worked out before.
 pub(super) fn final_state(
     line: &Line,
@@ -286,6 +305,15 @@ pub(super) fn final_state(
     condition: Condition,
     budget: &Budget,
 ) -> Result<FinalState, LineError> {
+    // Nor of the final state (its stretch is the line's).
+    let bare;
+    let section = match without_case_spans(section) {
+        Some(s) => {
+            bare = s;
+            &bare
+        }
+        None => section,
+    };
     let holders = holders_of(line, section)?;
     let k = key(&[
         section,
