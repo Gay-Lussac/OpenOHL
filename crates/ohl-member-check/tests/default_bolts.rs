@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The plugin fixes of 2026-11-26 (the owner's answers of 2026-11-25):
+//! The plugin fixes of 2026-11-26 (the decisions of 2026-11-25):
 //! the default bolt sent with a member whose data gives no bolts
 //! (`ohl_member_check::default_bolts`, `member-check-default-bolts`) and a
 //! rolled angle's own leg sent to the bolt distances as a rolled edge
