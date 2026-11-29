@@ -1,0 +1,198 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! Ends a few degrees off their flange bolted flat (O44 L34, the owner's
+//! answer 5, [`crate::LayoutSettings::pull_flat`]) on an invented joint: a
+//! two-bolt bracing whose leg lies 4° off the leg's flange is bolted flat,
+//! pulled in — no bent plate —, the pull-in said, recorded and drawn; more
+//! than the angle, or more bolts than a light end's, or the setting off: a
+//! plate bent by as much, as before.
+
+use crate::joint_layout::{LayoutSettings, PULLED_FLAT};
+use crate::joints::joint_details;
+use crate::joints_tests::library;
+use crate::layout_run::{LayoutRecord, PULLED};
+use crate::layout_run_tests::{d1_spoiled, parse, run, settings};
+
+/// The bent plates of a written file.
+fn bent(text: &str) -> usize {
+    parse(text)
+        .plates
+        .iter()
+        .filter(|p| p.bend.is_some())
+        .count()
+}
+
+#[test]
+fn an_end_four_degrees_off_is_bolted_flat_pulled_in() {
+    let text = d1_spoiled(4.0);
+    let r = run(&text, &settings(), Some(&["N2"]), false);
+    let o = r.joints.iter().find(|j| j.joint == "N2").unwrap();
+    assert!(o.written, "{:?} {:?}", o.hand, r.notes);
+    let e = o
+        .plan
+        .ends
+        .iter()
+        .find(|e| e.member == "D1")
+        .unwrap_or_else(|| panic!("D1 not laid out: {:?} {:?}", o.plan, r.notes));
+    // Planned as an end lying flat, the angle kept: more than the
+    // flatness, at most the pull-in's.
+    let deg = e.pulled.expect("pulled in");
+    assert!(
+        deg > crate::FLAT_OFF && deg <= crate::PULL_FLAT_START,
+        "{deg}"
+    );
+    // No plate bent or in its own plane for it.
+    assert!(
+        o.plan.plates.iter().all(|p| p.own.is_none()),
+        "{:?}",
+        o.plan
+    );
+    assert_eq!(bent(&r.text), 0, "{}", r.text);
+    // Said, with the three parts of NOT ON THE SAFE SIDE.
+    let note = r
+        .notes
+        .iter()
+        .chain(o.plan.notes.iter())
+        .find(|n| n.starts_with("D1: ") && n.contains(PULLED_FLAT))
+        .unwrap_or_else(|| panic!("no note: {:?} {:?}", r.notes, o.plan.notes));
+    for part in [
+        "NOT ON THE SAFE SIDE",
+        "is in no check",
+        "can reach yield",
+        "safe where",
+    ] {
+        assert!(note.contains(part), "{note}");
+    }
+    // Recorded with its angle.
+    let t = parse(&r.text);
+    let rec = LayoutRecord::of(&t);
+    let fields = &rec.ends[&("D1".to_owned(), "N2".to_owned())];
+    let mark = fields
+        .iter()
+        .find_map(|f| f.strip_prefix(PULLED))
+        .unwrap_or_else(|| panic!("{fields:?}"));
+    assert!((mark.parse::<f64>().unwrap() - deg).abs() < 0.06, "{mark}");
+    // Drawn lying flat: its leg on the face, its direction in the flange's
+    // plane, nothing clashing; the pull-in said at the end.
+    let d = joint_details(&r.text, &library(), &Default::default()).unwrap();
+    let j = d.joint("N2").unwrap();
+    let d1 = j.arrivals.iter().find(|a| a.member == "D1").unwrap();
+    assert!(
+        d1.pulled.is_some_and(|p| (p - deg).abs() < 0.06),
+        "{deg} {:?}",
+        d1.pulled
+    );
+    assert!(d1.flat.is_some_and(|f| f.off < 0.01), "{:?}", d1.flat);
+    assert!(
+        d1.notes.iter().any(|n| n.contains("pulled in")),
+        "{:?}",
+        d1.notes
+    );
+    assert!(
+        !d1.problems
+            .iter()
+            .any(|p| matches!(p.0, crate::Problem::NotFlat { .. })),
+        "{:?}",
+        d1.problems
+    );
+    assert!(!d1.misfit, "{:?}", d1.notes);
+    assert!(j.clashes.is_empty(), "{:?}", j.clashes);
+    // Before the run the same end is drawn as it lies: off, said.
+    let d0 = joint_details(&text, &library(), &Default::default()).unwrap();
+    let a0 = d0
+        .joint("N2")
+        .unwrap()
+        .arrivals
+        .iter()
+        .find(|a| a.member == "D1")
+        .unwrap();
+    assert!(a0.pulled.is_none());
+    // The member's own line is not changed: only the end as drawn here.
+    let cos: f64 = (0..3).map(|i| a0.direction[i] * d1.direction[i]).sum();
+    assert!(cos.acos().to_degrees() <= deg + 0.05, "{cos}");
+    // A run again: the same file.
+    assert_eq!(run(&r.text, &settings(), Some(&["N2"]), false).text, r.text);
+    let all = run(&text, &settings(), None, false);
+    assert_eq!(run(&all.text, &settings(), None, false).text, all.text);
+}
+
+#[test]
+fn the_angle_at_nought_gives_the_bent_plate_of_before() {
+    let text = d1_spoiled(4.0);
+    let s = LayoutSettings {
+        pull_flat: 0.0,
+        ..settings()
+    };
+    let r = run(&text, &s, Some(&["N2"]), false);
+    let o = r.joints.iter().find(|j| j.joint == "N2").unwrap();
+    assert!(
+        o.plan.ends.iter().all(|e| e.pulled.is_none()),
+        "{:?}",
+        o.plan
+    );
+    assert!(
+        !r.notes.iter().any(|n| n.contains(PULLED_FLAT)),
+        "{:?}",
+        r.notes
+    );
+    assert!(bent(&r.text) >= 1, "{:?} {}", r.notes, r.text);
+    let rec = LayoutRecord::of(&parse(&r.text));
+    assert!(
+        rec.ends
+            .values()
+            .all(|f| f.iter().all(|x| !x.starts_with(PULLED)))
+    );
+}
+
+#[test]
+fn farther_off_than_the_angle_or_with_more_bolts_it_is_not_pulled_in() {
+    // 8° off: beyond the 5° — the plate bent by as much, as before.
+    let r = run(&d1_spoiled(8.0), &settings(), Some(&["N2"]), false);
+    let o = r.joints.iter().find(|j| j.joint == "N2").unwrap();
+    assert!(
+        o.plan.ends.iter().all(|e| e.pulled.is_none()),
+        "{:?}",
+        o.plan
+    );
+    assert!(bent(&r.text) >= 1, "{:?}", r.notes);
+    // 4° off, but a light end is one of at most one bolt here: not pulled in.
+    let s = LayoutSettings {
+        pull_flat_bolts: 1,
+        ..settings()
+    };
+    let r = run(&d1_spoiled(4.0), &s, Some(&["N2"]), false);
+    let o = r.joints.iter().find(|j| j.joint == "N2").unwrap();
+    assert!(
+        o.plan.ends.iter().all(|e| e.pulled.is_none()),
+        "{:?}",
+        o.plan
+    );
+    assert!(bent(&r.text) >= 1, "{:?}", r.notes);
+}
+
+/// A mark gone stale — the member turned by hand since, its end now far
+/// off — is not drawn flat: the end as it lies, said.
+#[test]
+fn a_stale_mark_draws_the_end_as_it_lies() {
+    let r = run(&d1_spoiled(4.0), &settings(), Some(&["N2"]), false);
+    // (The run turned D1 and D2 by about 3° each way; ten degrees more.)
+    let turned = r
+        .text
+        .replace("roll = \"3.07 deg\"", "roll = \"13.07 deg\"")
+        .replace("roll = \"-3.07 deg\"", "roll = \"-13.07 deg\"");
+    assert_ne!(turned, r.text);
+    let d = joint_details(&turned, &library(), &Default::default()).unwrap();
+    let j = d.joint("N2").unwrap();
+    for m in ["D1", "D2"] {
+        let a = j.arrivals.iter().find(|a| a.member == m).unwrap();
+        assert!(a.pulled.is_none(), "{:?} {:?}", a.pulled, a.flat);
+        assert!(a.flat.is_some_and(|f| f.off > 5.0), "{:?}", a.flat);
+        assert!(
+            a.notes.iter().any(|n| n.contains("drawn as it lies")),
+            "{:?}",
+            a.notes
+        );
+    }
+}

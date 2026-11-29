@@ -100,6 +100,13 @@ struct RunArgs {
     /// work point, plates at least 6 mm thick, no welded plates).
     #[arg(long)]
     plates_as_before: bool,
+    /// O44 L34: the most a light end's leg (not a leg member, at most two
+    /// bolts) may lie off its flange, degrees, and still be bolted flat on
+    /// it, pulled in by its bolts, instead of going onto a plate bent by
+    /// as much (the program's default, a practice value; said in the
+    /// notes with NOT ON THE SAFE SIDE). 0: never — as before.
+    #[arg(long, default_value_t = ohl_structure_link::PULL_FLAT_START)]
+    pull_flat: f64,
     /// How many threads plan joints side by side (0: one per core of the
     /// machine; 1: one after another). The result is the same on any
     /// number.
@@ -150,6 +157,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         solve_left: a.solve_left,
         two_plates: !a.no_two_plates,
         whole_honest: !a.whole_as_before,
+        pull_flat: a.pull_flat,
         ..Default::default()
     };
     let settings = if a.plates_as_before {

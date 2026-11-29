@@ -432,7 +432,10 @@ pub fn confirm(
             let key = (m.clone(), x.joint.clone());
             if let Some(fields) = record.ends.remove(&key) {
                 for f in fields {
-                    if f == "gauge" || f == crate::layout_run::LAP {
+                    if f == "gauge"
+                        || f == crate::layout_run::LAP
+                        || f.starts_with(crate::layout_run::PULLED)
+                    {
                         continue;
                     }
                     if f == "preset" {

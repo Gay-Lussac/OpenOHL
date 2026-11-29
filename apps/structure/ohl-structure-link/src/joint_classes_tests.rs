@@ -228,6 +228,9 @@ fn the_run_turns_a_chord_only_when_asked_and_only_where_it_helps() {
         let s = LayoutSettings {
             bolt: Some(BoltArea::picked(None, 0.016, None)),
             chord_turns: on,
+            // (L34, answer 5: off here — its ends a few degrees off would
+            // be bolted flat, pulled in, and the chord's turn help nothing.)
+            pull_flat: 0.0,
             ..Default::default()
         };
         crate::lay_out(
