@@ -14,7 +14,7 @@
 //! Weights are unknown from geometry and set to 0: fill them in.
 //!
 //! The structure types are written in the form of version 2 and on
-//! (owner decision 2026-10-21): per attachment a joint of kind `attach`
+//! (decision 2026-10-21): per attachment a joint of kind `attach`
 //! (`[[node]]`, its id the point's label `A<set>-<phase>`), the
 //! attachment point on it (`[[point]]` `node`), its wire point
 //! (`[[wire]]`, the set) and its string (`[[string]]`: the assembly, or
@@ -421,7 +421,7 @@ mod tests {
         }
     }
 
-    /// Version 2 and on, a joint per point (owner decision 2026-10-21):
+    /// Version 2 and on, a joint per point (decision 2026-10-21):
     /// inline strings carry their length and weight.
     #[test]
     fn inline_strings_make_simple_pylon_files() {

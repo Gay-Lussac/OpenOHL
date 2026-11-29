@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Joints on members (owner decision 2026-10-21): an attachment point
+//! Joints on members (decision 2026-10-21): an attachment point
 //! needs a joint; it cannot be put on a member (a bar). A joint is
 //! inserted on the member instead and the member split there into pieces
 //! that stay **continuous** through the joint: the same properties on

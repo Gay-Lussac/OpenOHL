@@ -280,7 +280,7 @@ pub const STRUCTURE_FILE_FORMAT: &str = "ohl-structure";
 /// own bolts onto the joint's leg (`[plate.leg_bolts]`:
 /// [`crate::connections::PlateLegBolts`],
 /// [`crate::connections::PLATE_LEG_BOLTS_VERSION`]); a file is written at
-/// 20 only when a plate gives them. Version 21 (2026-11-19, the owner's
+/// 20 only when a plate gives them. Version 21 (2026-11-19, the
 /// decision of that day) adds the bolt grades set on members' bolts
 /// (`[[bolt_grade]]`: [`crate::bolts::BoltGrade`], and a member's
 /// `bolt_grade`: [`TypeMember::bolt_grade`], [`BOLT_GRADE_VERSION`]); a
@@ -352,7 +352,7 @@ pub const LAYOUT_PRACTICE_VERSION: u32 = 27;
 pub const LAYOUT_PRACTICE_THICKNESS_VERSION: u32 = 30;
 
 /// The structure file version of the bolt grades (`[[bolt_grade]]`, a
-/// member's `bolt_grade`; owner 2026-11-19).
+/// member's `bolt_grade`; decided 2026-11-19).
 pub const BOLT_GRADE_VERSION: u32 = 21;
 
 /// The structure file version of `self_weight_from` (2026-11-19).
@@ -395,7 +395,7 @@ impl SelfWeightFrom {
     }
 }
 
-/// The structure file version of `[default_bolt_minimums]` (owner
+/// The structure file version of `[default_bolt_minimums]` (decided
 /// 2026-11-18, third round): the default minimum end, edge and spacing of
 /// bolts where no design code gives any, in bolt diameters.
 pub const DEFAULT_BOLT_MINIMUMS_VERSION: u32 = 18;
@@ -408,7 +408,7 @@ pub const DEFAULT_BOLT_MINIMUMS_VERSION: u32 = 18;
 pub const JOINT_LAYOUT_RECORD: &str = "joint_layout";
 
 /// The structure file version of an attachment point linked to no joint
-/// (`[[point]] unlinked = true`; owner, 2026-11-15: "an attachment point
+/// (`[[point]] unlinked = true`; decided 2026-11-15: "an attachment point
 /// by itself then linked"). Such a point belongs to the level-1
 /// description (points only): it never takes a joint by its position or
 /// its name, its loads reach no member of the 3D structure (said, not on
@@ -420,15 +420,15 @@ pub const UNLINKED_POINT_VERSION: u32 = 17;
 pub const TENSION_COMPRESSION_VERSION: u32 = 14;
 
 /// The structure file version of a hinged post's hinge friction
-/// (`hinge_friction_nm`; owner, 2026-11-15).
+/// (`hinge_friction_nm`; decided 2026-11-15).
 pub const HINGE_FRICTION_VERSION: u32 = 15;
 
-/// The structure file version of `[analysis] redundant_force` (owner,
+/// The structure file version of `[analysis] redundant_force` (decided
 /// 2026-11-15): redundant members also checked for that percentage of the
 /// compression in the member they brace; off when not given.
 pub const REDUNDANT_FORCE_VERSION: u32 = 16;
 
-/// The structure file version of `[analysis] climbing_load` (owner,
+/// The structure file version of `[analysis] climbing_load` (decided
 /// 2026-11-15): flat members checked for that load at mid-length, alone;
 /// off when not given.
 pub const CLIMBING_LOAD_VERSION: u32 = 16;
@@ -451,7 +451,7 @@ pub enum StructureKind {
 /// file holds ([`StructureType::detail`]). Checks that depend on the
 /// structure's shape (distances to the structure body, structure analysis)
 /// behave differently at each level: when designing such a check, decide
-/// (with the project owner) what it does for each of the three.
+/// what it does for each of the three.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Default, Deserialize)]
 #[serde(try_from = "u8")]
 pub enum Detail {
@@ -468,7 +468,7 @@ pub enum Detail {
     /// (or a separate finite-element model, `model`); for structure
     /// analysis.
     Design = 3,
-    /// 4 — a full design with its joint details (owner 2026-11-11): level
+    /// 4 — a full design with its joint details (decided 2026-11-11): level
     /// 3 by its members, and every end of every checked member with its
     /// joint detail ([`StructureType::ends_without_joint_details`] none).
     /// Only here may the calculation take the joints
@@ -603,7 +603,7 @@ pub struct TypePoint {
     /// on the joint).
     #[serde(default)]
     pub offset: Option<[Length; 3]>,
-    /// Linked to no joint (version 17, with its `point`; owner
+    /// Linked to no joint (version 17, with its `point`; decided
     /// 2026-11-15): an attachment point standing alone — not on the joint
     /// at its position, not on its own joint. Its strings belong to the
     /// level-1 description; their loads reach no member of the 3D
@@ -716,12 +716,12 @@ pub enum PointPlace<'a> {
 pub const SAME_JOINT: f64 = 1e-6;
 
 /// What a joint that is not an attach joint says when a point is to be
-/// linked to it (owner decision 2026-10-21: only attach joints take
+/// linked to it (decision 2026-10-21: only attach joints take
 /// links; a joint's kind is set in OHL-Structure).
 pub const NOT_ATTACH: &str = "not an attach joint: set its kind to attach in OHL-Structure";
 
 /// The warning for attachment points `labels` linked to no joint, strings
-/// hanging from them (owner 2026-11-15): their loads do not reach the 3D
+/// hanging from them (decided 2026-11-15): their loads do not reach the 3D
 /// structure.
 pub fn unlinked_words(labels: &[&str]) -> String {
     format!(
@@ -742,7 +742,7 @@ pub fn unlinked_words(labels: &[&str]) -> String {
 /// Within this distance a point linked to a joint goes onto it without a
 /// question (rounding, a snapped drag), m; farther, the user is asked
 /// whether to move the point onto the joint or to keep its position at
-/// an offset (owner 2026-11-15).
+/// an offset (decided 2026-11-15).
 pub const ON_JOINT: f64 = 1e-3;
 
 /// The joint each point is linked to, in order: the joint it is on; for
@@ -893,7 +893,7 @@ pub struct TypeMember {
     /// generator replaces it; none: made by hand.
     #[serde(default)]
     pub made_by: Option<String>,
-    /// Version 21 (owner 2026-11-19): the grade its bolts take — a
+    /// Version 21 (decided 2026-11-19): the grade its bolts take — a
     /// `[[bolt_grade]]` of the file ([`StructureType::bolt_grades`]), set
     /// by OHL-Structure's Design › Bolt grade… (none: its bolts' own
     /// strengths, if any).
@@ -996,7 +996,7 @@ pub struct TypeString {
     /// other end). The line's `exit_direction_deg`.
     #[serde(default)]
     pub exit_direction: Option<ohl_core::units::Angle>,
-    /// Version 15 (owner, 2026-11-15): a hinged post's hinge friction, the moment its hinge holds before it turns, N·m (a plain
+    /// Version 15 (decided 2026-11-15): a hinged post's hinge friction, the moment its hinge holds before it turns, N·m (a plain
     /// number: no moment unit). None: frictionless. The line's
     /// `hinge_friction_nm`.
     #[serde(default)]
@@ -1414,7 +1414,7 @@ pub struct StructureType {
     /// (2026-11-05, still version 9).
     #[serde(rename = "splice", default)]
     pub splices: Vec<crate::connections::TypeSplice>,
-    /// Version 11 (owner 2026-11-11): the calculation takes the joint
+    /// Version 11 (decided 2026-11-11): the calculation takes the joint
     /// details — each member end's eccentricity, restraint and bolts from
     /// its `[[connection]]`, a connection's `shift` as a rigid end offset.
     /// None or false (the default): the members are checked in their
@@ -1486,7 +1486,7 @@ pub struct StructureType {
     /// factor, [`SelfWeightFrom::Envelope`]).
     #[serde(default)]
     pub self_weight_from: Option<SelfWeightFrom>,
-    /// Version 21 (owner 2026-11-19): the bolt grades its members' bolts
+    /// Version 21 (decided 2026-11-19): the bolt grades its members' bolts
     /// take (`[[bolt_grade]]`; a member names one by `bolt_grade`).
     #[serde(default, rename = "bolt_grade")]
     pub bolt_grades: Vec<crate::bolts::BoltGrade>,
@@ -1929,7 +1929,7 @@ impl StructureType {
             }
             if !labels.contains(st.top.as_str()) {
                 // A string hangs from an attachment point, never from a
-                // joint (owner 2026-11-15).
+                // joint (decided 2026-11-15).
                 if self.nodes.iter().any(|n| n.id == st.top) {
                     return bad(&format!(
                         "its top \"{}\" is a joint: a string hangs from an attachment point, \
@@ -2193,7 +2193,7 @@ impl StructureType {
     }
 
     /// The warning for the unlinked attachment points that strings hang
-    /// from, on a structure with members (owner 2026-11-15: allowed, said;
+    /// from, on a structure with members (decided 2026-11-15: allowed, said;
     /// none: no such point). The strings' loads do not reach the members:
     /// not on the safe side for the 3D check.
     pub fn unlinked_warning(&self) -> Option<String> {
@@ -2490,7 +2490,7 @@ impl StructureType {
     ///
     /// Level 4 (joint details) also needs every bolt chosen: while the
     /// automatic joint layout's record lists provisional bolts
-    /// ([`StructureType::provisional_bolts`]; owner 2026-11-18) the
+    /// ([`StructureType::provisional_bolts`]; decided 2026-11-18) the
     /// structure is level 3, everywhere its level is read.
     pub fn detail(&self) -> Detail {
         let pole = self.pole_detail().unwrap_or(Detail::Stick);
@@ -2521,7 +2521,7 @@ impl StructureType {
     /// picked) and nobody chose them yet — its record's `provisional` list
     /// (`[[generator]] kind = "joint_layout"`, [`JOINT_LAYOUT_RECORD`];
     /// the rest of the record is the structure application's). Any such
-    /// end keeps the structure at level 3 (owner 2026-11-18): the joint
+    /// end keeps the structure at level 3 (decided 2026-11-18): the joint
     /// details are not taken in a calculation.
     pub fn provisional_bolts(&self) -> Vec<(String, String)> {
         let mut out: Vec<(String, String)> = self

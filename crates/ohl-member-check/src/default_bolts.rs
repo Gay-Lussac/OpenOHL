@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The **default bolt** of a member whose data gives no bolts (2026-11-26,
-//! roadmap O19 stage 5, the owner's answer of 2026-11-25: "Ok for plugin
+//! roadmap O19 stage 5, the decision of 2026-11-25: "Ok for plugin
 //! fixes"; built, in active development, not approved yet). A code plugin
 //! takes a hole in each leg of such an angle in the net section until the
 //! bolts are known (2026-11-24); before, of its own 20 mm bolt — harsh on

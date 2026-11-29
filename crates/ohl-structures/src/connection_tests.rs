@@ -85,7 +85,7 @@ fn several_plates_and_a_welded_one_are_read() {
     assert!(parse(&text.replace("\"welded\"", "\"glued\"")).is_err());
 }
 
-/// A welded plate (owner 2026-11-04): plates welded to each other
+/// A welded plate (decided 2026-11-04): plates welded to each other
 /// (`welded_to`, read both ways, through others too) are one assembly; a
 /// plate welded to none of its joint is said, to itself refused.
 #[test]
@@ -206,7 +206,7 @@ fn a_welds_sides_are_read() {
     assert!(parse(&text.replace("version = 28", &newer)).is_err());
 }
 
-/// Three gauge lines (a wide leg, owner 2026-11-03), one gauge each.
+/// Three gauge lines (a wide leg, decided 2026-11-03), one gauge each.
 #[test]
 fn three_gauge_lines_are_read() {
     let three = CONNECTION
@@ -432,7 +432,7 @@ fn a_wrong_splice_is_refused() {
     assert!(parse(&in_line(&thin)).unwrap_err().contains("above 0"));
 }
 
-/// Level 4 (owner 2026-11-11): a full design whose every checked member
+/// Level 4 (decided 2026-11-11): a full design whose every checked member
 /// end has its joint detail — a `[[connection]]`, or the end running on
 /// through the joint as one part with a member that says so. One end
 /// without: level 3, and `joint_details = true` is not applied, said.
@@ -477,7 +477,7 @@ fn level_4_is_a_full_design_with_every_end_detailed() {
     let on = parse(&format!("joint_details = true\n{all}")).unwrap();
     assert!(on.joint_details_taken());
     assert_eq!(on.joint_details_not_applied(), None);
-    // Provisional bolts (the joint layout's record lists D1 at N4; owner
+    // Provisional bolts (the joint layout's record lists D1 at N4; decided
     // 2026-11-18, third round): level 3 in the core, said, the joint
     // details not taken; the bolt confirmed (the list empty): level 4.
     let record = |list: &str| {
