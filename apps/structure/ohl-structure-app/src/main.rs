@@ -113,8 +113,6 @@ mod joint_ui_tests;
 #[cfg(test)]
 mod lap_ui_tests;
 #[cfg(test)]
-mod plates_ui_tests;
-#[cfg(test)]
 mod layout_tests;
 #[cfg(test)]
 mod layout_ui_tests;
@@ -132,6 +130,8 @@ mod navigation_tests;
 mod orient_ui_tests;
 #[cfg(test)]
 mod placed_tests;
+#[cfg(test)]
+mod plates_ui_tests;
 #[cfg(test)]
 mod pole_extension_ui_tests;
 #[cfg(test)]

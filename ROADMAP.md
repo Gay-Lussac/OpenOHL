@@ -5216,10 +5216,10 @@ only where it helps):
   [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-28-owner-answers-the-joint-layout-made-physically-sound-the-reviews-ten-recommendations-l34)).
   In three steps, each measured before the next
   ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-joint-layout-made-physically-sound-l34)).
-  **Step 1 and the first rule of step 2 built 2026-11-28; lap first's
-  worse joints traced and fixed, a lapped end edited by hand, and step
-  3's four rules built but off until measured, 2026-11-28 — in active
-  development, not approved yet; the rest open.**
+  **Step 1 and the first rule of step 2 built 2026-11-28; step 3's four
+  rules built 2026-11-28, measured on the eight private towers and on by
+  default since 2026-11-29 — in active development, not approved yet; the
+  rest of step 2 and the bent plates' rule open.**
   - [x] Step 1, **honest counts** (answer 10): after every run each joint
     written is looked at as written; one with a plate that nothing holds
     (no bolts of its own onto a member, no member's end bolts holding it,
@@ -5262,35 +5262,58 @@ only where it helps):
       refused by the checks after writing and pulled back and plated by
       the run's rounds): an end lapped that those checks would pull back,
       plate or leave is first planned again not lapped (`PlanCtx::unlapped`).
-      **To be measured on the eight towers.** A lapped end edited by
-      hand: the face view's drag keeps its place past the work point down
-      to the heel rule, the table's cut takes a value below 0 (file
-      version 32), the pull-back fix starts from the real cut.
-  - [ ] Step 3, **plates that are real**. **Built 2026-11-28, off until
-    measured** (`LayoutSettings::plates_real_l34` turns them on): (7)
-    holding bolts as many as the members' bolts on the larger side of
-    the member the plate lies on (a K: both; at least two), none fewer,
-    the plate grown along that member for them, a plate without them not
-    planned (its ends by hand, said; a bent plate's flat: at most two
-    member bolts; after writing, a plate that nothing holds taken back);
-    (3) a least plate thickness of 6 mm; (8) an end's first bolt on a
-    plate at most 200 / (2 √12) ≈ 28.9 plate thicknesses from the work
-    point; (6) no plates welded in a member's own plane. **Open**: the
-    measurement on the eight towers and then the defaults (the settings'
-    and the detailing practice's); the bent plates' rule (the bend check
-    with the member's force or its bolts' capacity); the checks at 100 /
-    20 / 10 % of bolt capacity before and after; where the bound of (8)
-    is applied (it keeps an end from the pass that bolts it on the
-    flange's other face) and the second plate's room beside more holding
-    bolts. As approved:
-    holding bolts as many as the
-    members' bolts on the larger side (7); a least gusset thickness (3);
-    the pull-back onto a plate bounded by its thickness (8); welded
-    gussets off by default (6); the code's force-free minimum distances
-    plus a fabrication tolerance, one basis everywhere (4); a list after
-    writing of nuts on a fillet, toe edges below the minimum, bolts off
-    the flange and member bolts too near a plate's outline. The new
-    values into the detailing practice (now settings of the run only).
+      **Measured on the eight towers 2026-11-29: it changes five joints,
+      four from whole to not whole, and none of the eleven** (there the
+      lap is refused another way than through the lapped end itself) —
+      now a setting, off (`LayoutSettings::lap_refused_unlapped`). A
+      lapped end edited by hand: the face view's drag keeps its place
+      past the work point down to the heel rule, the table's cut takes a
+      value below 0 (file version 32), the pull-back fix starts from the
+      real cut.
+    - [ ] **the eleven joints still written worse with a lap**: the
+      joint as written with its laps weighed against its plan without
+      them, the laps taken back where it is worse (as L1's guard takes
+      its fallback back, L32).
+  - [x] Step 3, **plates that are real** (built 2026-11-28, measured and
+    **on by default 2026-11-29**; `LayoutSettings::plates_before_l34` and
+    `ohl-structure-layout run --plates-as-before` turn the four off):
+    (7) holding bolts as many as the members' bolts on the larger side
+    of the member the plate lies on (a K: both; at least two), none
+    fewer, the plate grown along that member for them, a plate without
+    them not planned (its ends by hand, said; a bent plate's flat: at
+    most two member bolts; after writing, a plate that nothing holds
+    taken back); (3) a least plate thickness of 6 mm; (8) an end's first
+    bolt on a plate at most 200 / (2 √12) ≈ 28.9 plate thicknesses from
+    the work point; (6) no plates welded in a member's own plane. The
+    detailing practice's defaults with them: `welded` not allowed, a
+    least thickness of 6 mm. Two interplays solved first: the pass that
+    bolts an end on the flange's other face (L10) takes the face of an
+    end these rules left; a second plate (L33) sharing the first plate's
+    leg bolts takes each whose nut it would touch. **Measured on the
+    eight private towers** (6 852 joints asked; before → with the rules):
+    joints whole 2 577 → 3 056 (802 gained, 323 lost), plates that
+    nothing holds 4 055 → 0, plates 8 081 → 4 845 (all 6 mm or more;
+    6 082 were thinner), ends laid out 15 427 → 11 629 (those no longer
+    laid out stood on plates not held, too thin or too long), the run
+    15 % shorter. The review's checks with every member at its bolts'
+    capacity, failing at 100 / 20 / 10 %: plate buckling 3 440 / 2 333 /
+    1 588 → 1 573 / 936 / 410; holding bolts 2 199 / 275 / 130 of 2 724
+    rows → 2 814 / 272 / 28 of 3 999; plates whose holding is not checked
+    2 593 → 38; bent plates 916 / 825 / 726 → 805 / 708 / 582 (their rule
+    not built).
+  - [ ] Step 3's rest: **the bent plates' rule** (a plate bent only where
+    the bend check passes with the member's force, or its bolts' capacity
+    where there are no loads — else by hand); the words of an end left
+    because the gap between a built-up member's angles is thinner than
+    the least plate thickness (today the words of the plan without that
+    plate); the joint's close-up drawing a plate's own holding bolts.
+  - [ ] Still as approved, not built: the code's force-free minimum
+    distances plus a fabrication tolerance, one basis everywhere (4); a
+    list after writing of nuts on a fillet, toe edges below the minimum,
+    bolts off the flange and member bolts too near a plate's outline;
+    the new values into the detailing practice (holding bolts, the free
+    length's ratio, lap on/off and its bolt limit are settings of the
+    run only).
   > Questions for the owner, each with a recommendation. (1) Honest
   > counts make the share of joints whole fall a great deal on files with
   > many plates (the plates were never held; nothing got worse) →
@@ -5333,7 +5356,37 @@ only where it helps):
   > to 5° (answer 5) next for the small bends this takes away. (12) The
   > bound of answer 8 is measured from the work point (the check itself
   > measures to the plate's edge or a leg's bolt) → Recommended: accept
-  > as the layout's bound; the check decides with the forces.
+  > as the layout's bound; the check decides with the forces. **Asked
+  > 2026-11-29, after the measurement** (question 10 is done: the rules
+  > are on): (13) The bound of answer 8 alone leaves 141 joints no longer
+  > whole (ends "by hand" whose plate would be longer than 28.9
+  > thicknesses) → Recommended: keep the bound; next let the layout take
+  > a **thicker plate** from the practice's list where that brings the
+  > first bolt within the bound (a 10 mm plate reaches 289 mm), said and
+  > marked as every plate thicker than its legs. (14) The least
+  > thickness holds for a plate between a built-up member's angles: a
+  > gap under 6 mm gets no plate (195 such plates on the eight towers,
+  > 96 joints no longer whole) → Recommended: keep (a stressed plate
+  > under 6 mm is what answer 3 refuses; the gap is the member's own
+  > steel — a wider gap or a practice with a smaller least thickness
+  > lays them out), and say the real reason at the end. (15) With every
+  > member at its bolts' capacity at once 70 % of the holding-bolt rows
+  > and nearly every plate with a Whitmore width still fail (at a tenth
+  > of it: 28 and 410) → Recommended: accept the rules as the layout's
+  > floor before forces are known; where load cases exist let the layout
+  > size holding bolts and plate thickness from the checks (as L33 does
+  > for the second plate) — after the bent plates' rule. (16) On a file
+  > laid out before, a joint the new rules leave keeps the old layout's
+  > plates in the file (listed as left, with reasons) → Recommended:
+  > keep (nothing of the user's file is deleted silently); offer "take
+  > the earlier layout out at the joints left" as a tick in Lay out
+  > joints. (17) The reaction "a lap refused after writing is planned
+  > again not lapped" measured useless (5 joints, 4 worse, none of the
+  > 11) and is off → Recommended: build the joint-level comparison
+  > instead (roadmap item above), then remove the setting. (18) The
+  > detailing practice's defaults changed (no welds, 6 mm): a file's own
+  > practice listing only plates under 6 mm without a least thickness is
+  > now refused, said with what to give → Recommended: accept.
 - [x] L35. **The run made faster** (the owner, 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not
