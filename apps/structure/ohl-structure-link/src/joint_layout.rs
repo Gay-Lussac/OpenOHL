@@ -602,7 +602,7 @@ pub struct LayoutSettings {
     /// O44 L34 (lap first's joints written worse, traced 2026-11-28): an
     /// end lapped that the checks after writing would pull back, put onto
     /// a plate or leave is first planned again **not lapped** at that
-    /// joint ([`PlanCtx::unlapped`]). **Off by default**: measured on eight
+    /// joint (`PlanCtx::unlapped`). **Off by default**: measured on eight
     /// private towers (2026-11-29) it changed five joints — four of them
     /// from whole to not whole (their plan without the lap has a plate
     /// that nothing holds) — and none of the eleven joints it was built

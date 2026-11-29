@@ -5552,6 +5552,10 @@ as written; 36 other knock-on effects of the thicker and longer plates.
 layout's values in the file, with its reasons in the record — the counts
 above leave those out: 1 218 plates and 1 324 ends of the earlier run.)
 
+*Turned off, nothing changes*: with the four rules off
+(`plates_before_l34`, `--plates-as-before`) the run writes the files of
+before step 3 byte for byte on all eight towers.
+
 *The two interplays solved and the lap's reaction off* — the run with the
 rules on as first built against the final one: 67 joints better, 28
 worse, joints whole 3 040 to 3 056 (17 gained, 1 lost).
