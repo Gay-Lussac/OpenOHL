@@ -82,7 +82,7 @@ pub struct SectionDisplay {
     /// default, [`DEFAULT_LABEL_DISTANCE`]).
     #[serde(default)]
     pub label_distance: Option<f64>,
-    /// Measurements other users kept in the project not drawn (owner,
+    /// Measurements other users kept in the project not drawn (decided
     /// 2026-10-25: shared, others' hidden on a tick).
     #[serde(default)]
     pub hide_others_measurements: bool,
@@ -401,7 +401,7 @@ fn with_description(text: String, description: &str, show: bool) -> String {
 
 /// The height above which each structure's name is written (2 m under
 /// it), in the line's order: its highest point or member point, at least
-/// 5 m above its foot. Worked out once per version of the line (owner,
+/// 5 m above its foot. Worked out once per version of the line (decided
 /// 2026-11-10: every member point of every structure was looked at on
 /// every frame of the 3D view and the plan).
 pub fn structure_tops(model: &Model) -> std::sync::Arc<[f64]> {

@@ -74,7 +74,7 @@ pub const UNEQUAL_WIND_CHECK_TITLE: &str = "Distance between conductors under un
 pub const DEFAULT_WIND_STEP: f64 = 50.0;
 
 /// The project setting holding the window's setup (per project line:
-/// `app.phase_distance.<line>`; owner, 2026-10-27).
+/// `app.phase_distance.<line>`; decided 2026-10-27).
 pub const SETTING: &str = "app.phase_distance";
 
 /// The same for the window under unequal wind.
@@ -159,7 +159,7 @@ impl Kind {
     }
 }
 
-/// The two windows' own page of the user guide (owner, 2026-11-12:
+/// The two windows' own page of the user guide (decided 2026-11-12:
 /// "update the tests phase distance and differential wind as for the
 /// other tests").
 pub const GUIDE: &str = "user-guide/distance-between-conductors";
@@ -496,7 +496,7 @@ pub struct Out {
     pub sections: Vec<String>,
     /// Under unequal wind, the winds of the pair clicked in words ("300
     /// and 180 Pa from the right"): said with its case on the span
-    /// (owner, 2026-10-28).
+    /// (decided 2026-10-28).
     pub wind: Option<String>,
     /// The wires to draw, replacing the last (empty: none).
     pub wires: Option<Vec<MeasureWire>>,
@@ -509,7 +509,7 @@ pub struct Out {
 pub struct PhaseDistanceWindow {
     /// The check it runs.
     pub kind: Kind,
-    /// **Use local conditions** (owner, 2026-11-03): the distances with the structures'
+    /// **Use local conditions** (decided 2026-11-03): the distances with the structures'
     /// wind for clearances and wire ice on their spans.
     pub local: bool,
     /// To be shown (the app opens its page).
@@ -532,7 +532,7 @@ pub struct PhaseDistanceWindow {
     pub wind_step: f64,
     /// Under unequal wind: the other conductor's least share of the wind.
     pub low_share: f64,
-    /// How the wires are solved (owner, 2026-11-01: e.g. the final sag;
+    /// How the wires are solved (decided 2026-11-01: e.g. the final sag;
     /// none: each section's own). Set in OpenOHL, not by the plugin.
     pub calculation: ohl_clearance::calculation::Calc,
     /// The row clicked.
@@ -576,7 +576,7 @@ pub struct PhaseDistanceWindow {
     kept: check_ui::Kept,
 }
 
-/// How far a run under unequal wind is (owner 2026-11-04: a progress bar,
+/// How far a run under unequal wind is (decided 2026-11-04: a progress bar,
 /// not only the time since the start): the line solved at each wind
 /// level, then the pairs measured.
 #[derive(Debug, Default)]
@@ -812,7 +812,7 @@ enum Source {
     File,
 }
 
-/// The text of a values file as last read, for showing it (owner,
+/// The text of a values file as last read, for showing it (decided
 /// 2026-11-10: the window read the file on every frame): read again when
 /// another file is chosen or the file's time or length on disk changed.
 /// A run reads the file itself ([`PhaseDistanceWindow::current_values`]).
@@ -922,7 +922,7 @@ fn value_tables_ui(
 ) -> Option<([u32; 3], String)> {
     let mut changed = None;
     // One table under the other, each across the window's width: its
-    // columns spread over it (owner 2026-11-04: "the table stops way
+    // columns spread over it (decided 2026-11-04: "the table stops way
     // before the window which makes for a huge unused space").
     ui.vertical(|ui| {
         for (ti, t) in tables.iter().enumerate() {
@@ -1018,7 +1018,7 @@ impl PhaseDistanceWindow {
         match self.kind {
             Kind::Span if self.cases.is_empty() => self.cases = still_air_10(model),
             Kind::UnequalWind if self.cases.len() != 1 => {
-                // One case: the plugin's suggestion (owner, 2026-10-27:
+                // One case: the plugin's suggestion (decided 2026-10-27:
                 // the LeV's 10 °C + 650 Pa) when the project has it, else
                 // the first with the most wind.
                 let suggested = self
@@ -1633,7 +1633,7 @@ impl PhaseDistanceWindow {
     }
 
     /// The page (a dock page: floating first, it may be docked). Run in
-    /// the footer at the bottom left, always visible (owner, 2026-10-21);
+    /// the footer at the bottom left, always visible (decided 2026-10-21);
     /// the rest scrolls above it.
     pub fn ui(&mut self, ui: &mut egui::Ui, model: &Model) -> Out {
         let page = self.kind.page();
@@ -1665,7 +1665,7 @@ impl PhaseDistanceWindow {
         {
             self.start(model, ui.ctx());
         }
-        // Two tabs (owner, 2026-10-27): the setup scrolls, the results
+        // Two tabs (decided 2026-10-27): the setup scrolls, the results
         // fill theirs; Run in the footer, always visible.
         let tab = check_ui::tabs(
             ui,
@@ -1749,7 +1749,7 @@ impl PhaseDistanceWindow {
         None
     }
 
-    /// The setup as kept in the project (owner, 2026-10-27): the cases
+    /// The setup as kept in the project (decided 2026-10-27): the cases
     /// by name, the circuits, the stations and nearby spans, the plugin's
     /// choices, the wind step and share (JSON).
     fn stored(&self, model: &Model) -> String {
@@ -2310,9 +2310,9 @@ impl PhaseDistanceWindow {
                 );
             });
         }
-        // The circuits and routes (owner, 2026-10-28: the scope of every
+        // The circuits and routes (decided 2026-10-28: the scope of every
         // check window, the shared picker).
-        // How the wires are solved (owner, 2026-11-01).
+        // How the wires are solved (decided 2026-11-01).
         ui.horizontal(|ui| {
             ui.label("Wires by").on_hover_text(
                 "How every wire is solved for this check: each section's own calculation, or \
@@ -3078,7 +3078,7 @@ mod check_weather_tests {
     use ohl_core::units::{Stress, Temperature};
     use ohl_weather::WeatherCase;
 
-    /// The plugin's suggested weather (10 °C, 650 Pa, no ice; owner,
+    /// The plugin's suggested weather (10 °C, 650 Pa, no ice; decided
     /// 2026-10-27) picks that case; without it, the windiest at 10 °C
     /// without ice; none at that temperature: none.
     #[test]

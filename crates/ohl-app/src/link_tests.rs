@@ -65,7 +65,7 @@ fn use_tool(h: &mut Harness<'_, App>, tool: Tool, target: Selection) {
 }
 
 /// [`typed_project`] with joint L10B of type-02 an attach joint (only
-/// attach joints take a link: owner decision 2026-10-21).
+/// attach joints take a link: decided 2026-10-21).
 fn l10b_attach(name: &str) -> crate::model::Model {
     crate::tests::typed_project_with(name, |dir| {
         let p = dir.join("type-02.ohls");
@@ -86,7 +86,7 @@ fn point(structure: &str, label: &str) -> Selection {
 }
 
 /// The link window open (the point not on the joint): its position kept
-/// at an offset (owner 2026-11-15: asked, onto the joint or an offset).
+/// at an offset (decided 2026-11-15: asked, onto the joint or an offset).
 fn keep_position(h: &mut Harness<'_, App>) {
     let r = h.state_mut().ready().unwrap();
     let mut w = r
@@ -139,7 +139,7 @@ fn click(h: &mut Harness<'_, App>, at: egui::Pos2, button: egui::PointerButton) 
     h.run();
 }
 
-/// Only attach joints take a link (owner decision 2026-10-21): on type-02
+/// Only attach joints take a link (decided 2026-10-21): on type-02
 /// as shipped, joint L10B (no kind) is offered to the pointer but not
 /// clickable, its hover says why, the command is refused.
 #[test]
@@ -568,11 +568,11 @@ fn a_new_point_is_offered_only_attach_joints() {
 /// The structure screen (Strings and points… on T2, type-02, its joint
 /// L10B made an attach joint): the hotbar's Link tool held holds the
 /// screen's; a click on attachment point A1 in its view, then on joint
-/// L10B, asks (A1 is not on it; owner 2026-11-16), its position kept:
+/// L10B, asks (A1 is not on it; decided 2026-11-16), its position kept:
 /// A1 linked there in the type's file (as edited) at the offset; a
 /// right-click cancels a point chosen. Joint L10A (no kind) is not
 /// ringed: under the pointer it says it is not an attach joint, a click
-/// on it links nothing (owner decision 2026-10-21). The Attachment
+/// on it links nothing (decided 2026-10-21). The Attachment
 /// points table shows the joint, the offset and its length, the rigid
 /// link drawn.
 #[test]
@@ -657,7 +657,7 @@ fn the_structure_screen_links_with_two_clicks() {
         Some("L10B")
     );
     click(&mut h, at, egui::PointerButton::Primary);
-    // A1 is not on L10B: asked (owner 2026-11-16), nothing linked yet;
+    // A1 is not on L10B: asked (decided 2026-11-16), nothing linked yet;
     // its position kept, Enter.
     assert_eq!(workspace(&mut h).1, before);
     assert!(
@@ -731,7 +731,7 @@ fn an_unlinked_point_is_drawn_red_and_listed() {
     assert_eq!(red(&r.model), 0);
 }
 
-/// The link follows edits in the Edit tool's windows (owner decision
+/// The link follows edits in the Edit tool's windows (decided
 /// 2026-10-21): A1 of T2, linked to L10B, moved 0.3 m along x in its
 /// structure window stays on L10B, its offset 0.3 m more in x; in a
 /// string window a type's point moved stays on its type's joint at the
@@ -802,7 +802,7 @@ fn answer(
     h.run();
 }
 
-/// Move attachment point (owner 2026-11-15), this structure only: A1 of
+/// Move attachment point (decided 2026-11-15), this structure only: A1 of
 /// T2 (on joint A1 of its type, a joint of the same name) clicked, then
 /// joint A2, 12 m away — the window asks (onto the joint by default, this
 /// structure by default); onto it: A1 of T2 is on A2, where A2 is placed,
@@ -917,7 +917,7 @@ fn move_attachment_point_in_the_type() {
     let t = <ohl_structures::StructureType as ohl_structures::LibraryItem>::parse(&path, &text)
         .unwrap();
     assert_eq!(t.point_link("A1"), Some(("A2", [0.0; 3])));
-    // Joint A1, left with no point, is no attach joint (owner 2026-11-16):
+    // Joint A1, left with no point, is no attach joint (decided 2026-11-16):
     // nothing written for it, and the Move tool no longer rings it.
     assert_eq!(t.joint("A1").unwrap().kind, None);
     assert!(!text.contains("id = \"A1\"\nkind"), "{text}");
@@ -973,7 +973,7 @@ fn move_attachment_point_chooses_among_points_at_one_place() {
     assert_eq!(r.link_from, Some(("T2".into(), "A9".into())));
 }
 
-/// The two applications tell each other (owner 2026-11-15). OHL-Design →
+/// The two applications tell each other (decided 2026-11-15). OHL-Design →
 /// OHL-Structure: T2's own link of A1 (moved to joint A2 here) goes into
 /// its line-values file (version 9), read there as "T2: point A1 linked
 /// to joint A2". OHL-Structure → OHL-Design: type-02 saved there with A11

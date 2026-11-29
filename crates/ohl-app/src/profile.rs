@@ -1910,7 +1910,7 @@ impl Picker<'_> {
         let to_screen = self.fr.to_screen();
         // Picking: structures by station, wires by nearest point. A
         // left-click selects, whatever tool is held; a right-click selects
-        // and opens the object's menu (the profile uses no tool, owner
+        // and opens the object's menu (the profile uses no tool, decided
         // 2026-11-01 and 2026-11-14; [`crate::controls::click_buttons`]).
         let mut best: Option<(f32, Selection, egui::Pos2)> = None;
         let mut consider = |d: f32, s: Selection, at: egui::Pos2| {
@@ -2171,7 +2171,7 @@ fn paint_span_notes(
 /// The notes of [`paint_span_notes`] and, in the order they are written,
 /// where each is (a note of a span is written on each of its traces).
 /// Only the notes of the traces written on are made, found by section
-/// and span (owner, 2026-11-10: a note was made for every span of the
+/// and span (decided 2026-11-10: a note was made for every span of the
 /// line on every frame, and all of them looked through for every trace).
 fn span_notes(
     rect: egui::Rect,

@@ -66,7 +66,7 @@ pub(crate) use types_drawings::*;
 use window::*;
 
 /// Opens `menu` of the menu bar, then its submenu `sub` (hovered): the
-/// menus by task (owner: OHL-Design UI review, 2026-10-26), e.g. Line ›
+/// menus by task (OHL-Design UI review, 2026-10-26), e.g. Line ›
 /// Terrain, Edit › Tools, File › Plugins.
 pub(crate) fn submenu(h: &mut Harness<'_, App>, menu: &str, sub: &str) {
     h.get_by_label(menu).click();

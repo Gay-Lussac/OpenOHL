@@ -22,10 +22,10 @@
 //! Every check window ends with the same **Run footer** ([`body`],
 //! [`footer`], [`run_button`], [`stop_button`]): Run (Stop and the
 //! progress while it runs) at the bottom left, under the scrolled body,
-//! always visible however long the window's content is (owner,
+//! always visible however long the window's content is (decided
 //! 2026-10-21).
 //!
-//! And every check and result window has **one design** (owner,
+//! And every check and result window has **one design** (decided
 //! 2026-10-27, [`window`]): a floating window that docks as a panel with
 //! its 📌 (and floats again with ⬈), the same spacing ([`ITEM_SPACING`],
 //! [`GRID_SPACING`]) and lists whose height the user drags ([`list`]).
@@ -54,7 +54,7 @@ pub fn heading(ui: &mut egui::Ui, title: &str, anchor: &'static str) -> Option<&
     out
 }
 
-/// Space between the items of a check window (owner, 2026-10-27: room to
+/// Space between the items of a check window (decided 2026-10-27: room to
 /// breathe; egui's default is 8 × 3 px).
 pub const ITEM_SPACING: egui::Vec2 = egui::vec2(10.0, 6.0);
 
@@ -73,7 +73,7 @@ const LIST_MIN: f32 = 60.0;
 /// and tests).
 pub const LIST_HANDLE: &str = "Drag to make the list taller or shorter";
 
-/// A check or result window of the menus (owner, 2026-10-27: one design
+/// A check or result window of the menus (decided 2026-10-27: one design
 /// for all of them): floating at first, `size` wide and high, closed with
 /// its ×; **📌 Dock as a panel** in its title bar makes it a tab of the
 /// main window, **⬈ Float** a window again, remembered for the session
@@ -119,7 +119,7 @@ pub fn list_height(
         .unwrap_or(default)
 }
 
-/// A list of a check window (owner, 2026-10-27): `scroll` (its scroll
+/// A list of a check window (decided 2026-10-27): `scroll` (its scroll
 /// area, as the window builds it) at most `default` px high, or as high
 /// as the user dragged the handle under it — remembered per list (`id`)
 /// for the session, docked or floating. A list shorter than its height
@@ -338,7 +338,7 @@ pub fn wind_choice(
 }
 
 /// The wind choice; `lines` false: the explanations in the **(?)** of
-/// their row instead of a grey line under it (owner, 2026-11-12, the
+/// their row instead of a grey line under it (decided 2026-11-12, the
 /// vertical and radial clearance windows: "move the grey lines into the
 /// help"). Warnings and the solves stay visible either way.
 #[allow(clippy::too_many_arguments)]
@@ -470,13 +470,13 @@ fn wind_texts(wind: &WindSteps, sides_all: bool) -> (&'static str, &'static str)
     (what, long)
 }
 
-/// A **(?)** holding a grey line moved into the help (owner, 2026-11-12):
+/// A **(?)** holding a grey line moved into the help (decided 2026-11-12):
 /// `short`, then `long`, on hover.
 pub fn question_both(ui: &mut egui::Ui, short: &str, long: &str) -> egui::Response {
     question(ui, &format!("{short}\n\n{long}"))
 }
 
-/// The swing band's margin (2026-10-21, the owner's decision: editable
+/// The swing band's margin (2026-10-21, decision: editable
 /// wherever the band is used): a field in metres, with the shared
 /// explanation — what it covers, that it is conservative, and that a
 /// smaller value is less safe. `lines` false: its line in the row's
@@ -529,7 +529,7 @@ fn band_margin_ui(ui: &mut egui::Ui, id: &str, margin: &mut f64, lines: bool) ->
 }
 
 /// The swing band's levels (2026-11-16, first a count, then a spacing:
-/// the owner's "go with spacing"): a level at least every so many pascals
+/// the decision "go with spacing"): a level at least every so many pascals
 /// between still air and the full pressure, from each side, with what
 /// that does and costs (measured). 0: no levels, a warning (not on the
 /// safe side); coarser than 200 Pa: a warning (beyond what was measured
@@ -646,7 +646,7 @@ pub const BAND_MARGIN_HELP: &str = "The swing band (from the smallest to the lar
     jumpers' bands have a margin of their own (below). A smaller value is less safe and on your \
     responsibility; to be sure on your line, compare with the wind steps.";
 
-/// The jumpers' swing band margin (2026-10-21, the owner's decision: a
+/// The jumpers' swing band margin (2026-10-21, decision: a
 /// value of its own, default 0, entered by the user): a field in metres
 /// beside the spans' margin, with the shared explanation — at 0 the
 /// jumper's band is not conservative between its blowouts (a
@@ -729,11 +729,11 @@ pub const JUMPER_BAND_MARGIN_HELP: &str = "A jumper's swing band (about the line
 pub const SIZE: egui::Vec2 = egui::vec2(120.0, 80.0);
 
 /// The explanation of a setting: one short weak line and a **(?)**
-/// after it, the longer text on hover of either (owner: OHL-Design UI
+/// after it, the longer text on hover of either (OHL-Design UI
 /// review, 2026-10-26 — the help paragraphs behind a (?), one short line
 /// kept).
 pub fn explain(ui: &mut egui::Ui, short: &str, long: &str) {
-    // One wrapped label and the (?) beside it (owner, 2026-10-30: the
+    // One wrapped label and the (?) beside it (decided 2026-10-30: the
     // text overlapped the next row): a label measures its own height,
     // where a wrapped row in a grid cell was centred on a row too low.
     ui.horizontal_top(|ui| {
@@ -2026,7 +2026,7 @@ mod tests {
         }
     }
 
-    /// The jumpers' band margin (2026-10-21, the owner's decision): a
+    /// The jumpers' band margin (2026-10-21, decision): a
     /// value entered is said to be the user's, and the default (0 m) is a
     /// click away; in a check without jumpers it is greyed.
     #[test]

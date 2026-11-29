@@ -151,7 +151,7 @@ impl CoordDialog {
                 None => {}
             }
             // Enter adds the point, Escape closes the window (nothing
-            // added; the alignment laid out stays) — owner, 2026-11-14.
+            // added; the alignment laid out stays) — decided 2026-11-14.
             let (enter, escape) = ui.input_mut(|i| {
                 use egui::{Key, Modifiers};
                 (

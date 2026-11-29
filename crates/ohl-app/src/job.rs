@@ -111,7 +111,7 @@ impl<T: Send + 'static> Job<T> {
         token
     }
 
-    /// Stops the run (owner, 2026-10-27: Stop in every check): its token
+    /// Stops the run (decided 2026-10-27: Stop in every check): its token
     /// cancelled, its answer not waited for; the previous answer stays.
     pub fn stop(&mut self) {
         if let Some(t) = self.cancel.take() {

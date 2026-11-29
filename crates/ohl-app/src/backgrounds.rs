@@ -571,7 +571,7 @@ pub struct Shown {
 
 /// The backgrounds read again from the project after an import or a
 /// removal (`shown`: what was imported, switched on), and what draws
-/// them drawn again — instead of the whole project opened again (owner,
+/// them drawn again — instead of the whole project opened again (decided
 /// 2026-11-14: a restart after every import).
 pub fn reload(r: &mut crate::app::Ready, shown: Option<Shown>) {
     let mut log = Vec::new();
@@ -1129,7 +1129,7 @@ pub fn import_entries(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
 
 /// Line › Terrain › Backgrounds: what is shown, and Remove.
 pub fn menu(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
-    // The imports are in File › Import (owner, 2026-11-15: "so that it
+    // The imports are in File › Import (decided 2026-11-15: "so that it
     // stays coherent with the rest").
     ui.label(
         egui::RichText::new("Import: File › Import › Orthophotos or maps…, DXF drawing…")

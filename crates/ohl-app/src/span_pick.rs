@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The spans a field window computes in, and what it computes in each
-//! (owner, 2026-10-30: "a list of all the spans … select and deselect
+//! (decided 2026-10-30: "a list of all the spans … select and deselect
 //! those we want …, the ones on the alignment first and the other ones
 //! after; by default the ones outside the alignment are not wanted";
 //! 2026-10-31, validated: one table, a tick dragged across rows to flip
@@ -40,7 +40,7 @@ pub(crate) struct Group {
 /// run's first or last structure for one off the run (the span into a
 /// substation): another line's spans under or beside it (a crossing
 /// line) and connections from a structure in the middle of the run go
-/// last (owner, 2026-10-31: "I don't really want to have the main line
+/// last (decided 2026-10-31: "I don't really want to have the main line
 /// span constantly interrupted by cross spans").
 pub(crate) fn groups(line: &ohl_line::Line, spans: &[SpanIds]) -> Vec<Group> {
     let mut taken = vec![false; spans.len()];
@@ -93,7 +93,7 @@ pub(crate) fn groups(line: &ohl_line::Line, spans: &[SpanIds]) -> Vec<Group> {
     out
 }
 
-/// Where a 2D cut is asked in a span (owner, 2026-10-31: "for the 2D cuts
+/// Where a 2D cut is asked in a span (decided 2026-10-31: "for the 2D cuts
 /// it should be asked at which stations we want one"): at its middle, at
 /// its lowest point, or this far from its first structure along it, m.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -124,7 +124,7 @@ impl CutAt {
         }
     }
 
-    /// The cut of this chip in span `ids` as the engine takes it (owner,
+    /// The cut of this chip in span `ids` as the engine takes it (decided
     /// 2026-10-31: "cuts are made on the alignment"): the middle and a
     /// distance at the alignment station of that place (between the
     /// stations of the span's structures on its alignment); the lowest
@@ -164,7 +164,7 @@ enum Col {
     Volume,
 }
 
-/// Which columns the table offers besides the spans' ticks (owner,
+/// Which columns the table offers besides the spans' ticks (decided
 /// 2026-11-01: 3D makes the volumes only, 2D the cuts and, if asked, the
 /// profiles; the isolines from above dropped).
 #[derive(Debug, Clone, Copy, Default)]
@@ -179,7 +179,7 @@ pub(crate) struct Columns {
 
 /// Which spans are ticked — the changes from the default (on an
 /// alignment: ticked), kept in the project by the spans' structures —
-/// and per span what is computed in it (owner, 2026-10-31: the stations of
+/// and per span what is computed in it (decided 2026-10-31: the stations of
 /// its 2D cuts, its volume, its isolines from above).
 #[derive(Debug, Clone, Default)]
 pub(crate) struct SpanPick {
@@ -196,7 +196,7 @@ pub(crate) struct SpanPick {
     /// The groups, by line version and route worked on.
     cache: Option<(u64, Option<String>, Arc<Vec<Group>>)>,
     /// A press on a tick dragged across rows: its column and the state it
-    /// gives every row it passes (owner: "you drag the mouse across while
+    /// gives every row it passes (decision: "you drag the mouse across while
     /// holding the click to flip the choices").
     drag: Option<(Col, bool)>,
     /// The row pressed last (shift-click: the range from it).
@@ -209,7 +209,7 @@ pub(crate) struct SpanPick {
 
 impl SpanPick {
     /// The groups of the line's spans (listed once per version) — with a
-    /// route worked on, its spans only (owner, 2026-11-01: listed and run;
+    /// route worked on, its spans only (decided 2026-11-01: listed and run;
     /// the ticks of the others kept).
     pub fn groups(&mut self, model: &crate::model::Model, spans: &Spans) -> Arc<Vec<Group>> {
         if let Some((v, r, g)) = &self.cache
@@ -296,7 +296,7 @@ impl SpanPick {
     /// The ticked spans in `set` as runs of spans following each other:
     /// each run's first and last structure and how many spans it holds.
     /// Along each alignment in its own order, whatever the order the line
-    /// lists its spans in (owner, 2026-11-10: two spans following each
+    /// lists its spans in (decided 2026-11-10: two spans following each
     /// other on the ground are one volume, not two overlapping at the
     /// structure between them); a run stays on its alignment.
     fn runs_of(
@@ -413,7 +413,7 @@ impl SpanPick {
         }
     }
 
-    /// The table (owner, 2026-10-31, validated): every span a row —
+    /// The table (decided 2026-10-31, validated): every span a row —
     /// alignment by alignment, then those on none — with its tick (an
     /// unticked row greyed), its length, its profile, the stations of its
     /// 2D cuts, its volume and (`cols.above`) its isolines from above. A
@@ -493,7 +493,7 @@ impl SpanPick {
             ui,
             (id, "span-table"),
             260.0,
-            // At least its height (owner: "the selection … window for the
+            // At least its height (decision: "the selection … window for the
             // spans is too small"; egui shrinks a list to 64 px otherwise).
             egui::ScrollArea::vertical()
                 .id_salt((id, "span-table-scroll"))

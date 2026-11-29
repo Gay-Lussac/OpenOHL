@@ -306,7 +306,7 @@ fn the_envelope_over_several_cases_and_both_wind_sides() {
         on: true,
         ..Settings::default()
     };
-    // The two displayed: the lines take those (owner, 2026-10-22).
+    // The two displayed: the lines take those (decided 2026-10-22).
     m.shown_cases = vec![windy, still];
     let chosen = ground_lines::Displayed::of(&m, windy).cases();
     assert_eq!(chosen, vec![still.min(windy), still.max(windy)]);
@@ -1002,7 +1002,7 @@ fn the_plan_draws_the_lines_round_the_branch_and_the_end_structure() {
 }
 
 // ---------------------------------------------------------------------
-// The ground from the LiDAR, without a terrain surface (owner request of
+// The ground from the LiDAR, without a terrain surface (request of
 // 2026-10-21).
 
 /// The synthetic ground under the example line: a slope across it and
@@ -1397,7 +1397,7 @@ fn the_tin_deleted_the_lines_go_back_to_the_lidar_ground() {
 }
 
 // ---------------------------------------------------------------------
-// The LiDAR corridor of the lines (owner decision of 2026-10-21: "The
+// The LiDAR corridor of the lines (decision of 2026-10-21: "The
 // LiDAR corridor for the ground lines should be modifiable, but after
 // some point it doesn't make much sense anymore").
 

@@ -48,7 +48,7 @@ pub struct WireFitWindow {
     pub reference: bool,
     /// What the last run said of the reference state.
     pub reference_note: Option<String>,
-    /// The circuits, routes and sections fitted (owner, 2026-10-28), kept
+    /// The circuits, routes and sections fitted (decided 2026-10-28), kept
     /// in the project ([`SETTING`]).
     pub scope: check_ui::Scope,
     kept: check_ui::Kept,
@@ -83,7 +83,7 @@ impl WireFitWindow {
 
     /// Reads the scope from the project when not read yet for the line
     /// worked on, and writes it into it when it changed (project setting
-    /// `app.wirefit.<line>`, owner, 2026-10-28: the setups kept in the
+    /// `app.wirefit.<line>`, decided 2026-10-28: the setups kept in the
     /// project).
     pub fn keep(&mut self, model: &mut Model, ctx: &egui::Context) {
         let json = serde_json::to_string(&self.scope).unwrap_or_default();
@@ -244,7 +244,7 @@ impl WireFitWindow {
                 if let Some(what) = &stale {
                     again = crate::revision::banner(ui, what, !self.job.running());
                 }
-                // Two tabs (owner, 2026-10-27): the setup scrolls, the
+                // Two tabs (decided 2026-10-27): the setup scrolls, the
                 // results fill theirs; Run in the footer, always visible.
                 let tab = check_ui::tabs(
                     ui,

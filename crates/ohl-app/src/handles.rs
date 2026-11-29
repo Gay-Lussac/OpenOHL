@@ -22,7 +22,7 @@
 //!   in the structure's axes (and how far it moved) are written beside it.
 //!   **Esc** cancels the drag.
 //! - **What the strings do** ([`crate::string_drag`], the one rule of
-//!   every drag, owner 2026-11-18): a **wire point** dragged turns its
+//!   every drag, decided 2026-11-18): a **wire point** dragged turns its
 //!   string about its top — the string keeps its length and its top, the
 //!   wire point goes where the string reaches nearest the pointer (a V:
 //!   round the circle both legs reach; three strings or more: refused,

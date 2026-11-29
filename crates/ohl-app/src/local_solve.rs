@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Use local conditions** (owner, 2026-11-03: "maybe it's easier to
+//! **Use local conditions** (decided 2026-11-03: "maybe it's easier to
 //! remove the groups entirely and just have wind for static and wind for
 //! internal clearances, with ice on the tower, and ice and wind on the
 //! sections and to have the button to overwrite the values"): one switch

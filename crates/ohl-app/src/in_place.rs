@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The desktop's line kept in step with the session in place (O42, owner
+//! The desktop's line kept in step with the session in place (O42, decided
 //! 2026-11-19: "per element modified instead of validating the whole
 //! thing"): after a command the session applied in place, only the
 //! objects it changed are taken from the session's line — a structure

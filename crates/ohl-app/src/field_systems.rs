@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! A weather case and a calculation per electrical system in the field
-//! windows (owner, 2026-11-01: "a weather case per system (e.g. earth
+//! windows (decided 2026-11-01: "a weather case per system (e.g. earth
 //! wire at 10 °C and conductors at 40 °C due to being in use) … best would
 //! be per system"): each system's wires (and the earthed wires, without a
 //! system) solved in their own case and by their own calculation, the
@@ -71,7 +71,7 @@ pub fn ui(ui: &mut egui::Ui, id: &str, model: &Model, per: &mut PerSystem) {
     })
     .id_salt((id, "per-system"))
     .show(ui, |ui| {
-        // Its explanation behind the (?) (owner, 2026-11-12: no grey lines
+        // Its explanation behind the (?) (decided 2026-11-12: no grey lines
         // between fields).
         crate::check_help::question(
             ui,

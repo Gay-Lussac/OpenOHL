@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The ground a field run stands on (owner, 2026-11-01: "make it an
+//! The ground a field run stands on (decided 2026-11-01: "make it an
 //! option to choose which TIN layer it uses and if none exist which survey
 //! data to use to make it"): the surface of the checks (the default), a
 //! terrain surface (TIN layer) of the project, or the survey's ground

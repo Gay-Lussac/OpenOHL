@@ -87,7 +87,7 @@ pub struct View3d {
     /// frame the pointer moves ([`View3d::hover_use`]).
     pub measuring: bool,
     /// The Move tool is held: the structure being edited's handles can
-    /// be dragged (owner: OHL-Design UI review, 2026-10-26 — nothing
+    /// be dragged (OHL-Design UI review, 2026-10-26 — nothing
     /// moves on a click or drag with Select).
     pub move_held: bool,
     /// What is under the cursor, as a click of the tool button would
@@ -1398,7 +1398,7 @@ impl View3d {
         // Not flying while a handle is dragged (Shift + Z holds a plane),
         // nor while Alt is held or an area drawn (Alt + Shift: a lasso).
         let area_keys = self.area.is_some() || ui.input(|i| i.modifiers.alt);
-        // WASD only while the mouse is locked in first person (owner,
+        // WASD only while the mouse is locked in first person (decided
         // 2026-10-25: never while typing in a field elsewhere); without the
         // first-person scheme, over the view and no field being typed in.
         let flying = if self.controls.capture {
@@ -2234,7 +2234,7 @@ fn paint_result_case(
     screen: impl Fn([f64; 3]) -> Option<egui::Pos2>,
 ) {
     // A check result's weather case (and wind), said beside its
-    // finding in its wire's colour without a box (owner, 2026-10-27:
+    // finding in its wire's colour without a box (decided 2026-10-27:
     // view notes in the object's colour); its wire at the finding's
     // wind dashed, when the case drawn does not show it.
     if let Some(rc) = &model.result_case {

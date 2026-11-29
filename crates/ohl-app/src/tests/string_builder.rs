@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Tests: the String builder (owner 2026-10-31, "the builder window with a
+//! Tests: the String builder (decided 2026-10-31, "the builder window with a
 //! torus").
 
 use super::*;

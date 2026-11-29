@@ -137,7 +137,7 @@ impl Layer {
     }
 }
 
-/// The groups of the Layers list (owner: OHL-Design UI review,
+/// The groups of the Layers list (OHL-Design UI review,
 /// 2026-10-26): each foldable, the folded ones kept between runs.
 pub const LAYER_GROUPS: [(&str, &[Layer]); 4] = [
     (
@@ -1240,7 +1240,7 @@ fn draw_point(
             return;
         }
         // A clamp: steel, its own shape or a short cylinder along the
-        // wire — on a bundle on each subconductor (owner, 2026-11-14: as
+        // wire — on a bundle on each subconductor (decided 2026-11-14: as
         // fitted; one across the bundle joins them instead).
         Some(o) if o.kind == ohl_line::ObjectKind::Clamp => {
             let across = matches!(

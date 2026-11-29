@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Checks › **String checks…** (owner, 2026-10-24): every string as
+//! Checks › **String checks…** (decided 2026-10-24): every string as
 //! solved, by rules ([`ohl_clearance::strings`]) — its load against its
 //! own maximum load, its swing against its own swing limits and the
 //! rule's, and the suspension strings' uplift (going slack, or pushed
@@ -74,10 +74,10 @@ pub struct StringChecksWindow {
     pub rules: Vec<StringRule>,
     /// What was done last, in words (an error: true).
     pub status: Option<(String, bool)>,
-    /// **Use local conditions** (owner, 2026-11-03): the strings' loads with the
+    /// **Use local conditions** (decided 2026-11-03): the strings' loads with the
     /// structures' wind for strength and wire ice on their spans.
     pub local: bool,
-    /// What it checks: the circuits, routes and sections (owner,
+    /// What it checks: the circuits, routes and sections (decided
     /// 2026-10-28: the scope of every check window), kept in its rule
     /// file's `[check]`.
     pub scope: check_ui::Scope,
@@ -366,7 +366,7 @@ impl StringChecksWindow {
                     Some(Ok(r)) => Some(r.report.failures().count()),
                     _ => None,
                 };
-                // Two tabs (owner, 2026-10-27): the setup scrolls, the
+                // Two tabs (decided 2026-10-27): the setup scrolls, the
                 // results fill theirs; Run in the footer, always visible.
                 let tab = check_ui::tabs(
                     ui,
@@ -465,7 +465,7 @@ impl StringChecksWindow {
         out
     }
 
-    /// The rules in the shared rule table (owner, 2026-10-28): one row
+    /// The rules in the shared rule table (decided 2026-10-28): one row
     /// each, the selected one's fields below it, the presets for this
     /// check (only their string rules), Import / Export; whether one
     /// changed.
@@ -510,7 +510,7 @@ impl StringChecksWindow {
                             },
                         );
                         ui.end_row();
-                        // How the wires are solved (owner, 2026-11-01).
+                        // How the wires are solved (decided 2026-11-01).
                         ui.label("Calculation");
                         changed |= crate::rule_table::calculation_combo(
                             ui,

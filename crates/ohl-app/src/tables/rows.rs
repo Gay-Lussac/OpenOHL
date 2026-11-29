@@ -204,7 +204,7 @@ impl TableKind {
                         s.earthing_resistance_ohm
                             .map(|r| f(r, 3))
                             .unwrap_or_default(),
-                        // Its local conditions (owner, 2026-11-03).
+                        // Its local conditions (decided 2026-11-03).
                         s.local.wind_static.map(|v| f(v, 3)).unwrap_or_default(),
                         s.local.wind_clearance.map(|v| f(v, 3)).unwrap_or_default(),
                         s.local.wire_ice.map(|v| f(v, 3)).unwrap_or_default(),
@@ -331,7 +331,7 @@ impl TableKind {
                             }),
                             // One value per display case; a case where a
                             // span's tension exceeds the wire's RTS says so
-                            // (owner, 2026-10-22).
+                            // (decided 2026-10-22).
                             shapes
                                 .iter()
                                 .filter_map(|x| {

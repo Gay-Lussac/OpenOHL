@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! Tests: the project lines shown next to the line worked on draw both
-//! wind sides of each case, by the line worked on's rule (owner
+//! wind sides of each case, by the line worked on's rule (decided
 //! 2026-11-16).
 
 use super::*;

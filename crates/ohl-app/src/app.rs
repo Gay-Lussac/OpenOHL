@@ -672,7 +672,7 @@ impl Ready {
     }
 }
 
-/// The menu of a right-click in a view (owner: OHL-Design UI review,
+/// The menu of a right-click in a view (OHL-Design UI review,
 /// 2026-10-26): on the object the click selected — Properties, Edit…,
 /// Delete…, Zoom to and the tools that apply to it —, in the profile also
 /// Cross-section here.
@@ -2658,7 +2658,7 @@ impl App {
             ready.view3d.dirty.insert(Layer::SafetyVolume);
         }
         // The checks that were pages: windows like every check
-        // window (owner, 2026-10-27), docked with their 📌.
+        // window (decided 2026-10-27), docked with their 📌.
         check_page_windows(ctx, ready);
         // The line of a result gone with its window (or a new run,
         // a report opened: no result picked).
@@ -2775,7 +2775,7 @@ impl App {
             let (what, command) = apply;
             ready.perform(crate::edit::Action::Command { what, command });
         }
-        // What their Results ask (owner, 2026-10-31): a cut opened
+        // What their Results ask (decided 2026-10-31): a cut opened
         // in a cross-section panel, the 3D view turned to a volume.
         for (requests, layer) in [
             (

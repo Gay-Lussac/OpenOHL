@@ -186,7 +186,7 @@ impl SpotWindow {
         }
         self.poll();
         let mut open = true;
-        // One design with the check windows (owner, 2026-10-27: "keep it
+        // One design with the check windows (decided 2026-10-27: "keep it
         // standard too"): floating with 📌, the shared spacing.
         help::window(
             ctx,
@@ -196,7 +196,7 @@ impl SpotWindow {
             &mut open,
             |ui| {
                 // Run in the footer at the bottom left, always visible
-                // (owner, 2026-10-21); the rest scrolls above it.
+                // (decided 2026-10-21); the rest scrolls above it.
                 help::body(ui, "spot-window", |ui| self.ui(ui, model));
                 help::footer(ui, "spot-window", |ui| {
                     // The shared Run footer (2026-10-27).

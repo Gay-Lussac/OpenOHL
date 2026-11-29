@@ -1215,7 +1215,7 @@ fn a_map_is_taken_first_by_the_plans() {
 }
 
 /// A line started from another is drawn just below it, whatever their
-/// names, and never takes its revisions (owner report 2026-10-27: a
+/// names, and never takes its revisions (reported 2026-10-27: a
 /// variant started from "live" was drawn above it).
 #[test]
 fn the_working_tree_draws_a_line_below_its_origin() {
@@ -1288,7 +1288,7 @@ fn the_working_tree_draws_a_line_below_its_origin() {
 }
 
 /// A DXF imported into the project open: the backgrounds read again and
-/// drawn, the project not opened again (owner, 2026-11-14); what was
+/// drawn, the project not opened again (decided 2026-11-14); what was
 /// imported shown even when it was hidden before.
 #[test]
 fn an_imported_drawing_is_shown_without_reopening() {

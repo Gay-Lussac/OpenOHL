@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! File › Import › **Another project into this one…** (owner,
+//! File › Import › **Another project into this one…** (decided
 //! 2026-10-25): another program's file read as a project (a project
 //! plugin), then brought into the project open — into the project line
 //! you work on, or a new project line made from it; each of its routes

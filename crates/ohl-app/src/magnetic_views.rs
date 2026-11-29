@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The Magnetic field window's model settings and views (owner,
+//! The Magnetic field window's model settings and views (decided
 //! 2026-10-29): the wires' pieces and how much of the line is modelled,
 //! the levels drawn (a rule table: value, colour, shown), isolines from
 //! above, the field in every cross-section panel open (vertical cuts:
@@ -35,7 +35,7 @@ pub const ABOVE: f64 = 10.0;
 /// 5 s on all cores).
 pub(crate) const SUSTAINED: f64 = 2.0;
 
-/// Isolines from above over the spans ticked (owner, 2026-10-30), the
+/// Isolines from above over the spans ticked (decided 2026-10-30), the
 /// grid's step.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Above {
@@ -43,14 +43,14 @@ pub struct Above {
     pub step: f64,
 }
 
-/// A volume over the spans ticked (owner, 2026-10-30: "volumes and
+/// A volume over the spans ticked (decided 2026-10-30: "volumes and
 /// results computed only on selected spans"): one along each run of
 /// ticked spans following each other.
 #[derive(Debug, Clone, PartialEq)]
 pub struct VolumeSetup {
     /// The fine lattice's step, m.
     pub step: f64,
-    /// How far each side of the axis, m (owner, 2026-11-01: a limit's
+    /// How far each side of the axis, m (decided 2026-11-01: a limit's
     /// surface may reach farther than the profiles' width).
     pub width: f64,
 }
@@ -291,9 +291,9 @@ impl MagneticFieldWindow {
         if let Some(a) = crate::check_ui::section(ui, 4, "Model", Some(page.guide())) {
             self.common.guide = Some(a);
         }
-        // Folded by default (owner, 2026-10-31: the setup easy to read):
+        // Folded by default (decided 2026-10-31: the setup easy to read):
         // each setting with its effect and time when opened; only what the
-        // page's method takes (owner, 2026-11-12).
+        // page's method takes (decided 2026-11-12).
         egui::CollapsingHeader::new(match (page, flat) {
             (_, true) => "Earth wires",
             (FieldPage::Profiles, false) => "Earth wires, jumpers, wire pieces",
@@ -333,7 +333,7 @@ impl MagneticFieldWindow {
                 ui.end_row();
                 ui.label("");
                 // One short line (the counts and the time), the rest behind
-                // its (?) (owner, 2026-11-12: no grey paragraphs).
+                // its (?) (decided 2026-11-12: no grey paragraphs).
                 let solver = format!(
                     "As solved: {} pieces, the longest {:.1} m; a wire lies at most {:.1} mm off them.",
                     st.count,
@@ -396,7 +396,7 @@ impl MagneticFieldWindow {
                     return;
                 }
                 ui.label("Modelled");
-                // No "whole line" choice (owner, 2026-11-12: far too long to
+                // No "whole line" choice (decided 2026-11-12: far too long to
                 // compute; a larger distance simulates it).
                 ui.horizontal(|ui| {
                     ui.label("wires within");
@@ -578,7 +578,7 @@ impl MagneticFieldWindow {
             });
     }
 
-    /// The sizes of what the table asks (section 3, 3D; owner, 2026-10-31:
+    /// The sizes of what the table asks (section 3, 3D; decided 2026-10-31:
     /// one line under the table): the isolines from above' step, the
     /// cuts' width, step and reach, the volumes' step, each with how long
     /// it takes.
@@ -748,7 +748,7 @@ impl MagneticFieldWindow {
             });
     }
 
-    /// What the run will compute and about how long it takes (owner,
+    /// What the run will compute and about how long it takes (decided
     /// 2026-10-31: a summary beside Run; 2026-11-12: the page shown), as
     /// "Run: 2D cuts at 3 stations, from the 3D model, ≈ 4 s".
     pub(super) fn summary(&mut self, model: &Model) -> String {
@@ -1116,7 +1116,7 @@ impl MagneticFieldWindow {
                     o.surfaces.push((l.rgb, mesh.clone()));
                 }
             }
-            // The cuts asked in the table (owner, 2026-10-31): drawn in
+            // The cuts asked in the table (decided 2026-10-31): drawn in
             // their planes, so a panel opened there (Open cut) shows them.
             for (k, c) in a.field.cuts.iter().enumerate() {
                 if self.common.hidden.contains(&("Cut", k)) {

@@ -3,11 +3,11 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The Load cases library form shows the values a case does not give
-//! (owner, 2026-11-15: "the default should show what the value is even if
+//! (decided 2026-11-15: "the default should show what the value is even if
 //! greyed out for example the ice and snow on the structure or the wind
 //! factor"), each computed by the function the loads use; and the
 //! structures' wind "as the wires" says the direction the wires actually
-//! take (owner, 2026-11-15: "as for the wires right … isn't accurate
+//! take (decided 2026-11-15: "as for the wires right … isn't accurate
 //! anymore"). Every value here is INVENTED (the synthetic example line).
 
 use super::*;
@@ -206,7 +206,7 @@ fn the_ice_and_snow_on_the_structures_show_what_applies() {
     h.get_by_label_contains("default: none here — the case does not take the local conditions");
 }
 
-/// The default cases along the line (owner, 2026-11-15): "as the wires"
+/// The default cases along the line (decided 2026-11-15): "as the wires"
 /// says the direction the wires take in each — from ahead, from behind,
 /// from the left — never a fixed "right"; it is the bodies' direction the
 /// loads take (`LoadCase::structure_wind`).

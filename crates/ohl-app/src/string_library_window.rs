@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Put the project's strings in a library…** (Line › Structures; owner,
+//! **Put the project's strings in a library…** (Line › Structures; decided
 //! 2026-11-18: "yes do the one-off command for existing projects"): the
 //! preview of [`crate::string_entries::plan`] — the entries to make (their
 //! labels may be renamed) and how many strings each serves, the entries

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Checks › Electrical › **Line parameters…** (roadmap O18, owner
+//! Checks › Electrical › **Line parameters…** (roadmap O18, decided
 //! 2026-10-27; built, in active development, not approved yet): the
 //! line's electrical settings (soil resistivity, earth return method, the
 //! wires' height in a span; one undoable command each change) and, on
@@ -138,7 +138,7 @@ impl LineParametersWindow {
                     Some(Ok(a)) => Some(a.parameters.circuits.len()),
                     _ => None,
                 };
-                // Two tabs (owner, 2026-10-27): the setup scrolls, the
+                // Two tabs (decided 2026-10-27): the setup scrolls, the
                 // results fill theirs; Run in the footer, always visible.
                 let tab = check_ui::tabs(
                     ui,
@@ -273,7 +273,7 @@ impl LineParametersWindow {
         // What was assumed, folded above the table.
         check_ui::notes_fold(ui, WINDOW, &p.notes);
         let rows = report::rows(p, &[]);
-        // One table (owner, 2026-10-28: the shared results table): the
+        // One table (decided 2026-10-28: the shared results table): the
         // circuits, their stretches and the mutual couplings, grouped by
         // circuit at will, sortable, as CSV.
         use check_ui::{Cell, Col};

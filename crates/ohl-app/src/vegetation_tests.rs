@@ -327,7 +327,7 @@ fn a_saved_run_reads_back_and_tells_when_the_points_changed() {
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }
 
-/// Questionable trees (owner, 2026-11-11): vegetation points without a
+/// Questionable trees (decided 2026-11-11): vegetation points without a
 /// tree base near the wires are listed — in the panel (a list of its
 /// own, the verdict not green), the notes, the CSV and a saved run
 /// (version 2, read back the same); a run with every base found has
@@ -605,7 +605,7 @@ fn a_presets_own_page_opens_from_its_button() {
 }
 
 /// A vegetation preset whose cases the project has under other names
-/// (owner, 2026-10-21): "Utility vegetation 80 °C" is the project's "max
+/// (decided 2026-10-21): "Utility vegetation 80 °C" is the project's "max
 /// temperature" (80 °C, still air) — used and ticked, nothing created;
 /// its "everyday" (20 °C) is not the project's (10 °C) — created as
 /// "everyday (preset)", the preview saying so. Undo takes everything
@@ -690,7 +690,7 @@ fn a_preset_uses_the_projects_cases_of_the_same_weather() {
 }
 
 /// One big combined preset (40 clearance rules and a `[vegetation]`
-/// table; owner, 2026-10-21: presets are per check): the vegetation panel
+/// table; decided 2026-10-21: presets are per check): the vegetation panel
 /// lists it, takes no rule and brings only its own cases — "Veg hot"
 /// (80 °C) uses the project's "max temperature", "Veg wind" is created;
 /// none of the clearance rules' cases.
@@ -739,7 +739,7 @@ fn the_vegetation_panel_takes_only_its_part_of_a_big_preset() {
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }
 
-/// The scope (owner, 2026-10-27: "some of them we will model but we
+/// The scope (decided 2026-10-27: "some of them we will model but we
 /// don't need them checked"): a circuit unticked, the run checks only the
 /// others' spans; the choice is kept in the project (a project setting
 /// per project line) and read back by a fresh window.
@@ -812,7 +812,7 @@ fn a_circuit_unticked_is_not_checked_and_the_choice_is_kept() {
     std::fs::remove_dir_all(file.parent().unwrap()).ok();
 }
 
-/// The calculation chosen (owner, 2026-11-01) is kept with the settings
+/// The calculation chosen (decided 2026-11-01) is kept with the settings
 /// and read back.
 #[test]
 fn the_vegetation_calculation_reads_back() {
@@ -825,7 +825,7 @@ fn the_vegetation_calculation_reads_back() {
     assert_eq!(back.calculation, s.calculation);
 }
 
-/// The window's user guide buttons open its own page (owner, 2026-11-12:
+/// The window's user guide buttons open its own page (decided 2026-11-12:
 /// every check window "with a helper page"): each section they link to
 /// is a heading of `docs/user-guide/vegetation.md` (mdBook's anchors:
 /// lower case, spaces as `-`, punctuation dropped).

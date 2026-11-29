@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The check windows' Run footer (owner, 2026-10-21): Run at the bottom
+//! The check windows' Run footer (decided 2026-10-21): Run at the bottom
 //! left of every check window and page, visible however long the window's
 //! content (the body scrolls above it, the footer stays), and clickable;
 //! and the violations of a clearance window off the views once it is

@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! Tests: Line › Structures › Put the project's strings in a library…
-//! (owner, 2026-11-18): the preview, Escape, Apply as one command, the
+//! (decided 2026-11-18): the preview, Escape, Apply as one command, the
 //! results unchanged.
 
 use super::*;

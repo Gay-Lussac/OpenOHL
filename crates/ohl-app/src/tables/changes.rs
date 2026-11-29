@@ -839,7 +839,7 @@ pub(super) fn structure_cells(
     Ok(())
 }
 
-/// A structure row's local conditions (owner, 2026-11-03): the wind
+/// A structure row's local conditions (decided 2026-11-03): the wind
 /// factors and the wire ice factor as typed, the structure ice in mm, the
 /// snow on the ground in kN/m², its reference altitude in m, the wind
 /// study's pressure in Pa (empty: not given); checked as the line file
@@ -955,7 +955,7 @@ pub(super) fn section_cells(
         form.wind_factors = ohl_line::parse_wind_factors(&c.get(col("local winds")), spans)
             .map_err(|e| format!("{name} local winds: {e}"))?;
     }
-    // Local ice (owner, 2026-11-03), the same way.
+    // Local ice (decided 2026-11-03), the same way.
     if is_new || c.changed(col("local ice")) {
         if !is_new && c.changed(col("points")) {
             return Err(format!(
@@ -1293,7 +1293,7 @@ pub(super) fn system_cells(
     let column = |title| TableKind::Systems.column(title);
     s.voltage_kv = num(&c.get(column("kV")), &format!("{name} voltage"))?;
     // The highest operating voltage: the user's value, at least the
-    // nominal (owner, 2026-11-11).
+    // nominal (decided 2026-11-11).
     s.highest_voltage_kv = opt_num(
         &c.get(column("max kV")),
         &format!("{name} highest operating voltage"),

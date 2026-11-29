@@ -37,7 +37,7 @@ use crate::check_ui;
 use crate::job::Job;
 use crate::model::Model;
 
-/// The window's own page of the user guide (owner, 2026-11-12: every
+/// The window's own page of the user guide (decided 2026-11-12: every
 /// check window built like the vertical clearances, "and the safety
 /// volumes"): each **user guide ↗** opens it at its section.
 pub const GUIDE: &str = "user-guide/safety-volumes";
@@ -88,7 +88,7 @@ pub struct Settings {
     pub systems: Option<Vec<String>>,
     /// The spans ticked, `SECTION:N` (N from 1; `None`: all).
     pub spans: Option<Vec<String>>,
-    /// How the wires are solved (owner, 2026-11-01: e.g. max sag; none:
+    /// How the wires are solved (decided 2026-11-01: e.g. max sag; none:
     /// each section's own).
     pub calculation: ohl_clearance::calculation::Calc,
 }
@@ -136,7 +136,7 @@ impl Scope {
     }
 }
 
-/// [`scope_items`] of `model`'s line kept to the route worked on (owner,
+/// [`scope_items`] of `model`'s line kept to the route worked on (decided
 /// 2026-11-01): the systems, circuits and spans with a section on it.
 /// The swing bands' levels a saved run was made with: its
 /// `band_spacing` (Pa, since 2026-11-16), else its `band_levels` (a count
@@ -287,7 +287,7 @@ impl Default for Settings {
             margin: p.margin,
             tolerance: DEFAULT_TOLERANCE,
             // The swing arc, band margin 0.15 m, as the clearance windows
-            // start (owner, 2026-11-12, for those: "set the swing arc as
+            // start (decided 2026-11-12, for those: "set the swing arc as
             // default with 15 cm"): it only adds positions, so a volume
             // never smaller. A saved run or setup keeps its own wind.
             wind: WindMode::Arc,
@@ -546,7 +546,7 @@ pub struct Out {
 const WINDOW: &str = "safety-volume-window";
 
 /// The project setting holding the window's setup (per project line:
-/// `app.safety_volumes.<line>`; owner, 2026-10-27).
+/// `app.safety_volumes.<line>`; decided 2026-10-27).
 pub const SETTING: &str = "app.safety_volumes";
 
 /// A part of the window's settings, in the order of the setup.
@@ -696,7 +696,7 @@ pub const NO_ARC_UNSAFE: &str = "NOT ON THE SAFE SIDE: without the swing arc or 
 pub struct SafetyVolumeWindow {
     /// Shown (closed: its layer is taken off the views).
     pub open: bool,
-    /// **Use local conditions** (owner, 2026-11-03): the volumes with the structures' wind
+    /// **Use local conditions** (decided 2026-11-03): the volumes with the structures' wind
     /// for clearances and wire ice on their spans.
     pub local: bool,
     /// Weather cases ticked (indices in the model's cases).
@@ -1049,7 +1049,7 @@ impl SafetyVolumeWindow {
                 if let Some(what) = &stale {
                     again = crate::revision::banner(ui, what, !self.job.running() && why.is_none());
                 }
-                // Two tabs (owner, 2026-10-27): the setup scrolls, the
+                // Two tabs (decided 2026-10-27): the setup scrolls, the
                 // results fill theirs; Run in the footer, always visible.
                 let tab = check_ui::tabs(
                     ui,
@@ -1061,7 +1061,7 @@ impl SafetyVolumeWindow {
                 match tab {
                     check_ui::Tab::Setup => help::body(ui, WINDOW, |ui| {
                         // The grey lines in the (?) of their section or
-                        // group (owner, 2026-11-12: the check windows one
+                        // group (decided 2026-11-12: the check windows one
                         // by one, "and the safety volumes").
                         if let Some(a) = check_ui::section_help(
                             ui,
@@ -1266,7 +1266,7 @@ impl SafetyVolumeWindow {
     }
 
     /// Reads the setup from the project when not read yet for the line
-    /// worked on, and writes it into it when it changed (owner,
+    /// worked on, and writes it into it when it changed (decided
     /// 2026-10-27: project setting [`SETTING`] per project line).
     pub fn keep(&mut self, model: &mut Model, ctx: &egui::Context) {
         let json = self.stored(model);
@@ -1281,7 +1281,7 @@ impl SafetyVolumeWindow {
     }
 
     /// A part of the settings: `part`. Each group's explanation in the
-    /// **(?)** after its heading (owner, 2026-11-12: "move the grey lines
+    /// **(?)** after its heading (decided 2026-11-12: "move the grey lines
     /// into the help"); warnings and what blocks Run stay written.
     fn settings_ui(
         &mut self,
@@ -1381,7 +1381,7 @@ impl SafetyVolumeWindow {
                 warn(ui, crate::clearance_zones::JUMPERS_UNSAFE);
             }
         }
-        // How the wires are solved (owner, 2026-11-01).
+        // How the wires are solved (decided 2026-11-01).
         if part == Part::Calculation {
             ui.horizontal(|ui| {
                 ui.label("Wires by");
@@ -1670,7 +1670,7 @@ impl SafetyVolumeWindow {
                 "Saved without its meshes (too large): run it again to see and export them.",
             );
         }
-        // Not on the safe side: written, in warning colour (owner,
+        // Not on the safe side: written, in warning colour (decided
         // 2026-11-12: always visible); the other notes folded.
         let (unsafe_notes, notes): (Vec<String>, Vec<String>) =
             v.notes.iter().cloned().partition(|n| n.starts_with("NOT "));
@@ -1679,7 +1679,7 @@ impl SafetyVolumeWindow {
         }
         // What was assumed and left out, folded above the table.
         crate::check_ui::notes_fold(ui, "safety-volume-rows", &notes);
-        // The shared results table (owner, 2026-10-28): sortable, units in
+        // The shared results table (decided 2026-10-28): sortable, units in
         // the headers, CSV (the colour of each volume: in the views).
         use crate::check_ui::Col;
         // Built once per report (a run's, or a saved run's shown), each

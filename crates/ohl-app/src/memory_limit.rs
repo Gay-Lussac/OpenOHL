@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The memory one calculation may take (owner, 2026-11-12: "the limit
+//! The memory one calculation may take (decided 2026-11-12: "the limit
 //! for the maximum RAM of those calculations should be a parameter that
 //! can be set for the whole software and it should be able to detect the
 //! maximum system RAM available"): today the electric field's tiled

@@ -111,7 +111,7 @@ pub struct DrawingsWindow {
     /// one), else [`DrawingsWindow::clearance`].
     pub clearance_rule: bool,
     /// The ground rule the clearance lines take, by name (none: for each
-    /// circuit the largest of its voltage; owner, 2026-10-24).
+    /// circuit the largest of its voltage; decided 2026-10-24).
     pub ground_rule: Option<String>,
     /// The violations of the last clearance check drawn as markers.
     pub markers_on: bool,
@@ -498,7 +498,7 @@ pub struct Drawings {
         std::sync::mpsc::Receiver<Result<SheetPixels, String>>,
     )>,
     /// The sheet preview over the views being laid out in the background
-    /// (owner, 2026-11-12: with the optimised paper a change of the
+    /// (decided 2026-11-12: with the optimised paper a change of the
     /// settings froze the window while the sizes were compared): for
     /// what, and where it comes.
     preview_job: Option<(
@@ -1144,7 +1144,7 @@ impl Input {
                         let k = model.cases.iter().position(|c| &c.case.name == name)?;
                         let c = o.cases.get(k)?;
                         // Both wind sides, as the main line and the views
-                        // draw them (Model::mirror_wanted; owner
+                        // draw them (Model::mirror_wanted; decided
                         // 2026-11-16).
                         let mirror = model.mirror_wanted(k);
                         let sides = |s: &crate::model::Solved| {
@@ -1536,11 +1536,11 @@ impl Input {
     }
 }
 
-/// The Profile sheets window's own page of the user guide (owner,
+/// The Profile sheets window's own page of the user guide (decided
 /// 2026-11-13).
 pub const SHEETS_GUIDE: &str = "user-guide/profile-sheets";
 
-/// Which of the other plans (Plans & sheets › Route plan…, Situation plans…, Phase plan…; owner, 2026-10-24).
+/// Which of the other plans (Plans & sheets › Route plan…, Situation plans…, Phase plan…; decided 2026-10-24).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlanKind {
     /// The route plan (north up, 1:5000 to 1:25 000).
@@ -1581,7 +1581,7 @@ pub struct PlanRequest {
     pub photo: bool,
     /// The corridor drawn at the line width.
     pub corridor: bool,
-    /// The phase plan: alignments drawn together in one plan (owner,
+    /// The phase plan: alignments drawn together in one plan (decided
     /// 2026-11-03: "choose which routes and alignments are part of 1
     /// plan"); an alignment in none its own plan, as before.
     pub groups: Vec<PhaseGroup>,
@@ -1589,7 +1589,7 @@ pub struct PlanRequest {
 
 /// The route plan's paper chosen per route ([`ohl_drawing::plans::map_paper`]:
 /// the smallest A size, landscape or portrait, that holds the route on one
-/// sheet at the plan's scale; else A0 with the fewest sheets; owner,
+/// sheet at the plan's scale; else A0 with the fewest sheets; decided
 /// 2026-11-13).
 pub const AUTOMATIC_PAPER: &str = "automatic";
 
@@ -1897,7 +1897,7 @@ pub type SetJob = Vec<(String, Input, Option<PlanRequest>)>;
 /// written in `formats` into `out`; their sheets kept for the set's one
 /// PDF with `one_pdf` ([`run_plan_set`]). A set's second drawing of a
 /// kind is named apart, `-2` after the route's name, its third `-3` …
-/// (owner, 2026-10-25).
+/// (decided 2026-10-25).
 #[allow(clippy::too_many_arguments)]
 pub fn plan_set_inputs(
     model: &Model,
@@ -1929,7 +1929,7 @@ pub fn plan_set_inputs(
         let at = |e: String| format!("{} drawing {} ({}): {e}", set.name, k + 1, d.kind.as_str());
         let mut ww = w.clone();
         ww.formats = formats.to_vec();
-        // A plan its own plan's template and values (owner, 2026-11-08),
+        // A plan its own plan's template and values (decided 2026-11-08),
         // the profile sheets the sheets window's; the set's template wins.
         let own = |kind: PlanKind| plans.iter().find(|(k, _)| *k == kind).map(|(_, s)| s);
         let kind_of = match d.kind {
@@ -2545,7 +2545,7 @@ impl DrawingsWindow {
                             .speed(0.1),
                     );
                     self.clearance = on.then_some(c);
-                    // Which ground rule (owner, 2026-10-24): the
+                    // Which ground rule (decided 2026-10-24): the
                     // largest for each circuit, or one by name.
                     let names: Vec<String> =
                         self.ground_rules.iter().map(|r| r.name.clone()).collect();
@@ -2783,7 +2783,7 @@ impl DrawingsWindow {
                     self.isoclearance = None;
                 }
             }
-            // Last: what the files are called and where they go (owner,
+            // Last: what the files are called and where they go (decided
             // 2026-11-11).
             ui.separator();
             crate::export_form::grid(ui, "drawings-grid-out", |ui| {

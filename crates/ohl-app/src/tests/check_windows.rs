@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The check windows' one design (owner, 2026-10-27): each docks as a
+//! The check windows' one design (decided 2026-10-27): each docks as a
 //! panel and floats again the same way, its lists are made taller by a
 //! handle (remembered for the session), and a result clicked draws its
 //! spans in its weather case.
@@ -12,7 +12,7 @@ use crate::app::Tab;
 use crate::dockable::Panel;
 use egui_kittest::kittest::NodeT;
 
-/// Use local conditions (owner, 2026-11-03) in a check's footer, in
+/// Use local conditions (decided 2026-11-03) in a check's footer, in
 /// place of the structure and section overrides: a click ticks it, the
 /// window keeps it in its rule file's `[check]`; its hover says what the
 /// check takes the wind for and that nothing on this line gives local
@@ -229,7 +229,7 @@ fn a_phase_distance_result_draws_its_pair_in_its_case() {
     assert!(h.state_mut().ready().unwrap().model.result_case.is_none());
 }
 
-/// The note beside a result (owner, 2026-10-27): in its wire's colour
+/// The note beside a result (decided 2026-10-27): in its wire's colour
 /// (the section's display colour), not white, without a box.
 #[test]
 fn a_result_note_is_in_its_wire_colour() {
@@ -281,7 +281,7 @@ fn drag_handle(h: &mut Harness<'_, App>, from: egui::Pos2, dy: f32) {
     h.run();
 }
 
-/// The Clearances window (a page until 2026-10-27; owner: "yes
+/// The Clearances window (a page until 2026-10-27; decision: "yes
 /// standardise"): opened by Checks › Wire clearances › Show results (no
 /// page any more), docked with 📌, floated with ⬈; its violations drawn
 /// while it is open, taken off when it closes, back when it opens again.
@@ -343,7 +343,7 @@ fn the_clearances_window_docks_and_its_marks_follow_it() {
     assert_eq!(marks(&mut h).1, n, "back when opened again");
 }
 
-/// Spot structures (owner, 2026-10-27: "keep it standard too"): a check
+/// Spot structures (decided 2026-10-27: "keep it standard too"): a check
 /// window like the others, docked with 📌.
 #[test]
 fn spot_structures_docks_as_a_panel() {
@@ -366,7 +366,7 @@ fn spot_structures_docks_as_a_panel() {
     assert!(h.state_mut().dock().find_tab(&tab).is_none(), "floating");
 }
 
-/// A settings window's list (Criteria › Default values; owner,
+/// A settings window's list (Criteria › Default values; decided
 /// 2026-10-27: "yes if the list is scrollable and risks getting big"):
 /// its handle dragged down 100 px makes it 100 px taller.
 #[test]
@@ -391,12 +391,12 @@ fn a_settings_list_is_made_taller() {
     assert!((taller - 520.0).abs() < 1.0, "{taller}");
 }
 
-/// Internal clearances (owner, 2026-11-12: "move the internal clearances
+/// Internal clearances (decided 2026-11-12: "move the internal clearances
 /// out of the wire clearances. It should be another line with ground
 /// clearances and wire clearances"): a line of the Checks menu's
 /// Clearances group of its own, no more in the Wire clearances submenu;
 /// its entry opens the window. Since 2026-11-13 the entry itself, not a
-/// submenu of the same name holding it (owner).
+/// submenu of the same name holding it (decided).
 #[test]
 fn internal_clearances_is_a_line_of_the_clearances() {
     let mut h = window();
@@ -445,7 +445,7 @@ fn internal_clearances_refuses_a_rule_without_a_distance() {
     assert!(h.query_by_label_contains("Before Run").is_none());
 }
 
-/// Internal clearances: a rule's insulation condition (owner,
+/// Internal clearances: a rule's insulation condition (decided
 /// 2026-11-11) in its editor — any (the default), low only, high only —
 /// with its effect on hover; chosen, the rule keeps it, its row says it
 /// and the rule file writes it (version 2).
@@ -567,7 +567,7 @@ fn stop_cancels_a_run_and_a_new_result_opens_results() {
     assert!(h.state().2, "Results opened after the run");
 }
 
-/// The scope of a check window (owner, 2026-10-28: circuits, routes and
+/// The scope of a check window (decided 2026-10-28: circuits, routes and
 /// sections in every window): Wire tensions with one circuit ticked checks
 /// only its spans, and keeps the scope in its rule file's `[check]`.
 #[test]
@@ -613,7 +613,7 @@ fn a_scope_restricts_a_check() {
     assert!(w.scope.why_not(&model.line).is_some());
 }
 
-/// A check window's setup kept in the project (owner, 2026-10-28): the
+/// A check window's setup kept in the project (decided 2026-10-28): the
 /// Galloping window's scope written as a project setting of the line
 /// worked on, read back by a window opened anew.
 #[test]
@@ -639,7 +639,7 @@ fn a_check_setup_is_kept_in_the_project() {
     assert_eq!(again.scope, w.scope);
 }
 
-/// The small reworks (owner, 2026-10-31: "go ahead with all small
+/// The small reworks (decided 2026-10-31: "go ahead with all small
 /// stuff"): the modelling settings folded in *4 Model* (Vertical
 /// clearances' *Solved by*), Use local conditions in the footer; String checks'
 /// rule table names its own columns; Internal clearances says before Run
@@ -746,7 +746,7 @@ fn the_model_is_folded_and_the_setups_say_what_they_need() {
     assert_eq!(1 + r.model.selected_also.len(), spans);
 }
 
-/// A tick menu stays where it opened while its items are ticked (owner,
+/// A tick menu stays where it opened while its items are ticked (decided
 /// 2026-11-01: the lightning rule's systems list was "pushed right at
 /// every click … until it's out of the window": the button showed the
 /// whole choice and widened at every tick).

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! A wire's tension against its strain (owner, 2026-11-01: "a graph of
+//! A wire's tension against its strain (decided 2026-11-01: "a graph of
 //! tension vs deformation of the wire based on its parameters … and for
 //! the properties … a point put on the graph at its current condition"):
 //! at a temperature, the initial curve, the creep curve where the wire

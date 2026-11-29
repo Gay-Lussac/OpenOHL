@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Checks › Electrical › **Buildings (fields)…** (owner, 2026-11-02, and
+//! Checks › Electrical › **Buildings (fields)…** (decided 2026-11-02, and
 //! 2026-11-03: "it should also only offer to find the buildings and then
 //! setup the presets for the other field tools. not run them itself"): a
 //! plugin with field presets (e.g. the example `building-cuts`) finds the
@@ -379,7 +379,7 @@ impl BuildingFieldsWindow {
     }
 
     /// The point cloud's classes, ticked for the buildings and for the
-    /// ground (owner, 2026-11-03: "a tickable list from the survey data
+    /// ground (decided 2026-11-03: "a tickable list from the survey data
     /// classes. same for the ground").
     fn classes_ui(&mut self, ui: &mut egui::Ui, model: &Model, plugins: &[(String, PathBuf)]) {
         if self.cloud_missing {
@@ -1004,7 +1004,7 @@ fn write_plan(model: &mut Model, name: &str, text: &str) -> Result<(), String> {
     model.store_libraries().map(|_| ())
 }
 
-/// The plugin's parameters as a form (owner, 2026-11-02: "all relevant
+/// The plugin's parameters as a form (decided 2026-11-02: "all relevant
 /// presets"): every `key = value` of the TOML at its top level, with the
 /// comment above it as its help; a key commented out (`# key = value`)
 /// with a box to set it. Returns whether `text` changed.

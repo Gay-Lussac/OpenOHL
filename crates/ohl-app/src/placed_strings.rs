@@ -4,7 +4,7 @@
 
 //! The Strings table of a placed structure's **Edit** window (the
 //! structure screen on a structure without a type, [`crate::placed_editor`];
-//! owner, 2026-11-18): "this window should allow the change of string but
+//! decided 2026-11-18): "this window should allow the change of string but
 //! not of the strings parameter like weight, strength shape and so on".
 //!
 //! - **Which string** hangs there is chosen: an entry of the project's

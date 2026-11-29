@@ -117,7 +117,7 @@ impl TabViewer for Viewer<'_> {
         // Which click selects and which uses the held tool (by the tool
         // held, [`crate::controls::click_buttons`]).
         let select_held = r.hotbar.tool() == crate::tools::Tool::Select;
-        // The plan and the profile only select (owner, 2026-11-01: "the
+        // The plan and the profile only select (decided 2026-11-01: "the
         // tools are only ever active in the 3D view … the only place with
         // the toolbar"): a left-click selects, a right-click opens the
         // object's menu, whatever tool is held.
@@ -136,7 +136,7 @@ impl TabViewer for Viewer<'_> {
         // and draw the measurement (made only for the views drawing it;
         // the kept ones shared, made when they change).
         let measuring = r.hotbar.tool().measuring();
-        // (A cut's panel is the 3D view clipped to its slab, owner
+        // (A cut's panel is the 3D view clipped to its slab, decided
         // 2026-11-12: "just an extraction of the 3D view": it measures and
         // draws the measurements as the 3D view.)
         let draws = matches!(
@@ -501,7 +501,7 @@ impl TabViewer for Viewer<'_> {
             }
         }
         // A right-click in a view: it selected what is there (with Select
-        // held, as its tool use above); its menu opens on it (owner:
+        // held, as its tool use above); its menu opens on it (decision:
         // OHL-Design UI review, 2026-10-26).
         let view = matches!(
             tab,

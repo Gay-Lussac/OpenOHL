@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! What a run of Checks › Structure loads computes (owner, 2026-11-15:
+//! What a run of Checks › Structure loads computes (decided 2026-11-15:
 //! "the load cases on the structure should respect the groups defined in
 //! the load case per group if there are some … it should have a list of
 //! groups that are to be run and then the loadcases for the structures not
@@ -22,7 +22,7 @@
 //!   exclusions) that are ticked for the structures in no group — a
 //!   choice of this run, kept with the window's setup in the project; the
 //!   line's groups are not changed.
-//! - A structure on no alignment is left out unless ticked (owner,
+//! - A structure on no alignment is left out unless ticked (decided
 //!   2026-11-15: "put the structures outside of the alignment by default
 //!   out of the calculations and all at the bottom of the list"); one on
 //!   an alignment is computed unless unticked.
@@ -366,7 +366,7 @@ mod tests {
         );
     }
 
-    /// A structure on no alignment: left out unless ticked, said (owner
+    /// A structure on no alignment: left out unless ticked, said (decided
     /// 2026-11-15); ticked, computed as the others.
     #[test]
     fn structures_on_no_alignment_are_left_out_unless_ticked() {

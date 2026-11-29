@@ -157,7 +157,7 @@ impl MorePoints {
             .as_ref()
             .map(|(l, _)| l.iter().map(|t| t.id.clone()).collect())
             .unwrap_or_default();
-        // One short line; the explanation behind its (?) (owner:
+        // One short line; the explanation behind its (?) (decision:
         // OHL-Design UI review, 2026-10-26).
         crate::check_help::explain(
             ui,

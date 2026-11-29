@@ -303,7 +303,7 @@ pub struct PostRow {
     pub exit_angle_deg: Option<f64>,
     /// Its clamp's direction in plan, structure axes, degrees.
     pub exit_direction_deg: Option<f64>,
-    /// A hinged post's hinge friction, N·m (none: frictionless; owner,
+    /// A hinged post's hinge friction, N·m (none: frictionless; decided
     /// 2026-11-15).
     pub hinge_friction_nm: Option<f64>,
 }

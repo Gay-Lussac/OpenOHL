@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! How the electrical checks work, drawn (owner, 2026-10-30: "some
+//! How the electrical checks work, drawn (decided 2026-10-30: "some
 //! illustration on how it works"): small line drawings in the theme's
 //! colours, as in the other check windows ([`crate::check_help`]), that
 //! follow the values typed. The profile across the line and the field

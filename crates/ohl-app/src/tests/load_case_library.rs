@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Load cases, step 5 (owner 2026-11-03): the Load cases library as a
+//! Load cases, step 5 (decided 2026-11-03): the Load cases library as a
 //! form, the structure groups (2026-11-15, the per-pylon sets before), the
 //! structure loads with ice, snow and the cases' notes, and one rule for
 //! the local conditions. Every value here
@@ -142,7 +142,7 @@ fn cases_cell(h: &mut Harness<'_, App>, id: &str) -> String {
     row.cells[crate::tables::TableKind::Structures.column("load cases")].clone()
 }
 
-/// Line › Structures › Load cases per group (owner, 2026-11-15): New
+/// Line › Structures › Load cases per group (decided 2026-11-15): New
 /// group, renamed, the two structures selected added, a case ticked, a
 /// type rule and the dead-end rule set — each change one command (one
 /// undo each); the Structures table shows the groups and cases, a
@@ -560,7 +560,7 @@ fn a_renamed_load_case_follows_into_the_groups_and_undoes_as_one() {
     assert!(crate::load_case_sets::cell(&sets, &t1, Some(&all)).contains("NOT CHECKED"));
 }
 
-/// The Load cases form's **8 Applies to** (owner, 2026-11-15: "manual
+/// The Load cases form's **8 Applies to** (decided 2026-11-15: "manual
 /// should always be available where load cases rules are defined and on
 /// which pylon they apply with a list of them. Not per type but per
 /// position"): every structure listed with how it gets the case; ticking

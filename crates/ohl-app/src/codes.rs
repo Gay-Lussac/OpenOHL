@@ -177,7 +177,7 @@ pub fn targets(r: &Ready, base: &str) -> (PathBuf, PathBuf) {
 /// libraries read again, the cases solved). Returns what was done.
 pub fn apply(r: &mut Ready, g: &Generated, base: &str) -> Result<String, String> {
     let (generated_weather, loads) = targets(r, base);
-    // The code's cases matched to the project's (owner, 2026-10-24: no
+    // The code's cases matched to the project's (decided 2026-10-24: no
     // case created twice): one of the same physics is the project's, the
     // load cases naming it; only the others are added, to the project's
     // own case file.
