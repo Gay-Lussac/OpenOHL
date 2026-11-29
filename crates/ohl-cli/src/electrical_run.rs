@@ -383,7 +383,7 @@ pub struct MagneticArgs {
     pub csv: Option<PathBuf>,
 }
 
-/// `ohl electrical fields`: both fields in one run (owner, 2026-10-31:
+/// `ohl electrical fields`: both fields in one run (decided 2026-10-31:
 /// "Ok for 1 but keep it clean").
 #[derive(Args)]
 pub struct FieldsArgs {
@@ -824,7 +824,7 @@ fn parameters(a: &ParametersArgs) -> Result<(), String> {
 
 /// `FROM:TO`.
 /// The ground of the fields when no --terrain or --surface is given
-/// (owner, 2026-10-31: the same as OHL-Design's; across a valley the
+/// (decided 2026-10-31: the same as OHL-Design's; across a valley the
 /// straight ground between the structures' feet passed close under the
 /// wires): a project's surface of the checks (its setting
 /// `app.check_surface`), else its point cloud's ground classes within

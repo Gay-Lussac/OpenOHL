@@ -117,7 +117,7 @@ fn solved_saved_used_ignored_and_stale() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// Foot movements on the command line (owner 2026-11-16): set with `ohl
+/// Foot movements on the command line (decided 2026-11-16): set with `ohl
 /// structures feet` (version 23), listed; `ohl tensions` takes the
 /// structures moved by them alone (no reference case: said) and
 /// `--structure-reference ignore` the structures as drawn (the line's own

@@ -462,7 +462,7 @@ fn shared_towers_keep_the_other_routes_connected() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The owner's size; about 20 s (most of it the line's validation), run
+/// The target size; about 20 s (most of it the line's validation), run
 /// by hand: `cargo test -p ohl-synth --release -- --ignored`.
 #[test]
 #[ignore]

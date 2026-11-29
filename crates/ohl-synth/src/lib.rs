@@ -6,7 +6,7 @@
 //! invented lines to measure the session, and later the server, on.
 //!
 //! Everything is invented — coordinates, names, terrain. By default it has
-//! the owner's size (12 000 pylons carrying on average 2.5 electrical
+//! the target size (12 000 pylons carrying on average 2.5 electrical
 //! systems): routes as straight legs between angle points over a smooth
 //! synthetic heightfield, suspension structures between strain
 //! structures, a share of routes branching off another and sharing its
@@ -30,9 +30,9 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 
-/// The owner's size (2026-11-16): pylons.
+/// The target size (2026-11-16): pylons.
 pub const DEFAULT_PYLONS: usize = 12_000;
-/// The owner's size: electrical systems per pylon, on average.
+/// The target size: electrical systems per pylon, on average.
 pub const DEFAULT_SYSTEMS: f64 = 2.5;
 /// The plane's origin (an invented national grid), m.
 pub const ORIGIN: [f64; 2] = [500_000.0, 100_000.0];
