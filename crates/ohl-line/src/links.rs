@@ -147,7 +147,7 @@ pub fn rigid_links(t: &StructureType, s: &Structure) -> Vec<RigidLink> {
 /// structure's own, its position the joint's as placed plus the offset.
 /// The label and description are kept from `old` (the point as it was,
 /// when there was one). Refused: no such joint, or a joint that is not
-/// an attach joint (owner decision 2026-10-21: only attach joints take
+/// an attach joint (decision 2026-10-21: only attach joints take
 /// links, [`ohl_structures::NOT_ATTACH`]).
 pub fn linked(
     t: &StructureType,
@@ -190,7 +190,7 @@ pub fn linked(
 
 /// Attachment point `p` of a structure turned `rotation_deg` moved to
 /// `to` (global, m): a linked point stays on its joint, its offset
-/// changed by the move in the structure's axes (owner decision
+/// changed by the move in the structure's axes (decision
 /// 2026-10-21: the link follows edits); any other point only moves.
 /// `p` is the point as resolved (its position its joint's plus its
 /// offset).
@@ -342,7 +342,7 @@ pub enum PointChoice {
 /// extension — of the new type, for a swap): per point, the attach joint
 /// at its position (exact), else the nearest attach joint offered with
 /// the remaining distance as its offset (structure axes). Only attach
-/// joints take links (owner decision 2026-10-21).
+/// joints take links (decision 2026-10-21).
 pub fn match_points(
     t: &StructureType,
     s: &Structure,

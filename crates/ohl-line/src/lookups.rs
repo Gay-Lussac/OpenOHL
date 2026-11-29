@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! A solve's lookups (roadmap O42, owner 2026-11-19): what a solve of a
+//! A solve's lookups (roadmap O42, decided 2026-11-19): what a solve of a
 //! line looks up in it again and again — a structure, section or jumper by
 //! its id, the sections at a wire point or through a structure, the line's
 //! route views ([`Line::alignment_views`]), the jumpers' estimated loads

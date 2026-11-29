@@ -728,7 +728,7 @@ impl Line {
                         ));
                     }
                     // Spacers join span points: nothing for a spacer
-                    // clamp to hold on a jumper (owner, 2026-11-14).
+                    // clamp to hold on a jumper (decided 2026-11-14).
                     if o.clamp_for == Some(ClampFor::Spacer) {
                         return bad(&format!(
                             "{} holds a spacer clamp: interphase spacers join span points \

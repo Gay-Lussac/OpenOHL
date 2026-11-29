@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The **staking table** (owner, 2026-11-14: "make a staking table"): what
+//! The **staking table** (decided 2026-11-14: "make a staking table"): what
 //! a survey crew needs to set the structures out on site, from the line as
 //! it is.
 //!

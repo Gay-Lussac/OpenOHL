@@ -77,7 +77,7 @@ pub fn is_line_code(code: &str) -> bool {
     !code.is_empty() && code.chars().all(|c| c == '.' || c == '-')
 }
 
-/// A system's insulation level (owner, 2026-11-11): `high` unless given.
+/// A system's insulation level (decided 2026-11-11): `high` unless given.
 /// No check of the core reads it today; a design-code plugin may (e.g. a
 /// rule table with a low and a high row per voltage). No standard's
 /// values are attached to it.
@@ -136,7 +136,7 @@ pub struct System {
     pub voltage_kv: f64,
     /// Highest operating voltage, kV (as the nominal: AC between phases,
     /// rms; DC pole to earth), when the line file gives one (line file
-    /// version 15, owner 2026-11-11): the user's value, never filled in
+    /// version 15, decided 2026-11-11): the user's value, never filled in
     /// by the program — at least the nominal. Used by the electric field
     /// and the conductor surface gradient, where the nominal voltage is
     /// taken — and said not to be on the safe side — without it. None:
@@ -144,7 +144,7 @@ pub struct System {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub highest_voltage_kv: Option<f64>,
     /// Insulation level, when the line file gives one (line file version
-    /// 15, owner 2026-11-11); none: [`InsulationLevel::High`]
+    /// 15, decided 2026-11-11); none: [`InsulationLevel::High`]
     /// ([`System::insulation`]). Not read by any check of the core. A
     /// plugin's own column of the same name is another thing: it lives
     /// in [`System::fields`] under `plugin.column`.
