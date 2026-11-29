@@ -2344,6 +2344,38 @@ the code checks once on the converged state), its phases:
   springs per attachment point at level 2 (only if wanted); a fixed
   post's tilt; levels 3 and 4 linearised at or started from a current
   reference state.
+- [ ] **Reference state: each section's own case** — **Decision
+  (2026-11-29):** "also for the saved case displayed with the towers, i
+  would like to be able to choose the line's own as the first choice so
+  that if we implemented a thermal caluclation with weather data
+  corresponding to the survey data, we can show it". Built, in active
+  development (not approved yet): the first choice of the reference
+  state's list, each section's wires in its display case in one coupled
+  solve, line file version 24, out of date when a section's display case
+  or a case's weather changes, the As-built wires window comparing each
+  span in its own section's case
+  ([decision](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-29-the-reference-state-of-the-structures-each-sections-own-case-first-in-the-list)).
+  Open questions:
+  - A structure between sections in different cases takes its own wind
+    and ice of the one case deflecting it most, or per direction the
+    largest of the cases' deflections (an envelope, not possible at level
+    4)? **Recommended:** the one whole case, as built.
+  - Sections sharing an assembly or spacer in different cases: their
+    first section's case (said), or refused? **Recommended:** as built.
+  - **The thermal calculation from the survey's weather data** (not
+    built): for each section, the weather data at its survey time (air
+    temperature, wind speed and direction, sun) and a thermal model of
+    the conductor (its current at that time) give its conductor
+    temperature then; one weather case per section made from them (named
+    after the section and the time), written to the weather case file
+    and set as the section's display case — the reference state of each
+    section's own case then shows the line as surveyed, and the As-built
+    wires window compares each span with its section in that case.
+    **Recommended:** an action of the Sections table ("weather cases from
+    the survey's times": the survey times per section from the LiDAR
+    points' time stamps or typed, the weather from a file), building only
+    the cases and display cases — the reference state and the comparison
+    then work as built.
 - [ ] Smaller, from the notes: foot movements are not carried by OHL XML;
   a twist about the vertical is not in the format; the condensation's
   note "offset taken as the joint's translation only" fires for the

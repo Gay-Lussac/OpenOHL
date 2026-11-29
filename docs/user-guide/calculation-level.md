@@ -233,6 +233,63 @@ Check those at level 3, where each case finds its own deflection.
 | The As-built wires window unticked | its **Structures** switch (below) |
 | Sections solved by the ruling span | their points are not moved |
 
+### Each section's own case
+
+*Built, in active development (not approved yet).* **Decision
+(2026-11-29):** "also for the saved case displayed with the towers, i
+would like to be able to choose the line's own as the first choice so
+that if we implemented a thermal caluclation with weather data
+corresponding to the survey data, we can show it". A survey is flown
+over hours or days: each section had its own weather and conductor
+temperature when its points were taken. The first choice of the
+*Reference case* list is therefore **Each section's own case (Sections
+table)**, then *— none —*, then the weather cases as before.
+
+1. Give every section its **display case** in the Sections table (the
+   *display cases* column; the first one counts) — e.g. the weather at
+   the time its part of the survey was flown. The window says how many
+   sections have one and how many different cases they are. A section
+   without one is listed and **Solve and keep** is refused until it has
+   one: no case is taken in its place.
+2. **Solve and keep** solves the whole line once, coupled as for one
+   case, with every section's wires in its own case. A structure between
+   sections in different cases takes **its own wind and ice of the one of
+   their cases that deflects it most** (the largest move of a point under
+   the structure's own wind and ice, at the stringing state's stiffness;
+   equal: the first section's case in the line's order) — one whole case,
+   so that level 4 takes it too; the results list each such structure
+   with the case taken and its deflection. Sections solved together (a
+   shared assembly or a spacer) take their first section's case, a jumper
+   solved with its own pull (the jumper pull option, the taps' full loop,
+   a taut jumper) its first end's section's case, said in the results;
+   the jumpers' estimated loads on each clamp are in that clamp's
+   section's case.
+3. The views, the results and the 3D view name it *each section's own
+   case (N different cases)*, e.g. *Structures drawn as deflected in each
+   section's own case (3 different cases) (calculation level 3)*.
+4. **Out of date** as for one case, and besides when a section's display
+   case changes (*the display case of section(s) S2 now "glaze ice",
+   solved in "everyday"*), a section has none any more, or one of the
+   cases' weather changes (*the weather of case "everyday" changed since
+   it was solved*). Changing the display cases checks it at once (tens of
+   milliseconds); when it goes out of date, or is current again, every
+   weather case is solved again when it is needed, as after Solve and
+   keep.
+5. The display cases themselves are not saved with the project (they
+   are yours, like the cases shown): a project opened takes them back
+   from the state (each section the case it was solved in, where it has
+   none), so the state is current again.
+6. The **As-built wires** window, ticked, then compares each span with
+   the model in **its own section's case** (the case it was solved in),
+   not in still air at the model temperature (said in its results; the
+   model temperature is not used then).
+
+**Time:** as for one case, with one more substitution per different case
+for the structures' own wind and ice: on the example line with its three
+sections in three cases 0.7 s (one case: 0.6 s). The line file is
+written as version 24 only by a line with this choice (data model:
+`reference.each_section`).
+
 **How towers are built** (decided 2026-11-16: *"the tower should not be
 initially built from a scan but from plans then adjusted based on the
 movement of the feet and the lean of the weather case"*):

@@ -86,7 +86,13 @@ use legacy::{SpanLoad, SpreadLoad};
 
 /// File format identifier.
 pub const LINE_FILE_FORMAT: &str = "ohl-line";
-/// Latest line file version: 23 adds the measured movements of a placed
+/// Latest line file version: 24 adds the reference state of the
+/// structures with each section in its own case (`reference.each_section`,
+/// the state's `sections` and `structure_cases`, its fingerprint's
+/// `cases`: [`reference::StructureReference::each_section`]; decided
+/// 2026-11-29), written only by a line that has it (else 23 or older,
+/// [`Line::to_json`]: an older program must not read such a reference as
+/// one weather case); 23 adds the measured movements of a placed
 /// structure's feet (`foot_movements`, [`feet::FootMovements`]; decided
 /// 2026-11-16), written only by a line that has some (else 22 or older,
 /// [`Line::to_json`]: an older program must not read such a line with
@@ -171,7 +177,12 @@ pub const LINE_FILE_FORMAT: &str = "ohl-line";
 /// [`JumperPlace`]); 4 gave alignments points of their own, 3 routes with
 /// alignments, 2 structures as points and strings. Older files are read
 /// into the current form.
-pub const LINE_FILE_VERSION: u32 = 23;
+pub const LINE_FILE_VERSION: u32 = 24;
+
+/// The version before the reference state with each section in its own
+/// case (`reference.each_section`; decided 2026-11-29): what a line
+/// without it is written as (when it has foot movements).
+const BEFORE_OWN_CASES_VERSION: u32 = 23;
 
 /// The version before the foot movements (`foot_movements`; decided
 /// 2026-11-16): what a line without them is written as (when it has a
@@ -4020,7 +4031,14 @@ impl Line {
             .iter()
             .any(|s| s.strings.iter().any(|x| x.hinge_friction_nm.is_some()));
         let written = match (sheaves, winds, shapes) {
-            _ if self.has_foot_movements() => LINE_FILE_VERSION,
+            _ if self
+                .reference
+                .as_ref()
+                .is_some_and(|r| r.each_section || r.state.as_ref().is_some_and(|s| s.each_section())) =>
+            {
+                LINE_FILE_VERSION
+            }
+            _ if self.has_foot_movements() => BEFORE_OWN_CASES_VERSION,
             _ if self.reference.is_some() => BEFORE_FEET_VERSION,
             _ if !self.solver.structures.is_default() => BEFORE_REFERENCE_VERSION,
             _ if !self.solver.wind.is_default() => BEFORE_STRUCTURES_VERSION,

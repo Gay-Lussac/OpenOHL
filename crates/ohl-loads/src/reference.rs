@@ -34,6 +34,16 @@
 //!   in its fingerprint; without a reference state in use, [`check_reference`]
 //!   solves the structures with their foot movements alone, without loads
 //!   ([`solve_feet`], automatically: [`ohl_line::reference::FeetState`]).
+//! - **Each section in its own case** (decided 2026-11-29: "i would like to
+//!   be able to choose the line's own as the first choice so that if we
+//!   implemented a thermal caluclation with weather data corresponding to
+//!   the survey data, we can show it"): [`solve_reference_each_section`]
+//!   solves the coupled line once with every section's wires in its own
+//!   case (its display case: [`ohl_line::solve::LineCases`]), each
+//!   structure's own wind and ice in the one of its sections' cases that
+//!   deflects it most; its fingerprint covers which case each section
+//!   takes and each case's weather ([`fingerprint_each_kept`]);
+//!   [`check_reference_own`] compares the cases each section takes now.
 //! - **The reference case's wind** is taken as OHL-Design shows it
 //!   ([`as_shown`]): a case without a direction of its own from the
 //!   right, so a state solved by one program is current in the other
@@ -48,7 +58,7 @@ use ohl_line::reference::{
     FeetState, ReferenceFingerprint, ReferencePoint, ReferenceRigid, ReferenceState,
     ReferenceStatus, StableHash, feet_fingerprint, line_fingerprint,
 };
-use ohl_line::solve::flexible::CalculationLevel;
+use ohl_line::solve::flexible::{CalculationLevel, FlexibleOptions};
 use ohl_structures_fe::drawn::BodyDeflection;
 use ohl_weather::WeatherCase;
 
@@ -146,6 +156,24 @@ pub fn fingerprint_kept(
     case: &WeatherCase,
     part: &mut StructuresPart,
 ) -> ReferenceFingerprint {
+    let mut weather = StableHash::default();
+    weather.debug(&as_shown(case));
+    ReferenceFingerprint {
+        case: weather.hex(),
+        ..common_fingerprint(line, library, types, sections, part)
+    }
+}
+
+/// The parts of a reference fingerprint that do not depend on the case:
+/// the line, its wires, its structures (kept in `part`), its foot
+/// movements.
+fn common_fingerprint(
+    line: &Line,
+    library: &ohl_cables::Library,
+    types: &ohl_structures::StructureLibrary,
+    sections: &ohl_sections::SectionLibrary,
+    part: &mut StructuresPart,
+) -> ReferenceFingerprint {
     let mut wires = StableHash::default();
     let mut cables: Vec<&str> = line
         .sections
@@ -158,15 +186,54 @@ pub fn fingerprint_kept(
     for id in cables {
         wires.debug(&(id, library.get(id)));
     }
-    let mut weather = StableHash::default();
-    weather.debug(&as_shown(case));
     ReferenceFingerprint {
         line: line_fingerprint(line),
         wires: wires.hex(),
         structures: part.of(line, types, sections),
-        case: weather.hex(),
+        case: String::new(),
         feet: feet_fingerprint(line),
+        cases: BTreeMap::new(),
     }
+}
+
+/// The fingerprint of a reference state of `line` with each section in
+/// its own case ([`solve_reference_each_section`]): as [`fingerprint_kept`]
+/// with, in place of one case's weather, which case each section takes
+/// (`cases`: section id → case name; [`ReferenceFingerprint::case`]) and
+/// each of those cases' weather as shown ([`as_shown`], from `weather`;
+/// [`ReferenceFingerprint::cases`]). Err: a case not among `weather`.
+///
+/// Expected cost: [`fingerprint_kept`]'s and one hash per different case
+/// (far below 1 ms for hundreds).
+#[allow(clippy::too_many_arguments)]
+pub fn fingerprint_each_kept(
+    line: &Line,
+    library: &ohl_cables::Library,
+    types: &ohl_structures::StructureLibrary,
+    sections: &ohl_sections::SectionLibrary,
+    cases: &BTreeMap<String, String>,
+    weather: &[WeatherCase],
+    part: &mut StructuresPart,
+) -> Result<ReferenceFingerprint, String> {
+    let mut which = StableHash::default();
+    which.json(cases);
+    let mut each = BTreeMap::new();
+    for name in cases.values() {
+        if each.contains_key(name) {
+            continue;
+        }
+        let w = weather.iter().find(|w| w.name == *name).ok_or_else(|| {
+            format!("weather case \"{name}\" is not among the project's weather cases")
+        })?;
+        let mut h = StableHash::default();
+        h.debug(&as_shown(w));
+        each.insert(name.clone(), h.hex());
+    }
+    Ok(ReferenceFingerprint {
+        case: which.hex(),
+        cases: each,
+        ..common_fingerprint(line, library, types, sections, part)
+    })
 }
 
 /// The structures' part of a reference fingerprint, kept for one reading
@@ -398,7 +465,28 @@ pub fn check_reference_kept(
     weather: &[WeatherCase],
     part: &mut StructuresPart,
 ) -> Option<ReferenceStatus> {
-    let status = check_case(line, library, types, sections, weather, part);
+    check_reference_own(line, library, types, sections, weather, part, None)
+}
+
+/// [`check_reference_kept`] with the case each section takes now (`own`:
+/// section id → case name — OHL-Design's display cases; none: the cases
+/// the state was solved in, [`ohl_line::reference::ReferenceState::sections`])
+/// for a reference of each section's own case: out of date when a
+/// section takes another case, has none, or a case's weather changed,
+/// said with which. The same as [`check_reference_kept`] for one case.
+///
+/// Expected cost: as [`check_reference_kept`], and one hash per different
+/// case.
+pub fn check_reference_own(
+    line: &mut Line,
+    library: &ohl_cables::Library,
+    types: &ohl_structures::StructureLibrary,
+    sections: &ohl_sections::SectionLibrary,
+    weather: &[WeatherCase],
+    part: &mut StructuresPart,
+    own: Option<&BTreeMap<String, String>>,
+) -> Option<ReferenceStatus> {
+    let status = check_case(line, library, types, sections, weather, part, own);
     let current = status == Some(ReferenceStatus::Current);
     line.feet_state = if line.has_foot_movements() && !current {
         FeetState {
@@ -419,12 +507,16 @@ fn check_case(
     sections: &ohl_sections::SectionLibrary,
     weather: &[WeatherCase],
     part: &mut StructuresPart,
+    own: Option<&BTreeMap<String, String>>,
 ) -> Option<ReferenceStatus> {
     let level = reference_level(line).number();
     let status = {
         let r = line.reference.as_ref()?;
         match &r.state {
             None => ReferenceStatus::Unchecked,
+            Some(state) if r.each_section || state.each_section() => {
+                check_each(line, library, types, sections, weather, part, own, level)
+            }
             Some(state) => match weather.iter().find(|w| w.name == r.case) {
                 _ if state.case != r.case => ReferenceStatus::Stale(format!(
                     "solved in case \"{}\", the reference case is now \"{}\"",
@@ -458,6 +550,100 @@ fn check_case(
         r.status = status.clone();
     }
     Some(status)
+}
+
+/// [`check_case`] of a reference of each section's own case (or of a
+/// state solved so, the setting now one case).
+#[allow(clippy::too_many_arguments)]
+fn check_each(
+    line: &Line,
+    library: &ohl_cables::Library,
+    types: &ohl_structures::StructureLibrary,
+    sections: &ohl_sections::SectionLibrary,
+    weather: &[WeatherCase],
+    part: &mut StructuresPart,
+    own: Option<&BTreeMap<String, String>>,
+    level: u8,
+) -> ReferenceStatus {
+    let Some(r) = line.reference.as_ref() else {
+        return ReferenceStatus::Unchecked;
+    };
+    let Some(state) = &r.state else {
+        return ReferenceStatus::Unchecked;
+    };
+    if !r.each_section {
+        return ReferenceStatus::Stale(format!(
+            "solved in each section's own case, the reference case is now \"{}\"",
+            r.case
+        ));
+    }
+    if !state.each_section() {
+        return ReferenceStatus::Stale(format!(
+            "solved in case \"{}\", the reference is now each section's own case",
+            state.case
+        ));
+    }
+    if state.level != level {
+        return ReferenceStatus::Stale(format!(
+            "solved at calculation level {}, the reference solve is now at level {level} (Line › \
+             Criteria › Calculation options)",
+            state.level
+        ));
+    }
+    let given = own.unwrap_or(&state.sections);
+    let mut now = BTreeMap::new();
+    let mut missing = Vec::new();
+    for s in &line.sections {
+        match given.get(&s.id) {
+            Some(c) => {
+                now.insert(s.id.clone(), c.clone());
+            }
+            None => missing.push(s.id.as_str()),
+        }
+    }
+    if !missing.is_empty() {
+        return ReferenceStatus::Stale(format!(
+            "no display case for section(s) {} (Sections table)",
+            few(&missing)
+        ));
+    }
+    let other: Vec<String> = now
+        .iter()
+        .filter_map(|(id, c)| {
+            let was = state.sections.get(id)?;
+            (was != c).then(|| format!("{id} now \"{c}\", solved in \"{was}\""))
+        })
+        .collect();
+    if !other.is_empty() {
+        let refs: Vec<&str> = other.iter().map(String::as_str).collect();
+        return ReferenceStatus::Stale(format!(
+            "the display case of section(s) {} changed since it was solved",
+            few(&refs)
+        ));
+    }
+    match fingerprint_each_kept(line, library, types, sections, &now, weather, part) {
+        Err(e) => ReferenceStatus::Stale(e),
+        Ok(fingerprint) => {
+            let changed = state.fingerprint.changed_words(&fingerprint);
+            if changed.is_empty() {
+                ReferenceStatus::Current
+            } else {
+                let refs: Vec<&str> = changed.iter().map(String::as_str).collect();
+                ReferenceStatus::Stale(format!("{} changed since it was solved", join(&refs)))
+            }
+        }
+    }
+}
+
+/// At most three of `items`, then "and N more".
+fn few(items: &[&str]) -> String {
+    let more = items.len().saturating_sub(3);
+    let shown = items[..items.len().min(3)].join("; ");
+    if more > 0 {
+        format!("{shown} and {more} more")
+    } else {
+        shown
+    }
 }
 
 /// "a, b and c".
@@ -602,9 +788,11 @@ pub fn solve_reference(
         notes: flexible.notes.clone(),
         passes: flexible.passes.len(),
         seconds: 0.0,
+        sections: BTreeMap::new(),
+        structure_cases: BTreeMap::new(),
     };
     let drawing = Instant::now();
-    let (bodies, bodies_failed) = bodies_of(line, types, &analyses, &state, Some(w));
+    let (bodies, bodies_failed) = bodies_of(line, types, &analyses, &state, Bodies::One(w));
     let drawing_time = drawing.elapsed();
     state.seconds = (setup_time + solve_time).as_secs_f64();
     Ok(ReferenceSolve {
@@ -615,6 +803,277 @@ pub fn solve_reference(
         solve: solve_time,
         drawing: drawing_time,
     })
+}
+
+/// The name a reference solve with each section in its own case reports
+/// its coupled solve under ([`solve_reference_each_section`]).
+pub const EACH_SECTION_CASE: &str = "each section's own case";
+
+/// `line`'s structures solved with each section in its own weather case
+/// (`cases`: section id → case name, among `weather` — OHL-Design's
+/// display cases, the first of each section) at the reference level
+/// ([`reference_level`]), to keep as its reference state (decided
+/// 2026-11-29): the structures set up as [`solve_reference`] sets them up,
+/// for every different case; the coupled line solved once with every
+/// section's wires in its own case ([`ohl_line::solve::LineCases`]; what
+/// one solve shares — sections sharing an assembly or a spacer, a jumper
+/// solved with its own pull — in its first section's case, said); each
+/// flexible structure's own wind and ice of the one case, of those of the
+/// sections it holds, that deflects it most (the largest deflection of a
+/// point under the structure's own wind and ice at the stringing state's
+/// stiffness; equal: the first section's in the line's order) — kept per
+/// structure ([`ReferenceState::structure_cases`]) and said where its
+/// sections differ. Err: a section without a case (listed: nothing is
+/// taken in its place), a case not among `weather`, or the coupled solve
+/// did not converge.
+///
+/// Expected cost: as [`solve_reference`] (one setup, one substitution per
+/// different case for the structures' own wind and ice, 2–5 line solves).
+#[allow(clippy::too_many_arguments)]
+pub fn solve_reference_each_section(
+    line: &Line,
+    library: &ohl_cables::Library,
+    types: &ohl_structures::StructureLibrary,
+    sections: &ohl_sections::SectionLibrary,
+    weather: &[WeatherCase],
+    cases: &BTreeMap<String, String>,
+    budget: &Budget,
+    done: Option<&(dyn Fn(usize, usize) + Sync)>,
+    cancel: Option<&ohl_core::budget::CancelToken>,
+) -> Result<ReferenceSolve, String> {
+    let missing: Vec<&str> = line
+        .sections
+        .iter()
+        .filter(|s| !cases.contains_key(&s.id))
+        .map(|s| s.id.as_str())
+        .collect();
+    if !missing.is_empty() {
+        return Err(format!(
+            "no display case for section(s) {} — give each section its own case (Sections \
+             table: display cases); no case is taken in its place",
+            few(&missing)
+        ));
+    }
+    // Each section's case as shown (the line's sections only).
+    let mut own: BTreeMap<String, String> = BTreeMap::new();
+    let mut shown: BTreeMap<&str, WeatherCase> = BTreeMap::new();
+    for s in &line.sections {
+        let name = &cases[&s.id];
+        own.insert(s.id.clone(), name.clone());
+        if !shown.contains_key(name.as_str()) {
+            let w = weather.iter().find(|w| w.name == *name).ok_or_else(|| {
+                format!(
+                    "no weather case \"{name}\" (section {}'s display case) among the project's \
+                     weather cases",
+                    s.id
+                )
+            })?;
+            shown.insert(name.as_str(), as_shown(w));
+        }
+    }
+    let ws: Vec<WeatherCase> = shown.values().cloned().collect();
+    let drawn = line.as_drawn(ohl_line::solve::flexible::STRUNG);
+    let line = &*drawn;
+    let started = Instant::now();
+    let at = reference_level(line);
+    let analyses = std::sync::Arc::new(Analyses::load(types, sections));
+    let level = crate::check_level::prepare_check_level_with(
+        line,
+        library,
+        types,
+        sections,
+        &ws,
+        at,
+        budget,
+        done,
+        cancel,
+        Some(analyses.clone()),
+    );
+    let setup_time = started.elapsed();
+    if cancel.is_some_and(ohl_core::budget::CancelToken::is_cancelled) {
+        return Err("stopped".into());
+    }
+    let setup = level
+        .setup
+        .as_ref()
+        .ok_or_else(|| format!("no structure set up at calculation level {}", at.number()))?;
+    // Each structure's own wind and ice: of its sections' cases, the one
+    // deflecting it most.
+    let load_case = |name: &str| format!("{}{name}", crate::WEATHER_CASE_PREFIX);
+    let mut structure_cases: BTreeMap<String, String> = BTreeMap::new();
+    let mut between: Vec<String> = Vec::new();
+    for s in &setup.setup.structures.flexible {
+        let mut held: Vec<&str> = Vec::new();
+        for sec in &line.sections {
+            if sec.points.iter().any(|p| p.structure == s.structure) {
+                let c = own[&sec.id].as_str();
+                if !held.contains(&c) {
+                    held.push(c);
+                }
+            }
+        }
+        let Some(&first) = held.first() else {
+            continue;
+        };
+        let mut best = (first, setup.body_deflection(&s.structure, &load_case(first)));
+        for &c in &held[1..] {
+            let d = setup.body_deflection(&s.structure, &load_case(c));
+            if d.unwrap_or(0.0) > best.1.unwrap_or(0.0) {
+                best = (c, d);
+            }
+        }
+        if held.len() > 1 {
+            between.push(format!(
+                "{}: between sections in different cases ({}), its own wind and ice of \"{}\" \
+                 (deflecting it most, {:.1} mm)",
+                s.structure,
+                held.iter()
+                    .map(|c| format!("\"{c}\""))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                best.0,
+                best.1.unwrap_or(0.0) * 1e3
+            ));
+        }
+        structure_cases.insert(s.structure.clone(), best.0.to_owned());
+    }
+    let per_load_case: BTreeMap<String, String> = structure_cases
+        .iter()
+        .map(|(s, c)| (s.clone(), load_case(c)))
+        .collect();
+    let structures = setup.structures_each(&per_load_case);
+    // One case for all: that case itself (the coupled solve of
+    // [`solve_reference`] in it, bit for bit).
+    let base = if ws.len() == 1 {
+        ws[0].clone()
+    } else {
+        WeatherCase {
+            name: EACH_SECTION_CASE.to_owned(),
+            ..ws[0].clone()
+        }
+    };
+    let mut line_cases = ohl_line::solve::LineCases::uniform(base);
+    for (k, s) in line.sections.iter().enumerate() {
+        line_cases = line_cases.with_section(k, shown[own[&s.id].as_str()].clone());
+    }
+    let solving = Instant::now();
+    let flexible = ohl_line::solve::flexible::solve_line_flexible_cases(
+        line,
+        library,
+        &line_cases,
+        budget,
+        &structures,
+        &FlexibleOptions::default(),
+    )
+    .map_err(|f| f.to_string())?;
+    let solve_time = solving.elapsed();
+    let strung = &setup.setup.reference.forces;
+    let points: Vec<ReferencePoint> = flexible
+        .points
+        .iter()
+        .map(|p| ReferencePoint {
+            structure: p.structure.clone(),
+            label: p.label.clone(),
+            displacement: p.displacement,
+            force: p.flexible.unwrap_or([0.0; 3]),
+            strung: strung
+                .get(&(p.structure.clone(), p.label.clone()))
+                .copied()
+                .unwrap_or([0.0; 3]),
+        })
+        .collect();
+    let rigid = setup
+        .setup
+        .structures
+        .rigid
+        .iter()
+        .map(|r| ReferenceRigid {
+            structure: r.structure.clone(),
+            reason: r.reason.clone(),
+        })
+        .collect();
+    let mut notes = flexible.notes.clone();
+    notes.push(format!(
+        "each section's wires in its own case ({} different case(s) over {} sections); each \
+         structure's own wind and ice of the case, of those of the sections it holds, that \
+         deflects it most",
+        ws.len(),
+        line.sections.len()
+    ));
+    notes.extend(between);
+    for (case_of, ids) in line_cases.group_cases(line) {
+        notes.push(format!(
+            "sections {} solved together (a shared assembly or spacer) in section {case_of}'s \
+             case: one solve takes one case",
+            ids.join(", ")
+        ));
+    }
+    let fingerprint = fingerprint_each_kept(
+        line,
+        library,
+        types,
+        sections,
+        &own,
+        weather,
+        &mut StructuresPart::default(),
+    )?;
+    let mut state = ReferenceState {
+        case: String::new(),
+        sections: own,
+        structure_cases,
+        level: at.number(),
+        fingerprint,
+        points,
+        rigid,
+        notes,
+        passes: flexible.passes.len(),
+        seconds: 0.0,
+    };
+    let drawing = Instant::now();
+    let (bodies, bodies_failed) = bodies_of(
+        line,
+        types,
+        &analyses,
+        &state,
+        Bodies::Each(&each_weather(&state, weather)),
+    );
+    let drawing_time = drawing.elapsed();
+    state.seconds = (setup_time + solve_time).as_secs_f64();
+    Ok(ReferenceSolve {
+        state,
+        bodies,
+        bodies_failed,
+        setup: setup_time,
+        solve: solve_time,
+        drawing: drawing_time,
+    })
+}
+
+/// Each structure's case of a state with each section in its own case,
+/// as shown, by structure id (those found among `weather`).
+fn each_weather(state: &ReferenceState, weather: &[WeatherCase]) -> BTreeMap<String, WeatherCase> {
+    state
+        .structure_cases
+        .iter()
+        .filter_map(|(s, c)| {
+            weather
+                .iter()
+                .find(|w| w.name == *c)
+                .map(|w| (s.clone(), as_shown(w)))
+        })
+        .collect()
+}
+
+/// The structures' own wind and ice a deflected body is drawn in
+/// ([`bodies_of`]).
+#[derive(Clone, Copy)]
+enum Bodies<'a> {
+    /// No load: the foot movements alone ([`FEET_LEVEL`]).
+    Feet,
+    /// One case for every structure.
+    One(&'a WeatherCase),
+    /// Each structure its own case (by id; one not listed: not drawn).
+    Each(&'a BTreeMap<String, WeatherCase>),
 }
 
 /// The deflected bodies of `line`'s reference state `state` (a stored
@@ -635,7 +1094,16 @@ pub fn reference_bodies(
 ) -> (BTreeMap<String, BodyDeflection>, Vec<String>) {
     let analyses = Analyses::load(&types_moved(line, types, state), sections);
     if state.level == FEET_LEVEL {
-        return bodies_of(line, types, &analyses, state, None);
+        return bodies_of(line, types, &analyses, state, Bodies::Feet);
+    }
+    if state.each_section() {
+        return bodies_of(
+            line,
+            types,
+            &analyses,
+            state,
+            Bodies::Each(&each_weather(state, weather)),
+        );
     }
     let Some(w) = weather.iter().find(|w| w.name == state.case) else {
         return (
@@ -643,7 +1111,7 @@ pub fn reference_bodies(
             vec![format!("weather case \"{}\" not found", state.case)],
         );
     };
-    bodies_of(line, types, &analyses, state, Some(&as_shown(w)))
+    bodies_of(line, types, &analyses, state, Bodies::One(&as_shown(w)))
 }
 
 /// The types of the structures `state` moves (those with a point in
@@ -668,21 +1136,24 @@ fn types_moved(
     needed
 }
 
-/// [`reference_bodies`] with the models read; `w` none: the foot
-/// movements alone ([`FEET_LEVEL`]: no load, the elastic structure).
+/// [`reference_bodies`] with the models read; `w` [`Bodies::Feet`]: the
+/// foot movements alone ([`FEET_LEVEL`]: no load, the elastic structure).
 fn bodies_of(
     line: &Line,
     types: &ohl_structures::StructureLibrary,
     analyses: &Analyses,
     state: &ReferenceState,
-    w: Option<&WeatherCase>,
+    w: Bodies<'_>,
 ) -> (BTreeMap<String, BodyDeflection>, Vec<String>) {
     let mut by_structure: BTreeMap<&str, Vec<&ReferencePoint>> = BTreeMap::new();
     for p in &state.points {
         by_structure.entry(&p.structure).or_default().push(p);
     }
     let budget = ohl_structures_fe::default_budget();
-    let case = w.map(|w| LoadCase::from_weather(&w.name));
+    let one = match w {
+        Bodies::One(w) => Some((w, LoadCase::from_weather(&w.name))),
+        _ => None,
+    };
     let items: Vec<(&str, Vec<&ReferencePoint>)> = by_structure.into_iter().collect();
     let answers = crate::flexibility::over_cores(
         &items,
@@ -705,11 +1176,23 @@ fn bodies_of(
                 .iter()
                 .map(|p| (p.label.clone(), local(p.force)))
                 .collect();
-            let (Some(w), Some(case)) = (w, &case) else {
-                // The foot movements alone.
-                return analyses
-                    .deflected_body(t, Some(s), &[], &[], None, true, &budget)
-                    .map_err(|e| format!("{id}: {e}"));
+            let own;
+            let (w, case) = match (w, &one) {
+                (Bodies::Feet, _) => {
+                    // The foot movements alone.
+                    return analyses
+                        .deflected_body(t, Some(s), &[], &[], None, true, &budget)
+                        .map_err(|e| format!("{id}: {e}"));
+                }
+                (Bodies::Each(each), _) => {
+                    let w = each
+                        .get(*id)
+                        .ok_or_else(|| format!("{id}: its weather case not found"))?;
+                    own = LoadCase::from_weather(&w.name);
+                    (w, &own)
+                }
+                (_, Some((w, case))) => (*w, case),
+                (Bodies::One(_), None) => unreachable!("one case: its load case made above"),
             };
             let body = case
                 .in_structure_axes(w, line, s)
@@ -851,6 +1334,8 @@ pub fn solve_feet(
     fingerprint.structures = fingerprint_structures(&used_types(line), types, sections);
     ReferenceState {
         case: String::new(),
+        sections: BTreeMap::new(),
+        structure_cases: BTreeMap::new(),
         level: FEET_LEVEL,
         fingerprint,
         points,
