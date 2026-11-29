@@ -1176,7 +1176,7 @@ stricter than 2°, the bundled codes giving no practice.
 **Each turn the far-out welded plates change is decided with and without
 them; a plate bent once may carry its axis offset up to 40 mm where no
 welded plate fits** (roadmap O44 L28, L23's questions 3 and 5 — **Decision (2026-11-25):**
-"use recommendations for l23 to l25"; built and reported;
+"use recommendations for l23 to l25"; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#the-turns-the-far-out-welded-plates-change-decided-with-and-without-them-l28)).
 
 - **Before**: the run's half and quarter turns (steps 2b, L3b) and L10's
@@ -1522,7 +1522,7 @@ circuits as twins** (roadmap O17, *One model per line*; decided
 **Confirming pieces in line one part gives the pieces already one part
 with any of them the chain's roll too; L25's weighing made in passes, so
 that a run again finds nothing more to weigh** (roadmap O44 L27, L26's
-question 4; traced, fixed and reported;
+question 4; traced and fixed;
 [theory](../theory/joint-layout.md#a-run-again-on-a-laid-out-file-l27)).
 
 - **Found**: laying a laid-out tower file out again — the pieces in line
@@ -1803,8 +1803,7 @@ quarter turn of an unequal angle allowed and said with the leg it bolts;
 The audit of 2026-11-24 (every NOT ON THE SAFE SIDE text says why) listed
 places where a check leaves something out and **no input makes it
 safe**. Each is turned into a check on the safe side where that needs no
-decision (built, in active development, not approved yet; built and
-reported):
+decision (built, in active development, not approved yet):
 
 - **The pole check takes a post insulator's moment**
   ([post insulators](../theory/post-insulators.md),
@@ -1972,8 +1971,7 @@ approved yet; [theory](../theory/joint-layout.md#the-detailing-practice-l24),
 ## 2026-11-25 (joint layout: three steps measured, none kept, L23)
 
 **L22's questions 2 and 3, L21's item 3 and L19's question 7b tried and
-measured; none changes the program** (roadmap O44 L23; built and
-reported;
+measured; none changes the program** (roadmap O44 L23;
 [theory](../theory/joint-layout.md#a-plates-own-holding-bolts-tested-by-the-clash-check-after-writing-tried-not-kept-l23)).
 
 - **A plate's own holding bolts tested by the clash check after writing**
@@ -2247,7 +2245,7 @@ always explain why it's written"*. Every NOT ON THE SAFE SIDE text says
 
 **The plan places a plate's own holding bolts clear of the plates, ends
 and bolts it lays out at the joint after that plate** (roadmap O44 L22,
-L21's question 4; built and reported; built, in
+L21's question 4; built, in
 active development, not approved yet;
 [theory](../theory/joint-layout.md#a-plates-own-holding-bolts-placed-clear-of-what-the-plan-lays-out-l22)).
 
@@ -2277,7 +2275,7 @@ active development, not approved yet;
 ## 2026-11-24 (joint layout: a plate's own holding bolts in the clash check, L21 item 2)
 
 **A plate's own bolts onto the member holding it are pieces of the clash
-check** (roadmap O44 L21, L20's question 3; built and reported; built, in active development, not approved yet;
+check** (roadmap O44 L21, L20's question 3; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#a-plates-own-holding-bolts-in-the-clash-check-l21-item-2)).
 
 - **Before**: `[plate.leg_bolts]` (L5o) and `[plate.also_bolts]` (L20)
@@ -2296,8 +2294,7 @@ check** (roadmap O44 L21, L20's question 3; built and reported; built, in active
 ## 2026-11-24 (joint checks: the force a level plate passes between its two holders, L21)
 
 **Each holder of a level plate takes the force the plate may pass from
-the other holder** (roadmap O44 L21, L20's question 2; built and
-reported; built, in active development, not approved
+the other holder** (roadmap O44 L21, L20's question 2; built, in active development, not approved
 yet; [theory](../theory/joint-groups.md#the-force-a-level-plate-passes-between-its-two-holders-l21)).
 
 - **Before** (L20): each holder's holding bolts carried the other ends'
@@ -2713,8 +2710,7 @@ no file format change):
 **An end on a plate in its own plane whose axis that plate puts more than
 a plate's thickness out of the flange is laid out up to 40 mm, the offset
 recorded and carried into the analysis by the estimated eccentricities**
-(roadmap O44 L20, L19's question 7a; built and
-reported; built, in active development, not approved yet;
+(roadmap O44 L20, L19's question 7a; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#the-welded-plates-axis-offset-carried-into-the-analysis-l20-item-2)).
 
 - **Layout** (`LayoutSettings::own_offset_analysed`, on): up to
@@ -2743,8 +2739,7 @@ reported; built, in active development, not approved yet;
 **A level plan or hip end lying on no flange of what it bolts onto goes
 onto a plate lying on the level legs of two horizontals meeting at the
 joint, held by its own bolts onto both** (roadmap O44 L20, L19's question
-6 and **Decision (2026-11-23):** "go ahead to improve"; built and
-reported; built, in active development, not approved
+6 and **Decision (2026-11-23):** "go ahead to improve"; built, in active development, not approved
 yet; [theory](../theory/joint-layout.md#a-level-plate-across-two-horizontals-l20)).
 
 - **Format** (structure file version 26, `PLATE_ALSO_BOLTS_VERSION`; older
@@ -2925,8 +2920,7 @@ line --other-line`").
 layout run: each kept only where every joint its members reach is laid
 out no worse and one better, else taken back and offered** (roadmap O44
 L19, L18's questions 1 and 2 and **Decision (2026-11-22):** "when
-turning a member both sides should be reverified"; built and reported;
-built, in active development, not approved yet;
+turning a member both sides should be reverified"; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#turns-weighed-over-every-joint-they-reach-l19)).
 
 - **Listed by Orient angles** (format: the layout record's `plane_turns`
@@ -3060,7 +3054,7 @@ no format change):
 **The ends across one gap between a built-up member's angles share one
 plate between them; a turn refused after writing is first tried with its
 joints planned without the plates between** (roadmap O44 L17, L16's
-questions 2 and 3; built and reported; built, in
+questions 2 and 3; built, in
 active development, not approved yet;
 [theory](../theory/joint-layout.md#one-plate-in-one-gap-a-turn-tried-as-before-the-plates-between-l17);
 no format change).
@@ -3092,8 +3086,7 @@ no format change).
 **The plates between a built-up member's angles (L15) no longer change a
 member's roll nor leave a joint worse through the run's fallbacks; an end
 is planned on the face the joint details draw it on** (roadmap O44 L16,
-L15's questions 3 and 4 and its item 4; built and
-reported; built, in active development, not approved yet;
+L15's questions 3 and 4 and its item 4; built, in active development, not approved yet;
 [theory](../theory/joint-layout.md#the-newest-step-never-leaving-a-joint-worse-the-plans-face-as-drawn-l16);
 no format change).
 
@@ -3184,7 +3177,7 @@ before).
 
 **An end across the gap between a built-up member's angles goes onto a plate
 between them, as thick as the gap** (roadmap O44 L15, L14's item 3 — J6's
-rest; built and reported; built, in active
+rest; built, in active
 development, not approved yet;
 [theory](../theory/joint-layout.md#a-plate-between-a-built-up-members-angles-l15)).
 **Format: structure file version 25**, a plate's `between` (it lies between
