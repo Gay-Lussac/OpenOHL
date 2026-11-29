@@ -16,7 +16,7 @@
 //! automatic joint layout writes it ([`crate::LayoutSettings::shared_bolt`]),
 //! a user may give it by hand.
 //!
-//! What the joint details make of it ([`detail_shared`]):
+//! What the joint details make of it (`detail_shared`):
 //!
 //! - **One bolt drawn and counted**: the end on the flange's outer face
 //!   (else the first by id) draws it — its head on that end's leg, its nut
