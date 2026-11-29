@@ -622,8 +622,13 @@ pub struct LayoutSettings {
     /// By the half turns' own rule (more of the member's ends planned laid
     /// out, its joints no fewer); kept so, the member is turned, said in
     /// the run's notes and recorded as every turn the run makes, and taken
-    /// back as any turn that then helps no joint. Each member once. On by
-    /// default; off: as before.
+    /// back as any turn that then helps no joint; the joints where the lap
+    /// was refused are then planned without the lap first (the run's
+    /// guard, with its way back). Each member once. **Off by default**:
+    /// measured on eight private towers (2026-11-29) the turn is weighed
+    /// and chosen for the members concerned and then taken back by the
+    /// run — the written files are the same with it on and off; why is not
+    /// traced yet. On: as described.
     pub lap_turn_again: bool,
     /// O44 L34 (the owner's answer 2 of 2026-11-28: *"one bolt through two
     /// redundants and the host"*, with answer 1's second half; built
@@ -691,6 +696,20 @@ pub struct LayoutSettings {
     /// O44 L34 (answer 5): the most bolts an end may have to be pulled in
     /// flat ([`LayoutSettings::pull_flat`]). Default [`PULL_FLAT_BOLTS`].
     pub pull_flat_bolts: usize,
+    /// O44 L34 (the owner's answer 19 of 2026-11-29 to the question on the
+    /// ends bolted flat: *"I feel like we should have a plate in such
+    /// cases"*): the most an end's **own line** may run out of the face of
+    /// the flange it bolts onto and the end still be bolted flat, pulled in
+    /// ([`LayoutSettings::pull_flat`]), degrees. The pull-in is for a
+    /// **twist** about the end's line (what its bolts take up); an end
+    /// whose line itself runs out of the face would be bent in over the
+    /// lap — it goes onto a plate bent by as much instead, as before the
+    /// pull-in, or is left for a hand detail, and the notes say why it is
+    /// not pulled in ([`NOT_PULLED_LINE`]). Default [`PULL_FLAT_LINE`] (the
+    /// flatness: **the program's value, a practice value, not a code's**);
+    /// a value of [`LayoutSettings::pull_flat`] or more: no limit of the
+    /// line's own, as before 2026-11-29.
+    pub pull_flat_line: f64,
     /// O44 L34 (the owner's answers 3 and 8 together, question 13's
     /// recommendation): the plate thicknesses a plate may be **raised** to
     /// where the least thickness does not do, m, ascending — where the
@@ -859,12 +878,13 @@ impl Default for LayoutSettings {
             lap_first: true,
             lap_bolts_max: LAP_BOLTS_MAX,
             lap_weighed: true,
-            lap_turn_again: true,
+            lap_turn_again: false,
             shared_bolt: true,
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,
             pull_flat: PULL_FLAT_START,
             pull_flat_bolts: PULL_FLAT_BOLTS,
+            pull_flat_line: PULL_FLAT_LINE,
             plate_stock: PLATE_STOCK_START.to_vec(),
         }
     }
@@ -976,6 +996,18 @@ pub const PULL_FLAT_START: f64 = 5.0;
 /// [`LayoutSettings::pull_flat_bolts`]): the program's default, not a
 /// standard's — one- and two-bolt ends (light bracing and redundants).
 pub const PULL_FLAT_BOLTS: usize = 2;
+
+/// The most an end's own line may run out of its flange's face and the
+/// end still be bolted flat, pulled in, degrees (O44 L34, the owner's
+/// answer 19 of 2026-11-29, [`LayoutSettings::pull_flat_line`]): the
+/// flatness ([`crate::FLAT_OFF`]) — **the program's default, a practice value,
+/// not a code's**.
+pub const PULL_FLAT_LINE: f64 = FLAT_OFF;
+
+/// Said in the notes of a light end a few degrees off its flange that is
+/// **not** bolted flat because its own line runs out of the flange's face
+/// by more than [`LayoutSettings::pull_flat_line`] (O44 L34, answer 19).
+pub const NOT_PULLED_LINE: &str = "not bolted flat: its own line runs";
 
 /// Said in the notes of an end bolted flat though its leg lies a few
 /// degrees off its flange (O44 L34, [`LayoutSettings::pull_flat`]).
@@ -3817,13 +3849,29 @@ fn plan_avoiding(
             && !x.bolts.is_empty()
             && x.bolts.len() <= s.pull_flat_bolts
         {
-            off = None;
             let axis = dot(a.direction, x.n3).abs().min(1.0).asin().to_degrees();
-            pulled = Some(Strip {
-                pulled: Some(deg),
-                pulled_axis: axis,
-                ..x
-            });
+            // (The owner's answer 19, 2026-11-29) Only a twist is pulled
+            // in: an end whose own line runs out of the flange's face by
+            // more than the line's limit goes onto a plate bent by as
+            // much, as before the pull-in, or is left — said. (One the
+            // joint details already draw pulled in stays as it is drawn.)
+            if was.is_none() && axis > s.pull_flat_line + 1e-9 {
+                plan.notes.push(format!(
+                    "{}: {NOT_PULLED_LINE} {axis:.1}° out of the face of {}'s flange (its leg \
+                     {deg:.1}° off it) — more than the {:.1}° a light end's line may and the end \
+                     still be pulled in by its bolts (only a twist is; L34, the program's \
+                     default, a practice value): onto a plate bent by as much, or left for a \
+                     hand detail",
+                    a.member, host.member, s.pull_flat_line
+                ));
+            } else {
+                off = None;
+                pulled = Some(Strip {
+                    pulled: Some(deg),
+                    pulled_axis: axis,
+                    ..x
+                });
+            }
         }
         if let Some(x) = pulled {
             plan.pull_tried = true;

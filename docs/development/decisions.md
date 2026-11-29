@@ -8,6 +8,43 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-11-29 (joint layout: small repairs, the count of the joints not whole, answer 19's first part — L34)
+
+Built, in active development, not approved yet (roadmap O44 L34).
+
+- **A plate's provisional bolts go from the layout record with the
+  plate** (a defect): `take_out_all` took a plate out of the record's
+  `made` and left its `provisional` row where the run no longer made
+  the plate, or made it under another number; the joint's panel then
+  said *provisional bolts* of a plate no longer there. On the eight
+  private towers only the record's `provisional` rows change.
+- **The joint's close-up draws a plate's own holding bolts**
+  (`close_up::pieces_with`, from `PlateDetail::holding_ends`). No change
+  to what is checked or counted.
+- **Question 24 (as recommended): built, off by default.**
+  `LayoutSettings::lap_turn_again`, `ohl-structure-layout run
+  --lap-turn-again`. Measured: the half turn is weighed and chosen for
+  the members concerned, then taken back by the run; the files of the
+  eight towers are the same with it on and off. Not traced further; the
+  six joints stay (question 32).
+- **Answer 19 (the owner: "I feel like we should have a plate in such
+  cases"), first part.** `LayoutSettings::pull_flat_line` (new, 2° — the
+  flatness: the program's default, a practice value, not a code's),
+  `PULL_FLAT_LINE`, `NOT_PULLED_LINE`, `ohl-structure-layout run
+  --pull-flat-line`. A light end is pulled in only where its own line
+  runs at most that far out of the flange's face; else it goes onto a
+  plate bent by as much or is left, said in the joint's notes. **Not yet
+  reaching ends a file already marks as pulled in** (they are planned so
+  again): on the eight towers, run again on files laid out with the
+  pull-in, 98 of the 270 ends concerned leave the pull-in, 171 stay.
+  Measured so: joints whole 3 473 → 3 420 (6 gained, 59 lost), 33
+  joints better, 248 worse, plates 4 999 → 5 072 (bent 479 → 585). With
+  the limit as wide as the pull-in: the files of before, byte for byte.
+- **The count of the joints not whole** (no code): in the roadmap, with
+  questions 28 to 33.
+- No file format change, no core, WIT or plugin change. Interfaces:
+  the two settings and the two command-line switches above.
+
 ## 2026-11-29 (owner answers: the joint layout's questions 13 to 27, L34)
 
 The owner answered the open questions of roadmap O44 L34 (relayed by the

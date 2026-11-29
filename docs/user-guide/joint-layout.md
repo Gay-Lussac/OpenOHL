@@ -454,6 +454,8 @@ with a lapped end is written at structure file version 32 (a `cut` below
 | Lap a light end onto the flange before a plate | the layout's settings (`lap_first`) | on | on eight private towers 803 ends lapped, 391 plates fewer (8 499 to 8 108), 171 joints more whole (2 410 to 2 581: 183 gained, 12 lost), 423 joints better and 75 worse (those traced and fixed: the theory page) | none (14 219 and 14 193 s of CPU on the eight towers), measured |
 | The most bolts of an end that may be lapped | the layout's settings (`lap_bolts_max`) | 2 | 0: no end lapped; a larger value laps heavier ends too (not measured) | — |
 | A joint written with its laps weighed against its plan without them | the layout's settings (`lap_weighed`; `ohl-structure-layout run --laps-unweighed` turns it off) | on | on eight private towers 58 joints better and none worse, 54 plates fewer (5 095 to 5 041, 56 of them bent plates), about 60 laps taken back; the joints laid out worse with lap first than in a run without it 94 to 36 | the run 4 % longer (2 774 to 2 887 s of CPU on the eight towers), measured |
+| A member's half turn weighed once more where its lapped end is refused after writing | `ohl-structure-layout run --lap-turn-again`; the layout's settings (`lap_turn_again`) | off | on eight private towers none: the turn is weighed and chosen, then taken back by the run (the files the same on and off; not traced yet) | none measurable (2 979 and 2 983 s of CPU on the eight towers) |
+| The most a light end's own line may run out of the flange's face and the end still be bolted flat | `ohl-structure-layout run --pull-flat-line DEG`; the layout's settings (`pull_flat_line`) | 2° | on eight private towers, run again on files laid out with the pull-in: ends pulled in 512 to 414 (171 already marked stay), joints whole 3 473 to 3 420 (6 gained, 59 lost), 33 joints better and 248 worse, plates 4 999 to 5 072 (bent 479 to 585); as wide as the pull-in (5°): as before | the run 3 % shorter (2 978 to 2 888 s of CPU on the eight towers), measured |
 | One bolt through two light one-bolt ends on the two faces of one flange | the layout's settings (`shared_bolt`; `ohl-structure-layout run --no-shared-bolt` turns it off) | on | on eight private towers 51 pairs of ends share a bolt, 42 plates fewer (5 041 to 4 999), 8 more joints whole (3 465 to 3 473), 50 joints better and none worse; each shift said in the notes (NOT ON THE SAFE SIDE at level 3 without the estimated eccentricities) | about 3 % more (2 886 to 2 983 s of CPU on the eight towers, measured) |
 
 **A lap is kept only where the joint is no worse with it** (since
@@ -515,9 +517,9 @@ in the file). Move one of the two ends by hand afterwards and the mark no
 longer holds: the end's notes say *not taken as one bolt* with why, and
 both bolts are drawn again — run the layout again, or take the mark out.
 
-![Joint details on an invented joint laid out without the shared bolt: a light horizontal H1 on the outer face of a leg's flange on a plate G1 with its holding bolts, because its nut would sit in the diagonal D1 on the flange's inner face](../images/structure-tools/shared-bolt-before.png)
+![Joint details on an invented joint laid out without the shared bolt, seen from below the horizontal: the light horizontal H1 on a plate G1 held by two bolts on the outer face of a leg's flange, the diagonal D1 behind the flange with its own bolt — H1 could not be bolted directly because its nut would sit in D1](../images/structure-tools/shared-bolt-before.png)
 
-![The same joint after Lay out joint: H1 bolted directly onto the flange, one bolt through H1's leg, the flange and D1's leg behind it — no plate](../images/structure-tools/shared-bolt-after.png)
+![The same joint after Lay out joint, from the same side: H1 bolted directly onto the flange, one bolt through H1's leg, the flange and D1's leg behind it — no plate](../images/structure-tools/shared-bolt-after.png)
 
 ### A lapped end edited by hand
 
@@ -569,6 +571,14 @@ be, or far out on a thin plate. Run again on a file laid out before, a
 joint the layout now leaves keeps the old values in the file and is
 listed with the joints left, with its reasons.
 
+The joint's close-up draws a plate's own holding bolts (since
+2026-11-29): head, shank and nut along the member the plate lies on,
+red where one runs into a part it does not bolt to.
+
+![An invented K joint laid out as before the plates' rules: the plate G1 on the leg carries a three-bolt and a two-bolt diagonal and is held by three bolts of its own along the leg](../images/structure-tools/plates-real-before.png)
+
+![The same joint after Lay out joint: the plate held by five bolts of its own — as many as its members' bolts on the larger side](../images/structure-tools/plates-real-after.png)
+
 | Setting | Where | Default | Effect on the results | Time |
 |---|---|---|---|---|
 | A plate too long for its thickness raised to the stock thickness that reaches | the detailing practice's plate thicknesses (**Design › Detailing practice…**); without a list the program's series (the layout's settings, `plate_stock`; empty: no plate raised) | on, 6 / 8 / 10 / 12 / 15 / 20 mm | on eight private towers about 1 000 plates raised to 8, 10 or 12 mm, ends laid out 11 926 to 12 927, joints whole 3 146 to 3 465 (325 gained, 6 lost), plates 4 605 to 5 095, ends bolted directly 5 877 to 5 570 (a plate with every end of a face now wins over a plan that left one); the plate buckling rows failing at a tenth of bolt capacity 422 to 633 (longer plates) | the run 10 % shorter (3 074 to 2 774 s of CPU on the eight towers), measured |
@@ -596,6 +606,16 @@ at the ends whose own line is more than a degree or two out; turn the
 member, give a bent plate by hand, or set the angle to 0 to get the bent
 plate of before. A joint is planned both ways, and the plan without the
 pull-in is kept where it lays out more.
+
+**Only a twist is pulled in** (since 2026-11-29, the owner's answer;
+in active development): an end whose **own line** runs more than 2° out
+of the flange's face — the program's default, a practice value — is not
+pulled in. It goes onto a plate bent by as much, or is left for a hand
+detail, and the joint's notes say why (*"D1: not bolted flat: its own
+line runs 2.6° out of the face of L2's flange …"*). Not yet for an end
+that a file laid out before already marks as pulled in: it stays so
+until the mark is taken out (lay the joint out anew after turning the
+member or giving its end by hand).
 
 | Setting | Where | Default | Effect on the results | Time |
 |---|---|---|---|---|

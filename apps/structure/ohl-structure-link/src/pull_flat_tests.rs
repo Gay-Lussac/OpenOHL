@@ -7,13 +7,92 @@
 //! two-bolt bracing whose leg lies 4° off the leg's flange is bolted flat,
 //! pulled in — no bent plate —, the pull-in said, recorded and drawn; more
 //! than the angle, or more bolts than a light end's, or the setting off: a
-//! plate bent by as much, as before.
+//! plate bent by as much, as before. Since the owner's answer 19
+//! (2026-11-29, [`crate::LayoutSettings::pull_flat_line`]) only a twist is
+//! pulled in: the invented joint's leg is rolled, so the bracing's own
+//! line runs 2.6° out of the flange's face — with the line's limit at its
+//! default (2°) the end goes onto the bent plate again, said; the tests of
+//! the pull-in itself give the limit the pull-in's angle (as before).
 
-use crate::joint_layout::{LayoutSettings, PULLED_FLAT};
+use crate::joint_layout::{LayoutSettings, NOT_PULLED_LINE, PULLED_FLAT};
 use crate::joints::joint_details;
 use crate::joints_tests::library;
 use crate::layout_run::{LayoutRecord, PULLED};
-use crate::layout_run_tests::{d1_spoiled, parse, run, settings};
+use crate::layout_run_tests::{d1_spoiled, parse, run};
+
+/// The tests' settings with the line's own limit as wide as the pull-in
+/// (the rule as before the owner's answer 19).
+fn settings() -> LayoutSettings {
+    LayoutSettings {
+        pull_flat_line: crate::PULL_FLAT_START,
+        ..crate::layout_run_tests::settings()
+    }
+}
+
+/// The owner's answer 19: the same end — its leg 4° off the flange, its
+/// own line 2.6° out of the flange's face — is **not** pulled in with the
+/// line's limit at its default (the flatness, 2°): onto a plate bent by as
+/// much, as before the pull-in, and the notes say why. A limit above the
+/// line's angle: pulled in.
+#[test]
+fn an_end_whose_own_line_runs_out_of_the_face_gets_a_plate() {
+    let text = d1_spoiled(4.0);
+    assert!((LayoutSettings::default().pull_flat_line - crate::FLAT_OFF).abs() < 1e-12);
+    let r = run(
+        &text,
+        &crate::layout_run_tests::settings(),
+        Some(&["N2"]),
+        false,
+    );
+    let o = r.joints.iter().find(|j| j.joint == "N2").unwrap();
+    assert!(o.written, "{:?} {:?}", o.hand, r.notes);
+    assert!(
+        o.plan.ends.iter().all(|e| e.pulled.is_none()),
+        "{:?}",
+        o.plan
+    );
+    assert!(bent(&r.text) >= 1, "{:?}", r.notes);
+    let note = o
+        .plan
+        .notes
+        .iter()
+        .find(|n| n.starts_with("D1: ") && n.contains(NOT_PULLED_LINE))
+        .unwrap_or_else(|| panic!("no note: {:?}", o.plan.notes));
+    assert!(note.contains("2.6° out of the face"), "{note}");
+    assert!(note.contains("more than the 2.0°"), "{note}");
+    let rec = LayoutRecord::of(&parse(&r.text));
+    assert!(
+        rec.ends
+            .values()
+            .all(|f| f.iter().all(|x| !x.starts_with(PULLED)))
+    );
+    // A run again: the same file.
+    assert_eq!(
+        run(
+            &r.text,
+            &crate::layout_run_tests::settings(),
+            Some(&["N2"]),
+            false
+        )
+        .text,
+        r.text
+    );
+    // The limit at 3°: above the line's 2.6° — pulled in.
+    let s = LayoutSettings {
+        pull_flat_line: 3.0,
+        ..crate::layout_run_tests::settings()
+    };
+    let r = run(&text, &s, Some(&["N2"]), false);
+    let o = r.joints.iter().find(|j| j.joint == "N2").unwrap();
+    assert!(
+        o.plan
+            .ends
+            .iter()
+            .any(|e| e.member == "D1" && e.pulled.is_some()),
+        "{:?}",
+        o.plan
+    );
+}
 
 /// The bent plates of a written file.
 fn bent(text: &str) -> usize {

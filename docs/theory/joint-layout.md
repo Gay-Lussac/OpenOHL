@@ -5396,8 +5396,22 @@ plan without the lap, the member not turned, is no better. The other
 thirty have no lapped end and no member turned otherwise: the run named
 what a member bolts onto otherwise (L1's search, made with lapped
 plans). The other nine of the eleven are laid out the same with and
-without lap first since the plates' rules of step 3 (below). **Open:**
-a turn weighed again where a lap is refused after writing (the roadmap).
+without lap first since the plates' rules of step 3 (below).
+
+**A turn weighed again where a lap is refused (question 24 as
+recommended; built 2026-11-29, off by default:
+`LayoutSettings::lap_turn_again`).** Where the checks after writing
+refuse a lapped end at a joint of a member the half turns may turn, that
+member's half turn is weighed once more with its joints planned without
+the lap first, by the half turns' own rule (more of the member's ends
+planned laid out, its joints no fewer); chosen, the member is turned and
+the joints where the lap was refused are planned without the lap first
+(the run's guard, with its way back). **Measured on the eight private
+towers: no effect.** On the tower traced the two members of the six
+joints are weighed and chosen (one of their ends laid out instead of
+none in the plans), and the run then takes the turn back — the written
+files are the same with the setting on and off. Why is not traced yet;
+the setting stays off until it is.
 
 **The review's checks at 100 %, 20 % and 10 % of bolt capacity** (as
 above):
@@ -5805,6 +5819,53 @@ above; counted at the joints each run wrote):
 The bent plates left are those folded 90° round a flange's heel and
 those bent by more than 5°: nearly all still fail (their rule is the
 next step).
+
+#### Only a twist is pulled in (the owner's answer 19)
+
+(Built in part 2026-11-29, in active development, not approved yet. The
+code: `LayoutSettings::pull_flat_line`, `PULL_FLAT_LINE`,
+`NOT_PULLED_LINE`.)
+
+The angle a leg lies off its flange has two parts: the end's **own
+line** running out of the flange's face, and a **twist** about that
+line. The bolts take up a twist; an end whose line runs out of the face
+would be bent in over the lap. Asked what to do with those (question
+19), the owner answered *"I feel like we should have a plate in such
+cases"*. So a light end is pulled in only where its own line runs at
+most `pull_flat_line` out of the face — by default the flatness, 2°:
+**the program's default, a practice value, not a code's** —; beyond it
+the end is planned as before the pull-in: onto a plate bent by as much,
+or left for a hand detail. The joint's notes say why it is not pulled
+in, with both angles.
+
+**Not reaching every end yet** — said so that the numbers are read
+rightly: an end that a file laid out before already marks as pulled in
+is planned so again, whatever its line (the planner takes the mark as
+drawn). Counted on the eight private towers before building: of 512 ends
+pulled in, 270 have their line more than 2° out of the face (58 more
+than 3.5°). Measured, run again on those files: 98 of the 270 leave the
+pull-in, 171 stay.
+
+| Eight private towers, 6 852 joints | before | the line's limit at 2° |
+|---|---|---|
+| Ends pulled in (their line more than 2° out) | 512 (270) | 414 (171) |
+| Joints whole | 3 473 | 3 420 (6 gained, 59 lost) |
+| Joints better / worse | — | 33 / 248 |
+| Ends laid out | 12 941 | 12 752 |
+| — bolted directly | 5 589 | 5 471 |
+| — on plates | 7 379 | 7 308 |
+| Plates (bent) | 4 999 (479) | 5 072 (585) |
+| CPU time (user, eight towers) | 2 978 s | 2 888 s |
+
+With the limit as wide as the pull-in (5°) the files are those of
+before, byte for byte. The joints lost are ends that now ask for a
+plate bent by 2° to 5°, which often does not fit (no room for its
+holding bolts, or it would run into a neighbour): the plate the owner
+asks for is planned where it fits and the end is left, said, where it
+does not. **Conservative**: fewer ends are pulled in, none more; the
+stress a pull-in locks into an end bent in by its line is the NOT ON
+THE SAFE SIDE of the pull-in's own note, and this rule takes those ends
+away.
 
 ### A plate's thickness from the stock list, by the bound of its free length
 
@@ -6271,6 +6332,8 @@ the same towers:
 | The least plate thickness (L34 step 3, `LayoutSettings::plate_least`, the practice's `plates.least_thickness`) | 6 mm | the owner's answer 3; ASCE 10-97 3.3 suggests 3/16 in. (5 mm) for connection plates; measured with the others: no plate under 6 mm (6 082 of 8 081 before), 96 joints no longer whole whose plate between a built-up member's angles is a thinner gap; 0: none |
 | Plates welded in a member's own plane (L34 step 3, `LayoutSettings::own_plane_welded`, the practice's `welded`) | off | the owner's answer 6 (a galvanised bolted tower); measured with the others: 15 joints no longer whole that had a welded plate; on (a practice that welds): as before |
 | A joint written with its laps weighed against its plan without them (L34, `LayoutSettings::lap_weighed`) | on | question 17 as recommended; measured on the eight private towers: 58 joints better, none worse, 54 plates fewer (5 095 to 5 041), the joints laid out worse with lap first than without it 94 to 36, the run 4 % longer ([the lap weighed joint by joint](#the-lap-weighed-joint-by-joint)); off: as before 2026-11-29 |
+| A member's half turn weighed once more where its lapped end is refused after writing (L34, `LayoutSettings::lap_turn_again`) | off | question 24 as recommended; measured on the eight private towers: no effect (the turn chosen is taken back by the run, the files the same on and off; not traced yet), no measurable time |
+| The most a light end's own line may run out of the flange's face and the end still be pulled in (L34, `LayoutSettings::pull_flat_line`) | 2° (the flatness) | the owner's answer 19; the program's default, a practice value; measured on the eight private towers, run again on files laid out with the pull-in (before → with the limit): ends pulled in 512 → 414, joints whole 3 473 → 3 420 (6 gained, 59 lost), 33 joints better and 248 worse, ends laid out 12 941 → 12 752, plates 4 999 → 5 072 (bent 479 → 585), the run 3 % shorter; not yet reaching ends a file already marks as pulled in ([only a twist is pulled in](#only-a-twist-is-pulled-in-the-owners-answer-19)); as wide as the pull-in: as before |
 | One bolt through two light ends and the flange (L34, `LayoutSettings::shared_bolt`; the grid of the common point 2 mm, at most 80 points worked out in full, the bolts within 1 mm to count as one: the program's values) | on | the owner's answer 2; measured on the eight private towers: 51 pairs share a bolt, 50 joints better, none worse, 42 plates fewer (5 041 to 4 999), 8 more joints whole (3 465 to 3 473); off: the files of before, byte for byte; the run 3 % longer (2 886 to 2 983 s of CPU) |
 | L1's guard's fallback taken back where it writes the joint worse (L32, `LayoutSettings::guard_taken_back`) | on | measured on the eight private towers (a run without L28 item 1): 65 joints better, 2 worse, the run 11 % longer ([item 2's joints traced](#item-2s-joints-laid-out-worse-traced-l32)); off: as before |
 

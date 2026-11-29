@@ -2556,9 +2556,10 @@ fn lay_out_once(
     // O44 L34 (question 24's recommendation, 2026-11-29,
     // [`LayoutSettings::lap_turn_again`]): the members with an end the
     // plans lapped onto its flange that the checks after writing refused
-    // (the end then pulled back, put onto a plate or left), and those whose
-    // half turn was weighed once more for it (each once).
-    let mut lap_refused: BTreeSet<String> = BTreeSet::new();
+    // (the end then pulled back, put onto a plate or left) with the joints
+    // where, and those whose half turn was weighed once more for it (each
+    // once).
+    let mut lap_refused: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut lap_turn_tried: BTreeSet<String> = BTreeSet::new();
     // (A member the half turns of step 2b may turn: not held, not one
     // part through a joint, not a chord or a leg, its roll not given by
@@ -2769,7 +2770,10 @@ fn lay_out_once(
                         let still = o.written
                             && o.plan.ends.iter().any(|x| x.member == e.member && x.lapped);
                         if !still {
-                            lap_refused.insert(e.member.clone());
+                            lap_refused
+                                .entry(e.member.clone())
+                                .or_default()
+                                .insert(o.joint.clone());
                         }
                     }
                 }
@@ -3087,11 +3091,17 @@ fn lay_out_once(
             // 2b's own rule (more of the member's ends planned laid out
             // with it, its joints no fewer); kept so, the turn is made and
             // the joints planned again (with the lap first, as every
-            // joint) — and, as any turn, taken back if no joint of the
-            // member is then laid out with it. Each member once.
+            // the joints where the lap was refused planned **without the
+            // lap first** — the run's guard, as for a joint laid out worse
+            // with its laps, with its way back: with the laps again where
+            // that then lays out less; measured on a private tower, the
+            // turned member's end is otherwise lapped and refused again,
+            // and the turn taken back as one that helps no joint) — and,
+            // as any turn, taken back if no joint of the member is then
+            // laid out with it. Each member once.
             if useless.is_empty() && settings.lap_first && settings.lap_turn_again {
                 let cands: BTreeSet<String> = lap_refused
-                    .iter()
+                    .keys()
                     .filter(|m| {
                         !lap_turn_tried.contains(*m)
                             && !turned.contains_key(*m)
@@ -3100,7 +3110,7 @@ fn lay_out_once(
                     })
                     .cloned()
                     .collect();
-                lap_turn_tried.extend(lap_refused.iter().cloned());
+                lap_turn_tried.extend(lap_refused.keys().cloned());
                 if !cands.is_empty() {
                     let weigh_s = LayoutSettings {
                         lap_first: false,
@@ -3146,6 +3156,28 @@ fn lay_out_once(
                         }
                     }
                     if !chosen.is_empty() {
+                        {
+                            let mut g = guard.borrow_mut();
+                            for j in chosen.iter().flat_map(|m| lap_refused[m].iter()) {
+                                if g.no_lap.contains(j)
+                                    || g.plain.contains(j)
+                                    || g.lap_kept.contains(j)
+                                {
+                                    continue;
+                                }
+                                let now =
+                                    outcomes.iter().find(|o| &o.joint == j).map_or((0, 0), |o| {
+                                        if o.written {
+                                            (o.plan.ends.len(), o.plan.plates.len())
+                                        } else {
+                                            (0, 0)
+                                        }
+                                    });
+                                g.no_lap.insert(j.clone());
+                                g.lap_tried.insert(j.clone(), now);
+                                touched.insert(j.clone());
+                            }
+                        }
                         for m in chosen {
                             // Its joints and those of the members meeting
                             // there checked again (as for a turn refused).
