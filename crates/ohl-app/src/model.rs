@@ -2397,6 +2397,11 @@ impl Model {
         self.cases = cases.into_iter().map(Solved::pending).collect();
         self.line = line;
         self.now_in_step(false);
+        // Its reference state of each section's own case: the display
+        // cases it was solved in given back, and checked with them.
+        if crate::structure_reference::restore_own_cases(self) > 0 {
+            crate::structure_reference::display_cases_changed(self);
+        }
         Ok(())
     }
 
@@ -2604,12 +2609,20 @@ impl Model {
         line.set_weather_cases(&cases);
         // The reference state of the structures checked with them.
         let shown: Vec<WeatherCase> = cases.iter().cloned().map(as_shown).collect();
-        crate::structure_reference::check_with(
+        // Each section's own case: the display cases (by name) as before.
+        let own = line
+            .reference
+            .as_ref()
+            .is_some_and(|r| r.each_section)
+            .then(|| crate::structure_reference::own_cases(self));
+        crate::structure_reference::check_kept(
             &mut line,
             &library,
             types.as_ref().map(|(t, _)| t),
             &self.sections_folder(),
             &shown,
+            &mut Default::default(),
+            own.as_ref(),
         );
         // The cases solved before (by name, and the first) and shown
         // (the cases an edit re-solves at once: decided 2026-11-18, a
@@ -3233,6 +3246,9 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
     };
     // The line is the session's resolved: in step (O42).
     model.now_in_step(false);
+    // The sections' display cases of a reference state of each section's
+    // own case (not saved with the project): taken back from its state.
+    crate::structure_reference::restore_own_cases(&mut model);
     // The project lines this user showed (those that still exist).
     for name in shown_lines {
         if model

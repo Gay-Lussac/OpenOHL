@@ -1,0 +1,287 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! The reference state with each section in its own case (decided
+//! 2026-11-29) on the example line: one case for all is the one case's
+//! solve bit for bit; sections in different cases are each solved in
+//! their own; the state solved, kept, checked current, out of date when
+//! a section takes another case, has none, or a case's weather changed;
+//! written as line file version 24 and read back current; a line of one
+//! case written as before.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+use ohl_line::reference::{ReferenceStatus, StructureReference};
+use ohl_line::solve::LineCases;
+
+use super::reference::{
+    check_reference_own, reference_bodies, solve_reference, solve_reference_each_section,
+};
+use super::*;
+
+fn ex() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/synthetic-line")
+}
+
+fn example() -> (
+    Line,
+    ohl_cables::Library,
+    ohl_structures::StructureLibrary,
+    ohl_sections::SectionLibrary,
+    Vec<WeatherCase>,
+) {
+    let types = ohl_structures::StructureLibrary::load_dir(&ex().join("Structures")).unwrap();
+    let line = Line::load(&ex().join("synthetic-line-typed.ohl.json"))
+        .unwrap()
+        .resolve(&types, &ohl_structures::InsulatorLibrary::default())
+        .unwrap();
+    let library = ohl_cables::Library::load(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/cables"),
+    )
+    .unwrap();
+    let weather = ohl_weather::WeatherCases::load(&ex().join("weather-cases.ohlwc"))
+        .unwrap()
+        .cases;
+    (
+        line,
+        library,
+        types,
+        ohl_sections::SectionLibrary::default(),
+        weather,
+    )
+}
+
+fn case<'a>(weather: &'a [WeatherCase], name: &str) -> &'a WeatherCase {
+    weather.iter().find(|w| w.name == name).unwrap()
+}
+
+/// The example's sections in their own cases: S1 "high wind", S2
+/// "everyday", S3 "max temperature".
+fn own() -> BTreeMap<String, String> {
+    [
+        ("S1", "high wind"),
+        ("S2", "everyday"),
+        ("S3", "max temperature"),
+    ]
+    .into_iter()
+    .map(|(s, c)| (s.to_owned(), c.to_owned()))
+    .collect()
+}
+
+#[test]
+fn a_line_solved_in_its_sections_cases() {
+    let (line, library, _, _, weather) = example();
+    let budget = ohl_wirefe::default_fe_budget();
+    let windy = case(&weather, "high wind");
+    // One case for all: the one case's solve, bit for bit.
+    let plain = ohl_line::solve::solve_line_with(&line, &library, windy, &budget);
+    let uniform = LineCases::uniform(windy.clone())
+        .with_section(0, windy.clone())
+        .with_section(2, windy.clone());
+    assert!(uniform.is_uniform());
+    assert_eq!(
+        format!("{plain:?}"),
+        format!(
+            "{:?}",
+            ohl_line::solve::solve_line_cases(&line, &library, &uniform, &budget)
+        )
+    );
+    // Each section in its own case: each as the line solved in its case
+    // (no section shares an assembly; the jumper's estimate on each clamp
+    // in that clamp's section's case).
+    let mut cases = LineCases::uniform(windy.clone());
+    for (k, s) in line.sections.iter().enumerate() {
+        cases = cases.with_section(k, case(&weather, &own()[&s.id]).clone());
+    }
+    assert!(!cases.is_uniform());
+    assert!(cases.group_cases(&line).is_empty());
+    let mixed = ohl_line::solve::solve_line_cases(&line, &library, &cases, &budget);
+    for (k, s) in line.sections.iter().enumerate() {
+        let alone = ohl_line::solve::solve_line_with(&line, &library, cases.of(k), &budget);
+        assert_eq!(
+            format!("{:?}", mixed[k]),
+            format!("{:?}", alone[k]),
+            "{} in its case \"{}\"",
+            s.id,
+            cases.of(k).name
+        );
+    }
+}
+
+/// The whole cycle with each section in its own case.
+#[test]
+fn each_section_in_its_own_case_solved_kept_and_stale() {
+    let (line, library, types, sections, weather) = example();
+    let budget = ohl_wirefe::default_fe_budget();
+
+    // Every section in one case: the state of that case, bit for bit.
+    let all_windy: BTreeMap<String, String> = line
+        .sections
+        .iter()
+        .map(|s| (s.id.clone(), "high wind".to_owned()))
+        .collect();
+    let one = solve_reference(
+        &line, &library, &types, &sections, &weather, "high wind", &budget, None, None,
+    )
+    .unwrap();
+    let same = solve_reference_each_section(
+        &line, &library, &types, &sections, &weather, &all_windy, &budget, None, None,
+    )
+    .unwrap();
+    assert_eq!(same.state.points, one.state.points, "bit for bit");
+    assert_eq!(format!("{:?}", same.bodies), format!("{:?}", one.bodies));
+
+    // A section without a case: refused, listed.
+    let mut short = own();
+    short.remove("S3");
+    let refused = solve_reference_each_section(
+        &line, &library, &types, &sections, &weather, &short, &budget, None, None,
+    )
+    .unwrap_err();
+    assert!(refused.contains("no display case for section(s) S3"), "{refused}");
+
+    // Each in its own.
+    let started = Instant::now();
+    let solved = solve_reference_each_section(
+        &line, &library, &types, &sections, &weather, &own(), &budget, None, None,
+    )
+    .unwrap();
+    eprintln!(
+        "reference solve, example line, each section's own case (3 cases): {:.0?} (setup \
+         {:.0?}, coupled solve {:.0?} in {} passes, bodies {:.0?})",
+        started.elapsed(),
+        solved.setup,
+        solved.solve,
+        solved.state.passes,
+        solved.drawing
+    );
+    let state = &solved.state;
+    assert!(state.each_section());
+    assert_eq!(state.sections, own());
+    assert!(state.case.is_empty());
+    assert_eq!(
+        state.named(),
+        "each section's own case (3 different cases)"
+    );
+    // T2 and T4 hold S1 (high wind) and S2 (everyday): the wind deflects
+    // them most; T6 holds S3 alone.
+    assert_eq!(state.structure_cases["T2"], "high wind");
+    assert_eq!(state.structure_cases["T4"], "high wind");
+    assert_eq!(state.structure_cases["T6"], "max temperature");
+    assert!(
+        state
+            .notes
+            .iter()
+            .any(|n| n.starts_with("T2: between sections in different cases")),
+        "{:?}",
+        state.notes
+    );
+    // Not the state of one case.
+    assert_ne!(state.points, one.state.points);
+    assert!(solved.bodies_failed.is_empty(), "{:?}", solved.bodies_failed);
+    assert_eq!(solved.bodies.len(), 3);
+    // Its bodies made again from the stored state: the same.
+    let (bodies, failed) = reference_bodies(&line, &types, &sections, state, &weather);
+    assert!(failed.is_empty(), "{failed:?}");
+    assert_eq!(format!("{bodies:?}"), format!("{:?}", solved.bodies));
+
+    // Kept with the line and checked: current.
+    let mut kept = line.clone();
+    kept.reference = Some(StructureReference {
+        state: Some(state.clone()),
+        ..StructureReference::each_section()
+    });
+    let check = |l: &mut Line, w: &[WeatherCase], own: Option<&BTreeMap<String, String>>| {
+        check_reference_own(
+            l,
+            &library,
+            &types,
+            &sections,
+            w,
+            &mut Default::default(),
+            own,
+        )
+    };
+    assert_eq!(check(&mut kept, &weather, None), Some(ReferenceStatus::Current));
+    assert_eq!(
+        check(&mut kept, &weather, Some(&own())),
+        Some(ReferenceStatus::Current)
+    );
+    assert!(kept.reference_in_use().is_some());
+    let note = kept.reference_note().unwrap();
+    assert!(
+        note.starts_with(
+            "structures as deflected in each section's own case (3 different cases) \
+             (calculation level 3)"
+        ),
+        "{note}"
+    );
+    assert!(note.contains("NOT ON THE SAFE SIDE"), "{note}");
+
+    // A section's display case changed: out of date, said with which.
+    let mut other = own();
+    other.insert("S2".into(), "glaze ice".into());
+    let Some(ReferenceStatus::Stale(why)) = check(&mut kept, &weather, Some(&other)) else {
+        panic!("not out of date");
+    };
+    assert!(
+        why.contains("the display case of section(s) S2 now \"glaze ice\", solved in \"everyday\""),
+        "{why}"
+    );
+    assert!(kept.reference_in_use().is_none());
+    // A section without one: out of date.
+    let Some(ReferenceStatus::Stale(why)) = check(&mut kept, &weather, Some(&short)) else {
+        panic!("not out of date");
+    };
+    assert!(why.contains("no display case for section(s) S3"), "{why}");
+    // A case's weather changed: out of date, naming it.
+    let mut warmer = weather.clone();
+    for w in &mut warmer {
+        if w.name == "everyday" {
+            w.temperature =
+                ohl_core::units::Temperature::from_celsius(w.temperature.celsius() + 1.0);
+        }
+    }
+    let Some(ReferenceStatus::Stale(why)) = check(&mut kept, &warmer, None) else {
+        panic!("not out of date");
+    };
+    assert_eq!(why, "the weather of case \"everyday\" changed since it was solved");
+    // Back: current again.
+    assert_eq!(check(&mut kept, &weather, None), Some(ReferenceStatus::Current));
+    // The setting now one case: out of date, said.
+    let mut one_case = kept.clone();
+    one_case.reference.as_mut().unwrap().each_section = false;
+    one_case.reference.as_mut().unwrap().case = "high wind".into();
+    let Some(ReferenceStatus::Stale(why)) = check(&mut one_case, &weather, None) else {
+        panic!("not out of date");
+    };
+    assert!(why.starts_with("solved in each section's own case"), "{why}");
+
+    // Written as line file version 24, read back current.
+    let text = kept.to_json();
+    assert!(text.contains("\"version\": 24"), "version");
+    assert!(text.contains("\"each_section\": true"));
+    assert!(text.contains("\"structure_cases\""));
+    let mut back = Line::from_json(&text).unwrap();
+    assert_eq!(back.reference, kept.reference);
+    assert_eq!(back.reference_in_use(), None, "unchecked when read");
+    assert_eq!(check(&mut back, &weather, None), Some(ReferenceStatus::Current));
+    assert_eq!(back.to_json(), text, "written again bit for bit");
+
+    // A reference of one case: written as before (no new field), read and
+    // written bit for bit.
+    let mut single = line.clone();
+    single.reference = Some(StructureReference {
+        state: Some(one.state.clone()),
+        ..StructureReference::new("high wind")
+    });
+    let text = single.to_json();
+    assert!(text.contains("\"version\": 22"), "version 22");
+    for field in ["each_section", "structure_cases", "\"cases\""] {
+        assert!(!text.contains(field), "{field}");
+    }
+    assert_eq!(Line::from_json(&text).unwrap().to_json(), text);
+}
