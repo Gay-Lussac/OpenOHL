@@ -13044,11 +13044,11 @@ development, not approved yet)**
 
 ## 2026-10-31
 
-**The lightning shielding check (owner, 2026-10-31: "work on this next
-check"; built, in active development, not approved yet)**
+**The lightning shielding check** (**Decision (2026-10-31):** "work on
+this next check"; built, in active development, not approved yet)
 
 - Both methods: a fixed shielding angle (outer and inner) and the
-  rolling sphere of the electrogeometric model. The owner's choices: the
+  rolling sphere of the electrogeometric model. Decided (2026-10-31): the
   striking distance typed, or from a stroke current by r = A·I^b (A, b
   editable, 10 and 0.65 by default) with a ground factor β; the
   cross-sections **square to each span** (not on the alignment: a phase
@@ -13065,9 +13065,10 @@ check"; built, in active development, not approved yet)**
   cross-section it would take some 10¹¹ operations on a 25 km line);
   said in the results.
 - The vendor technote that prompted it stays local
-  (`local-data/documents/`, the owner: "this pdf stays local"); the
-  theory cites the methods' original sources only ("please find the
-  original sources and cite only the sources for the methods"). No
+  (`local-data/documents/`, **Decision (2026-10-31):** "this pdf stays
+  local"); the theory cites the methods' original sources only
+  (**Decision (2026-10-31):** "please find the original sources and cite
+  only the sources for the methods"). No
   first source of the fixed shielding angle could be verified: none is
   cited.
 - Checked on a real line (local only): a 30° outer angle fails on its
@@ -13075,8 +13076,8 @@ check"; built, in active development, not approved yet)**
   the earth wire (≈ 45° needed): the check's figures confirmed by hand
   at one tower.
 
-**The check windows' bigger reworks a–g (owner, 2026-10-31: "go ahead
-with the bigger reworks a to g")**
+**The check windows' bigger reworks a–g** (**Decision (2026-10-31):**
+"go ahead with the bigger reworks a to g")
 
 - a. Every check window says before Run what it will compute and about
   how long, scaled from its own last run on this computer
@@ -13107,8 +13108,9 @@ with the bigger reworks a to g")**
 - g. Line parameters' empty R, X and B on the synthetic example were no
   calculation gap: its circuits have one and two phases, and sequence
   values need three. Said now, in the notes and above the table.
-- The electric and magnetic field theory pages reworked (owner: "clearly
-  explain the parameters, how it works and the choices made"): a table of
+- The electric and magnetic field theory pages reworked (asked
+  2026-10-31: "clearly explain the parameters, how it works and the
+  choices made"): a table of
   every setting (default, effect on results and time), the steps, the
   choices with conservative or not, eight new illustrations. The Electric
   field window's help texts still spoke of the span's mean cross-section
@@ -13116,15 +13118,16 @@ with the bigger reworks a to g")**
   floor.
 
 **The field windows solve their weather case; one warning for sections
-left out (owner, 2026-10-31)**
+left out** (reported 2026-10-31)
 
-- The owner ran the Electric field on a real line in a weather case the
-  app had not solved yet (it solves a case when it is shown): the run took
-  no wire, gave 0 kV/m, an empty volume (Show in 3D greyed) and listed
-  every section as not solved — "it's the same issue with the magnetic
-  field". Both windows now solve such a case for the run, in the
-  background. And "avoid writing a long list in the results with all the
-  not solved span but just do one warning": the sections a case does not
+- Reported (2026-10-31): the Electric field, run on a real line in a
+  weather case the app had not solved yet (it solves a case when it is
+  shown), took no wire, gave 0 kV/m, an empty volume (Show in 3D greyed)
+  and listed every section as not solved — "it's the same issue with the
+  magnetic field". Both windows now solve such a case for the run, in the
+  background. Asked (2026-10-31): "avoid writing a long list in the
+  results with all the not solved span but just do one warning": the
+  sections a case does not
   hold are said in one warning (how many, the first five).
 - The build folders' pruning removed a build file by file by age: a
   library kept its `.rmeta`, lost its `.rlib`, its record stayed and the
@@ -13132,10 +13135,10 @@ left out (owner, 2026-10-31)**
   age whole, with their records (`tools/prune_builds.py DAYS`).
 
 **Field cuts on the alignment; both fields in one run; the 2D cut
-drawing (owner, 2026-10-31)**
+drawing** (decided 2026-10-31)
 
-- The owner: "should be the alignment direction (cuts are made on the
-  alignment not the circuits or span)". A field cut is now placed at a
+- **Decision (2026-10-31):** "should be the alignment direction (cuts
+  are made on the alignment not the circuits or span)". A field cut is now placed at a
   **station of an alignment**, its plane perpendicular to the alignment
   and at an angle point along the bisector — exactly as OHL-Design's
   cross-section panels place theirs. The placement was moved from the
@@ -13164,8 +13167,8 @@ drawing (owner, 2026-10-31)**
 - The synthetic double circuit (`examples/electrical`) got its route
   and alignment `main` through T1–T3 (the cuts need one; its other
   results are unchanged).
-- The owner, on one summary of both fields: "Ok for 1 but keep it
-  clean". Built as a command of its own, `ohl electrical fields`: the
+- One summary of both fields: **Decision (2026-10-31):** "Ok for 1 but
+  keep it clean". Built as a command of its own, `ohl electrical fields`: the
   options both fields share once, each field's own, levels and limits
   per field (`--level-ut`, `--level-kv-m`, `--limit-ut`,
   `--limit-kv-m`); the magnetic and then the electric field on the same
@@ -13179,8 +13182,8 @@ drawing (owner, 2026-10-31)**
   a CSV grid and an SVG per field (one drawing per field, each at full
   size, rather than two side by side), the plan files and `notes.txt`
   once.
-- The owner: "what I need for now is for it to be able to draw the 2D
-  cut at the right place and show the ground, building, line and
+- Asked (2026-10-31): "what I need for now is for it to be able to draw
+  the 2D cut at the right place and show the ground, building, line and
   calculation results". The building-cuts plugin places its cuts on the
   nearest alignment at the building's stations along it (governing: the
   closest approach to a phase conductor; nearest point to the axis;
@@ -13194,12 +13197,13 @@ drawing (owner, 2026-10-31)**
   scales and a scale bar — everything inside the viewBox (a test checks
   every coordinate; the drawings were rasterised and looked at).
 
-**The building-cuts plugin (owner, 2026-10-31: "go ahead")**
+**The building-cuts plugin** (**Decision (2026-10-31):** "go ahead")
 
-- The owner asked for "a plugin that can cluster buildings (groups of
+- Asked (2026-10-31): "a plugin that can cluster buildings (groups of
   survey data points) and then preset the calculations of the cuts in
   the electric and magnetic field to export the 2D cuts at the exact
-  points it's needed"; the plan was validated, then "go ahead". Built
+  points it's needed"; the plan was validated, then **Decision
+  (2026-10-31):** "go ahead". Built
   as the example WebAssembly plugin `plugins/examples/building-cuts`
   (Rust, MPL-2.0) on the core's field presets (below), no core change.
 - **Buildings**: the LiDAR role `building` and survey codes from the
@@ -13227,7 +13231,9 @@ drawing (owner, 2026-10-31)**
   (`buildings.geojson`, `buildings.dxf`) are the same bytes from either
   run. One file with both fields would need the host to run both fields
   in one call or to hand back the files already written: not done (no
-  core change).
+  core change). Superseded on 2026-10-31: both fields in one run
+  (`ohl electrical fields`), one `buildings.csv` with both fields'
+  columns, see [field cuts on the alignment](#2026-10-31) above.
 - What `report` needs beyond the results — each building's summary and
   each cut's wire crossings — travels in the preset's notes in a fixed
   form, shown to the user and read back by the report.
@@ -13240,9 +13246,9 @@ drawing (owner, 2026-10-31)**
   (the plugin takes the drawn direction and the report warns when the
   engine measured a cut from the other end).
 
-**The check windows' small reworks (owner, 2026-10-31: "go ahead with
-all small stuff", after the review against the [check pages'
-guidelines](check-pages.md))** — layout and wording only: no check
+**The check windows' small reworks** (**Decision (2026-10-31):** "go
+ahead with all small stuff", after the review against the [check pages'
+guidelines](check-pages.md)) — layout and wording only: no check
 computes anything differently.
 
 - **4 Model, folded by default** (`check_ui::model_section`): the
@@ -13290,10 +13296,10 @@ computes anything differently.
   methods and requirement (read with the check's own reader); no point
   cloud: where to import one (File › Import › LiDAR points (LAS/LAZ)).
 
-**The String builder, with a torus (owner, 2026-10-31: "the builder
-window with a torus")**
+**The String builder, with a torus** (**Decision (2026-10-31):** "the
+builder window with a torus")
 
-- Confirmed by the owner ("ok ok and ok"): a torus's `diameter` is its
+- **Decision (2026-10-31):** "ok ok and ok": a torus's `diameter` is its
   outer diameter (across the whole ring); insulator files are written as
   version 5 and line files as version 12 only when they hold a torus; the
   V-string preset puts its fittings on each leg (each leg its own string).
@@ -13325,10 +13331,9 @@ window with a torus")**
   from the ring's size (sagitta ≤ 0.25 mm). Marked as conservative in the
   theory page.
 
-**The field windows' Setup and Results reworked (owner, 2026-10-31,
-validated)**
+**The field windows' Setup and Results reworked** (decided 2026-10-31)
 
-- The owner: "the menus for the setup need a UI rework. the selection or
+- Asked (2026-10-31): "the menus for the setup need a UI rework. the selection or
   deselection window for the spans is too small. i need a faster way to
   select or unselect them ([another program] greys them out and you drag the mouse
   across while holding the click to flip the choices. then for the 2d
@@ -13336,7 +13341,7 @@ validated)**
   span is ticked and 3d too it should display it in the 3d view when we
   click on the results … it has to be easy and understandable. please
   offer modifications i can validate". Seven points proposed with a
-  mockup; the owner: "all validated, go ahead".
+  mockup; **Decision (2026-10-31):** "all validated, go ahead".
 - Both windows: **3 Spans and what to compute in each** — one span table
   (`span_pick`), as tall as its handle is dragged (egui had shrunk the
   list to 64 px), unticked rows greyed, a press on a tick dragged across
@@ -13361,15 +13366,15 @@ validated)**
   or grid of an older file keeps its step, its spans now ticked in the
   table.
 
-**Core extension points for a building plugin (owner, 2026-10-31)**
+**Core extension points for a building plugin** (decided 2026-10-31)
 
 - A future WebAssembly plugin ("building-cuts") is to cluster the
   buildings' points (the LiDAR role `building`, survey codes), decide per
   building where vertical field cuts and points are needed, run the
   magnetic and electric fields there through the core, and export 2D
-  cuts and a summary. The owner approved the core extension points for
-  it and asked: "implement in the core what's required for the building
-  plugin". Built (additive, plugin interface still 0.3, no host
+  cuts and a summary. The core extension points for it approved
+  (2026-10-31), **Decision (2026-10-31):** "implement in the core what's
+  required for the building plugin". Built (additive, plugin interface still 0.3, no host
   callbacks — a plugin stays a pure function):
 - **E1, the points for a plugin, declared in its manifest**: a
   `[field-input]` table (`roles`, `ground-roles`, `ground-cell`,
@@ -13400,15 +13405,15 @@ validated)**
   presets for the synthetic double circuit.
 
 **The electric field's charges where the wires are; its floors side by
-side (owner, 2026-10-31)**
+side** (decided 2026-10-31)
 
-- The owner asked for the 2D field on a cut of a circuit next to hvlbuzz's:
+- Asked (2026-10-31): the 2D field on a cut of a circuit next to hvlbuzz's:
   on the example double circuit (T1–T2, mid-span) the program read 3.6 %
   low at the axis — its charges came from the span's mean cross-section
   (the wires at their mean height), the field from where the wires hang
   at the profile: not conservative. Given the same cross-section, both
-  agree within 0.2 %. The owner: "go ahead but keep in mind some
-  differences can happen due to the 2D/3D methods". The charges now from
+  agree within 0.2 %. **Decision (2026-10-31):** "go ahead but keep in
+  mind some differences can happen due to the 2D/3D methods". The charges now from
   the cross-section where they are: in 2D the profile's or point's own;
   in 3D each span in 16 stretches, each at the charges of the
   cross-section at its middle (`electric::STRETCHES`). 2D now equals
@@ -13416,8 +13421,8 @@ side (owner, 2026-10-31)**
   profile in `benchmarks/electrical/hvlbuzz/D-example-double-circuit-T1-T2*`);
   3D 0.6–0.8 % above it at the largest value. On a real line the profiles'
   largest values moved by −3.3 % to +4.9 % (one low span +15.6 %).
-- The owner: "try the computations of the 3D over a span and see for
-  time optimisations". Measured on one 300 m span: the profile's floor
+- Asked (2026-10-31): "try the computations of the 3D over a span and
+  see for time optimisations". Measured on one 300 m span: the profile's floor
   (4 660 tiles) 7.5 s, nearly all of it its dense LU on one core; a
   volume's floor 1 s, its points 0.6 s (2 m) to 2.3 s (1 m). Now the
   profiles' floors solved up to 4 at once (as many as about 1 GB holds),
@@ -13425,22 +13430,24 @@ side (owner, 2026-10-31)**
   on all cores, a slow power replaced by the exact \( r^2\sqrt{r^2} \):
   4 real spans' profiles 15 s instead of 52 s, the values unchanged by
   these. The progress counts floors solved side by side.
-- The owner, asked how much a parallel LU would bring (measured on
-  floor-like systems: 14× at 2 850 tiles, 22× at 4 660, 31× at 8 000, the
-  same solutions to 1e-14): "go ahead with faer" (the tech stack's choice
+- How much a parallel LU would bring (measured on floor-like systems:
+  14× at 2 850 tiles, 22× at 4 660, 31× at 8 000, the same solutions to
+  1e-14): **Decision (2026-10-31):** "go ahead with faer" (the tech stack's choice
   for large dense systems, ADR 0002). The floors' LU now faer's on all
   cores, filled column by column into one table; 4 real spans' profiles
-  4.5 s (52 s in the morning); two floors side by side. "Make sure we can
-  keep memory not too high … laptops with 16 up to 32 GB": a floor's
+  4.5 s (52 s in the morning); two floors side by side. Asked
+  (2026-10-31): "Make sure we can keep memory not too high … laptops with
+  16 up to 32 GB": a floor's
   memory counted (16 bytes per pair of tiles: its table and its factors),
   side by side as many as 1 GB holds, one over 2 GB refused, said; the
   window says a volume's longest run's floor (tiles, memory, time) before
   Run, in red over the limit. `TiledFloor::seconds` measured again (0.8 s
   for the table and the potentials at 4 660 tiles, growing with the
   square; 0.4 s for the LU, with the cube).
-- The owner asked whether the electric field takes the structures'
-  steel into account near the pylons (it did not), then "plan it" and
-  "off by default, if only 1 leave off, yes": the structures' steel
+- Asked (2026-10-31) whether the electric field takes the structures'
+  steel into account near the pylons (it did not), then **Decision
+  (2026-10-31):** "plan it" and "off by default, if only 1 leave off,
+  yes": the structures' steel
   earthed, an option off by default — each structure's members (detail
   levels 2 and 3, else its own stick drawing; level 1 left out, said) in
   pieces of at most 3 m solved with each tiled floor they stand on (the
@@ -13450,8 +13457,8 @@ side (owner, 2026-10-31)**
   the window's 3 Model and `--steel`. And profiles **beside the
   structures** (both field windows): a given distance (10 m) into each
   ticked span from both its structures.
-- The owner looked at a valley span of a real line (2D cut with isolines,
-  3D volume at 5 kV/m) and asked to fix three things, then "the same for
+- Reported (2026-10-31), on a valley span of a real line (2D cut with
+  isolines, 3D volume at 5 kV/m): three things to fix, then "the same for
   the magnetic field": (1) the cross-section panel opens **on the wires**
   while a field is drawn in it (the conductors crossing the cut, 15 m
   around them; re-fitted when the field arrives, the camera untouched;
@@ -13465,8 +13472,8 @@ side (owner, 2026-10-31)**
   under the wires (14.5 kV/m at 1 m instead of 0.007) and dropped six
   sections' charges as "at or below the ground". Both fields (the panel
   and the volumes are shared; the magnetic command's points too).
-- Explained to the owner (asked "what is the fundamental role played by
-  these tiles"): the ground's induced charge, solved so the ground stays
+- Asked (2026-10-31): "what is the fundamental role played by these
+  tiles". Explained: the ground's induced charge, solved so the ground stays
   at zero potential; each tile's charge acts on every other's, hence a
   table of tiles². A plain cut-off by distance is not taken (a tile's
   effect falls only as 1/distance while the tiles at a distance grow with
@@ -13477,9 +13484,9 @@ side (owner, 2026-10-31)**
 ## 2026-10-30
 
 **The electrical windows: no overlapping text, drawings, the spans
-ticked, an honest time left (owner, 2026-10-30)**
+ticked, an honest time left** (decided 2026-10-30)
 
-- The owner: "in the electrical test menu some buttons overlap with
+- Asked (2026-10-30): "in the electrical test menu some buttons overlap with
   text and i would like to have some illustration on how it works too".
   The explanations under a setting were wrapped in a grid cell as wide
   as the previous frame's column and centred on a row too low, running
@@ -13492,8 +13499,8 @@ ticked, an honest time left (owner, 2026-10-30)**
   floor; the straight pieces and their sagitta; the wires modelled
   within d of a cut; a vertical cut beside a building with its isolines;
   the earth return at the complex depth (Line parameters).
-- The owner: "the time left estimation is not that good on the
-  electrical… announcing 25 seconds since 5 minute". A floor was added to
+- Reported (2026-10-30): "the time left estimation is not that good on
+  the electrical… announcing 25 seconds since 5 minute". A floor was added to
   the work only when its solve began, counted in tiles like points: after
   the first floor only cheap points seemed left. Now every floor of the
   run is announced at the start and counted in the time it is expected to
@@ -13501,16 +13508,16 @@ ticked, an honest time left (owner, 2026-10-30)**
   points' speed plus the floors left at the speed of the floors solved
   (`Progress::seconds_left`); the bar the share of the time gone. The
   setup's floor times use the last run's measured floor speed.
-- The owner: "a list of all the spans and to be able to select and
-  deselect those we want …, the ones on the alignment first and the other
+- **Decision (2026-10-30):** "a list of all the spans and to be able to
+  select and deselect those we want …, the ones on the alignment first and the other
   ones after; by default the ones outside the alignment are not wanted".
   Both field windows: **Spans** under Profiles, per alignment (both
   structures on it, station order), then those on none, unticked by
   default; kept in the project as the changes from that default
   (`spans_off`, `spans_on`). Every span ticked runs as before (every
   span); otherwise the spans ticked as stations.
-- The owner, 2026-10-31: "make sure the spans in the list of test are
-  grouped per alignment … I don't really want to have the main line span
+- **Decision (2026-10-31):** "make sure the spans in the list of test
+  are grouped per alignment … I don't really want to have the main line span
   constantly interrupted by cross spans … put the crosses at the end".
   A span is an alignment's when it follows the line's run along it
   (`AlignmentView::consecutive`: another line's towers under or beside
@@ -13518,18 +13525,18 @@ ticked, an honest time left (owner, 2026-10-30)**
   the others (crossing lines, connections from the middle) go last,
   unticked by default. Only the two field windows list spans to choose;
   the other checks choose sections and circuits.
-- The owner, then: "change the alignment part, it should just be pylons
-  less than a few meters from an alignment point without a pylon already
-  on the alignment point. Otherwise it's not in the alignment"; and, asked:
-  a tower on the straight between two points is on it when a span of the
+- **Decision (2026-10-31):** "change the alignment part, it should just
+  be pylons less than a few meters from an alignment point without a
+  pylon already on the alignment point. Otherwise it's not in the
+  alignment"; and, asked the same day: a tower on the straight between two points is on it when a span of the
   line runs along the alignment to it (suspension towers keep their
   station), and a tower giving its routes stays on them, away. So
   `near_alignments`: tied; within 5 m of an untied point; within 5 m
   between the points reached along it by a span from a structure on it.
   On the real lines the main runs kept every tower and lost the crossing
   towers a branch had taken in.
-- The owner, then: "for the magnetic field it should be the same...
-  volumes and results computed only on selected spans". The list is the
+- **Decision (2026-10-31):** "for the magnetic field it should be the
+  same... volumes and results computed only on selected spans". The list is the
   windows' **Spans** row (Scope): the profiles, the isolines from above
   and the volumes over the spans ticked only, one grid or volume along
   each run of ticked spans following each other; the views' own span
@@ -13538,12 +13545,12 @@ ticked, an honest time left (owner, 2026-10-30)**
 
 ## 2026-10-29
 
-**The 2D fields validated against hvlbuzz (owner, 2026-10-29: "for the
-electric and magnetic fields you can probably use hvlbuzz"; "it's only
-2D but at least this can be validated")**
+**The 2D fields validated against hvlbuzz** (**Decision (2026-10-29):**
+"for the electric and magnetic fields you can probably use hvlbuzz";
+"it's only 2D but at least this can be validated")
 
-- hvlbuzz 2.0 (FKH, GPL-3.0-or-later) built by the owner from
-  gitlab.com/fkh-ch/emc and run on three cross-sections (its project
+- hvlbuzz 2.0 (FKH, GPL-3.0-or-later) built on the maintainer's machine
+  from gitlab.com/fkh-ch/emc and run on three cross-sections (its project
   files and profiles kept in `benchmarks/electrical/hvlbuzz/`); three
   validation cases `electrical-050…052` (`electrical.fields_2d`, a new
   adapter; `electric::charges` made public). B equal to hvlbuzz's last
@@ -13553,9 +13560,9 @@ electric and magnetic fields you can probably use hvlbuzz"; "it's only
   them too; neglected in both here), corona noise (roadmap O18 step 6).
 
 **The electric field's ground compared with a tiled floor; build folders
-keep 2 builds (owner, 2026-10-29)**
+keep 2 builds** (decided 2026-10-29)
 
-- The owner: "make a comparison with a tiled floor based on one of the 2
+- Asked (2026-10-29): "make a comparison with a tiled floor based on one of the 2
   lines … in a valley area as well as flatland", "only take a few
   extracts". The reference built (`GroundModel::Tiled`: a conducting
   floor of 2 m / 8 m tiles to 200 m around a profile, solved for zero
@@ -13565,32 +13572,35 @@ keep 2 builds (owner, 2026-10-29)**
   line the plane under each point gave the largest field 0.4–7.8 % low
   (not conservative) and differed locally by 5–30 % of it; said in the
   theory, each profile now gives the terrain's departure from its plane.
-- "Only keep the last 2 builds at all times": `tools/prune_builds.py`
+- **Decision (2026-10-29):** "Only keep the last 2 builds at all
+  times": `tools/prune_builds.py`
   keeps per crate and kind the last two builds (main folder 39 → 15 GB).
-- The owner, on currents: "give inputs and outputs for each end point of
-  the circuit" instead of one current per circuit: built — a circuit's
+- Currents, **Decision (2026-10-29):** "give inputs and outputs for each
+  end point of the circuit" instead of one current per circuit: built — a circuit's
   end points (where its sections end without going on), the current in
   or out at each (one may take the rest), every section's current by
   Kirchhoff's current law (branches; a meshed circuit refused: the load
   flow); the window (*given*: the circuit / at its end points),
   `--end`, `--ends`. The one current per circuit stays (the default).
-- The owner, after the comparison: "keep the tiled implementation": the
+- After the comparison, **Decision (2026-10-29):** "keep the tiled
+  implementation": the
   tiled floor is now the electric field's default ground — a floor
   around each profile, each group of given points near one another and
   each cut (the window's cross-section panels too; `electric::Floor`,
   `Frame`); the plane under each point the quick choice (`--plane`, the
   window's *Ground*). The window says the tiles and the time per floor.
-  The owner: "as default coarser tiles but leave a parameter to change
-  the size, same for 2D cuts across the line": volumes on a floor along
+  **Decision (2026-10-29):** "as default coarser tiles but leave a
+  parameter to change the size, same for 2D cuts across the line": volumes on a floor along
   their whole run, cuts on their own, both of 8 m tiles by default
   (`cut_tile`, `volume_tile`; 8 m 2.8 %, 4 m 0.16 % off the exact field on
-  even ground); tiles near a point summed finer. "Progress bars" for both
+  even ground); tiles near a point summed finer. Asked (2026-10-29):
+  "Progress bars" for both
   field windows: the run's footer says which floor it solves (the floors'
   tiles counted as work), the cross-section panels' cuts have their own
   bar.
 
-**The electric field window (owner, 2026-10-29: go ahead with the
-window)**
+**The electric field window** (**Decision (2026-10-29):** go ahead
+with the window)
 
 - Checks › Electrical › **Electric field…**, the magnetic field window's
   counterpart: a voltage per circuit (the system's nominal unless given,
@@ -13613,15 +13623,21 @@ window)**
   `app.electric_field.<line>`; out of date with the line and the ground.
   Built, in active development, not approved yet.
 
-**The electric field, engine and command line (owner, 2026-10-29: "E
-feld comes after this"; "work in parallel on the electrical field")**
+**The electric field, engine and command line** (**Decision
+(2026-10-29):** "E feld comes after this"; "work in parallel on the
+electrical field")
 
-- Charges per span from its mean cross-section, \( q = P^{-1} V \) (the
+- Charges per span from its mean cross-section (superseded on
+  2026-10-31: the charges where the wires are, see [the electric field's
+  charges where the wires are](#2026-10-31)), \( q = P^{-1} V \) (the
   line parameters' potential coefficients; earth wires and a circuit given
   0 kV at earth potential); 3D from the solved wires and jumpers as
   pieces of uniform charge (closed form, tested against the integral);
   the ground a plane fitted under each point with the images in it (the
-  answer given to "what's easier and actually better", to confirm); 2D
+  answer given to "what's easier and actually better", to confirm;
+  superseded on 2026-10-29: the tiled floor is the default ground, the
+  plane the quick choice, see [the ground compared with a tiled
+  floor](#2026-10-29) above); 2D
   line charges with images. The voltage per circuit given, else the
   system's nominal, said (the NISV asks the highest operating voltage,
   the largest sag and, on a compensating double circuit, one circuit
@@ -13629,10 +13645,10 @@ feld comes after this"; "work in parallel on the electrical field")**
   points, cuts and volumes as for the magnetic field. The window next.
 
 **The magnetic field: continuous tiles, the jumpers and the structures'
-currents (owner, 2026-10-29)**
+currents** (decided 2026-10-29)
 
-- The owner: "yes" to joining the views' tiles, "and also include
-  jumpers and pylons steel to improve accuracy".
+- **Decision (2026-10-29):** "yes" to joining the views' tiles, "and also
+  include jumpers and pylons steel to improve accuracy".
 - Tiles: grids from above and volumes laid on one path along each run of
   spans following each other (`field_views::Path`): mitred offsets at the
   line angles, the direction turning evenly along each straight, the
@@ -13666,16 +13682,19 @@ currents (owner, 2026-10-29)**
   network gives 2.3 A in the earth wire where the infinitely long earth
   wire gave 94 A.
 - The electric field's ground, asked "what's easier and actually
-  better" (answered, to confirm by the owner): a plane fitted under each
+  better" (answered, to be confirmed): a plane fitted under each
   point (images in it), continuous
   along the line, easier, and enough where ordinances ask (1 m above the
   ground; objects matter more than the terrain's curvature); a
-  conducting terrain surface later if measured to matter.
+  conducting terrain surface later if measured to matter. Superseded on
+  2026-10-29: the tiled floor is the default ground (**Decision
+  (2026-10-29):** "keep the tiled implementation"), see [the ground
+  compared with a tiled floor](#2026-10-29) above.
 
 **The magnetic field in cuts and volumes, every modelling setting
-explained (owner, 2026-10-29)**
+explained** (decided 2026-10-29)
 
-- The owner: cuts in 2D with isolines "across vertical to show what
+- **Decision (2026-10-29):** cuts in 2D with isolines "across vertical to show what
   happens near buildings", "from the top could be nice too", "go ahead
   for the 3d but make sure to check the performance"; levels as rules on
   what is displayed; "change most of the line modelisation parameters …
@@ -13704,12 +13723,14 @@ explained (owner, 2026-10-29)**
   0.03 %); 1 m about four times longer. The computer slows to about half
   speed after 5 s of full load: the estimates use the last run's speed.
   The whole line stays the default (quality before speed).
-- To do, as options (owner): the **jumpers** as current paths and the
-  **structures' steel** (roadmap O18 step 4).
+- To do, as options: the **jumpers** as current paths and the
+  **structures' steel** (roadmap O18 step 4); built the same day, see
+  [continuous tiles, the jumpers and the structures'
+  currents](#2026-10-29) above.
 
-**A span stays on the profile with another line under it (owner, 2026-10-29)**
+**A span stays on the profile with another line under it** (reported 2026-10-29)
 
-- Reported: the line's wires were missing on the sheets and in the
+- Reported (2026-10-29): the line's wires were missing on the sheets and in the
   profile view where a crossing line passes under a span. A structure of
   the crossing line standing within 5 m of the alignment is in the run
   of the line (`NEAR_ALIGNMENT`), so the two structures of the span no
@@ -13723,13 +13744,13 @@ explained (owner, 2026-10-29)**
   the run is also drawn when it stays within 5 m of the alignment over
   its whole length (`AlignmentView::along`; the profile, the sheets and
   the profile's lines on the ground use it).
-- The owner's rule for what is drawn: the line itself always; besides
+- **Decision (2026-10-29):** what is drawn: the line itself always; besides
   it, every structure of the line within the line width (beside the
   route, not on it: `Mark::beside`) and every span or jumper passing
   within it (a crossing, an outgoing or ongoing connection), cut at the
   line width. They never take the line's own spans away, and a structure
   beside is on no span of the bands' sags.
-- `tools/check.sh` (owner, 2026-10-29): the full local check before a
+- `tools/check.sh` (decided 2026-10-29): the full local check before a
   push, kept in the repository instead of a session folder; its private
   parts (the real-line scan's names, private plugins) are read from
   `local-data/check/` only where it exists. It checks the documentation
