@@ -21,7 +21,7 @@ plugins](../development/plugins.md#wind-factors-for-structures)), or the
 user types them into a `[wind]` table of the cross-section library ([Cross-section
 library](../user-guide/section-library.md#wind-factors-for-structures-wind)),
 as is the inclination factor of a member at an angle to the wind (version
-2, below). Without data two things are built in (owner, 2026-11-15, on the
+2, below). Without data two things are built in (decided 2026-11-15, on the
 safe side): the **inclination factor** of SIA 261:2014 Tableau 74 and,
 where no drag factor is given at all, the **force coefficient** of the
 profile's shape from SIA 261:2014 Tableaux 71 and 72 (below); nothing is
@@ -74,7 +74,7 @@ at each joint. Three factors:
 
 ### Inclination factor
 
-Owner, 2026-11-15. Before, \\( k = \sin^2\theta \\) (the cross-flow law):
+Decided 2026-11-15. Before, \\( k = \sin^2\theta \\) (the cross-flow law):
 **not on the safe side** against the standard below for every member not
 normal to the wind (0.5 against 0.88 at 45° for an angle). Now the shape's
 curve when the cross-section library's `[wind]` gives one
@@ -114,7 +114,7 @@ against 0.25. Round bars: 0.708 at 45°.
 **Assumption, conservative against the projected area:** SIA 261 gives
 nothing beyond \\( \beta = 60^\circ \\) (\\( \theta < 30^\circ \\), a member
 nearly along the wind). There the factor at 60° is **tapered** with the
-projected area (owner, 2026-11-15):
+projected area (decided 2026-11-15):
 
 \\[ k(\theta) = k(60^\circ)\,\frac{\sin\theta}{\sin 30^\circ}, \qquad \text{at least } \sin\theta , \\]
 
@@ -162,7 +162,7 @@ cross-flow law sin²θ*.
 
 ### Force coefficient when no drag is given
 
-Owner, 2026-11-15 (before, the generic drag 1, said not on the safe side).
+Decided 2026-11-15 (before, the generic drag 1, said not on the safe side).
 When a member has a profile of known shape and no drag is given
 anywhere — no face drag for its face, no `drag.<shape>` in `[wind]`, no
 `[analysis] drag` — it takes the force coefficient of its shape from
@@ -496,8 +496,7 @@ ice thickness on the wires with `ice = "weather"`, load case file
 version 6) of density \\( \rho \\) (the case's `ice_density`, else
 the weather case's; without either the case is refused — no density is
 assumed; with the wires' ice, glaze ice as on the wires).
-The thickness is times the case's `ice_factor` \\( k_i \\) (version 6,
-owner 2026-11-15; none: 1), whichever its source:
+The thickness is times the case's `ice_factor` \\( k_i \\) (version 6, decided 2026-11-15; none: 1), whichever its source:
 \\[ t = k_i\, t_0 . \\]
 \\( k_i \\) changes the amount of ice; the weight it gives is then times
 the vertical load factor as every load on the structure.
@@ -515,7 +514,7 @@ thickness is derived from a wire's diameter).
   vertical factor; the member \\( 2t \\) wider for the member wind, as
   OHL-Structure's ice in a load recipe.
   **Conservative:** the ice all round the outline, inside an angle's legs
-  too, and the iced outline not rounded (owner 2026-10-25, the rule of
+  too, and the iced outline not rounded (decided 2026-10-25, the rule of
   OHL-Structure).
   **Simplification, not on the safe side:** members without a profile
   (sections given by their values only) take no ice, and gusset plates
@@ -553,7 +552,7 @@ normal exposure), \\( C_T = 1.0 \\) (5.2.5); each may be given.
   half at each end, down, times the vertical factor.
   **Assumption:** μ = 0.8 is the standard's value for roofs where the snow
   cannot slide; a pylon is not a roof — taken for its horizontal
-  surfaces, the owner's choice, to be confirmed by the engineer.
+  surfaces, as decided, to be confirmed by the engineer.
   **Conservative:** the snow on every member's plan, the inclined ones too
   (snow slides off a steep member), overlapping members counted twice.
   **Simplification, not on the safe side:** snow bridging between members

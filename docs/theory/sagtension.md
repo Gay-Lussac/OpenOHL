@@ -242,7 +242,7 @@ and in the final state carries \\( \min\big(EA_{f,k}(\varepsilon_k - \varepsilon
 
 **Simplification:** the linear wire models of the [wire library](../user-guide/wire-library.md#wire-models) (`linear_creep_tension`, `linear_creep_temperature`) take creep as an equivalent temperature rise and have no permanent set after load. After a heavy ice or wind load the real wire is longer: sags are underestimated and tensions overestimated. Exact: the non-linear model with the wire's curves.
 
-Curves are wire type **data**: OpenOHL ships no manufacturer curves. The repository's non-linear validation cases use a **synthetic** wire and an **invented** one (invented curves, not real conductors), each against an independent re-implementation. A cross-check on curves of unstated source was removed on 2026-10-22 (the owner's decision: no data in the examples and checks that is not ours to use). Comparison with published examples (CIGRE TB 324 etc.) waits for curves from an admissible source.
+Curves are wire type **data**: OpenOHL ships no manufacturer curves. The repository's non-linear validation cases use a **synthetic** wire and an **invented** one (invented curves, not real conductors), each against an independent re-implementation. A cross-check on curves of unstated source was removed on 2026-10-22 (the decision: no data in the examples and checks that is not ours to use). Comparison with published examples (CIGRE TB 324 etc.) waits for curves from an admissible source.
 
 *Validation:* `nonlinear-001…006`; `nlstate-001…005` (the invented cable: both final states, the governing one per case, after load equal to initial at the load-stretch case with a negative set); `tbbim-001…003` (a linear bimetallic wire below and above its knee point, 140.64 °C: its outer strands slack above it, and in compression without limit — [below](#bimetallic-wires-above-the-knee-point)) ([Textbook and published cases](../validation/textbook.md)).
 
@@ -252,7 +252,7 @@ The finite-element model follows the same curves: each span's unstressed length 
 
 *Built, in active development (not approved yet) — the mechanism only.* Strands held hot creep faster than the wire's creep curve (or its temperature shift), taken at an everyday case, tells: an extra permanent strain that grows with the temperature, the stress and the time, and decelerates in time. OpenOHL takes it from a **law given with the wire type** and a **time at high temperature** given with the line.
 
-**No law and no coefficient is built in.** The published predictor equations and their coefficients per conductor family are **not among the project's sources**; the documents needed, to be supplied by the owner, are:
+**No law and no coefficient is built in.** The published predictor equations and their coefficients per conductor family are **not among the project's sources**; the documents needed, to be supplied, are:
 
 - Harvey, J. R., and Larson, R. E., "Use of Elevated Temperature Creep Data in Sag-Tension Calculations", *IEEE Transactions on Power Apparatus and Systems*, vol. PAS-89, no. 3, 1970, pp. 380–386;
 - CIGRE Working Group 22.05, "Permanent Elongation of Conductors. Predictor Equations and Evaluation Methods", *Electra* no. 75, 1981, pp. 63–98.
@@ -313,7 +313,7 @@ Why the default sags most: above the knee the composite goes on expanding with \
 
 *Built, in active development (not approved yet) — the mechanism; **its source is missing**.* In a gap-type conductor the outer layers can slide on the core, and the conductor is strung by tensioning the **core alone**: in the stringing state the outer strands carry nothing. The knee point is then not a consequence of the data, as above, but **the stringing temperature of each section**: above it the core alone (its modulus and its expansion), below it the outer strands pick up load from zero.
 
-**Source.** No primary description of the installation and behaviour of gap-type conductors is among the project's sources. One is to be identified and supplied by the owner (the design note of 2026-11-10 names as candidates a CIGRE brochure on conductors for uprating or high-temperature conductors, and an IEC document on gap-type conductors — neither verified; manufacturers' notes do not qualify). Until then this section states the **model**, derived from the two sentences above, and cites nothing; the model is to be checked against the source when it is in hand.
+**Source.** No primary description of the installation and behaviour of gap-type conductors is among the project's sources. One is to be identified and supplied (the design note of 2026-11-10 names as candidates a CIGRE brochure on conductors for uprating or high-temperature conductors, and an IEC document on gap-type conductors — neither verified; manufacturers' notes do not qualify). Until then this section states the **model**, derived from the two sentences above, and cites nothing; the model is to be checked against the source when it is in hand.
 
 **The model** (`bimetallic_behavior = "gap"`). The outer strands' mechanical strain gets an offset \\( \varepsilon_g \\):
 

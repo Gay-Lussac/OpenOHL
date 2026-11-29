@@ -4,8 +4,7 @@ Implemented in the plugin **`asce10`, bundled with OpenOHL**
 (`plugins/codes/asce10`: `asce10.rs` — `capacity`,
 `effective_slenderness`, `local_buckling_stress`, `column_stress`,
 `torsional_radius`, `torsional_flexural_radius`, `torsional_slenderness`,
-`bolt_minimums` —, `check.rs` the member's usage, `joints.rs` the plates;
-owner 2026-11-17, moved out of the core on 2026-11-18 with the same
+`bolt_minimums` —, `check.rs` the member's usage, `joints.rs` the plates; decided 2026-11-17, moved out of the core on 2026-11-18 with the same
 formulas and words, after SIA 263:2013). OpenOHL sends it every checked
 member with everything its check reads through the plugin interface
 `member-check-full` — the conditions of the member ends as the core works
@@ -28,7 +27,7 @@ factor Ψ for metric use (Ψ = 1 for ksi, 2.62 for MPa); the program
 computes in SI with \\( f_y \\) in MPa where Ψ appears.
 
 **Where it is used.** `[analysis] capacity = "asce10-97"`, the default —
-no `capacity` given is the same (owner: "for the tower the ASCE 10-97
+no `capacity` given is the same (**Decision:** "for the tower the ASCE 10-97
 should be an option in the core, if safer even the default"; since
 2026-11-18 the name is an alias of the bundled plugin's method, no file
 changes). The method takes **no parameters** (its design strengths carry
@@ -444,7 +443,7 @@ mm (said: "holes punched (+ 1.6 mm)"). **Conservative** for drilled or
 reamed holes, which the standard lets count at their nominal diameter
 (the data do not say how a hole was made).
 
-**Without bolts or holes in the data** (2026-11-24, the owner's answer
+**Without bolts or holes in the data** (2026-11-24, the decision
 of 2026-11-23, O19 stage 5; built, in active development): the
 connection is not checked (said **not on the safe side**: "no bolts
 given: connection not checked (bolt shear, bearing and block shear left
@@ -462,7 +461,7 @@ the program's default (not the code's), and its standard hole (4.1))
 until the bolts are known"); punched (+ 1.6 mm) and one leg bolted
 (× 0.9; an unequal angle's short leg) as for any missing data.
 
-**OpenOHL's default bolt** (2026-11-26, the owner's answer of 2026-11-25,
+**OpenOHL's default bolt** (2026-11-26, the decision of 2026-11-25,
 O19 stage 5; built, in active development, not approved yet): the 20 mm
 bolt is harsh on small angles (an L 40×4 keeps 39 % of its area with two
 of its holes). Since then OpenOHL sends each member without bolts in its
@@ -542,7 +541,7 @@ force equally (4.1).
   \\( n \cdot 1.5\,\min(f_u, f_{ub})\,d\,t \cdot n_p \\), \\( n_p \\) the plies
   (profiles side by side). Without the bolt's \\( f_{ub} \\) the member's
   \\( f_u \\) alone, said ("bearing on the member's f_u (the bolt's not
-  given)"). **A built-up member's plies** (2026-11-24, the owner's answer
+  given)"). **A built-up member's plies** (2026-11-24, the decision
   of 2026-11-23, O19 stage 5; built, in active development): its bolts
   pass through the plate between its angles too, which carries the whole
   force in bearing; at member level all \\( n_p \\) plies count only where
@@ -592,7 +591,7 @@ strength and \\( P \\) the force one bolt transmits:
 
 \\( P \\) is the member's largest axial force over the last analysis
 divided by its bolts at that end; without an analysis **the most one
-bolt can pass into the part** (2026-11-24, the owner's answer to O44
+bolt can pass into the part** (2026-11-24, the decision on O44
 L16's question 4; built, in active development): the smaller of its
 design shear capacity — 4.3.2: the capacity given for the bolt (through
 the shank when the threads are said to be out of the shear plane), else
@@ -615,8 +614,7 @@ round) the plugin works this out itself (`asce10::bolt_shear`, its
 `bolt-distances-full`; before, OpenOHL's core did, for every code — the
 same numbers bit for bit on the shipped examples and the real towers
 compared, 4 013 640 member-end rows). Without the shear capacity the
-bearing cap alone, without either the force terms are left out (said). **The edge** (2026-11-26, the
-owner's answer of 2026-11-25, O44 L16 question 4): a member's own leg
+bearing cap alone, without either the force terms are left out (said). **The edge** (2026-11-26, the decision of 2026-11-25, O44 L16 question 4): a member's own leg
 (no plate thickness given) of a rolled angle profile — a single angle or
 a built-up member's angles, every angle of the section library taken as
 hot-rolled, the library not saying how a profile is made — is a **rolled
@@ -640,7 +638,7 @@ rule).
 
 ## Shear planes and one-sided joints (O49 stage 1b, 2026-11-27)
 
-Built, in active development, not approved yet. The owner asked: *"Are
+Built, in active development, not approved yet. **Request:** *"Are
 the bolt capacities checked too? And if it's a one sided bolt or 2 (if
 you have two plates, one on each side it's to sided and if only one it's
 just one. This changes capacity in most codes"*.

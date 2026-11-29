@@ -4,8 +4,8 @@
 (roadmap O18 item 7; `crates/ohl-electrical`, `surface_gradient`; the
 window Checks › Electrical › Electric field… with its 2D cuts in
 OHL-Design — [Electric field](../user-guide/electric-field.md), the window
-step by step — and `ohl electrical gradient` on the command line). The owner,
-2026-11-04: "only for the 2D cuts for the noise do not apply it in 3D as
+step by step — and `ohl electrical gradient` on the command line). **Decision
+(2026-11-04):** "only for the 2D cuts for the noise do not apply it in 3D as
 these are different usage". The electric field's 3D model and its 2D
 field values are unchanged by it.
 
@@ -138,7 +138,7 @@ converges too, more slowly than at 0.3 r on these geometries (case A:
 
 **The default: 0.3 r and 8 charges** — the smallest count within 0.05 %
 of 64 on every benchmark (the cross-sections A–D within 0.01 %, the
-closed forms within 0.03 %; the owner's rule). More charges
+closed forms within 0.03 %; the decided rule). More charges
 are a setting (`--charges`; 12 brings the cross-sections to 1e-6). The
 time (release build): under 1 ms per cross-section for A–C and 1 ms for D
 with 8 charges, 9–90 ms with 64. Only a cylinder nearly touching its
@@ -232,7 +232,7 @@ noise of a line's cross-section with a charge simulation of its own. It
 is open source and was used here as the **independent reference**; it
 is not part of OpenOHL and none of its code is in it (its method was
 implemented independently from the publications above). The OpenOHL
-owner thanks its authors and FKH: hvlbuzz has been of great help to him
+maintainer thanks its authors and FKH: hvlbuzz has been of great help to him
 before for understanding these calculations.
 
 Its bundle table (`E_max (bundle, AC)`, kV/cm) was taken with the

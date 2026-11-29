@@ -11,7 +11,7 @@ Structures*, American Society of Civil Engineers (2020), Section 5.2
 (members). Clause and equation numbers below are the standard's. ASCE
 10-97 (the tower check, [its page](asce10.md)) covers latticed structures
 only and has no rule for tubes; ASCE/SEI 48 is its companion for poles
-(owner).
+(decided).
 
 **Where it is used.** A pole (`.ohlp`, or `[pole]` in a structure file)
 of material `steel`, hollow (a `wall`), with its `yield` stress and **no

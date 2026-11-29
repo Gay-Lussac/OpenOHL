@@ -1,7 +1,7 @@
 # Structure flexibility in the line solve (calculation levels 3 and 4)
 
-*Partly built, in active development (not approved yet; plan approved by
-the owner 2026-11-15).* Built: the condensation of a structure to its
+*Partly built, in active development (not approved yet; plan approved
+2026-11-15).* Built: the condensation of a structure to its
 attachment points (`ohl_structures_fe::condense`), of a pole
 (`condense_pole`), of a placed structure in the line's axes (`ohl-loads`,
 `flexibility`); on the wire side a section solved with its structure
@@ -73,7 +73,7 @@ each section and each structure keeps its own solver, its exit clauses and
 its error reports; sections stay parallel and memoised; one failing
 structure does not fail the line. They meet only at the attachment points.
 *(Built: `ohl_line::solve::flexible::solve_line_coupled`, level 3 by
-`solve_line_flexible`; the whole line coupled at once, owner 2026-11-15.)*
+`solve_line_flexible`; the whole line coupled at once, decided 2026-11-15.)*
 
 The unknowns are the displacements **u** of the attachment points of the
 flexible structures (three each, line axes, measured from the structures
@@ -127,7 +127,7 @@ solves, halved steps included; level 3 converges in 1–6 in the cases
 below); a time limit of 10 minutes per case, checked before each pass with
 the last pass's time (a guard far above any real case); the budget's
 cancel token; each section's own budget. **A case that does not converge
-fails** (owner 2026-11-15) — never the last pass returned as if converged
+fails** (decided 2026-11-15) — never the last pass returned as if converged
 — naming the worst point, its direction in the structure's axes and the
 trend: "not converged in 8 passes; mismatch still … mm at T2 W1
 (vertical), decreasing …× a pass". A section that solved rigid but not
@@ -227,7 +227,7 @@ treatment.
 
 ## The reference state and the linearisation
 
-**Geometry as strung** (owner 2026-11-15). The attachment points as drawn
+**Geometry as strung** (decided 2026-11-15). The attachment points as drawn
 are where they are at the stringing state; displacements are measured from
 there: u = 0 at stringing, \\( \mathbf F_{ref} \\) the stringing forces. The
 stringing, its memo and the sagging tables stay exactly as they are. Left
@@ -236,8 +236,7 @@ the wires' weight, a dead end's lean) — **not on the safe side** where it
 lowers conductors. Solving the stringing itself on flexible structures is
 a later option.
 
-**Level 3's matrix is the tangent at the stringing state** (owner
-2026-11-15). The structure is solved under its self-weight and the wires'
+**Level 3's matrix is the tangent at the stringing state** (decided 2026-11-15). The structure is solved under its self-weight and the wires'
 stringing forces with its own settings; the matrix is condensed from the
 tangent stiffness the solver assembles at that solution:
 \\( \mathbf K = \mathbf K_e + \mathbf K_g(N) \\) —
@@ -293,7 +292,7 @@ point A1-R: only bars meet its joint J7, in a line or a plane — no
 stiffness across them", "its model did not solve at the reference: …",
 "no structure type". A structure that carries no wire solved by finite
 elements has nothing to move and is left out of the loop. Ruling-span
-sections are solved on rigid structures (owner 2026-11-15); their forces
+sections are solved on rigid structures (decided 2026-11-15); their forces
 load the structures in the structure checks, but at level 3 the change of
 their forces is not in the structures' deflection (they report no forces
 at points) — said with the result.
@@ -463,7 +462,7 @@ jumpers are solved on the structures as drawn (their ends not moved by
 the deflection) — a simplification, its effect on the loads below the
 millimetres the points move.
 
-**Never below rigid** (owner 2026-11-15). Every case keeps both solves:
+**Never below rigid** (decided 2026-11-15). Every case keeps both solves:
 
 - each load at a point is, **per component, the larger by size** of the
   rigid and the flexible solve's (the loads table, the allowable-loads
@@ -479,7 +478,7 @@ millimetres the points move.
   the flexible forces.
 
 The member checks are made **once per structure and case on the solved
-forces**, after the loop — never inside its passes (owner 2026-11-15).
+forces**, after the loop — never inside its passes (decided 2026-11-15).
 OHL-Structure gets both solves as cases of their own (`<case> (rigid)`,
 `<case> (level 3)`), each carrying its level (the line-values file).
 
@@ -513,7 +512,7 @@ differences:
   its own** (`LoadCase::from_weather`: every factor 1), unfactored, as
   plan §4.6 says for runs without load cases.
 
-**Never less safe than rigid** (owner 2026-11-15): each case is solved by
+**Never less safe than rigid** (decided 2026-11-15): each case is solved by
 the interface loop, whose pass 0 is the rigid solve, and the check is
 made on **both** solves; per row (a span, case and rule; a string, limit,
 case and rule) the **worse** is kept with both values
@@ -549,7 +548,7 @@ the level yet say "calculation level 2 (structures rigid): this check does
 not take the line's level yet"; internal clearances stay rigid until the
 structure body is drawn deflected.
 
-**Its time and effect** (owner: every modelling setting shows its effect
+**Its time and effect** (decided: every modelling setting shows its effect
 on results and its time): each run of a check that takes the level is
 kept on this computer (its time, the setup's, its rigid solves', the
 largest change against rigid and the largest move), shown beside each
@@ -608,7 +607,7 @@ cold start solves. Where two sets would both be settled (the active-set
 iterations' fixed point is not unique on every model) the warm start may
 keep the other: both balance the loads with every member within its law.
 
-**Side by side, checks once** (owner 2026-11-15). In each pass the
+**Side by side, checks once** (decided 2026-11-15). In each pass the
 structures are solved side by side over the cores; the case's progress
 says the pass and the structure. The member and code checks are made
 **once**, on the converged forces, by the structure check — never in the
@@ -627,13 +626,13 @@ starting at 0.5 and kept within 0.05–1 — said in the notes.
 **Exit clauses.** The full stage has its own 20 passes; the case's time
 limit (10 minutes) and the cancel token hold over both stages; each
 structure solve its own (200 iterations, 30 s). **A case that does not
-converge fails** (owner 2026-11-15), named as at level 3; its rigid
+converge fails** (decided 2026-11-15), named as at level 3; its rigid
 solve stays, said rigid.
 
 **A structure whose full solve fails** (unstable — compression above a
 buckling load —, a mechanism, implausible displacements, or its tangent
 refused) **in a case is taken linear** (its level-3 matrix) for the rest
-of that case, and the line goes on (owner 2026-11-15). It is listed with
+of that case, and the line goes on (decided 2026-11-15). It is listed with
 why ("T6 failed at calculation level 4 in case "ice": did not solve
 under the loads with the line: unstable …"), and its usage in that case
 is reported **failing** — infinite, "unstable under the loads with the
@@ -702,8 +701,7 @@ level 4 then takes about twice level 3's time.
 
 ## The reference state of the structures
 
-*Built, in active development (plan of 2026-11-15, phase 5b; owner
-2026-11-16).* A line may name a **reference case** R — typically the
+*Built, in active development (plan of 2026-11-15, phase 5b; decided 2026-11-16).* A line may name a **reference case** R — typically the
 survey day's weather. Its state is solved once and kept with the line;
 while it is current, every level-2 solve takes the structures as
 deflected in R.
@@ -764,11 +762,11 @@ the ruling span stay as drawn.
 
 **Kept as drawn** (said in their results): the structure loads and the
 loads sent to OHL-Structure (**Conservative:** rigid, loads never below
-rigid, owner 2026-11-15), internal clearances (the body in the check is
+rigid, decided 2026-11-15), internal clearances (the body in the check is
 not deflected: a moved string against an undeflected body would not be
 consistent), and every level-3 run (its own deflection per case).
 
-**Not yet** (owner 2026-11-16: left to phase 6, with level 4): levels 3
+**Not yet** (decided 2026-11-16: left to phase 6, with level 4): levels 3
 and 4 starting from the reference state — the structures' stiffness
 taken (linearised) at R's state rather than at the stringing state, and
 level 4's non-linear solve started from R. Until then every level-3 run
@@ -787,7 +785,7 @@ until checked.
 
 ## Foot movements
 
-*Built, in active development (owner 2026-11-16: "the tower should not
+*Built, in active development (decided 2026-11-16: "the tower should not
 be initially built from a scan but from plans then adjusted based on the
 movement of the feet and the lean of the weather case").* A structure is
 modelled from its design plans; what its feet did since it was built — a
@@ -869,20 +867,20 @@ movement in a direction the support does not hold (left out: the
 structure follows freely there); a tilt at a pinned foot (it turns
 freely); a twist about the vertical (not given). The wires' forces on
 the structure (the structure loads) stay those of the structures as
-drawn (rigid, on the safe side, owner 2026-11-16).
+drawn (rigid, on the safe side, decided 2026-11-16).
 
 ## Load factors
 
 The interaction is solved at **unfactored** loads (the service state);
 the load case's factors go on the redistributed forces for the structure
-checks, as today (owner 2026-11-15). At level 4 the structure check still
+checks, as today (decided 2026-11-15). At level 4 the structure check still
 solves the factored loads with its own P-Delta. Every level-3 and level-4
 load case says: "structure flexibility at unfactored loads; factors on the
 resulting forces".
 
 ## Safe side
 
-**The owner's rule (2026-11-15): structure loads and usage are never below
+**Decision (2026-11-15): structure loads and usage are never below
 rigid.** The structure check keeps, per structure, point and load case,
 the **larger of the rigid and the flexible result**, and shows the change
 against rigid. Every other result (sags, clearances, swings) takes the

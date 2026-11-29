@@ -17,7 +17,7 @@ cross-section × its length between its joints) × the dead-load factor
 `[analysis] dead_load_factor` (bolts, plates, galvanising: typically 1.1 to
 1.4 on lattice towers, more on light bracing). The factor is an estimate.
 Where the joint details give every plate and bolt, they can be weighed
-instead (owner, 2026-11-02: "the self-weight factor stays until every
+instead (decided 2026-11-02: "the self-weight factor stays until every
 joint is defined").
 
 ## Two counts
@@ -120,11 +120,11 @@ Else the members' steel × the dead-load factor stays, and the run says
 why, per structure: "factor kept: N joint(s) not defined", "factor kept:
 extension …".
 
-**The conservative envelope (the default, until the owner validates the
-counting).** The counting is not validated against real tower weights and
+**The conservative envelope (the default, until the counting is
+validated).** The counting is not validated against real tower weights and
 leaves out galvanising, fillers and packs and fittings. So the counted
 mass may only **raise** a load, never lower one (coordinator, 2026-11-19,
-pending the owner's answer):
+pending the decision):
 
 - where the weight loads the tower (a case's self-weight factor of 1 or
   more): \( \max(M_{heavy},\ M_{members} \cdot f) \), with \( f \) the

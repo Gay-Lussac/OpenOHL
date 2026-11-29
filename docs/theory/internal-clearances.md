@@ -78,7 +78,7 @@ radius, exact. Two solids that touch or overlap are 0 apart (a sphere's
 radius beyond that: negative, into it). A volume whose centre lies inside
 a member's closed solid counts as 0.
 
-**A torus** (a grading ring, 2026-10-31, owner: "the builder window with
+**A torus** (a grading ring, 2026-10-31, **Request:** "the builder window with
 a torus"; built, in active development, not approved yet) is the one
 volume that is **not convex**, so GJK cannot measure it whole. It is its
 centre circle — radius \\(R = (D - t)/2\\), \\(D\\) its outer diameter,
@@ -158,13 +158,12 @@ line: each leg carries the assembly's volumes.
 
 A rule gives the weather cases, the voltages, the parts and the distance
 to keep — fixed, by voltage or by a formula — and optionally **another in
-the cases with wind** (`distance_wind`: a wind pressure above 0; owner,
-2026-10-19). An optional `altitude` term (2026-11-09) makes the
+the cases with wind** (`distance_wind`: a wind pressure above 0; decided 2026-10-19). An optional `altitude` term (2026-11-09) makes the
 distances grow with the height above sea level, taken at the **highest
 point of the structure** (its members and grounded shapes) or of the
 part measured, whichever is higher — *conservative*: never below any
 point measured ([Distances growing with the altitude](clearances.md#distances-growing-with-the-altitude)).
-An optional **insulation** condition (owner, 2026-11-11; `insulation =
+An optional **insulation** condition (decided 2026-11-11; `insulation =
 "low"` / `"high"`) restricts a rule to the parts of the systems of that
 insulation level (the system's own value in the line; none given:
 high), so that a code's table with a low and a high row per voltage is
@@ -184,7 +183,7 @@ there (below). No distance is built in.
 
 ## Wind study at a structure
 
-*Built, in active development, not approved yet* (owner, 2026-11-04:
+*Built, in active development, not approved yet* (decided 2026-11-04:
 "make the wind study local"). A structure's local conditions may give a
 wind study's pressure \\( q_s \\) (`local.wind_study`, Pa) for the
 conductors' distances to it. With **Use local conditions** ticked, each

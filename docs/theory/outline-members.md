@@ -1,7 +1,7 @@
 # Members created from an outline
 
 (2026-11-28, roadmap O49 stage 2; **built, in active development, not
-approved yet**.) The owner asked on 2026-11-26: *"Would it maybe help the
+approved yet**.) **Request (2026-11-26):** *"Would it maybe help the
 joints to also automate the level 3? (choice of members) where there
 would be a basic choice and then plugins can adapt the values based on
 norms"*, then *"Okay go ahead with the builder"*. Stage 1 is
@@ -90,7 +90,7 @@ change. With the proposal off, each such member is sized alone.
 **What follows from rule 2**: a leg running straight from the foot to
 the top is one group, one section — heavier than a real tower whose leg
 is spliced and stepped down two or three times. The outline does not say
-where the splices are (a question for the owner in the roadmap). Rule 3
+where the splices are (an open question in the roadmap). Rule 3
 does not join the transverse and the longitudinal faces of a square
 tower: they carry different forces.
 

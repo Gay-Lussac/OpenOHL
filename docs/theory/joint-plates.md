@@ -60,8 +60,7 @@ the design code's (its plugin's `bolt-distances`, with the plate's
 thickness and steel and the bolt's force). Where no code gives any — the
 simple check, a plugin without minimum distances, or one that gives none
 for the bolt — the outline, the bolt tools, the bolt layout form and the
-joint layout keep the structure's **default minimums** (owner
-2026-11-18: `[default_bolt_minimums]`, editable in OHL-Structure's Design
+joint layout keep the structure's **default minimums** (decided 2026-11-18: `[default_bolt_minimums]`, editable in OHL-Structure's Design
 › Analysis): end and edge 1.5, spacing 3 bolt diameters to start with —
 the values the joints' drawing already assumed. They are a **default
 minimum, assumed, not a code's**, said so wherever shown, and never take
@@ -317,7 +316,7 @@ with or without moments (5.2.5): the weld stays not checked, said.
 
 ### A weld's sides (J7b)
 
-*2026-11-25, roadmap O44 J7b, the owner's decision of 2026-11-19 ("a weld
+*2026-11-25, roadmap O44 J7b, the decision of 2026-11-19 ("a weld
 gets a `sides` (fillet count) field and its check").* A weld's
 `[[plate.weld]] sides` says how many fillets it is: **1**, one fillet on
 one side of the plate; **2**, a fillet on each side (structure file
@@ -478,8 +477,8 @@ result names it so.
   free to sway at the other, the largest of the classic cases (Timoshenko
   & Gere, *Theory of Elastic Stability*, 2nd ed., 1961, §2.1). Practice
   takes smaller factors for gussets held at both ends; without tests of
-  these plates the largest is kept (**on the safe side**; a question to
-  the owner).
+  these plates the largest is kept (**on the safe side**; an open
+  question).
 - **Radius of gyration** \\( r = t/\sqrt{12} \\) (a solid rectangle bending
   about its weak axis, out of the plate's plane).
 - **Resistance** by the code's own column curve: ASCE 10-97 3.6,

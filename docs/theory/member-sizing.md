@@ -1,7 +1,7 @@
 # The member sizer
 
 (2026-11-27, roadmap O49 stage 1; **built, in active development, not
-approved yet**.) The owner asked on 2026-11-26: *"Would it maybe help the
+approved yet**.) **Request (2026-11-26):** *"Would it maybe help the
 joints to also automate the level 3? (choice of members) where there
 would be a basic choice and then plugins can adapt the values based on
 norms"*, then *"Okay go ahead with the builder"*. This page says how
@@ -158,7 +158,7 @@ Per member:
 
 **An end where the member goes on in line through its joint as a piece of
 the same section** (within the core's 1° for one part) holds no bolts
-there: one part, by the owner's rule of 2026-11-19 (*"a change of section
+there: one part, by the rule decided 2026-11-19 (*"a change of section
 is a splice; the same section is one part unless marked"*); rules 1 and 2
 skip it. Pieces of one group get one section, so they stay one part.
 
@@ -199,7 +199,7 @@ plate thicknesses hold it.
 
 ## The bolts (stage 1b)
 
-(2026-11-27; built, in active development, not approved yet.) The owner:
+(2026-11-27; built, in active development, not approved yet.) **Request:**
 *"Are the bolt capacities checked too? And if it's a one sided bolt or 2
 …"*, then *"Yes please"*. The bolts are checked by the code's plugin in
 its member check (ASCE 10-97: bolt shear 4.3.2, bearing 4.4, block shear,
@@ -248,8 +248,7 @@ result); 698 s of CPU time for the eight against 548 s (+27 %).
 
 ## The bolts per size, one bolt size per joint (stage 1c)
 
-(2026-11-27; built, in active development, not approved yet.) The
-owner's answers of that day to stage 1b's questions — *"Okay with
+(2026-11-27; built, in active development, not approved yet.) The decisions of that day to stage 1b's questions — *"Okay with
 recommendations go ahead"* — and, the same day, *"for the bolts please
 try to use the same ones for a joint. this would ease the construction
 once outside"*.
@@ -287,7 +286,7 @@ once outside"*.
   possible (bolts given at the members' ends, or the most proposals tried),
   the group keeps its **current section** (said: "its current section
   kept"), not stage 1's "least usage" choice — the lightest of sections
-  failing alike (the owner's answer of 2026-11-27).
+  failing alike (the decision of 2026-11-27).
 
 **Measured** on the eight private towers (kept privately), every bolt's
 shear capacity divided by four as in stage 1b, one vertical case: 83 bolt
@@ -336,7 +335,7 @@ a member whose leg does not take it stops it at its joint, said).
   is shorter by its ends' cuts, so a member passing may still be short
   where the layout pulls its ends back — Lay out joints then says so); the
   bolt count from the bolt's capacity alone; pieces in line of one section
-  taken as one part (as the owner's rule).
+  taken as one part (as the decided rule).
 
 ## NOT ON THE SAFE SIDE, and what makes it safe
 

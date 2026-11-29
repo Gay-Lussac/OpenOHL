@@ -21,8 +21,7 @@ case, in cross-sections along every span.
 Each span is cut by vertical planes **square to its chord** (the
 straight line between its two structures in plan), at the **middle of
 each of n equal steps**, n = ⌈span length / step⌉, the step being the
-rule's (5 m by default), and **at each of its two structures** (owner,
-2026-11-15: "yes if fast else only as today" — kept, as it measured 2.5 %
+rule's (5 m by default), and **at each of its two structures** (decided 2026-11-15: "yes if fast else only as today" — kept, as it measured 2.5 %
 more computing time on the example). In each cut:
 
 - the **wires** where they cross it, as solved in the rule's weather
@@ -74,7 +73,7 @@ cut, said once in the notes. For a shielding wire this is
 
 Why square to the span and not on the alignment (as the field cuts
 are): a phase is shielded by the wires of its own span, so each span is
-checked in its own plane, also at angle structures (the owner's choice,
+checked in its own plane, also at angle structures (decided
 2026-10-31).
 
 ## Fixed shielding angle
