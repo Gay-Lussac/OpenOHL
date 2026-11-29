@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Plan sets** (owner, 2026-10-24; roadmap O14): the drawings to make in
+//! **Plan sets** (decided 2026-10-24; roadmap O14): the drawings to make in
 //! one go — the plan-and-profile sheets, the route plan, the situation
 //! plans, the phase plan — each with its sheet template, paper and scales.
 //! A plan set file (`.ohlset`, TOML) is the user's or a plugin's (its
@@ -199,7 +199,7 @@ impl PlanSet {
     }
 }
 
-/// The file-name suffix of each drawing of `set` (owner, 2026-10-25): the
+/// The file-name suffix of each drawing of `set` (decided 2026-10-25): the
 /// first drawing of a kind none (its files named as when written alone),
 /// the second of that kind `-2`, the third `-3` …, so that two drawings
 /// of a kind (e.g. situation plans at two scales) do not overwrite each

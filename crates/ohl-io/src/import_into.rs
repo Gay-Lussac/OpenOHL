@@ -1,5 +1,5 @@
 //! Another program's project brought into an existing project line
-//! (owner, 2026-10-25): its routes said to be the project's own or new,
+//! (decided 2026-10-25): its routes said to be the project's own or new,
 //! what appears twice found and settled one by one, the rest added.
 //!
 //! - **Routes**: each imported route is either one of the project's
@@ -13,7 +13,7 @@
 //!   refers to it then refers to the project's), take the imported one (it
 //!   replaces the project's, under the project's id), or keep both (the
 //!   imported one under an id of its own).
-//! - **Towers in both** ([`SharedTower`], owner 2026-10-27): a structure
+//! - **Towers in both** ([`SharedTower`], decided 2026-10-27): a structure
 //!   within the tolerance of one of the project's (of its id or another)
 //!   is kept once, as the project's — its id, position, orientation and
 //!   type — and its sets are settled one by one ([`SetChoice`]): a set
@@ -32,7 +32,7 @@
 //!   commands, so whatever refers to an object follows as it does when
 //!   one is renamed by hand.
 //!
-//! - **Two modes** ([`ImportMode`], owner 2026-10-27). *Replace* (the
+//! - **Two modes** ([`ImportMode`], decided 2026-10-27). *Replace* (the
 //!   default): the import is a variant of what it covers — what appears
 //!   in both is settled by taking the imported one (a tower in both is
 //!   the imported tower, the project's sets it lacks kept where what
@@ -66,7 +66,7 @@ mod towers;
 pub use stretch::Removed;
 pub use towers::{SetChoice, SetState, SharedSet, SharedTower};
 
-/// How the import is done (owner, 2026-10-27).
+/// How the import is done (decided 2026-10-27).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum ImportMode {
     /// A variant of what the import covers: what is in both taken from
@@ -696,7 +696,7 @@ pub fn plan(
                     to = apart_to;
                 } else {
                     // One of the import not settled yet holds that id: it
-                    // waits under another (owner report 2026-10-27:
+                    // waits under another (reported 2026-10-27:
                     // "section sec13 exists already").
                     let mut n = 1;
                     let mut wait = format!("{to}~{n}");
@@ -898,11 +898,11 @@ pub fn plan(
     }
     check_libraries(existing_libs, &mut out);
     // The import gets everything in, the rules are checked afterwards
-    // (owner, 2026-10-27): a merged line that does not check is mended as
+    // (decided 2026-10-27): a merged line that does not check is mended as
     // safe mode mends a plugin's (e.g. a variant labelling the phases of a
     // conductor the project continues otherwise), each mend said.
     // In Replace mode the variant is the new state: along a joined
-    // conductor its names win (owner, 2026-10-27).
+    // conductor its names win (decided 2026-10-27).
     let imported_sections: BTreeSet<String> = match options.mode {
         ImportMode::Replace => scratch
             .line()
@@ -1289,7 +1289,7 @@ fn check_libraries(existing_libs: &[(String, String, String)], out: &mut ImportP
         }
     }
     // Every structure's type in a type file of the project after the
-    // import (owner, 2026-10-27), each type id in one file.
+    // import (decided 2026-10-27), each type id in one file.
     let mut files: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (_, name, text) in after
         .iter()
@@ -1486,7 +1486,7 @@ fn structure_types(
 }
 
 /// The import's wire files compared with the project's cable by cable
-/// (owner, 2026-10-27: one of each cable in the project): a cable the
+/// (decided 2026-10-27: one of each cable in the project): a cable the
 /// project has with the same data left out; a new one added into the
 /// project's wire file (the first by name when it has several, said in a
 /// note); one of the project's ids with other data a duplicate
@@ -2719,7 +2719,7 @@ mod tests {
     /// An imported section at the place of the project's A2 whose id the
     /// import gives to another of its sections (here: its B2 is named
     /// A2): the one holding the id waits under another until its turn
-    /// (owner report 2026-10-27: "section sec13 exists already"); each
+    /// (reported 2026-10-27: "section sec13 exists already"); each
     /// matches the project's at its place and the line checks.
     #[test]
     fn an_id_the_import_uses_twice_over_is_untangled() {
@@ -2755,7 +2755,7 @@ mod tests {
 
     /// A project section running through a removed tower and on beyond
     /// the stretch's end (circuit B strung from T5 to T10 in one, through
-    /// T8) is split at the end (owner, 2026-10-27): its part T8–T10 stays,
+    /// T8) is split at the end (decided 2026-10-27): its part T8–T10 stays,
     /// under its id, the part inside goes; the line checks.
     #[test]
     fn a_section_crossing_the_stretch_is_split_at_its_end() {
@@ -2796,7 +2796,7 @@ mod tests {
     }
 
     /// A spur the variant draws again to a structure the project has
-    /// twice (owner report 2026-10-27, a substation 20 m from its older
+    /// twice (reported 2026-10-27, a substation 20 m from its older
     /// copy): the project's spur from T8 to the older copy `Sold`, 20 m
     /// from the variant's `S`, is replaced — its section removed, and
     /// `Sold`, left with nothing, too; a spur ending far from any of the

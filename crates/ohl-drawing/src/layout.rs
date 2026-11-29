@@ -3254,7 +3254,7 @@ fn sheet_values(
         text.insert(f.key.clone(), f.default.clone());
     }
     // The revision: the newest of the revision table unless given
-    // (owner, 2026-11-07: the title block's revision follows the table).
+    // (decided 2026-11-07: the title block's revision follows the table).
     if let Some(r) = o.fields.revisions.last().filter(|r| !r.index.is_empty()) {
         text.insert("revision".into(), r.index.clone());
     }
@@ -3728,7 +3728,7 @@ pub fn plan_model(d: &RouteDrawing, o: &Options) -> Drawing {
     }
 }
 
-/// A page of `page` for the other plans (owner, 2026-10-24: phase plan,
+/// A page of `page` for the other plans (decided 2026-10-24: phase plan,
 /// route and situation plans): the template's frame and title block,
 /// its values as a sheet of route `d` from `from` to `to` (between the
 /// structures `ends`) would have them, sheet `number` of `n`, its scale
@@ -3736,7 +3736,7 @@ pub fn plan_model(d: &RouteDrawing, o: &Options) -> Drawing {
 /// there); the room for the plan's drawing (inside the frame, above the
 /// title block and whatever the template stacks on it or puts in the
 /// bottom row); and the rest of the template's furniture, drawn by
-/// [`PlanFurniture::finish`] once the plan is drawn (owner, 2026-11-07:
+/// [`PlanFurniture::finish`] once the plan is drawn (decided 2026-11-07:
 /// the plans take the template as the sheets do).
 pub(crate) fn framed_page(
     d: &RouteDrawing,

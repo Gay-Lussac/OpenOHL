@@ -2264,7 +2264,7 @@ pub(crate) mod tests {
     #[test]
     fn a_crossing_line_under_a_span_keeps_the_span() {
         // Another line's structure 3 m beside the alignment under T1–T2,
-        // none of its own spans along it: not on the alignment (owner,
+        // none of its own spans along it: not on the alignment (decided
         // 2026-10-31: only structures at its points, or reached along it
         // by a span of the line); T1–T2 follow each other in the run and
         // are drawn, the structure too (within the line width).

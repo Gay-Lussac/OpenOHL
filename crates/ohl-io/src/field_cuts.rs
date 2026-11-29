@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! What a field plan template asks the host to show along each cut
-//! (owner 2026-11-02: "choose the point class and dxf or tin we want to
+//! (decided 2026-11-02: "choose the point class and dxf or tin we want to
 //! see in the cut"), gathered into the cuts' documents (`ohl-field-cut`,
 //! `ohl_electrical::field_results::split_set`) before a plugin's report:
 //!

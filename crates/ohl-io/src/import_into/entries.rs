@@ -1,5 +1,5 @@
 //! Library files compared by what they hold, where that is clear
-//! (owner, 2026-10-27): wire files by cable id (every project-plugin
+//! (decided 2026-10-27): wire files by cable id (every project-plugin
 //! import names its wire file alike), structure type files by type id.
 //! The text of an entry is kept as written; only its `id` line changes
 //! when it is given another id.
