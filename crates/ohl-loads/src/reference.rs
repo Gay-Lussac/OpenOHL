@@ -107,13 +107,42 @@ pub fn as_shown(case: &WeatherCase) -> WeatherCase {
 /// weather.
 ///
 /// Expected cost: a pass over the line as JSON, the types used and
-/// their model files (a few ms to some tens of ms for a long line).
+/// their model files and poles read and hashed (on a real line of 78
+/// structures about 0.6 s, nearly all of it the structures' part: kept
+/// between edits by [`fingerprint_kept`]).
 pub fn fingerprint(
     line: &Line,
     library: &ohl_cables::Library,
     types: &ohl_structures::StructureLibrary,
     sections: &ohl_sections::SectionLibrary,
     case: &WeatherCase,
+) -> ReferenceFingerprint {
+    fingerprint_kept(
+        line,
+        library,
+        types,
+        sections,
+        case,
+        &mut StructuresPart::default(),
+    )
+}
+
+/// [`fingerprint`] with its structures' part taken from `part` when it
+/// holds it for the types `line` places and these cross-sections (else
+/// made and kept there): the same fingerprint, the model files and poles
+/// read only when the part is made. `part` holds for one reading of the
+/// libraries: its holder makes a new one (or [`StructuresPart::forget`])
+/// whenever it reads the structure library or its files again.
+///
+/// Expected cost: a pass over the line as JSON (tens of ms on a long
+/// line); the structures' part as [`fingerprint`]'s when made.
+pub fn fingerprint_kept(
+    line: &Line,
+    library: &ohl_cables::Library,
+    types: &ohl_structures::StructureLibrary,
+    sections: &ohl_sections::SectionLibrary,
+    case: &WeatherCase,
+    part: &mut StructuresPart,
 ) -> ReferenceFingerprint {
     let mut wires = StableHash::default();
     let mut cables: Vec<&str> = line
@@ -132,20 +161,59 @@ pub fn fingerprint(
     ReferenceFingerprint {
         line: line_fingerprint(line),
         wires: wires.hex(),
-        structures: fingerprint_structures(line, types, sections),
+        structures: part.of(line, types, sections),
         case: weather.hex(),
         feet: feet_fingerprint(line),
     }
 }
 
-/// The structures' part of [`fingerprint`]: the types the line places,
-/// their models (the files' bytes), poles and the cross-sections.
-fn fingerprint_structures(
-    line: &Line,
-    types: &ohl_structures::StructureLibrary,
-    sections: &ohl_sections::SectionLibrary,
-) -> String {
-    let mut structures = StableHash::default();
+/// The structures' part of a reference fingerprint, kept for one reading
+/// of the structure library ([`fingerprint_kept`], [`check_reference_kept`]):
+/// made again only when the line places another set of types or the
+/// cross-sections differ. A new one (or one [`StructuresPart::forget`]
+/// made forget) makes it at its first use.
+#[derive(Debug, Clone, Default)]
+pub struct StructuresPart {
+    /// The types placed (sorted, each once), the cross-sections and the
+    /// part made from them.
+    kept: Option<(Vec<String>, ohl_sections::SectionLibrary, String)>,
+}
+
+impl StructuresPart {
+    /// Forgets the part kept (the libraries read again).
+    pub fn forget(&mut self) {
+        self.kept = None;
+    }
+
+    /// The structures' part of `line`'s fingerprint with `types` and
+    /// `sections`: the one kept when made for the same types placed and
+    /// cross-sections, else made (the model files and poles read) and
+    /// kept.
+    pub fn of(
+        &mut self,
+        line: &Line,
+        types: &ohl_structures::StructureLibrary,
+        sections: &ohl_sections::SectionLibrary,
+    ) -> String {
+        let used = used_types(line);
+        if let Some((u, s, part)) = &self.kept
+            && u.iter().map(String::as_str).eq(used.iter().copied())
+            && s == sections
+        {
+            return part.clone();
+        }
+        let part = fingerprint_structures(&used, types, sections);
+        self.kept = Some((
+            used.iter().map(|u| (*u).to_owned()).collect(),
+            sections.clone(),
+            part.clone(),
+        ));
+        part
+    }
+}
+
+/// The structure types `line` places, sorted, each once.
+fn used_types(line: &Line) -> Vec<&str> {
     let mut used: Vec<&str> = line
         .structures
         .iter()
@@ -153,7 +221,19 @@ fn fingerprint_structures(
         .collect();
     used.sort_unstable();
     used.dedup();
-    for id in used {
+    used
+}
+
+/// The structures' part of [`fingerprint`]: the types `used` (those the
+/// line places, [`used_types`]), their models (the files' bytes), poles
+/// and the cross-sections.
+fn fingerprint_structures(
+    used: &[&str],
+    types: &ohl_structures::StructureLibrary,
+    sections: &ohl_sections::SectionLibrary,
+) -> String {
+    let mut structures = StableHash::default();
+    for &id in used {
         let Some(t) = types.get(id) else {
             structures.debug(&(id, "not in the library"));
             continue;
@@ -204,11 +284,36 @@ pub fn check_reference(
     sections: &ohl_sections::SectionLibrary,
     weather: &[WeatherCase],
 ) -> Option<ReferenceStatus> {
-    let status = check_case(line, library, types, sections, weather);
+    check_reference_kept(
+        line,
+        library,
+        types,
+        sections,
+        weather,
+        &mut StructuresPart::default(),
+    )
+}
+
+/// [`check_reference`] with the fingerprint's structures' part kept in
+/// `part` ([`fingerprint_kept`]: the same status; the model files and
+/// poles read only when the part is made — once per reading of the
+/// libraries while the line places the same types).
+///
+/// Expected cost: a pass over the line as JSON when `part` holds; else as
+/// [`check_reference`].
+pub fn check_reference_kept(
+    line: &mut Line,
+    library: &ohl_cables::Library,
+    types: &ohl_structures::StructureLibrary,
+    sections: &ohl_sections::SectionLibrary,
+    weather: &[WeatherCase],
+    part: &mut StructuresPart,
+) -> Option<ReferenceStatus> {
+    let status = check_case(line, library, types, sections, weather, part);
     let current = status == Some(ReferenceStatus::Current);
     line.feet_state = if line.has_foot_movements() && !current {
         FeetState {
-            state: Some(feet_kept(line, types, sections)),
+            state: Some(feet_kept(line, types, sections, part)),
             status: ReferenceStatus::Current,
         }
     } else {
@@ -224,6 +329,7 @@ fn check_case(
     types: &ohl_structures::StructureLibrary,
     sections: &ohl_sections::SectionLibrary,
     weather: &[WeatherCase],
+    part: &mut StructuresPart,
 ) -> Option<ReferenceStatus> {
     let level = reference_level(line).number();
     let status = {
@@ -245,7 +351,7 @@ fn check_case(
                     r.case
                 )),
                 Some(w) => {
-                    let now = fingerprint(line, library, types, sections, w);
+                    let now = fingerprint_kept(line, library, types, sections, w, part);
                     let changed = state.fingerprint.changed(&now);
                     if changed.is_empty() {
                         ReferenceStatus::Current
@@ -646,7 +752,7 @@ pub fn solve_feet(
         feet: feet_fingerprint(line),
         ..ReferenceFingerprint::default()
     };
-    fingerprint.structures = fingerprint_structures(line, types, sections);
+    fingerprint.structures = fingerprint_structures(&used_types(line), types, sections);
     ReferenceState {
         case: String::new(),
         level: FEET_LEVEL,
@@ -665,12 +771,13 @@ fn feet_kept(
     line: &Line,
     types: &ohl_structures::StructureLibrary,
     sections: &ohl_sections::SectionLibrary,
+    part: &mut StructuresPart,
 ) -> ReferenceState {
     static KEPT: std::sync::Mutex<Option<ReferenceState>> = std::sync::Mutex::new(None);
     let key = ReferenceFingerprint {
         line: line_fingerprint(line),
         feet: feet_fingerprint(line),
-        structures: fingerprint_structures(line, types, sections),
+        structures: part.of(line, types, sections),
         ..ReferenceFingerprint::default()
     };
     let mut kept = KEPT
