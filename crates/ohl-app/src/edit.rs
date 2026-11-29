@@ -383,8 +383,9 @@ impl Model {
                 // needed.
                 None
             } else {
-                // The others in the background once the edits have
-                // settled (2026-11-18).
+                // The few shown just before in the background once the
+                // edits have settled; every other case when it is needed
+                // (decided 2026-11-29, [`Model::catch_up`]).
                 Some(Instant::now())
             };
         }
@@ -420,8 +421,9 @@ impl Model {
     /// The weather cases kept up to date at once after an edit: those
     /// shown (the main views, the sections' own, the selection's) and
     /// those a view asked for in the last [`KEEP_LIVE`]; the others are
-    /// solved again when wanted (in the background, or by a check:
-    /// [`Model::ensure_solved`]).
+    /// solved again when wanted (shown, or asked for by a check:
+    /// [`Model::ensure_solved`]; the few shown just before in the
+    /// background, [`Model::catch_up`]).
     pub(crate) fn live_cases(&self) -> std::collections::BTreeSet<usize> {
         let now = Instant::now();
         self.shown_cases
