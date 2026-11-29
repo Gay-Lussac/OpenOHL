@@ -9,7 +9,7 @@ A tension section of two level 300 m spans: dead-ends with their clamps at
 (300, 30) m (3 m, 800 N, axial stiffness 5e7 N, tension only, its weight
 half on the clamp). Cable EA = 34.64 MN, alpha = 18.9e-6 /K, 1.6285 kg/m (g = 9.80665)
 as its data sheet gives it, at 20 deg C (the wire library's default
-reference temperature, owner decision 2026-10-21): per metre of unstressed
+reference temperature, decided 2026-10-21): per metre of unstressed
 cable at the stringing temperature, 15 deg C, it is w exp(-alpha (15 - 20)).
 
 Stringing: 28 kN horizontal in both spans at 15 deg C, bare, the string
@@ -18,9 +18,9 @@ fixes each span's unstressed length at 15 deg C.
 
 A state: each span its own temperature and load per metre (its unstressed
 length times exp(alpha (t - 15))). The cable's own weight is conserved
-(owner decision 2026-10-21): per metre of that longer unstressed length it
+(decided 2026-10-21): per metre of that longer unstressed length it
 is w exp(-alpha (t - 15)), so a span weighs w L0 hot or cold; ice is per
-metre of the real cable, stretched by its tension (owner decision
+metre of the real cable, stretched by its tension (decided
 2026-10-21): per unit unstressed length it is ice k with the span's stretch
 k = 1 + (1/EA L) int T ds (closed form below), a fixed point solved with the
 span's forces. The clamp's position is found by Newton

@@ -3,7 +3,7 @@
 # License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 """Independent reference values for benchmarks/wirefe/riser.toml: a vertical
-riser (a jumper given by its tension, owner decision 2026-10-25).
+riser (a jumper given by its tension, decided 2026-10-25).
 
 Invented data: a wire of w = 15 N/m own weight and EA = 30 MN, dead-ended
 between two points 30 m one above the other, tensioned to T = 5000 N at

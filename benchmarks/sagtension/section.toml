@@ -3,7 +3,7 @@
 # reference_section.py. Cable: EA = 34.64 MN, alpha = 18.9e-6 /K.
 # For this inclined section the classic ruling-span approximation gives
 # 21319.34 N (+0.116 %), which the exact solution avoids. The cable's own
-# weight is conserved (owner decision 2026-10-21; before: 21318.68 N exact).
+# weight is conserved (decided 2026-10-21; before: 21318.68 N exact).
 
 [[case]]
 id = "section-001"

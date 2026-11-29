@@ -7,7 +7,7 @@
 Model (see crates/ohl-sagtension/src/change_of_state.rs):
     L = L0 * exp(alpha (t - t0)) * (1 + Tavg / EA),  Tavg = (1/L) * integral of T ds
 
-The cable's own weight is conserved (owner decision 2026-10-21): w0 per
+The cable's own weight is conserved (decided 2026-10-21): w0 per
 metre of unstressed cable at t0, so the span carries w0 L0 / L per metre of
 its length L (plus any ice per metre as given). L depends on the load: a
 fixed point, iterated until it no longer moves.

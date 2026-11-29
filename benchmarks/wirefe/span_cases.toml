@@ -9,10 +9,10 @@
 # elastic catenary of each span (its own implementation) and Newton on
 # the middle clamp's position until the two spans' end forces, the
 # string's pull and half its weight balance; each span's own weight
-# conserved (owner decision 2026-10-21: w exp(-alpha (t - 15 °C)) per unit
+# conserved (decided 2026-10-21: w exp(-alpha (t - 15 °C)) per unit
 # of its thermally longer unstressed length, w the cable's 1.6285 kg/m at
 # its data sheet's 20 °C taken at the stringing 15 °C, x exp(5 alpha));
-# the ice per metre of the stretched span (owner decision 2026-10-21: per
+# the ice per metre of the stretched span (decided 2026-10-21: per
 # unit unstressed length times the span's stretch, a fixed point).
 # Hand checks:
 #   001 both spans alike: the string stays plumb, H the same in both.

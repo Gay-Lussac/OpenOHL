@@ -3,7 +3,7 @@
 # (independent of the closed-form segments in Rust). Tolerances reflect the
 # RK4 step (30 000 steps per span).
 # The cable's own weight (the known state's load) is conserved in every
-# state (owner decision 2026-10-21): per metre of unstressed cable at the
+# state (decided 2026-10-21): per metre of unstressed cable at the
 # known temperature, spread over the span's length; ice as given.
 
 [[case]]

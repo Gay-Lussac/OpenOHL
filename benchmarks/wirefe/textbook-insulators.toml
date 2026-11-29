@@ -9,10 +9,10 @@
 # string blown to +y swings to negative `across_deg`.
 #
 # The cable's 1.6 kg/m is its data sheet's at 20 °C (the wire library's
-# default reference temperature, owner decision 2026-10-21): per metre of
+# default reference temperature, decided 2026-10-21): per metre of
 # unstressed cable at the stringing temperature, 10 °C, 15.69064 exp(10
 # alpha) = 15.69378 N/m. The wind acts per metre of the stretched wire
-# (owner decision 2026-10-21): per unit unstressed length 14 N/m (500 Pa)
+# (decided 2026-10-21): per unit unstressed length 14 N/m (500 Pa)
 # times the span's stretch k = L / L0, about 1 + 31.4 kN / 30 MN = 1.00105.
 #
 # Expected values: benchmarks/reference/textbook_reference.py — each span
@@ -241,7 +241,7 @@ id = "tbins-006"
 title = "A pivoting post: a hinged post braced from straight above its base swings along the line until the spans balance"
 calculation = "line.section"
 reference = "Independent 3D quadrature + Newton on the clamp (benchmarks/reference/textbook_reference.py pivot)"
-notes = """Owner decision 2026-11-15: a hinged post turns freely in every direction its braces leave
+notes = """Decision (2026-11-15): a hinged post turns freely in every direction its braces leave
 free; the wire attached to its top holds it. Two spans clipped in with 300.70 m and 300.40 m of wire
 between dead-ends in line with the post's top; the post (450 N, pushing as well as pulling) stands
 level 1.5 m out from A1, its brace (200 N) from A2 1.5 m straight above A1: the pair turns about the
@@ -294,7 +294,7 @@ id = "tbins-007"
 title = "A pivoting post held by a jumper only, solved together with it: the post turns until the jumper's pull has no moment about its axis"
 calculation = "line.jumper_pivot"
 reference = "Independent 3D quadrature catenary + stepping and bisection on the turn, statics of the post and brace (benchmarks/reference/textbook_reference.py pivot)"
-notes = """Owner decision 2026-11-15: a jumper-held hinged post is solved together with its jumper. A
+notes = """Decision (2026-11-15): a jumper-held hinged post is solved together with its jumper. A
 hinged post (450 N) stands level 1.5 m out from A1 (0, 0, 10) to -y, braced (200 N) from A2 1.5 m
 straight above A1: it turns about the vertical through A1 and A2. A jumper of 4.0 m of unstressed
 wire, no bending stiffness, runs from its top to a point fixed at (3, -2.5, 9). Hand: in still air
