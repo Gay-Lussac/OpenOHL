@@ -3360,7 +3360,7 @@ only where it helps):
   bolts joining nothing in joints counted whole 1 289 ends (3 217 bolts)
   → 0, a run again identical 78/78; the time per tower (six towers, back to back, twice)
   median 33 → 35 s, the largest 34.5 → 38 s (load 2 to 3).
-  > **Open questions:** (1) The members on either side of a leg's flange
+  > **Questions (asked 2026-11-21):** (1) The members on either side of a leg's flange
   > (the half turn tried, kept where the member's joints lay out more ends,
   > or as many on fewer plates, and only where every end so moved lies no
   > farther from the work point across the flange): on the 78 towers,
@@ -3397,6 +3397,11 @@ only where it helps):
   > plate on one face could be one plate). (9) An end keeping its
   > partner's bolts: no invented joint reaches it → Recommended: write the
   > test from a joint kind found on the real towers, reproduced invented.
+  > **Decision (2026-11-22)** on (5), with L12's question 3: "Ok with
+  > recommendations go ahead" — an end's own bolts used as a plate's
+  > holding bolts, with the format field it needs, allowed (built as L14's
+  > base member's end bolts). (1) to (4) and (6) to (9) not decided
+  > explicitly.
 - [x] L11. **Solve the clashes, an end moved to pass the flange on a plate,
   both faces of one plate, a leg turned against its joints** (four pictures of a real tower and words of 2026-11-21). **Built 2026-11-21, in active development,
   not approved yet**
@@ -3620,7 +3625,7 @@ only where it helps):
   35 692, ends 130 097 → 130 444, plates 67 532 → 67 894, 390 joints better
   and 41 worse, a run again identical 78/78. Not built: a level (or bent)
   plate across two horizontals.
-  > **Open questions:** (1) The host by the plane, an end more than 10° out of
+  > **Questions (asked 2026-11-22):** (1) The host by the plane, an end more than 10° out of
   > today's choice (the ends 5° to 10° out renamed too: 250 joints worse,
   > 137 better) → Recommended: keep (10°, measured). (2) Where nothing runs
   > through, only plan and hip members so named until the base member's
@@ -3631,6 +3636,8 @@ only where it helps):
   > Recommended: next, the joint bolt groups follow the force through (the
   > host's end bolts with the vector sum of what bolts onto it near its
   > end).
+  > **Decision (2026-11-22):** "for L13 go with recommendations" — (1) to
+  > (3) approved as recommended (with questions 4 to 7 below).
 
   **B. A built-up member's seat by the plane** (every file's joint
   details): an end on a built-up member whose angles' flanges' planes hold
@@ -3645,9 +3652,11 @@ only where it helps):
   built: a built-up member running on given the
   redundant as what it bolts onto (none on the 78 towers with the pieces in
   line confirmed); a plate between a built-up member's angles (J6's rest).
-  > **Open questions:** (4) The built-up seat by the plane, on every file (301
+  > **Questions (asked 2026-11-22):** (4) The built-up seat by the plane, on every file (301
   > joints worse, 601 better, +248 whole) → Recommended: keep; next, J6's
   > plate between a built-up member's angles (where such ends belong).
+  > **Decision (2026-11-22):** "for L13 go with recommendations" — (4)
+  > approved as recommended.
 
   **C. Leg and chord turns offered with a tick** (the decisions on
   L12's questions 4 and 5; [user guide](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/joint-layout.md#leg-or-chord-turned-against-its-joints)):
@@ -4875,7 +4884,7 @@ only where it helps):
   > **Decision (2026-11-27): as recommended** ("Okay with
   > recommendations go ahead"; (3), (6) and (7) are L32, with the
   > pull-back searches to 5 mm:
-  > [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-27-owner-answers-the-joint-layouts-l28-recommendations-the-pull-back-searches-to-5-mm)).
+  > [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-27-decisions-the-joint-layouts-l28-recommendations-the-pull-back-searches-to-5-mm)).
 - [x] L32. **A whole part decided at once, item 2's worse joints traced, a
   fourth pass, the pull-back searches to 5 mm** (L28's questions 3, 6 and
   7, the decision "Okay with recommendations go ahead" and the pull-back
@@ -5196,7 +5205,7 @@ only where it helps):
   the results on real towers, kept privately, made ten points, each with
   a recommendation. **Decision (2026-11-28):** *"Go ahead with
   recommendations"* — the review's ten points, listed under **Decisions**
-  below ([decision log](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-28-owner-answers-the-joint-layout-made-physically-sound-the-reviews-ten-recommendations-l34)).
+  below ([decision log](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-28-decisions-the-joint-layout-made-physically-sound-the-reviews-ten-recommendations-l34)).
   In three steps, each measured before the next
   ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-joint-layout-made-physically-sound-l34)).
 
@@ -5490,7 +5499,7 @@ only where it helps):
   construction with plates at the other. Mostly from the feet up to
   the arm's end. If I'm understanding the point correctly. 16 can be
   removed if approved. Rest as recommended"*
-  ([decision log](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-29-owner-answers-the-joint-layouts-questions-13-to-27-l34)).
+  ([decision log](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-29-decisions-the-joint-layouts-questions-13-to-27-l34)).
   "Rest as recommended" is read as covering the earlier questions 1 to
   12 too. Where what follows is a reading of the words, it says so.
 
@@ -5972,7 +5981,7 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
   > bolts please try to use the same ones for a joint. this would ease the
   > construction once outside"* — one bolt size (diameter and grade) per
   > joint wherever it can (stage 1c)
-  > ([decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-27-owner-o49-stage-1b-and-l33-recommendations-approved-one-bolt-size-per-joint)).
+  > ([decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-27-decisions-o49-stage-1b-and-l33-recommendations-approved-one-bolt-size-per-joint)).
   Fixed 2026-11-27: the end's bolts through
   its second plate were counted as clashes, so Lay out joints never kept
   one; the run's note with an empty "not:" and the sketch's two-planes
