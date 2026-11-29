@@ -114,11 +114,19 @@ pub(crate) struct MemberAsk<'a> {
 /// end: those following the pattern first, then the later class (the
 /// owner's order: of two members in one clash the later class gives way),
 /// the narrower leg, the id.
+///
+/// `shared` (O44 L34, [`crate::LayoutSettings::shared_bolt`]: one bolt
+/// through two light ends and the flange between them): such a face of
+/// **any** single angle's flange, not only a leg's or a chord's, where
+/// every end of it is a light one-bolt end (not a leg) — one of them on
+/// the flange's other face may share the other's bolt through the flange,
+/// no plate.
 pub(crate) fn face_tries(
     plans: &[(String, JointPlan)],
     details: &JointDetails,
     ask: &MemberAsk<'_>,
     pattern: bool,
+    shared: bool,
 ) -> Vec<FaceTry> {
     let mut out: Vec<FaceTry> = Vec::new();
     for (jid, p) in plans {
@@ -188,7 +196,24 @@ pub(crate) fn face_tries(
         for (host, ends) in faces {
             let Some(h) = find(&host) else { continue };
             if (ask.class)(&host) != ClassRank::Leg as u8 {
-                continue;
+                // (L34, the shared bolt) On any single angle's flange: a
+                // face whose ends are all light one-bolt ends.
+                let one_bolt = |m: &String| {
+                    (ask.class)(m) != ClassRank::Leg as u8
+                        && p.ends
+                            .iter()
+                            .find(|e| &e.member == m)
+                            .and_then(|e| e.bolts.as_ref())
+                            .map(|b| b.count)
+                            .or_else(|| {
+                                find(m).and_then(|a| a.bolts.value.as_ref().map(|b| b.count))
+                            })
+                            == Some(1)
+                };
+                let angle = h.profile.as_ref().is_some_and(|q| q.angle.is_some());
+                if !(shared && angle && ends.len() >= 2 && ends.iter().all(one_bolt)) {
+                    continue;
+                }
             }
             if out
                 .iter()

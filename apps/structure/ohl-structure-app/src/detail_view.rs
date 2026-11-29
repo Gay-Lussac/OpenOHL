@@ -390,6 +390,28 @@ impl StructureApp {
                  on it), then of what it bolts onto (the other member's leg, a plate, a \
                  splice's outer covers)",
             );
+            // (L34) One bolt through this end, the flange and another end
+            // on the flange's other face.
+            if let Some(s) = &a.shares {
+                ui.label(format!(
+                    "Shares this bolt with {} on the other face of the flange: one bolt through \
+                     three plies{}",
+                    s.with,
+                    if s.draws {
+                        " (drawn and counted here)"
+                    } else {
+                        " (drawn and counted with that end)"
+                    }
+                ))
+                .on_hover_text(
+                    "The end's shares_bolt (the automatic joint layout writes it, or given by \
+                     hand): each end keeps its own check, its own force in one shear plane (its \
+                     face of the flange); the flange's bearing at the hole is checked under both \
+                     forces together (the joint checks' bolts onto that member). Not taken as \
+                     one bolt — said in the end's notes — where the two bolts no longer lie at \
+                     the same place",
+                );
+            }
             // The bolt libraries: a member end's bolts are of one kind.
             let mut chosen = b.bolt.clone();
             ui.horizontal_wrapped(|ui| {

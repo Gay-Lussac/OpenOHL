@@ -152,14 +152,14 @@ mod reduce;
 pub use ohl_member_check as plugin_check;
 mod quantities;
 mod run;
+pub mod shared_bolt;
+#[cfg(test)]
+mod shared_bolt_tests;
 pub mod sizing;
 pub mod sizing_bolts;
 #[cfg(test)]
 mod sizing_tests;
 pub mod solve;
-pub mod shared_bolt;
-#[cfg(test)]
-mod shared_bolt_tests;
 pub mod solve_pass;
 #[cfg(test)]
 mod solve_pass_tests;
@@ -189,10 +189,9 @@ pub use joint_layout::{
     HoldPlan, Join, JoinKind, JointPlan, LAP_BOLTS_MAX, LAPPED, LayoutSettings, NODE_LIMIT,
     NOT_HELD_PLAN, Onto, OwnPlane, PLATE_FREE_RATIO, PLATE_LEAST_START, PLATE_STOCK_START,
     PULL_BACK_START, PULL_FLAT_BOLTS, PULL_FLAT_START, PULLED_FLAT, PlatePlan, RAISED_BY_BOUND,
-    SHARED, SHARED_NOT,
-    RANGE_PRECISION, RangeSearch, Reach, SHIFT_LIMIT_START, SPLICE_UNKNOWN, TILT_MAX, bend_radius,
-    flat_turns, hand_cut_floor, hosts_to_name, hosts_to_name_by, joins_of, mm_text, plan_joint,
-    plan_joint_except, plan_joint_with, splice_unknown, weld_throat,
+    RANGE_PRECISION, RangeSearch, Reach, SHARED, SHARED_NOT, SHIFT_LIMIT_START, SPLICE_UNKNOWN,
+    TILT_MAX, bend_radius, flat_turns, hand_cut_floor, hosts_to_name, hosts_to_name_by, joins_of,
+    mm_text, plan_joint, plan_joint_except, plan_joint_with, splice_unknown, weld_throat,
 };
 pub use joint_order::{JointOrder, Zone, joint_order};
 pub use joint_sheet::{

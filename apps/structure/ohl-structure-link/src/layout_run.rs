@@ -2178,6 +2178,7 @@ fn lay_out_once(
                     class: &host_class,
                 },
                 settings.face_pattern,
+                settings.shared_bolt && settings.lap_first,
             );
             let (kept, words, plan) =
                 other_faces(&tries, &base, &turned, &members_here, &targets, &|t| {

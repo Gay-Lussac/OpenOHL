@@ -291,6 +291,31 @@ pub(crate) struct GroupPlans {
     pub(crate) end_steel: Vec<EndSteel>,
 }
 
+#[cfg(test)]
+impl GroupPlans {
+    /// (Tests) Each group of the bolts onto a member: its joint, the
+    /// member(s), what each of its bolts carries, why it does not fit, its
+    /// notes.
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn bearing_bolts(
+        &self,
+    ) -> Vec<(String, String, Vec<Vec<String>>, Vec<String>, Vec<String>)> {
+        self.groups
+            .iter()
+            .filter(|g| !g.holding && g.ends_of.is_none())
+            .map(|g| {
+                (
+                    g.joint.clone(),
+                    g.part.clone(),
+                    g.bolts.iter().map(|b| b.carries.clone()).collect(),
+                    g.misfits.clone(),
+                    g.notes.clone(),
+                )
+            })
+            .collect()
+    }
+}
+
 impl GroupPlans {
     /// Nothing planned.
     pub(crate) fn is_empty(&self) -> bool {
