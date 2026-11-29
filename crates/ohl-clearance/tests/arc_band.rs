@@ -303,7 +303,7 @@ fn the_band_holds_the_steps_at_10_pa() {
 /// levels): a step's centre line lies up to **0.307 m** outside the
 /// jumper's band (0.293 m on 2026-10-21; high wind, blown right at
 /// 230 Pa, inside its inner radius; rime ice and wind: 0.129 m), against 2.54 m from the arc alone
-/// at the largest radius. The owner's decision of 2026-10-21: the jumpers'
+/// at the largest radius. The decision of 2026-10-21: the jumpers'
 /// band margin is a value of its own ([`JUMPER_BAND_MARGIN`]), **0 by
 /// default** — a Simplification on the user's responsibility (exact: the
 /// wind steps), the user entering a value for their jumpers; the hover

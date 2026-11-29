@@ -206,7 +206,7 @@ pub fn run_zone_check(
             return Err("no section of the rules' voltages in the circuits chosen".into());
         }
     }
-    // The routes and alignments chosen only (owner, 2026-10-27): their
+    // The routes and alignments chosen only (decided 2026-10-27): their
     // sections (and the jumpers between them) solved and checked.
     if let Some((on, _)) = check.wires_on(line) {
         sections.retain(|id| on.contains(id));
@@ -235,7 +235,7 @@ pub fn run_zone_check(
             return Err("no section of the rules' voltages on the route worked on".into());
         }
     }
-    // The rules by calculation (owner, 2026-11-01): each group checked on
+    // The rules by calculation (decided 2026-11-01): each group checked on
     // the wires solved by its calculation (none: the sections' own, or the
     // method chosen), the others set aside; the reports merged.
     let groups = crate::calculation::of_zone_rules(&rules);
@@ -363,7 +363,7 @@ pub fn run_zone_check(
             let mut report = report;
             report.notes.extend(arc_notes);
             // Jumpers on their bands without a margin and no steps between
-            // the blowouts: said (owner, 2026-11-12: never silent).
+            // the blowouts: said (decided 2026-11-12: never silent).
             if jumpers_unsafe(arc, &states, &arcs) {
                 report.notes.push(crate::zone::JUMPER_BAND_NOTE.to_owned());
             }
@@ -415,7 +415,7 @@ pub fn run_zone_check(
             // Jumpers with a second stable shape in still air (2026-11-17).
             report.notes.extend(other_still_of(&states, &solved));
             report.notes.extend(solved.notes.iter().cloned());
-            // Radial to the points scanned only (owner, 2026-11-12: "yes
+            // Radial to the points scanned only (decided 2026-11-12: "yes
             // add the line to the results").
             if radial_to_points {
                 report
@@ -484,7 +484,7 @@ pub fn run_zone_check(
 /// not a large healthy one ([`time_limit`]).
 pub const BASE_TIME_LIMIT: f64 = 900.0;
 /// What the time limit grows by per million LiDAR points of the rules'
-/// classes in the point cloud, s (owner, 2026-10-27: the limit scales
+/// classes in the point cloud, s (decided 2026-10-27: the limit scales
 /// with the work). Measured 2026-10-27 (10 cores): about 2 s per million
 /// such points on a real project (71 M points, 21 M of them around the
 /// wires, a design code's every vertical or radial rule, 31 or 53 wind
@@ -519,7 +519,7 @@ pub fn time_limit_text(points: u64) -> String {
     }
 }
 
-/// Where a run's time went, in a few plain lines (owner, 2026-10-27:
+/// Where a run's time went, in a few plain lines (decided 2026-10-27:
 /// which parameters make a run slow, measured, not guessed): the solves,
 /// reading the points, checking them (every rule in one pass), the rules
 /// that took longest with their wires and their reach in plan, and hints

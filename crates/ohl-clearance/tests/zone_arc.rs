@@ -597,7 +597,7 @@ fn run_watched(
     )
 }
 
-/// Every step is counted (owner, 2026-11-04: "make it count"): a run
+/// Every step is counted (decided 2026-11-04: "make it count"): a run
 /// with points, the ground and the swing arcs says its five steps, and
 /// at the end the last one (the ground: its wires and every line of the
 /// arcs' boundaries) is counted to the full.
@@ -655,7 +655,7 @@ fn a_zone_check_stopped_among_the_points_returns_at_once() {
 }
 
 /// The radial check to LiDAR points says that it measures only to the
-/// points scanned (owner, 2026-11-12); the vertical check, and the radial
+/// points scanned (decided 2026-11-12); the vertical check, and the radial
 /// check without points, do not.
 #[test]
 fn the_radial_check_says_it_measures_only_to_the_points_scanned() {

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! How far a zone check has got (owner, 2026-11-04: "make it count"):
+//! How far a zone check has got (decided 2026-11-04: "make it count"):
 //! the step under way of those the run makes, what it has done of what
 //! it has to do, and since when — so that a window shows a bar and a
 //! time left per step, never "0 s left" while work remains.

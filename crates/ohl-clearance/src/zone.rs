@@ -59,7 +59,7 @@ pub use crate::zone_run::{
 use ohl_line::jumper::JumperShape;
 
 /// What the results say when jumpers were checked on their swing bands
-/// with no margin and without the wind steps (owner, 2026-11-12: the
+/// with no margin and without the wind steps (decided 2026-11-12: the
 /// combination the window allows, never silent).
 pub const JUMPER_BAND_NOTE: &str = "NOT ON THE SAFE SIDE: jumpers checked on their swing band \
      without a margin (jumper band margin 0 m): between its blowouts a jumper can lie outside its \
@@ -67,7 +67,7 @@ pub const JUMPER_BAND_NOTE: &str = "NOT ON THE SAFE SIDE: jumpers checked on the
      margin for your jumpers, or tick the wind steps (exact at the pressures they solve).";
 
 /// What the results say when the radial check measured to LiDAR points
-/// (owner, 2026-11-12): the distance is only to the points the scan
+/// (decided 2026-11-12): the distance is only to the points the scan
 /// holds, so whatever it missed is not checked.
 pub const RADIAL_POINTS_NOTE: &str = "NOT ON THE SAFE SIDE: the radial distance is measured only \
      to the points scanned; anything the scan missed (a wall, a roof edge, a thin object) is not \
@@ -142,7 +142,7 @@ pub struct ZoneRule {
     pub name: String,
     /// Nominal voltages of the wires checked, kV (0: earthed wires); empty:
     /// every wire. Optional with any distance: a table by voltage or base
-    /// + per kV already depends on the voltage (owner, 2026-10-21).
+    /// + per kV already depends on the voltage (decided 2026-10-21).
     pub voltages: Vec<f64>,
     /// Weather cases (names, `*` `?` wildcards); empty: every case.
     pub cases: Vec<String>,
@@ -172,7 +172,7 @@ pub struct ZoneRule {
     /// ground target and the radial window do not use it). Not given: by
     /// the terrain's classes ([`default_to_ground`]).
     pub to_ground: crate::rules::ToGround,
-    /// How the wires are solved for it (owner, 2026-11-01: e.g. the
+    /// How the wires are solved for it (decided 2026-11-01: e.g. the
     /// ground at max sag; none: each section's own, or the `[check]`
     /// method) — the rule file's `calculation`.
     pub calculation: crate::calculation::Calc,
@@ -275,7 +275,7 @@ impl ZoneRule {
 }
 
 /// Gives the rows of a window of `measure` that do not say "down to the
-/// ground" themselves their default for a run (owner, 2026-11-11: "use
+/// ground" themselves their default for a run (decided 2026-11-11: "use
 /// the same as for the TIN; if none then mention it"): taken when all a
 /// row's classes are classes the terrain surface is built from
 /// (`terrain`). What the results say of it: one note per row taken or
@@ -662,7 +662,7 @@ pub fn wind_states(
 }
 
 /// Puts the wind of `c` from `side` of `sides` and gives the side the
-/// position is marked with (owner 2026-11-15). A case without a direction:
+/// position is marked with (decided 2026-11-15). A case without a direction:
 /// from that side, as before. A case with its own direction (its
 /// `wind_direction`, never turned by a setting): with both sides, the
 /// direction (right) and its mirror about the line (left; θ → 360° − θ);
@@ -1072,7 +1072,7 @@ fn swaps_between_levels(
     Ok(())
 }
 
-/// A screen rule's finding in words (owner, 2026-10-27: "say it
+/// A screen rule's finding in words (decided 2026-10-27: "say it
 /// plainly"): the distance in plan between the wire and the point, within
 /// the band b — instead of a vertical clearance against a requirement no
 /// point can meet.
@@ -1222,7 +1222,7 @@ pub struct ZoneTargets<'a> {
     #[allow(clippy::type_complexity)]
     pub points:
         Option<&'a mut dyn FnMut(&[u8], &mut dyn FnMut(f64, f64, f64, u8)) -> Result<(), String>>,
-    /// The structure and section overrides (owner, 2026-10-25): a span
+    /// The structure and section overrides (decided 2026-10-25): a span
     /// takes only the cases its section's and its ends' groups give.
     pub filter: &'a ohl_weather::CaseFilter,
     /// Where the steps are said (none: not said).
@@ -1610,7 +1610,7 @@ pub fn check_zones(
                     let top = &tops[k].1;
                     // A span's positions in its states with a shared bound:
                     // only the span's lowest and counts are reported
-                    // (owner, 2026-10-26).
+                    // (decided 2026-10-26).
                     let group: Vec<usize> = p.meta.iter().map(|m| m.1).collect();
                     let started = Instant::now();
                     let stop = || run.check().is_err();
@@ -1733,7 +1733,7 @@ fn stopped_text(what: &str, run: &ohl_core::budget::Run<'_>) -> String {
     }
 }
 
-/// Checks a block of points against every part, in one pass (owner,
+/// Checks a block of points against every part, in one pass (decided
 /// 2026-10-27): each core takes a stretch of the block and works it out
 /// for every part — every rule and measure, with the wires of every wind
 /// state ([`PointCheck::eval`], [`ArcPointCheck::eval`]) — from the
@@ -2185,7 +2185,7 @@ mod tests {
         assert!(plan > 5.0 && plan < 10.0, "{plan}");
     }
 
-    /// The time limit scales with the work (owner, 2026-10-27): 900 s, and
+    /// The time limit scales with the work (decided 2026-10-27): 900 s, and
     /// 20 s more per million LiDAR points of the rules' classes.
     #[test]
     fn the_time_limit_grows_with_the_points() {
@@ -2284,7 +2284,7 @@ mod tests {
         assert!(nowhere.contains("routes and alignments"), "{nowhere}");
     }
 
-    /// Down to the ground in a vertical window (owner, 2026-11-11): a
+    /// Down to the ground in a vertical window (decided 2026-11-11): a
     /// point 1 m beside S1's middle and 8 m above the wire — the top of
     /// something tall the wire passes beside. The vertical rule alone
     /// (3 m to keep) finds nothing and its report says that it is not on
@@ -2373,7 +2373,7 @@ mod tests {
         assert!(down.to_rules(&radial).iter().all(|r| !r.to_ground.on()));
     }
 
-    /// Down to the ground by the terrain's classes (owner, 2026-11-11): a
+    /// Down to the ground by the terrain's classes (decided 2026-11-11): a
     /// row that does not say it takes it for a run when all its classes
     /// are classes the terrain surface is built from — said, and the "not
     /// on the safe side" note gone; with mixed classes it is left off and
@@ -3308,7 +3308,7 @@ mod tests {
         assert_eq!((v.width, v.depth), (Some(2.0), Some(0.5)));
     }
 
-    /// The positions of a case with its own direction (owner 2026-11-15):
+    /// The positions of a case with its own direction (decided 2026-11-15):
     /// both sides, the direction and its mirror — at an angle θ and
     /// 360° − θ, said by the angle; across, the two sides, said as before;
     /// along the line (0°: its own mirror) once (2026-11-16); one side,
