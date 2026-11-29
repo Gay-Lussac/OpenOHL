@@ -1896,6 +1896,41 @@ twice — as a structure and as a model — about a third of what is left); the
 plans' keys are made by writing every value as text (a tenth); the weighing
 still lays the whole tower out for every candidate set of turns.
 
+## OHL-Design: hundreds of weather cases (2026-11-29)
+
+What an ordinary edit costs after it, with many weather cases
+([decision log](decisions.md#2026-11-29-ohl-design-the-work-after-an-edit-no-longer-grows-with-the-number-of-weather-cases)).
+Measured with the ignored test `lazy_cases::edit_catch_up_timing`
+(`bench-fast`; `OHL_PROJECT` a copy of a project, else the example line
+with structure types): one case shown, three shown before, a structure
+moved 0.1 m, then the background catch-up once the edits have settled.
+
+| Line | the edit's solve (cases shown) | catch-up before | catch-up now | a pending case shown / asked for |
+|---|---|---|---|---|
+| example (7 structures, 3 sections, 5 weather cases) | 18 ms | 4 cases, 27 ms | 4 cases, 33 ms | 25 ms |
+| a real line (78 structures, 554 sections, 187 weather cases) | 80 ms | 186 cases, 238 s (four at a time, every core busy) | 4 cases, 0.67 s | 0.21 s / 0.21 s |
+
+The catch-up now solves at most the four cases shown last
+(`RECENT_CATCH_UP`), whatever the number of cases; every other case is
+solved when it is needed. Results are the same bit for bit (only when
+they are computed changed).
+
+The reference check of every edit while a reference state is set
+(`lazy_cases::reference_check_timing`: a state kept in the first case,
+three structures moved), on the window's thread:
+
+| Line | before | now (the structures' part kept with the libraries read) |
+|---|---|---|
+| example | 0.67 ms | 0.13–0.18 ms |
+| the real line above | 0.65 s (the line's part 38 ms) | 38 ms; 0.63 s once after the libraries are read |
+
+The reference solve of the real line above (its first case, on its own
+thread): 19.3 s → 11.7 s — the deflected bodies now take the models the
+setup read (8.6 s → 1.0 s), the same bodies bit for bit. What is left:
+the models read and their member-check plugins prepared, 8.1 s one after
+another (3.5 s the files, 4.6 s the plugins); the 71 condensations 1.3 s
+over the cores; the case's coupled solve 0.58 s; the fingerprint 0.6 s.
+
 ## Time budgets and exit clauses
 
 Nothing may run forever (see the design goals). In code:

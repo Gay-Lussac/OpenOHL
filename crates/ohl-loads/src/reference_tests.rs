@@ -374,3 +374,137 @@ fn a_reference_case_solved_kept_used_and_stale() {
     // A line without one is written as before.
     assert!(!line.to_json().contains("\"version\": 22"));
 }
+
+/// The structures' part of the fingerprint as it was made before
+/// 2026-11-29, verbatim (what the states stored before hold).
+fn structures_before(
+    line: &Line,
+    types: &ohl_structures::StructureLibrary,
+    sections: &ohl_sections::SectionLibrary,
+) -> String {
+    let mut structures = ohl_line::reference::StableHash::default();
+    let mut used: Vec<&str> = line
+        .structures
+        .iter()
+        .filter_map(|s| s.structure_type.as_deref())
+        .collect();
+    used.sort_unstable();
+    used.dedup();
+    for id in used {
+        let Some(t) = types.get(id) else {
+            structures.debug(&(id, "not in the library"));
+            continue;
+        };
+        structures.debug(t);
+        let dir = types
+            .path(id)
+            .and_then(std::path::Path::parent)
+            .map(std::path::Path::to_path_buf)
+            .unwrap_or_default();
+        if let Some(file) = &t.model {
+            match std::fs::read(dir.join(file)) {
+                Ok(bytes) => structures.bytes(&bytes),
+                Err(e) => structures.debug(&e.kind()),
+            }
+        } else if t.members_designed()
+            && let Some(path) = types.path(id)
+            && let Ok(bytes) = std::fs::read(path)
+        {
+            structures.bytes(&bytes);
+        }
+        structures.debug(&ohl_structures_fe::pole::structure_pole(t, &dir, sections));
+    }
+    structures.debug(sections);
+    structures.hex()
+}
+
+/// The fingerprint with its structures' part kept
+/// ([`fingerprint_kept`](super::reference::fingerprint_kept), decided
+/// 2026-11-29) is the fingerprint of before, bit for bit: on the example
+/// line in every weather case, on the line with a type left out and with
+/// a structure without type, kept and made again; a state stored before
+/// (its part pinned, made by the code of before) stays current. The part
+/// is made again when the line places other types or the cross-sections
+/// differ.
+#[test]
+fn the_fingerprint_kept_is_the_fingerprint_of_before() {
+    use super::reference::{StructuresPart, fingerprint, fingerprint_kept};
+    let (line, library, types, sections, weather) = example();
+    // A pole and a cross-section library too (the parts it hashes).
+    let with_sections = ohl_sections::SectionLibrary::load(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/sections"),
+    )
+    .unwrap_or_default();
+    let mut fewer = line.clone();
+    fewer.structures[0].structure_type = None;
+    let mut part = StructuresPart::default();
+    for (l, s) in [
+        (&line, &sections),
+        (&line, &with_sections),
+        (&fewer, &sections),
+        (&line, &sections),
+    ] {
+        for w in &weather {
+            let old = fingerprint(l, &library, &types, s, w);
+            let kept = fingerprint_kept(l, &library, &types, s, w, &mut part);
+            assert_eq!(kept, old, "{}", w.name);
+            assert_eq!(old.structures, structures_before(l, &types, s));
+        }
+    }
+    // Pinned: the part of the example line as the code of before made it
+    // (a state stored then holds it).
+    assert_eq!(
+        StructuresPart::default().of(&line, &types, &sections),
+        PINNED_BEFORE
+    );
+}
+
+/// The reference solve's deflected bodies come from the models its setup
+/// read (2026-11-29: before, the models were read a second time for
+/// them): the models read once, and the same bodies, bit for bit, as made
+/// from the models read again ([`reference_bodies`], the way of before),
+/// at levels 3 and 4 in every weather case of the example line.
+#[test]
+fn the_reference_bodies_from_the_setups_models_are_those_of_before() {
+    let (line, library, types, sections, weather) = example();
+    for level in [
+        ohl_line::StructuresInSolve::Linear,
+        ohl_line::StructuresInSolve::Full,
+    ] {
+        let mut l = line.clone();
+        l.solver.structures = level;
+        for w in &weather {
+            crate::analysis::LOADS.with(|n| n.set(0));
+            let Ok(solved) = solve_reference(
+                &l,
+                &library,
+                &types,
+                &sections,
+                &weather,
+                &w.name,
+                &ohl_wirefe::default_fe_budget(),
+                None,
+                None,
+            ) else {
+                continue;
+            };
+            assert_eq!(
+                crate::analysis::LOADS.with(std::cell::Cell::get),
+                1,
+                "the models read once"
+            );
+            let (bodies, failed) = reference_bodies(&l, &types, &sections, &solved.state, &weather);
+            assert!(!bodies.is_empty(), "{}", w.name);
+            assert_eq!(
+                format!("{:?}", solved.bodies),
+                format!("{bodies:?}"),
+                "{level:?} {}",
+                w.name
+            );
+            assert_eq!(solved.bodies_failed, failed);
+        }
+    }
+}
+
+/// The part pinned (see above).
+const PINNED_BEFORE: &str = "69f24c941206db20927e10e8e0dc6560";

@@ -170,7 +170,11 @@ The window shows the state in use (its case, how many points moved, the
 largest move and where, the structures kept as drawn) and its time: once
 per solve — on the example line about 0.6 s (setup 0.1 s, the case's
 coupled solve 0.5 s in three passes, the deflected bodies 15 ms, an
-unoptimised build); every later rigid solve as fast as before.
+unoptimised build); on a real line of 78 structures about 12 s (the
+structure models read and their member-check plugins prepared 8 s, the
+condensations 1.3 s, the case 0.6 s, the bodies 1 s; 19–21 s before
+2026-11-29, when the bodies read the models a second time); every later
+rigid solve as fast as before.
 
 **No weather case is solved at the click.** Keeping a state, removing
 it, or undoing or redoing either changes every wire solution, so none
@@ -198,7 +202,14 @@ since it was solved): structures as drawn*, and **Solve and keep** solves
 it again. While a structure is dragged it is out of date too. A project
 opened, or a line read on the command line, checks it before anything is
 solved; one that cannot be checked (the weather cases not given) is not
-used, said.
+used, said. Every edit checks it again; the structure types' part of the
+fingerprint (their model files and poles, the cross-sections) is read
+once per reading of the libraries and kept until a library is read again
+or saved (decided 2026-11-29: on a real line of 78 structures the check
+of every edit took 0.65 s on the window's thread, nearly all of it
+reading the models again). A model file changed outside the program is
+therefore noticed when the libraries are next read (a library saved, the
+project opened), not at the next edit.
 
 **What the results say:** *structures as deflected in case "…"
 (calculation level 3): each flexible structure's attachment points moved

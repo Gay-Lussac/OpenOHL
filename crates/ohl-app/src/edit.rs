@@ -142,12 +142,17 @@ impl Model {
             return;
         }
         let folder = self.sections_folder();
-        crate::structure_reference::check_with(
+        // The structures' part of the fingerprint as kept for the
+        // libraries read ([`crate::structure_reference::check`]).
+        let mut part =
+            crate::model::reference_part_for(&self.kept.reference_part, self.revisions.libraries);
+        crate::structure_reference::check_kept(
             &mut self.line,
             &self.library,
             self.types.as_ref().map(|(t, _)| t),
             &folder,
             &cases,
+            &mut part.1,
         );
     }
 
@@ -383,8 +388,9 @@ impl Model {
                 // needed.
                 None
             } else {
-                // The others in the background once the edits have
-                // settled (2026-11-18).
+                // The few shown just before in the background once the
+                // edits have settled; every other case when it is needed
+                // (decided 2026-11-29, [`Model::catch_up`]).
                 Some(Instant::now())
             };
         }
@@ -420,8 +426,9 @@ impl Model {
     /// The weather cases kept up to date at once after an edit: those
     /// shown (the main views, the sections' own, the selection's) and
     /// those a view asked for in the last [`KEEP_LIVE`]; the others are
-    /// solved again when wanted (in the background, or by a check:
-    /// [`Model::ensure_solved`]).
+    /// solved again when wanted (shown, or asked for by a check:
+    /// [`Model::ensure_solved`]; the few shown just before in the
+    /// background, [`Model::catch_up`]).
     pub(crate) fn live_cases(&self) -> std::collections::BTreeSet<usize> {
         let now = Instant::now();
         self.shown_cases

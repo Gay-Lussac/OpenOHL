@@ -85,7 +85,8 @@ pub struct DrawingsWindow {
     pub profile_only: bool,
     /// Required-clearance line above the ground, m.
     pub clearance: Option<f64>,
-    /// The other solved weather cases dashed (else the case shown only).
+    /// Every other weather case dashed, each solved first (else the case
+    /// shown only).
     pub all_cases: bool,
     /// PNG resolution, dpi.
     pub dpi: f64,
@@ -265,7 +266,7 @@ pub struct DrawingSettings {
     pub profile_only: bool,
     /// Required-clearance line above the ground, m.
     pub clearance: Option<f64>,
-    /// The other solved weather cases dashed.
+    /// Every other weather case dashed, each solved first.
     pub all_cases: bool,
     /// PNG resolution, dpi.
     pub dpi: f64,
@@ -1057,10 +1058,20 @@ impl Input {
         } else {
             None
         };
-        // The case shown first (solid), then the other solved ones.
+        // The case shown first (solid), then every other one: each solved
+        // first (in the background while the window is open, `show`),
+        // the sheets waiting for them — never a case left out unsaid.
         let mut order = vec![case];
         if w.all_cases {
-            order.extend((0..model.cases.len()).filter(|&k| k != case && model.cases[k].ready));
+            let pending = model.cases.iter().filter(|c| !c.ready).count();
+            if pending > 0 {
+                return Err(format!(
+                    "{pending} of {} weather cases are being solved (the other weather cases \
+                     drawn too): the sheets follow once they are",
+                    model.cases.len()
+                ));
+            }
+            order.extend((0..model.cases.len()).filter(|&k| k != case));
         }
         // The case shown as the views show it (each section in its display
         // cases); every other case from its own solution, both wind sides
@@ -2744,10 +2755,7 @@ impl DrawingsWindow {
                 self.sheet_preview = on.then_some(n);
             });
             ui.checkbox(&mut self.profile_only, "the profile alone (no plan)");
-            ui.checkbox(
-                &mut self.all_cases,
-                "the other solved weather cases too (dashed)",
-            );
+            ui.checkbox(&mut self.all_cases, "the other weather cases too (dashed)");
             if !self.markers.is_empty() {
                 ui.checkbox(
                     &mut self.markers_on,
@@ -3246,6 +3254,11 @@ impl Drawings {
                 model.want(p.needed(), ctx);
                 // The still-air case of the side lines under the lowest arm.
                 model.want(still_wanted(model, case, &s, &t), ctx);
+            }
+            // The other weather cases drawn too: every case, solved in the
+            // background (not kept up at once by the edits meanwhile).
+            if self.settings().all_cases {
+                model.want_later(0..model.cases.len(), ctx);
             }
         }
         // The sheet preview over the views is drawn again once the

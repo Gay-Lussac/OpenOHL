@@ -3,9 +3,11 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! Tests: an edit from a structure's Edit window re-solves the weather
-//! case shown at once, the others later (decided 2026-11-18: "it
-//! recomputes all weather cases where it could only recompute the
-//! displayed one which would be quicker").
+//! case shown at once, the others when they are needed (decided
+//! 2026-11-18: "it recomputes all weather cases where it could only
+//! recompute the displayed one which would be quicker"; 2026-11-29: the
+//! others not in the background any more, only the few shown just
+//! before).
 
 use super::*;
 
@@ -14,9 +16,10 @@ use super::*;
 /// at once — the first too, whose strings are taken into the insulator
 /// library (a library change: before, every case was solved again there,
 /// in the window's frame); the others are not solved but marked to solve
-/// (nothing shows or uses a stale one), and are worked out in the
-/// background once the edits have settled ([`model::SETTLE`]), then equal
-/// to a full solve of the line. Timings printed (`--nocapture`).
+/// (nothing shows or uses a stale one); once the edits have settled
+/// ([`model::SETTLE`]) the background catch-up leaves them (none was shown
+/// before), and each one asked for equals a full solve of the line.
+/// Timings printed (`--nocapture`).
 #[test]
 fn an_edit_solves_the_case_shown_and_the_others_later() {
     if ohl_render::headless_device().is_err() {
@@ -98,19 +101,29 @@ fn an_edit_solves_the_case_shown_and_the_others_later() {
             .count(),
         0
     );
-    // The edits settled: the others worked out in the background (as the
-    // application does; off in the tests by default).
+    // The edits settled: the catch-up (as the application runs it; off in
+    // the tests by default) solves only cases shown just before — none
+    // here: the others stay pending until needed.
     let r = h.state_mut().ready().unwrap();
+    r.model.recently_wanted.retain(|k, _| *k == shown);
     r.model.catch_up_after = Some(crate::model::SETTLE);
     r.model.edited_at = Some(std::time::Instant::now() - crate::model::SETTLE);
-    let t0 = std::time::Instant::now();
-    while ready(&mut h).iter().any(|r| !r) {
-        assert!(t0.elapsed().as_secs() < 120, "not caught up in 120 s");
+    for _ in 0..5 {
         h.step();
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
-    eprintln!("the other cases caught up in {:.0?}", t0.elapsed());
-    assert_solved_fully(&h.state_mut().ready().unwrap().model);
+    let r = h.state_mut().ready().unwrap();
+    assert!(r.model.edited_at.is_none(), "nothing left to catch up");
+    for (k, c) in r.model.cases.iter().enumerate() {
+        assert_eq!(c.ready, k == shown, "case {k} after the edits settled");
+    }
+    // Each asked for (a check, a table): as a full solve.
+    let t0 = std::time::Instant::now();
+    for k in 0..r.model.cases.len() {
+        r.model.ensure_solved(k);
+    }
+    eprintln!("the other cases asked for: {:.0?}", t0.elapsed());
+    assert_solved_fully(&r.model);
     // Every case shown (asked for by the views): a library read again
     // solves them all at once, as it did every time before 2026-11-18.
     let r = h.state_mut().ready().unwrap();

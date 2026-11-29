@@ -234,6 +234,9 @@ impl GallopingWindow {
         // solved again on it (else the model's solution).
         let local = crate::local_solve::prepare(&model.line, self.local, LOCAL.0);
         let library = model.library.clone();
+        // A case not solved yet (solved when needed, decided 2026-11-29):
+        // solved in the run first, as the model would solve it.
+        let unsolved = !solved.solved_for(false);
         let shapes = solved.shapes.clone();
         let weather = solved.case.clone();
         let case = solved.case.name.clone();
@@ -247,6 +250,9 @@ impl GallopingWindow {
             let mut notes = local.rigid_notes();
             let (mut shapes, failed) = if local.applied() && params.calculation.is_none() {
                 let s = local.solved(&library, weather.clone());
+                (s.shapes, s.failed)
+            } else if unsolved {
+                let s = crate::model::Solved::as_shown(line, &library, weather.clone());
                 (s.shapes, s.failed)
             } else {
                 (shapes, failed)

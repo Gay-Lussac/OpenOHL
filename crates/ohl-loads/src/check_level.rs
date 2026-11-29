@@ -330,6 +330,28 @@ pub fn prepare_check_level(
     done: Option<&(dyn Fn(usize, usize) + Sync)>,
     cancel: Option<&ohl_core::budget::CancelToken>,
 ) -> CheckLevel {
+    prepare_check_level_with(
+        line, library, types, sections, weather, level, budget, done, cancel, None,
+    )
+}
+
+/// [`prepare_check_level`] with the models read already (`analyses`,
+/// from the same structure types and cross-sections; none: read here):
+/// the reference solve reads them once for its setup and its deflected
+/// bodies.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn prepare_check_level_with(
+    line: &Line,
+    library: &ohl_cables::Library,
+    types: &ohl_structures::StructureLibrary,
+    sections: &ohl_sections::SectionLibrary,
+    weather: &[WeatherCase],
+    level: CalculationLevel,
+    budget: &Budget,
+    done: Option<&(dyn Fn(usize, usize) + Sync)>,
+    cancel: Option<&ohl_core::budget::CancelToken>,
+    analyses: Option<std::sync::Arc<crate::analysis::Analyses>>,
+) -> CheckLevel {
     if level == CalculationLevel::Rigid {
         return CheckLevel::rigid_on(line);
     }
@@ -341,8 +363,10 @@ pub fn prepare_check_level(
         .iter()
         .map(|w| LoadCase::from_weather(&w.name))
         .collect();
-    let setup = crate::flexibility::prepare_strung(
-        &strung, library, types, sections, weather, &cases, level, budget, done, cancel,
+    let analyses = analyses
+        .unwrap_or_else(|| std::sync::Arc::new(crate::analysis::Analyses::load(types, sections)));
+    let setup = crate::flexibility::prepare_strung_with(
+        &strung, library, types, weather, &cases, level, budget, done, cancel, analyses,
     );
     CheckLevel {
         level,
