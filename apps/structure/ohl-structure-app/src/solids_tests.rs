@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The 3D view draws the members' steel as the Detail view does (owner
+//! The 3D view draws the members' steel as the Detail view does (decided
 //! 2026-11-05): the same corners at each member end, picked and coloured
 //! as before; worked out once per revision. With `OHL_RENDER_PNG` set,
 //! images of the 3D view and the Detail view of the same joint.
@@ -99,7 +99,7 @@ pub(crate) fn star_tower() -> String {
     )
 }
 
-/// Two angles in a star (owner 2026-11-10: "the double in X corners are
+/// Two angles in a star (decided 2026-11-10: "the double in X corners are
 /// not well drafted as they go into another"): the 3D view and the
 /// close-up draw two angles, a closed prism each (an L: 6 sides and 2
 /// ends of 4 triangles), not one body with the space between the heels
@@ -149,7 +149,7 @@ fn a_star_is_drawn_as_its_two_angles() {
     }
 }
 
-/// The braces at a leg of two angles in a star (owner 2026-11-11: "Go
+/// The braces at a leg of two angles in a star (decided 2026-11-11: "Go
 /// ahead with the braces"): every brace bolted onto the leg at N2 is cut
 /// short of the work point, those lying flat on it seated on one of its
 /// angles, and the Detail view opens on the joint (an image of it with

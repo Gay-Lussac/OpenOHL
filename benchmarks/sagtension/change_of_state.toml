@@ -3,7 +3,7 @@
 # reference_change_of_state.py (numerical tension integral, secant root on
 # log H). Cable: EA = 34.64 MN, alpha = 18.9e-6 /K (Drake-like). Outputs in SI.
 # The cable's own weight (the known state's load) is conserved in every
-# state (owner decision 2026-10-21): per metre of unstressed cable at the
+# state (decided 2026-10-21): per metre of unstressed cable at the
 # known temperature, spread over the span's length; ice as given.
 
 [[case]]

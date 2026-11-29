@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! **One roll for the whole member** (the automatic joint layout's J3,
-//! owner 2026-11-19: "each angle's turn chosen for the whole member: a
+//! decided 2026-11-19: "each angle's turn chosen for the whole member: a
 //! roll that lets both its ends lie flat, the leg bolted allowed to change
 //! between its ends where that is how towers are built"; the same day "you
 //! can do 90 degrees turn or more if necessary").

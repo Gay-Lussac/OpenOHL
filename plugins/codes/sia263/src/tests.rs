@@ -269,8 +269,8 @@ fn a_long_joint_by_hand() {
     );
 }
 
-/// A member whose data gives no bolts or holes (O19 stage 5, the owner's
-/// answer of 2026-11-23, built 2026-11-24): a bolt hole in each leg of an
+/// A member whose data gives no bolts or holes (O19 stage 5, the
+/// decision of 2026-11-23, built 2026-11-24): a bolt hole in each leg of an
 /// angle in the net section (39) until the bolts are known — the default
 /// 20 mm bolt's hole of Table 17, 22 mm: L 60×6 (no root radius), A = 6
 /// (120 − 6) = 684 mm², net 684 − 2 × 22 × 6 = 420 mm², 0.9 × 510 MPa ×
@@ -341,8 +341,8 @@ fn default_bolt_sent_for_holes_in_each_leg() {
     );
 }
 
-/// A built-up member's bearing at member level (O19 stage 5, the owner's
-/// answer of 2026-11-23, built 2026-11-24): L 60×6 counted as two plies,
+/// A built-up member's bearing at member level (O19 stage 5, the
+/// decision of 2026-11-23, built 2026-11-24): L 60×6 counted as two plies,
 /// the M16's bearing (76) on one ply's 6 mm until the plate between is
 /// defined (said not on the safe side), on both with the ends bolted onto
 /// a plate of known thickness.

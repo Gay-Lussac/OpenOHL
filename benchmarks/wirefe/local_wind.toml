@@ -9,7 +9,7 @@
 # Reference: benchmarks/wirefe/reference_broken_wire.py (local_wind) —
 # the load is constant along the span, in a plane tilted from the
 # vertical by atan(f p d k / w) (k the span's stretch, a fixed point: the
-# wind per stretched metre, owner decision 2026-10-21): the closed-form
+# wind per stretched metre, decided 2026-10-21): the closed-form
 # elastic catenary in that plane with the resultant load. Hand check
 # (001): tan(theta) = 14 × 1.000763 / 15.9699 = 0.8773, theta = 41.26°;
 # the factor scales the wind only: 1.5 gives 52.77°, 0 hangs plumb

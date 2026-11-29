@@ -2,18 +2,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! A joint's problems and their fixes (owner, 2026-11-08: "the joint is
+//! A joint's problems and their fixes (decided 2026-11-08: "the joint is
 //! giving a lot of errors and i would like to have a tool to help resolve
 //! errors"). Each problem the joint details find ([`crate::Problem`]) gets
 //! the changes that could fix it — the other face, a turn, the gauge or end
 //! distance that keeps the code's distances, nesting the other way, a cut
 //! worked out — and each is **tried on a copy of the structure** first:
 //! kept only when the problems of the joint are fewer after it and none is
-//! added elsewhere. Since O44 L11 (2026-11-21, the owner: not "this huge
+//! added elsewhere. Since O44 L11 (2026-11-21, decided: not "this huge
 //! list … where buttons don't seem to do much") they are no longer offered
 //! one by one: Joint details' **Solve the clashes** ([`crate::solve`])
 //! tries them after the layout, as one solution. Never a member's steel
-//! pulled back where it is a leg or runs on through the joint (the owner:
+//! pulled back where it is a leg or runs on through the joint (the finding:
 //! a main leg's "steel stops at 17 mm (pulled back)" at a splice was
 //! nonsense).
 

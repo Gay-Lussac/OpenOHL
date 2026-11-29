@@ -9,10 +9,10 @@
 //! `[[point]]` `node` and `offset`, `[[node]]` `kind`; a file is raised
 //! to version 6 when an offset or a kind is written.
 //!
-//! Only **attach joints** take a link (owner decision 2026-10-21): a
+//! Only **attach joints** take a link (decided 2026-10-21): a
 //! joint without a kind is made one in the Joints table (its kind) first.
 //! A joint is an attach joint only while attachment points are on it
-//! (owner 2026-11-16): when the last one leaves (moved to another joint,
+//! (decided 2026-11-16): when the last one leaves (moved to another joint,
 //! unlinked, deleted) it falls back to its plain kind
 //! ([`release_joints`]).
 //! A point cannot be put on a member: [`insert_joint`] puts a joint on
@@ -30,7 +30,7 @@ pub const LINKS_VERSION: i64 = 6;
 /// [`ohl_structures::UNLINKED_POINT_VERSION`]).
 pub const UNLINKED_VERSION: i64 = ohl_structures::UNLINKED_POINT_VERSION as i64;
 
-/// How a point linked to a joint it is not on goes there (owner
+/// How a point linked to a joint it is not on goes there (decided
 /// 2026-11-15: asked whenever it is farther than
 /// [`ohl_structures::ON_JOINT`] from the joint).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -141,7 +141,7 @@ pub fn link_point(
         return Err(why);
     }
     let j = t.joint(joint).ok_or_else(|| format!("no joint {joint}"))?;
-    // A point and a joint are separate objects (owner 2026-11-15): another
+    // A point and a joint are separate objects (decided 2026-11-15): another
     // point's own place is no joint to link to.
     if j.source == JointSource::Point {
         return Err(format!(
@@ -161,7 +161,7 @@ pub fn link_point(
         raise_version(doc, LINKS_VERSION);
     }
     // The joint the point left: no longer an attach joint once nothing is
-    // on it (owner 2026-11-16).
+    // on it (decided 2026-11-16).
     release_joints(doc, left.as_slice());
     Ok(())
 }
@@ -180,7 +180,7 @@ pub fn joint_of(t: &StructureType, label: &str) -> Option<String> {
 /// The joints in `left` (`[[node]]` ids an attachment point has just
 /// left: moved to another joint, unlinked, deleted) that no attachment
 /// point is linked to any more in `doc` fall back to their plain kind
-/// (owner 2026-11-16: "if no attach points are left on the joint then no
+/// (decided 2026-11-16: "if no attach points are left on the joint then no
 /// it shouldn't be attach anymore"): their `kind = "attach"` taken off
 /// (worked out again: a support joint with a `support`, else none), and
 /// an `attachment` naming a point that is no longer there. A joint that
@@ -260,7 +260,7 @@ fn linked_in(doc: &DocumentMut, joint: &str) -> bool {
 }
 
 /// Unlinks attachment point `label`: it keeps its position, standing
-/// alone, linked to no joint (`unlinked = true`, version 17; owner
+/// alone, linked to no joint (`unlinked = true`, version 17; decided
 /// 2026-11-15) — its strings' loads reach no member until it is linked
 /// again.
 pub fn unlink_point(doc: &mut DocumentMut, t: &StructureType, label: &str) -> Result<(), String> {
@@ -279,7 +279,7 @@ pub fn unlink_point(doc: &mut DocumentMut, t: &StructureType, label: &str) -> Re
     p.insert("point", point_value(at));
     p.insert("unlinked", toml_edit::value(true));
     raise_version(doc, UNLINKED_VERSION);
-    // Its joint: no longer an attach joint once nothing is on it (owner
+    // Its joint: no longer an attach joint once nothing is on it (decided
     // 2026-11-16).
     release_joints(doc, left.as_slice());
     Ok(())
@@ -597,7 +597,7 @@ mod tests {
         assert_eq!(doc["version"].as_integer(), Some(6));
         assert!(link_point(&mut doc.clone(), &t, "A1", "N1", [0.0; 3]).is_err());
         assert!(link_point(&mut doc.clone(), &t, "A1", "N9", [0.0; 3]).is_err());
-        // Unlinked: where it was, standing alone (no joint at all; owner
+        // Unlinked: where it was, standing alone (no joint at all; decided
         // 2026-11-15), the file raised to 17.
         unlink_point(&mut doc, &t, "A1").unwrap();
         let t = read(&doc);
@@ -607,7 +607,7 @@ mod tests {
         assert!(!has(&doc, "point", "label", "A1", "node"));
         assert!(has(&doc, "point", "label", "A1", "unlinked"));
         assert_eq!(doc["version"].as_integer(), Some(17));
-        // Its last point gone, N2 is no attach joint any more (owner
+        // Its last point gone, N2 is no attach joint any more (decided
         // 2026-11-16): made one again to take the link.
         assert!(!has(&doc, "node", "id", "N2", "kind"));
         assert_eq!(t.joint("N2").unwrap().kind, None);
@@ -623,7 +623,7 @@ mod tests {
         assert!(!has(&doc, "point", "label", "A1", "offset"));
     }
 
-    /// The link follows edits (owner decision 2026-10-21): a point on a
+    /// The link follows edits (decided 2026-10-21): a point on a
     /// joint moved (the table, a drag) stays on it, its offset the new
     /// distance, the joint where it was; moved back onto it: no offset;
     /// the joint moved takes the point along (its offset kept); with a
@@ -663,7 +663,7 @@ mod tests {
         assert_eq!(read(&free).point_local("A1", None), Some([3.0, 0.0, 21.0]));
     }
 
-    /// Linking a point that is not on the joint (owner 2026-11-15): within
+    /// Linking a point that is not on the joint (decided 2026-11-15): within
     /// 1 mm onto it without a question; farther, asked — onto it (no
     /// offset, the point moves) or its position kept (the offset). A point
     /// and a joint of the same name are separate: point N2 linked to joint
@@ -712,7 +712,7 @@ mod tests {
     }
 
     /// A joint is an attach joint only while attachment points are on it
-    /// (owner 2026-11-16): moved to another joint (onto it or its position
+    /// (decided 2026-11-16): moved to another joint (onto it or its position
     /// kept), unlinked, deleted, a point of a file written before moved
     /// off the joint at its place — the joint left falls back to its plain
     /// kind once its last point is gone (none, or support with a
@@ -803,7 +803,7 @@ mod tests {
         assert!(joint_of(&t, "N4").is_none());
     }
 
-    /// A string hangs from an attachment point, never from a joint (owner
+    /// A string hangs from an attachment point, never from a joint (decided
     /// 2026-11-15): a string whose top names a joint is refused, said.
     #[test]
     fn a_string_never_hangs_from_a_joint() {

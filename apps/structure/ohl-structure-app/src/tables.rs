@@ -63,7 +63,7 @@ pub(crate) fn text_cell(
 }
 
 /// The Analysis row's switch of what the tension-only members carry in
-/// compression (`[analysis] tension_compression = "none"`, owner
+/// compression (`[analysis] tension_compression = "none"`, decided
 /// 2026-11-15).
 pub(crate) const TENSION_NO_COMPRESSION: &str = "tension-only: no compression";
 
@@ -79,7 +79,7 @@ const TENSION_NO_COMPRESSION_HELP: &str = "Ticked: the tension-only members (kin
      tension_compression = \"none\" in [analysis] (structure file version 14); every check \
      takes it, OHL-Design's structure usage too";
 
-/// The Analysis row's redundant force (`[analysis] redundant_force`, owner
+/// The Analysis row's redundant force (`[analysis] redundant_force`, decided
 /// 2026-11-15): what it does to the results.
 const REDUNDANT_FORCE_HELP: &str = "Optional, off when empty. A percentage (e.g. 2.5): every \
      redundant member (class redundant) is also checked for that share of the compression in \
@@ -92,7 +92,7 @@ const REDUNDANT_FORCE_HELP: &str = "Optional, off when empty. A percentage (e.g.
      check takes it, OHL-Design's structure usage too";
 
 /// The Analysis row's default minimum bolt distances
-/// (`[default_bolt_minimums]`, owner 2026-11-18, third round): what they
+/// (`[default_bolt_minimums]`, decided 2026-11-18, third round): what they
 /// do (the settings say their effect).
 const DEFAULT_BOLT_MINIMUMS_HELP: &str = "Default minimum, assumed, not a code's: the end, \
      edge and spacing of bolts in bolt diameters (empty: 1.5, 1.5 and 3) that the bolt tools, \
@@ -106,7 +106,7 @@ const DEFAULT_BOLT_MINIMUMS_HELP: &str = "Default minimum, assumed, not a code's
      edge than the code allows; said wherever shown). Writes \
      [default_bolt_minimums] (structure file version 18); instant (no calculation)";
 
-/// The Analysis row's climbing load (`[analysis] climbing_load`, owner
+/// The Analysis row's climbing load (`[analysis] climbing_load`, decided
 /// 2026-11-15): what it does to the results.
 const CLIMBING_LOAD_HELP: &str = "Optional, off when empty. A force (e.g. 1100 N, ASCE 10-97 \
      commentary C2.2): every member but cables, whatever its slope, is checked for that \
@@ -195,7 +195,7 @@ fn zoom_id() -> egui::Id {
 }
 
 /// The row double-clicked since the last call, if any: the 3D view zooms
-/// on it (owner 2026-11-04).
+/// on it (decided 2026-11-04).
 pub(crate) fn take_zoom(ctx: &egui::Context) -> Option<Handle> {
     ctx.data_mut(|d| d.remove_temp::<Option<Handle>>(zoom_id()))
         .flatten()
@@ -357,7 +357,7 @@ fn post_cell(
         if !s.hinged {
             return;
         }
-        // Owner, 2026-11-15: frictionless by default, a friction moment
+        // Decided 2026-11-15: frictionless by default, a friction moment
         // when needed.
         let mut on = s.hinge_friction_nm.is_some();
         let mut f = s.hinge_friction_nm.unwrap_or(100.0);
@@ -884,7 +884,7 @@ impl StructureApp {
     }
 
     /// The attachment points: label, where (typed: a point on a joint
-    /// stays on it, its offset follows — owner decision 2026-10-21), its
+    /// stays on it, its offset follows — decided 2026-10-21), its
     /// joint, its offset from it (typed for one on a joint), the offset's
     /// length, the strings hanging from it; a row's menu links or unlinks
     /// it.
@@ -1900,7 +1900,7 @@ impl StructureApp {
             {
                 self.message = Some((e, true));
             }
-            // What the tension-only members carry in compression (owner
+            // What the tension-only members carry in compression (decided
             // 2026-11-15): up to their buckling load (the default) or
             // nothing.
             let mut none = analysis
@@ -1917,7 +1917,7 @@ impl StructureApp {
             {
                 self.message = Some((e, true));
             }
-            // The optional checks (owner 2026-11-15), off when empty.
+            // The optional checks (decided 2026-11-15), off when empty.
             ui.label("redundant force [%]");
             let current = field_text(analysis.get("redundant_force"));
             if let Some(typed) = text_cell(
@@ -2072,7 +2072,7 @@ impl StructureApp {
         // A row of its own (the Analysis row above keeps its width).
         ui.horizontal_wrapped(|ui| {
             // The default minimum bolt distances where no code gives any
-            // (owner 2026-11-18, third round): editable, said as assumed.
+            // (decided 2026-11-18, third round): editable, said as assumed.
             ui.label("default bolt minimums [d]")
                 .on_hover_text(DEFAULT_BOLT_MINIMUMS_HELP);
             let given = t.default_bolt_minimums;

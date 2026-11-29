@@ -190,7 +190,7 @@ fn from_edge(outline: &[[f64; 3]], n: [f64; 3], q: [f64; 3]) -> f64 {
 }
 
 /// Where no code gives minimums (the simple check) the bolt tools and the
-/// plate outline keep the structure's default minimums (owner 2026-11-18,
+/// plate outline keep the structure's default minimums (decided 2026-11-18,
 /// third round): 1.5, 3 and 1.5 bolt diameters to start with, the file's
 /// `[default_bolt_minimums]` when given — said as "default minimum,
 /// assumed, not a code's"; the drawing's pitch and end distance not given
@@ -327,7 +327,7 @@ fn a_plate_keeps_the_codes_distances_from_its_bolts() {
     );
 }
 
-/// Two plates at one joint, welded together (owner 2026-11-04: a welded
+/// Two plates at one joint, welded together (decided 2026-11-04: a welded
 /// plate is several plates welded together): each drawn round its own
 /// members' bolts, both of one welded plate; the face view says so.
 #[test]
@@ -371,7 +371,7 @@ section = "UA-83x52x6"
 design = { class = "bracing", bolts = { diameter = "16 mm", count = 2 } }
 "#;
 
-/// "Make a welded plate for every member" (owner 2026-11-04: "the
+/// "Make a welded plate for every member" (decided 2026-11-04: "the
 /// 'welded plate' should just mean that multiple plates are welded to be
 /// able to reach every member bolts that come on the joint"): a plate per
 /// face the members arrive in (D1 in y = 1, D2 in x = 0), welded
@@ -442,7 +442,7 @@ fn a_welded_plate_reaches_every_members_bolts() {
 }
 
 /// The gauge lines from the holes in one section of the member's design
-/// data (owner 2026-11-04: a tower program's export gives the holes, not
+/// data (decided 2026-11-04: a tower program's export gives the holes, not
 /// the lines): one leg bolted, a line per hole; both legs, half of them
 /// per leg; at most three; none: one, assumed.
 #[test]
@@ -480,7 +480,7 @@ fn the_gauge_lines_come_from_the_holes() {
     assert_eq!((n, s), (Some(1), Source::Assumed));
 }
 
-/// A member a quarter turn off what it bolts onto (owner 2026-11-04:
+/// A member a quarter turn off what it bolts onto (decided 2026-11-04:
 /// "some of the representation automatically built from the import seem
 /// wrong in that regard"): Joint details says so, and its roll turned by
 /// the turn found lays it flat. The diagonal D1 bolted by its long leg
@@ -727,7 +727,7 @@ fn a_library_bolt_is_taken_from_the_library() {
 }
 
 /// A plate without an outline lies in the face of the bolts onto it, in
-/// the Joint view as in the export (owner 2026-11-02: "make the joint view
+/// the Joint view as in the export (decided 2026-11-02: "make the joint view
 /// follow the export for plates").
 #[test]
 fn a_plate_lies_in_its_bolts_face_as_exported() {
@@ -754,7 +754,7 @@ fn a_plate_lies_in_its_bolts_face_as_exported() {
     }
 }
 
-/// The member view (owner 2026-11-02: "see live the impacts on the bar's
+/// The member view (decided 2026-11-02: "see live the impacts on the bar's
 /// resistance"): the member's two ends as the joints see them, its leg
 /// laid flat with the holes of both ends, its tension capacity rising
 /// when an end's bolts go from one to three (the bolts' shear governing).
@@ -800,7 +800,7 @@ fn a_member_shows_both_ends_and_its_capacity_follows_the_bolts() {
     assert!(crate::member_capacity(&text, &library(), &bolts, "nope").is_err());
 }
 
-/// Where a member's steel stops (owner 2026-11-02: "the forces should all
+/// Where a member's steel stops (decided 2026-11-02: "the forces should all
 /// align at one point in the joint even if the member has to stop before
 /// to fit it in place"): worked out so the diagonal clears the leg's heel,
 /// its bolts measured from there; given, it is the given; a shift moves
@@ -866,7 +866,7 @@ fn the_steel_stops_where_it_fits_and_a_shift_moves_the_end() {
     assert!((moved - 0.02).abs() < 1e-9, "{moved}");
 }
 
-/// A member bolted onto a gusset plate (owner 2026-11-02: "wouldn't it be
+/// A member bolted onto a gusset plate (decided 2026-11-02: "wouldn't it be
 /// better to also have it on the plate?"): its leg bolted lies in the
 /// plate's plane (the plane of the members onto it and the joint's leg),
 /// so its bolts go square through the plate, and the plate lies in their
@@ -901,7 +901,7 @@ fn a_member_onto_a_plate_lies_flat_on_it() {
     }
 }
 
-/// A plate in a bolt's grip is drawn (owner 2026-11-04: "the bolts get
+/// A plate in a bolt's grip is drawn (decided 2026-11-04: "the bolts get
 /// longer but without a plate"): the member's bolts clamp its thickness,
 /// its outline lies in their face, and it runs through its thickness away
 /// from the member — exactly where the member was moved off the joint's
@@ -1026,7 +1026,7 @@ fn heel_of(d: &crate::JointDetails, joint: &str, a: &crate::Arrival) -> [f64; 3]
     [0, 1, 2].map(|k| j[k] + a.offset[k] + p.axes[1][k] * g.heel[0] + p.axes[2][k] * g.heel[1])
 }
 
-/// A lap joint (owner 2026-11-05): the smaller angle heel into heel in the
+/// A lap joint (decided 2026-11-05): the smaller angle heel into heel in the
 /// larger, its heel 7 mm (the larger's thickness) along both the larger's
 /// legs from the larger's heel; the bolts clamp 5 + 7 mm; the larger runs
 /// on past the work point over the bolts; it fits (45 ≤ 46 mm).
@@ -1216,7 +1216,7 @@ pitch = "50 mm"
 end_distance = "30 mm"
 "#;
 
-/// A double cover splice (owner 2026-11-05): the bolts clamp the leg and
+/// A double cover splice (decided 2026-11-05): the bolts clamp the leg and
 /// the inner cover (7 + 8 mm) and the outer cover (8 mm); each cover lies
 /// on its face of the leg (outer: the heel's plane; inner: 7 mm in, clear
 /// of the root: from 7 + 8 = 15 mm across), round both members' bolts,
@@ -1321,7 +1321,7 @@ fn a_continuous_member_is_one_part() {
 }
 
 /// A member end without bolts is seated on what it bolts onto as one
-/// with bolts is (owner 2026-11-05: "draw them at the right place in
+/// with bolts is (decided 2026-11-05: "draw them at the right place in
 /// 3d"): the diagonal at N2 sits on the leg's face, not on its work line.
 #[test]
 fn an_end_without_bolts_is_seated_on_what_it_bolts_onto() {
@@ -1434,7 +1434,7 @@ fn both_legs_bolted_put_bolts_on_each_side_of_the_corner() {
     assert!(a.other_points.is_empty());
 }
 
-/// Owner, 2026-11-08: "a member bolted to both [plates] with a 90°
+/// Decided 2026-11-08: "a member bolted to both [plates] with a 90°
 /// difference … on 2 different plates if not welded" — both legs bolted,
 /// the leg on `onto` (G1) and the other leg on a plate of its own
 /// (`other_onto`, G2): G2 gathers the other leg's bolts (its outline round

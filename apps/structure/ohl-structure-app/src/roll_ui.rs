@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! A member's roll, its correction angle about its axis (owner
+//! A member's roll, its correction angle about its axis (decided
 //! 2026-11-04: "i need to have a correction angle for the members to
 //! rotate them on their axis as one face need to come in contact with the
 //! plates so usually flat"): degrees typed, a quarter turn either way, a

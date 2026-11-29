@@ -9,7 +9,7 @@
 //! - Shared towers: the list, who may edit one, a line's twins;
 //! - the map: a region drawn (a crossing one refused) as an assignment's
 //!   scope; the background asks nothing while its URL is empty, then one
-//!   image of the view from the owner's own server (a local one here);
+//!   image of the view from an own server (a local one here);
 //! - Lines: one exported and fetched in pieces into a file, imported back
 //!   as a new line with its report (the admin joined again after their own
 //!   rights changed);
@@ -283,7 +283,7 @@ fn the_pages_of_stages_c_to_f() {
     h.state_mut().finish_region();
     assert_eq!(h.state().page, Page::Assignments);
     assert_eq!(h.state().pages.scope.region.as_ref().map(Vec::len), Some(5));
-    // The owner's own map server: one image of the view once it rests.
+    // An own map server: one image of the view once it rests.
     let (url, seen) = map_server();
     open_page(&mut h, Page::Map);
     h.state_mut().map.background.url = url;

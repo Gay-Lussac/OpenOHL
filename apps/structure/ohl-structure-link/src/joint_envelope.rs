@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The end releases and the bolt slip never lower a usage (stage 4.4
-//! follow-up of the joint details, 2026-11-24; the owner's question 2 of
+//! follow-up of the joint details, 2026-11-24; the decision on question 2 of
 //! 2026-11-23, "build it before the slip is used in design"; built, in
 //! active development, not approved yet). A run with either option solves
 //! every case without it too (for its effect); [`envelope`] keeps, per

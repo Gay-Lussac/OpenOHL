@@ -6,7 +6,7 @@
 //! structures — members, joints and the bolt tools' minimum distances —
 //! as a plugin (`structure-code-plugin` world): the code OpenOHL's core
 //! had (`ohl_structures_fe::sia263`, its branches of `check`, `plates`
-//! and `bolt_rules`), moved out of the core unchanged (owner 2026-11-17:
+//! and `bolt_rules`), moved out of the core unchanged (decided 2026-11-17:
 //! "yes go ahead with your recommendations"; moved 2026-11-18). Built, in
 //! active development, not approved yet.
 //!

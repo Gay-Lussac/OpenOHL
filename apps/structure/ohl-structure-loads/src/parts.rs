@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The two parts of a structure load case (owner, 2026-10-25; spec:
+//! The two parts of a structure load case (decided 2026-10-25; spec:
 //! `docs/development/structure-load-cases-spec.md`): **line forces**
 //! (`[[load_case.line]]`: a line result's forces at the attachment
 //! points, a factor per axis, points turned off) and **loads on the
@@ -143,7 +143,7 @@ pub const SPAN_SHARE_ASSUMPTION: &str = "the back/ahead spans' horizontal pull t
 
 /// Line forces (part 1): a line result's forces at the attachment points
 /// (unfactored, as the line sends them), a factor on each axis — and,
-/// since version 4 (owner, 2026-11-10), the share of the back and of the
+/// since version 4 (decided 2026-11-10), the share of the back and of the
 /// ahead spans' horizontal pull taken (`back`, `ahead`, percent). Per
 /// point, before the factors:
 ///
@@ -172,7 +172,7 @@ pub struct LineForces {
     /// Only the points carrying these sets (empty: every point).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sets: Vec<u32>,
-    /// Points (labels) whose line forces are left out (owner: works on
+    /// Points (labels) whose line forces are left out (decided: works on
     /// the line with a conductor removed).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub off: Vec<String>,
@@ -263,7 +263,7 @@ impl LineForces {
 
 /// Where the wind on the body comes from (looking ahead along the line):
 /// the four main directions and the four between them, at 45°, or any
-/// angle (the line's load cases, version 5 of the line-values file; owner
+/// angle (the line's load cases, version 5 of the line-values file; decided
 /// 2026-11-03). Written as a name (`"left"`, `"ahead_right"`…) or the
 /// angle in degrees the wind comes from: 0 from the right, 90 from ahead,
 /// 180 from the left, 270 from behind (`from = 30.0`); older files, names
@@ -570,7 +570,7 @@ impl IceLoad {
     /// Its weight per metre of a member whose outline has `perimeter`
     /// (m; needed for a thickness), N/m, before the factor: a thickness t
     /// all round the outline (its full perimeter P, an angle's inside
-    /// faces too: owner, 2026-10-25, conservative) is ρ·g·(P·t + π·t²);
+    /// faces too: decided 2026-10-25, conservative) is ρ·g·(P·t + π·t²);
     /// a load per metre as given.
     pub fn weight_per_metre(&self, perimeter: Option<f64>) -> Result<f64, String> {
         match (self.thickness, self.density, self.load) {
@@ -633,7 +633,7 @@ impl PointLoad {
 }
 
 /// Snow on members (version 5 of the line-values file, from a line load
-/// case's snow on the structures; owner 2026-11-03): a load per m² on
+/// case's snow on the structures; decided 2026-11-03): a load per m² on
 /// each member's plan — its width seen from above times its length
 /// projected on the ground (a vertical member none) — down, the rule of
 /// the line's own structure checks (`ohl_loads`, theory: Ice and snow on
@@ -717,7 +717,7 @@ impl OwnLoads {
     }
 
     /// How much wider member `id` is for the wind, m: 2·t of each ice
-    /// given as a thickness on it (owner, 2026-10-25: conservative).
+    /// given as a thickness on it (decided 2026-10-25: conservative).
     pub fn widening(&self, id: &str) -> f64 {
         self.ice
             .iter()

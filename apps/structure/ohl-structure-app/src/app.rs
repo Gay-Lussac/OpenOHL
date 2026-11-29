@@ -704,7 +704,7 @@ impl StructureApp {
             // inventory.
             if ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) {
                 // A tool's window open (or the inventory): it is closed,
-                // nothing done (owner, 2026-11-14). Else over the Detail
+                // nothing done (decided 2026-11-14). Else over the Detail
                 // view (or with it in front): back from a member to its
                 // joint first.
                 if !self.close_tool_window() && !self.detail_escape(ctx) {
@@ -808,7 +808,7 @@ impl StructureApp {
         Some((next, needed, advice))
     }
 
-    /// The header above the panels (owner: UI review step 1, 2026-10-26):
+    /// The header above the panels (UI review step 1, 2026-10-26):
     /// the file's name (its full path on hover), the level, unsaved, a
     /// button "N to do" bringing the To do list (the Level panel) to the
     /// front; the placed structure's loads; a file that does not read.
@@ -837,9 +837,9 @@ impl StructureApp {
                 ui.colored_label(ui.visuals().warn_fg_color, "* unsaved");
             }
             ui.separator();
-            // Level 4 by what it adds (owner 2026-11-11); with provisional bolts
+            // Level 4 by what it adds (decided 2026-11-11); with provisional bolts
             // (the joint layout's, not chosen yet) level 3 for the joint
-            // details (owner 2026-11-18; the core's level since the third
+            // details (decided 2026-11-18; the core's level since the third
             // round, said here as everywhere the level is shown).
             let provisional = t.level_note().map(|_| t.provisional_bolts().len());
             let (level, chip) = match (d, provisional) {

@@ -10,7 +10,7 @@ closed-form segments used in Rust:
     s' = sqrt(1 + p^2),  I' = H (1 + p^2)   (I = integral of T ds)
 integrated with RK4 (fixed step), shooting on the start slope with the
 secant method; change of state with a secant on log(H). Fixed iteration caps.
-The cable's own weight w_base is conserved (owner decision 2026-10-21): per
+The cable's own weight w_base is conserved (decided 2026-10-21): per
 metre of the span's length it is w_base / k, k = exp(alpha dt)(1 + Tmean/EA)
 (a fixed point); markers and partial ice as given.
 

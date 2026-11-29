@@ -3,7 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 //! Example OpenOHL field-presets plugin (`field-preset-plugin` world;
-//! owner 2026-10-31: "a plugin that can cluster buildings (groups of
+//! decided 2026-10-31: "a plugin that can cluster buildings (groups of
 //! survey data points) and then preset the calculations of the cuts in
 //! the electric and magnetic field to export the 2D cuts at the exact
 //! points it's needed"). Built, in active development, not approved yet.

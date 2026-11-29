@@ -50,8 +50,8 @@ catenaries and Irvine's closed-form elastic element):
   load), which fixes each span's unstressed length; a weather case then
   scales it by exp(alpha (t - t_stringing)) and loads it per unit of that
   length: the own weight w exp(-alpha (t - t_stringing)) (the span keeps
-  its weight, owner decision 2026-10-21); the ice and wind per metre of the
-  stretched span (owner decision 2026-10-21): per unit unstressed length
+  its weight, decided 2026-10-21); the ice and wind per metre of the
+  stretched span (decided 2026-10-21): per unit unstressed length
   times the span's stretch k = L / L0, its real length L = L0 + int|F| ds
   / EA from the same quadrature, a fixed point solved inside each span's
   force evaluation (the Rust code iterates whole solves instead).
@@ -60,7 +60,7 @@ catenaries and Irvine's closed-form elastic element):
   and ruling-span models spread it over the stretched span (w / k per
   metre, k the stretch, a fixed point), see conserved_span().
 * The wire library's mass per length is the data sheet's, at its reference
-  temperature (20 degC unless the cable gives one; owner decision
+  temperature (20 degC unless the cable gives one; decided
   2026-10-21): strung at t_s, a metre of unstressed cable holds
   m exp(-alpha (t_s - t_ref)) (the linear finite elements) or
   m (1 + eps0(t_ref)) / (1 + eps0(t_s)) (the additive strain of the
@@ -299,7 +299,7 @@ def tension_for_sag(S, h, w, D):
 
 # ------------------------------------------------------- change of state, RS
 #
-# The cable's own weight is conserved (owner decision 2026-10-21): it is per
+# The cable's own weight is conserved (decided 2026-10-21): it is per
 # metre of unstressed cable at the known (stringing) state's temperature,
 # so a span weighs w0 L0 in every state. The catenary takes its load per
 # metre of stretched cable: the own weight w0 / k with k the span's length
@@ -706,7 +706,7 @@ T_DATASHEET = 20.0  # the wire library's mass: at 20 degC unless the cable says
 
 def strung_mass(mass, alpha, t_s, t_ref=T_DATASHEET, additive=False):
     """Mass per metre of unstressed cable at the stringing temperature t_s
-    from the data sheet's at t_ref (owner decision 2026-10-21): the thermal
+    from the data sheet's at t_ref (decided 2026-10-21): the thermal
     length between them, exp(alpha (t_s - t_ref)) (multiplicative: the
     linear finite elements) or (1 + eps0(t_s)) / (1 + eps0(t_ref)) with
     eps0(t) = alpha (t - 20 degC) (additive: the ruling-span method)."""
@@ -1010,7 +1010,7 @@ def insulator_cases():
 
 def pivot_jumper(mass):
     """A pivoting post holding only a jumper's end, solved together with it
-    (owner decision 2026-11-15): a hinged post from A1 (0, 0, 10) to its top,
+    (decided 2026-11-15): a hinged post from A1 (0, 0, 10) to its top,
     given at (0, -1.5, 10), 450 N, braced from A2 (0, 0, 11.5), 200 N (both
     rigid): it turns about the vertical through A1 and A2, its top on the
     circle of radius 1.5 m at z = 10. A jumper of the textbook cable, 4.0 m
@@ -1076,7 +1076,7 @@ def pivot_jumper(mass):
 
 
 def pivot_section(mass):
-    """A pivoting post (owner decision 2026-11-15): two spans along x from
+    """A pivoting post (decided 2026-11-15): two spans along x from
     fixed dead-ends at (0, -1.5, 28.4) and (600, -1.5, 28.4), clipped in
     with 300.70 m and 300.40 m of wire at 10 degC, solved at 10 degC in
     still air. At x = 300 a hinged post from A1 (300, 0, 28.4) to the clamp
@@ -1437,7 +1437,7 @@ def heated_span_cases():
 
 def weight_reference_cases():
     """tbwref-001...002: the data sheet's weight at another temperature than
-    the stringing one (owner decision 2026-10-21)."""
+    the stringing one (decided 2026-10-21)."""
     print("== the weight's reference temperature ==")
     d, EA, alpha = CABLE["d"], CABLE["EA"], CABLE["alpha"]
     w0 = CABLE["mass"] * G
@@ -1507,7 +1507,7 @@ def iced_span_cases():
     """tbice-001: a level 300 m span between fixed wire points at 30 m,
     strung at 25 kN at 10 degC (the cable's mass given at 10 degC: the same
     weight as tbcos-002), 12 mm glaze ice at -5 degC, by the finite
-    elements: its ice per metre of the stretched span (owner decision
+    elements: its ice per metre of the stretched span (decided
     2026-10-21). Against the closed form (tbcos-002), the exact
     integration of ice following the local stretch, and the model before
     (ice per unstressed metre)."""

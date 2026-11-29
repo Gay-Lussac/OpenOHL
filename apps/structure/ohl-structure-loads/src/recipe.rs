@@ -18,11 +18,11 @@ use crate::parts::{LineForces, OwnLoads, PART_BLOCK};
 
 /// `format` of a structure load-case file.
 pub const STRUCTURE_LOAD_CASE_FILE_FORMAT: &str = "ohl-structure-load-cases";
-/// Newest format version read. Version 4 (owner, 2026-11-10) adds the
+/// Newest format version read. Version 4 (decided 2026-11-10) adds the
 /// shares of the back and ahead spans' pull a case's line forces take
 /// (`back`, `ahead` of `[[load_case.line]]`, percent) and the line
-/// quantities of those pulls (`pull_back_transverse`, …). Version 3 adds a case's two parts (owner,
-/// 2026-10-25): line forces (`[[load_case.line]]`) and loads on the
+/// quantities of those pulls (`pull_back_transverse`, …). Version 3 adds a case's two parts
+/// (decided 2026-10-25): line forces (`[[load_case.line]]`) and loads on the
 /// structure itself (`[load_case.structure]`). Version 2 adds the line
 /// quantities `structure_wind` and `structure_wind_factored` (a surface
 /// load taking the line case's wind on the structure body). A file is

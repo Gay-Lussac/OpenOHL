@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Solve the clashes after the run** (O44 L30, the owner, 2026-11-26:
+//! **Solve the clashes after the run** (O44 L30, decided 2026-11-26:
 //! "Okay go ahead with the second run then"; L27's question 4: a pass after
 //! a run that solves every joint left with clashes, applied only where
 //! every joint around is no worse). Built, in active development, not

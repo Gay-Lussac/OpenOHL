@@ -791,7 +791,7 @@ pub fn pair_force(force: f64, x: &Extra, l: f64, e: f64) -> f64 {
 }
 
 /// The checks of a weld with its **sides** (2026-11-25, roadmap O44 J7b,
-/// the owner's decision of 2026-11-19): `sides` 1 — one fillet on one side
+/// the decision of 2026-11-19): `sides` 1 — one fillet on one side
 /// of the plate, as [`weld_with`] takes every weld (its throat bent across
 /// by the moment about the seam, its root opened: an engineering model,
 /// elastic, no plastic reserve, on the safe side; SIA 263 6.3.6.5 asks to

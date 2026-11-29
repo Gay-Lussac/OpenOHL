@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The Member details panel (owner 2026-11-02: "the same view of the
+//! The Member details panel (decided 2026-11-02: "the same view of the
 //! members as for the joints where we could define where the holes and
 //! bolts are and that it would directly be shown on the joint side … see
 //! live the impacts on the bar's resistance"): a tower's member — the one
@@ -278,7 +278,7 @@ impl StructureApp {
             }
         }
         // The aid shows the member with its joint details; the run may
-        // take the simple form (owner 2026-11-11): said.
+        // take the simple form (decided 2026-11-11): said.
         let simple = self.file.as_ref().is_some_and(|f| {
             let t = f.structure();
             !t.connections.is_empty() && !t.joint_details_taken()
@@ -576,7 +576,7 @@ pub fn paint_member(
 }
 
 /// A member without a leg to lay flat, painted into `rect` from the side
-/// (owner 2026-11-10: "the member view doesn't work" — it was empty for
+/// (decided 2026-11-10: "the member view doesn't work" — it was empty for
 /// these): each piece of its steel (a built-up section's parts, the gap
 /// between them open) seen along its section's z, from where it stops at
 /// one end to where it stops at the other (its two ends enlarged with a

@@ -58,7 +58,7 @@ pub const RECORD_ID: &str = "joint-layout";
 pub const RECORD_KIND: &str = ohl_structure_edit::body::JOINT_LAYOUT_KIND;
 
 /// The record's mark of a plate made in its member's own plane, welded to
-/// a flat plate (`made`; the owner's step 4, 2026-11-19): the joint details
+/// a flat plate (`made`; the layout's step 4, 2026-11-19): the joint details
 /// seat its member on the plate's outline, lifted along the flat plate's
 /// normal ([`crate::joints`]).
 pub const OWN_PLANE: &str = "own_plane";
@@ -118,7 +118,7 @@ pub const FIRST_END_NOTE: &str = "turned from the end it lay flat at to lie flat
 
 /// An end's mark in the record: bolted flat though its leg lies a few
 /// degrees off the flange it bolts onto, pulled in by its bolts (O44 L34,
-/// the owner's answer 5, [`crate::EndPlan::pulled`]) — "pulled_flat=3.4",
+/// decision 5, [`crate::EndPlan::pulled`]) — "pulled_flat=3.4",
 /// that angle in degrees. The joint details draw such an end lying flat
 /// ([`crate::joints`]). A mark only: no field of the file.
 pub const PULLED: &str = "pulled_flat=";
@@ -203,7 +203,7 @@ pub struct LayoutRecord {
     /// held by later runs (never turned again); a row still current is not
     /// decided again.
     pub own_turns: BTreeMap<String, crate::own_turns::OwnTurnRow>,
-    /// The option **estimated eccentricities** (O45, owner 2026-11-19;
+    /// The option **estimated eccentricities** (O45, decided 2026-11-19;
     /// `estimated_eccentricities = true`, written only when on): at level
     /// 3 the analysis takes the member ends' eccentricities the layout's
     /// planner estimates ([`crate::eccentricities`]); off by default.
@@ -870,7 +870,7 @@ fn unplace(t: &mut toml_edit::Table) {
 
 /// The member ends of structure `t` whose bolts are provisional (the
 /// layout's, until the code step chooses bolts): a tower with any stays at
-/// level 3 for the joint details (owner 2026-11-18, question 6) — read by
+/// level 3 for the joint details (decided 2026-11-18, question 6) — read by
 /// the core since the third round
 /// ([`ohl_structures::StructureType::provisional_bolts`], so that every
 /// application and the command line give level 3).
@@ -1042,7 +1042,7 @@ pub fn lay_out_loads(
     if let Some(n) = crate::practice::thicker_run_note(thicker) {
         run.notes.push(n);
     }
-    // (L29, the owner's L24 question 4) The run's own gap, pull-back and
+    // (L29, L24's decision 4) The run's own gap, pull-back and
     // shift where they go beyond the practice given: said, kept.
     if let Some(n) = crate::practice::beyond_note(ask.settings) {
         run.notes.push(n);
@@ -1222,7 +1222,7 @@ fn chord_turned(text: &str, ask: &RunAsk<'_>) -> Result<LayoutRun, String> {
             let (e1, p1) = total(sums(g, &r));
             words.push(format!(
                 "{}: its joints lay out {e1} ends on {p1} plates (before {e0} on {p0}); its \
-                 roll written turned (a chord's roll: Orient angles' — the owner decides)",
+                 roll written turned (a chord's roll: Orient angles' — the user decides)",
                 g.words
             ));
         }
@@ -1263,7 +1263,7 @@ fn lay_out_with(text: &str, ask: &RunAsk<'_>, cut: bool) -> Result<LayoutRun, St
     )
 }
 
-/// The layout's planner **relaxed** (O45 A1, owner 2026-11-19): the
+/// The layout's planner **relaxed** (O45 A1, decided 2026-11-19): the
 /// joints asked planned as a run plans them — the automatic values taken
 /// out, the members turned flat where that helps, each joint searched —
 /// and nothing written: no clash rounds, the file's text unchanged, every
@@ -1413,7 +1413,7 @@ fn lay_out_once(
     // The members the layout turned before, at the joints asked: back to
     // the roll they had (a run again starts from the same) — unless an end
     // of theirs not asked is laid out with that turn: it still helps
-    // there, kept (owner 2026-11-18: turned only where it helps).
+    // there, kept (decided 2026-11-18: turned only where it helps).
     let mut restored: BTreeMap<String, String> = BTreeMap::new();
     let mut held: BTreeSet<String> = BTreeSet::new();
     for (m, r) in &record.rolled {
@@ -1469,7 +1469,7 @@ fn lay_out_once(
     // running through the joint named in the planning copy (as the layout
     // writes it), so that their leg bolted and the turn laying it flat are
     // those on that member; then the joints in detail again.
-    // First (the owner's step 1) the members in line through each joint
+    // First (the layout's step 1) the members in line through each joint
     // joined: one part, or the smaller nested in the bigger.
     let mut named = false;
     let mut conns = connection_edits::Connections::of(&planning);
@@ -1559,7 +1559,7 @@ fn lay_out_once(
     // allowed (those at joints not asked too: a turn never spoils an end
     // that was flat; J3, [`crate::whole_roll`]); a roll given by hand kept
     // unless replaced, a leg's or chord's turned to the tower's faces
-    // (Orient angles) always. Class by class (owner, 2026-11-19: "start
+    // (Orient angles) always. Class by class (decided 2026-11-19: "start
     // with aligning the main legs then diagonals and finally secondary
     // braces with redundant members being last"): the legs and chords are
     // not turned to suit what bolts onto them; then the diagonals, the
@@ -1589,7 +1589,7 @@ fn lay_out_once(
             .try_into::<ohl_core::units::Angle>()
             .map_or(0.0, |a| a.radians())
     };
-    // Each member's class in the owner's order (its class and how it
+    // Each member's class in the decided order (its class and how it
     // lies; a plan or hip member turned by Orient angles with the
     // secondary bracing).
     let class_of = |m: &str| -> u8 {
@@ -1756,7 +1756,7 @@ fn lay_out_once(
                     whole = whole_roll(&turns, settings.flat_off);
                 }
             }
-            // L1 (a), bottom up, then out (owner 2026-11-19: "More things
+            // L1 (a), bottom up, then out (decided 2026-11-19: "More things
             // align on the body from the bottom up and then less at the
             // mast ends"): no one roll lays every end flat and none lies
             // flat now — the member turned to lie flat at its end first in
@@ -1926,7 +1926,7 @@ fn lay_out_once(
     };
     let planned_with =
         |turns: &BTreeMap<&String, f64>, s: &LayoutSettings| planned_in(turns, s, &guard);
-    // The half turns are checked as before the bent plates (the owner's
+    // The half turns are checked as before the bent plates (the decided
     // order: a member flat on the flange or a flat plate before a bent
     // plate); their plans then made again with them.
     // (L16: the turns — the half turns here, L10's other faces below —
@@ -2150,7 +2150,7 @@ fn lay_out_once(
         } else {
             None
         };
-        // 2c. L10 (the owner's idea of 2026-11-21, from photographs of real
+        // 2c. L10 (the idea of 2026-11-21, from photographs of real
         // towers: the horizontals on the outer face of a leg's flange, the
         // diagonal on its inner face, meeting at one point without a
         // plate): where two or more ends on one face of a leg's flange go
@@ -2283,7 +2283,7 @@ fn lay_out_once(
     // only — written into the planning copy when the guard plans it so,
     // taken out again if it is planned with them once more.)
     let mut nb_names: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
-    // L1 (d), owner 2026-11-19: what an end bolts onto chosen in the
+    // L1 (d), decided 2026-11-19: what an end bolts onto chosen in the
     // search — for an end the plans leave for a hand detail, the other
     // members it could bolt onto tried too (today's rule's choice first:
     // it stays where the others lay out no more of the joint's ends), at
@@ -2563,7 +2563,7 @@ fn lay_out_once(
     // none of whose joints is laid out with the turn is not turned (its
     // roll as before), and the joints planned again without it — until
     // every turn left helps.
-    // (The owner's order of the classes: of two members in one clash the
+    // (The decided order of the classes: of two members in one clash the
     // later class left first.)
     let class_rank = |m: &str| -> u8 { class_of(m) };
     let mut refused: BTreeSet<String> = BTreeSet::new();
@@ -4159,7 +4159,7 @@ fn ctx_of(
     }
 }
 
-/// The run's guard on L1 (owner 2026-11-19, kept only where it helps):
+/// The run's guard on L1 (decided 2026-11-19, kept only where it helps):
 /// the joints whose plan L1's choices changed (b and c in the plan, d's
 /// members to bolt onto), with the ends today's plan of each lays out; a
 /// joint laid out with fewer ends after the clash rounds is planned again
@@ -5318,7 +5318,7 @@ fn write_rounds(
                     bad.push(format!("{h}: {why}"));
                 }
             }
-            // O44 L34 step 3 (the owner's answer 7,
+            // O44 L34 step 3 (decision 7,
             // [`LayoutSettings::holds_required`]): a plate this plan made
             // that nothing holds **as written** (the honest count's own
             // look, [`crate::not_whole::unheld`]) is not kept — the ends on
@@ -5354,7 +5354,7 @@ fn write_rounds(
             for m in out.keys() {
                 pull.remove(m);
             }
-            // L1 (b), owner 2026-11-19 ("maybe increase slightly the
+            // L1 (b), decided 2026-11-19 ("maybe increase slightly the
             // possibility of having plates"): an end bolted directly that
             // would be left as it was — or pulled back past its longest
             // pull-back — tried on a plate first (once), while a round is
@@ -6235,7 +6235,7 @@ fn write_plan(
         if let Some(deg) = e.pulled {
             fields.insert(format!("{PULLED}{deg:.1}"));
         }
-        // (L34, the owner's answer 2) Its one bolt shared with an end on
+        // (L34, decision 2) Its one bolt shared with an end on
         // the flange's other face: the end's `shares_bolt` (structure file
         // version 33), the layout's automatic value as any other.
         if let Some(m) = &e.shared {

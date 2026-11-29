@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Review the joints left** (O44 L31; the owner, 2026-11-26: *"setup ways
+//! **Review the joints left** (O44 L31; decided 2026-11-26: *"setup ways
 //! to study the latest joint and lay them out. The goal is not to reach
 //! 100% but not far off so that a human can relatively quickly check the
 //! missing joints"*): Design › Review the joints left… (and Joint details)
@@ -10,7 +10,7 @@
 //! lay out whole, with why, grouped by reason with counts, and the joints
 //! whole and left of all ([`ohl_structure_link::joint_review`]). A click
 //! on a joint selects it and its members in the 3D view and opens it in
-//! the Detail view, its details on the left (the owner's two panes);
+//! the Detail view, its details on the left (the two panes asked for);
 //! **‹ Previous** and **Next ›** (keys P and N) step through the list;
 //! from the joint, **Lay out this joint…** and **Solve the clashes…** open the
 //! existing windows for it. A **Reviewed** tick per joint is stored with
@@ -323,7 +323,7 @@ impl StructureApp {
                     .small()
                     .weak(),
                 );
-                // Always visible (the owner's rule for NOT ON THE SAFE SIDE).
+                // Always visible (the rule for NOT ON THE SAFE SIDE).
                 ui.label(
                     egui::RichText::new(
                         "NOT ON THE SAFE SIDE where you take a tick for a check: a joint ticked \

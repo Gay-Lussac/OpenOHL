@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The Joint details panel and the Joint view pane (owner 2026-11-02,
+//! The Joint details panel and the Joint view pane (decided 2026-11-02,
 //! stage 2 of the joint details; the view a pane of its own beside the 3D
 //! view: "make it so that the joint view opens on the tower window as a
 //! new pane … it's easier to not fill the view with screens"): a tower's
@@ -313,7 +313,7 @@ impl StructureApp {
         let Some(j) = details.joint(&chosen) else {
             return;
         };
-        // Which form the members' check takes (owner 2026-11-11).
+        // Which form the members' check takes (decided 2026-11-11).
         let (taken, bare) = self.file.as_ref().map_or((false, 0), |f| {
             let t = f.structure();
             (
@@ -404,7 +404,7 @@ impl StructureApp {
             &mut self.buffers,
         ));
         let presets = self.presets();
-        // What the table's values mean, drawn (owner 2026-11-04); with
+        // What the table's values mean, drawn (decided 2026-11-04); with
         // the values of the member end whose bolt is picked.
         let shown = match &self.joints.picked {
             Some(Picked::Bolt { member, joint, .. }) if *joint == j.id => j
@@ -711,7 +711,7 @@ impl StructureApp {
                 .as_deref()
                 .and_then(|id| ohl_structure_link::member_ends(details, id))
         {
-            // The way back to the joint (owner 2026-11-03): the one it was
+            // The way back to the joint (decided 2026-11-03): the one it was
             // opened from first, then its other end; Escape too.
             let backs = self.back_joints();
             let mut back = None;
@@ -1389,7 +1389,7 @@ fn rules_caption(ui: &mut egui::Ui, rules: &crate::detail_tools::Rules) {
 }
 
 impl crate::app::StructureApp {
-    /// **Problems** of joint `joint` (owner, 2026-11-08: "a tool to help
+    /// **Problems** of joint `joint` (decided 2026-11-08: "a tool to help
     /// resolve errors"; O44 L11, 2026-11-21: not "this huge list that's a
     /// bit unreadable and where buttons don't seem to do much" but "all the
     /// errors in a menu that can be opened" and one solution): closed until
@@ -1567,7 +1567,7 @@ pub fn problem_groups(j: &JointDetail) -> Vec<(ProblemKind, Vec<String>)> {
 
 impl crate::app::StructureApp {
     /// With Move bolt and a bolt picked on an angle: **To the other leg**
-    /// (key L; owner, 2026-11-08: "moving single bolts to the other leg"),
+    /// (key L; decided 2026-11-08: "moving single bolts to the other leg"),
     /// the bolt where it was along and across, the end then bolted by both
     /// legs (or by the one left); the bolt stays picked, so L takes it
     /// back.

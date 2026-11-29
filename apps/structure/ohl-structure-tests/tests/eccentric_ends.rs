@@ -11,7 +11,7 @@
 //! notes); with C a truss (N2 held along x) only bars meet N2: left out,
 //! said. The file asks for its joint details in the calculation
 //! (`joint_details = true`) and is level 4, every member end with a
-//! connection (owner 2026-11-11); without the option the shift is not
+//! connection (decided 2026-11-11); without the option the shift is not
 //! taken, said.
 
 use std::path::Path;

@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The shares of the back and ahead spans' pull from the line to the
-//! solve (owner 2026-11-10: the line only transmits the pulls, the load
+//! solve (decided 2026-11-10: the line only transmits the pulls, the load
 //! case is made on the structure), and a structure of the line that takes
 //! no load case, through the link. The synthetic example line: every
 //! value is INVENTED.

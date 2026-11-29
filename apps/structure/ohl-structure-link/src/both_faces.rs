@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Both faces of one plate** (O44 L11, the owner's picture, 2026-11-21:
+//! **Both faces of one plate** (O44 L11, the picture given, 2026-11-21:
 //! two diagonals meeting a horizontal, one on a flat plate on its flange,
 //! the other on a bent plate from its other flange — "both diagonals could
 //! be on the same plate just bolted on different sides").
 //!
 //! A plan's flat plate on a flange's outer face, cut at the flange's heel,
 //! and an end of the joint the plan puts on a plate in its own plane (bent
-//! or welded, step 4) whose leg bolted lies flat (within the owner's 2°) in
+//! or welded, step 4) whose leg bolted lies flat (within the decided 2°) in
 //! the flange's plane, on the flange's inner side, leaving the joint over
 //! the heel: that end on the flat plate's **back**, past the heel — where
 //! the flange is not, the plate's back is free —, pulled back until its
@@ -20,7 +20,7 @@
 //! And first, **one plate per plane**: two flat plates of the plan on
 //! flanges in one plane of members one part through the joint (a chord
 //! running on, its pieces named apart) are one plate, its ends shared (the
-//! owner: "one plate for each plane of the main legs and everything
+//! request: "one plate for each plane of the main legs and everything
 //! bolted to the plates").
 //!
 //! Applied to the plan, then kept as every plan is (the run's clash check

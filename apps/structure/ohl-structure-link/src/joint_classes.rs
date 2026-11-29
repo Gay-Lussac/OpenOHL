@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! **Joints grouped by how they are laid out and what comes in** (the
-//! automatic joint layout's L12, owner 2026-11-21: "grouping the joints
+//! automatic joint layout's L12, decided 2026-11-21: "grouping the joints
 //! based on how they are laid out and what kind of members come in to
 //! better understand them"). Built, in active development, not approved
 //! yet.
@@ -37,7 +37,7 @@ use crate::joints::{Arrival, JointDetail};
 /// tool's value, as Orient angles' in-line tolerance).
 pub const IN_LINE_DEG: f64 = 10.0;
 
-/// An end lies in a flange's plane within this, degrees: the owner's 2°
+/// An end lies in a flange's plane within this, degrees: the decided 2°
 /// rule for a leg bolted flat ([`crate::FLAT_OFF`]).
 pub const IN_PLANE_DEG: f64 = crate::FLAT_OFF;
 

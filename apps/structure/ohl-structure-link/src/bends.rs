@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **A bent plate's bend in bending** (2026-11-19, the owner's decision of
+//! **A bent plate's bend in bending** (2026-11-19, the decision of
 //! that day; built, in active development, not approved yet): the bend of a
 //! plate folded along a line (the joint layout's bent plate, J2b) checked
 //! by the structure's code plugin through its additive export

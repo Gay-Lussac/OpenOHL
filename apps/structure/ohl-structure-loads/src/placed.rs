@@ -38,14 +38,14 @@
 //! the wind on the structure's own body — pressure (Pa), factor, where it
 //! blows, and `origin` when the case gives its own values for the
 //! structures; older files have none (a recipe taking it gets "no line
-//! value"). Version 5 (owner 2026-11-03: "The library's cases") added
+//! value"). Version 5 (decided 2026-11-03: "The library's cases") added
 //! `library_cases`: the placed structure's set of the line's load case
 //! library as load cases of the structure (each its line forces with the
 //! case's factors, its self weight, its wind on the body from the case's
 //! direction — any angle, `from` in degrees — its ice and snow on the
 //! members, its strength factor), and `from_deg` on a structure wind
 //! from an angle; older files have none: the structure's own recipes as
-//! before. Version 6 (owner 2026-11-10) added four quantities among the
+//! before. Version 6 (decided 2026-11-10) added four quantities among the
 //! `values` of each point and case: the horizontal pull of its back spans
 //! and of its ahead spans, along each span, in the structure's axes,
 //! unfactored — `pull_back_transverse`, `pull_back_longitudinal`,
@@ -63,7 +63,7 @@
 //! file is written at version 7 only when it holds such values, else at 6
 //! ([`PlacedValues::needed_version`]).
 //!
-//! Version 9 (2026-11-15, owner: "2 two apps should communicate with
+//! Version 9 (decided 2026-11-15: "2 two apps should communicate with
 //! each other when attachment points are linked to a joint or moved")
 //! adds `links`: the placed structure's own links of its attachment
 //! points where they differ from its type's (a relink or a move made in
@@ -82,7 +82,7 @@
 //! only when a case is not at 2; an older file has none: every case
 //! rigid.
 //!
-//! Version 11 (2026-11-16, owner: "the tower should not be initially
+//! Version 11 (decided 2026-11-16: "the tower should not be initially
 //! built from a scan but from plans then adjusted based on the movement
 //! of the feet") adds `feet`: the placed structure's measured foot
 //! movements ([`PlacedFeet`]: source, date, per foot its joint — a
@@ -92,7 +92,7 @@
 //! its moved feet (each member's larger usage of with and without them).
 //! Written only when the structure has some; an older file has none.
 //!
-//! Since 2026-11-15 (owner: Line › Criteria › Loads for structures is
+//! Since 2026-11-15 (decided: Line › Criteria › Loads for structures is
 //! gone) the line sends the placed structure's library cases only, each
 //! `load_case`; a case of source `weather_case` (an unfactored weather case
 //! sent on its own) is found in older files only. The format is unchanged.
@@ -411,7 +411,7 @@ pub struct PlacedValues {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub missing: Vec<MissingWire>,
     /// The placed structure's load cases from the line's load case
-    /// library (version 5; owner 2026-11-03: "The library's cases"): its
+    /// library (version 5; decided 2026-11-03: "The library's cases"): its
     /// set (`ohl_line::Line::load_cases_for`) as load cases of the
     /// structure, each taking its line case's forces with the case's
     /// factors and the loads on the structure itself the case gives. The

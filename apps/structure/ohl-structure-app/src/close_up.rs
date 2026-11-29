@@ -15,7 +15,7 @@
 //! then every face is cut into small triangles, each sorted by its own
 //! depth, so a head is compared with the steel right under it.
 //!
-//! Smooth again (owner 2026-11-04: "the joint view is a bit laggy now …
+//! Smooth again (decided 2026-11-04: "the joint view is a bit laggy now …
 //! but the bolts are good"): the pieces are cut **once** per joint and
 //! file revision ([`CloseUpCache`]), in the structure's axes (a turn of
 //! the view does not change them), finely only near the bolts — a piece's
@@ -94,7 +94,7 @@ impl Tri {
 /// A rotation (determinant +1). Until 2026-11-05 its up and depth rows
 /// had their horizontal parts the other way round: seen from behind
 /// (+y) with +x still to the right — a mirror image of the joint (found
-/// comparing it with the 3D view's solids, owner 2026-11-05).
+/// comparing it with the 3D view's solids, decided 2026-11-05).
 pub(crate) fn rotation(yaw: f32, pitch: f32) -> [[f64; 3]; 3] {
     let (sy, cy) = f64::from(yaw).sin_cos();
     let (sp, cp) = f64::from(pitch + 0.35).sin_cos();
@@ -271,7 +271,7 @@ pub fn pieces_with(j: &JointDetail, dark: bool, fine: f64, coarse: f64) -> Vec<P
         } else {
             [70, 140, 210, 255]
         };
-        // A solid of its thickness (owner 2026-11-04: "the plate
+        // A solid of its thickness (decided 2026-11-04: "the plate
         // thickness never shows … the bolts get longer but without a
         // plate"): its outline lies in the face of the bolts onto it — the
         // member's leg on it — and the plate runs through its thickness
@@ -1053,7 +1053,7 @@ mod tests {
         (wrong, all)
     }
 
-    /// The bolts no longer disappear when the close-up is turned (owner
+    /// The bolts no longer disappear when the close-up is turned (decided
     /// 2026-11-03): whole faces sorted by their middles hid heads at some
     /// angles; the faces cut small do not (under 0.5 % of the samples,
     /// where pieces meet edge-on).
@@ -1080,7 +1080,7 @@ mod tests {
     }
 }
 
-/// Rotate member's preview (owner 2026-11-07): the member's section and
+/// Rotate member's preview (decided 2026-11-07): the member's section and
 /// its bolts turned about its axis — the bolts keep their distance from it
 /// and along it, a quarter turn takes y to z, no turn changes nothing, the
 /// other members stay; the preview has pieces of its own (a variant), the
@@ -1174,7 +1174,7 @@ pub(crate) mod timing {
         out.textures_delta.clear();
     }
 
-    /// The close-up stays smooth (owner 2026-11-04: "the joint view is a
+    /// The close-up stays smooth (decided 2026-11-04: "the joint view is a
     /// bit laggy now"): its pieces are bounded ([`super::MAX_PIECES`]) and
     /// far fewer than when every face was cut finely all over, cut once
     /// per joint and file revision, sorted again only when the view turns

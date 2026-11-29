@@ -55,7 +55,7 @@ design = { class = "redundant", bolts = { diameter = "16 mm", count = 3 } }
 "#
 }
 
-/// Two plan members on either face of one plate (the owner's picture: "both
+/// Two plan members on either face of one plate (the picture given: "both
 /// diagonals could be on the same plate just bolted on different sides"):
 /// without, P1 (inner side) on a bent plate round the horizontal's other
 /// leg and P2 on a flat plate (three plates); with, both on that flat
@@ -109,7 +109,7 @@ fn two_members_on_both_faces_of_one_plate() {
     );
 }
 
-/// A leg joint like the owner's splice (2026-11-21: "the diagonals need a
+/// A leg joint like the splice sent (2026-11-21: "the diagonals need a
 /// horizontal shift and a pull back as well as a plate, then one plate for
 /// each plane"): a wide leg, a K of diagonals and a horizontal in one plane,
 /// the longest pull-back 250 mm. Without the step a diagonal on the plate

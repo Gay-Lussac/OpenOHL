@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The snap marker in OHL-Structure's 3D view (owner, 2026-11-12):
+//! The snap marker in OHL-Structure's 3D view (decided 2026-11-12):
 //! hovering near a joint puts the red dot on the joint, the click then
 //! picks it; View › Show the snap point off hides the dot. (OHL-Structure
 //! has no menu of snap kinds: everything drawn can be clicked.)

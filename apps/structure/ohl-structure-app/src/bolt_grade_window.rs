@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Bolt grade** (the owner's decision of 2026-11-19: "add a command to
+//! **Bolt grade** (the decision of 2026-11-19: "add a command to
 //! set it"): Design › Bolt grade… opens one tool window (the tool-window
 //! pattern) that sets the grade of the bolts of the members picked, a
 //! member group's or the whole tower — its strengths those of SIA
@@ -46,7 +46,7 @@ pub struct BoltGradeWindow {
 
 impl StructureApp {
     /// Opens the Bolt grade window: the members picked when some are, else
-    /// the whole tower; 8.8 offered first (the owner's choice for the
+    /// the whole tower; 8.8 offered first (the choice for the
     /// current line, 2026-11-19 — offered, never set by itself).
     pub(crate) fn open_bolt_grade_window(&mut self) {
         let picked = self.selected.iter().any(|h| matches!(h, Handle::Member(_)));

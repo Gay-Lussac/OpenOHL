@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! One bolt through two light member ends and the flange between them
-//! (O44 L34, 2026-11-29; the owner's answer 2 of 2026-11-28: *"one bolt
+//! (O44 L34, 2026-11-29; decision 2 of 2026-11-28: *"one bolt
 //! through two redundants and the host"*; built, in active development,
 //! not approved yet).
 //!

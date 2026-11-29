@@ -31,7 +31,7 @@ fn text(h: &egui_kittest::Harness<'_, StructureApp>) -> String {
 
 /// The Link tool from Edit › Tools: a click on point A1, Escape
 /// cancels it (the tool stays held), A1 again, then joint L10B — no kind:
-/// refused, not an attach joint (owner decision 2026-10-21) — made an
+/// refused, not an attach joint (decided 2026-10-21) — made an
 /// attach joint, then L10B again: A1 is linked there where it is (its
 /// distance kept as its offset) in one edit, its rigid link drawn and
 /// picked; Undo takes it back. Escape with no point chosen lets go of the
@@ -80,7 +80,7 @@ fn the_link_tool_links_cancels_and_undoes() {
         })
         .unwrap();
     let attach = text(&h);
-    // Point, then joint: not on it, asked (owner 2026-11-15); its position
+    // Point, then joint: not on it, asked (decided 2026-11-15); its position
     // kept, linked where it is.
     h.state_mut().link_click(Some(Handle::Point("A1".into())));
     h.state_mut().link_click(Some(Handle::Joint("L10B".into())));

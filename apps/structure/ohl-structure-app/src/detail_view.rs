@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Getting around the Detail view (owner 2026-11-03): the Edit tool in
+//! Getting around the Detail view (decided 2026-11-03): the Edit tool in
 //! the 3D view asks before it opens a tower's joint or member there; a
 //! member opened from a joint goes back to it (‹ Joint, Escape); by
-//! default the Detail view is a tab on top of the 3D view (owner
+//! default the Detail view is a tab on top of the 3D view (decided
 //! 2026-11-04: two panes), ‹ 3D view and Escape go back to it, its details
 //! in front on the left with the text and edit panels; a bolt or plate
 //! picked with the Detail view's Edit tool shows its properties at their
@@ -495,14 +495,14 @@ impl StructureApp {
                         row("Grip", x.grip.map(|g| mm(g.si())));
                         row("Mass", x.mass_kg.map(|m| format!("{m:.3} kg")));
                         row("Description", x.description.clone());
-                        // What the library's tension capacity is (owner
+                        // What the library's tension capacity is (decided
                         // 2026-11-19), said beside it.
                         if let Some(f) = x.tension_capacity {
                             ohl_ui::tool_window::label(
                                 ui,
                                 "Tension capacity",
                                 "The bolt's ultimate tensile load: its ultimate tensile strength \
-                                 × its stress area, F_u × A_s (owner 2026-11-19) — not a design \
+                                 × its stress area, F_u × A_s (decided 2026-11-19) — not a design \
                                  value: ASCE 10-97 4.3.3 takes 0.6 of it, SIA 263 (77) 0.9 of it \
                                  over γ_M2.",
                             );

@@ -1,4 +1,4 @@
-//! Members on either side of a leg's flange (O44 L10, the owner's idea of
+//! Members on either side of a leg's flange (O44 L10, the idea of
 //! 2026-11-21, from photographs of real towers: the horizontals bolted on
 //! the outer face of the leg's flange, the diagonal on its inner face,
 //! meeting at one point without a plate).
@@ -94,7 +94,7 @@ pub(crate) struct FaceTry {
 /// What the run tells [`face_tries`] about a member: may it be turned
 /// (not a leg or chord, not one part, not held by a joint laid out
 /// elsewhere, its roll not given by hand, not turned already in this
-/// run), and its class in the owner's order.
+/// run), and its class in the decided order.
 pub(crate) struct MemberAsk<'a> {
     /// The member may be turned half a turn by this step.
     pub may_turn: &'a dyn Fn(&str) -> bool,
@@ -112,7 +112,7 @@ pub(crate) struct MemberAsk<'a> {
 /// diagonal from the outer face onto the inner one, a horizontal from the
 /// inner face onto the outer one) where one end at least stays; else one
 /// end: those following the pattern first, then the later class (the
-/// owner's order: of two members in one clash the later class gives way),
+/// decided order: of two members in one clash the later class gives way),
 /// the narrower leg, the id.
 ///
 /// `shared` (O44 L34, [`crate::LayoutSettings::shared_bolt`]: one bolt
@@ -162,7 +162,7 @@ pub(crate) fn face_tries(
             }
         }
         // (O44 L34 step 3) An end the plates' rules left for a hand detail
-        // — its plate too long for its thickness (the owner's answer 8),
+        // — its plate too long for its thickness (decision 8),
         // or held by nothing (answer 7): the face it lies on with the
         // other ends flat on that face (before those rules they stood
         // together on one plate, the face found by it above).
@@ -354,7 +354,7 @@ pub(crate) fn counts_at(plans: &[(String, JointPlan)], joints: &[&str]) -> Vec<(
         .collect()
 }
 
-/// The guard (the owner's weighing rule, joint by joint): at no joint
+/// The guard (the decided weighing rule, joint by joint): at no joint
 /// fewer ends, nor as many on more plates; and in all more ends, or as many
 /// on fewer plates.
 pub(crate) fn helps(before: &[(usize, usize)], after: &[(usize, usize)]) -> bool {

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Detailing practice (O44 L29, the owner's L24 question 5): Design ›
+//! Detailing practice (O44 L29, L24's decision 5): Design ›
 //! Detailing practice… opens the editor; Save writes only what differs from
 //! the default as the file's own `[layout_practice]`, one undo step, the
 //! file raised to 30 with a plate thickness rule; a value out of range

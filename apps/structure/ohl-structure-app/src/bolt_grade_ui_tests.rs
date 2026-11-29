@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Bolt grade (the owner's decision of 2026-11-19): Design › Bolt grade…
+//! Bolt grade (the decision of 2026-11-19): Design › Bolt grade…
 //! opens the window, Apply sets the grade of the whole tower's bolts as one
 //! undo step, recorded as set by command with its source; Escape changes
 //! nothing. With `OHL_RENDER_PNG` set the window is rendered before and

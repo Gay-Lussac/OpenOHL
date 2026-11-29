@@ -3,7 +3,7 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 //! The report of a run's results (`ohl-field-results-set`, 2026-10-31:
-//! one run of both fields, one report — the owner: "Ok for 1 but keep it
+//! one run of both fields, one report — decided: "Ok for 1 but keep it
 //! clean"): `buildings.csv` with the magnetic and the electric field's
 //! columns side by side, one `points.csv`, per cut one CSV grid and one
 //! SVG drawing per field (`cut-LABEL-B.csv`, `cut-LABEL-B.svg`,
@@ -1097,7 +1097,7 @@ struct Drawn<'a> {
 /// Pixels per metre of paper (96 dpi).
 const PX_PER_M: f64 = 96.0 / 0.0254;
 
-/// The 2D cut drawn 1:1 (owner, 2026-10-31: "draw the 2D cut at the right
+/// The 2D cut drawn 1:1 (decided 2026-10-31: "draw the 2D cut at the right
 /// place and show the ground, building, line and calculation results"):
 /// the ground profile along the cut, each building's section where the
 /// cut crosses its footprint (from its ground to its eaves, the roof

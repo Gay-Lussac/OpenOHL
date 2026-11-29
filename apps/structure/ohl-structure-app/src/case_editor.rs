@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The Load cases panel (owner, 2026-10-25; spec:
+//! The Load cases panel (decided 2026-10-25; spec:
 //! `docs/development/structure-load-cases-spec.md`, UI): the cases on the
 //! left (name, the first line of the description), the case on the right
 //! — its name, description and strength factor, the sentence of what it
@@ -384,7 +384,7 @@ impl StructureApp {
         if let Some(e) = &read_error {
             error_label(ui, format!("the load cases do not read: {e}"));
         }
-        // The line's load cases this placed structure takes (owner
+        // The line's load cases this placed structure takes (decided
         // 2026-11-03: "The library's cases"): its load cases, read here,
         // changed in OHL-Design's Load cases library; its own are extra.
         let library = self.loads.library_recipes().to_vec();
