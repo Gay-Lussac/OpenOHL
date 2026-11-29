@@ -2697,7 +2697,7 @@ only where it helps):
   the other members it could bolt onto tried too, today's rule first and
   the tie-break, the extra work bounded. **Built 2026-11-20, in active
   development, not approved yet**
-  ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-owners-quick-round-l1),
+  ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-quick-round-l1),
   [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-20-joint-layout-the-quick-round-l1)):
   (a), (b) and (d) kept, each a switch, on by default; (c) left out (no
   gain: the members bolted directly ran into the plate of the others on
@@ -5250,7 +5250,7 @@ only where it helps):
       (traced and fixed, below), the run's time the same. Most one-bolt ends stay on plates: for 44 % of the ends not lapped the bolt's nut would sit in a member on the flange's other face (the shared bolt of review point 2), for 25 % other steel is in the way, for 18 % another end of the face, for 14 % a bolt already there (shares counted on one tower).
     - [x] (review points 2 and 1's second half, 2026-11-29) **one bolt through
       two light ends and the flange between them**
-      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#one-bolt-through-two-light-ends-and-the-flange-the-owners-answer-2);
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#one-bolt-through-two-light-ends-and-the-flange-decision-2);
       `LayoutSettings::shared_bolt`, on; `ohl-structure-layout run
       --no-shared-bolt`): two one-bolt ends (not legs, the same bolt) on
       the two faces of one flange placed anew with one common bolt on the
