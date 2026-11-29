@@ -10,7 +10,7 @@ use super::*;
 /// View › Display weather cases: two cases ticked for every section
 /// (the Sections table's display cases kept, not used); the strings are
 /// drawn to their clamp in each; a case with wind is drawn from both
-/// sides (owner 2026-11-16: no side to choose).
+/// sides (decided 2026-11-16: no side to choose).
 #[test]
 fn several_weather_cases_are_shown_for_the_whole_line() {
     let mut model = synthetic();
@@ -129,7 +129,7 @@ fn several_weather_cases_are_shown_for_the_whole_line() {
     assert_eq!(r.model.shapes_shown(0).len(), 3 * n);
 }
 
-/// View › Display weather cases with the angles (owner 2026-11-15): a
+/// View › Display weather cases with the angles (decided 2026-11-15): a
 /// case across the line is named from the right (90°) as it is, from the
 /// left (270°) mirrored — the drawing as the old right and left; a case at
 /// an angle is mirrored about the line (θ → 360° − θ), its side marking
@@ -174,7 +174,7 @@ fn display_names_the_wind_by_its_angle() {
     }
 }
 
-/// A wind written as two cases, from 90° and from 270° (owner 2026-11-15:
+/// A wind written as two cases, from 90° and from 270° (decided 2026-11-15:
 /// the duplicate merge offered to merge them — both were solved from the
 /// display's side): the 270° case is solved from the left, bit for bit
 /// the old left (a case without a direction from the left), its mirror
@@ -277,7 +277,7 @@ fn an_own_direction_is_never_turned_by_the_display() {
     assert_eq!(plain_states(WindSides::Right), [WindSide::Right]);
 }
 
-/// Both wind sides drawn at once (owner 2026-11-16: "We should just
+/// Both wind sides drawn at once (decided 2026-11-16: "We should just
 /// display both sides at once"): a case with wind and its mirror; once
 /// when the mirror is the same wind (from ahead) or another case drawn
 /// with it is that mirror (the two directed copies of one source wind),

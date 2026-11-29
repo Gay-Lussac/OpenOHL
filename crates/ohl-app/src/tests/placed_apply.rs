@@ -57,7 +57,7 @@ fn views_current(r: &mut crate::app::Ready) {
     assert_solved_fully(&r.model);
 }
 
-/// The owner's report (2026-11-18): the changes of a structure's Edit
+/// The report (2026-11-18): the changes of a structure's Edit
 /// window did not seem to reach OHL-Design's main view. T3 (no type):
 /// its attachment point A1 dragged up in the window, Apply — the line has
 /// it (one command), the window says it is applied, and every view shows

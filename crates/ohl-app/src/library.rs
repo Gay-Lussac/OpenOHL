@@ -765,7 +765,7 @@ mod edited {
     /// The file's content as edited, and its text as read. The document
     /// as text and whether it differs from the file are asked on every
     /// frame (the tab's title, the page's buttons, the load case form, a
-    /// wire's graph; owner, 2026-11-10: the whole document was written
+    /// wire's graph; decided 2026-11-10: the whole document was written
     /// out each time): written out once and kept until the document is
     /// changed — which only [`Self::open`], [`Self::replace`],
     /// [`Self::edit`] and [`Self::edit_if`] can do.
@@ -894,7 +894,7 @@ pub struct LibraryPage {
     /// Wires: the temperature of the tension–strain graph, °C (none: the
     /// curves' reference temperature).
     curve_temperature: Option<f64>,
-    /// Load cases: the form (owner 2026-11-03), else the file's fields
+    /// Load cases: the form (decided 2026-11-03), else the file's fields
     /// (expert).
     pub form_on: bool,
     /// Load cases: the form's state.
@@ -1708,7 +1708,7 @@ impl LibraryPage {
                             }
                             changed
                         });
-                        // A wire's tension against its strain (owner,
+                        // A wire's tension against its strain (decided
                         // 2026-11-01), from the file as edited.
                         if let Some(id) = wire {
                             ui.separator();
@@ -2589,7 +2589,7 @@ mod tests {
     }
 
     /// A wire library one of whose cables gives the data sheet's
-    /// `reference_temperature` (owner decision 2026-10-21) is saved at
+    /// `reference_temperature` (decided 2026-10-21) is saved at
     /// version 2; without it the file keeps its version 1.
     #[test]
     fn a_cable_with_its_reference_temperature_is_saved_at_version_2() {
@@ -2732,7 +2732,7 @@ mod tests {
     }
 
     /// The page's document is written out as text once per change, not on
-    /// every question (owner, 2026-11-10), and "unsaved" is what
+    /// every question (decided 2026-11-10), and "unsaved" is what
     /// comparing the document's text with the file's says: after a
     /// change, a change the editor reports, a change back, a save, the
     /// file opened again.

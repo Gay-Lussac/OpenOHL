@@ -178,7 +178,7 @@ pub(super) fn defaults_window(ctx: &egui::Context, r: &mut Ready) {
         .resizable(false)
         .default_width(560.0)
         .show(ctx, |ui| {
-            // The shared spacing (owner, 2026-10-27).
+            // The shared spacing (decided 2026-10-27).
             ui.spacing_mut().item_spacing = crate::check_help::ITEM_SPACING;
             ui.label(
                 "What new objects start with in this project, and what the calculations take \
@@ -634,7 +634,7 @@ pub(super) fn solver_window(ctx: &egui::Context, r: &mut Ready) {
             );
                 });
             // Not the project's: the application's, for every project
-            // (owner, 2026-11-12), taken at once.
+            // (decided 2026-11-12), taken at once.
             ui.separator();
             ui.strong("Memory (every project, this computer)");
             crate::memory_limit::ui(ui);
@@ -816,7 +816,7 @@ pub(super) fn survey_io_windows(ctx: &egui::Context, r: &mut Ready) {
         && crate::survey_io::job_window(ctx, job)
     {
         // An import succeeded: its points read again into the views, the
-        // project left open (owner, 2026-11-14).
+        // project left open (decided 2026-11-14).
         if job.refresh && matches!(job.done, Some(Ok(_))) {
             crate::cloud_reload::start(ctx, r);
         }
@@ -930,7 +930,7 @@ pub(super) fn survey_window(ctx: &egui::Context, r: &mut Ready) {
         .resizable([true, false])
         .default_width(520.0)
         .show(ctx, |ui| {
-            // The shared spacing (owner, 2026-10-27).
+            // The shared spacing (decided 2026-10-27).
             ui.spacing_mut().item_spacing = crate::check_help::ITEM_SPACING;
             ui.horizontal(|ui| {
                 ui.label("Classes shown:");

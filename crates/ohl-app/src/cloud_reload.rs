@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The LiDAR points read again after an import (owner, 2026-11-14: the
+//! The LiDAR points read again after an import (decided 2026-11-14: the
 //! whole project was opened again after every import): the point cloud
 //! read on its own thread as the project's opening reads it
 //! ([`crate::model::read_cloud`]), then put in the model in one frame —

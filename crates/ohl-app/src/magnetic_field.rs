@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Checks › Electrical › **Magnetic field…** (roadmap O18 step 4, owner
+//! Checks › Electrical › **Magnetic field…** (roadmap O18 step 4, decided
 //! 2026-10-27; built, in active development, not approved yet): the
 //! magnetic flux density of the line's currents ([`ohl_electrical::magnetic`])
 //! in a weather case — the currents per circuit and their load-flow
@@ -13,11 +13,11 @@
 //! CSV. Out of date like the other checks when the line or the ground
 //! changes. The model's pieces and length, the levels drawn and the views
 //! (isolines from above, the cross-section panels, volumes) in
-//! [`views`] (owner, 2026-10-29). Not yet: the thermal rating as the
+//! [`views`] (decided 2026-10-29). Not yet: the thermal rating as the
 //! currents (in `ohl electrical magnetic --thermal`).
 //!
 //! The window's inputs are kept in the project, per project line
-//! ([`SETTING`]; owner, 2026-10-27): the weather case, the currents and
+//! ([`SETTING`]; decided 2026-10-27): the weather case, the currents and
 //! directions, the earth wires, the profiles, the stations, the limit, 2D,
 //! and the points (the CSV's text, so they travel with the project).
 
@@ -85,10 +85,10 @@ pub const PER_PHASE_LABEL: &str = "per phase";
 
 /// What the choice does, on hover.
 pub const PER_PHASE_HELP: &str = "The circuit: one current everywhere, balanced at the system's \
-     phase angles, along the line or against it. At its end points (owner, 2026-10-29): the \
+     phase angles, along the line or against it. At its end points (decided 2026-10-29): the \
      current in or out at each end (one end may take the rest); every section's current \
      follows by Kirchhoff's current law, branches included (a meshed circuit needs the load \
-     flow: refused). Per phase (owner, 2026-11-11): each phase's current and angle typed — an \
+     flow: refused). Per phase (decided 2026-11-11): each phase's current and angle typed — an \
      unbalanced circuit. Its phases' sum is a net current, whose field falls off as 1/d with \
      the distance, a balanced circuit's as 1/d²: far from the line the net current governs. \
      Balanced input has none and says so in its results (not on the safe side far from the \
@@ -110,11 +110,11 @@ pub struct MagneticFieldWindow {
 
     /// Current (A) and reverse per circuit, by its label.
     currents: BTreeMap<String, (f64, bool)>,
-    /// The circuits given by their end points (owner, 2026-10-29): per
+    /// The circuits given by their end points (decided 2026-10-29): per
     /// circuit, each end's structure and current into the line (A,
     /// negative: out; none: the rest).
     ends: BTreeMap<String, Vec<(String, Option<f64>)>>,
-    /// The circuits given per phase (owner, 2026-11-11): per circuit,
+    /// The circuits given per phase (decided 2026-11-11): per circuit,
     /// each phase's label, current (A) and angle (degrees).
     phases: BTreeMap<String, Vec<PhaseRow>>,
     /// The earth wires given a current instead of a computed one: per
@@ -175,7 +175,7 @@ impl Default for MagneticFieldWindow {
             earth_wires: false,
             towers: true,
             mean_heights: false,
-            // 2 km (owner, 2026-11-01, the defaults reviewed: measured on
+            // 2 km (decided 2026-11-01, the defaults reviewed: measured on
             // a 28 km line 0.03 % off the whole line, ten times quicker;
             // each run says what was left out).
             modelled_within: Some(CUTOFF),
@@ -194,13 +194,13 @@ pub const SETTING: &str = "app.magnetic_field";
 /// The id of the window's body, tabs and footer.
 const WINDOW: &str = "magnetic-field-window";
 
-/// The window's own page of the user guide (owner, 2026-11-12: the
+/// The window's own page of the user guide (decided 2026-11-12: the
 /// field windows reviewed as the vertical clearances were); its headings'
 /// **user guide ↗** open its sections.
 pub const GUIDE: &str = "user-guide/magnetic-field";
 
 /// The wires modelled within this distance of a cut or volume by default,
-/// m (owner, 2026-11-01).
+/// m (decided 2026-11-01).
 pub const CUTOFF: f64 = 2000.0;
 
 /// The window's inputs as kept in the project (JSON).
@@ -313,7 +313,7 @@ fn phases_ui(ui: &mut egui::Ui, rows: &mut [PhaseRow]) {
 }
 
 impl MagneticFieldWindow {
-    /// The earth wires' typed currents (owner, 2026-11-11): per earth wire
+    /// The earth wires' typed currents (decided 2026-11-11): per earth wire
     /// section a tick, its current and its angle; nothing shown on a line
     /// without earth wires.
     fn earth_typed_ui(&mut self, ui: &mut egui::Ui, model: &Model) {
@@ -460,7 +460,7 @@ impl MagneticFieldWindow {
         self.earth_wires = st.earth_wires;
         self.towers = st.towers.unwrap_or(d.towers);
         // Kept since 2026-11-01 (0: the whole line); before, as it was.
-        // The whole line is no longer offered (owner, 2026-11-12): kept
+        // The whole line is no longer offered (decided 2026-11-12): kept
         // as it, the default distance.
         self.modelled_within = match st.modelled {
             Some(d) if d > 0.0 => Some(d),
@@ -701,12 +701,12 @@ impl MagneticFieldWindow {
             step: self.common.step,
             stations,
             profiles: self.common.page == FieldPage::Profiles,
-            // No isolines from above (owner, 2026-11-01: dropped).
+            // No isolines from above (decided 2026-11-01: dropped).
             grids: Vec::new(),
             grid_step: None,
             piece_length: self.common.piece_length,
             modelled_within: self.modelled_within,
-            // The cuts asked in the table (owner, 2026-10-31: "for the 2D
+            // The cuts asked in the table (decided 2026-10-31: "for the 2D
             // cuts it should be asked at which stations we want one").
             cuts: if self.common.page != FieldPage::Cuts {
                 Vec::new()
@@ -806,7 +806,7 @@ impl MagneticFieldWindow {
         // The ground chosen (2026-11-01), read in the background.
         let ground_source = crate::field_ground::source(model, &self.common.ground_from);
         let settings = self.settings(model);
-        // Each kind of output its own step, one after another (owner,
+        // Each kind of output its own step, one after another (decided
         // 2026-11-01: "not all at once and clearly separated"): the cuts
         // and the volumes from the wires in 3D, the profiles and points by
         // their model.
@@ -871,7 +871,7 @@ impl MagneticFieldWindow {
                     progress.next_step(what.clone());
                 }
                 // A step that fails (one kind of output) is said; the
-                // others keep their results (owner, 2026-11-14: "those
+                // others keep their results (decided 2026-11-14: "those
                 // that work get their results reported"). Stopped: the
                 // run stops.
                 let (f, w) = match magnetic::run_keeping(&src, s, Some(&progress)) {
@@ -1079,7 +1079,7 @@ impl MagneticFieldWindow {
                 } else {
                     self.common.page_blocker(model)
                 };
-                // Two tabs (owner, 2026-10-27): the setup scrolls, the
+                // Two tabs (decided 2026-10-27): the setup scrolls, the
                 // results fill theirs; Run in the footer, always visible.
                 let tab = check_ui::tabs(
                     ui,
@@ -1090,7 +1090,7 @@ impl MagneticFieldWindow {
                 );
                 match tab {
                     check_ui::Tab::Setup => help::body(ui, WINDOW, |ui| {
-                        // Three pages (owner, 2026-11-12), each with only
+                        // Three pages (decided 2026-11-12), each with only
                         // what its output needs; Run makes the page shown.
                         field_common::page_ui(ui, &mut self.common.page);
                         ui.separator();
@@ -1136,7 +1136,7 @@ impl MagneticFieldWindow {
                             .route_of(model)
                             .cases(check_ui::Cases::One(&names, &mut self.common.case))
                             .ui(ui);
-                        // How the wires are solved (owner, 2026-11-01).
+                        // How the wires are solved (decided 2026-11-01).
                         ui.horizontal(|ui| {
                             ui.label("Wires by");
                             crate::rule_table::calculation_combo(
@@ -1144,7 +1144,7 @@ impl MagneticFieldWindow {
                                 "field-calculation",
                                 &mut self.common.calculation,
                             );
-                            // Its explanation behind the (?) (owner,
+                            // Its explanation behind the (?) (decided
                             // 2026-11-12: no grey lines between fields).
                             help::question(ui, field_common::WIRES_BY_HELP);
                         });
@@ -1567,7 +1567,7 @@ impl MagneticFieldWindow {
         self.common.page == FieldPage::Profiles && self.common.two_d
     }
 
-    /// The modelling settings of the inputs (owner, 2026-11-12: in 4 Model,
+    /// The modelling settings of the inputs (decided 2026-11-12: in 4 Model,
     /// folded, with the wire pieces and the wires modelled): the earth
     /// wires, the jumpers (3D).
     pub(super) fn model_inputs_ui(&mut self, ui: &mut egui::Ui) {
@@ -1624,7 +1624,7 @@ impl MagneticFieldWindow {
         }
     }
 
-    /// The Results list (owner, 2026-10-31, validated): every profile,
+    /// The Results list (decided 2026-10-31, validated): every profile,
     /// cut, volume and grid of `a` with its largest value; Plot, Open cut,
     /// Show in 3D.
     fn output_rows(&self, model: &Model, a: &Answer) -> Vec<ResultRow> {
@@ -1728,7 +1728,7 @@ impl MagneticFieldWindow {
         stale: &Option<String>,
         run: &mut bool,
     ) {
-        // The outputs listed first (owner, 2026-10-31): a click shows one.
+        // The outputs listed first (decided 2026-10-31): a click shows one.
         if let Some(Ok(a)) = &self.common.job.result {
             let rows = self.output_rows(model, a);
             match field_results::list(ui, "magnetic-field", &rows, &mut self.common.hidden) {
@@ -1741,7 +1741,7 @@ impl MagneticFieldWindow {
             }
             ui.separator();
         }
-        // Save in Performed checks (owner, 2026-11-01).
+        // Save in Performed checks (decided 2026-11-01).
         if matches!(self.common.job.result, Some(Ok(_)))
             && let Some(name) = self.common.saving.ui(ui, model)
         {
@@ -2006,7 +2006,7 @@ impl MagneticFieldWindow {
     }
 }
 
-/// A run's steps (owner, 2026-11-01): 2D — the cuts (the wires in 3D),
+/// A run's steps (decided 2026-11-01): 2D — the cuts (the wires in 3D),
 /// then the profiles and points (by their model); 3D — the volumes. Each
 /// with what it computes in words; none empty.
 fn steps_of(all: &Settings) -> Vec<(String, Settings)> {

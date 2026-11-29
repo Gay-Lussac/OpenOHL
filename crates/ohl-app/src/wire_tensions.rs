@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Checks › **Wire tensions…** (owner, 2026-10-22): the largest tension a
+//! Checks › **Wire tensions…** (decided 2026-10-22): the largest tension a
 //! wire may carry, by rules ([`ohl_clearance::tension`]). Each rule: its
 //! wires (wire types, systems, circuits; none: every wire), its weather
 //! cases, a factor of the wire type's RTS (the allowed tension), and the
@@ -39,7 +39,7 @@ const LOCAL: (ohl_line::local::Purpose, &str, &str) = (
     "the wires' tensions",
 );
 
-/// The window's own page of the user guide (owner, 2026-11-12: "next do
+/// The window's own page of the user guide (decided 2026-11-12: "next do
 /// the wire tensions window").
 pub const GUIDE: &str = "user-guide/wire-tensions";
 
@@ -120,10 +120,10 @@ pub struct Out {
 pub struct WireTensionsWindow {
     /// Shown.
     pub open: bool,
-    /// **Use local conditions** (owner, 2026-11-03): the tensions with
+    /// **Use local conditions** (decided 2026-11-03): the tensions with
     /// the structures' wind for strength and wire ice on their spans.
     pub local: bool,
-    /// What it checks: the circuits, routes and sections (owner,
+    /// What it checks: the circuits, routes and sections (decided
     /// 2026-10-28: the scope of every check window), kept in its rule
     /// file's `[check]`.
     pub scope: check_ui::Scope,
@@ -413,7 +413,7 @@ impl WireTensionsWindow {
                     Some(Ok(r)) => Some(r.report.failures().count()),
                     _ => None,
                 };
-                // Two tabs (owner, 2026-10-27): the setup scrolls, the
+                // Two tabs (decided 2026-10-27): the setup scrolls, the
                 // results fill theirs; Run in the footer, always visible.
                 let tab = check_ui::tabs(
                     ui,
@@ -438,7 +438,7 @@ impl WireTensionsWindow {
                             help::tension_check,
                         );
                         ui.separator();
-                        // The rules first, then the scope (owner,
+                        // The rules first, then the scope (decided
                         // 2026-11-12: the windows "better designed for a
                         // human", as the vertical clearances); the grey
                         // lines in the (?) of their section or field.
@@ -519,7 +519,7 @@ impl WireTensionsWindow {
         out
     }
 
-    /// The rules in the shared rule table (owner, 2026-10-28): one row
+    /// The rules in the shared rule table (decided 2026-10-28): one row
     /// each, the selected one's fields below it, the presets for this
     /// check (only their tension rules), Import / Export; whether one
     /// changed.
@@ -569,7 +569,7 @@ impl WireTensionsWindow {
                             },
                         );
                         ui.end_row();
-                        // How the wires are solved (owner, 2026-11-01).
+                        // How the wires are solved (decided 2026-11-01).
                         ui.label("Calculation").on_hover_text(
                             "How every wire is solved for this rule: each section's own \
                              calculation (the default), or a condition (initial, after creep, after \
@@ -883,7 +883,7 @@ mod tests {
     use super::*;
 
     /// Use local conditions ticked is kept in the rule file's [check] and
-    /// read back from it (owner, 2026-11-03).
+    /// read back from it (decided 2026-11-03).
     #[test]
     fn use_local_conditions_is_kept_in_the_rule_file() {
         let w = WireTensionsWindow {
@@ -962,7 +962,7 @@ mod tests {
         }
     }
 
-    /// Use local conditions (owner, 2026-11-03): structure T2's wind for
+    /// Use local conditions (decided 2026-11-03): structure T2's wind for
     /// strength 1.5 makes the tensions of its spans in the high wind
     /// larger than with the switch unticked, the notes say so; ticked
     /// with no local conditions, the same tensions as unticked.

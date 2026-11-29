@@ -655,7 +655,7 @@ pub fn object_ui(
                 o.type_id = None;
             }
             ui.end_row();
-            // One on each subconductor (owner, 2026-11-14): drawn on each,
+            // One on each subconductor (decided 2026-11-14): drawn on each,
             // its weight, ice and wind counted on each.
             ui.label("per subconductor");
             if ui
@@ -1098,7 +1098,7 @@ impl SpacerForm {
             s.id
         );
         // Its ends are clamps: a bare end point gets the project
-        // library's spacer clamp (owner, 2026-11-14: a kind of its own,
+        // library's spacer clamp (decided 2026-11-14: a kind of its own,
         // made in the library) — the template's id first, else the first
         // of that kind, else a plain clamp.
         let library = model.object_library();

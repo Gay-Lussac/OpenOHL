@@ -26,7 +26,7 @@
 //!   distance; with a table or base + per kV, which already depend on the
 //!   voltage, hidden behind **Only for some voltages…** (off unless a
 //!   filter is set, as in an older file) — no voltage is ever needed
-//!   (owner, 2026-10-21).
+//!   (decided 2026-10-21).
 //! - A **read-only** form ([`requirement_view`]) for places that only show
 //!   a rule (a preset before it is applied): greyed, on a faint
 //!   background, marked [`PREVIEW_NOTE`].

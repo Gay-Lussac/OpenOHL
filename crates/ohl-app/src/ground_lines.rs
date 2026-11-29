@@ -8,7 +8,7 @@
 //! the alignments (a substation gantry, a portal, a tap) — measured from
 //! its outermost conductor (the default) or from its axis (the
 //! alignments). The conductors are those of the weather cases
-//! **displayed** (owner, 2026-10-22: View › Display weather cases, each
+//! **displayed** (decided 2026-10-22: View › Display weather cases, each
 //! section in its own display cases where the Sections table gives them,
 //! [`Displayed`]): the plan envelope over every case displayed, each with
 //! its wind's blowout from **both** sides when it has wind (the side the
@@ -180,7 +180,7 @@ impl Settings {
     }
 }
 
-/// The weather cases the lines are made from: those **displayed** (owner,
+/// The weather cases the lines are made from: those **displayed** (decided
 /// 2026-10-22; View › Display weather cases, [`Model::shown`]; a section
 /// drawn in its own display cases, [`Model::section_cases`], in those),
 /// indices into the model's cases. Old settings that chose cases of
@@ -3708,7 +3708,7 @@ mod tests {
         }
     }
 
-    /// The cases displayed (owner, 2026-10-22): the line's for every
+    /// The cases displayed (decided 2026-10-22): the line's for every
     /// section and the jumpers, a section's own where it has them; each
     /// case once, in order.
     #[test]

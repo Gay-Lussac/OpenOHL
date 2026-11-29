@@ -546,7 +546,7 @@ impl PlanView {
         let use_at = |pos: egui::Pos2| find_use(fr, pos);
         // The button whose click selects, the one whose click "uses" a
         // tool ([`crate::controls::click_buttons`]; the plan is given
-        // Select's: it uses no tool — owner 2026-11-01 and 2026-11-14 —
+        // Select's: it uses no tool — decided 2026-11-01 and 2026-11-14 —
         // its right-click selects and opens the object's menu).
         let (select_button, tool_button) = buttons;
         // A click of that button: what is there, for the menu.

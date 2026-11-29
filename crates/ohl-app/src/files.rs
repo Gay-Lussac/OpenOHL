@@ -634,7 +634,7 @@ pub struct NewProject {
     pub local: bool,
     /// The coordinate system chosen (searchable EPSG list, proj4, PRJ).
     pub picker: crate::crs::Picker,
-    /// Start with OpenOHL's default weather and load cases (owner,
+    /// Start with OpenOHL's default weather and load cases (decided
     /// 2026-11-15; on by default): [`crate::default_cases`].
     pub defaults: bool,
     /// Why the last attempt failed.
@@ -848,7 +848,7 @@ pub fn create_project_from(
     }))
     .map_err(|e| e.to_string())?;
     // With the default cases: the 60 N/m ice only at or above 1000 m
-    // (its own list's rule, owner 2026-11-15).
+    // (its own list's rule, decided 2026-11-15).
     if defaults {
         ohl_loads::add_default_case_groups(&mut line);
     }

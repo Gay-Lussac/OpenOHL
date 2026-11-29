@@ -411,7 +411,7 @@ fn a_structure_without_a_type_is_edited_in_the_pylon_editor() {
     harness.run();
     harness.get_by_label("its own points, wire points and strings, in its axes");
     // The tables: attachment points, strings (top, library entry, kind,
-    // length, the two angles…: owner 2026-11-18, no Wire points table),
+    // length, the two angles…: decided 2026-11-18, no Wire points table),
     // set points.
     harness.get_by_label("Strings").click();
     harness.run();
@@ -1400,7 +1400,7 @@ fn work_on_one_route() {
 }
 
 /// The route worked on keeps the tables and the checks' lists to it
-/// (owner, 2026-11-01: "the work on route should also filter what's
+/// (decided 2026-11-01: "the work on route should also filter what's
 /// available in the tables … and the available circuits and systems"):
 /// on the example's branch, the Structures table lists the branch's
 /// structures only (the Y pylon T3, on both routes, in it), the Sections

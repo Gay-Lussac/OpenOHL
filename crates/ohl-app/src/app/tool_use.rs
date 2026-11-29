@@ -716,7 +716,7 @@ impl Ready {
                     Err(e) => self.status = Some((e, true)),
                 }
             }
-            // Its window first (owner, 2026-10-25): how it is
+            // Its window first (decided 2026-10-25): how it is
             // given always asked, the length offered the least
             // between its ends; added on Apply.
             Some(from) => match crate::editors::new_jumper(model, &from, &p, &[]) {
@@ -819,7 +819,7 @@ impl Ready {
                 self.editor = Some(Form::Structure(f));
             }
             // A post insulator standing on the point clicked, else on a
-            // point of the structure (owner, 2026-11-14).
+            // point of the structure (decided 2026-11-14).
             (Tool::AddPost, Selection::Point { structure, label }) => {
                 self.editor = StringForm::post_on(model, structure, Some(label)).map(Form::String);
                 self.select(target);
@@ -964,7 +964,7 @@ impl Ready {
             "Link"
         };
         // Move attachment point: several points at the place clicked, one
-        // chosen first (owner 2026-11-15).
+        // chosen first (decided 2026-11-15).
         if tool == crate::tools::Tool::MovePoint {
             let here = crate::link_tool::sharing(&self.model, structure, label);
             if here.len() > 1 {

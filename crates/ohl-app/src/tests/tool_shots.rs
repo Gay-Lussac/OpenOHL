@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! The windows the tools open, rendered as a user sees them (the tool
-//! pages of the user guide and their review, owner 2026-11-14): with
+//! pages of the user guide and their review, decided 2026-11-14): with
 //! `OHL_RENDER_PNG` naming a folder (and a GPU), each tool used on the
 //! synthetic line as a click would, its window saved as a PNG
 //! (`tool-<name>.png`; `OHL_RENDER_ONLY` a comma list of names). Made as

@@ -99,7 +99,7 @@ pub struct Controls {
 }
 
 /// The mouse buttons whose clicks select and use the tool held in a view
-/// (owner: OHL-Design UI review, 2026-10-26, as in OHL-Structure): a
+/// (OHL-Design UI review, 2026-10-26, as in OHL-Structure): a
 /// left-click acts with the tool held — with Select held it selects —
 /// and a right-click selects what is under the pointer and opens its
 /// menu (Properties, Edit…, Delete, Zoom to, the tools that apply). As
@@ -177,7 +177,7 @@ impl Controls {
                 capture: true,
                 mouse_sensitivity: 0.003,
             },
-            // As in common CAD programs (owner, 2026-11-12): middle drag
+            // As in common CAD programs (decided 2026-11-12): middle drag
             // pans, Shift + middle turns about the point under the cursor,
             // the wheel zooms towards it, a double middle-click fits; no
             // movement keys; the hotbar as in the others (the wheel never

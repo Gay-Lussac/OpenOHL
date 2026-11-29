@@ -382,7 +382,7 @@ fn the_unequal_wind_check_draws_the_pair_at_its_winds() {
 }
 
 /// The distance under unequal wind saved in Performed checks and opened
-/// again (owner, 2026-11-04: "once it's saved in the report library, i
+/// again (decided 2026-11-04: "once it's saved in the report library, i
 /// can't open it again"): its rows shown on its Results tab, its wind step
 /// and share restored, a row clicked draws its pair as saved; Run runs it
 /// again with them and compares with the saved report.
@@ -493,7 +493,7 @@ fn an_unequal_wind_report_opens_again() {
     harness.state_mut().ready().unwrap().check_library.open = false;
     crate::check_ui::set_only_violations(&harness.ctx, "unequal-wind-page-rows", false);
     harness.run();
-    // The table's rows built once, not every frame (owner, 2026-11-04:
+    // The table's rows built once, not every frame (decided 2026-11-04:
     // "laggy when the results are shown").
     let built = |h: &mut Harness<'_, App>| {
         let w = &h.state_mut().ready().unwrap().unequal_wind;
@@ -654,7 +654,7 @@ fn the_checks_menu_opens_the_phase_distance_window() {
     assert_eq!([a, b], row.at);
     assert!(text.contains("d ") && text.contains("z "), "{text}");
     // The pair's sections drawn in its weather case (first), the case
-    // shown for the line kept (owner, 2026-10-27).
+    // shown for the line kept (decided 2026-10-27).
     assert_eq!(r.case, original);
     let k = r.model.section_case(&row.span[0].0, r.case);
     assert_eq!(r.model.cases[k].case.name, row.case);
@@ -2007,7 +2007,7 @@ fn the_magnetic_field_window_runs_and_goes_out_of_date() {
     assert!(r.magnetic_field.out_of_date(&r.model).is_some());
 }
 
-/// A circuit given by its end points (owner, 2026-10-29): the current in
+/// A circuit given by its end points (decided 2026-10-29): the current in
 /// at one end, the rest out at the other; the run says so.
 #[test]
 fn the_magnetic_field_currents_at_the_end_points() {
@@ -2052,7 +2052,7 @@ fn the_magnetic_field_currents_at_the_end_points() {
     }
 }
 
-/// The magnetic field's views (owner, 2026-10-29): isolines from above
+/// The magnetic field's views (decided 2026-10-29): isolines from above
 /// and a volume's surfaces drawn on the Magnetic field layer once a run
 /// ends, a cross-section panel's cut computed from the run's wires, and
 /// everything gone when the window closes.
@@ -2085,7 +2085,7 @@ fn the_magnetic_field_views_are_drawn() {
         let r = harness.state_mut().ready().unwrap();
         if let Some(res) = &r.magnetic_field.job.result {
             let a = res.as_ref().expect("a field");
-            // 3D (a volume asked): the volume only (owner, 2026-11-01).
+            // 3D (a volume asked): the volume only (decided 2026-11-01).
             assert!(a.field.grids.is_empty() && a.field.profiles.is_empty());
             assert_eq!(a.field.volumes.len(), 1);
             assert!(a.wires.is_some());
@@ -2164,9 +2164,9 @@ fn the_magnetic_field_views_are_drawn() {
     }
 }
 
-/// The Magnetic field window's inputs are kept in the project (owner,
+/// The Magnetic field window's inputs are kept in the project (decided
 /// 2026-10-27): a current and a limit set, written into the project's
-/// setting for the line worked on once a run starts (owner, 2026-10-28:
+/// setting for the line worked on once a run starts (decided 2026-10-28:
 /// not at every change on the page), and read back by a window opened
 /// anew.
 #[test]
@@ -2216,7 +2216,7 @@ fn the_magnetic_field_inputs_are_kept_in_the_project() {
     assert_eq!(fresh.views(), (Some(3.0), Some(0.5), Some(2.0)));
 }
 
-/// Checks › Electrical › Magnetic field…: a current per wire (owner,
+/// Checks › Electrical › Magnetic field…: a current per wire (decided
 /// 2026-11-11). A circuit given **per phase** shows each phase's current
 /// and angle and their net current, runs, and its result names the
 /// phases and the net current; a balanced circuit's result says that it
@@ -2545,7 +2545,7 @@ fn the_electric_field_views_are_drawn() {
         let o = r.electric_field.overlay_change(&r.model).expect("changed");
         assert!(o.surfaces.is_empty() && o.cuts.is_empty());
     }
-    // 2D (owner, 2026-11-01: the profiles a run of their own): the kept
+    // 2D (decided 2026-11-01: the profiles a run of their own): the kept
     // charges on the run's ground give the profiles' values.
     {
         let r = harness.state_mut().ready().unwrap();

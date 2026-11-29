@@ -40,7 +40,7 @@ pub(super) fn clearance_frame(ctx: &egui::Context, r: &mut Ready) {
 pub(super) fn check_page_windows(ctx: &egui::Context, r: &mut Ready) {
     use crate::dockable::Panel;
     use crate::phase_distance::Kind;
-    // The Clearances window (a page until 2026-10-27; owner: "yes
+    // The Clearances window (a page until 2026-10-27; decision: "yes
     // standardise").
     let mut open = r.clearances.open;
     crate::check_help::window(
@@ -232,7 +232,7 @@ impl Ready {
 
     /// A finding of the Clearances window clicked: its wire (and the other
     /// wire of a wire rule) drawn in the weather case that governs, at its
-    /// wind (owner, 2026-10-28: the case and the wind shown on the span);
+    /// wind (decided 2026-10-28: the case and the wind shown on the span);
     /// a case pair's said whole, its first case drawn.
     pub(crate) fn show_clearance_finding(
         &mut self,
@@ -336,7 +336,7 @@ impl Ready {
         let at = out.measure.as_ref().map(|m| m.0);
         if let Some(target) = out.go {
             self.go_to(target);
-            // The pair's sections drawn in the result's case (owner,
+            // The pair's sections drawn in the result's case (decided
             // 2026-10-27; the case shown for the line kept).
             if let (Some(name), Some(at)) = (&out.case, at) {
                 let k = self.model.cases.iter().position(|c| &c.case.name == name);
@@ -427,7 +427,7 @@ impl Ready {
     }
 }
 
-/// What a field window's Results ask (owner, 2026-10-31: "in 3D … it
+/// What a field window's Results ask (decided 2026-10-31: "in 3D … it
 /// should display it in the 3D view when we click on the results"): a cut
 /// opened in a cross-section panel (on the wires: the field drawn in it);
 /// the 3D view turned to a volume, `layer` (the field's) shown.
@@ -703,7 +703,7 @@ const WIRE_ARC_HELP: &str = "How the swing arc works between wires: in each wind
     clearances, Vegetation) check them on the swing arc.";
 
 /// The wind positions the Clearances window checks: every weather case of
-/// its rules (owner, 2026-10-28: not only the case shown) in its scope,
+/// its rules (decided 2026-10-28: not only the case shown) in its scope,
 /// at the wind's positions ([`ohl_clearance::zone::wind_states`]).
 pub(crate) fn clearance_states(r: &Ready) -> Vec<ohl_clearance::zone::WindState> {
     let rules = match &r.clearances.rules {
@@ -897,7 +897,7 @@ pub(super) fn keep_rule_file(
 /// The id of the Clearances window's body, tabs and footer.
 const WINDOW: &str = "clearances-window";
 
-/// The Clearances window's own page of the user guide (owner,
+/// The Clearances window's own page of the user guide (decided
 /// 2026-11-12: "also do the same on the wire clearance after").
 pub const WIRE_GUIDE: &str = "user-guide/wire-clearances";
 
@@ -926,7 +926,7 @@ fn open_wire_guide(r: &mut Ready, anchor: &str) {
 }
 
 /// The Clearances window (wire clearances: the line's wires among
-/// themselves and to other lines; owner, 2026-10-27: two windows, this
+/// themselves and to other lines; decided 2026-10-27: two windows, this
 /// one "with the model itself", the ground windows "to the ground", on
 /// the same layout): the Setup tab (what it checks, scope, rules), the
 /// Results tab (the findings of the case shown, a click selects the
@@ -986,7 +986,7 @@ pub(super) fn clearance_panel(ui: &mut egui::Ui, r: &mut Ready) {
                         done,
                         total,
                     ),
-                    // The points read (owner, 2026-10-27).
+                    // The points read (decided 2026-10-27).
                     Some(f) => crate::check_ui::Progress {
                         fraction: Some(f as f32),
                         text: match (f > 0.02).then(|| elapsed / f * (1.0 - f)) {
@@ -1102,7 +1102,7 @@ pub(super) fn clearance_panel_body(ui: &mut egui::Ui, r: &mut Ready) -> bool {
         });
         return false;
     }
-    // The explanations behind the (?) (owner, 2026-11-12, as the
+    // The explanations behind the (?) (decided 2026-11-12, as the
     // vertical and radial windows: "move the grey lines into the help").
     let mut guide = crate::check_ui::section_help(
         ui,
@@ -1170,7 +1170,7 @@ pub(super) fn clearance_panel_body(ui: &mut egui::Ui, r: &mut Ready) -> bool {
     ));
     // The circuits, routes and alignments checked: kept in the rule
     // file's `[check]`, as the vertical and radial windows keep theirs
-    // (owner, 2026-10-27).
+    // (decided 2026-10-27).
     let ctx = ui.ctx().clone();
     let mut scope =
         crate::check_ui::Scope::remembered(&ctx, "clearances-scope", &r.clearances.check)
@@ -1519,7 +1519,7 @@ fn clearance_results(ui: &mut egui::Ui, r: &mut Ready) {
 }
 
 /// Copies the weather case groups' wind study columns into the
-/// structures' local `wind_study` (owner 2026-11-04: "make the wind study
+/// structures' local `wind_study` (decided 2026-11-04: "make the wind study
 /// local"): the groups' least pressure and cases into the Internal
 /// clearances check where it gives none (its rule file saved), then one
 /// command (undone as one); what was done in the status.

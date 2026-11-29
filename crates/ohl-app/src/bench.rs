@@ -1167,7 +1167,7 @@ fn unequal_wind_benchmark() {
 }
 
 /// The measuring tools' cost while the pointer moves over the 3D view
-/// (owner, 2026-10-25: responsive first): frame times with Select held,
+/// (decided 2026-10-25: responsive first): frame times with Select held,
 /// then with Distance held after a first pick (each frame finds what is
 /// under the cursor and measures to it). The project of `OHL_BENCH_FILE`,
 /// else the synthetic line. Prints the median and slowest frame of each.
@@ -1226,7 +1226,7 @@ fn measuring_benchmark() {
         (median(&mut times), max)
     };
     // The snap marker off (View > Show the snap point), then on: the
-    // pick it runs at every pointer move (owner, 2026-11-14: slower since).
+    // pick it runs at every pointer move (decided 2026-11-14: slower since).
     let mut marker = ohl_ui::snap_marker::Settings::get(&h.ctx);
     marker.show = false;
     marker.set(&h.ctx);
@@ -1386,7 +1386,7 @@ fn pd_window(
 }
 
 /// The frame time of the distance between conductors windows (in the
-/// span and under unequal wind; owner, 2026-11-04: "the unequal wind test
+/// span and under unequal wind; decided 2026-11-04: "the unequal wind test
 /// results are a bit laggy"): each check run on the project of
 /// `OHL_BENCH_FILE` (else the synthetic line) with the check plugin of
 /// the private plugin list, then frames timed with the window closed, on
@@ -1632,7 +1632,7 @@ fn clearance_zones_benchmark() {
     }
 }
 
-/// The snap marker's search (owner, 2026-11-12): the time of one hover
+/// The snap marker's search (decided 2026-11-12): the time of one hover
 /// pick — [`crate::selection::pick_shown_at`], the click's own search —
 /// over the synthetic example with its LiDAR file loaded and every snap
 /// kind on, in a 3D projection of the whole line, at 200 pointer places

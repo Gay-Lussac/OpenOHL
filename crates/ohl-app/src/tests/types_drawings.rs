@@ -1332,7 +1332,7 @@ fn the_differences_of_two_lines_say_what_to_solve_again() {
 }
 
 /// Plans & sheets › Profile sheets… › More of the template: where the
-/// profile's two side lines run (owner, 2026-11-10) — the corridor's
+/// profile's two side lines run (decided 2026-11-10) — the corridor's
 /// edges unless chosen otherwise; at a distance; under the lowest arm
 /// with the circuits in a tick menu that stays open; the wires taken
 /// from a case without wind; kept with the drawing settings.
@@ -1457,7 +1457,7 @@ fn the_export_window_chooses_the_profile_side_lines() {
 }
 
 /// A tower whose joint layout left provisional bolts is level 3 in
-/// OHL-Design too (owner 2026-11-18, third round): the structure picker's
+/// OHL-Design too (decided 2026-11-18, third round): the structure picker's
 /// row gives level 3 and says why (what level 4 lacks); with the bolt
 /// confirmed, level 4 and nothing said.
 #[test]

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The Link and Move attachment point windows (owner 2026-11-15): the
+//! The Link and Move attachment point windows (decided 2026-11-15): the
 //! chooser (several points at the place clicked: one to move) and the
 //! window asking how the point goes to the joint — onto it (the default)
 //! or its position kept at an offset, when it is not on it (farther than

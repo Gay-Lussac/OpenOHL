@@ -439,7 +439,7 @@ pub struct Plugins {
 /// is a duplicate) and what the user allowed. Looked again when either
 /// differs, when the plugins are listed again, and after
 /// [`USABLE_FOR`] — a plugin built while the program runs is picked up
-/// then (owner's plan, 2026-11-10: the entry files were looked for on
+/// then (plan of 2026-11-10: the entry files were looked for on
 /// disk several times per plugin on every frame).
 struct Usable {
     at: std::time::Instant,

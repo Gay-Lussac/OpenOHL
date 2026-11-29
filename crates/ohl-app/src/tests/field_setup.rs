@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Tests: the field windows' Setup and Results (owner, 2026-10-31,
+//! Tests: the field windows' Setup and Results (decided 2026-10-31,
 //! validated): the span table's ticks flipped by a drag across rows, a
 //! cut asked at a station computed by the run, Open cut and Show in 3D.
 
@@ -72,7 +72,7 @@ fn centre_of(harness: &mut Harness<'_, App>, label: &str) -> egui::Pos2 {
 }
 
 /// A press on the first row's tick dragged across two more rows unticks
-/// all three (owner: "you drag the mouse across while holding the click
+/// all three (decision: "you drag the mouse across while holding the click
 /// to flip the choices"); the others stay ticked.
 #[test]
 fn a_drag_across_the_ticks_flips_the_rows() {
@@ -130,7 +130,7 @@ fn a_drag_across_the_ticks_flips_the_rows() {
 
 /// A cut asked at mid-span in the table is computed by the run on the
 /// alignment (at the alignment station of the span's middle), and Results
-/// › Open cut opens a cross-section panel on the same plane (owner,
+/// › Open cut opens a cross-section panel on the same plane (decided
 /// 2026-10-31: "cuts are made on the alignment").
 #[test]
 fn a_cut_station_is_computed_and_opened() {
@@ -251,10 +251,10 @@ fn show_in_3d_turns_the_view_to_the_volume() {
     assert!(r.visible.contains(&crate::scene::Layer::ElectricField));
 }
 
-/// A volume unticked in Results leaves the 3D view (owner, 2026-11-01:
+/// A volume unticked in Results leaves the 3D view (decided 2026-11-01:
 /// "a toggle for the views in 3D, not just Show, a tick box"); the run
 /// saved in Performed checks and opened again gives the same field and
-/// surfaces (owner, 2026-11-01: "the results need to be saveable in the
+/// surfaces (decided 2026-11-01: "the results need to be saveable in the
 /// results library for the checks").
 #[test]
 fn a_field_run_is_hidden_saved_and_opened_again() {
@@ -318,7 +318,7 @@ fn a_field_run_is_hidden_saved_and_opened_again() {
     assert_eq!(r.electric_field.out_of_date(&r.model), None);
 }
 
-/// The magnetic field's table too (owner, 2026-11-01: 2D the cuts, 3D the
+/// The magnetic field's table too (decided 2026-11-01: 2D the cuts, 3D the
 /// volumes, no isolines from above): a cut asked at its lowest point and
 /// 100 m from the first structure in the span ticked alone — the 2D run's,
 /// listed in Results; then its volume — the 3D run's, alone.
@@ -371,7 +371,7 @@ fn the_magnetic_table_asks_cuts_volumes_and_grids() {
         );
         assert!(!a.field.cuts[0].alignment.is_empty());
         assert!(a.field.volumes.is_empty() && a.field.grids.is_empty());
-        // The 2D cuts page makes the cuts only (owner, 2026-11-12).
+        // The 2D cuts page makes the cuts only (decided 2026-11-12).
         assert!(a.field.profiles.is_empty(), "no profile on the cuts' page");
     }
     assert_eq!(harness.query_all_by_label("Open cut").count(), 2);
@@ -392,7 +392,7 @@ fn the_magnetic_table_asks_cuts_volumes_and_grids() {
     assert_eq!(harness.query_all_by_label("Show in 3D").count(), 1);
 }
 
-/// A weather case per system (owner, 2026-11-01: "earth wire at 10 °C
+/// A weather case per system (decided 2026-11-01: "earth wire at 10 °C
 /// and conductors at 40 °C … best would be per system"): the line's
 /// system in another case than the window's moves its wires, so the
 /// profiles change; the run says so in its notes.
@@ -522,7 +522,7 @@ fn page_anchors(page: &str) -> Vec<String> {
 
 /// Clicks every **user guide ↗** of the field window opened in `h`, in
 /// turn (scrolled to each): each opens the window's own page `page`
-/// (owner, 2026-11-12), at a section that is a heading of it.
+/// (decided 2026-11-12), at a section that is a heading of it.
 fn guide_buttons_open(h: &mut Harness<'_, App>, page: &str, count: usize) {
     let anchors = page_anchors(page);
     let name = page.rsplit('/').next().unwrap();
@@ -563,7 +563,7 @@ fn guide_buttons_open(h: &mut Harness<'_, App>, page: &str, count: usize) {
 fn the_electric_window_opens_its_own_guide_page() {
     let mut h = electric();
     guide_buttons_open(&mut h, crate::electric_field::GUIDE, 4);
-    // The modelling settings folded under 4 Model (owner, 2026-11-12),
+    // The modelling settings folded under 4 Model (decided 2026-11-12),
     // the surface gradient with what is computed; the plane's note that
     // it is not on the safe side stays in view once opened.
     h.get_by_label("Limit [kV/m]");
@@ -598,7 +598,7 @@ fn the_magnetic_window_opens_its_own_guide_page() {
     r.magnetic_field.show(r.case);
     h.run();
     guide_buttons_open(&mut h, crate::magnetic_field::GUIDE, 4);
-    // The modelling settings folded under 4 Model (owner, 2026-11-12: the
+    // The modelling settings folded under 4 Model (decided 2026-11-12: the
     // setup for a human), shown when it is opened; the scope keeps the
     // limit and its unit.
     h.get_by_label("Limit [µT]");
@@ -638,7 +638,7 @@ fn turn(h: &mut Harness<'_, App>, magnetic: bool, page: crate::field_common::Fie
     h.run();
 }
 
-/// Three pages (owner, 2026-11-12: "one to make the 3D volumes, the 2D
+/// Three pages (decided 2026-11-12: "one to make the 3D volumes, the 2D
 /// profiles and the 2D cuts … only keep showing the necessary
 /// parameters"): each shows its own parameters and not the others'; the
 /// profiles' method shows its own; Run's summary names what it makes.

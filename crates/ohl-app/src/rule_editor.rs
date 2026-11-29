@@ -19,7 +19,7 @@
 //! Each rule's **voltage filter** ("only for these voltages", empty:
 //! every wire) is shown with its distances: optional with one distance,
 //! behind "Only for some voltages…" with a table or base + per kV, which
-//! already depend on the voltage (owner, 2026-10-21;
+//! already depend on the voltage (decided 2026-10-21;
 //! [`crate::requirement_ui::voltage_filter_ui`]). **Merge rules by
 //! voltage** ([`merge_groups`]) turns rules alike but for one voltage and
 //! a plain distance into one table rule without a filter, previewed
@@ -58,7 +58,7 @@ pub struct EditRule {
     /// every wire.
     pub voltages: Vec<f64>,
     /// Its weather cases, case pairs and the wire rules' fields
-    /// (owner, 2026-10-28: edited in the window, not only in the file).
+    /// (decided 2026-10-28: edited in the window, not only in the file).
     pub fields: RuleFields,
     /// [`EditRule::fields`] as the file has them (a field is written only
     /// when it changed: the file's own text kept otherwise).
@@ -918,14 +918,14 @@ impl RuleEditor {
 }
 
 /// The Clearances window's rules of the rule file chosen, in the shared
-/// rule table (owner, 2026-10-28): one row per rule, the selected one's
+/// rule table (decided 2026-10-28): one row per rule, the selected one's
 /// fields below it — its distances (with their preview at the line's
 /// voltages), its voltages, weather cases and, for rules between wires,
 /// the case pairs, the pair's voltage, the circuits and the exclusions —;
 /// one *Preset ▾*, Import / Export; *Merge rules by voltage…* and *Remove
 /// all rules* of this window beside.
 /// The rules' explanation, in the **(?)** of the Clearances window's
-/// *3 Rules* (owner, 2026-11-12: "move the grey lines into the help").
+/// *3 Rules* (decided 2026-11-12: "move the grey lines into the help").
 pub const RULES_HELP: &str = "Each distance: one distance, a table \"up to kV: distance\" or a \
      base plus an amount per kV, so one rule covers every voltage (the preview gives the distance \
      at the project's voltages; wire rules take the pair's voltage). Written when the mouse is \
@@ -1173,7 +1173,7 @@ fn edit_rule(
             );
             changed |= cases_menu(ui, &mut rule.fields.cases, cases, groups);
             ui.end_row();
-            // How the wires are solved (owner, 2026-11-01).
+            // How the wires are solved (decided 2026-11-01).
             ui.label("Calculation").on_hover_text(
                 "How every wire is solved for this rule (e.g. max sag for the ground); each \
                  section's own by default",

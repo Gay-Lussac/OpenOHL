@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! A field preset handed to the field windows (owner, 2026-11-03: the
+//! A field preset handed to the field windows (decided 2026-11-03: the
 //! Buildings window "should only offer to find the buildings and then
 //! setup the presets for the other field tools, not run them itself"):
 //! the cuts across the line and the places of sensitive use a plugin

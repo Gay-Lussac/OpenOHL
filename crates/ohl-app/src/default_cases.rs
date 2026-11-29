@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! OpenOHL's **default weather and load cases** in a project (owner,
+//! OpenOHL's **default weather and load cases** in a project (decided
 //! 2026-11-15: "can you have in the software by default a few weather
 //! cases … then also have some default load cases for pylons … these
 //! values are arbitrary but needed to check the codes"). The sets are
@@ -18,7 +18,7 @@
 //!   cases…** (new rows, kept by Apply) and the Load cases library's (the
 //!   form's cases, kept by Save) — each one change, undone as one.
 //!
-//! The 60 N/m ice case goes only to structures at or above 1000 m (owner,
+//! The 60 N/m ice case goes only to structures at or above 1000 m (decided
 //! 2026-11-15): its own list in the line with the rule ground elevation ≥
 //! 1000 m ([`ohl_loads::default_case_groups`]) — put in the line of a new
 //! project with the defaults, and by the Load cases library's **Add the

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Line › Criteria › Merge duplicate weather cases… (owner, 2026-10-24): the
+//! Line › Criteria › Merge duplicate weather cases… (decided 2026-10-24): the
 //! project's weather cases of the same physics
 //! ([`ohl_weather::WeatherCase::same_physics`]: what a solve reads, never
 //! the name) in groups; each group ticked is merged into the case chosen
@@ -80,7 +80,7 @@ fn without_direction(case: &WeatherCase) -> WeatherCase {
 }
 
 /// The groups of two or more of `cases` that only the wind's direction
-/// keeps apart (owner, 2026-11-15: two winds from different directions are
+/// keeps apart (decided 2026-11-15: two winds from different directions are
 /// never merged), each name with its wind in words — said in the window
 /// so that it is clear why they are not offered.
 pub fn different_directions(cases: &[WeatherCase]) -> Vec<Vec<String>> {
@@ -436,7 +436,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
         .collapsible(false)
         .default_width(560.0)
         .show(ctx, |ui| {
-            // The shared spacing (owner, 2026-10-27).
+            // The shared spacing (decided 2026-10-27).
             ui.spacing_mut().item_spacing = crate::check_help::ITEM_SPACING;
             ui.label(
                 egui::RichText::new(
@@ -550,7 +550,7 @@ mod tests {
         WeatherCase::still(name, Temperature::from_celsius(t))
     }
 
-    /// The owner's report (2026-11-15): "the duplicate detection doesnt
+    /// The report (2026-11-15): "the duplicate detection doesnt
     /// recognise the angle for the winds and offers to merge 2 winds
     /// coming from different directions". A wind imported as two cases,
     /// from 90° and from 270°, is never offered — as held or mirrored

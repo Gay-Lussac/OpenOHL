@@ -639,7 +639,7 @@ pub(super) fn span_delete_action(
         .collect();
     // The jumpers tapped on the points go too (with those hanging on
     // them, the session's jumper deletion): a point deleted takes
-    // everything hanging on it (owner, 2026-11-14).
+    // everything hanging on it (decided 2026-11-14).
     let tapped: Vec<&ohl_line::Jumper> = line
         .jumpers
         .iter()

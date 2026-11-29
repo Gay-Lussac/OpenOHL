@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! What the plan windows share (owner, 2026-11-07: "make sure that the
+//! What the plan windows share (decided 2026-11-07: "make sure that the
 //! menu for the plans look similar … but each keep their own parameters
 //! and functionality"): Plans & sheets › Profile sheets…, Route plan…,
 //! Situation plans…, Phase plan… and Plan set… are laid out alike — a line saying what the
@@ -16,7 +16,7 @@ use eframe::egui;
 use ohl_drawing::export::Format;
 
 /// The windows' frame: titled, not collapsible, all as wide and first
-/// opened at the same place (top right, owner 2026-11-08: "have the
+/// opened at the same place (top right, decided 2026-11-08: "have the
 /// window be similar in size and content"), its content scrolled when
 /// taller than 85 % of the window.
 pub fn window<R>(
@@ -54,7 +54,7 @@ pub const WIDTH: f32 = 540.0;
 
 /// What the window makes, a small line at its top, and **How it works:
 /// user guide ↗** opening its page of the manual (`guide`, e.g.
-/// `user-guide/route-plan`, at `anchor`; owner, 2026-11-13: an
+/// `user-guide/route-plan`, at `anchor`; decided 2026-11-13: an
 /// explanation page as for the checks). Why the page did not open, when
 /// clicked and it did not.
 pub fn intro(ui: &mut egui::Ui, text: &str, guide: (&str, &str)) -> Option<String> {
@@ -103,7 +103,7 @@ pub fn formats_row(ui: &mut egui::Ui, offered: &[Format], chosen: &mut Vec<Forma
     ui.end_row();
 }
 
-/// The Name row (owner, 2026-11-11: "the possibility to give the plan a
+/// The Name row (decided 2026-11-11: "the possibility to give the plan a
 /// name, not just the export name given by the app"): the name the files
 /// take, `own` what they are called without one.
 pub fn name_row(ui: &mut egui::Ui, id: &str, name: &mut String, own: &str) {

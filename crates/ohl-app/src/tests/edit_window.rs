@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Tests: a placed structure's Edit window (owner, 2026-11-18) — a click
+//! Tests: a placed structure's Edit window (decided 2026-11-18) — a click
 //! in its view shows the object's row; no Wire points table; a string set
 //! by its two angles; its parameters from its library entry, a library
 //! entry made from a string without one.

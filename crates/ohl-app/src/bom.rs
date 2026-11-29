@@ -135,7 +135,7 @@ impl BomWindow {
             &mut open,
             |ui| {
                 // Run in the footer at the bottom left, always visible
-                // (owner, 2026-10-21); the table fills the room above it
+                // (decided 2026-10-21); the table fills the room above it
                 // (2026-10-28, the shared results table).
                 crate::check_ui::results_area(ui, "bom-window", |ui| self.ui(ui, model));
                 help::footer(ui, "bom-window", |ui| {
@@ -256,7 +256,7 @@ fn table(ui: &mut egui::Ui, e: &CostEstimate, rows: crate::check_ui::KeptRows<'_
     } else {
         format!(" {}", e.currency)
     };
-    // The shared results table (owner, 2026-10-28): sortable, grouped by
+    // The shared results table (decided 2026-10-28): sortable, grouped by
     // category, the currency in the headers, CSV; the totals under it.
     use crate::check_ui::Col;
     let mut cols = vec![

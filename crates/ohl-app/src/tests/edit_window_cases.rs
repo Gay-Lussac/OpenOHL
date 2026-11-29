@@ -3,7 +3,7 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! Tests: an edit from a structure's Edit window re-solves the weather
-//! case shown at once, the others later (owner, 2026-11-18: "it
+//! case shown at once, the others later (decided 2026-11-18: "it
 //! recomputes all weather cases where it could only recompute the
 //! displayed one which would be quicker").
 

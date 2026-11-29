@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Weather case groups** (owner, 2026-10-25): a name, a description and
+//! **Weather case groups** (decided 2026-10-25): a name, a description and
 //! a few weather cases, kept in the weather case file beside the cases
 //! (`[[group]]`, [`ohl_weather::CaseGroup`]); made in Line › Criteria › Weather
 //! case groups…, picked as one in the checks' case lists (a group's button adds its cases). Since
@@ -43,7 +43,7 @@ pub fn groups(model: &Model) -> Vec<CaseGroup> {
 
 /// As [`groups`], shared instead of copied (what asks every frame: the
 /// checks' case lists, [`crate::check_ui::LineChoices`]). The file is
-/// read when the model reads its libraries (owner, 2026-11-10: "refresh
+/// read when the model reads its libraries (decided 2026-11-10: "refresh
 /// on a library change, not every frame" — until then its time on disk
 /// was asked on every call) or uses another file; a file changed outside
 /// the program shows at the next library change or reload, and when the
@@ -204,7 +204,7 @@ impl GroupsWindow {
             .open(&mut open)
             .default_width(460.0)
             .show(ctx, |ui| {
-                // The shared spacing (owner, 2026-10-27).
+                // The shared spacing (decided 2026-10-27).
                 ui.spacing_mut().item_spacing = crate::check_help::ITEM_SPACING;
                 ui.label(
                     egui::RichText::new(
@@ -330,7 +330,7 @@ impl GroupsWindow {
 mod tests {
     use super::*;
 
-    /// The groups are read once per file and library revision (owner,
+    /// The groups are read once per file and library revision (decided
     /// 2026-11-10), not on every call: a file changed outside shows when
     /// the libraries are read again, when the window asks, or when the
     /// model uses another file.

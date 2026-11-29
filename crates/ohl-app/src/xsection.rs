@@ -709,7 +709,7 @@ pub struct CutView {
     /// another shape (its first frames) gets the front view again.
     fitted: Option<(Camera, f64)>,
     /// The front view on the wires (true) or the whole cut (false); none:
-    /// on the wires while a field is drawn in the panel (owner,
+    /// on the wires while a field is drawn in the panel (decided
     /// 2026-10-31: across a valley the whole cut left the field's
     /// isolines a few pixels at the top).
     pub on_wires: Option<bool>,

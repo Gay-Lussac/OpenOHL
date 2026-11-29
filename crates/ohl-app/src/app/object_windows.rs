@@ -18,7 +18,7 @@ pub struct DisplayWindow {
 /// The "Display weather cases" window: the same cases for every section
 /// (ticked here; the Sections table is not changed) or each section's own
 /// display cases from the Sections table. The wind is drawn from both
-/// sides (owner 2026-11-16: no side to choose; [`crate::model::as_shown`],
+/// sides (decided 2026-11-16: no side to choose; [`crate::model::as_shown`],
 /// [`crate::model::mirror_case`]). Apply (Enter) shows them; display only
 /// — this user's choice.
 /// Line › Structures › Angles around structures: which angle means ahead. Angles
@@ -122,7 +122,7 @@ pub(super) fn display_window(ctx: &egui::Context, r: &mut Ready) {
                 crate::properties::cases_box(ui, "display-cases-list", |ui| {
                     for (k, c) in r.model.cases.iter().enumerate() {
                         if let Some(t) = w.ticks.get_mut(k) {
-                            // Named with its wind as shown (owner
+                            // Named with its wind as shown (decided
                             // 2026-11-15: the angles, named as the old
                             // cases).
                             ui.checkbox(t, crate::model::shown_name(&c.case))

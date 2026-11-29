@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Checks › **Ice shedding…** (roadmap O13, owner 2026-11-02: the
+//! Checks › **Ice shedding…** (roadmap O13, decided 2026-11-02: the
 //! simplified method; built, in active development, not approved yet):
 //! the conductor jump when the ice drops ([`ohl_clearance::ice_shedding`]).
 //! The rules are kept in the project as a rule file
@@ -88,7 +88,7 @@ pub struct Overlay {
 pub struct IceSheddingWindow {
     /// Shown.
     pub open: bool,
-    /// **Use local conditions** (owner, 2026-11-03): the shedding with the structures' wire
+    /// **Use local conditions** (decided 2026-11-03): the shedding with the structures' wire
     /// ice and wind for strength on their spans.
     pub local: bool,
     /// The circuits, routes and sections that shed (kept in its rule
