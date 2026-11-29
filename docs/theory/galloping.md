@@ -124,7 +124,7 @@ alike (different sags or heights) the smallest gap may lie between two
 stations and be a little smaller than the one found. Exact: the smallest
 gap over the span, found by refining around the smallest station.
 
-**Every loop's middle is a station** (owner, 2026-11-15: "make it
+**Every loop's middle is a station** (decided 2026-11-15: "make it
 safe"). With `along = "sine"` loop \\( k \\) of \\( n \\) is largest at
 \\( t = (2k+1)/(2n) \\). With \\( s \\) even stations at \\( t = j/s \\) that
 point is one only when \\( s \\) is a multiple of \\( 2n \\); else the largest
@@ -148,8 +148,7 @@ the safe side); a method without such terms checks them.
 
 In a case with wind the wires are swung sideways, and the vertical sag
 of a swung wire is the sag in its plane times the cosine of the swing
-angle: smaller. The check takes the **larger** of the two (owner,
-2026-11-15: "make it safe"; before, the vertical sag): at each point of
+angle: smaller. The check takes the **larger** of the two (decided 2026-11-15: "make it safe"; before, the vertical sag): at each point of
 the wire, its distance from the chord point at the same place along the
 span, measured square to the span in plan — across and vertically
 together, in the swung wire's plane — and the largest over the wire
@@ -177,7 +176,7 @@ read at 0 kV; a phase and an earth wire at the phase's nominal voltage
 last row of a table by voltage has no required distance: it gets no row
 (never a pass), and the results say how many and up to which voltage —
 as the internal clearances check does for a voltage beyond its table
-(owner, 2026-11-15: "make it safe"; before, the last row's distance was
+(decided 2026-11-15: "make it safe"; before, the last row's distance was
 taken, said not on the safe side). Give the table a row up to that
 voltage.
 

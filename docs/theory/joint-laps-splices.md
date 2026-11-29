@@ -80,7 +80,7 @@ The leg's bearing under **every** bolt through it at the joint — the lapped me
 
 Two members are one part through a joint when `kind = "continuous"` is
 given on one end (the other end not saying otherwise), they leave the
-joint in line within **1°** (the owner's tolerance) and they have the
+joint in line within **1°** (the decided tolerance) and they have the
 same section, roll and reference (`continuous_problem`). Otherwise the
 kind is dropped and the end computes as bolted, as before (said).
 
@@ -149,7 +149,7 @@ leg, and the bolt's bending across it is not checked (neither ASCE 10-97
 nor SIA 263 gives a rule for packings: searched, none found) — a thick
 packing bends the bolt more, so its shear resistance can be lower than
 checked; said on the cover's row since 2026-11-25. Keep such covers thin
-or check those bolts by hand until the owner chooses a rule (roadmap
+or check those bolts by hand until a rule is decided (roadmap
 O44, the question of 2026-11-25).
 
 ## Validation

@@ -125,7 +125,7 @@ the holding bolts' axis. By the plate's equilibrium the holding bolts carry
   base member whose own end bolts onto the plate hold it, L14) bolted onto
   the plate, with the members running on in line with
   it through the joint as one part (`continuous`). **Pieces in line not
-  said continuous each end at the joint** (owner 2026-11-19; until then
+  said continuous each end at the joint** (decided 2026-11-19; until then
   taken as one angle running on, an assumption): each is a member of its
   own there, its steel stopping at the joint — **on the safe side** (its
   bolts are its own; an end where its steel stops; the other piece's
@@ -167,8 +167,7 @@ that **ends** at the joint (a plan diagonal onto a face horizontal's level
 leg, say). Its force enters that member near its end and leaves through
 **that member's own end bolts** — together with the member's own force.
 Before 2026-11-22 those bolts were checked for the member's own force
-only (**NOT ON THE SAFE SIDE**, said in the layout's notes). Now (the
-owner's answer of 2026-11-22 to L13's question 3) the bolt groups follow
+only (**NOT ON THE SAFE SIDE**, said in the layout's notes). Now (the decision of 2026-11-22 on L13's question 3) the bolt groups follow
 the force through:
 
 - **Which ends**: every end bolted onto a member (`onto`) that ends at
@@ -209,8 +208,7 @@ the force through:
   - a weld of a welded plate: the ends laid onto a member on the plate
     on that member's side of the weld (the larger of its loads with and
     without them).
-- **The member's own steel at those bolts** (since 2026-11-22, the
-  owner's answer to L14's question 2: "check the impact on the bolt on the
+- **The member's own steel at those bolts** (since 2026-11-22, the decision on L14's question 2: "check the impact on the bolt on the
   other member to make it safe"; *Part* "its own steel at its end bolts
   with … laid onto it"): its **tension capacity as the code's plugin gives
   it** — the least over its ends of its net section, its block shear and
@@ -363,7 +361,7 @@ its own planes.
 
 ## Bolts in tension, with prying
 
-Since 2026-11-19 (the owner's decision of that day; before, said NOT ON
+Since 2026-11-19 (the decision of that day; before, said NOT ON
 THE SAFE SIDE).
 
 **Each bolt's pull.** The force of a member end (a plate's holding bolts:
@@ -420,7 +418,7 @@ shear and tension together.
 
 ### A gusset plate's own prying and bending
 
-Since 2026-11-19 (the owner's decision of that day: "modelled with the
+Since 2026-11-19 (the decision of that day: "modelled with the
 same T-stub method already used for angle flanges"; before, said NOT ON
 THE SAFE SIDE). A plate's holding bolts pulled out of its plane bend the
 plate too. The plate is taken as the T-stub's flange **without a web**:
@@ -462,10 +460,10 @@ SAFE SIDE, as before; so it is with a code plugin without the
 ### Bolt strengths: a grade set by command
 
 A bolt's tension needs its ultimate strength F_u (or its library's
-`tension_capacity`, **its ultimate tensile load F_u A_s** — owner
+`tension_capacity`, **its ultimate tensile load F_u A_s** — decided
 2026-11-19; not a design value). Bolts imported from a tower program's
 export often have neither: their tension is then not checked, said NOT ON
-THE SAFE SIDE. Since 2026-11-19 (the owner's decision: "add a command to
+THE SAFE SIDE. Since 2026-11-19 (the decision: "add a command to
 set it") OHL-Structure's Design › Bolt grade… gives the bolts of chosen
 members a grade, its strengths from **SIA 263:2013, 3.4.2, Table 2** (the
 strength classes of SN EN 20898-2; 8.8: f_yb 640, f_ub 800 N/mm²), written
@@ -499,7 +497,7 @@ threads: 0.85) — the bolts' kind is not in the data.
 
 ## A joint that does not fit
 
-Owner 2026-11-19: a joint whose details do not fit as given reads **"does
+Decided 2026-11-19: a joint whose details do not fit as given reads **"does
 not fit"** — coloured as failing, counted apart in the tables, the report
 and the 3D view, **never an infinite usage** (before, a distance of 0 gave
 one). A group does not fit when:
@@ -518,7 +516,7 @@ Such a group is not sent to the code's plugin; its row says why
 (Joint details: "Usage of its parts that fit"); the joint is failing
 whatever they give.
 
-**Only where the placements were assumed** (the owner's decision of
+**Only where the placements were assumed** (the decision of
 2026-11-19, D14): where every misfit of a group lies on member ends whose
 placement was **assumed** — not given by the user, not laid out by the
 joint layout (no `onto`, gauges, pitch, end distance or `cut` given at the
@@ -543,7 +541,7 @@ them) 23 128 of 33 544 joints do not fit, 22 993 of them only as assumed,
 135 as given; after Orient angles and Lay out joints, 17 821 of 55 970,
 11 057 as assumed — not detailed and 6 764 as given (most of these the
 layout's own: pieces in line it cuts back with a member bolted onto them,
-the mutual hosts — the owner's decisions D15 and D16 of 2026-11-19 take
+the mutual hosts — the decisions D15 and D16 of 2026-11-19 take
 them with J9).
 
 ## The distances along a bolt's force
@@ -640,8 +638,7 @@ parameter file for the plugin may change it).
 
 ## A second plate's own bolts, packings and long joints (O49 stage 1c)
 
-Built 2026-11-27, in active development, not approved yet (the owner's
-answer of that day to O49 stage 1b's question 3).
+Built 2026-11-27, in active development, not approved yet (the decision of that day to O49 stage 1b's question 3).
 
 - **A group of their own.** A second plate held by its own bolts through
   a packing into the first plate (O44 L33, `[plate.paired]`) is checked as
@@ -709,7 +706,7 @@ whole (on the safe side); a plate's prying and bending under bolts in
 tension worked out since 2026-11-19 as a flange without a web (on the safe
 side; said not worked out only where its geometry is not known); the
 moments shared by
-the elastic method (on the safe side; owner 2026-11-19: the elastic method
+the elastic method (on the safe side; decided 2026-11-19: the elastic method
 stays, the instantaneous centre not used).
 
 ## Validation

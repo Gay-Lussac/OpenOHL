@@ -14,8 +14,7 @@ point), the line solve (`crates/ohl-line/src/solve.rs`:
 `oblique_span_load`, the strings, objects, spacers, the ruling span),
 jumpers and posts (`jumper.rs`, `post.rs`) and the load cases
 (`crates/ohl-loads`: `LoadCase::wind_direction`, `wind_directions`,
-`expand_directions`, `structure_wind`, `in_structure_axes`). Owner,
-2026-11-15: *"it would be nice to be able to have in the weather cases the
+`expand_directions`, `structure_wind`, `in_structure_axes`). Decided 2026-11-15: *"it would be nice to be able to have in the weather cases the
 possibility to have any angle with 0° being along the alignment and 90°
 right of the alignment"*. Built, in active development (not approved yet).
 
@@ -24,7 +23,7 @@ right of the alignment"*. Built, in active development (not approved yet).
 A case **without a direction**, or with one straight across the line —
 `right` or 90°, `left` or 270°, and every older file's `wind_from` — keeps
 the **across rule** described below, and gives the same results as before
-the direction existed, **bit for bit** (owner, 2026-11-15: *"the current
+the direction existed, **bit for bit** (decided 2026-11-15: *"the current
 cases need to be identical"*). This holds for every weather case file of
 version 1, every load case file up to version 6 (their structure-body
 angles are read in their own convention, below), and OHL-Structure's
@@ -172,7 +171,7 @@ Hand figures (the plan's): a level 300 m span, \\( D \\) = 30 mm,
 
 A horizontal wind on an inclined wire has a normal part with a vertical
 component: a wind blowing **up** the slope presses the span **down**, one
-blowing **down** the slope lifts it. Included (owner, 2026-11-15): leaving
+blowing **down** the slope lifts it. Included (decided 2026-11-15): leaving
 it out is not on the safe side for uplift and weight spans. A span rising
 30°, the wind along it: \\( \mathbf w_n \\) of length \\( \sin 30° \\);
 cross-flow \\( 15 \times 0.5^2 \\) = 3.75 N/m normal to the wire, of which
@@ -181,7 +180,7 @@ results are unchanged.
 
 ### Friction along the wire (option, off by default)
 
-Owner, 2026-11-15: *"please add an option for the friction on the
+Decided 2026-11-15: *"please add an option for the friction on the
 wire"*. Neither law above has a force **along** the wire. With the option
 *Friction along the wire* (coefficient \\( c_t \\); the line file's
 `solver.wind.friction`, OHL XML `<solver wire_friction>`), each span takes
@@ -303,7 +302,7 @@ line).
 
 ## Clearances and the views
 
-**The views** (2026-11-16, the owner's decision: "We should just display
+**The views** (**Decision (2026-11-16):** "We should just display
 both sides at once"): every case with wind is drawn **as it is** — a
 case **without** a direction across from the right (90°), a case that
 **gives** its direction (across the line, 90° or 270°, or at an angle)
@@ -325,7 +324,7 @@ mirror — across the line the two sides, at an angle θ the winds from θ
 and from 360° − θ, along the line (0°, 180°) the direction once. One
 side only: a case without a direction from that side; a case with its
 own direction, the direction alone — never turned to the side asked for,
-which would check another wind than the case's (owner, 2026-11-15,
+which would check another wind than the case's (decided 2026-11-15,
 question 15).
 
 - The vertical and radial clearance windows, `ohl zones` and the wire to

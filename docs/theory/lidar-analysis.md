@@ -101,7 +101,7 @@ the root-ball fraction, the clearance allowance and the buffer at 0 and
 no limit to a tree base's ground point the results are those of the
 section above, bit for bit.
 
-**Defaults** (the owner, 2026-10-20; the same in the command line and the
+**Defaults** (decided 2026-10-20; the same in the command line and the
 desktop application): root-ball fraction \\( k = 0.05 \\), clearance
 allowance \\( A = 2 \\) m, a ground point within 5 m of a tree base, a
 50 m search distance (the half width of the corridor around the spans'
@@ -252,7 +252,7 @@ unchanged ([Wind on the line › Clearances and the views](wind.md#clearances-an
   about the axis through its **two end clamps** (as solved blown to the
   left, the first solve; `positions::jumper_band`), from the smallest to
   the largest radius at each place, widened by a margin of its own
-  \\( m_j \\) (the owner's decision of 2026-10-21: separate from the
+  \\( m_j \\) (the decision of 2026-10-21: separate from the
   spans' \\( m \\), **0 m by default**, entered by the user — the
   **jumper band margin** beside the band margin in the clearance windows
   and the safety volumes, `[wind] jumper_band_margin`,
@@ -460,7 +460,7 @@ the fall-in check rather than given a guessed height (it is reported, not
 assumed safe: the count says how many). Default: 5 m (no limit when
 none is given).
 
-**Questionable trees** (owner, 2026-11-11). A point without a base is
+**Questionable trees** (decided 2026-11-11). A point without a base is
 **not checked for fall-in: NOT ON THE SAFE SIDE** — a real tree may stand
 there. So that none is silently unchecked, every such point from which a
 tree of the tallest height checked could reach a span is listed as

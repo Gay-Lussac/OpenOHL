@@ -1,6 +1,6 @@
 # Post insulators
 
-*Built, in active development (not approved yet); owner, 2026-11-14:
+*Built, in active development (not approved yet); decided 2026-11-14:
 "put post insulators on structures … so that we can make connections to
 a rigid piece".* Implemented in `crates/ohl-line` (`assembly.rs`,
 `solve.rs`, `jumper.rs`) and `crates/ohl-loads`. A **post insulator**
@@ -117,7 +117,7 @@ are now summed per point.
 ## A jumper at its top: a fixed exit angle
 
 The clamp on a post's top holds a jumper (or a conductor's end) **in a
-direction fixed to the structure** (owner: "on the post the flexible
+direction fixed to the structure** (**Decision:** "on the post the flexible
 should come in and have a fixed exit angle"): `exit_angle_deg` from the
 horizontal (none: level) and `exit_direction_deg` in plan in the
 structure's axes (none: towards the jumper's other end as given). Unlike a
@@ -171,7 +171,7 @@ the statics the test checks.
 
 ### A pivoting post: held by what is attached to it
 
-*Owner, 2026-11-15: "Pivoting should simply be tied to the jumper or
+*Decided 2026-11-15: "Pivoting should simply be tied to the jumper or
 piece it's attached to. And while nothing is attached to it it should just
 move freely. It's not the best solution but it should represent the
 truth. If braced then some degrees of freedom are locked."*
@@ -222,7 +222,7 @@ the circle of its length, along the line. With two braces off that line
   Not shown to be on either side; the swing in the solve is exact for the
   lengths shared.
 - **A jumper only** (no section ends at its top): the post is **solved
-  together with its jumpers** (owner, 2026-11-15: *"Should the jumper be
+  together with its jumpers** (decided 2026-11-15: *"Should the jumper be
   solved together with the post? — yes"*). A pivoting post has one degree
   of freedom, its turn \( \varphi \) about its free line: its top on the
   circle \( \mathbf c(\varphi) = \mathbf o + s\,\mathbf a + \rho(\hat{\mathbf
@@ -313,7 +313,7 @@ the circle of its length, along the line. With two braces off that line
   are too low; end a section or hang a jumper at its top to hold it*), as do the
   string checks (not checked).
 
-**The hinge is frictionless by default** — the owner's choice (2026-11-15:
+**The hinge is frictionless by default** — **Decision (2026-11-15):**
 *"No friction moment"*, then *"keep that written for the pylon but keep it
 frictionless for now with an option to add it if needed"*): safe for the
 post and for its swing (the post turns as far as anything can turn it).

@@ -11,7 +11,7 @@ are worked out is in
 [Point loads](wirefe.md#point-loads-marker-balls-and-other-bodies). This
 page says what each object is for, how the **tap clamp** and the
 **spacer clamp** differ and where each may be mounted, and how objects
-count on a **bundle** (owner, 2026-11-14: "it's important to have the
+count on a **bundle** (decided 2026-11-14: "it's important to have the
 theory explain the use of a tap clamp vs a spacer clamp and where it can
 be mounted").
 
@@ -26,7 +26,7 @@ be mounted").
 | **Spread** | A load along a stretch between two points of one span: a heated stretch, a lashed cable. | N per metre between its points. |
 
 Every clamp is a **hinge**: it passes forces, no moment and no torsion
-(owner decision, 2026-10-16). **Simplification:** a real clamp passes
+(decided 2026-10-16). **Simplification:** a real clamp passes
 some moment and twists the conductor a little. The moments are small
 next to the forces (a clamp's lever arm is a few centimetres) and are
 left out, either way ([Jumpers](jumpers.md)). Exact: the clamp's
@@ -68,8 +68,7 @@ subconductors are taken as hanging alike
 An object's forces are the whole bundle's, and the model takes them ÷
 the number of subconductors \\( n \\).
 
-**One on each subconductor** (the tick *per subconductor*, owner
-2026-11-14). A clamp is fitted on every subconductor of a bundle: a
+**One on each subconductor** (the tick *per subconductor*, decided 2026-11-14). A clamp is fitted on every subconductor of a bundle: a
 twin bundle's tap has two tap clamps, a quad bundle's spacer end four
 clamps. Ticked, the object's values are **one object's**, and the
 bundle carries

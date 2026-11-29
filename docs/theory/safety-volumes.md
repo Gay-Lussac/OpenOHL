@@ -1,6 +1,6 @@
 # Safety volumes
 
-*Built, in active development (not approved yet). The owner's request of
+*Built, in active development (not approved yet). Requested
 2026-10-20: a volume around the lines, from weather cases and a distance
 rule by voltage, exported as a georeferenced file, for the safety of work
 near the line. Code: `ohl_clearance::safety_volume` (the envelope, its
@@ -139,7 +139,7 @@ changes only which positions one mesh holds: each wire keeps the
 distance \\( d(U) \\) of its own system's voltage, so a volume per circuit
 or per system is the union of its wires' volumes (meshed as one).
 The wires without a system — earthed wires and any section without
-one — are one group (the owner's decision,
+one — are one group (the decision,
 `safety_volume::NO_SYSTEM`, "(no system)"): a row of the systems to
 tick (`--system none`), and per system one volume of that name. They
 keep the distance at 0 kV and are never given the distance of a system

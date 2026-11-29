@@ -112,8 +112,7 @@ cloud even when a surface of the checks exists).
 
 ![Two wires above a perfectly conducting ground and their images below it; d_ij between the wires and D'_ij from one wire to the other's image give the potential coefficients; q = P^-1 V; the field at a point from the charges and the images](../images/theory/e-images.svg)
 
-The charges come from the cross-section where they are (owner,
-2026-10-31; the [line parameters](line-parameters.md)' cross-section,
+The charges come from the cross-section where they are (decided 2026-10-31; the [line parameters](line-parameters.md)' cross-section,
 each bundle as its equivalent wire):
 
 \\[ \underline q = P^{-1}\,\underline V \\]
@@ -263,7 +262,7 @@ tiles:
   tiles some 0.8 s). The LU grows with the tiles' cube, the rest with
   their square. Two floors are solved side by side; on a real line 4
   spans' profiles took 4.5 s.
-- **Memory** (owner: laptops of 16 to 32 GB). A floor takes
+- **Memory** (decided: laptops of 16 to 32 GB). A floor takes
   16 bytes per pair of tiles while it is solved (its table and its
   factors): 0.35 GB at 4 660 tiles. As many floors are solved side by
   side as 1 GB holds (at most 2). A floor over **2 GB** (some 11 000
@@ -283,8 +282,8 @@ tiles:
   tiles fold over each other on the inner side of an angle). Each point
   of the volume takes the floor of the part it lies in (its nearest
   place on the run's line). Parts as long as the margin take the least
-  time (the floors' time grows with the cube of their tiles): the
-  owner's 3.5 km run of 17 936 tiles (5.1 GB, refused before) becomes
+  time (the floors' time grows with the cube of their tiles): a
+  real line's 3.5 km run of 17 936 tiles (5.1 GB, refused before) becomes
   some 36 floors of under 2 500 tiles (under 0.1 GB each).
   **An approximation, neither conservative nor not**: a part's floor
   leaves out the ground's charges beyond its margin, as one floor
@@ -295,7 +294,7 @@ tiles:
   parts with 100 m 2.8 %, three with 200 m 3.4 % (8 m tiles) — the
   tiles' size makes the difference, not the parts. A run that fits in
   one floor keeps it, as before.
-- **Why coarser tiles for cuts and volumes** (owner, 2026-10-29, each a
+- **Why coarser tiles for cuts and volumes** (decided 2026-10-29, each a
   parameter). A volume's tiles, measured again 2026-11-01 (the example's
   first span, level ground where the plane is exact, from 1 m above the
   ground up, the largest difference over the largest value;
@@ -384,7 +383,7 @@ below made the tiled floor the default.
 
 ### The plane against the tiled floor
 
-The owner asked for "a comparison with a tiled floor … in a valley area
+**Request:** "a comparison with a tiled floor … in a valley area
 as well as flatland" on a few extracts of a real line. The reference: the
 tiled floor above (2 m tiles), about 10 s per profile at the time.
 
@@ -406,7 +405,7 @@ tiled floor above (2 m tiles), about 10 s per profile at the time.
 | slope C | 4.5 m | 0.908 | 0.911 | −0.4 % | 9 % |
 | slope D | 2.2 m | 0.736 | 0.749 | −1.7 % | 5 % |
 
-**Exactly, in a V-valley** (owner: "can you test the per point plane
+**Exactly, in a V-valley** (**Request:** "can you test the per point plane
 too?"; a unit test): a long wire 20 m above the bottom of a 90° V
 (sides at 45°, z = |y|) has the exact field of its charge and three
 images (a 90° wedge). 1 m above the ground across the valley:

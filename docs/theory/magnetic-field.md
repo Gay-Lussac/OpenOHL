@@ -500,8 +500,7 @@ profile.
 ## Cuts, volumes and what they are drawn with
 
 Every value at a grid or lattice point is the field computed in full;
-**only the drawing between the points is interpolated** (owner,
-2026-10-18: speed may only coarsen the display, never computed
+**only the drawing between the points is interpolated** (decided 2026-10-18: speed may only coarsen the display, never computed
 precision; the wires modelled are the user's choice, with its effect
 measured):
 
@@ -568,7 +567,7 @@ measured):
 
 ## Cut-offs and grids (measured)
 
-(Owner: "give indications on the cutoffs and the improvement
+(**Request:** "give indications on the cutoffs and the improvement
 with better grids … keep it quick enough".) Every value at a point is
 computed in full, from every piece of every wire summed; what a setting
 changes is **which wires are summed** (the cut-off) or **where the
@@ -725,14 +724,14 @@ reversed one, the ellipse's axes, and on the synthetic double circuit the
 symmetry, the load-flow directions and phase arrangement, the earth wire's
 currents, 2D against 3D, the 2D line angle warning, given points.
 
-**Against hvlbuzz** (hvlbuzz — *HVLBuzz 2.0* by Michael Kefeder, Gerhard Bräunlich and Joel Winiger (the authors its `Cargo.toml` names), © FKH, Switzerland ([fkh.ch](https://fkh.ch)); source [gitlab.com/fkh-ch/emc](https://gitlab.com/fkh-ch/emc); documentation [fkh-ch.gitlab.io/emc/hvlbuzz/index.html](https://fkh-ch.gitlab.io/emc/hvlbuzz/index.html); GNU General Public License version 3; 2026-10-29, the owner's suggestion): the 2D
+**Against hvlbuzz** (hvlbuzz — *HVLBuzz 2.0* by Michael Kefeder, Gerhard Bräunlich and Joel Winiger (the authors its `Cargo.toml` names), © FKH, Switzerland ([fkh.ch](https://fkh.ch)); source [gitlab.com/fkh-ch/emc](https://gitlab.com/fkh-ch/emc); documentation [fkh-ch.gitlab.io/emc/hvlbuzz/index.html](https://fkh-ch.gitlab.io/emc/hvlbuzz/index.html); GNU General Public License version 3; 2026-10-29, suggested): the 2D
 model on three cross-sections (a 380 kV bundled circuit, a 110 kV double
 circuit with and without an earth wire), 1 m above the ground: B equal to
 hvlbuzz's last digits ([validation](../validation/textbook.md#the-2d-fields-against-hvlbuzz-benchmarkselectricalhvlbuzztoml)).
 **Not validated yet** against a published profile with all its inputs (to
 find: IEC 62110's examples, CIGRE technical brochures on fields of
 overhead lines, papers comparing with measurements); comparisons with
-other programs on real lines stay with the owner.
+other programs on real lines stay private.
 
 ## Standards and sources
 

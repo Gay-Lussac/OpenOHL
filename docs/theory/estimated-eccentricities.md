@@ -1,8 +1,8 @@
 # Estimated eccentricities
 
 *Built 2026-11-19, in active development, not approved yet* (roadmap
-O45, steps A1–A3; owner's decisions of 2026-11-19; an offset of unknown
-sign in its member's own check only, the owner's decision of the same day,
+O45, steps A1–A3; decided 2026-11-19; an offset of unknown
+sign in its member's own check only, the decision of the same day,
 built the same day). How the option
 **Estimated eccentricities** (OHL-Structure: Results; [user
 guide](../user-guide/structure-analysis.md)) gives a level 3 lattice tower
@@ -102,7 +102,7 @@ offset, exactly as a connection's `shift` at level 4:
   N·e, uniform along it (on the safe side for it, [as at level
   4](structures-fe.md#eccentric-member-ends-rigid-end-offsets)).
 
-**The signs not known** (the owner's decision of 2026-11-19). An upper
+**The signs not known** (the decision of 2026-11-19). An upper
 bound's sign is not known (a hand detail may move the end either way),
 nor is the side of a plate's offset (the estimates do not place the
 plate). Such an offset — an upper bound's shift s · u, a plate's offset
@@ -135,8 +135,8 @@ not settle (below).
   theorem for the structure, its members being ductile); uniform along
   the member, the most onerous shape for its buckling;
 - *the upper bound is the shift limit* (and the plate case's offset at
-  step 4's limit): the most the layout itself allows; the owner's bound
-  of 2026-11-19. **A hand detail that shifts an end farther is not
+  step 4's limit): the most the layout itself allows; the bound
+  decided 2026-11-19. **A hand detail that shifts an end farther is not
   covered** — its own value is taken once it is written at the end
   (given, or the joint details at level 4);
 - *a plate's offset out of the face* taken with both signs, square to the
@@ -193,7 +193,7 @@ room on their plate: *upper bound*, 30 mm.
 | D1's usage, off → on | 16.5 % → 16.5 % | 16.5 % → 16.5 % |
 | the legs | unchanged | unchanged (nothing of R1's bound in the solve) |
 
-Before the owner's decision of 2026-11-19 (three solves, the bound in the
+Before the decision of 2026-11-19 (three solves, the bound in the
 solve where a frame meets N2): with the legs as frames R1 16.3 % → 16.3 %
 (the legs' frames carrying its moment), D1 16.5 % → 18.1 % (the bound the
 other way governing) and the legs' moments rising — the moment shared by
@@ -217,7 +217,7 @@ shows both, measured, after each run beside the option.
 ## Measured on real towers (A3, 2026-11-19)
 
 Measured on the 78 tower files of a private real line, kept privately
-(the numbers are the owner's; they decide whether the option is turned on
+(the numbers stay private; they decide whether the option is turned on
 by default). What they showed, without numbers: nearly every end the
 planner places is concentric, so the estimates' own shifts change little;
 the effect comes from the **upper bounds** (about a quarter of the ends
@@ -227,7 +227,7 @@ single brace holds an angle running through: the offset lets the joint
 turn, and an angle's small torsional stiffness does not stop it; the case
 then fails, said). The level 4 offsets of the joints laid out there are
 those the estimates take for them (every one compared). **Off by default**
-until the owner decides (open questions in the roadmap, O45).
+until decided (open questions in the roadmap, O45).
 
 ## Measured, an offset of unknown sign in its member's own check (2026-11-19)
 
@@ -242,5 +242,4 @@ forces of the whole tower (the joint turning on angle frames), now only the
 member whose end it is takes its moment, in its own check; the towers'
 largest usage with the option, median 0.84 → 0.58; the direct solves with
 the estimates about a third of the time (one instead of two). Turning the
-option on by default waits for a measure with wind cases (the owner's
-decision of 2026-11-19).
+option on by default waits for a measure with wind cases (the decision of 2026-11-19).

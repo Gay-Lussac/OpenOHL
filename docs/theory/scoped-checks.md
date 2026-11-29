@@ -61,7 +61,7 @@ shared by two routes twins, as a network holds them; `crates/ohl-scope`,
 | Clearances between wires (rules to other lines and between this line's wires; crossings among them) | every wire within the largest reach of the wire rules applying to the case |
 | Clearances to the ground and to points | the working set's own wires; the ground and the points are not served by a network yet: not checked there, said |
 | Distance between conductors (in the span, under unequal wind) | what the working set holds: its sections and every section on its structures |
-| Magnetic field | every line with wires within the field distance (500 m, owner 2026-11-16; a setting of the check) |
+| Magnetic field | every line with wires within the field distance (500 m, decided 2026-11-16; a setting of the check) |
 | Electric field | the same lines as the magnetic field; each profile's system: their wires within the field distance of its middle |
 | Structure loads | other lines' sections on the working set's structures: their twins |
 | A plugin's check | as its manifest declares (`[reach]`, [Writing plugins](../development/plugins.md#a-checks-reach)); none declared: the working set's whole line and every line within 2 km |
@@ -134,7 +134,7 @@ each point.
   their phase angles to each other, summed as phasors.
 - **Not on the safe side (said in every result):** the wires farther than
   the field distance from the working set's wires — of this line and of
-  others — are left out (owner, 2026-11-16: "fields pulling in lines
+  others — are left out (decided 2026-11-16: "fields pulling in lines
   within 500 m"). Their field at the points is not in the result, so the
   real field can be higher (the result says so, with the distance). On the
   synthetic country (lines of 50 to 380 kV, 500 A in every circuit) it
@@ -307,7 +307,7 @@ groups set aside (the cases are those the loads took).
 ## Neighbours a user may not see
 
 The server computes every check with every neighbour, those its user may
-not see too (owner, 2026-11-16), so the numbers are those of the whole
+not see too (decided 2026-11-16), so the numbers are those of the whole
 network. Its report says only what the rights allow: a neighbour the user
 may not see is never named nor placed — "a hidden object of another line
 is within 3.41 m", "check result limited by an object you may not see" on

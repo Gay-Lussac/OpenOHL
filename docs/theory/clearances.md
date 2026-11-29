@@ -27,7 +27,7 @@ Every clearance is to the conductor's surface ([Clearance](../user-guide/terrain
 
 ### The vertical: straight below, drawn vertical
 
-The owner's decision of 2026-10-22: a vertical rule checks only the
+The decision of 2026-10-22: a vertical rule checks only the
 targets straight under (over) the wire, within the zone's width, and
 measures and draws only vertically. As built (checked against the code,
 `checks::PointCheck`, `checks::ground_check`, `zone_arc::ArcPointCheck`;
@@ -97,7 +97,7 @@ rule without one of the three says so, once per rule, naming the classes
 left open (`rules::beside_notes`).
 
 The option **down to the ground** of a vertical rule (`to_ground = true`,
-`Rule::to_ground`; owner, 2026-11-11; its default
+`Rule::to_ground`; decided 2026-11-11; its default
 [below](#the-default-by-the-terrains-classes)) closes it: each point
 of the rule's classes stands for the whole height from the ground up to
 it. The zone to keep free is then the band in plan, from the ground up to
@@ -129,7 +129,7 @@ buildings and masts, not for vegetation.
 
 A rule may say `to_ground = true` or `false`; an explicit value always
 wins. A rule that says **nothing** takes it by default "the same as for
-the TIN" (owner, 2026-11-11): on when **every** class of the rule is a
+the TIN" (decided 2026-11-11): on when **every** class of the rule is a
 class the terrain surface is built from — the classes with the **ground
 role** in the class scheme in use (the set the program builds the LiDAR
 ground and the surfaces made from point clouds from; `--ground-role` for
@@ -173,7 +173,7 @@ rating](thermal.md#maximum-operating-temperature-from-clearance)).
 
 ## Distances growing with the altitude
 
-*Built, in active development (not approved yet; owner, 2026-11-09).*
+*Built, in active development (not approved yet; decided 2026-11-09).*
 A rule may say that its distances grow with the height above sea level,
 `altitude = { from = "1000 m", per_1000_m = 0.14 }`:
 
@@ -227,7 +227,7 @@ Two options, alone or together:
   to the largest of their angles. Since 2026-11-16 the solved positions
   are still air, the full blowouts **and the band's levels**: the wire
   solved at intermediate pressures from each side at most \\( s \\)
-  apart (2026-11-16, the owner's "go with spacing"; until then a count
+  apart (**Decision (2026-11-16):** "go with spacing"; until then a count
   \\( n \\) a side with at least one every 200 Pa): \\( n = \lceil P / s
   \rceil - 1 \\) levels at \\( k\,P/(n + 1) \\) for \\( k = 1 \ldots n
   \\), each rounded to a whole 10 Pa (`positions::BandLevels::at`;
@@ -332,7 +332,7 @@ Two options, alone or together:
   both) have a band of their own, about the line through their two end
   clamps (blown to the left, the first solve), from the smallest to the
   largest radius of their three positions (`positions::jumper_band`),
-  widened by a margin of **their own** \\( m_j \\) (the owner's decision
+  widened by a margin of **their own** \\( m_j \\) (the decision
   of 2026-10-21: `[wind] jumper_band_margin`, the windows' **jumper band
   margin**, `ohl zones --jumper-band-margin`), **0 m by default**. Before,
   they were checked at their solved positions only.
@@ -504,7 +504,7 @@ are those of every angle checked in full.
 ## Wire to wire on the swing arc
 
 The Clearances window ([wire clearances](../user-guide/wire-clearances.md))
-checks the line's own wires against each other on the swing arc too (owner, 2026-10-28;
+checks the line's own wires against each other on the swing arc too (decided 2026-10-28;
 `ohl_clearance::wire_arc`). Two wires do not swing independently: one
 wind blows on both. So the spans are swung **together**: for a windy case
 of pressure \\( P \\) and a side, the pressure \\( p = f P \\),
