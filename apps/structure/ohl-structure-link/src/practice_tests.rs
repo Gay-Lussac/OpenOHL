@@ -224,7 +224,7 @@ fn values_out_of_range_are_refused_with_why() {
     assert!(e.contains("true or false"), "{e}");
     let e = refused("format = \"something-else\"\n");
     assert!(e.contains("format"), "{e}");
-    let e = refused("version = 3\n");
+    let e = refused("version = 4\n");
     assert!(e.contains("version"), "{e}");
     let e = refused("[limits]\nshift = \"50 mm\"\nflatness_deg = 5\n");
     assert!(
@@ -576,7 +576,7 @@ fn the_thickness_rules_read_back_and_are_checked() {
         refused("[plates]\nleast_thickness = \"10 mm\"\nthicknesses = [\"6 mm\", \"8 mm\"]")
             .contains("thicker than the thickest plate listed")
     );
-    assert!(refused("version = 3").contains("1 or 2 expected"));
+    assert!(refused("version = 4").contains("1 to 3 expected"));
     // The settings take them.
     let s = with_practice(settings(), Some(&recorded(p.clone())));
     assert!((s.plate_least - 0.006).abs() < 1e-12);
@@ -730,6 +730,94 @@ fn the_editors_table_holds_only_what_differs() {
     // A refused table is not written.
     let bad = table("[limits]\nshift = \"90 mm\"\n");
     assert!(crate::practice::write_own(&mut doc, Some(&bad)).is_err());
+}
+
+/// O44 L34 (decision 19): the limit of an end's own line for the
+/// ends bolted flat is a practice value — the flatness by default, not
+/// written then (the practice at version 1 or 2, as before); given, it is
+/// checked (0° to the pull-in's 5°), written at the practice's version 3
+/// and the structure file's 34, reaches the layout's settings, and an end
+/// whose line runs 2.6° out is pulled in under a practice of 3° and goes
+/// onto a bent plate under the default.
+#[test]
+fn the_line_limit_of_the_ends_bolted_flat_is_a_practice_value() {
+    let d = DetailingPractice::default();
+    assert!((d.pull_in_line_deg - crate::PULL_FLAT_LINE).abs() < 1e-12);
+    assert!(!crate::practice::gives(
+        &d.to_table(),
+        "limits.pull_in_line_deg"
+    ));
+    assert_eq!(d.to_table()["version"].as_integer(), Some(2));
+    let mut s = LayoutSettings {
+        pull_flat_line: 5.0,
+        ..settings()
+    };
+    d.apply(&mut s);
+    assert!((s.pull_flat_line - crate::PULL_FLAT_LINE).abs() < 1e-12);
+    // Given: read, checked, written at version 3.
+    let p = DetailingPractice::from_table(&table("[limits]\npull_in_line_deg = 3\n")).unwrap();
+    assert!((p.pull_in_line_deg - 3.0).abs() < 1e-12);
+    let t = p.to_table();
+    assert_eq!(t["version"].as_integer(), Some(3));
+    assert_eq!(DetailingPractice::from_table(&t).unwrap(), p);
+    let e = refused("[limits]\npull_in_line_deg = 6\n");
+    assert!(
+        e.contains("limits.pull_in_line_deg 6°") && e.contains("give 0° to 5°"),
+        "{e}"
+    );
+    assert!(
+        p.rows()
+            .iter()
+            .any(|x| x.0.contains(&"limits.pull_in_line_deg"))
+    );
+    // The editor's table: only what differs; back at the default over a
+    // plugin's practice that gives one, said by the default's value.
+    let own = p.own_over(&d).unwrap();
+    assert_eq!(own["version"].as_integer(), Some(3));
+    assert!(crate::practice::gives(&own, "limits.pull_in_line_deg"));
+    let plugin = answer("[limits]\npull_in_line_deg = 4\n");
+    let under = DetailingPractice::from_table(&plugin.table).unwrap();
+    let edited = DetailingPractice {
+        pull_in_line_deg: crate::PULL_FLAT_LINE,
+        ..under.clone()
+    };
+    let own2 = edited.own_over(&under).unwrap();
+    let back = in_force(Some(&own2), Some(&plugin))
+        .unwrap()
+        .unwrap()
+        .practice;
+    assert_eq!(back, edited);
+    // Written into the file: structure file version 34.
+    let base = format!(
+        "format = \"ohl-structure\"\nversion = 26\n{}",
+        d1_spoiled(4.0)
+    );
+    let mut doc: toml_edit::DocumentMut = base.parse().unwrap();
+    crate::practice::write_own(&mut doc, Some(&own)).unwrap();
+    assert_eq!(
+        doc["version"].as_integer(),
+        Some(i64::from(
+            ohl_structures::structures::LAYOUT_PRACTICE_PULL_LINE_VERSION
+        ))
+    );
+    const { assert!(ohl_structures::structures::LAYOUT_PRACTICE_PULL_LINE_VERSION == 34) };
+    // The layout under it: 3° pulls the end in (its line 2.6° out), the
+    // default does not.
+    let text = d1_spoiled(4.0);
+    let pulled = |s: &LayoutSettings| {
+        let r = run(&text, s, Some(&["N2"]), false);
+        let o = r.joints.iter().find(|j| j.joint == "N2").unwrap();
+        o.plan
+            .ends
+            .iter()
+            .any(|e| e.member == "D1" && e.pulled.is_some())
+    };
+    let mut s3 = settings();
+    p.apply(&mut s3);
+    assert!(pulled(&s3));
+    let mut s2 = settings();
+    d.apply(&mut s2);
+    assert!(!pulled(&s2));
 }
 
 /// A laid-out file with plates that have sub-tables (`[plate.bend]`) and

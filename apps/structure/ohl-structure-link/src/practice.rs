@@ -57,6 +57,12 @@ pub const FORMAT: &str = "ohl-layout-practice";
 pub const VERSION: i64 = 2;
 /// The format's version of a practice without the thickness rules.
 pub const VERSION_1: i64 = 1;
+/// The format's version of a practice that gives the limit of an end's own
+/// line for the ends bolted flat, pulled in (`limits.pull_in_line_deg`;
+/// O44 L34, decision 19 of 2026-11-29): 3, the newest. A
+/// practice without it is written at 1 or 2, as before; all three are
+/// read.
+pub const VERSION_3: i64 = 3;
 
 /// The gap between steel a practice may give, m: from twice the clash
 /// check's tolerance (a smaller gap the clash check would not see) to the
@@ -72,6 +78,13 @@ pub const SHIFT_RANGE: (f64, f64) = (0.0, SHIFT_LIMIT_START);
 /// The flatness a practice may give, degrees: never looser than the joint
 /// details' [`FLAT_OFF`] (the owner's 2°, 2026-11-19), at least 1°.
 pub const FLATNESS_RANGE: (f64, f64) = (1.0, FLAT_OFF);
+/// The most an end's own line may run out of its flange's face and the end
+/// still be bolted flat, pulled in, that a practice may give, degrees (O44
+/// L34, decision 19): from 0 (no end whose line leaves the face
+/// at all beyond the flatness's own measure is pulled in — every such end
+/// onto a plate) to the pull-in's own angle ([`crate::PULL_FLAT_START`]:
+/// no limit of the line's own — a shop that cranks such ends).
+pub const PULL_IN_LINE_RANGE: (f64, f64) = (0.0, crate::PULL_FLAT_START);
 /// The largest small bend a practice may give, degrees (its least is the
 /// practice's flatness): up to the program's [`BEND_SMALL_MAX`], the range
 /// the bent plate is planned for.
@@ -202,6 +215,14 @@ pub struct DetailingPractice {
     /// The most an end's leg may lie off its flange for a plate bent by as
     /// much (L3).
     pub small_bend_deg: f64,
+    /// The most a light end's **own line** may run out of the face of the
+    /// flange it bolts onto and the end still be bolted flat, pulled in by
+    /// its bolts (O44 L34, decision 19 of 2026-11-29: only a
+    /// twist is pulled in; an end whose line runs farther out gets a plate
+    /// bent by as much, or is left for a hand detail). Default
+    /// [`crate::PULL_FLAT_LINE`] (the flatness, 2° — the program's value,
+    /// not a code's).
+    pub pull_in_line_deg: f64,
     /// The most a plate welded in its member's own plane may put its axis
     /// farther out of the flange than a flat plate (L20 item 2).
     pub own_plane_offset: f64,
@@ -261,6 +282,7 @@ impl Default for DetailingPractice {
             shift: SHIFT_LIMIT_START,
             flatness_deg: FLAT_OFF,
             small_bend_deg: BEND_SMALL_MAX,
+            pull_in_line_deg: crate::PULL_FLAT_LINE,
             own_plane_offset: OWN_OUT_MAX,
             bend_radius: BEND_RADIUS_RATIO,
             between_least: BETWEEN_LEAST,
@@ -381,12 +403,13 @@ const TOP_KEYS: [&str; 9] = [
     "classes",
 ];
 const FACE_KEYS: [&str; 3] = ["pattern", "both_sides_of_flange", "both_faces_of_plate"];
-const LIMIT_KEYS: [&str; 6] = [
+const LIMIT_KEYS: [&str; 7] = [
     "gap",
     "pull_back",
     "shift",
     "flatness_deg",
     "small_bend_deg",
+    "pull_in_line_deg",
     "own_plane_offset",
 ];
 const PLATE_KEYS: [&str; 5] = [
@@ -422,11 +445,11 @@ impl DetailingPractice {
             errs.push(format!("format: \"{FORMAT}\" expected"));
         }
         if let Some(v) = t.get("version")
-            && !matches!(v.as_integer(), Some(VERSION_1 | VERSION))
+            && !matches!(v.as_integer(), Some(VERSION_1 | VERSION | VERSION_3))
         {
             errs.push(format!(
-                "version: {VERSION_1} or {VERSION} expected (this program reads versions \
-                 {VERSION_1} and {VERSION})"
+                "version: {VERSION_1} to {VERSION_3} expected (this program reads versions \
+                 {VERSION_1} to {VERSION_3})"
             ));
         }
         if let Some(n) = t.get("name") {
@@ -525,6 +548,13 @@ impl DetailingPractice {
                 "small_bend_deg",
                 "limits.",
                 &mut p.small_bend_deg,
+                &mut errs,
+            );
+            degrees(
+                &l,
+                "pull_in_line_deg",
+                "limits.",
+                &mut p.pull_in_line_deg,
                 &mut errs,
             );
             length(
@@ -747,6 +777,22 @@ impl DetailingPractice {
         );
         range(
             &mut errs,
+            self.pull_in_line_deg,
+            PULL_IN_LINE_RANGE,
+            &format!(
+                "limits.pull_in_line_deg {}°: give {}° to {}° — the most a light end's own line \
+                 may run out of its flange's face and the end still be bolted flat, pulled in \
+                 by its bolts; the pull-in itself takes ends up to {}° off (above the limit an \
+                 end gets a plate bent by as much; a limit above the flatness bolts ends flat \
+                 that are bent in over the lap: NOT ON THE SAFE SIDE, said with each)",
+                self.pull_in_line_deg,
+                PULL_IN_LINE_RANGE.0,
+                PULL_IN_LINE_RANGE.1,
+                PULL_IN_LINE_RANGE.1
+            ),
+        );
+        range(
+            &mut errs,
             self.own_plane_offset,
             OWN_OFFSET_RANGE,
             &format!(
@@ -878,6 +924,12 @@ impl DetailingPractice {
         }
     }
 
+    /// It gives its own limit of an end's line for the ends bolted flat
+    /// (not the program's default; O44 L34, format version 3).
+    pub fn has_pull_in_line(&self) -> bool {
+        (self.pull_in_line_deg - crate::PULL_FLAT_LINE).abs() > 1e-12
+    }
+
     /// It gives a thickness rule (a least thickness or a list; O44 L29).
     pub fn has_thickness_rules(&self) -> bool {
         self.least_thickness > 0.0 || !self.thicknesses.is_empty()
@@ -951,6 +1003,7 @@ impl DetailingPractice {
         s.short_plates &= self.short_plates;
         s.flat_off = self.flatness_deg;
         s.bend_small_max = self.small_bend_deg;
+        s.pull_flat_line = self.pull_in_line_deg;
         s.own_out_max = self.own_plane_offset;
         s.bend_radius_ratio = self.bend_radius;
         s.between_least = self.between_least;
@@ -977,7 +1030,9 @@ impl DetailingPractice {
         t.insert("format".into(), Value::from(FORMAT));
         t.insert(
             "version".into(),
-            Value::from(if self.has_thickness_rules() {
+            Value::from(if self.has_pull_in_line() {
+                VERSION_3
+            } else if self.has_thickness_rules() {
                 VERSION
             } else {
                 VERSION_1
@@ -1024,6 +1079,14 @@ impl DetailingPractice {
         limits.insert("shift".into(), Value::from(crate::mm_text(self.shift)));
         limits.insert("flatness_deg".into(), Value::from(self.flatness_deg));
         limits.insert("small_bend_deg".into(), Value::from(self.small_bend_deg));
+        // (Written only where it is not the program's default: a practice
+        // without it reads as before, at versions 1 and 2.)
+        if self.has_pull_in_line() {
+            limits.insert(
+                "pull_in_line_deg".into(),
+                Value::from(self.pull_in_line_deg),
+            );
+        }
         limits.insert(
             "own_plane_offset".into(),
             Value::from(crate::mm_text(self.own_plane_offset)),
@@ -1155,6 +1218,17 @@ impl DetailingPractice {
                  details keep 2°). Measured (three real towers, 1 996 joints, a run again): 1° \
                  instead of 2°, 82 joints whole and 161 ends fewer, 211 plates more (bent or \
                  welded), the run about 6.3 times as long",
+            ),
+            (
+                &["limits.pull_in_line_deg"],
+                "Bolted flat: the end's own line out of the face, at most",
+                format!("{}°", self.pull_in_line_deg),
+                "the most a light end's own line may run out of its flange's face and the end \
+                 still be bolted flat, pulled in by its bolts (only a twist is pulled in; above \
+                 it a plate bent by as much, or a hand detail; decision 19 of 2026-11-29). Measured \
+                 (eight real towers, 6 852 joints, a run again): 2° instead of no limit of the \
+                 line's own (5°), see the theory page's table — fewer ends pulled in, more bent \
+                 plates, the run's time about the same",
             ),
             (
                 &["limits.small_bend_deg"],
@@ -1383,6 +1457,22 @@ impl DetailingPractice {
                     .unwrap_or_else(|| Value::Table(Table::new())),
             );
         }
+        // (The line's limit of the ends bolted flat is written only where
+        // it is not the program's default: back at the default over a
+        // practice that gives one, said by the default's value.)
+        if under.has_pull_in_line() && !self.has_pull_in_line() {
+            let v = Value::from(self.pull_in_line_deg);
+            match out.get_mut("limits") {
+                Some(Value::Table(l)) => {
+                    l.insert("pull_in_line_deg".into(), v);
+                }
+                _ => {
+                    let mut l = Table::new();
+                    l.insert("pull_in_line_deg".into(), v);
+                    out.insert("limits".into(), Value::Table(l));
+                }
+            }
+        }
         let plates = |t: &Table, k: &str| {
             t.get("plates")
                 .and_then(Value::as_table)
@@ -1410,13 +1500,13 @@ impl DetailingPractice {
         t.insert("format".into(), Value::from(FORMAT));
         t.insert(
             "version".into(),
-            Value::from(
-                if gives(&out, "plates.least_thickness") || gives(&out, "plates.thicknesses") {
-                    VERSION
-                } else {
-                    VERSION_1
-                },
-            ),
+            Value::from(if gives(&out, "limits.pull_in_line_deg") {
+                VERSION_3
+            } else if gives(&out, "plates.least_thickness") || gives(&out, "plates.thicknesses") {
+                VERSION
+            } else {
+                VERSION_1
+            }),
         );
         t.extend(out);
         Some(t)
@@ -1486,9 +1576,14 @@ pub fn beyond_note(s: &LayoutSettings) -> Option<String> {
 /// its `[layout_practice]` taken out): the editor's change (O44 L29), the
 /// file raised to version 27 (`ohl_structures::structures::LAYOUT_PRACTICE_VERSION`),
 /// or 30 where the table gives a plate thickness rule
-/// (`LAYOUT_PRACTICE_THICKNESS_VERSION`) — never lowered.
+/// (`LAYOUT_PRACTICE_THICKNESS_VERSION`), or 34 where it gives the limit of
+/// an end's own line for the ends bolted flat
+/// (`LAYOUT_PRACTICE_PULL_LINE_VERSION`) — never lowered.
 pub fn write_own(doc: &mut toml_edit::DocumentMut, own: Option<&Table>) -> Result<(), String> {
-    use ohl_structures::structures::{LAYOUT_PRACTICE_THICKNESS_VERSION, LAYOUT_PRACTICE_VERSION};
+    use ohl_structures::structures::{
+        LAYOUT_PRACTICE_PULL_LINE_VERSION, LAYOUT_PRACTICE_THICKNESS_VERSION,
+        LAYOUT_PRACTICE_VERSION,
+    };
     match own {
         None => {
             doc.remove("layout_practice");
@@ -1515,7 +1610,9 @@ pub fn write_own(doc: &mut toml_edit::DocumentMut, own: Option<&Table>) -> Resul
             let thick = gives(t, "plates.least_thickness") || gives(t, "plates.thicknesses");
             ohl_structure_edit::edits::raise_version(
                 doc,
-                i64::from(if thick {
+                i64::from(if gives(t, "limits.pull_in_line_deg") {
+                    LAYOUT_PRACTICE_PULL_LINE_VERSION
+                } else if thick {
                     LAYOUT_PRACTICE_THICKNESS_VERSION
                 } else {
                     LAYOUT_PRACTICE_VERSION

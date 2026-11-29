@@ -624,11 +624,13 @@ pub struct LayoutSettings {
     /// the run's notes and recorded as every turn the run makes, and taken
     /// back as any turn that then helps no joint; the joints where the lap
     /// was refused are then planned without the lap first (the run's
-    /// guard, with its way back). Each member once. **Off by default**:
-    /// measured on eight private towers (2026-11-29) the turn is weighed
-    /// and chosen for the members concerned and then taken back by the
-    /// run — the written files are the same with it on and off; why is not
-    /// traced yet. On: as described.
+    /// guard, with its way back). Each member once. **On by default**
+    /// since the line's own limit of the ends bolted flat
+    /// ([`Self::pull_flat_line`]) is: measured on eight private towers
+    /// (2026-11-29) with that limit at 2° — six joints more laid out
+    /// whole (one joint and its mirror image on three towers), none
+    /// worse; without the limit (5°) the files are the same with it on
+    /// and off (see the theory page for why). Off: as before.
     pub lap_turn_again: bool,
     /// O44 L34 (the owner's answer 2 of 2026-11-28: *"one bolt through two
     /// redundants and the host"*, with answer 1's second half; built
@@ -705,15 +707,32 @@ pub struct LayoutSettings {
     /// whose line itself runs out of the face would be bent in over the
     /// lap — it goes onto a plate bent by as much instead, as before the
     /// pull-in, or is left for a hand detail, and the notes say why it is
-    /// not pulled in ([`NOT_PULLED_LINE`]). **Built in part, off by
-    /// default**: the default is [`PULL_FLAT_START`] — as wide as the
-    /// pull-in, no limit of the line's own, the run as before 2026-11-29 —
-    /// because an end a file already marks as pulled in is still planned
-    /// so again whatever its line, and with the limit on the eight private
-    /// towers lose joints laid out whole (measured). The value meant once
-    /// the rule reaches every end is [`PULL_FLAT_LINE`] (the flatness:
-    /// **the program's value, a practice value, not a code's**).
+    /// not pulled in ([`NOT_PULLED_LINE`]). Default [`PULL_FLAT_LINE`]
+    /// (the flatness: **the program's value, a practice value, not a
+    /// code's** — the detailing practice's `limits.pull_in_line_deg`,
+    /// [`crate::practice::DetailingPractice::pull_in_line_deg`]); as wide
+    /// as [`Self::pull_flat`]: no limit of the line's own, the run as
+    /// before 2026-11-29. A run decides every end anew: the marks of a
+    /// file laid out before are taken out of its planning copy with the
+    /// layout's other values, so an end a file marks as pulled in under a
+    /// wider limit is not planned so again.
     pub pull_flat_line: f64,
+    /// O44 L34 (decision 20 of 2026-11-29: *"it should make one
+    /// end flat and use a construction with plates at the other. Mostly
+    /// from the feet up to the arm's end"*): a member no one roll lays
+    /// flat at all its ends that lies flat now at an end which is **not**
+    /// its first bottom up, then out ([`Self::bottom_up`]) is turned to
+    /// lie flat at that first end — its others as they come (a twist of a
+    /// few degrees bolted flat, else a plate or a hand detail) —, said in
+    /// the notes and recorded as every roll the run changes; the run's
+    /// rule that a turn helping none of the member's joints is not made
+    /// holds. Off: such a member stays flat where it lies flat (as before;
+    /// a member lying flat at none of its ends is turned to its first end
+    /// either way, L1 (a)). **Off by default**: measured on the eight
+    /// private towers it lays out fewer joints whole (see the theory
+    /// page) — the decision's "mostly" is kept as: the first end where none
+    /// lies flat, else the end that lies flat.
+    pub first_end_flat: bool,
     /// O44 L34 (the owner's answers 3 and 8 together, question 13's
     /// recommendation): the plate thicknesses a plate may be **raised** to
     /// where the least thickness does not do, m, ascending — where the
@@ -882,13 +901,14 @@ impl Default for LayoutSettings {
             lap_first: true,
             lap_bolts_max: LAP_BOLTS_MAX,
             lap_weighed: true,
-            lap_turn_again: false,
+            lap_turn_again: true,
             shared_bolt: true,
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,
             pull_flat: PULL_FLAT_START,
             pull_flat_bolts: PULL_FLAT_BOLTS,
-            pull_flat_line: PULL_FLAT_START,
+            pull_flat_line: PULL_FLAT_LINE,
+            first_end_flat: false,
             plate_stock: PLATE_STOCK_START.to_vec(),
         }
     }
@@ -1003,10 +1023,10 @@ pub const PULL_FLAT_BOLTS: usize = 2;
 
 /// The most an end's own line may run out of its flange's face and the
 /// end still be bolted flat, pulled in, degrees (O44 L34, the owner's
-/// answer 19 of 2026-11-29, [`LayoutSettings::pull_flat_line`]) once
-/// that rule is on: the flatness ([`crate::FLAT_OFF`]) — **the program's
-/// value, a practice value, not a code's**. Not the setting's default yet
-/// (the rule is built in part and off).
+/// answer 19 of 2026-11-29, [`LayoutSettings::pull_flat_line`]): the
+/// flatness ([`crate::FLAT_OFF`]) — **the program's value, a practice
+/// value, not a code's** (the detailing practice's
+/// `limits.pull_in_line_deg`).
 pub const PULL_FLAT_LINE: f64 = FLAT_OFF;
 
 /// Said in the notes of a light end a few degrees off its flange that is
@@ -3830,8 +3850,10 @@ fn plan_avoiding(
         // the joint bolting onto it — is bolted flat, pulled in by its
         // bolts, instead of going onto a plate bent by as much: planned as
         // an end lying flat, the pull-in said, recorded and drawn. One the
-        // joint details already draw pulled in (a file laid out before, as
-        // written) is planned so again.
+        // joint details already draw pulled in (an end this run pulled in
+        // in a round before, or a file looked at as written: a run's
+        // planning copy has the marks of before taken out) is planned so
+        // again.
         let mut pulled: Option<Strip> = None;
         let was = a.pulled.filter(|_| off.is_none());
         if let Some(deg) = off.or(was)
@@ -4581,14 +4603,23 @@ fn plan_avoiding(
             if built(host) && !built_known(host) {
                 for p in &placed {
                     let m = strips[p.k].member.clone();
-                    plan.by_hand(
-                        &m,
-                        format!(
+                    // (An end off the flange: said as what it is — its
+                    // bolts never land on the flange.)
+                    let why = match &strips[p.k].tilted {
+                        Some(t) => format!(
+                            "{m}: its bolted leg lies {:.0}° off the flange of {host} it bolts \
+                             onto and no turn lays it flat at both its ends; the plate bent by \
+                             as much would lie on {host}, which is built up: a plate on it is \
+                             drawn through the work point, not on its angle (lay it out by hand)",
+                            t.off
+                        ),
+                        None => format!(
                             "{m}: its bolts do not all land on {host}'s flange, and {host} is \
                              built up: a plate on it is drawn through the work point, not on its \
                              angle (lay it out by hand)"
                         ),
-                    );
+                    };
+                    plan.by_hand(&m, why);
                 }
                 continue;
             }
