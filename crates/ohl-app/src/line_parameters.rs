@@ -91,9 +91,15 @@ impl LineParametersWindow {
         };
         let line = model.line.clone();
         let library = model.library.clone();
-        let shapes = solved.shapes.clone();
+        // A case not solved yet (solved when needed, decided 2026-11-29):
+        // solved here first, as the model would solve it.
+        let unsolved = !solved.solved_for(false);
+        let mut shapes = solved.shapes.clone();
         let case = solved.case.clone();
         self.job.start_at(ctx, model.revision(), move || {
+            if unsolved {
+                shapes = crate::model::Solved::as_shown(&line, &library, case.clone()).shapes;
+            }
             let mut parameters =
                 ohl_electrical::run(&line, &library, &shapes, case.temperature, None);
             for id in line

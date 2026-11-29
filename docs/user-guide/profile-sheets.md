@@ -44,9 +44,11 @@ weather cases, each with its own template and route
 Each route chosen in **Route** is drawn on sheets of its own, in its own
 files. The wires are drawn in the weather case of each circuit (**Weather
 cases per circuit**, else the template's `[cases]`, else the case shown),
-solid; with **the other solved weather cases too**, the others dashed. A
+solid; with **the other weather cases too**, every other case dashed. A
 case not solved yet is solved while the window is open, and the export
-waits for it.
+waits for it (with every weather case ticked: all of them, the message
+saying how many are still being solved; every case of a real line of
+187 weather cases took about 240 s in the background).
 
 ### 2. How a route is cut into sheets
 
@@ -166,7 +168,7 @@ folder ([In the desktop app](drawings.md#in-the-desktop-app)).
 |---|---|---|
 | **Preview sheet**, **sheet n** | off, 1 | One sheet as the export draws it, in a window of its own (its route and sheet chosen there too). Drawn in the background once the settings stay unchanged for half a second. |
 | **the profile alone (no plan)** | off | No plan panel; the files are named `…-profile`. |
-| **the other solved weather cases too (dashed)** | off | The other solved cases' wires, dashed, each from its own solution. |
+| **the other weather cases too (dashed)** | off | Every other weather case's wires, dashed, each from its own solution; the cases not solved yet are solved in the background while the window is open (not kept up by edits at once), and the export waits for all of them (since 2026-11-29: before, only the cases solved at the time were drawn). |
 | **the violations of the last clearance check (n) as markers** | on (shown when there are any) | The violations of the last clearance check as markers. |
 | **Show the export's sheets over the profile and the plan** | off | The [sheet preview](drawings.md#sheet-preview) over the views; nothing computed differently. |
 | **Isoclearance lines of Checks › Vegetation** / **Leave them out** | shown after a vegetation run that computed them | The isoclearance lines on the plan (layer `OHL_ISOCLEARANCE`), or not. |

@@ -38,7 +38,12 @@ impl ElectricFieldWindow {
     /// too: they carry charge), listed once per version of the line and
     /// case.
     fn piece_stats(&mut self, model: &Model) -> PieceStats {
-        let key = (model.line_version, self.common.case);
+        // (The case's solution too: a case solved when needed, after.)
+        let key = (
+            model.line_version,
+            self.common.case,
+            model.cases.get(self.common.case).map(|c| c.serial),
+        );
         if let Some((k, s)) = &self.common.pieces_seen
             && *k == key
         {

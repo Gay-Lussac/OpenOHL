@@ -463,3 +463,93 @@ fn reference_keep_timing() {
     println!("undo: {:.2?} — {said}", t.elapsed());
     println!("  times: {:?}", m.last_edit);
 }
+
+/// The reference check of every edit keeps the structures' part of the
+/// fingerprint with the libraries as read (decided 2026-11-29): a model
+/// file changed on the disk behind the program's back is not read again
+/// by the check of the next edit (before, every check read every placed
+/// type's model file: 0.65 s on a real line of 78 structures), but is
+/// once the libraries are read again; the status is always the one a
+/// check without anything kept gives with the libraries as read.
+#[test]
+fn the_reference_check_reads_the_models_once_per_reading_of_the_libraries() {
+    let mut m = typed_project("reference-kept");
+    let types = m.types.as_ref().unwrap().0.clone();
+    let sections = m.section_library().unwrap_or_default();
+    let weather: Vec<_> = m.cases.iter().map(|c| c.case.clone()).collect();
+    let solved = ohl_loads::reference::solve_reference(
+        &m.line,
+        &m.library,
+        &types,
+        &sections,
+        &weather,
+        "high wind",
+        &ohl_loads::default_budget(),
+        None,
+        None,
+    )
+    .unwrap();
+    let mut reference = ohl_line::reference::StructureReference::new("high wind");
+    reference.state = Some(solved.state);
+    let command = m
+        .editing
+        .as_ref()
+        .unwrap()
+        .session
+        .reference_command(Some(reference));
+    m.apply("reference state", command).unwrap();
+    let status = |line: &ohl_line::Line| line.reference.as_ref().unwrap().status.clone();
+    assert_eq!(
+        status(&m.line),
+        ohl_line::reference::ReferenceStatus::Current
+    );
+    // The model of a placed type (its own file for a full design) changed
+    // on the disk (not through the program: no library read again).
+    let id = m
+        .line
+        .structures
+        .iter()
+        .filter_map(|s| s.structure_type.clone())
+        .find(|t| {
+            types
+                .get(t)
+                .is_some_and(|t| t.model.is_some() || t.members_designed())
+        })
+        .unwrap();
+    let t = types.get(&id).unwrap();
+    let own = types.path(&id).unwrap();
+    let file = match &t.model {
+        Some(f) => own.parent().unwrap().join(f),
+        None => own.to_path_buf(),
+    };
+    let mut bytes = std::fs::read(&file).unwrap();
+    bytes.extend_from_slice(b"\n# changed\n");
+    std::fs::write(&file, &bytes).unwrap();
+    // A check without anything kept reads it: out of date.
+    let mut fresh = m.line.clone();
+    let folder = m.sections_folder();
+    crate::structure_reference::check_with(&mut fresh, &m.library, Some(&types), &folder, &weather);
+    assert!(
+        matches!(status(&fresh), ohl_line::reference::ReferenceStatus::Stale(why) if why.contains("structure")),
+        "{:?}",
+        status(&fresh)
+    );
+    // The check of an edit keeps what it read: current still.
+    let mut line = m.line.clone();
+    crate::structure_reference::check(&m, &mut line);
+    assert_eq!(
+        status(&line),
+        ohl_line::reference::ReferenceStatus::Current,
+        "kept, not read again"
+    );
+    // The libraries read again: read again, as a check without anything
+    // kept gives it.
+    m.reload_libraries().unwrap();
+    let mut fresh = m.line.clone();
+    let types = m.types.as_ref().unwrap().0.clone();
+    crate::structure_reference::check_with(&mut fresh, &m.library, Some(&types), &folder, &weather);
+    assert_eq!(status(&m.line), status(&fresh));
+    let mut line = m.line.clone();
+    crate::structure_reference::check(&m, &mut line);
+    assert_eq!(status(&line), status(&fresh));
+}

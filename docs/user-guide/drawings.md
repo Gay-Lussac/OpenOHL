@@ -500,7 +500,8 @@ in the preview window too, ◀ ▶; drawn in the background, the window
 usable meanwhile, and again only once the settings have stayed unchanged
 for half a second — typing a value draws once, not at every key), the
 violations of the last clearance check as markers, the profile alone,
-the other solved weather cases (dashed, each from its own solution), and
+every other weather case (dashed, each from its own solution; each
+solved first, the export waiting for them), and
 the output folder. A window taller than the screen scrolls.
 **Export** writes the files in the background with a progress window; the
 views stay usable and the window stays open for the next export. It draws

@@ -46,6 +46,11 @@ pub struct FieldStart {
     pub cut_width: f64,
 }
 
+/// What the wires' pieces were counted for: the line's version, the
+/// weather case and that case's solution (a case solved when needed:
+/// counted again then).
+pub type PiecesKey = (u64, usize, Option<u64>);
+
 /// The inputs and the state both field windows have, `A` a run's answer.
 pub struct FieldShared<A> {
     /// The values it started with (what kept inputs fall back to).
@@ -134,8 +139,8 @@ pub struct FieldShared<A> {
     /// A section of the window's user guide page to open (a heading's
     /// **user guide ↗** clicked; the application opens it).
     pub guide: Option<&'static str>,
-    /// The wires' pieces, by line version and case.
-    pub pieces_seen: Option<((u64, usize), PieceStats)>,
+    /// The wires' pieces, by line version, case and the case's solution.
+    pub pieces_seen: Option<(PiecesKey, PieceStats)>,
     /// The overlay as last handed out.
     pub drawn: Option<(bool, u64, u64, String, bool, bool, String)>,
     /// Save in Performed checks.
