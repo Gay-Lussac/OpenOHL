@@ -77,7 +77,7 @@ the work runs from here. The order decided 2026-11-19:
 
 The decisions of 2026-11-19 on the plans' open questions are in
 their items ("decided 2026-11-19") and, briefly, in the
-[decision log](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-19-owner-decisions-on-the-open-questions).
+[decision log](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-19-decisions-on-the-open-questions).
 Questions still open are under each item's **Open questions**.
 
 ---
@@ -2065,7 +2065,7 @@ Six stages, the questions per stage and per detail level:
   (typed in the file until then), and those bolts drawn in the 3D view,
   the close-up and the IFC export (counted in the bill of materials
   already).
-  **Decision (2026-11-19):** "Okay go with recommendations" ([decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-19-owner-22-recommendations-approved)):
+  **Decision (2026-11-19):** "Okay go with recommendations" ([decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-19-decided-22-recommendations-approved)):
   a gusset plate's prying lever stays measured to the farthest bolt (B6);
   no "web" credit for members bolted across a plate unless a source is
   cited (B7); bolt grade 8.8 in the current line's bolt library (B8, done
@@ -2501,7 +2501,7 @@ step, reasons left), and the work stops where it stops paying:
   again identical, about 5 % more time; the estimated eccentricities'
   upper bounds 24.3 % → 22.0 % of the ends. An inside radius of one
   thickness changed almost nothing. **Decision (2026-11-19):** ("Okay go
-  with recommendations"; [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-19-owner-22-recommendations-approved)): no bent plate for tilted ends,
+  with recommendations"; [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-19-decided-22-recommendations-approved)): no bent plate for tilted ends,
   J5 takes them (C10); the inside radius stays two thicknesses, no shop
   value given (C11); **a bending check at the bend in both code plugins**
   (C12) — built the same day, in active development, not approved yet:
@@ -2698,7 +2698,7 @@ only where it helps):
   the tie-break, the extra work bounded. **Built 2026-11-20, in active
   development, not approved yet**
   ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-owners-quick-round-l1),
-  [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-20-joint-layout-the-owners-quick-round-l1)):
+  [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-20-joint-layout-the-quick-round-l1)):
   (a), (b) and (d) kept, each a switch, on by default; (c) left out (no
   gain: the members bolted directly ran into the plate of the others on
   the same flange). (a) the body, arms and top from the legs' lines; the
@@ -2802,7 +2802,7 @@ only where it helps):
   > takes it out): keep the hand value in the record? Recommended: yes.
   > **(4)–(6) built 2026-11-20 as recommended** (L2's follow-ups, below).
   > **Decision (2026-11-20): as recommended** ((1)–(3) kept as
-  > they are; [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-20-owner-joint-layout-l2-l3-l3b-recommendations-approved)).
+  > they are; [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-20-decided-joint-layout-l2-l3-l3b-recommendations-approved)).
 - [x] L2's follow-ups. **Built 2026-11-20, in active development, not
   approved yet**
   ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#l2s-follow-ups-2026-11-20),
@@ -5863,7 +5863,7 @@ no shift data); the welded plate's extra offset (not analysed).
   solve with the upper bounds does not settle (the case fails, said); the
   level 4 offsets of laid-out joints equal the estimates' for them.
   **Proposed: stays off by default** until the questions below.
-  **Decision (2026-11-19):** "Okay go with recommendations" ([decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-19-owner-22-recommendations-approved)):
+  **Decision (2026-11-19):** "Okay go with recommendations" ([decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-19-decided-22-recommendations-approved)):
   (1) **an offset of unknown sign taken only in its member's own check**
   — built the same day, in active development, not approved yet: the core's
   `Member::free_offsets`, never in the solve, the moment N·e whole and
@@ -6551,7 +6551,7 @@ or three, L four or more. The phases, in order:
   set pull no neighbours in (phase 10); the extent worked out per change
   costs the model's size (an index by route next; matters for a country
   as one model).
-  **Decision (2026-11-19):** "Okay go with recommendations" ([decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-19-owner-22-recommendations-approved)):
+  **Decision (2026-11-19):** "Okay go with recommendations" ([decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-19-decided-22-recommendations-approved)):
   other sections on a working set's structures are read-only context
   (E17); one line per working set until phase 11 (E18); the 64-bit FNV
   hash for joining again, for now (E19); protocol 3 (E20); 5 × 5 context
@@ -6598,7 +6598,7 @@ or three, L four or more. The phases, in order:
   and its package filtered p50 0.18 ms (once, then kept), a move applied
   and broadcast p95 9.8 ms (phase 5: 10.3 ms), the start 2.5 → 2.8 s.
   > **Decision (2026-11-20):** as recommended — ("Go ahead with
-  > recommendations"; [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-20-owner-country-server-phases-7-10-11-and-12--recommendations-approved); questions 1 and 2 built with phase 11
+  > recommendations"; [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-20-decided-country-server-phases-7-10-11-and-12--recommendations-approved); questions 1 and 2 built with phase 11
   > as recommended; the recommendation after the
   > arrow) 1. A designer of a part of a route making new objects in it?
   > → yes, with phase 11; a whole route until then. 2. Branches, commits
@@ -6657,7 +6657,7 @@ or three, L four or more. The phases, in order:
   entry, branches' use index (phase 11), OHL-Server's Libraries page
   (stage D).
   > **Decision (2026-11-20):** as recommended — ("go ahead with
-  > recommendations"; [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-20-owner-country-server-phase-9s-10-recommendations-approved);
+  > recommendations"; [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-20-decided-country-server-phase-9s-10-recommendations-approved);
   > question 9 and the branches' use index built with phase 11; the recommendation after the
   > arrow) 1. A release moves no line; designs in progress follow by
   > `update-pins --following`, shown behind? → yes, as built. 2. Unlocking
@@ -6712,7 +6712,7 @@ or three, L four or more. The phases, in order:
   ground and points on the network; rules across weather cases; the
   field's left-out part bounded; shared towers at level 3/4.
   > **Decision (2026-11-20):** as recommended — ("Go ahead with
-  > recommendations"; [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-20-owner-country-server-phases-7-10-11-and-12--recommendations-approved); question 1 built with phase 13: the
+  > recommendations"; [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-20-decided-country-server-phases-7-10-11-and-12--recommendations-approved); question 1 built with phase 13: the
   > checks' worker thread; the recommendation after the
   > arrow) 1. Checks computed on the authority between commands (a long
   > check holds the edits)? → a worker thread of their own next. 2. The
@@ -6765,7 +6765,7 @@ or three, L four or more. The phases, in order:
   branch's base read along what differs (opening the country as one
   model with branches 20.8 → 4.7 s).
   > **Decision (2026-11-20):** as recommended — ("Go ahead with
-  > recommendations"; [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-20-owner-country-server-phases-7-10-11-and-12--recommendations-approved); the recommendation after the
+  > recommendations"; [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-20-decided-country-server-phases-7-10-11-and-12--recommendations-approved); the recommendation after the
   > arrow) 1. Split trees only on a network, the project file keeping flat
   > ones? → yes, as built. 2. A model exported keeps its split trees
   > (readable by this build on), or is flattened (new revision ids, the
@@ -6821,7 +6821,7 @@ or three, L four or more. The phases, in order:
   ~~a revision of main's changes made by the server so any designer can
   export~~ (built 2026-11-23, below).
   > **Decision (2026-11-20):** as recommended — ("Go ahead with
-  > recommendations"; [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-20-owner-country-server-phases-7-10-11-and-12--recommendations-approved); question 6, the export on a thread of
+  > recommendations"; [decisions](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-20-decided-country-server-phases-7-10-11-and-12--recommendations-approved); question 6, the export on a thread of
   > its own, still to build: see phase 13; the recommendation after the
   > arrow) 1. Edits directly on main: a user's routes those they may edit
   > something on, narrowed to their connection's working set; who may
