@@ -1,4 +1,4 @@
-# OpenOHL's default weather cases (owner, 2026-11-15: "these values are
+# OpenOHL's default weather cases (decided 2026-11-15: "these values are
 # arbitrary but needed to check the codes"). ARBITRARY values for checking
 # the program and the design codes: NOT taken from a design code or a
 # standard. Replace them with the cases of the code you use.

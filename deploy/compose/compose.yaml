@@ -4,7 +4,7 @@
 # A country server with Docker Compose (ADR-0013, phase 13; in active
 # development, not approved yet): PostgreSQL with PostGIS, the network's
 # server (`ohl network serve`) and a backup job. One way among others —
-# plain binaries work as well; the owner's IT decides. Not needed for the
+# plain binaries work as well; the operator's IT decides. Not needed for the
 # desktop applications.
 #
 #   cp -r secrets.example secrets   # then put real secrets in secrets/
@@ -71,7 +71,7 @@ services:
       - /var/lib/ohl/server-key
       - --stats
       - /var/lib/ohl/stats.json
-      # OIDC sign-in, if the owner's IT wants it (else leave these out):
+      # OIDC sign-in, if the operator's IT wants it (else leave these out):
       # - --oidc-issuer
       # - https://id.example.org/realms/grid
       # - --oidc-audience

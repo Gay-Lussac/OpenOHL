@@ -3,8 +3,8 @@ name: Release builds
 # Run by hand only (Actions → Release builds → Run workflow). Builds
 # OHL-Design, OHL-Structure and the ohl command line for Linux (tar.gz)
 # and Windows (zip and the MSI installer) and puts the files into a DRAFT
-# release for the tag. It never publishes: the owner looks at the draft
-# and publishes it by hand. A published release cannot take new files,
+# release for the tag. It never publishes: the draft is looked at
+# and published by hand. A published release cannot take new files,
 # so everything (also the macOS image, made locally) goes into the draft
 # first. See docs/development/releases.md.
 #
