@@ -22,7 +22,7 @@ use toml_edit::{ArrayOfTables, DocumentMut, InlineTable, Item, Table, Value};
 use crate::edits::{array, next_id, raise_version};
 
 /// The fields of a connection a user gives (not its member and joint).
-pub const FIELDS: [&str; 18] = [
+pub const FIELDS: [&str; 19] = [
     "kind",
     "onto",
     "other_onto",
@@ -41,6 +41,7 @@ pub const FIELDS: [&str; 18] = [
     "cut",
     "shift",
     "face",
+    "shares_bolt",
 ];
 
 /// The fields a preset or a copy to other members carries: all but
@@ -243,6 +244,14 @@ pub fn set_connection_field(
                 crate::edits::raise_version(
                     doc,
                     i64::from(ohl_structures::connections::CUT_BELOW_ZERO_VERSION),
+                );
+            }
+            // A bolt shared with another member's end (one bolt through
+            // three plies) is structure file version 33.
+            if field == "shares_bolt" {
+                crate::edits::raise_version(
+                    doc,
+                    i64::from(ohl_structures::connections::SHARED_BOLT_VERSION),
                 );
             }
         }

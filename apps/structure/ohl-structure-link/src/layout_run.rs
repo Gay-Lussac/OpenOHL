@@ -139,7 +139,7 @@ pub(crate) fn hand_onto(
 }
 
 /// The fields of a member end the layout sets.
-pub const END_FIELDS: [&str; 8] = [
+pub const END_FIELDS: [&str; 9] = [
     "cut",
     "shift",
     "onto",
@@ -148,6 +148,7 @@ pub const END_FIELDS: [&str; 8] = [
     "preset",
     "kind",
     "face",
+    "shares_bolt",
 ];
 
 /// What the layout set in a file, and its settings.
@@ -4867,6 +4868,9 @@ fn write_rounds(
                             && run_of(x.onto.value.as_deref().unwrap_or_default()) == he
                             && !(laid.contains(x.member.as_str())
                                 && rank(&x.member) > rank(&e.member))
+                            // (L34) The end it shares its one bolt with, on
+                            // the flange's other face: one hole, one bolt.
+                            && e.shares.as_ref().is_none_or(|s| s.with != x.member)
                             && e.bolt_points.iter().any(|p| {
                                 x.bolt_points
                                     .iter()
@@ -5998,6 +6002,17 @@ fn write_plan(
         if let Some(deg) = e.pulled {
             fields.insert(format!("{PULLED}{deg:.1}"));
         }
+        // (L34, the owner's answer 2) Its one bolt shared with an end on
+        // the flange's other face: the end's `shares_bolt` (structure file
+        // version 33), the layout's automatic value as any other.
+        if let Some(m) = &e.shared {
+            set(w, doc, "shares_bolt", FieldValue::Word(m.clone()));
+            fields.insert("shares_bolt".into());
+            ohl_structure_edit::edits::raise_version(
+                doc,
+                i64::from(ohl_structures::connections::SHARED_BOLT_VERSION),
+            );
+        }
         if let Some(c) = e.cut {
             set(w, doc, "cut", FieldValue::SignedLength(c));
             fields.insert("cut".into());
@@ -6279,6 +6294,7 @@ fn follow_parsed(
             let same = match f.as_str() {
                 "cut" => a.map(|c| &c.cut) == b.map(|c| &c.cut),
                 "shift" => a.map(|c| &c.shift) == b.map(|c| &c.shift),
+                "shares_bolt" => a.map(|c| &c.shares_bolt) == b.map(|c| &c.shares_bolt),
                 "onto" => a.map(|c| &c.onto) == b.map(|c| &c.onto),
                 "bolts" | "preset" => a.map(|c| &c.bolts) == b.map(|c| &c.bolts),
                 "gauge_lines" => a.map(|c| &c.gauge_lines) == b.map(|c| &c.gauge_lines),

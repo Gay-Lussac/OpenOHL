@@ -307,6 +307,13 @@ pub struct Arrival {
     /// about the work point), [`Arrival::flat`] is measured so. None: drawn
     /// as its member lies.
     pub pulled: Option<f64>,
+    /// O44 L34 (2026-11-29, the end's `shares_bolt`): its one bolt is also
+    /// the one bolt of another end of the joint, on the other face of the
+    /// flange both bolt onto — one bolt through three plies
+    /// ([`crate::shared_bolt`]); `grip` is then through all three. None:
+    /// its bolts are its own (also where the mark does not hold: said in
+    /// its notes).
+    pub shares: Option<crate::shared_bolt::SharedBolt>,
     /// Where it sits on the member it bolts onto (2026-11-05): given at
     /// the end (`face`), else worked out from how it is turned (on the
     /// inside face of that leg when its outstanding leg points into the
@@ -407,10 +414,15 @@ pub enum Problem {
 impl Arrival {
     /// Every bolt of this end where it is with its axis and what it
     /// clamps: those of the leg bolted, then (both legs bolted) the other
-    /// leg's.
+    /// leg's. (O44 L34) A bolt shared with another end of the joint
+    /// ([`Arrival::shares`]) is given by the one end that draws it only —
+    /// one bolt drawn, counted and tested for clashes; the other end keeps
+    /// its `bolt_points` (its layout and its checks).
     pub fn bolts_with_axes(&self) -> impl Iterator<Item = ([f64; 3], [f64; 3], [f64; 2])> + '_ {
+        let drawn = self.shares.as_ref().is_none_or(|s| s.draws);
         self.bolt_points
             .iter()
+            .filter(move |_| drawn)
             .map(|p| (*p, self.bolt_axis, self.grip))
             .chain(
                 self.other_points
@@ -947,6 +959,7 @@ fn joint_details_and_model_work(
                     modelling: design.is_some_and(|(_, _, check)| !check),
                     flat: None,
                     pulled: None,
+                    shares: None,
                     sits: Valued::none(),
                     continuous: t.continuous_with(&m.id, &n.id).map(str::to_owned),
                     through: None,
@@ -1184,6 +1197,9 @@ fn joint_details_and_model_work(
             bend_plates(&mut plates, &t.bent_pairs(&n.id), &plates_here);
             // (L33) The second plates of the ends lying between two plates.
             crate::two_plates::detail_pairs(&t, &n.id, &mut arrivals, &mut plates, bolts);
+            // (L34) The ends sharing one bolt through the flange between
+            // them (`shares_bolt`).
+            crate::shared_bolt::detail_shared(&t, &n.id, &mut arrivals);
             // Steel in the same place (2026-11-18): each clash a problem of
             // the member ends in it, a note of the plates.
             let clashes = if level3 {

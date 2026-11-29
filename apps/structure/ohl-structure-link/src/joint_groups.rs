@@ -2540,6 +2540,23 @@ fn bearing_groups(
                                     e.a.member
                                 )),
                             }
+                            // (L34) A bolt shared with an end on the
+                            // flange's other face: one hole of this member,
+                            // taken where the end that draws it has it —
+                            // the two ends' forces summed at it.
+                            if let Some(at) = crate::shared_bolt::drawn_at(j, e.a) {
+                                b.at = at;
+                                push_once(
+                                    &mut notes,
+                                    format!(
+                                        "{} and {} share one bolt through {part}'s flange (one \
+                                         on each face): its bearing there under both their \
+                                         forces together",
+                                        e.a.shares.as_ref().map_or("", |s| s.with.as_str()),
+                                        e.a.member
+                                    ),
+                                );
+                            }
                             let k = add_bolt(&mut bolts, b, &mut notes);
                             mine.push((k, *q));
                         }
