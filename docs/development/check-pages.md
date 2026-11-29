@@ -2,7 +2,7 @@
 
 How every check and calculation window of OHL-Design is laid out, so that
 a user can **choose what to compute quickly** and **understand what will
-happen before pressing Run** (owner, 2026-10-31, after the rework of the
+happen before pressing Run** (decided 2026-10-31, after the rework of the
 Magnetic and Electric field windows: "it has to be easy and
 understandable"). They extend the [desktop app conventions](ui.md) and the
 one design of the check windows (2026-10-27, [UI review](ui-review-2026-10-27.md));
@@ -94,7 +94,7 @@ not approved yet.
 
 ## 6. Its own page in the user guide, and the help beside each field
 
-Owner, 2026-11-12, after the rework of the Vertical clearances window:
+Decided 2026-11-12, after the rework of the Vertical clearances window:
 "they should always be built like this with a helper page". Every check
 window is built like [Vertical clearances](../user-guide/vertical-clearances.md):
 
@@ -119,7 +119,7 @@ window is built like [Vertical clearances](../user-guide/vertical-clearances.md)
   and error, every *NOT ON THE SAFE SIDE* note, what blocks Run, and the
   time a setting costs.
 - **Reviewed on screenshots**: the Setup steps and the Results rendered
-  before and after a rework, compared by the owner.
+  before and after a rework, compared side by side.
 
 ## 7. Checking a window against these guidelines
 

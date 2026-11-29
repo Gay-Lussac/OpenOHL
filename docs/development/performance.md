@@ -58,7 +58,7 @@ Rolling over frictionless sheaves (the default since 2026-10-25; [Sag-tension](.
 
 ## LiDAR clearance checks (2026-10-27)
 
-The owner's vertical run on a real project (two combined lines, about
+A vertical run on a real project (two combined lines, about
 170 structures and 350 sections, 71 million LiDAR points, a design
 code's preset with every clearance check, 31 wind positions) did not
 finish in 900 s; the radial one (53 wind positions) neither in the
@@ -118,7 +118,7 @@ when reached.
 
 ## Radial clearances: every step counted, Stop, the corridor test (2026-11-04)
 
-The owner's radial run on a real line (1.1 GB project, 511 sections, a
+A radial run on a real line (1.1 GB project, 511 sections, a
 design code's 36 radial rules, the swing arc in 3 weather cases, 7
 wind positions, search distance 30 m) said "about 0 s left" after some
 800 s and went on; Stop did nothing. Measured on a copy with the
@@ -181,7 +181,7 @@ passing over samples by the distances of the neighbouring lines (the
 distance to a surface changes by at most the distance moved; no gain:
 the searches are cut at the rule's reach, below the clearances to beat,
 so the bounds never sufficed). A coarser tolerance would be faster but
-coarsens computed precision: the owner's decision. The solving of the
+coarsens computed precision: the decision. The solving of the
 wind positions waits for its slowest position (one whole-line solve of
 some 25 s here).
 
@@ -343,7 +343,7 @@ frame and what it is keyed by now.
 
 | What | Every frame before | Now made when … changes |
 |---|---|---|
-| Weather case groups (the checks' Setup tabs, `case_groups::groups_shared`) | a `stat` of the weather case file | the file used (its path) or the libraries' revision; at once when the model reads its libraries (also when they then do not load) and when the Weather case groups window is opened. A file changed outside the program shows at the next of these (the owner's decision) |
+| Weather case groups (the checks' Setup tabs, `case_groups::groups_shared`) | a `stat` of the weather case file | the file used (its path) or the libraries' revision; at once when the model reads its libraries (also when they then do not load) and when the Weather case groups window is opened. A file changed outside the program shows at the next of these (the decision) |
 | Phase distance, *Values used* | the values file read from disk (a file chosen), or every library file's text copied to find the project's copy, then two more copies of the text | a file chosen: the file, its modification time or its length (`phase_distance::KeptFile`; one `stat` per frame is left). The project's copy is still asked of the project every frame, now without copying the other files (the next row); the copies of the text are gone. A run reads the values itself, as before |
 | A library page's *unsaved* (`LibraryPage::dirty`: every Library tab's title, hidden ones too, its buttons; the load case form's text; a wire's graph) | the whole document written out as text and compared, up to five times a frame per page | the document: its text and the answer are kept (`library::edited::Edited`) until the page replaces or changes it — the page can reach the document only through `open`, `replace`, `edit` and `edit_if` (an editor shown every frame, which answers whether it changed anything: what the page already checked the file on) |
 | `Session::library_files(kind)` | kind, name and text copied for every library object, then all but one kind thrown away (asked for each of the 15 kinds in turn) | nothing kept: only the library objects are gone through, the kind compared first |
@@ -458,7 +458,7 @@ clamps differ by up to 0.17 m between the case brought up to date edit by
 edit and a full solve (−20 °C, taut jumpers with their pull); the same
 without the kept jumper solutions, so it comes from the pull's
 iteration (different starting points), not from the speed work — kept as
-it is for now (owner, 2026-10-24: unless a fix is fast), said in the
+it is for now (decided 2026-10-24: unless a fix is fast), said in the
 [jumpers' theory](../theory/jumpers.md#after-an-edit); on the roadmap (U11).
 
 ## Measuring benchmark (desktop application)
@@ -470,7 +470,7 @@ with Select held and the snap marker off (View › Show the snap point),
 then with the marker on (it runs the click's search at every move), then
 with **Distance** held after a first pick — every
 frame then finds what is under the cursor (the tool click's own search)
-and measures to it (owner, 2026-10-25: the measuring tools responsive
+and measures to it (decided 2026-10-25: the measuring tools responsive
 first).
 
 | Project | Select: median (slowest) | Distance held: median (slowest) |
@@ -481,7 +481,7 @@ first).
 The search runs only when the pointer moved; the alignments' centre lines
 for the stations are kept until the line changes.
 
-**What can be clicked is kept** (owner, 2026-11-14: since the snap marker,
+**What can be clicked is kept** (decided 2026-11-14: since the snap marker,
 the 3D view of a real line lagged). The search made the list of every
 clickable piece again at each pointer move — on a real line of 78
 structures and 99 cases, 268 103 pieces in 16 ms, then all of them
@@ -528,7 +528,7 @@ Wire to wire between two spans, 0.04 ms.
 ## Synthetic country: today's session on a whole country (2026-11-18)
 
 The country server's phase 1 ([ADR-0013](../adr/0013-country-server.md)):
-a synthetic network of the owner's size, generated deterministically, and
+a synthetic network of the operator's size, generated deterministically, and
 today's code measured on it as one project — to see where it breaks before
 anything changes.
 
@@ -787,8 +787,7 @@ Notes:
 
 - The replica of the whole route is larger than the whole line's copy
   (3.5 MB against 2.6 MB): its import entry's command holds every object
-  again (the network's import keeps an empty one). Since 2026-11-19 (the
-  owner's decision) the replica's import entry is written with an empty
+  again (the network's import keeps an empty one). Since 2026-11-19 (the decision) the replica's import entry is written with an empty
   command: measured in-process on the same line (the session writing the
   replica as the server does), the whole route's replica 3.48 → 1.98 MB,
   the third's 1.79 → 1.03 MB, written and opened in the same time (0.05 s
@@ -887,7 +886,7 @@ agents' builds.
 | Structure loads on the shared tower (two lines' sections, each line's 8 default load cases) | p50 0.39 s | the other line's twin and its 10 sections there; 360 point loads |
 
 The checks run on the authority between two commands (a whole route's
-check holds the edits meanwhile: a worker of their own is the owner's
+check holds the edits meanwhile: a worker of their own is open
 question 1); most of the time is the solves (the working set's sections
 and the candidates, each in the check's case with finite elements).
 
@@ -1433,7 +1432,7 @@ Notes:
 
 ## OHL-Design: an edit taken in place (O42, 2026-11-19)
 
-Owner, 2026-11-19: "per element modified instead of validating the whole
+Decided 2026-11-19: "per element modified instead of validating the whole
 thing" ([decision log](decisions.md#2026-11-19-o42-and-o46-edits-in-ohl-design-in-place-the-tests-postgresql);
 built, in active development, not approved yet). After a command the
 session applied in place, OHL-Design takes only the objects it changed
@@ -1492,11 +1491,11 @@ edit](#the-solve-after-an-edit-o42-2026-11-19).
 takes about a millisecond on the examples, 57 ms (the plan) and 54 ms
 (the 3D view) on the 500-pylon country, the same either way — they draw
 again for the new line version, and grow with the line. Left as they are
-(owner, 2026-11-19).
+(decided 2026-11-19).
 
 ## The solve after an edit (O42, 2026-11-19)
 
-Owner, 2026-11-19: the solver's internals may change so that a case's
+Decided 2026-11-19: the solver's internals may change so that a case's
 update reads only what each section and jumper needs; the results stay
 the same bit for bit ([decision log](decisions.md#2026-11-19-o42-the-solve-after-an-edit-the-writers-lock-released);
 built, in active development, not approved yet).
@@ -1623,7 +1622,7 @@ sub-line test takes the lookups for its whole-line reference: 5.3 s →
 
 ## The tests of the server, the store, the session and the command line (O46, 2026-11-19)
 
-Owner, 2026-11-19: "the server seems to have very long tests can they be
+Decided 2026-11-19: "the server seems to have very long tests can they be
 optimised?" Every test of `ohl-server`, `ohl-store-pg`, `ohl-session` and
 `ohl-cli` timed before and after (239 tests; nextest, each test in a
 process of its own, 10 at a time; the `test` profile; two runs each,
@@ -1688,7 +1687,7 @@ server tests run with the idle solve off (their timings unchanged).
 
 ## OHL-Server, the admin app (2026-11-28)
 
-The admin app (ROADMAP O17, stages A and B) on the owner's size: the
+The admin app (ROADMAP O17, stages A and B) on the operator's size: the
 12 000-pylon synthetic country, one model per route (147 lines), imported
 into a throwaway PostgreSQL cluster, served by `ohl network serve`'s code,
 the app connected through the protocol as its network admin (the
@@ -1799,7 +1798,7 @@ model built from the file's text every time.
 
 ## Automatic joint layout: the run's repeated work kept, several cores, the old layout taken out in one pass (2026-11-28)
 
-The owner, 2026-11-28: the layout "takes a long time to run" on real towers.
+Reported 2026-11-28: the layout "takes a long time to run" on real towers.
 Measured before any change (the `ohl-structure-layout` tool, one large private
 tower, the bundled ASCE 10-97 plugin, an Apple M-series with 10 cores): about
 3.5 to 5.5 minutes on a tower as imported, and 20 to 43 minutes on a tower
@@ -1936,7 +1935,7 @@ Guidelines:
 
 ## Calculation level 4: how it is made fast (2026-11-17)
 
-Calculation level 4 ([theory](../theory/structure-flexibility.md#level-4-the-structures-in-full)) solves every flexible structure in full in every pass of every case: its P-Delta solve (the tension-only members' active set warm-started: a first-order check of the set, then P-Delta, typically 4–6 iterations of one factorisation each) and the condensation of its tangent at the solution (one more factorisation, then a unit load per attachment direction: up to some hundred right-hand sides for a tower of 34 points). The structures of a pass are solved side by side over the cores; between passes the line solve and the interface Newton step run alone. Owner's rule (*quality before speed*): **no computed digit may change** — every step below was compared bit for bit with the solver before it (`format!("{:?}")` of the structure loads, durations left out) on the example line and on a real line's five load cases, and each is pinned by a test.
+Calculation level 4 ([theory](../theory/structure-flexibility.md#level-4-the-structures-in-full)) solves every flexible structure in full in every pass of every case: its P-Delta solve (the tension-only members' active set warm-started: a first-order check of the set, then P-Delta, typically 4–6 iterations of one factorisation each) and the condensation of its tangent at the solution (one more factorisation, then a unit load per attachment direction: up to some hundred right-hand sides for a tower of 34 points). The structures of a pass are solved side by side over the cores; between passes the line solve and the interface Newton step run alone. The rule (*quality before speed*): **no computed digit may change** — every step below was compared bit for bit with the solver before it (`format!("{:?}")` of the structure loads, durations left out) on the example line and on a real line's five load cases, and each is pinned by a test.
 
 **Where the time went** (a real line with some seventy lattice towers of thousands of members, 4 000–7 000 equations each; its structure loads in five load cases at level 4; shares of the time in the structures' answers, from `sample` profiles):
 
@@ -1971,7 +1970,7 @@ The shares after are of a smaller whole: the processor time of the run fell to a
 
 The example's three flexible structures are small (some hundred members): their full solves take about a millisecond per case, so its level 4 is its line solves, unchanged. Levels 2 and 3 take the same kernels (the structure checks, the condensations, the interface step): their results were compared too (both lines, bit for bit) and are faster as well.
 
-**Not built: faster, but changing digits** (for the owner to decide; each would give results within the solver's tolerances, not the same bits):
+**Not built: faster, but changing digits** (awaiting a decision; each would give results within the solver's tolerances, not the same bits):
 
 - *The tangent only where the Newton step needs it*: in the pass that converges it is never used (about a third of the answers). But a structure whose tangent is refused at its converged solution (unstable at the last step, a point carried by a joint held to the ground) is reported failing today; computed lazily it would not be, in that last pass. Expected: about a third of the condensations, some 8 % of level 4.
 - *P-Delta started from the last pass's displacements and forces* instead of from zero: about half the P-Delta iterations, some 30–40 % of level 4; the solution differs within the solver's tolerance (10⁻⁹ of the loads).
@@ -1986,8 +1985,8 @@ The example's three flexible structures are small (some hundred members): their 
 *Moved here from the theory page [magnetic-field.md](../theory/magnetic-field.md) on 2026-11-07: how the computation is made fast, with its measured times.*
 
 What a computation costs and what was done to make it quicker without
-changing a computed value (owner, 2026-10-29: "make sure to check the
-performance"). Measured on 2026-10-29 on the owner's laptop (10 cores:
+changing a computed value (decided 2026-10-29: "make sure to check the
+performance"). Measured on 2026-10-29 on the maintainer's laptop (10 cores:
 8 performance, 2 efficiency; release build).
 
 **The cost.** Every point asks every straight piece of every wire:
@@ -2261,7 +2260,7 @@ the sections near candidate points* — a ground rule has the ground under
 every span, and which LiDAR points are near a wire is known only after
 the solve; a bound from the still and full positions would rest on the
 rigid-swing simplification. *Ignoring the depth and comparing each point
-with the line's points only* (the owner's suggestion for the vertical) —
+with the line's points only* (suggested for the vertical) —
 the vertical clearance is the wire's height over the point's plan
 position: taking the nearest polyline point instead of the piece over it
 would change the numbers by up to the rise of a piece over half its

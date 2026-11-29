@@ -40,6 +40,6 @@ before are still read), and `Table::header` writes sentence case in both.
 
 `ohl-ui` depends on `eframe`/`egui`, `resvg` (for the SVG files) and `log` only:
 no model, no engine, no format crate. It never depends on an `apps/structure`
-crate (core crates do not) and never on `ohl-app`. The owner added it to what
+crate (core crates do not) and never on `ohl-app`. It was added to what
 `ohl-structure-app` may use on 2026-11-07
 ([Structure application crates](structure-app.md)).

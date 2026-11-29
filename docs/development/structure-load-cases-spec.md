@@ -1,19 +1,19 @@
 # Structure load cases: line forces and the structure's own loads (spec)
 
-Status: agreed with the owner (2026-10-25); all four steps built, in
+Status: agreed (2026-10-25); all four steps built, in
 active development (not approved yet): decisions taken within it in the
 [decision log](decisions.md) (2026-10-25). Replaces how the
 line's loads reach a structure and how a structure load case is put
 together; the load table, its typed values and the solve stay.
 
-**Changed since** (read this spec with it): on 2026-11-03 the owner
-chose "the library's cases" — each placed structure also gets its set of
+**Changed since** (read this spec with it): on 2026-11-03 the decision
+was "the library's cases" — each placed structure also gets its set of
 the line's load case library as load cases of its own, with the
 library's factors, beside the line results described here. So "the line
 gives forces, nothing else" below holds for the line results only. On
-2026-11-14 the owner set the model: the line transfers what the wires do
+2026-11-14 the model was set: the line transfers what the wires do
 (forces per load case, per set, back and ahead); the structure side
-decides what acts and checks it. On 2026-11-15 the owner made it
+decides what acts and checks it. On 2026-11-15 it was made
 simple: Criteria › Loads for structures is gone — the line sends a
 placed structure the library cases of its structure groups only, and the
 "line results" of this spec are now those library cases' unfactored
@@ -28,10 +28,10 @@ value (`vertical`, `transverse_factored`, …) of a line load case with a
 factor, or a force, or a pressure. Factors come from two places (the
 line's `.ohllc` load cases and the recipe), a weather case's wind blows
 from one side only, and what acts on the structure, from where, is hard
-to follow (owner: "for now it's a bit hard for a human to understand how
+to follow (**Request:** "for now it's a bit hard for a human to understand how
 things are applied and when").
 
-## The flow (owner, 2026-10-25)
+## The flow (decided 2026-10-25)
 
 ```
  OHL-Design (the line)                          OHL-Structure (a structure)
@@ -153,16 +153,16 @@ points = ["A1"]
   direction, instead of today's pressure × projected area: the two
   applications then give the same body wind.
 - **Ice on members**: thickness t on each member, a uniform layer on its
-  **full perimeter** (owner, 2026-10-25: an angle's inside faces too, on
+  **full perimeter** (decided 2026-10-25: an angle's inside faces too, on
   the safe side): ice area per metre = perimeter × t + π t² (the corners'
   rounding; *conservative assumption*: a real layer bridges the inside
   corner). With wind in the same case the member's width for the wind
-  grows by 2 t (owner: yes; *conservative*). A load per metre is taken as
+  grows by 2 t (decided: yes; *conservative*). A load per metre is taken as
   given, down.
 - The load table gets its rows from the parts (source `line`, `self
   weight`, `wind`, `ice`, `point`), so a row says which part made it.
 
-- **Each line force can be turned off** (owner, 2026-10-25: "to simulate
+- **Each line force can be turned off** (decided 2026-10-25: "to simulate
   the works on the line with a conductor removed"): a line-forces row has
   a tick per attachment point (its label, set and phase); unticked, that
   point's line forces are left out of the case (`off = ["A3"]`), said in
@@ -202,7 +202,7 @@ and body wind) — the usual pair of cases made in one click.
 4. Docs (structure-load-cases.md rewritten around the flow; desktop-app
    Loads for structures; data-model; decisions), examples rewritten.
 
-## Decided (owner, 2026-10-25)
+## Decided (2026-10-25)
 
 - The line sends weather cases, unfactored; a wind case twice (left,
   right). Factors only in the structure load case, per direction for the

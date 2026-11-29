@@ -1,6 +1,6 @@
 # Measuring tools and annotations (proposal)
 
-Status: **proposed** (draft for the owner, 2026-10-25); **phase 1 built**
+Status: **proposed** (draft, 2026-10-25); **phase 1 built**
 (2026-10-25: Distance, Height above ground, Stations, the status bar's
 station and offset, the Measurements panel — in active development, not
 approved); **phase 2 built** (2026-10-25: kept measurements and notes as
@@ -10,7 +10,7 @@ and structures; a kept one keeps its LiDAR point — open question 2 not
 decided yet); **T4, T5, T6 built** (2026-10-25: Clearance at a point,
 Wire to wire, Wire to object — background drawings not yet pickable,
 per-case results and a wire at a typed station not yet). Nothing else here
-is built or approved. The owner decided four of the first draft's questions
+is built or approved. Four of the first draft's questions are decided
 (2026-10-25: stored apart from the line; wire distances to the surface;
 an annotation deleted with its object; shared by everyone, others' hidden
 in the display options) and asked for one more tool (T11, follow an
@@ -36,7 +36,7 @@ Out of scope: new checks (rules, limits, pass/fail), changes to the
 engine's computed geometry, and any measuring a check already does
 (those stay the checks' own; a tool may reuse their geometry code).
 
-## The main goal: responsive, fast, intuitive (owner, 2026-10-25)
+## The main goal: responsive, fast, intuitive (decided 2026-10-25)
 
 The tools are judged first by how they feel in use. Every design choice
 below gives way to these, except precision (computed values are never
@@ -97,7 +97,7 @@ written in its user-guide section.
 - **Tools** are data (`Tool::ALL`, `crates/ohl-app/src/tools.rs:14`): a
   held tool acts on a left-click (Select held: it selects); a
   right-click selects and opens the object's menu
-  (`controls::click_buttons`; owner, 2026-10-26).
+  (`controls::click_buttons`; decided 2026-10-26).
 - **Box / lasso** areas on a view's screen (`crates/ohl-app/src/area.rs`).
 - **Labels next to objects** per view (`SectionDisplay`,
   `crates/ohl-app/src/annotations.rs`: section label, sag at mid-span,
@@ -200,8 +200,7 @@ overlay), its label at its middle, in the overlay colour.
   bound (the distance given less the bound, as the checks do —
   conservative); background drawings without heights take the ground
   height (simplification, stated).
-- Wire distances are to the **surface** by default (owner,
-  2026-10-25): the radii subtracted (bundles: to the subconductors, as
+- Wire distances are to the **surface** by default (decided 2026-10-25): the radii subtracted (bundles: to the subconductors, as
   the falling-tree decision of 2026-10-23); a tick "to the axis" gives
   the axis distance. The result says which.
 
@@ -296,7 +295,7 @@ bar while hovering any view (station, offset, height under the cursor).
 - **Free angle**: three picks (vertex in the middle); the angle in 3D
   and in plan.
 
-### T11 Follow an object, snap to LiDAR classes (owner, 2026-10-25)
+### T11 Follow an object, snap to LiDAR classes (decided 2026-10-25)
 
 For clearance to vegetation, buildings or anything else the LiDAR shows,
 along a whole object rather than at one picked point:
@@ -392,8 +391,7 @@ other"):
 
 - Anchored values **recompute** when what they use changes (the same
   "what a result uses" rule as `crate::revision::Uses`).
-- An annotation whose object is **deleted is deleted with it** (owner,
-  2026-10-25), in the same command, so one undo brings both back; the
+- An annotation whose object is **deleted is deleted with it** (decided 2026-10-25), in the same command, so one undo brings both back; the
   delete confirmation says "and n annotations". The same when a case an
   anchor names is deleted, or a LiDAR or survey point it uses is removed.
 - An anchor that can still be found but no longer resolves (a wire at a
@@ -422,8 +420,7 @@ other"):
 
 ### Shared
 
-Annotations and pinned measurements are **project objects** (owner,
-2026-10-25): everyone sees them, each carries its author, they are
+Annotations and pinned measurements are **project objects** (decided 2026-10-25): everyone sees them, each carries its author, they are
 logged and undone per user and follow the edit grants. Each user can
 hide the others': two ticks in the Display options, **Others'
 annotations** and **Others' measurements** (default shown), a view
@@ -436,7 +433,7 @@ shown, with their author.
 - New `ohl_session::Kind::Annotation` (`model_object` kind
   `annotation`), one row per annotation or pinned measurement, kept with
   the project line and its revisions and branches but **stored apart
-  from the line** (owner, 2026-10-25; like `report`): it does not change
+  from the line** (decided 2026-10-25; like `report`): it does not change
   the line's hash, so adding a note does not mark any check result out of
   date, and the line file does not carry them (below).
 - Row JSON (proposed):
@@ -519,7 +516,7 @@ Each phase with its own tests (values against hand-worked geometry and
 against the checks' own results on the example line) and a theory page
 section listing its assumptions.
 
-## Decided (owner, 2026-10-25)
+## Decided (2026-10-25)
 
 - **Stored apart** from the line (a `Kind::Annotation` like reports; no
   effect on the line's hash; not in the line file).
@@ -531,7 +528,7 @@ section listing its assumptions.
   measurement follows the cursor along the object snapping to the
   nearest point of those classes, a click locks and creates it.
 
-## Open questions for the owner
+## Open questions
 
 1. **Two wire picks in different cases**: allowed, or always one case?
    Recommended: allowed for T1/T5 picks, each case named; per-case mode

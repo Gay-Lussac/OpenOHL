@@ -1,6 +1,6 @@
 # Building structures from level 1 to level 3
 
-Status: **specification** (2026-10-17). The project owner decided the
+Status: **specification** (2026-10-17). Decided: the
 points listed under [Decisions](#decisions-2026-10-17); nothing here is
 built unless "Today" or a *Built* mark says so (built means in active
 development, not approved yet). The questions still open are at the
@@ -225,7 +225,7 @@ extension without a piece or legs behaves as before.
     warning) and the members' results as CSV, from **Results › Structure
     report…** and `ohl-structure-report` (`ohl_structure_export::report`).
     Not yet: a PDF of its own (the page prints), the input hashes of §3;
-    the report's format is to be defined with the owner (reports will be
+    the report's format is still to be decided (reports will be
     needed as for the line). `ohl structure report` asks the tool for it
     in JSON (`--request`).
 12. ~~**Poles are text files** (`.ohlp`), not edited in the app, and
@@ -265,7 +265,7 @@ report — and, in a line, checked with the line's loads by the same code.
   refers to (decision 11), not copied into each structure.
 - **Plugins stay outside the core.** Design codes and code checks are
   plugins; mechanics (loads from the recipes, FE, pole check) stay in
-  the core. No engine change for a plugin without asking the owner.
+  the core. No engine change for a plugin without asking first.
 - **Easy to use.** Symmetry, generators and presets so a body is not
   typed joint by joint (decision 14).
 
@@ -509,7 +509,7 @@ open question 1.
 
 - `benchmarks/structures-fe`: cases with published references (a
   lattice tower or space truss, a guyed mast, a pole by hand
-  calculation); the owner provides or approves the references.
+  calculation); the maintainer provides or approves the references.
 - Synthetic example structures (`examples/synthetic-line/Structures`):
   one at each level, the level 3 one with its load cases and results
   kept as a regression test.

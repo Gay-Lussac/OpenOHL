@@ -9,7 +9,7 @@ design guidelines](check-pages.md).
 
 Every label, tooltip, message and help text uses the terms of the
 [Glossary](../user-guide/glossary.md), the same in both applications, the
-command line and the manual (owner decision 2026-10-21). A new object gets
+command line and the manual (decided 2026-10-21). A new object gets
 its glossary entry (term, meaning, the names it replaces, German) in the
 same change. After renaming a heading, run `python3 -I
 tools/check_doc_links.py`: mdbook does not check anchors.
@@ -56,7 +56,7 @@ tools/check_doc_links.py`: mdbook does not check anchors.
 
 The windows a tool opens when something is clicked, and each tool's page
 in the user guide, follow [Tool pages: design guidelines](tool-pages.md)
-(owner, 2026-11-14; both applications; the shared code
+(decided 2026-11-14; both applications; the shared code
 `ohl_ui::tool_window`): one plain sentence at the top with a (?) and a
 **User guide ↗** button, a visible (?) where help was only on hover, one
 button row (the action first, Cancel last), Escape cancels, a deletion

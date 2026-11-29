@@ -3,8 +3,7 @@
 How every **tool window** (the small window a tool opens when something
 is clicked) and every **tool's page in the user guide** is built, in
 OHL-Design and OHL-Structure alike, so that someone who does not know the
-program understands what a tool does and how to use it (owner,
-2026-11-14: "user friendlier for humans that don't know the programm";
+program understands what a tool does and how to use it (decided 2026-11-14: "user friendlier for humans that don't know the programm";
 "write this in the design as for the checks pages, how the tool pages
 should be"). They extend the [desktop app conventions](ui.md) and sit
 beside the [check pages](check-pages.md), which cover the check and
@@ -56,11 +55,11 @@ not approved yet.
 - **The tools act in the 3D view** (and a cut's panel, which is the 3D
   view clipped). **The plan and the profile use no tool**: a left-click
   selects, a right-click opens the object's menu, whatever tool is held
-  (owner, 2026-11-01 and 2026-11-14).
+  (decided 2026-11-01 and 2026-11-14).
 - **Rights**: a tool that changes the line needs editing rights; Select,
   Go to structure, the measuring tools and Note do not. A viewer keeps
   measurements and notes of their own, deletes and undoes them, and
-  nothing else (owner, 2026-11-14).
+  nothing else (decided 2026-11-14).
 - **What hangs on an object goes with it**: deleting a point takes
   everything hanging on it (spacers, the jumpers tapped on it and those
   hanging on them), in the same undo step; what is asked first (a
@@ -116,8 +115,7 @@ means its section changed in the same commit.
 - **Looked at before pushing**: nothing overlapping, nothing cut off, the
   example line's names only.
 - A rework of the windows is **reviewed on before and after pictures**
-  (kept in `local-data/reviews/`, not committed) and approved by the
-  owner.
+  (kept in `local-data/reviews/`, not committed) and approved.
 
 ## 5. Checking a tool against these guidelines
 

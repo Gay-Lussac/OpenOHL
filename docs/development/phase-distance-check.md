@@ -26,7 +26,7 @@ case checked on its own, both conductors always from the same case):
    (not square to the span: with large line angles a square section
    would compare points far apart along the other conductor).
 3. **Distance** d = |PQ| between the conductors' **axes**, as the codes
-   define the phase distance (LeV: between axes, owner 2026-10-19), less
+   define the phase distance (LeV: between axes, decided 2026-10-19), less
    both polylines' error bounds (a few millimetres); P and Q are on the
    axes. The other clearances are measured to the surfaces
    ([Clearance](../user-guide/terrain.md#clearance)).
@@ -140,7 +140,7 @@ closest approach may come at less). The check `unequal-wind`
    side (still air with either). Their **closest approach** between the
    axes (bundles by their subconductors), **exact**: the shortest
    distance between the two polylines, segment against segment — not at
-   stations (owner, 2026-10-24). Fast: the levels are solved once for
+   stations (decided 2026-10-24). Fast: the levels are solved once for
    every wire; per pair the combinations are taken nearest first by the
    wires' boxes, and those (and the pieces of a wire) whose boxes are
    farther than the closest found are not measured.
