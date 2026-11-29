@@ -8,6 +8,50 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-11-29 (joint checks: the plate buckling row's free length to the plate's own holding bolts — decision 22, L34)
+
+Built, in active development, not approved yet (roadmap O44 L34).
+
+- **Decision (2026-11-29):** *"22 ok"* — as recommended: the plate's
+  own holding bolts within the spread hold the plate, as a leg's bolts
+  do; the width's cap and K = 2 stay.
+- **Built** (`plate_checks::free_length`, `free_length_how`, `FreeTo`):
+  a plate's free length in compression runs from the member's bolt
+  nearest the joint to the nearest bolt holding the plate within the
+  bolt group's spread — a bolt of one of the joint's legs on the plate
+  (as before) or one of **the plate's own holding bolts** (`leg_bolts`,
+  `also_bolts`, the end bolts of the member that holds it, `held_by`) —,
+  else to the plate's edge. The row's notes say where it runs to a
+  holding bolt.
+- **A changed calculation**: the plate buckling usage falls where a
+  plate has a holding bolt ahead of a member's bolts within the spread;
+  elsewhere the same. On the safe side still (the width's cap, K = 2, the
+  flange between the bolts not counted).
+- **No core, interface or plugin change**: the free length is worked
+  out by OHL-Structure and sent as before (`joint-check-moments`'
+  `free-length`).
+- **Measured** (the eight private towers, the same written files, every
+  member at its bolts' capacity; rows failing at 100 / 20 / 10 %): plate
+  buckling 2 242 / 1 357 / 633 of 2 246 → 2 208 / 408 / 117 of 2 246. On 1 438 of the 2 246 rows the free length now runs to one of the plate's own holding bolts. At the bolts' whole capacity nearly every row still fails (a strip as wide as the member's leg carries less than two bolts' capacity even at yield, whatever its length); at a fifth of it 408 rows fail where 1 357 did, at a tenth 117 where 633 did.
+
+## 2026-11-29 (decisions: the joint layout's questions 34 to 36, L34)
+
+**Decision (2026-11-29):** *"34 to 36 ok as recommended"* (roadmap O44
+L34). Nothing to build: all three keep what is built.
+
+- **34. One end flat, "mostly from the feet up".** Turning a member that
+  lies flat at one end to its first end bottom up, then out, laid out
+  fewer joints whole (3 414 → 3 399 on the eight private towers). The
+  setting `LayoutSettings::first_end_flat` stays **off**: the first end
+  where the member lies flat at none, else the end that lies flat.
+- **35. The limit for an end's own line.** The 2° limit of decision 19
+  costs 53 joints whole net, nearly all at built-up members. It **stays
+  2°**, a value of the detailing practice (a practice that cranks ends
+  may give up to 5°); decision 31 brings those ends back.
+- **36. An end planned on the face its back is turned to.** Measured (7
+  joints more whole, 47 worse) and taken out: **left out**; to look at
+  again with decision 31.
+
 ## 2026-11-29 (joint layout: the earlier layout taken out on a tick — decision 16; the share of the joints the layout can lay out in the windows and the command line — decision 28; L34)
 
 Built, in active development, not approved yet (roadmap O44 L34).

@@ -6294,6 +6294,50 @@ become 12 to 20 mm thick and every bent plate would be refused; whether
 that, or a share of the capacity, or the member's own capacity is the
 measure without loads is still to be decided.
 
+### The plate buckling row's free length to the plate's own holding bolts (decision 22)
+
+(Built 2026-11-29, in active development, not approved yet.
+**Decision (2026-11-29):** *"22 ok"* — as recommended: the plate's own
+holding bolts within the spread hold the plate, as a leg's bolts do; the
+width's cap and \\(K = 2\\) stay. The code: `plate_checks::free_length`
+(`free_length_how`, `FreeTo`). **No interface or plugin change**: the
+length is OpenOHL's own and reaches the plugins as before
+(`joint-check-moments`' `free-length`); only its value changes.)
+
+The row's strut ([a plate in compression](joint-plates.md#a-plate-in-compression-an-assumption))
+ran from the member's bolt nearest the joint to the nearest bolt of one
+of the joint's *legs* on the plate, else to the plate's far edge — past
+the plate's own holding bolts, as if nothing held it there. It now stops
+at **the nearest of the plate's own holding bolts within the bolt
+group's spread** (Whitmore's 30° about the gauge lines' middle, the same
+test as for a leg's bolt): the bolts through the flange the plate lies on
+(`leg_bolts`; a level plate's `also_bolts`) and the end bolts of the
+member that holds it (`held_by`). Such a bolt clamps the plate onto the
+flange: out of its plane the plate cannot move there. The row's notes
+say it (*"the plate's free length in compression runs to its own nearest
+holding bolt within D1's spread, 62 mm …"*).
+
+**Conservative, kept:** the strut's width capped at the width the
+plate's sections take (the member's leg on every row measured);
+\\(K = 2\\) (fixed at one end, free to sway at the other — though the end
+at a holding bolt does not sway); the flange under the plate between its
+bolts not counted as holding it; a holding bolt outside the spread not
+counted; another member's bolts not counted. Nothing here is NOT ON THE
+SAFE SIDE: a plate's free length never runs past a point where the plate
+is bolted down.
+
+**Measured** (the review's rows on the eight private towers, the same
+written files before and after — the layout does not change —, every
+member at its bolts' capacity; rows failing at 100 / 20 / 10 % of it):
+
+| Check | Before | With the holding bolts |
+|---|---|---|
+| Plate buckling | 2 242 / 1 357 / 633 of 2 246 | 2 208 / 408 / 117 of 2 246 |
+| Bent plates' bend | 585 / 531 / 453 of 585 | 585 / 531 / 453 of 585 (unchanged) |
+| A plate's holding bolts | 3 127 / 289 / 24 of 4 509 | 3 127 / 289 / 24 of 4 509 (unchanged) |
+
+On 1 438 of the 2 246 rows the free length now runs to one of the plate's own holding bolts. At the bolts' whole capacity nearly every row still fails (a strip as wide as the member's leg carries less than two bolts' capacity even at yield, whatever its length); at a fifth of it 408 rows fail where 1 357 did, at a tenth 117 where 633 did.
+
 ### One bolt through two light ends and the flange (decision 2)
 
 Built 2026-11-29, in active development, not approved yet

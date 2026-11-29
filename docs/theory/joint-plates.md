@@ -466,10 +466,18 @@ result names it so.
   (its buckling would not be found; never a pass — more bolts in line give
   it a width).
 - **Free length** \\( L \\): from the bolts nearest the joint, along the member
-  towards the joint, to the nearest bolt of one of the joint's legs bolted
-  onto the same plate within the bolt group's spread (what holds the plate
-  there), else to the plate's edge that way. **On the safe side**: no
-  other member's bolts are taken as holding it; where no leg's bolt is in
+  towards the joint, to the nearest bolt that **holds the plate** within
+  the bolt group's spread, else to the plate's edge that way. What holds
+  the plate: a bolt of one of the joint's legs bolted onto the same
+  plate, and — since 2026-11-29 (O44 L34, decision 22) — **the plate's own
+  holding bolts**: its bolts onto the member it lies on (`leg_bolts`,
+  `also_bolts`) and the end bolts of the member that holds it
+  (`held_by`). A holding bolt clamps the plate onto the flange under it:
+  the plate cannot move out of its plane there. Before, the length ran
+  past them to the plate's far edge. The row says where it runs to a
+  holding bolt. **On the safe side** still: no other member's bolts are
+  taken as holding it, nor the flange the plate lies on between its
+  bolts, nor a holding bolt outside the spread; where no such bolt is in
   the way, the plate's whole length to its edge. Not known (the edge not
   reached): not checked, said NOT ON THE SAFE SIDE (its buckling would not
   be found; give the plate's outline).
