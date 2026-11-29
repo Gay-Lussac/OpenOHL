@@ -127,7 +127,7 @@ No code, format, core or plugin change with this entry.
 ## 2026-11-29 (joint layout: one bolt through two light ends and the flange — decision 2, L34)
 
 Built, in active development, not approved yet
-([theory](../theory/joint-layout.md#one-bolt-through-two-light-ends-and-the-flange-the-owners-answer-2),
+([theory](../theory/joint-layout.md#one-bolt-through-two-light-ends-and-the-flange-decision-2),
 roadmap O44 L34).
 
 - **Decision 2 (2026-11-28,** with decision 1's second half): one bolt
@@ -290,7 +290,7 @@ roadmap O44 L34).
 ## 2026-11-29 (joint layout: ends a few degrees off their flange bolted flat, pulled in — decision 5, L34)
 
 Built, in active development, not approved yet
-([theory](../theory/joint-layout.md#ends-a-few-degrees-off-their-flange-bolted-flat-the-owners-answer-5),
+([theory](../theory/joint-layout.md#ends-a-few-degrees-off-their-flange-bolted-flat-decision-5),
 [user guide](../user-guide/joint-layout.md#ends-a-few-degrees-off-bolted-flat),
 roadmap O44 L34).
 
@@ -5676,7 +5676,7 @@ questions are in the roadmap (O44 L2).
 this order: L1 the quick round, L2 clash-aware planning, L3 a plate bent
 by a few degrees, L4 a joint's detail copied to the other towers of the
 line; built 2026-11-20, in active development, not approved yet;
-[theory](../theory/joint-layout.md#the-owners-quick-round-l1),
+[theory](../theory/joint-layout.md#the-quick-round-l1),
 [user guide](../user-guide/joint-layout.md),
 [joint details](joint-details.md)). Each idea a switch of the layout's
 settings, measured alone and together on the 78 private real towers,
