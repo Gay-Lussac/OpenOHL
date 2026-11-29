@@ -50,7 +50,7 @@ Built, in active development, not approved yet (roadmap O44 L34).
 
 ## 2026-11-29 (decisions: the joint layout's questions 13 to 27, L34)
 
-Decisions on the open questions of roadmap O44 L34. The words, verbatim:
+Decisions on the questions of roadmap O44 L34. The words, verbatim:
 
 > "25 ok 23 ok 21 ok and write it in the theory it will need to be
 > adapted based on the codes plugins 22 ok 19 how is it in practice? I
