@@ -24,8 +24,8 @@
 //! calculation level 2 (rigid structures) the loads on a structure come
 //! only from the sections through it (and those sharing strings, spacers
 //! or a jumper with them): structures whose such sections are apart are
-//! solved in one line solve ([`plan`]: coloured, about as many line solves
-//! as the longest section has structures). At level 3 and 4 every
+//! solved in one line solve (coloured, about as many line solves as the
+//! longest section has structures: [`line_solves`]). At level 3 and 4 every
 //! structure's deflection moves the others: one coupled line solve per
 //! structure.
 //!
