@@ -422,7 +422,22 @@ pub fn plate_plans_in(
                 else {
                     continue;
                 };
-                let free = free_length(a, &p.id, j, &group);
+                let free_how = free_length_how(a, &p.id, j, &group);
+                let free = free_how.map(|x| x.0);
+                if free_how.is_some_and(|x| x.1 == FreeTo::Holding) {
+                    // (First: a row without a check reads its last note.)
+                    notes.insert(
+                        0,
+                        format!(
+                            "the plate's free length in compression runs to its own nearest \
+                             holding bolt within {}'s spread, {:.0} mm (a holding bolt clamps the \
+                             plate onto the flange under it; the flange itself between the bolts \
+                             not counted: on the safe side; L34, decision 22)",
+                            a.member,
+                            free.unwrap_or(0.0) * 1000.0
+                        ),
+                    );
+                }
                 if model
                     .members
                     .iter()
@@ -779,14 +794,45 @@ fn cover_plans(j: &JointDetail, model: &Model, library: &SectionLibrary, out: &m
 /// A plate's free length in compression where member `a` bolts onto it
 /// (`plate`: the plate's or splice's id; 2026-11-18): from the bolts
 /// nearest the joint, along the member towards the joint, to the nearest
-/// bolt of one of the joint's legs ([`crate::welds::joint_legs`]) bolted
-/// onto the same plate that lies within the bolt group's spread (Whitmore's
-/// width at 30°, about its gauge lines' middle) — what holds the plate
-/// there —, else to the plate's edge that way (`g.end[1]`). On the safe
-/// side: another member's bolts are not taken as holding it, the plate's
-/// whole length to its edge where no leg's bolt is in the way. None: the
-/// plate's edge not reached.
+/// bolt that **holds the plate** there and lies within the bolt group's
+/// spread (Whitmore's width at 30°, about its gauge lines' middle), else
+/// to the plate's edge that way (`g.end[1]`). What holds the plate:
+///
+/// - a bolt of one of the joint's legs ([`crate::welds::joint_legs`])
+///   bolted onto the same plate;
+/// - (O44 L34, decision 22 of 2026-11-29) **the plate's own holding
+///   bolts** — its bolts onto the member it lies on
+///   ([`crate::joints::PlateDetail::holding_ends`]: `leg_bolts`,
+///   `also_bolts`) and the end bolts of the member that holds it
+///   (`held_by`): where such a bolt clamps the plate onto the flange under
+///   it, the plate cannot move out of its plane.
+///
+/// On the safe side still: another member's bolts are not taken as holding
+/// it, nor the flange the plate lies on between its bolts, nor a holding
+/// bolt outside the spread; the plate's whole length to its edge where no
+/// such bolt is in the way. None: the plate's edge not reached.
 fn free_length(a: &Arrival, plate: &str, j: &JointDetail, g: &BoltGroup) -> Option<f64> {
+    free_length_how(a, plate, j, g).map(|x| x.0)
+}
+
+/// What a plate's free length runs to ([`free_length`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FreeTo {
+    /// The plate's edge.
+    Edge,
+    /// A bolt of one of the joint's legs on the plate.
+    Leg,
+    /// One of the plate's own holding bolts (decision 22).
+    Holding,
+}
+
+/// [`free_length`] with what it runs to.
+pub(crate) fn free_length_how(
+    a: &Arrival,
+    plate: &str,
+    j: &JointDetail,
+    g: &BoltGroup,
+) -> Option<(f64, FreeTo)> {
     let to_edge = g.end[1]?;
     let (along, across) = crate::joints::keep_axes(a);
     let rel = |q: &[f64; 3]| sub(*q, j.position);
@@ -806,16 +852,38 @@ fn free_length(a: &Arrival, plate: &str, j: &JointDetail, g: &BoltGroup) -> Opti
     };
     let half = g.span / 2.0 + rows * 30f64.to_radians().tan();
     let legs = crate::welds::joint_legs(j);
-    let mut best = to_edge;
+    let mut best = (to_edge, FreeTo::Edge);
+    let mut take = |q: &[f64; 3], to: FreeTo| {
+        let ahead = inner - dot(rel(q), along);
+        let off = (dot(rel(q), across) - mid).abs();
+        if ahead > 1e-6 && off <= half + 1e-9 && ahead < best.0 {
+            best = (ahead, to);
+        }
+    };
     for l in legs.iter().filter(|l| {
         l.member != a.member
             && (l.onto.value.as_deref() == Some(plate) || l.other_onto.as_deref() == Some(plate))
     }) {
         for q in &l.bolt_points {
-            let ahead = inner - dot(rel(q), along);
-            let off = (dot(rel(q), across) - mid).abs();
-            if ahead > 1e-6 && off <= half + 1e-9 {
-                best = best.min(ahead);
+            take(q, FreeTo::Leg);
+        }
+    }
+    // (L34, decision 22) The plate's own holding bolts.
+    if let Some(p) = j.plates.iter().find(|p| p.id == plate) {
+        for h in p.holding_ends() {
+            for q in &h.bolt_points {
+                take(q, FreeTo::Holding);
+            }
+        }
+        if let Some(by) = p.held_by.as_deref().filter(|by| *by != a.member) {
+            for h in j.arrivals.iter().filter(|x| {
+                x.member == by
+                    && (x.onto.value.as_deref() == Some(plate)
+                        || x.other_onto.as_deref() == Some(plate))
+            }) {
+                for q in &h.bolt_points {
+                    take(q, FreeTo::Holding);
+                }
             }
         }
     }

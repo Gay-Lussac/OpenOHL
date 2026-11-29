@@ -5400,6 +5400,17 @@ only where it helps):
     thick; at a tenth of it 6 to 8 mm does on half the bends and on
     seven tenths of the buckling rows. No check changed: decisions 21 to
     23.
+  - [x] (2026-11-29) **Decision 22: the plate buckling row's free
+    length runs to the plate's own holding bolts**
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-plate-buckling-rows-free-length-to-the-plates-own-holding-bolts-decision-22);
+    `plate_checks::free_length`; in active development): the nearest of
+    the plate's own holding bolts within the bolt group's spread (its
+    bolts onto the member it lies on, the end bolts of the member that
+    holds it) ends the strut, as a leg's bolt does; the width's cap and
+    K = 2 stay. No interface or plugin change (the length is OpenOHL's
+    own). Measured on the eight private towers, the same files, every
+    member at its bolts' capacity, rows failing at 100 / 20 / 10 %:
+    plate buckling 2 242 / 1 357 / 633 of 2 246 → 2 208 / 408 / 117 of 2 246.
   - [ ] **The plate's thickness by the checks and the bent plates' rule**
     (not built): with the load cases' forces where the file has them,
     the next stock thickness that passes the plate buckling and the bend
@@ -5588,7 +5599,7 @@ only where it helps):
   (9) clipped corners (not built); (10) honest counts (built).
 
   The questions asked as the work was measured — 1 to 12 on 2026-11-28,
-  13 to 33 on 2026-11-29 — were decided in three lines:
+  13 to 36 on 2026-11-29 — were decided in four lines:
 
   **Decision (2026-11-29)**, on questions 13 to 27: *"25 ok 23 ok 21 ok
   and write it in the theory it will need to be adapted based on the
@@ -5605,6 +5616,9 @@ only where it helps):
   2 to 5 degrees to bolt it flat"*.
 
   **Decision (2026-11-29)**, on questions 28 to 31: *"28 to 31 ok as
+  recommended"*.
+
+  **Decision (2026-11-29)**, on questions 34 to 36: *"34 to 36 ok as
   recommended"*.
 
   1. **Honest counts lower the share whole.** On files with many plates
@@ -5773,7 +5787,7 @@ only where it helps):
       as holding it, as a leg's bolts are (the median free length falls
       from 169 to about 70 mm); keep the width's cap and K = 2 as the
       conservative assumptions they are said to be. **Decision
-      (2026-11-29):** as recommended. Not built yet.
+      (2026-11-29):** as recommended. Built 2026-11-29 (above).
   23. **The measure for the checks without load cases.** "Every member at
       its bolts' capacity" would make most plates with a member of two or
       more bolts 12 to 20 mm thick (a 45 × 6 mm strip carries less than
@@ -5863,6 +5877,27 @@ only where it helps):
       reaches every end (it did: the first count was mistaken), on by
       default, a value of the detailing practice; the joints lost traced
       — mostly ends bolting onto a built-up member (decision 31).
+  34. **Decision 20's "mostly from the feet up".** Turning a member that
+      lies flat at one end to its first end bottom up, then out, lays
+      out fewer joints whole (3 414 → 3 399: 13 gained, 28 lost; 535
+      members turned; 113 joints better, 134 worse). Recommended was:
+      keep it off — the first end where the member lies flat at none,
+      else the end that lies flat —; if the first end is wanted more
+      often, weigh it member by member with decision 30's weighing.
+      **Decision (2026-11-29):** *"34 to 36 ok as recommended"* — the
+      setting (`first_end_flat`) stays off, as built.
+  35. **The line's limit of the ends bolted flat costs 53 joints whole
+      net**, nearly all at built-up members where no plate is laid out
+      yet. Recommended was: keep the limit at 2° (decision 19); decision
+      31 brings those ends back; a practice that cranks ends may give up
+      to 5°. **Decision (2026-11-29):** *"34 to 36 ok as recommended"* —
+      the limit for an end's own line stays 2°, a value of the detailing
+      practice.
+  36. **An end at most 5° off planned on the face its back is turned
+      to** instead of the face its line leaves from was measured and
+      taken out (7 joints more whole, 47 worse). Recommended was: leave
+      it out; look at it again with decision 31. **Decision
+      (2026-11-29):** *"34 to 36 ok as recommended"* — left out.
 
   **Still to build** (decided, in this order where one is given):
   - (Done 2026-11-29: decisions 32 and 33 and decision 19's practice
@@ -5893,23 +5928,6 @@ only where it helps):
     (129).
 
   **Open questions** (2026-11-29, each with its recommendation):
-  34. **Decision 20's "mostly from the feet up".** Turning a member that
-      lies flat at one end to its first end bottom up, then out, lays
-      out fewer joints whole (3 414 → 3 399: 13 gained, 28 lost; 535
-      members turned; 113 joints better, 134 worse). Recommended: keep
-      it off — the first end where the member lies flat at none, else
-      the end that lies flat —; if the first end is wanted more often,
-      weigh it member by member (kept only where the member's joints
-      are no worse), with decision 30's weighing.
-  35. **The line's limit of the ends bolted flat costs 53 joints whole
-      net**, nearly all at built-up members where no plate is laid out
-      yet. Recommended: keep the limit at 2° (decision 19); decision 31
-      brings those ends back; a practice that cranks ends may give up
-      to 5°.
-  36. **An end at most 5° off planned on the face its back is turned
-      to** instead of the face its line leaves from was measured and
-      taken out (7 joints more whole, 47 worse). Recommended: leave it
-      out; look at it again with decision 31.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not
@@ -6438,8 +6456,9 @@ server and version control, validation and docs, 1.0 and further ahead.
   FE with joint stabilisation and tension-only members (compression up to
   their own buckling load), cross-section library,
   exports) is in place with the limits listed below.
-- **315 validation cases pass** (count of 2026-11-29, `ohl validate
-  benchmarks`; 277 on 2026-11-18, the last added that day: `sia263-001…003`, run through
+- **321 validation cases pass** (count of 2026-11-29, `ohl validate
+  benchmarks`; 315 before the six of that day, `joints-025…030`, a bent
+  plate's bend with the lap's eccentricity apart; 277 on 2026-11-18, the last added that day: `sia263-001…003`, run through
   the bundled plugin; with O22, 2026-11-11: `tbbim-003`,
   `finstr-001…004`, `saglim-001…002`, `hotcreep-001…003`,
   `ptforce-001…002`, `tbgap-001…003`) and there are 27 theory pages; the
@@ -7935,7 +7954,7 @@ measured and documented ([decision log](https://github.com/Gay-Lussac/OpenOHL/bl
   plugin points`. Still open: 1.0 itself, and how long the host loads the
   previous major version from then.*
 - [ ] Plugin registry / index — GitHub issue #34
-- [ ] Complete theory manual and validation report — GitHub issue #35 *(2026-11-13: 27 theory pages and 255 validation cases; 2026-11-17: 274 validation cases, a report from `ohl validate --report`; 2026-11-18: 277; 2026-11-29: 315; not complete)*
+- [ ] Complete theory manual and validation report — GitHub issue #35 *(2026-11-13: 27 theory pages and 255 validation cases; 2026-11-17: 274 validation cases, a report from `ohl validate --report`; 2026-11-18: 277; 2026-11-29: 321; not complete)*
 - [ ] Translations (i18n) *(to answer, from the equivalence review of
   2026-11-14: which languages first — French, German and Italian for
   Switzerland? — and the theory pages too, or only the user interface?)*
