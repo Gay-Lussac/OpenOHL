@@ -453,6 +453,17 @@ with a lapped end is written at structure file version 32 (a `cut` below
 |---|---|---|---|---|
 | Lap a light end onto the flange before a plate | the layout's settings (`lap_first`) | on | on eight private towers 803 ends lapped, 391 plates fewer (8 499 to 8 108), 171 joints more whole (2 410 to 2 581: 183 gained, 12 lost), 423 joints better and 75 worse (those traced and fixed: the theory page) | none (14 219 and 14 193 s of CPU on the eight towers), measured |
 | The most bolts of an end that may be lapped | the layout's settings (`lap_bolts_max`) | 2 | 0: no end lapped; a larger value laps heavier ends too (not measured) | — |
+| A joint written with its laps weighed against its plan without them | the layout's settings (`lap_weighed`; `ohl-structure-layout run --laps-unweighed` turns it off) | on | on eight private towers 58 joints better and none worse, 54 plates fewer (5 095 to 5 041, 56 of them bent plates), about 60 laps taken back; the joints laid out worse with lap first than in a run without it 94 to 36 | the run 4 % longer (2 774 to 2 887 s of CPU on the eight towers), measured |
+
+**A lap is kept only where the joint is no worse with it** (since
+2026-11-29). A lap takes one end off a plate — but the other ends of
+the joint may have shared that plate, and the checks after writing may
+refuse the lap. So after writing, the run weighs each joint that has a
+lapped end against its plan without the lap first: laid out with fewer
+ends, or with as many on more plates, the joint is laid out again
+without it, and — should that lay out less still — with its laps again,
+the better of the two kept. Nothing to set; the run's result simply has
+fewer laps that cost a plate elsewhere.
 
 Not built yet of the review's ten recommendations (roadmap O44 L34): one
 bolt through two redundants and the member they bolt onto, clipped

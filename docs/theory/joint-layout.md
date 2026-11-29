@@ -5284,10 +5284,11 @@ away, not the whole of it.
 
 ### The joints lap first wrote worse, traced
 
-(Built 2026-11-28, measured 2026-11-29. The code: `PlanCtx::unlapped`,
-set by the run's rounds after writing where
-`LayoutSettings::lap_refused_unlapped` is on — off by default, see the
-measurement below.)
+(Traced 2026-11-28; a first reaction built, measured useless and taken
+out again; the lap's joint-level comparison built and measured
+2026-11-29 — [below](#the-lap-weighed-joint-by-joint). The code:
+`LayoutSettings::lap_weighed`, `PlanCtx::no_lap`, the run's guard
+`Guard::lap`, `no_lap`, `lap_tried`, `lap_kept` in `layout_run.rs`.)
 
 Lap first laid out more ends at most joints and fewer at some (measured
 above on three towers: 17; on the five towers whose runs were done when
@@ -5311,28 +5312,105 @@ classes:
   times — it stayed lapped, a little shorter, and clashed again), then
   put it onto a plate. But lap first comes *before* L5's sideways move and
   before the shared plate in the plan, so those — which laid the joint
-  out whole without the lap — were never reached. **Built for it:** an
-  end lapped that the checks after writing would pull back, put onto a
-  plate or leave is first **planned again not lapped** at that joint
-  (once per end; the joint then goes the way it went without the lap).
+  out whole without the lap — were never reached. **First built for
+  it** (2026-11-28): an end lapped that the checks after writing would
+  pull back, put onto a plate or leave was first planned again not
+  lapped at that joint (once per end).
 
-**Measured on the eight private towers (2026-11-29), and turned off.**
-The run with this reaction against the run without it: **five joints
-change, none of the eleven** it was built for. Four of the five go from
-whole to not whole — their plan without the lap has a plate that nothing
-holds, the lap had none —, two of the five have one plate fewer, three
-one more; joints whole 2 581 to 2 577. At the eleven the lap is refused
-another way than through the lapped end's own pull-back, plate or leave
-(the rounds act on another end of the face, or the joint is planned again
-by a guard): the reaction never sees them. It is therefore a setting,
-**off by default** (`LayoutSettings::lap_refused_unlapped`); the plan's
-own part (`PlanCtx::unlapped`: an end named there is not lapped) stays,
-tested on an invented joint. What is left to build for the eleven is the
-comparison the answer asks for — the joint as written with its laps
-against its plan without them, the laps taken back where the joint is
-worse (as L1's guard takes its own fallback back, L32): an open point of
-the roadmap. With the plates' rules of step 3 on (below) the plates that
-made the old count look better are no longer planned at all.
+**That first reaction measured on the eight private towers
+(2026-11-29), turned off, and taken out.** The run with it against the
+run without it: **five joints changed, none of the eleven** it was built
+for. Four of the five went from whole to not whole — their plan without
+the lap had a plate that nothing holds, the lap had none —; joints whole
+2 581 to 2 577. At the eleven the lap is refused another way than
+through the lapped end's own pull-back, plate or leave (the rounds act
+on another end of the face, or the joint is planned again by a guard):
+the reaction never saw them. It was a setting, off, until 2026-11-29;
+the comparison below replaces it, and the setting and its code are gone
+(a reaction on one end cannot know whether the *joint* is better off).
+
+#### The lap weighed joint by joint
+
+(Built and measured 2026-11-29: the review's question 17 as recommended.
+In active development, not approved yet.)
+
+A lap is planned face by face and looks only at its own face: it takes
+an end off a plate, and the plan counts one plate fewer. What the plan
+cannot see is what the joint becomes *after writing* — the checks after
+writing may refuse the lap (above), or the other ends of the joint, which
+shared the plate the lapped end no longer needs, now each need one of
+their own (measured: the commonest case — two ends on one flat plate
+without the lap; with it one end lapped, the other on two plates, one of
+them bent). So the lap is weighed **per joint, after writing**, the way
+the run already weighs the plates between a built-up member's angles
+(L15, L16):
+
+1. where the plan of a joint has a lapped end, the run also takes the
+   joint's plan **without the lap first** (`PlanCtx::no_lap`: the same
+   joint, the same settings, lap first off for it), and notes how many
+   ends and plates that plan lays out;
+2. after the checks after writing and their rounds, a joint that is
+   **laid out with fewer ends than that plan, or with as many on more
+   plates**, is planned again without the lap first and written so;
+3. should it then lay out *less* than it did with its laps (a plan
+   counts ends the writing cannot always keep), it is planned **with its
+   laps again and kept so** — the better of the two as written, never a
+   third try. This way back is worked out before the run's other guards,
+   which leave such a joint alone in that pass (measured on a private
+   tower: without this, L1's guard took six such joints for joints that
+   had laid out nothing, planned them as before L1 and left them not
+   written).
+
+The measure is the run's own everywhere (more ends; as many on fewer
+plates): it does not rank a lapped end above an end on a plate that is
+held. **Not weighed** — said so that the count is read rightly: a joint
+is compared with *its own* plan without the lap, in the run as it is.
+What the laps changed in the run's other choices is not undone: a member
+the run would have turned without the laps, and the names of what a
+member bolts onto that the run searched with lapped plans (measured
+below: 36 joints, none of them with a lapped end).
+
+**Measured on the eight private towers (6 852 joints), against the run
+before (2026-11-29):**
+
+| | before | the lap weighed |
+|---|---|---|
+| Joints better / worse than before | — | **58 / 0** |
+| Joints whole | 3 465 | 3 465 |
+| Ends laid out | 12 927 | 12 929 |
+| — bolted directly (lapped) | 5 570 (842) | 5 508 (782) |
+| — on plates | 7 384 | 7 448 |
+| Plates | 5 095 | **5 041** |
+| — bent | 535 | **479** |
+| Joints worse with lap first than in a run without it | 94 (56 with a lapped end) | **36 (none with a lapped end)** |
+| Joints better with lap first than in a run without it | 363 | 363 |
+| CPU time (user, eight towers) | 2 774 s | 2 887 s (+4 %) |
+
+Of the 36 joints still laid out worse than in a run without lap first,
+six are the same joint on three towers of one family and its mirror
+image — two of the eleven traced above: without the laps the run turns
+a light member there and bolts both ends directly; with them the turn is
+not made (its weighing counted the lapped plan as laid out), the lap is
+refused after writing and the end goes onto a plate; the joint's own
+plan without the lap, the member not turned, is no better. The other
+thirty have no lapped end and no member turned otherwise: the run named
+what a member bolts onto otherwise (L1's search, made with lapped
+plans). The other nine of the eleven are laid out the same with and
+without lap first since the plates' rules of step 3 (below). **Open:**
+a turn weighed again where a lap is refused after writing (the roadmap).
+
+**The review's checks at 100 %, 20 % and 10 % of bolt capacity** (as
+above):
+
+| Check (rows failing at 100 % / 20 % / 10 %, of the rows checked) | Before | The lap weighed |
+|---|---|---|
+| Plate buckling | 2 261 / 1 367 / 633 of 2 267 | 2 263 / 1 369 / 633 of 2 269 |
+| A plate's holding bolts | 3 157 / 271 / 21 of 4 563 | 3 149 / 276 / 21 of 4 579 |
+| Bent plates' bend | 535 / 480 / 445 of 535 | 479 / 424 / 389 of 479 |
+
+The 56 bent plates no longer planned are 56 failing bend rows fewer; the
+flat plates' rows hardly move (about sixty ends more on plates that
+were there anyway).
 
 **A lapped end edited by hand** (the same step): Member end's drag in a
 joint's face view moves a lapped end from where it lies, past the work
@@ -6026,7 +6104,7 @@ the same towers:
 | An end's first bolt on a plate at most this many plate thicknesses from the work point (L34 step 3, `LayoutSettings::plate_free_ratio`) | 200 / (2 √12) ≈ 28.9 | the owner's answer 8; ASCE 10-97 3.4's KL/r < 200 with the plate buckling check's strut (K = 2, r = t/√12); measured with the others: 141 joints no longer whole by this bound alone, plates failing the buckling check at a tenth of bolt capacity 1 588 to 410; 0: no bound |
 | The least plate thickness (L34 step 3, `LayoutSettings::plate_least`, the practice's `plates.least_thickness`) | 6 mm | the owner's answer 3; ASCE 10-97 3.3 suggests 3/16 in. (5 mm) for connection plates; measured with the others: no plate under 6 mm (6 082 of 8 081 before), 96 joints no longer whole whose plate between a built-up member's angles is a thinner gap; 0: none |
 | Plates welded in a member's own plane (L34 step 3, `LayoutSettings::own_plane_welded`, the practice's `welded`) | off | the owner's answer 6 (a galvanised bolted tower); measured with the others: 15 joints no longer whole that had a welded plate; on (a practice that welds): as before |
-| A lap the checks after writing refuse planned again not lapped (L34, `LayoutSettings::lap_refused_unlapped`) | off | measured on the eight private towers: five joints change, four from whole to not whole, none of the eleven it was built for ([traced](#the-joints-lap-first-wrote-worse-traced)) |
+| A joint written with its laps weighed against its plan without them (L34, `LayoutSettings::lap_weighed`) | on | question 17 as recommended; measured on the eight private towers: 58 joints better, none worse, 54 plates fewer (5 095 to 5 041), the joints laid out worse with lap first than without it 94 to 36, the run 4 % longer ([the lap weighed joint by joint](#the-lap-weighed-joint-by-joint)); off: as before 2026-11-29 |
 | L1's guard's fallback taken back where it writes the joint worse (L32, `LayoutSettings::guard_taken_back`) | on | measured on the eight private towers (a run without L28 item 1): 65 joints better, 2 worse, the run 11 % longer ([item 2's joints traced](#item-2s-joints-laid-out-worse-traced-l32)); off: as before |
 
 ## The detailing practice (L24)
