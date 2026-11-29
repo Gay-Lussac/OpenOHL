@@ -749,62 +749,68 @@ fn usage_pass(
             }
             _ => {}
         }
-        let spans_check =
-            capacity
-                .filter(|c| !c.spans.is_empty())
-                .map(|c| match c.spans_at(line_angle_deg) {
-                    None => Check {
-                        method: Method::Spans,
-                        usage: f64::INFINITY,
-                        governs: format!(
-                            "line angle {line_angle_deg:.1}° beyond the type's {:.1}°",
-                            c.max_angle().unwrap_or(0.0)
-                        ),
-                        incomplete: false,
-                        approximate: false,
-                        not_safe: 0,
-                    },
-                    Some(allowed) => {
-                        let mut worst = (
-                            wind_span / allowed.wind_span,
-                            format!("wind span {wind_span:.0} m of {:.0} m", allowed.wind_span),
-                        );
-                        if let Some([lo, hi]) = weight_span {
-                            let r = hi / allowed.weight_span;
+        // A case with the spans' own weather (2026-11-29): the allowable
+        // spans are of one weather on every span, not checked here.
+        let unbalanced = !r.case.spans.is_empty();
+        if unbalanced && capacity.is_some_and(|c| !c.spans.is_empty()) {
+            notes.push(
+                "allowable spans not checked in this case: its spans carry different weather \
+                 (the allowable loads and the analyses check it)"
+                    .into(),
+            );
+        }
+        let spans_check = capacity
+            .filter(|c| !c.spans.is_empty() && !unbalanced)
+            .map(|c| match c.spans_at(line_angle_deg) {
+                None => Check {
+                    method: Method::Spans,
+                    usage: f64::INFINITY,
+                    governs: format!(
+                        "line angle {line_angle_deg:.1}° beyond the type's {:.1}°",
+                        c.max_angle().unwrap_or(0.0)
+                    ),
+                    incomplete: false,
+                    approximate: false,
+                    not_safe: 0,
+                },
+                Some(allowed) => {
+                    let mut worst = (
+                        wind_span / allowed.wind_span,
+                        format!("wind span {wind_span:.0} m of {:.0} m", allowed.wind_span),
+                    );
+                    if let Some([lo, hi]) = weight_span {
+                        let r = hi / allowed.weight_span;
+                        if r > worst.0 {
+                            worst = (
+                                r,
+                                format!("weight span {hi:.0} m of {:.0} m", allowed.weight_span),
+                            );
+                        }
+                        if let Some(min) = allowed.min_weight_span
+                            && lo < min
+                        {
+                            let r = 1.0 + (min - lo) / allowed.weight_span;
                             if r > worst.0 {
                                 worst = (
                                     r,
                                     format!(
-                                        "weight span {hi:.0} m of {:.0} m",
-                                        allowed.weight_span
+                                        "weight span {lo:.0} m below the minimum \
+                                         {min:.0} m (uplift)"
                                     ),
                                 );
                             }
-                            if let Some(min) = allowed.min_weight_span
-                                && lo < min
-                            {
-                                let r = 1.0 + (min - lo) / allowed.weight_span;
-                                if r > worst.0 {
-                                    worst = (
-                                        r,
-                                        format!(
-                                            "weight span {lo:.0} m below the minimum \
-                                         {min:.0} m (uplift)"
-                                        ),
-                                    );
-                                }
-                            }
-                        }
-                        Check {
-                            method: Method::Spans,
-                            usage: worst.0,
-                            governs: worst.1,
-                            incomplete: false,
-                            approximate: false,
-                            not_safe: 0,
                         }
                     }
-                });
+                    Check {
+                        method: Method::Spans,
+                        usage: worst.0,
+                        governs: worst.1,
+                        incomplete: false,
+                        approximate: false,
+                        not_safe: 0,
+                    }
+                }
+            });
         let loads_check = capacity.filter(|c| !c.attachments.is_empty()).map(|_| {
             let phi = r.case.strength;
             let mut worst = (0.0, String::new());

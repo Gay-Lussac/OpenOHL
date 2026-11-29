@@ -8,7 +8,7 @@
 
 use std::fmt::Write as _;
 
-use crate::{BrokenSpan, BrokenWire, LoadCase, LoadCases, StructureIce};
+use crate::{BrokenSpan, BrokenWire, LoadCase, LoadCases, SpanRule, StructureIce, WireSelect};
 
 /// A string as TOML writes it (quoted, escaped).
 fn quoted(s: &str) -> String {
@@ -33,6 +33,35 @@ fn broken_table(out: &mut String, b: &BrokenWire) {
     }
     if let Some(k) = b.subconductors {
         let _ = writeln!(out, "subconductors = {k}");
+    }
+}
+
+fn span_rule_table(out: &mut String, r: &SpanRule) {
+    let _ = writeln!(out, "side = {}", quoted(r.side.as_str()));
+    if let Some(n) = r.spans {
+        let _ = writeln!(out, "spans = {n}");
+    }
+    if r.wires != WireSelect::All {
+        let _ = writeln!(out, "wires = {}", quoted(r.wires.as_str()));
+    }
+    if let Some(w) = r.wire_side {
+        let _ = writeln!(out, "wire_side = {}", quoted(w.as_str()));
+    }
+    if !r.sets.is_empty() {
+        let sets: Vec<String> = r.sets.iter().map(u32::to_string).collect();
+        let _ = writeln!(out, "sets = [{}]", sets.join(", "));
+    }
+    if let Some(c) = &r.circuit {
+        let _ = writeln!(out, "circuit = {}", quoted(c));
+    }
+    let _ = writeln!(out, "ice = {}   # on the ice load", number(r.ice));
+    let _ = writeln!(out, "wind = {}", number(r.wind));
+    if r.weight != 0.0 {
+        let _ = writeln!(
+            out,
+            "weight = {}   # times each wire's own weight",
+            number(r.weight)
+        );
     }
 }
 
@@ -76,6 +105,9 @@ impl LoadCase {
         }
         if self.use_local {
             out.push_str("use_local = true\n");
+        }
+        if !self.mirror && !self.spans.is_empty() {
+            out.push_str("mirror = false   # the spans' rules as written only\n");
         }
         let wind = self.structure.unwrap_or_default();
         let o = &self.on_structure;
@@ -142,6 +174,10 @@ impl LoadCase {
                 out.push_str("\n[[case.broken]]\n");
                 broken_table(&mut out, b);
             }
+        }
+        for r in &self.spans {
+            out.push_str("\n[[case.spans]]\n");
+            span_rule_table(&mut out, r);
         }
         out
     }

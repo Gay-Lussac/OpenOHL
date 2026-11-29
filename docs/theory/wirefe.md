@@ -218,6 +218,23 @@ them — for strength with `wind_static`, for clearances with
 span (the default); the mean is the option where a wind or snow study
 supports it.
 
+## A load case's own weather on single spans
+
+*Built, in active development (not approved yet).* **Decision (2026-11-29):** "go ahead with the ice and wind on a single span." A load case's span rules (`[[case.spans]]`, [Load cases](../user-guide/loads.md#version-8-ice-and-wind-on-single-spans-casespans)) give some spans of the sections through a structure their own share of the weather case's ice and wind, and an added weight, **relative to that structure**. The solve takes them as [a weather case per span](#a-weather-case-per-span) does, on a copy of the line (`ohl_line::Section::case_spans`, never in files):
+
+- a span's **ice load** times the rule's factor \( f \) (over its local ice): a load given scaled; a thickness \( t \) on a wire of bare diameter \( d \) replaced by \( t' = \tfrac12 \left( \sqrt{d^2 + 4 f\, t (t + d)} - d \right) \), the thickness whose ice (cross-section \( \pi t (t + d) \)) weighs \( f \) times as much at the same density — the design codes give their unbalanced ice as a share of the ice **load**, and the iced diameter the wind meets follows from it;
+- its **wind pressure** times the rule's factor (over its local wind);
+- an **added weight** per metre of each subconductor, as cut (as its own weight: kept as the wire stretches), with no wind area — spread over the whole span as a spread load is;
+- each acts on the wire clipped in, as a span's own case: a section in the blocks rolls in the section's case.
+
+The strings at a point take the larger of its two spans' wind factors, the rules' included (**Conservative:** they swing at least as far as with either). The final state of the after-creep and after-load conditions (the stretch, a property of the wire's history) and the stringing reference take the line's own factors only: the case's rules are no part of them. The jumpers on the clamps take the weather case's ice and wind.
+
+**One solve per structure, grouped.** The spans behind one structure are ahead of the one behind it, so each structure takes the line solved with the rules about itself and keeps only its own loads. With rigid structures (calculation level 2) a structure's loads come only from the sections through it and those solved together with them (shared strings, spacers, a jumper with an end at it); structures whose such sections are apart are solved in one line solve, each keeping its loads — exact, as the sections are independent finite-element models (tested: rules of factor 1 give the uniform case's loads bit for bit). At level 3 and 4 the structures' deflection couples every section: one coupled line solve per structure, each load never below the rigid one.
+
+Checked against hand calculations (tests `ohl-loads` `span_tests`, invented lines): ice behind a strain structure between two single 300 m spans pulls it back by the iced span's tension less the bare one's, the iced tension from the parabola's change of state \( H^2 (H - H_0 + \tfrac{EA w_0^2 L^2}{24 H_0^2}) = \tfrac{EA w^2 L^2}{24} \) (within 2 %); one wire iced behind and every other span at 0.4 of the ice twists the structure by that wire's unbalance alone (the other wire balanced to below 1 N); the wind behind a straight structure only halves its transverse load (\( p\,d\,L/2 \), within 1 %); at a 20° angle the transverse and longitudinal loads are \( (H_b + H_a)\sin 10° \) and \( -(H_b - H_a)\cos 10° \) with the two spans' tensions from the uniform cases (within 0.5 %); an added weight of once the wire's own weight equals an ice load of that weight per metre; at a suspension structure the string swings back and the longitudinal load is less than at a strain structure.
+
+Validation `spanrules-001` (`benchmarks/wirefe/span_cases.toml`): the section of `spancases-002` in a load case whose weather case ices every span by 10 N/m and whose rule takes the ice off the spans ahead of the structure — at the middle structure span 0 behind is iced, span 1 ahead bare, `spancases-002`'s line state — gives on its string's top the difference of the two spans' tensions of the independent evaluation, \( H_1 - H_0 = -338.75 \) N (towards the iced span).
+
 ## A broken wire
 
 *Built, in active development (not approved yet).* Roadmap O9 (decided 2026-10-19: the core gets a broken-wire case type for the design-code

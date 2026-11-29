@@ -670,6 +670,8 @@ fn write_section(out: &mut String, s: &Section) {
         wind_factors,
         ice_factors,
         fields,
+        // A load case's own weather for one solve: never in files.
+        case_spans: _,
     } = s;
     out.push_str("  <section");
     attr(out, "id", id);
@@ -2149,6 +2151,7 @@ fn read_section(e: &Element) -> Result<Section, String> {
             })
             .collect::<Result<_, String>>()?,
         fields: read_fields(e)?,
+        case_spans: Vec::new(),
         span_points: e
             .children_named("span_point")
             .map(|p| {

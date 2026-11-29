@@ -1,0 +1,667 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! A load case's own weather on single spans, relative to the structure
+//! the loads are for (`[[case.spans]]`, file version 8; decided
+//! 2026-11-29: "go ahead with the ice and wind on a single span").
+//!
+//! The design codes' unbalanced cases put ice (or wind, or a fictitious
+//! overload) on the spans on one side of a support only, or on the wires
+//! on one side of its centre line, or reduced on some and full on the
+//! others: a support loaded along the line and in torsion. One weather
+//! case on the whole line cannot say that. A case's rules ([`SpanRule`])
+//! give, for the structure whose loads are computed, the spans behind it
+//! or ahead of it (or both), optionally only the `spans` next to it and
+//! only some of its wires, each with a factor on the weather case's ice
+//! load and wind pressure and an added weight (a multiple of each wire's
+//! own weight). The first rule matching a span of a wire gives it; a span
+//! no rule matches keeps the weather case as it is.
+//!
+//! **Each structure its own solve.** The spans "behind" one structure are
+//! "ahead" of the one behind it, so every structure takes the line solved
+//! with the rules relative to itself, and keeps only its own loads. At
+//! calculation level 2 (rigid structures) the loads on a structure come
+//! only from the sections through it (and those sharing strings, spacers
+//! or a jumper with them): structures whose such sections are apart are
+//! solved in one line solve ([`plan`]: coloured, about as many line solves
+//! as the longest section has structures). At level 3 and 4 every
+//! structure's deflection moves the others: one coupled line solve per
+//! structure.
+//!
+//! **Both ways.** A code that says "one side" means either side: with
+//! `mirror` (the default) a case whose rules name back and ahead is also
+//! solved with them swapped, and with left and right swapped when the
+//! rules name a side of the wires, each its own case
+//! ([`expand_mirrors`]); the checks keep the worst, naming it.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::Deserialize;
+
+use ohl_line::{CaseSpan, Line};
+
+use crate::LoadCase;
+
+/// Which spans a rule takes, relative to the structure the loads are for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SpanSide {
+    /// The spans behind the structure (towards the line's start).
+    Back,
+    /// The spans ahead of it.
+    Ahead,
+    /// Both.
+    #[default]
+    Both,
+}
+
+impl SpanSide {
+    /// As files write it.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Back => "back",
+            Self::Ahead => "ahead",
+            Self::Both => "both",
+        }
+    }
+
+    /// Back and ahead swapped.
+    pub fn swapped(self) -> Self {
+        match self {
+            Self::Back => Self::Ahead,
+            Self::Ahead => Self::Back,
+            Self::Both => Self::Both,
+        }
+    }
+}
+
+/// Which kind of wire a rule takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WireSelect {
+    /// Every wire.
+    #[default]
+    All,
+    /// The phase conductors: wires whose conductor path has an electrical
+    /// system.
+    Phases,
+    /// The earth wires: wires whose conductor path has none (earthed).
+    Earth,
+}
+
+impl WireSelect {
+    /// As files write it.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::All => "all",
+            Self::Phases => "phases",
+            Self::Earth => "earth",
+        }
+    }
+}
+
+/// A side of the structure's centre line (its axes: right of the line
+/// looking ahead).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WireSide {
+    /// Wires attached left of the centre line.
+    Left,
+    /// Wires attached right of it.
+    Right,
+}
+
+impl WireSide {
+    /// As files write it.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Left => "left",
+            Self::Right => "right",
+        }
+    }
+
+    /// The other side.
+    pub fn swapped(self) -> Self {
+        match self {
+            Self::Left => Self::Right,
+            Self::Right => Self::Left,
+        }
+    }
+}
+
+/// Wires attached within this distance of a structure's centre line, m,
+/// are on neither side (a peak's earth wire, a vertical arrangement).
+pub const CENTRE_TOLERANCE: f64 = 0.01;
+
+/// The largest factor a rule may give (as the line's local factors).
+pub const MAX_SPAN_FACTOR: f64 = 10.0;
+
+fn one() -> f64 {
+    1.0
+}
+
+/// One rule of a case's `[[case.spans]]` (file version 8).
+///
+/// ```toml
+/// [[case.spans]]
+/// side = "back"        # back, ahead or both (default)
+/// spans = 3            # optional: the 3 spans next to the structure
+/// wires = "phases"     # optional: all (default), phases or earth
+/// wire_side = "left"   # optional: the wires left (right) of its centre line
+/// sets = [1, 2]        # optional: its wire points of these sets
+/// circuit = "A"        # optional: the wires of this circuit
+/// ice = 0.4            # factor on the weather case's ice load (default 1)
+/// wind = 1.0           # factor on its wind pressure (default 1)
+/// weight = 0.0         # added load, times each wire's own weight (default 0)
+/// ```
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpanRule {
+    /// The spans behind, ahead or both.
+    #[serde(default)]
+    pub side: SpanSide,
+    /// Only the spans next to the structure, this many on each side it
+    /// takes, counted along each section through it (none: all of them).
+    #[serde(default)]
+    pub spans: Option<u32>,
+    /// The kind of wire.
+    #[serde(default)]
+    pub wires: WireSelect,
+    /// Only the wires attached on this side of the structure's centre
+    /// line ([`CENTRE_TOLERANCE`]).
+    #[serde(default)]
+    pub wire_side: Option<WireSide>,
+    /// Only the wires at the structure's wire points of these sets (empty:
+    /// every set).
+    #[serde(default)]
+    pub sets: Vec<u32>,
+    /// Only the wires of this circuit (a section's `circuit_name`).
+    #[serde(default)]
+    pub circuit: Option<String>,
+    /// The factor on the weather case's ice **load** (weight per metre;
+    /// a thickness is turned into the one weighing that much on the wire
+    /// at the same density, so the iced diameter follows).
+    #[serde(default = "one")]
+    pub ice: f64,
+    /// The factor on the weather case's wind pressure on the wires.
+    #[serde(default = "one")]
+    pub wind: f64,
+    /// An added downward load on each wire, times its own weight per
+    /// metre (no wind area): a code's fictitious overload.
+    #[serde(default)]
+    pub weight: f64,
+}
+
+impl Default for SpanRule {
+    fn default() -> Self {
+        Self {
+            side: SpanSide::Both,
+            spans: None,
+            wires: WireSelect::All,
+            wire_side: None,
+            sets: Vec::new(),
+            circuit: None,
+            ice: 1.0,
+            wind: 1.0,
+            weight: 0.0,
+        }
+    }
+}
+
+impl SpanRule {
+    /// Checks its values.
+    pub fn check(&self) -> Result<(), String> {
+        for (what, f) in [
+            ("ice", self.ice),
+            ("wind", self.wind),
+            ("weight", self.weight),
+        ] {
+            if !(f.is_finite() && (0.0..=MAX_SPAN_FACTOR).contains(&f)) {
+                return Err(format!("spans rule: {what} = {f} (0 to {MAX_SPAN_FACTOR})"));
+            }
+        }
+        if self.spans == Some(0) {
+            return Err("spans rule: spans = 0 (1 or more; none given: all of them)".into());
+        }
+        if self.circuit.as_deref().is_some_and(|c| c.trim().is_empty()) {
+            return Err("spans rule: an empty circuit name".into());
+        }
+        Ok(())
+    }
+
+    /// In words, for names and notes: `back 3 span(s), phases, wires left:
+    /// ice × 0.4, wind × 1`.
+    pub fn describe(&self) -> String {
+        let mut which = vec![match (self.side, self.spans) {
+            (SpanSide::Both, None) => "every span".to_owned(),
+            (SpanSide::Both, Some(n)) => format!("{n} span(s) each side"),
+            (s, None) => format!("{} spans", s.as_str()),
+            (s, Some(n)) => format!("{} {n} span(s)", s.as_str()),
+        }];
+        if self.wires != WireSelect::All {
+            which.push(self.wires.as_str().to_owned());
+        }
+        if let Some(w) = self.wire_side {
+            which.push(format!("wires {}", w.as_str()));
+        }
+        if !self.sets.is_empty() {
+            let sets: Vec<String> = self.sets.iter().map(u32::to_string).collect();
+            which.push(format!("sets {}", sets.join(", ")));
+        }
+        if let Some(c) = &self.circuit {
+            which.push(format!("circuit {c}"));
+        }
+        let mut what = vec![
+            format!("ice × {}", self.ice),
+            format!("wind × {}", self.wind),
+        ];
+        if self.weight != 0.0 {
+            what.push(format!("+ {} × own weight", self.weight));
+        }
+        format!("{}: {}", which.join(", "), what.join(", "))
+    }
+
+    /// The rule with back and ahead (`along`) and left and right (`across`)
+    /// swapped.
+    pub fn swapped(&self, along: bool, across: bool) -> Self {
+        Self {
+            side: if along {
+                self.side.swapped()
+            } else {
+                self.side
+            },
+            wire_side: self.wire_side.map(|w| if across { w.swapped() } else { w }),
+            ..self.clone()
+        }
+    }
+}
+
+/// The cases with `mirror` and rules naming a side ([`LoadCase::spans`]) as
+/// one case per way: as written, `<case> (back and ahead swapped)`,
+/// `<case> (left and right swapped)`, `<case> (back and ahead, left and
+/// right swapped)` — [`LoadCase::of_set`] the case's set name,
+/// [`LoadCase::mirrored`] which way. The other cases as they are.
+pub fn expand_mirrors(cases: Vec<LoadCase>) -> Vec<LoadCase> {
+    let mut out = Vec::with_capacity(cases.len());
+    for c in cases {
+        let open = c.mirror && c.mirrored.is_none();
+        let along = open && c.spans.iter().any(|r| r.side != SpanSide::Both);
+        let across = open && c.spans.iter().any(|r| r.wire_side.is_some());
+        if !along && !across {
+            out.push(c);
+            continue;
+        }
+        let mut ways = vec![(false, false, "as written")];
+        if along {
+            ways.push((true, false, "back and ahead swapped"));
+        }
+        if across {
+            ways.push((false, true, "left and right swapped"));
+        }
+        if along && across {
+            ways.push((true, true, "back and ahead, left and right swapped"));
+        }
+        for (a, x, words) in ways {
+            let mut one = c.clone();
+            one.name = format!("{} ({words})", c.name);
+            one.of_set = Some(c.set_name().to_owned());
+            one.spans = c.spans.iter().map(|r| r.swapped(a, x)).collect();
+            one.mirrored = Some((a, x));
+            out.push(one);
+        }
+    }
+    out
+}
+
+/// The wire of a section at a structure, as the rules see it.
+struct WireAt {
+    /// The section's index in the line.
+    section: usize,
+    /// Its point at the structure.
+    point: usize,
+    /// Its set there.
+    set: u32,
+    /// Left (−1), right (+1) or on the centre line (0).
+    side: i8,
+}
+
+/// The line's facts the rules look up, worked out once.
+pub(crate) struct Facts {
+    /// Per section: runs against the line (its first point ahead).
+    against: Vec<bool>,
+    /// Per section: earthed (its conductor path has no system).
+    earth: Vec<bool>,
+    /// Per section: each wire's own weight per metre (one subconductor),
+    /// N/m (0 when its wire type is not in the library: the solve fails
+    /// there anyway).
+    own_weight: Vec<f64>,
+    /// Per structure: the wires at it.
+    wires: BTreeMap<String, Vec<WireAt>>,
+    /// Per structure: the sections whose loads reach it (through it, and
+    /// those sharing strings, spacers or a jumper with them), by index.
+    reach: BTreeMap<String, BTreeSet<usize>>,
+}
+
+impl Facts {
+    /// Worked out for `line` (its structures resolved).
+    ///
+    /// Expected cost: linear in the sections' points and the jumpers.
+    pub(crate) fn of(line: &Line, library: Option<&ohl_cables::Library>) -> Self {
+        let against_by = ohl_line::solve::sections_against_the_line(line);
+        let against = line
+            .sections
+            .iter()
+            .map(|s| against_by.get(&s.id).copied().unwrap_or(false))
+            .collect();
+        let index: BTreeMap<&str, usize> = line
+            .sections
+            .iter()
+            .enumerate()
+            .map(|(k, s)| (s.id.as_str(), k))
+            .collect();
+        let mut earth = vec![false; line.sections.len()];
+        for path in ohl_line::electrical::conductor_paths(line) {
+            let ks: Vec<usize> = path
+                .iter()
+                .filter_map(|id| index.get(id.as_str()).copied())
+                .collect();
+            let earthed = ks.iter().all(|&k| line.sections[k].system.is_none());
+            for k in ks {
+                earth[k] = earthed;
+            }
+        }
+        let own_weight = line
+            .sections
+            .iter()
+            .map(|s| {
+                library
+                    .and_then(|l| l.get(&s.cable))
+                    .map_or(0.0, |c| c.weight().si())
+            })
+            .collect();
+        let mut wires: BTreeMap<String, Vec<WireAt>> = BTreeMap::new();
+        let mut at: BTreeMap<(&str, u32), Vec<usize>> = BTreeMap::new();
+        for (k, s) in line.sections.iter().enumerate() {
+            for (i, p) in s.points.iter().enumerate() {
+                at.entry((p.structure.as_str(), p.set)).or_default().push(k);
+                let list = wires.entry(p.structure.clone()).or_default();
+                // A section twice at one structure: its first point there.
+                if list.iter().any(|w| w.section == k) {
+                    continue;
+                }
+                let side = line
+                    .structure(&p.structure)
+                    .and_then(|st| {
+                        let w = st.wire_at_set(p.set)?;
+                        let d = [0, 1, 2].map(|j| w.position[j] - st.position[j]);
+                        Some(ohl_line::links::to_structure_axes(st.orientation_deg, d)[0])
+                    })
+                    .map_or(0, |x| {
+                        if x > CENTRE_TOLERANCE {
+                            1
+                        } else if x < -CENTRE_TOLERANCE {
+                            -1
+                        } else {
+                            0
+                        }
+                    });
+                list.push(WireAt {
+                    section: k,
+                    point: i,
+                    set: p.set,
+                    side,
+                });
+            }
+        }
+        // The sections each structure's loads come from: through it, the
+        // sections at the ends of a jumper at it, then every section
+        // solved together with one of those (shared strings, spacers).
+        let groups: Vec<Vec<usize>> = ohl_line::solve::coupled_groups(line)
+            .into_iter()
+            .chain(ohl_line::solve::spacer_groups(line))
+            .collect();
+        let mut reach: BTreeMap<String, BTreeSet<usize>> = BTreeMap::new();
+        for st in &line.structures {
+            let mut set: BTreeSet<usize> = wires
+                .get(&st.id)
+                .map(|w| w.iter().map(|w| w.section).collect())
+                .unwrap_or_default();
+            for j in &line.jumpers {
+                let ends = [&j.from, &j.to];
+                let touches = ends.iter().any(|e| e.structure() == Some(st.id.as_str()))
+                    || j.supports()
+                        .iter()
+                        .any(|c| c.structure.as_deref() == Some(st.id.as_str()));
+                if !touches {
+                    continue;
+                }
+                for e in ends {
+                    match e {
+                        ohl_line::JumperEnd::Wire(p) => {
+                            set.extend(
+                                at.get(&(p.structure.as_str(), p.set)).into_iter().flatten(),
+                            );
+                        }
+                        ohl_line::JumperEnd::Tap {
+                            tap: ohl_line::Tap::Span(r),
+                        } => set.extend(index.get(r.section.as_str())),
+                        ohl_line::JumperEnd::Tap { .. } => {}
+                    }
+                }
+            }
+            loop {
+                let before = set.len();
+                for g in &groups {
+                    if g.iter().any(|k| set.contains(k)) {
+                        set.extend(g.iter().copied());
+                    }
+                }
+                if set.len() == before {
+                    break;
+                }
+            }
+            reach.insert(st.id.clone(), set);
+        }
+        Self {
+            against,
+            earth,
+            own_weight,
+            wires,
+            reach,
+        }
+    }
+}
+
+/// The spans' weather of the sections through structure `structure` in
+/// case `case` ([`LoadCase::spans`]): per section index its spans the rules
+/// give (others: none — the weather case as it is).
+pub(crate) fn spans_at(
+    line: &Line,
+    facts: &Facts,
+    case: &LoadCase,
+    structure: &str,
+) -> Vec<(usize, Vec<CaseSpan>)> {
+    let mut out = Vec::new();
+    for w in facts.wires.get(structure).into_iter().flatten() {
+        let s = &line.sections[w.section];
+        let n = s.points.len().saturating_sub(1);
+        let mut spans = Vec::new();
+        for j in 0..n {
+            // Before the point in the section's order: its start side.
+            let start = j < w.point;
+            let back = start != facts.against[w.section];
+            let rank = if start { w.point - j } else { j - w.point + 1 };
+            let rule = case.spans.iter().find(|r| {
+                let side = match r.side {
+                    SpanSide::Both => true,
+                    SpanSide::Back => back,
+                    SpanSide::Ahead => !back,
+                };
+                side && r.spans.is_none_or(|m| rank <= m as usize)
+                    && match r.wires {
+                        WireSelect::All => true,
+                        WireSelect::Phases => !facts.earth[w.section],
+                        WireSelect::Earth => facts.earth[w.section],
+                    }
+                    && r.wire_side.is_none_or(|x| match x {
+                        WireSide::Left => w.side < 0,
+                        WireSide::Right => w.side > 0,
+                    })
+                    && (r.sets.is_empty() || r.sets.contains(&w.set))
+                    && r.circuit.as_ref().is_none_or(|c| *c == s.circuit_name)
+            });
+            if let Some(r) = rule
+                && (r.ice != 1.0 || r.wind != 1.0 || r.weight != 0.0)
+            {
+                spans.push(CaseSpan {
+                    span: j,
+                    ice: r.ice,
+                    wind: r.wind,
+                    weight: r.weight * facts.own_weight[w.section],
+                });
+            }
+        }
+        if !spans.is_empty() {
+            out.push((w.section, spans));
+        }
+    }
+    out
+}
+
+/// The line solves of an unbalanced case: each a group of structures
+/// whose loads it gives, the sections reaching them set by the rules
+/// relative to each. `one_each` (calculation level 3 and 4: the
+/// structures' deflection couples every section): one structure per solve
+/// (the structures no section reaches with the first). Else (level 2)
+/// structures coloured: no two of a group reached by one section, so each
+/// takes exactly its own rules.
+///
+/// Expected cost: linear in the structures times the groups (small).
+pub(crate) fn plan(
+    line: &Line,
+    facts: &Facts,
+    case: &LoadCase,
+    one_each: bool,
+) -> Vec<(Line, BTreeSet<String>)> {
+    groups(line, facts, one_each)
+        .into_iter()
+        .map(|structures| {
+            let mut l = line.clone();
+            for st in &structures {
+                for (k, spans) in spans_at(line, facts, case, st) {
+                    l.sections[k].case_spans = spans;
+                }
+            }
+            (l, structures)
+        })
+        .collect()
+}
+
+/// The groups of structures of [`plan`], in order.
+pub(crate) fn groups(line: &Line, facts: &Facts, one_each: bool) -> Vec<BTreeSet<String>> {
+    let mut groups: Vec<(BTreeSet<String>, BTreeSet<usize>)> = Vec::new();
+    for st in &line.structures {
+        let reach = facts.reach.get(&st.id).cloned().unwrap_or_default();
+        let fits = |g: &(BTreeSet<String>, BTreeSet<usize>)| {
+            reach.is_empty()
+                || if one_each {
+                    g.1.is_empty()
+                } else {
+                    g.1.is_disjoint(&reach)
+                }
+        };
+        match groups.iter_mut().find(|g| fits(g)) {
+            Some(g) => {
+                g.0.insert(st.id.clone());
+                g.1.extend(reach);
+            }
+            None => groups.push((BTreeSet::from([st.id.clone()]), reach)),
+        }
+    }
+    groups.into_iter().map(|g| g.0).collect()
+}
+
+/// How many line solves one way of a case with spans' rules takes on
+/// `line` (its structures resolved): (at calculation level 2, at level 3
+/// and 4). A case without rules takes one.
+///
+/// Expected cost: linear in the sections' points and the jumpers.
+pub fn line_solves(line: &Line) -> (usize, usize) {
+    let facts = Facts::of(line, None);
+    (
+        groups(line, &facts, false).len(),
+        groups(line, &facts, true).len(),
+    )
+}
+
+/// What a case's notes say of its spans' rules (none without them).
+pub(crate) fn notes(case: &LoadCase, solves: usize, level: Option<u8>) -> Vec<String> {
+    if case.spans.is_empty() {
+        return Vec::new();
+    }
+    let rules: Vec<String> = case.spans.iter().map(SpanRule::describe).collect();
+    let mut out = vec![
+        format!(
+            "the spans' own weather, relative to each structure (each structure takes the line \
+             solved with these rules about itself and keeps only its own loads; a span no rule \
+             takes keeps the weather case): {}",
+            rules.join("; ")
+        ),
+        format!(
+            "{solves} line solve(s) for this case ({})",
+            if level.is_some() {
+                "one coupled solve per structure: the structures' deflection couples the sections"
+            } else {
+                "rigid structures: structures whose sections are apart solved together"
+            }
+        ),
+        "an ice factor acts on the ice load (weight per metre): a thickness is taken as the one \
+         weighing that much on each wire at the same density, so the iced diameter the wind \
+         meets follows"
+            .into(),
+        "the strings at a point take the larger wind of its two spans (conservative: they swing \
+         at least as far as with either); the jumpers and the structure bodies take the weather \
+         case's ice and wind as it is — conservative where the rules' factors are 1 or less; \
+         NOT ON THE SAFE SIDE where a factor is above 1: what is left out is that factor on the \
+         jumpers' ice and wind, so their loads on the clamps can be larger than shown; give the \
+         structure bodies their own values in [case.structure] and keep a margin for the jumpers"
+            .into(),
+        "spans are counted along the sections through the structure: a section ending at a \
+         strain structure ends the count there"
+            .into(),
+        "the allowable spans (wind and weight spans) are not checked in this case: its spans \
+         carry different weather; the allowable loads and the analyses check it"
+            .into(),
+    ];
+    if level.is_some() {
+        out.push(
+            "NOT ON THE SAFE SIDE at calculation level 3 and 4: what is left out is the rules' \
+             weather on spans of sections not through the structure (beyond the strain \
+             structures ending its sections, which keep the weather case); why it can be \
+             unsafe: those strain structures deflect under their other sections' loads and so \
+             move the ends of the structure's own sections; what makes it safe: each load is \
+             never below the rigid solve's, which is exact for rigid structures"
+                .into(),
+        );
+    }
+    let sided = case
+        .spans
+        .iter()
+        .any(|r| r.side != SpanSide::Both || r.wire_side.is_some());
+    match case.mirrored {
+        Some(_) => out.push(
+            "one way of the case (mirror): each way the rules name a side of is solved as its \
+             own case, the checks keep the worst"
+                .into(),
+        ),
+        None if sided && !case.mirror => out.push(
+            "mirror = false: solved as written only; the rules with their sides swapped are not \
+             checked by this case (the engineer's choice: give it where the structure is \
+             symmetric or the other way is another case)"
+                .into(),
+        ),
+        None => {}
+    }
+    out
+}

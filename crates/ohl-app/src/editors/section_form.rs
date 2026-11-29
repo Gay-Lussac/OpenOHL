@@ -300,6 +300,7 @@ impl SectionForm {
             wind_factors: self.wind_factors.clone(),
             ice_factors: self.ice_factors.clone(),
             fields: old.map_or_else(Default::default, |o| o.fields.clone()),
+            case_spans: Vec::new(),
         };
         if old.is_some_and(|o| o.points != self.points) {
             s.set_points(self.points.clone())?;

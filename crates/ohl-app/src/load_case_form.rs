@@ -10,8 +10,9 @@
 //! cases from the library"): the file's cases listed on the left (Add,
 //! Duplicate, Delete, Rename), the case picked on the right in plain
 //! sections — 1 Weather, 2 Wind on the wires, 3 Wires removed and wires
-//! broken, 4 Wind on the structures, 5 Ice and snow on the structures,
-//! 6 Factors and local conditions, 7 Tags and description, 8 Applies to
+//! broken, 4 Ice and wind on single spans (2026-11-29), 5 Wind on the
+//! structures, 6 Ice and snow on the structures, 7 Factors and local
+//! conditions, 8 Tags and description, 9 Applies to
 //! (2026-11-15: the structures taking the case and how, ticked per
 //! structure — the case's own list, [`ohl_line::Line::give_case`]; a
 //! change is one command of the project, not part of the file).
@@ -28,7 +29,8 @@ use std::collections::HashMap;
 use eframe::egui;
 use ohl_loads::{
     BrokenSpan, BrokenWire, DEFAULT_SNOW_EXPOSURE, DEFAULT_SNOW_SHAPE, DEFAULT_SNOW_THERMAL,
-    LoadCase, LoadCases, RemovedWire, StructureIce, WindDirection, WireCondition,
+    LoadCase, LoadCases, RemovedWire, SpanSide, StructureIce, WindDirection, WireCondition,
+    WireSelect, WireSide,
 };
 use ohl_weather::{WeatherCase, WindSide};
 
@@ -49,7 +51,7 @@ pub struct Form {
     pub rename: Option<(String, String)>,
     /// Numbers being typed, by field (a number half typed does not read).
     buffers: HashMap<String, String>,
-    /// *8 Applies to*: its state.
+    /// *9 Applies to*: its state.
     applies: AppliesTo,
     /// A change of which structures take a case, asked of the project
     /// (one command, [`crate::load_case_sets::give_command`]); taken by
@@ -91,7 +93,7 @@ pub struct Give {
     pub drop: Vec<String>,
 }
 
-/// The line resolved for *8 Applies to*: (line version, its groups, what
+/// The line resolved for *9 Applies to*: (line version, its groups, what
 /// each structure takes, the structures' stations).
 type Resolved = (
     u64,
@@ -100,7 +102,7 @@ type Resolved = (
     std::collections::BTreeMap<String, ohl_line::Facts>,
 );
 
-/// *8 Applies to*: the ticks being dragged, the line resolved.
+/// *9 Applies to*: the ticks being dragged, the line resolved.
 #[derive(Debug, Default)]
 struct AppliesTo {
     /// The ticks as dragged (case, the structures ticked): asked as one
@@ -123,7 +125,7 @@ pub struct FormContext<'a> {
     /// The page has changes not saved (a rename of the project waits for
     /// them to be saved or discarded).
     pub dirty: bool,
-    /// The file is the load case library the line uses (*8 Applies to*
+    /// The file is the load case library the line uses (*9 Applies to*
     /// shows and changes which structures take its cases).
     pub in_use: bool,
     /// The case names of the library as saved (a case not saved yet
@@ -132,7 +134,7 @@ pub struct FormContext<'a> {
     /// The structures selected (the Structures table, a view): *Add the
     /// N selected*.
     pub selected: &'a [String],
-    /// The line's version (*8 Applies to* resolves the line again when it
+    /// The line's version (*9 Applies to* resolves the line again when it
     /// changes).
     pub line_version: u64,
     /// Why the line cannot be changed (read-only), if it cannot.
@@ -345,7 +347,7 @@ fn ice_effect(
             format!("default: each structure's local ice — {}", per_structure())
         }
         None if !case.use_local => "default: none here — the case does not take the local \
-                                    conditions (Use local conditions, section 6)"
+                                    conditions (Use local conditions, section 7)"
             .into(),
         None => format!(
             "default: none here — weather case \"{}\" has no ice",
@@ -980,28 +982,39 @@ fn case_ui(
          of the span gone, the strings at its ends swing to the spans left.",
     );
     changed |= wires_ui(ui, case, cx);
-    // 4 Wind on the structures.
+    // 4 Ice and wind on single spans (2026-11-29).
     heading(
         ui,
         4,
+        "Ice and wind on single spans",
+        "Unbalanced ice and wind: the spans behind or ahead of each structure (or only some of \
+         its wires) take their own share of the weather case's ice and wind, or an added \
+         weight — relative to the structure whose loads are computed, so each structure is \
+         solved with the rules about itself. No rule: every span the weather case.",
+    );
+    changed |= spans_ui(ui, case, item, cx, buffers);
+    // 5 Wind on the structures.
+    heading(
+        ui,
+        5,
         "Wind on the structures",
         "The wind on the structures' own bodies (wind bands, members, poles). The wires keep \
          the weather case's wind.",
     );
     changed |= structure_wind_ui(ui, case, item, weather, buffers);
-    // 5 Ice and snow on the structures.
+    // 6 Ice and snow on the structures.
     heading(
         ui,
-        5,
+        6,
         "Ice and snow on the structures",
         "Weight on the structures' members (ice all round each member, snow on its plan) and on \
          poles (ice); the wires' ice is the weather case's.",
     );
     changed |= ice_snow_ui(ui, case, item, weather, cx.line, buffers);
-    // 6 Factors and local conditions.
+    // 7 Factors and local conditions.
     heading(
         ui,
-        6,
+        7,
         "Factors",
         "Load factors on the vertical, transverse and longitudinal loads, and the strength \
          (resistance) factor φ of the capacity checks.",
@@ -1043,10 +1056,10 @@ fn case_ui(
     {
         changed = true;
     }
-    // 7 Tags and description.
+    // 8 Tags and description.
     heading(
         ui,
-        7,
+        8,
         "Tags and description",
         "What the case stands for (a code clause, a limit state); tags separated by commas.",
     );
@@ -1090,7 +1103,7 @@ fn case_ui(
     changed
 }
 
-/// *8 Applies to*: the help (the short line, the longer text behind the
+/// *9 Applies to*: the help (the short line, the longer text behind the
 /// (?)).
 pub const APPLIES_HELP: (&str, &str) = (
     "Which structures take this case: ticked. Tick or untick them here, per structure, whatever \
@@ -1125,7 +1138,7 @@ fn selected_split(
     [new, held]
 }
 
-/// *8 Applies to* of case `name` (decided 2026-11-15: "manual should
+/// *9 Applies to* of case `name` (decided 2026-11-15: "manual should
 /// always be available where load cases rules are defined and on which
 /// pylon they apply with a list of them. Not per type but per
 /// position"): the structures taking it and how, a tick per structure of
@@ -1365,6 +1378,253 @@ fn first_ids(ids: &[String]) -> String {
 
 /// Section 3: the line's sections, a tick to remove each; per section its
 /// spans to break (or every span one at a time) and the set checked.
+/// *4 Ice and wind on single spans* (2026-11-29): the case's rules
+/// ([`LoadCase::spans`]), one row each — which spans (back, ahead, both,
+/// how many), which wires, the factors on the ice load and the wind, the
+/// added weight — with Add and Delete, *both ways* (`mirror`), what it
+/// does and its time on the line open.
+fn spans_ui(
+    ui: &mut egui::Ui,
+    case: &mut LoadCase,
+    item: usize,
+    cx: &FormContext<'_>,
+    buffers: &mut HashMap<String, String>,
+) -> bool {
+    let mut changed = false;
+    let mut delete = None;
+    let n = case.spans.len();
+    for (k, rule) in case.spans.iter_mut().enumerate() {
+        let key = |what: &str| format!("{item}:spans{k}:{what}");
+        ui.horizontal_wrapped(|ui| {
+            ui.label(format!("Rule {}", k + 1));
+            egui::ComboBox::from_id_salt(("load-case-span-side", k))
+                .selected_text(match rule.side {
+                    SpanSide::Back => "spans behind",
+                    SpanSide::Ahead => "spans ahead",
+                    SpanSide::Both => "spans both sides",
+                })
+                .show_ui(ui, |ui| {
+                    for (v, words) in [
+                        (SpanSide::Back, "spans behind"),
+                        (SpanSide::Ahead, "spans ahead"),
+                        (SpanSide::Both, "spans both sides"),
+                    ] {
+                        if ui.selectable_label(rule.side == v, words).clicked() && rule.side != v {
+                            rule.side = v;
+                            changed = true;
+                        }
+                    }
+                })
+                .response
+                .on_hover_text(
+                    "Relative to the structure whose loads are computed: behind it (towards \
+                     the line's start) or ahead",
+                );
+            let mut all = rule.spans.is_none();
+            if ui
+                .checkbox(&mut all, "all")
+                .on_hover_text(
+                    "Every span of the sections through the structure on that side; untick to \
+                     give how many next to it",
+                )
+                .changed()
+            {
+                rule.spans = if all { None } else { Some(1) };
+                changed = true;
+            }
+            if let Some(m) = rule.spans
+                && let Some(v) =
+                    number(ui, buffers, &key("spans"), "next to it", f64::from(m), 30.0)
+                && v >= 1.0
+                && v.fract() == 0.0
+                && v as u32 != m
+            {
+                rule.spans = Some(v as u32);
+                changed = true;
+            }
+            egui::ComboBox::from_id_salt(("load-case-span-wires", k))
+                .selected_text(match rule.wires {
+                    WireSelect::All => "every wire",
+                    WireSelect::Phases => "phases",
+                    WireSelect::Earth => "earth wires",
+                })
+                .show_ui(ui, |ui| {
+                    for (v, words) in [
+                        (WireSelect::All, "every wire"),
+                        (WireSelect::Phases, "phases"),
+                        (WireSelect::Earth, "earth wires"),
+                    ] {
+                        if ui.selectable_label(rule.wires == v, words).clicked() && rule.wires != v
+                        {
+                            rule.wires = v;
+                            changed = true;
+                        }
+                    }
+                })
+                .response
+                .on_hover_text(
+                    "Phases: wires whose conductor path has an electrical system; earth wires: \
+                     those whose path has none",
+                );
+            egui::ComboBox::from_id_salt(("load-case-span-wire-side", k))
+                .selected_text(match rule.wire_side {
+                    None => "either side",
+                    Some(WireSide::Left) => "left of the centre",
+                    Some(WireSide::Right) => "right of the centre",
+                })
+                .show_ui(ui, |ui| {
+                    for (v, words) in [
+                        (None, "either side"),
+                        (Some(WireSide::Left), "left of the centre"),
+                        (Some(WireSide::Right), "right of the centre"),
+                    ] {
+                        if ui.selectable_label(rule.wire_side == v, words).clicked()
+                            && rule.wire_side != v
+                        {
+                            rule.wire_side = v;
+                            changed = true;
+                        }
+                    }
+                })
+                .response
+                .on_hover_text(
+                    "Only the wires attached on that side of the structure's centre line \
+                     (looking ahead; a wire within 1 cm of it is on neither): a code's \
+                     \"cross-arms on one side\" — torsion",
+                );
+            for (what, label, value, default) in [
+                ("ice", "ice ×", &mut rule.ice, 1.0),
+                ("wind", "wind ×", &mut rule.wind, 1.0),
+                ("weight", "+ own weight ×", &mut rule.weight, 0.0),
+            ] {
+                if let Some(v) = number_or_default(
+                    ui,
+                    buffers,
+                    &key(what),
+                    label,
+                    *value,
+                    Some((default, "the default: the weather case as it is")),
+                    40.0,
+                ) && v != *value
+                {
+                    *value = v;
+                    changed = true;
+                }
+            }
+            if ui
+                .small_button("Delete rule")
+                .on_hover_text("Deletes this rule")
+                .clicked()
+            {
+                delete = Some(k);
+            }
+        });
+        let mut sets = buffers.get(&key("sets")).cloned().unwrap_or_else(|| {
+            rule.sets
+                .iter()
+                .map(u32::to_string)
+                .collect::<Vec<_>>()
+                .join(", ")
+        });
+        ui.horizontal(|ui| {
+            ui.add_space(40.0);
+            let l = ui.label("only sets");
+            let r = ui
+                .add(egui::TextEdit::singleline(&mut sets).desired_width(80.0))
+                .labelled_by(l.id)
+                .on_hover_text("The structure's wire points of these sets, separated by commas (empty: every set)");
+            if r.changed() {
+                let parsed: Result<Vec<u32>, _> = sets
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|t| !t.is_empty())
+                    .map(str::parse::<u32>)
+                    .collect();
+                buffers.insert(key("sets"), sets.clone());
+                if let Ok(v) = parsed
+                    && v != rule.sets
+                {
+                    rule.sets = v;
+                    changed = true;
+                }
+            } else if !r.has_focus() {
+                buffers.remove(&key("sets"));
+            }
+            let l = ui.label("only circuit");
+            let mut circuit = rule.circuit.clone().unwrap_or_default();
+            if ui
+                .add(egui::TextEdit::singleline(&mut circuit).desired_width(80.0))
+                .labelled_by(l.id)
+                .on_hover_text("The wires of this circuit (empty: every circuit)")
+                .changed()
+            {
+                let c = circuit.trim();
+                rule.circuit = (!c.is_empty()).then(|| c.to_owned());
+                changed = true;
+            }
+        });
+        inherited(ui, rule.describe());
+    }
+    if let Some(k) = delete {
+        case.spans.remove(k);
+        buffers.retain(|key, _| !key.starts_with(&format!("{item}:spans")));
+        changed = true;
+    }
+    ui.horizontal(|ui| {
+        if ui
+            .button("Add a rule")
+            .on_hover_text(
+                "A rule: which spans and wires, and their share of the ice and wind (the first \
+                 rule taking a span of a wire gives it; the others keep the weather case)",
+            )
+            .clicked()
+        {
+            case.spans.push(ohl_loads::SpanRule {
+                side: if n == 0 {
+                    SpanSide::Back
+                } else {
+                    SpanSide::Ahead
+                },
+                ..Default::default()
+            });
+            changed = true;
+        }
+        if !case.spans.is_empty()
+            && ui
+                .checkbox(&mut case.mirror, "both ways")
+                .on_hover_text(
+                    "Also solve the rules with behind and ahead (and left and right) swapped, \
+                     each its own case: \"one side\" of a code may be either (the safe side, \
+                     the default)",
+                )
+                .changed()
+        {
+            changed = true;
+        }
+    });
+    if !case.spans.is_empty() {
+        let ways = ohl_loads::spans::expand_mirrors(vec![case.clone()]).len();
+        let solves = cx.line.map(ohl_loads::spans::line_solves);
+        inherited(
+            ui,
+            match solves {
+                Some((rigid, each)) => format!(
+                    "Solved as {ways} case(s); each takes {rigid} line solves at calculation \
+                     level 2 ({each} at level 3 and 4: one per structure) instead of one. \
+                     Time: about {} times a uniform case's (measured: a line solve with these \
+                     rules costs about as much as one without).",
+                    ways * rigid
+                ),
+                None => format!(
+                    "Solved as {ways} case(s); each takes about as many line solves as the \
+                     longest section has structures (level 3 and 4: one per structure)."
+                ),
+            },
+        );
+    }
+    changed
+}
+
 fn wires_ui(ui: &mut egui::Ui, case: &mut LoadCase, cx: &FormContext<'_>) -> bool {
     let mut changed = false;
     // The sections: the line's, then those the case names that are not

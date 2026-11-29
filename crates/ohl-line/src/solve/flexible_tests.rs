@@ -314,7 +314,7 @@ fn monolithic(
     reference_state.loads_per = line.solver.loads_per;
     reference_state.blocks = line.solver.blocks;
     let loaded = pulled(&prepared.layout, section, &Coupling::default());
-    let local = LocalWinds::of(section, Cases::one(case));
+    let local = LocalWinds::of(section, cable, Cases::one(case));
     let cases = match &local {
         Some(l) => l.apply(Cases::one(case)),
         None => Cases::one(case),

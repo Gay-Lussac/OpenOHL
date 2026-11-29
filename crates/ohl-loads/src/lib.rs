@@ -96,6 +96,24 @@
 //! weather = "high wind"
 //! wind_directions = [0, 45, 90, 135, 180, 225, 270, 315]
 //! ```
+//!
+//! **Version 8** (decided 2026-11-29: "go ahead with the ice and wind on a
+//! single span"): a case's span rules relative to the structure the loads
+//! are for (`[[case.spans]]`, [`SpanRule`], [`spans`]): unbalanced ice and
+//! wind, and a fictitious overload; each structure takes the line solved
+//! with the rules about itself, each way of a mirrored case its own case.
+//!
+//! ```toml
+//! [[case]]
+//! name = "unbalanced ice"
+//! weather = "ice"
+//! [[case.spans]]
+//! side = "back"
+//! ice = 0.4
+//! [[case.spans]]
+//! side = "ahead"
+//! ice = 0.8
+//! ```
 
 mod analysis;
 mod body;
@@ -114,7 +132,9 @@ pub mod full;
 mod options;
 // The reference state of the structures (plan of 2026-11-15, phase 5b).
 pub mod reference;
+pub mod spans;
 mod write;
+pub use spans::{SpanRule, SpanSide, WireSelect, WireSide};
 
 pub use body::add_structure_loads;
 pub use check_level::{CheckLevel, LevelSolve, LevelTally, prepare_check_level};
@@ -158,7 +178,11 @@ pub const LOAD_CASE_FILE_FORMAT: &str = "ohl-load-cases";
 /// version 2 a case's `[case.structure]` table ([`StructureWind`]); each
 /// written only when a case has one ([`LoadCases::written_version`]);
 /// older files read as before.
-pub const LOAD_CASE_FILE_VERSION: u32 = 7;
+///
+/// Version 8 (decided 2026-11-29) adds a case's own weather on single
+/// spans relative to the structure the loads are for (`[[case.spans]]`,
+/// [`SpanRule`]) and `mirror`.
+pub const LOAD_CASE_FILE_VERSION: u32 = 8;
 /// File extension of load case files.
 pub const LOAD_CASE_FILE_EXTENSION: &str = "ohllc";
 
@@ -370,6 +394,20 @@ pub struct LoadCase {
     /// not expanded — solved gone, the other reading said not solved. Not
     /// in files.
     pub hanging: Option<bool>,
+    /// The spans' own weather relative to the structure the loads are for
+    /// (`[[case.spans]]`, version 8, decided 2026-11-29: unbalanced ice and
+    /// wind; [`spans`]): the first rule matching a span of a wire gives
+    /// it, the others keep the weather case. Empty: every span the
+    /// weather case, as before.
+    pub spans: Vec<SpanRule>,
+    /// With [`LoadCase::spans`] naming a side: also solve the rules with
+    /// back and ahead (and left and right) swapped, each its own case
+    /// ([`spans::expand_mirrors`]; default true, the safe side).
+    pub mirror: bool,
+    /// For a case made of one way of a mirrored case
+    /// ([`spans::expand_mirrors`]): (back and ahead swapped, left and right
+    /// swapped). Not in files.
+    pub mirrored: Option<(bool, bool)>,
 }
 
 /// A load case as files give it (versions 1 to 4).
@@ -406,6 +444,14 @@ struct LoadCaseFile {
     wind_direction: Option<WindDirection>,
     #[serde(default)]
     wind_directions: Vec<WindDirection>,
+    #[serde(default)]
+    spans: Vec<SpanRule>,
+    #[serde(default = "yes")]
+    mirror: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// The `[case.structure]` table as files give it.
@@ -504,6 +550,9 @@ impl From<LoadCaseFile> for LoadCase {
             wind_directions: f.wind_directions,
             of_set: None,
             hanging: None,
+            spans: f.spans,
+            mirror: f.mirror,
+            mirrored: None,
         }
     }
 }
@@ -911,6 +960,9 @@ impl LoadCase {
             wind_directions: Vec::new(),
             of_set: None,
             hanging: None,
+            spans: Vec::new(),
+            mirror: true,
+            mirrored: None,
         }
     }
 
@@ -959,6 +1011,12 @@ impl LoadCase {
             Some(d) => w.with_direction(d),
             None => w,
         }
+    }
+
+    /// Whether the case uses anything of file version 8: its spans' own
+    /// weather (`[[case.spans]]`).
+    pub fn uses_version_8(&self) -> bool {
+        !self.spans.is_empty()
     }
 
     /// Whether the case uses anything of file version 7: a wind direction
@@ -1307,6 +1365,9 @@ impl LoadCase {
             }
             seen.push(d.degrees());
         }
+        for r in &self.spans {
+            r.check().map_err(|e| format!("{}: {e}", self.name))?;
+        }
         if let Some(s) = &self.structure {
             if let Some(p) = s.wind_pressure
                 && !(p.is_finite() && p >= 0.0)
@@ -1425,7 +1486,9 @@ impl LoadCases {
 /// The version a load case file holding `cases` is written at
 /// ([`LoadCases::written_version`]).
 pub fn written_version(cases: &[LoadCase]) -> u32 {
-    if cases.iter().any(LoadCase::uses_version_7) {
+    if cases.iter().any(LoadCase::uses_version_8) {
+        8
+    } else if cases.iter().any(LoadCase::uses_version_7) {
         7
     } else if cases.iter().any(LoadCase::uses_version_6) {
         6
@@ -2093,6 +2156,8 @@ pub fn expand_directions(cases: &[LoadCase]) -> Vec<LoadCase> {
 }
 
 /// The cases as the checks solve them ([`expand_directions`], then the
+/// ways of a mirrored case with span rules ([`spans::expand_mirrors`],
+/// 2026-11-29), then the
 /// readings of some subconductors broken, 2026-11-25): a case whose broken
 /// wires break some subconductors of a bundle, not all
 /// ([`BrokenWire::is_partial`] in `line`), as two cases — `<case> (broken
@@ -2104,7 +2169,7 @@ pub fn expand_directions(cases: &[LoadCase]) -> Vec<LoadCase> {
 /// Expected cost: such a case solved twice.
 pub fn expand_cases(cases: &[LoadCase], line: &Line) -> Vec<LoadCase> {
     let mut out = Vec::new();
-    for c in expand_directions(cases) {
+    for c in spans::expand_mirrors(expand_directions(cases)) {
         if c.hanging.is_some() || !c.broken_wires().any(|b| b.is_partial(line)) {
             out.push(c);
             continue;
@@ -2340,6 +2405,33 @@ pub fn structure_loads_at(
                     .into(),
             );
         }
+        // The spans' own weather relative to each structure (2026-11-29):
+        // what was assumed, how many line solves.
+        if !case.spans.is_empty() {
+            let facts = spans::Facts::of(solving, Some(library));
+            let solves = spans::groups(solving, &facts, level.is_some()).len();
+            let breaks = every.as_ref().map_or(1, |e| e.1.len());
+            notes.extend(spans::notes(
+                case,
+                solves * breaks,
+                level.map(|l| l.level().number()),
+            ));
+            if w.ice_thickness.si() == 0.0
+                && w.ice_load.is_none()
+                && case.spans.iter().any(|r| r.ice != 1.0)
+            {
+                notes.push(format!(
+                    "the rules' ice factors have no effect: weather case \"{}\" has no ice",
+                    w.name
+                ));
+            }
+            if w.wind_pressure.si() == 0.0 && case.spans.iter().any(|r| r.wind != 1.0) {
+                notes.push(format!(
+                    "the rules' wind factors have no effect: weather case \"{}\" has no wind",
+                    w.name
+                ));
+            }
+        }
         // The span named for each component (the first one broken, or the
         // span of "every").
         let first = fixed.first().and_then(|f| f.1.first().map(|b| b.span));
@@ -2351,7 +2443,7 @@ pub fn structure_loads_at(
         let mut acc = flexible.as_ref().map(|_| LevelAcc::default());
         let (mut loads, failed, mut missing) = match &every {
             None => {
-                let out = case_loads(
+                let out = case_loads_spans(
                     solving,
                     library,
                     &wires_weather,
@@ -2374,7 +2466,7 @@ pub fn structure_loads_at(
                     let k = one.span;
                     let mut all = fixed.clone();
                     all.push((section.clone(), vec![one]));
-                    let out = case_loads(
+                    let out = case_loads_spans(
                         solving,
                         library,
                         &wires_weather,
@@ -2887,6 +2979,107 @@ fn case_loads(
     CaseOut {
         rigid: loads_of(results),
         flexible: level_failed.map(Err),
+    }
+}
+
+/// [`case_loads`] for a case with its spans' own weather relative to each
+/// structure ([`LoadCase::spans`], 2026-11-29): the line solved once per
+/// group of structures ([`spans::plan`]), each structure keeping only its
+/// own loads (and the wires missing there); the sections failed in any
+/// solve listed once. Without such rules: [`case_loads`] (bit for bit).
+///
+/// Expected cost: one [`case_loads`] per group (at calculation level 2
+/// about as many as the longest section has structures; at level 3 and 4
+/// one per structure).
+#[allow(clippy::too_many_arguments)]
+fn case_loads_spans(
+    line: &Line,
+    library: &ohl_cables::Library,
+    w: &WeatherCase,
+    case: &LoadCase,
+    broken: &[(String, Vec<Break>)],
+    named: Option<usize>,
+    budget: &Budget,
+    flexible: Option<&ohl_line::solve::flexible::Structures>,
+) -> CaseOut {
+    if case.spans.is_empty() {
+        return case_loads(line, library, w, case, broken, named, budget, flexible);
+    }
+    let facts = spans::Facts::of(line, Some(library));
+    let groups = spans::plan(line, &facts, case, flexible.is_some());
+    let outs: Vec<(CaseOut, &std::collections::BTreeSet<String>)> = groups
+        .iter()
+        .map(|(l, own)| {
+            (
+                case_loads(l, library, w, case, broken, named, budget, flexible),
+                own,
+            )
+        })
+        .collect();
+    fn keep(into: &mut Loads, from: Loads, own: &std::collections::BTreeSet<String>) {
+        let (at, failed, missing) = from;
+        into.0
+            .extend(at.into_iter().filter(|((st, _), _)| own.contains(st)));
+        for f in failed {
+            if !into.1.contains(&f) {
+                into.1.push(f);
+            }
+        }
+        for m in missing {
+            if own.contains(&m.structure) && !into.2.contains(&m) {
+                into.2.push(m);
+            }
+        }
+    }
+    let mut rigid: Loads = (BTreeMap::new(), Vec::new(), Vec::new());
+    let mut flex: Option<Result<(Loads, LevelInfo), String>> = None;
+    for (out, own) in outs {
+        keep(&mut rigid, out.rigid, own);
+        match (out.flexible, &mut flex) {
+            (None, _) => {}
+            (Some(Err(why)), f) => {
+                if !matches!(f, Some(Err(_))) {
+                    *f = Some(Err(why));
+                }
+            }
+            (Some(Ok(_)), Some(Err(_))) => {}
+            (Some(Ok((loads, info))), f) => {
+                let acc = f.get_or_insert_with(|| {
+                    Ok((
+                        (BTreeMap::new(), Vec::new(), Vec::new()),
+                        LevelInfo {
+                            points: Vec::new(),
+                            passes: 0,
+                            elapsed: std::time::Duration::ZERO,
+                            full_failed: Vec::new(),
+                            from_level3: None,
+                        },
+                    ))
+                });
+                if let Ok((into, i)) = acc {
+                    keep(into, loads, own);
+                    i.points.extend(
+                        info.points
+                            .into_iter()
+                            .filter(|p| own.contains(&p.structure)),
+                    );
+                    i.passes = i.passes.max(info.passes);
+                    i.elapsed += info.elapsed;
+                    for x in info.full_failed {
+                        if own.contains(&x.0) && !i.full_failed.contains(&x) {
+                            i.full_failed.push(x);
+                        }
+                    }
+                    if i.from_level3.is_none() {
+                        i.from_level3 = info.from_level3;
+                    }
+                }
+            }
+        }
+    }
+    CaseOut {
+        rigid,
+        flexible: flex,
     }
 }
 
@@ -3915,3 +4108,5 @@ mod level_tests;
 mod feet_tests;
 #[cfg(test)]
 mod reference_tests;
+#[cfg(test)]
+mod span_tests;

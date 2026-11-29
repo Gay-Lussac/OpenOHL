@@ -6605,6 +6605,25 @@ conductors (the wire absent from the solve) apart from broken ones
 (decided: broken only for conductors that actually break); a broken-wire
 case sent to OHL-Structure breaks all its wires and leaves its removed
 conductors out.
+*Status (2026-11-29), built, in active development (not approved yet):*
+**Decision (2026-11-29):** "go ahead with the ice and wind on a single
+span." — `.ohllc` version 8: a load case's **span rules**
+(`[[case.spans]]`), relative to the structure the loads are for: the
+spans behind, ahead or both (optionally the n next to it), all wires or
+the phases, the earth wires, one side of the centre line, some sets, one
+circuit, each with a factor on the ice load and on the wind and an added
+weight (× each wire's own weight); `mirror` (default) solves each way
+the rules name as its own case. Each structure takes the line solved
+with the rules about itself (level 2: structures whose sections are
+apart in one solve; level 3 and 4: one coupled solve per structure);
+the structure loads, the usage checks (the allowable spans not checked
+in such a case, said), OHL-Structure's library cases and their line
+forces take it; the Load cases form's section 4 *Ice and wind on single
+spans* edits it, with its time
+([Load cases](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/loads.md#version-8-ice-and-wind-on-single-spans-casespans)).
+For the design codes' unbalanced ice, unbalanced wind and longitudinal
+security overloads; the codes' plugins write the rules with their own
+factors.
 > **Decision (2026-10-19):** All three, each in its respective design-code
 > plugin. The core gets a **broken-wire case** type (the section solved
 > with the wire gone) for the plugins to use: approved.
