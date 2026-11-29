@@ -18,7 +18,7 @@ fn until(
 ) {
     let started = std::time::Instant::now();
     loop {
-        harness.run();
+        harness.step();
         if done(harness.state_mut().ready().unwrap()) {
             return;
         }
@@ -222,4 +222,244 @@ fn foot_movements_entered_drawn_and_undone() {
     until(&mut harness, |r| r.model.bodies.placed_count() == 0);
     let r = harness.state_mut().ready().unwrap();
     assert!(crate::structure_reference::view_note(&r.model).is_none());
+}
+
+/// Solve and keep (Decision 2026-11-29: only the chosen case solved at
+/// the click; every weather case solved again when it is needed): kept,
+/// no wire solution is made at once — every case pending, none left to
+/// a background catch-up; the case drawn is solved in the background by
+/// the views; any other only when asked for, then from the new state and
+/// equal, bit for bit, to the eager re-solve of before and to a fresh
+/// solve. Remove and its undo the same.
+#[test]
+fn solve_and_keep_leaves_every_case_to_when_it_is_needed() {
+    let model = typed_project("reference-lazy");
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 1000.0))
+        .build_eframe(|_| App::with_model(model, None));
+    harness.run();
+    let r = harness.state_mut().ready().unwrap();
+    let n = r.model.cases.len();
+    assert!(n >= 3, "{n} cases");
+    let k = r
+        .model
+        .cases
+        .iter()
+        .position(|c| c.case.name == "high wind")
+        .unwrap();
+    // Every case solved (as after a catch-up), one shown, the catch-up on
+    // as in the application.
+    let shown = (k + 1) % n;
+    r.model.shown_cases = vec![shown];
+    r.case = shown;
+    for j in 0..n {
+        r.model.ensure_solved(j);
+    }
+    r.model.catch_up_after = Some(crate::model::SETTLE);
+    let other = (0..n).find(|j| *j != shown && *j != k).unwrap();
+    let before_other = r.model.cases[other].clone();
+    // The reference case solved (what Solve and keep runs on its thread),
+    // then kept by its command (what the window's frame does).
+    let solved = ohl_loads::reference::solve_reference(
+        &r.model.line,
+        &r.model.library,
+        &r.model.types.as_ref().unwrap().0,
+        &r.model.section_library().unwrap_or_default(),
+        &r.model
+            .cases
+            .iter()
+            .map(|c| c.case.clone())
+            .collect::<Vec<_>>(),
+        "high wind",
+        &ohl_loads::default_budget(),
+        None,
+        None,
+    )
+    .unwrap();
+    let mut reference = ohl_line::reference::StructureReference::new("high wind");
+    reference.state = Some(solved.state);
+    let command = r
+        .model
+        .editing
+        .as_ref()
+        .unwrap()
+        .session
+        .reference_command(Some(reference));
+    assert!(r.perform(crate::edit::Action::Command {
+        what: "reference state of the structures".into(),
+        command,
+    }));
+    assert!(r.model.line.reference_in_use().is_some());
+    // Nothing solved at the click, nothing left to the catch-up.
+    let ready: Vec<usize> = (0..n).filter(|j| r.model.cases[*j].ready).collect();
+    assert!(ready.is_empty(), "solved at the click: {ready:?}");
+    assert!(r.model.edited_at.is_none(), "a catch-up armed");
+    // The views: the case shown solved in the background, the others not
+    // (also once the edits would have settled).
+    let started = std::time::Instant::now();
+    loop {
+        harness.step();
+        let r = harness.state_mut().ready().unwrap();
+        if r.model.cases[shown].ready
+            && r.model.solving.is_empty()
+            && started.elapsed() > crate::model::SETTLE
+        {
+            break;
+        }
+        assert!(started.elapsed().as_secs() < 120, "not solved in 120 s");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    let r = harness.state_mut().ready().unwrap();
+    let solved_now: Vec<usize> = (0..n).filter(|j| r.model.cases[*j].ready).collect();
+    assert_eq!(solved_now, vec![shown], "only the case drawn");
+    // Another case asked for (a check, a table): solved from the new
+    // state, equal to the eager re-solve of before and to a fresh solve.
+    r.model.ensure_solved(other);
+    let mut eager = before_other;
+    let all: Vec<String> = r.model.line.sections.iter().map(|s| s.id.clone()).collect();
+    eager.update(&r.model.line, &r.model.library, &all);
+    let fresh = crate::model::Solved::as_shown(
+        &r.model.line,
+        &r.model.library,
+        r.model.cases[other].case.clone(),
+    );
+    let got = &r.model.cases[other];
+    assert!(got.ready);
+    assert_eq!(got.shapes, eager.shapes, "as the eager re-solve");
+    assert_eq!(got.jumpers, eager.jumpers);
+    assert_eq!(got.shapes, fresh.shapes, "as a fresh solve");
+    // Undo (the state no longer in use): the same — nothing at once.
+    r.perform(crate::edit::Action::Undo);
+    assert!(r.model.line.reference_in_use().is_none());
+    assert!((0..n).all(|j| !r.model.cases[j].ready));
+    assert!(r.model.edited_at.is_none());
+}
+
+/// Times Solve and keep of a reference state on the project
+/// `OHL_PROJECT` (a copy: it is changed): the reference solve, the keep
+/// (the model brought up to it: which cases are solved and why), the
+/// cases left, the undo. `OHL_REF_CASE`: the case (default: the first);
+/// `OHL_SHOWN`: the case shown (default 0).
+#[test]
+#[ignore = "times Solve and keep on the project OHL_PROJECT (a copy: it is changed)"]
+fn reference_keep_timing() {
+    use std::time::Instant;
+    let Ok(file) = ohl_core::env::var("OHL_PROJECT") else {
+        return;
+    };
+    let t = Instant::now();
+    let mut m = model::load(
+        Sources {
+            file: file.into(),
+            point_budget: 0,
+            ..Sources::default()
+        },
+        &|_| {},
+    )
+    .unwrap();
+    println!(
+        "loaded in {:.1?}: {} structures, {} sections, {} weather cases, level {:?}, {} sections \
+         with display cases",
+        t.elapsed(),
+        m.line.structures.len(),
+        m.line.sections.len(),
+        m.cases.len(),
+        ohl_loads::reference::reference_level(&m.line),
+        m.display_cases.len()
+    );
+    let shown: usize = ohl_core::env::var("OHL_SHOWN")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
+    m.shown_cases = vec![shown];
+    let t = Instant::now();
+    m.ensure_solved(shown);
+    println!("case shown ({shown}) solved whole in {:.2?}", t.elapsed());
+    let case = ohl_core::env::var("OHL_REF_CASE").unwrap_or_else(|_| m.cases[0].case.name.clone());
+    let (types, sections) = (
+        m.types.as_ref().map(|(t, _)| t.clone()).unwrap_or_default(),
+        m.section_library().unwrap_or_default(),
+    );
+    let weather: Vec<_> = m.cases.iter().map(|c| c.case.clone()).collect();
+    let t = Instant::now();
+    let solved = ohl_loads::reference::solve_reference(
+        &m.line,
+        &m.library,
+        &types,
+        &sections,
+        &weather,
+        &case,
+        &ohl_loads::default_budget(),
+        None,
+        None,
+    )
+    .unwrap();
+    println!(
+        "reference solve of case {}: {:.2?} (setup {:.2?}, solve {:.2?}, bodies {:.2?}; {} \
+         points, {} rigid)",
+        m.cases.iter().position(|c| c.case.name == case).unwrap(),
+        t.elapsed(),
+        solved.setup,
+        solved.solve,
+        solved.drawing,
+        solved.state.points.len(),
+        solved.state.rigid.len()
+    );
+    println!("live before the keep: {:?}", m.live_cases());
+    let mut reference = ohl_line::reference::StructureReference::new(&case);
+    reference.state = Some(solved.state.clone());
+    let command = m
+        .editing
+        .as_ref()
+        .unwrap()
+        .session
+        .reference_command(Some(reference));
+    let t = Instant::now();
+    let said = m.apply("reference state", command).unwrap();
+    println!("keep: {:.2?} — {said}", t.elapsed());
+    println!("  times: {:?}", m.last_edit);
+    assert!(m.line.reference_in_use().is_some(), "in use");
+    // The reference check of every edit, in parts.
+    let t = Instant::now();
+    let sections = ohl_sections::SectionLibrary::load(&m.sections_folder()).unwrap_or_default();
+    let read = t.elapsed();
+    let t = Instant::now();
+    let w = m
+        .cases
+        .iter()
+        .find(|c| c.case.name == case)
+        .unwrap()
+        .case
+        .clone();
+    let _ = ohl_loads::reference::fingerprint(&m.line, &m.library, &types, &sections, &w);
+    println!(
+        "  reference check in parts: cross-sections read {read:.2?}, fingerprint {:.2?}",
+        t.elapsed()
+    );
+    let pending: Vec<usize> = (0..m.cases.len()).filter(|k| !m.cases[*k].ready).collect();
+    println!("  {} cases pending after the keep", pending.len());
+    println!(
+        "  a catch-up armed: {}; cases being solved: {}",
+        m.edited_at.is_some(),
+        m.solving.len()
+    );
+    // What a case costs when it is needed (the first few pending ones;
+    // `OHL_SOLVE_ALL`: every one, what a catch-up would do).
+    let few = if ohl_core::env::var("OHL_SOLVE_ALL").is_ok() {
+        pending.len()
+    } else {
+        pending.len().min(5)
+    };
+    let t = Instant::now();
+    for &k in &pending[..few] {
+        m.ensure_solved(k);
+    }
+    println!(
+        "  {few} pending cases solved one after another when asked for: {:.2?}",
+        t.elapsed()
+    );
+    let t = Instant::now();
+    let said = m.undo().unwrap();
+    println!("undo: {:.2?} — {said}", t.elapsed());
+    println!("  times: {:?}", m.last_edit);
 }

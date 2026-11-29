@@ -293,6 +293,9 @@ impl Model {
         let solver = self.line.solver;
         let condition_cases = self.line.condition_cases.clone();
         let reference_before = self.line.reference_in_use().cloned();
+        // The reference setting itself (its case and state: Solve and keep,
+        // Remove, their undo or redo), not its status.
+        let reference_set_before = self.line.reference.clone();
         // The line in step with the session: in place, else whole. Out of
         // step after an error (made whole next time, as before).
         let whole = match self.take_applied(&applied, &mut times) {
@@ -348,21 +351,42 @@ impl Model {
         // The cases the views asked for lately, shown or picked: at once;
         // the others not solved any more, solved again from the new line
         // when wanted (in the background, or by a check).
+        //
+        // The reference state in use set, removed, or its setting undone
+        // or redone (Decision 2026-11-29: "maybe we should keep the
+        // resolve to when it's actually needed and not at the moment we
+        // click the solve and keep as we might have hundreds of cases"):
+        // every section of every case changes, so none is solved here —
+        // every case pending, each solved again from the new line when it
+        // is needed: the cases the views draw in the background as they
+        // ask for them ([`Model::want`], the 3D view saying so), any other
+        // when shown, picked or asked for by a check, a table or a report
+        // ([`Model::ensure_solved`]); no catch-up of the others.
+        let reference_switched = reference_changed && self.line.reference != reference_set_before;
         let t = Instant::now();
         let live = self.live_cases();
         let (mut solved, mut deferred) = (0, 0);
         if solving {
             for (k, c) in self.cases.iter_mut().enumerate() {
-                if live.contains(&k) {
+                if live.contains(&k) && !reference_switched {
                     solved += c.update(&self.line, &self.library, &dirty);
                 } else if c.ready {
                     *c = crate::model::Solved::pending(c.case.clone());
                     deferred += 1;
                 }
             }
-            // The others in the background once the edits have settled
-            // (owner, 2026-11-18).
-            self.edited_at = Some(Instant::now());
+            // Solves under way started from the line before: dropped
+            // when they arrive ([`Model::poll_solving`], the line's
+            // version), the cases asked for again.
+            self.edited_at = if reference_switched {
+                // Not even the cases an edit before left: solved when
+                // needed.
+                None
+            } else {
+                // The others in the background once the edits have
+                // settled (2026-11-18).
+                Some(Instant::now())
+            };
         }
         times.solve = t.elapsed();
         self.line_version += 1;
@@ -374,6 +398,15 @@ impl Model {
         };
         times.whole = whole;
         self.last_edit = times;
+        if reference_switched && solving {
+            return Ok(format!(
+                "{what} (log entry {}): the structures' reference state in use changed — every \
+                 weather case solved again when it is needed ({deferred} to solve; the cases \
+                 drawn now, in the background) in {:.0?}{how}",
+                applied.seq,
+                started.elapsed()
+            ));
+        }
         Ok(format!(
             "{what} (log entry {}): {} sections touched, {solved} re-solved over {} weather cases \
              ({deferred} others to solve again when wanted) in {:.0?}{how}",
