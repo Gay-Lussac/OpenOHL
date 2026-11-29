@@ -1249,7 +1249,7 @@ further optional export carries them:
   among the plies whose bending is not known — said not worked out, NOT ON
   THE SAFE SIDE, as before. Both bundled plugins have it
   ([theory](../theory/joint-groups.md#a-gusset-plates-own-prying-and-bending)).
-- `joint-check-bends` (2026-11-19, the decision of that day: a
+- `joint-check-bends` (decided 2026-11-19: a
   check of a bent plate's bend in the plugins; `code.wit`, additive: found
   by its export name, its records using `joint-check-groups`' `load-case`
   and `group-result`; the host binds it in the world

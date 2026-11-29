@@ -191,7 +191,7 @@ integrals, a secant root on log H); tolerance \\( 10^{-7} \\).
 Each case has H initially, after creep, after load, the governing final
 state and its cause, and checks that no state is beyond the curves'
 range. They replace the Drake-like cross-check of 2026-10-22
-(`xdrake-001…009`), removed the same day by the owner's decision: its
+(`xdrake-001…009`), removed the same day by the decision: its
 curves came from a library's test data whose source is not stated.
 
 ### Curves' range (`benchmarks/sagtension/nonlinear-range.toml`)
@@ -200,7 +200,7 @@ curves came from a library's test data whose source is not stated.
 |---|---|---|---|
 | nonlinear-003 | the synthetic cable, its outer curves valid to 0.2 %: at the max load case the outer strands reach 0.224 % at the supports — a warning in each of the three states | hand: the support tension's strain minus the thermal strain | exact count |
 | nonlinear-004 | the same at 75 °C: 0.061 %, no warning | the same | exact count |
-| nonlinear-005 | an invented soft cable (the synthetic curves' stresses a tenth) **without** `max_strain`, strained beyond 1 % at the max load case: no warning (no range given; the owner's decision of 2026-10-22, no 1 % default) | the decision | exact count |
+| nonlinear-005 | an invented soft cable (the synthetic curves' stresses a tenth) **without** `max_strain`, strained beyond 1 % at the max load case: no warning (no range given; the decision of 2026-10-22, no 1 % default) | the decision | exact count |
 | nonlinear-006 | the same with `max_strain` = 1 % given on both components: a warning per component and state (6) | the strain beyond 1 % (hand estimate in the notes) | exact count |
 
 ### Tension criteria on the non-linear model (`benchmarks/sagtension/nonlinear-criteria.toml`)
@@ -310,8 +310,8 @@ Two cases need a word:
   19703 N and 23560 N (7 % and 4.5 % lower); the elongation model behind the
   table is not stated, so its inputs are incomplete. The tilt of the
   string that follows depends on these tensions. The table may rest on a
-  non-linear (initial-curve) model; it becomes a case only once the owner
-  provides curves from an admissible source (2026-10-22).
+  non-linear (initial-curve) model; it becomes a case only once
+  curves are provided from an admissible source (2026-10-22).
 - *Table 4* (sec. 3.2, p. 27): the stringing tension of the two spans is
   not given (the dead-end tensions at 100 °C, 17.1 and 19.9 kN, are not
   those of Table 3).
@@ -394,7 +394,7 @@ wire, and line charges with their images) and the magnetic flux density
 ground, ±50 m every 5 m, from inputs as hvlbuzz takes them. Reference:
 **hvlbuzz — *HVLBuzz 2.0* by Michael Kefeder, Gerhard Bräunlich and Joel Winiger (the authors its `Cargo.toml` names), © FKH, Switzerland ([fkh.ch](https://fkh.ch)); source [gitlab.com/fkh-ch/emc](https://gitlab.com/fkh-ch/emc); documentation [fkh-ch.gitlab.io/emc/hvlbuzz/index.html](https://fkh-ch.gitlab.io/emc/hvlbuzz/index.html); GNU General Public License version 3** (its `LICENSE` file and README badge; built from its repository on
 2026-10-29), an independent, open-source program — used here with thanks
-to its authors and FKH, whose program helped the owner understand these
+to its authors and FKH, whose program helped the maintainer understand these
 calculations — a charge simulation with 12
 line charges round every subconductor, Biot–Savart — run on the project
 files in `benchmarks/electrical/hvlbuzz/` (2026-10-29; its profiles kept
@@ -564,8 +564,8 @@ The members' connection capacities were also compared, privately, with a
 tower design program's on a real line's towers (163 690 members): bolt shear
 and bearing agree within 1 % on all but a few hundred members, the net section
 is 1.3 % lower (the punched hole); 100 members were higher than the program's
-(members without holes given, built-up members' bearing) — owner questions
-in the roadmap (O19), answered 2026-11-23: since 2026-11-24 (a hole in each
+(members without holes given, built-up members' bearing) — questions
+in the roadmap (O19), decided 2026-11-23: since 2026-11-24 (a hole in each
 leg of an angle without bolts in its data, one ply's thickness in a built-up
 member's bearing until the plate between is defined) none is (built, in
 active development); the same rules make about 15 600 members lower than the
@@ -580,7 +580,7 @@ no hole where its data give none (roadmap O19).
   span, found by the derivation now in the case's notes; the code was
   right.
 - **The weight of a heated span** (found by these cases, corrected
-  2026-10-21 by owner decision; see
+  2026-10-21 by decision; see
   [Finite-element wire systems](../theory/wirefe.md#elastic-catenary-element)
   and [Sag-tension](../theory/sagtension.md#the-wires-own-weight-is-conserved)):
   in the finite elements a span's unstressed length grew by
@@ -596,7 +596,7 @@ no hole where its data give none (roadmap O19).
   same tolerances as before, and tbheat-001…003 check it by hand (the
   supports carry \\( wL_0 \\)).
 - **The weight's temperature and the ice per stretched metre**
-  (2026-10-21, owner decisions; [Sag-tension](../theory/sagtension.md#the-weight-from-the-data-sheet),
+  (decided 2026-10-21; [Sag-tension](../theory/sagtension.md#the-weight-from-the-data-sheet),
   [Finite-element wire systems](../theory/wirefe.md#elastic-catenary-element)):
   a wire's mass per metre is its data sheet's at its reference
   temperature (20 °C unless given), so strung at 10 °C the textbook wire

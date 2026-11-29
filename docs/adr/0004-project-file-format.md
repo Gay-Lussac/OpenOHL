@@ -34,7 +34,7 @@ Version control in the file: [ADR-0010](0010-version-control.md).
 yet):
 
 - **The `.ohl` stays the single-user desktop's format**, session schema 6,
-  unchanged (owner, 2026-11-18). The session reaches it through a store
+  unchanged (decided 2026-11-18). The session reaches it through a store
   interface (`ohl_session::store`, SQLite implementation); moving the SQL
   behind it changes no byte of what a file holds (tested by comparing
   `sqlite3 .dump` of files written before and after).

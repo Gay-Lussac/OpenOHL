@@ -7,7 +7,7 @@
 ## Context
 ADR-0001 chose MPL-2.0 for the whole repository: a file-level copyleft
 in which changes to OpenOHL's own files are shared, but OpenOHL may be
-combined with closed code. The owner wants forks to stay open under the
+combined with closed code. The copyright owner wants forks to stay open under the
 same licence, so that the program cannot be taken over into a closed
 product, while utilities and consultancies keep the freedom to write
 closed plugins for their own design codes and data.
@@ -48,7 +48,7 @@ the SDK under a weaker licence leaves plugins free to choose theirs.
 - A fork, a modified version or a product built on OpenOHL must be
   published under the AGPL, also when it is only offered as a service.
 - Plugins (separate WebAssembly or Python modules using the interface)
-  may be closed; the owner's private plugins are not affected either way
+  may be closed; the copyright owner's private plugins are not affected either way
   as they are not distributed.
 - The dependencies (MIT, Apache-2.0, MPL-2.0 and similar) are compatible
   with AGPL-3.0.
