@@ -9,7 +9,7 @@
 //! it, never a whole line copied.
 //!
 //! **Rights**: the check is computed with every neighbour, those its user
-//! may not see too (a hidden neighbour computed on the server, owner
+//! may not see too (a hidden neighbour computed on the server, decided
 //! 2026-11-16); its report says only what the rights allow — a neighbour
 //! the user may not see is never named nor placed: "a hidden object of
 //! another line is within X m", "check result limited by an object you

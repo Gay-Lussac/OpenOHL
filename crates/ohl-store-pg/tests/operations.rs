@@ -7,7 +7,7 @@
 //! byte, in the database restored), the restore's refusals; schema
 //! migrations refused without a recent backup, an admin's
 //! `--i-have-a-backup` in the audit; the network's settings; TLS to the
-//! database (`require`, `verify-ca`, `verify-full` with the owner's CA).
+//! database (`require`, `verify-ca`, `verify-full` with an own CA).
 
 mod common;
 
@@ -573,7 +573,7 @@ fn invitations_and_identities() {
     }
 }
 
-/// TLS to the database: the cluster given a certificate of the owner's CA
+/// TLS to the database: the cluster given a certificate of an own CA
 /// (for 127.0.0.1 and localhost); `verify-full` and `verify-ca` with that
 /// CA, `require`; another CA and a name the certificate is not for
 /// refused; the session's connection encrypted.

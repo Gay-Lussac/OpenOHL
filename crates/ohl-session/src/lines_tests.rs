@@ -665,7 +665,7 @@ fn a_signed_zero_is_kept() {
 }
 
 /// A line made from a revision is that revision's line with its library
-/// files (owner, 2026-10-23: they started without them before), and keeps
+/// files (decided 2026-10-23: they started without them before), and keeps
 /// nothing else; its library changes are its own rows.
 #[test]
 fn a_line_from_a_revision_keeps_nothing_else() {

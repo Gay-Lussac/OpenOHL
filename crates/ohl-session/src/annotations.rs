@@ -3,13 +3,13 @@
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
 //! Annotations (phase 2 of the measuring tools and annotations spec,
-//! docs/development/measuring-tools-spec.md; owner 2026-10-25): kept
+//! docs/development/measuring-tools-spec.md; decided 2026-10-25): kept
 //! measurements, notes and leaders, each a project object of kind
 //! [`Kind::Annotation`] — **stored apart from the line** (like a check
 //! report: no part of the line, its hash or its checks' state; not in the
 //! line file), **shared by everyone** (each carries its author; a
 //! designer or admin may add and change any, as reports; a viewer adds,
-//! changes, deletes and undoes only their own — owner 2026-11-14), and
+//! changes, deletes and undoes only their own — decided 2026-11-14), and
 //! **deleted with the
 //! object it is attached to**: a command that leaves an anchor without
 //! its object deletes the annotation in the same log entry
@@ -234,7 +234,7 @@ pub fn only(command: &Command) -> bool {
 }
 
 /// Whether `command` only adds, changes or deletes annotations `user`
-/// wrote — what a viewer may do (owner, 2026-11-14). `existing`: the
+/// wrote — what a viewer may do (decided 2026-11-14). `existing`: the
 /// annotation kept now under an id.
 pub(crate) fn own_only<'a>(
     command: &Command,

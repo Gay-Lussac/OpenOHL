@@ -19,7 +19,7 @@
 //!   network they trust): allowed, said on stderr once per process.
 //! - `sslrootcert`: the CA file (PEM) for `verify-ca` and `verify-full`.
 //!   No system or bundled roots are used: a country server's database has
-//!   the owner's own CA.
+//!   an own CA.
 //! - The password: in the string (`password=…`), else from the file named
 //!   by `OHL_DATABASE_PASSWORD_FILE` (a Compose secret), never printed.
 //!

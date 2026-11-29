@@ -604,7 +604,7 @@ radial = "50000 m"
         let _ = Incoming::Closed(String::new());
     }
 
-    /// The checks' worker (owner, 2026-11-20): every check's report the
+    /// The checks' worker (decided 2026-11-20): every check's report the
     /// same as on the authority (its seconds aside), for a user seeing
     /// everything and one seeing a route; a move landing while a check
     /// runs either is in its result or marks it stale.

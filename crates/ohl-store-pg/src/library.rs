@@ -1284,7 +1284,7 @@ impl Network {
                                 &[l, b],
                             )?
                             .map(|r| r.get(0));
-                        // Phase 11 (the owner's question 9 of phase 9): or
+                        // Phase 11 (decision on question 9 of phase 9): or
                         // a branch over a working set its maker shares
                         // with a team the requester is named in.
                         let team: bool = match &made {

@@ -1407,7 +1407,7 @@ fn property_no_message_holds_a_hidden_id_or_place() {
 /// maker and team only, committed and merged into main by what they
 /// touch, deleted by its maker; a commit records only what its user may
 /// edit; a tag still needs the line whole; a designer of a part of a
-/// route makes new objects inside it (the owner's question 1 of phase 7).
+/// route makes new objects inside it (decision on question 1 of phase 7).
 #[test]
 fn branches_over_working_sets_on_a_network() {
     let Some(t) = test_network("branches", 240) else {
@@ -1604,7 +1604,7 @@ fn branches_over_working_sets_on_a_network() {
         },
     )
     .unwrap();
-    // The owner's question 1 of phase 7: Pia makes a new structure inside
+    // Decision on question 1 of phase 7: Pia makes a new structure inside
     // her part (one of its structures copied a metre along); outside it,
     // refused.
     let copy = |id: &str, new: &str, dx: f64| {

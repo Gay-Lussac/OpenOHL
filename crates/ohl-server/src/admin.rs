@@ -188,7 +188,7 @@ pub enum AdminAsk {
         id: String,
     },
     /// The twin towers of a line: its structures within a distance of
-    /// another line's of the same type — shown, never merged (owner
+    /// another line's of the same type — shown, never merged (decided
     /// 2026-11-25) ([`AdminReply::Twins`]).
     Twins {
         /// The line.
