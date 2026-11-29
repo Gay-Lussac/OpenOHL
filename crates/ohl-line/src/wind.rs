@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! A wind at an angle to the line on the wires (owner 2026-11-15): where it
+//! A wind at an angle to the line on the wires (decided 2026-11-15): where it
 //! blows at each place, and the calculation options of its law
 //! ([`WireWindOptions`]).
 //!
@@ -32,7 +32,7 @@ pub struct WireWindOptions {
     /// cross-flow principle (\\( qD\sin^2\theta \\)).
     #[serde(default, skip_serializing_if = "ObliqueLaw::is_default")]
     pub law: ObliqueLaw,
-    /// The skin friction along the wire (owner 2026-11-15: "an option
+    /// The skin friction along the wire (decided 2026-11-15: "an option
     /// for the friction on the wire"): its coefficient \\( c_t \\), the
     /// force along the wire per metre \\( c_t\,qD\cos^2\theta \\) with the
     /// wind's part along it ([`ohl_weather::oblique_wire_force`]). None

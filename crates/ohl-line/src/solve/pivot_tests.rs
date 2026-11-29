@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! A **pivoting post** (owner, 2026-11-15: "Pivoting should simply be tied
+//! A **pivoting post** (decided 2026-11-15: "Pivoting should simply be tied
 //! to the jumper or piece it's attached to … If braced then some degrees of
 //! freedom are locked"): a hinged post with one brace whose base is
 //! straight above the post's turns freely about the vertical through both
@@ -308,7 +308,7 @@ fn a_pivoting_post_in_the_blocks_settles() {
     }
 }
 
-/// A pivoting post with a hinge friction (owner, 2026-11-15: "keep it
+/// A pivoting post with a hinge friction (decided 2026-11-15: "keep it
 /// frictionless for now with an option to add it if needed"), clipped in
 /// with unequal lengths as above: with a friction above what holding it
 /// takes, the hinge sticks — the post stays where it is given (as a post

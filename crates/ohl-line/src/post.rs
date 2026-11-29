@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! What a **fixed post insulator** carries in a weather case (owner,
+//! What a **fixed post insulator** carries in a weather case (decided
 //! 2026-11-14): the force on its top from the wires (the sections held
 //! there, with the jumpers ending on their clamps, and jumpers ending on
 //! its wire point where no section does), the moment of the jumpers held
@@ -238,7 +238,7 @@ pub fn moment_with_estimate_note(line: &Line) -> Option<String> {
 
 /// The hinged posts of `line` whose top holds nothing — no section ends at
 /// a wire point moving with it, no jumper ends there or is held there
-/// (owner, 2026-11-15: "while nothing is attached to it it should just move
+/// (decided 2026-11-15: "while nothing is attached to it it should just move
 /// freely"): (structure, post label). Nothing gives them a load path: their
 /// loads (their own and their braces' weight and wind) are not computed,
 /// never made up with a stiffness of their own.
@@ -328,7 +328,7 @@ pub fn pivots(structure: &Structure, post: &InsulatorString) -> bool {
 
 /// The pivoting posts ([`pivots`]) a section ends at, in words: they turn
 /// about the line through their bases, held along it by the wires — on a
-/// frictionless hinge (the default; owner, 2026-11-15: "keep that written
+/// frictionless hinge (the default; decided 2026-11-15: "keep that written
 /// for the pylon but keep it frictionless for now"), NOT ON THE SAFE SIDE
 /// for the structure's longitudinal load (a hinge that sticks passes part
 /// of the spans' pull difference into it); with a hinge friction, that
@@ -370,7 +370,7 @@ fn hinge_note(structure: &str, label: &str, friction: Option<f64>, what: &str) -
 }
 
 /// The pivoting posts whose top holds jumpers only (no section), in words:
-/// each is solved together with its jumpers (owner, 2026-11-15:
+/// each is solved together with its jumpers (decided 2026-11-15:
 /// [`crate::jumper::JumperShape::pivots`]) — its hinge as for a post a
 /// section holds ([`pivoting_notes`]).
 pub fn jumper_held_hinged_notes(line: &Line) -> Vec<String> {
@@ -424,7 +424,7 @@ pub struct HingedMember {
 
 /// A hinged post's assembly at wire point `wire` of `structure` solved alone
 /// under force `load` on its clamp (N, the whole bundle's; a jumper's end
-/// where no section ends, owner 2026-11-15: "pivoting should simply be tied
+/// where no section ends, decided 2026-11-15: "pivoting should simply be tied
 /// to the jumper or piece it's attached to"): it turns freely about its
 /// hinges in every direction its braces leave free, until the load balances
 /// — as a string swings. Its members (their weights half at each end, the
@@ -582,7 +582,7 @@ fn hinged_solve(
 }
 
 /// A **pivoting post holding jumpers' ends only** (no section ends at its
-/// top), solved together with its jumpers (owner, 2026-11-15: "Should the
+/// top), solved together with its jumpers (decided 2026-11-15: "Should the
 /// jumper be solved together with the post? — yes"): its top turns on the
 /// circle about the line through its base and its brace's (its one degree
 /// of freedom; [`pivots`]), the jumpers' ends with it, until the moment
@@ -785,7 +785,7 @@ pub const SETTLE_EVALUATIONS: usize = 120;
 
 /// The turn at which a pivoting post settles, from where it is given
 /// (the stringing state: the crew sets it there), its hinge holding at most
-/// `friction` (N·m; 0: frictionless; owner, 2026-11-15): `drive(turn)` is
+/// `friction` (N·m; 0: frictionless; decided 2026-11-15): `drive(turn)` is
 /// the moment about its axis of what is on its top turned so (and the size
 /// it is measured against, [`JumperPivot::drive`]). Stick: where the moment
 /// as given is at most the friction, it stays, the hinge holding it.
@@ -877,7 +877,7 @@ pub type BaseLoad = (String, Point, Point, Point);
 
 /// What a hinged post at wire point `wire` of `structure` holding jumpers
 /// only puts on the structure under `force` and `moment` on its clamp (the
-/// jumpers' sums, the whole bundle's; owner, 2026-11-15): each member's
+/// jumpers' sums, the whole bundle's; decided 2026-11-15): each member's
 /// force on its top ([`HingedMember`], its axial force with half its
 /// weight and wind — `wind`, N per m² of wind area), and on the post's
 /// base a force and a moment more (label, place, force N, moment N·m):
@@ -1127,7 +1127,7 @@ mod tests {
 
     /// Solved alone under a load on its clamp, the braced post swings about
     /// its axis until the load's part across the axis points along it, as
-    /// a string swings (owner, 2026-11-15). Hand check: 300 N along the
+    /// a string swings (decided 2026-11-15). Hand check: 300 N along the
     /// line (+x), 400 N outwards (−y), 2000 N down: it turns by
     /// atan(300 / 400) = 36.87° towards +x, its top at (0.9, −1.2, 10);
     /// with half the members' weights (325 N) the brace (at 45°) pulls

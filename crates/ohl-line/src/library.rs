@@ -699,7 +699,7 @@ fn library_strings(s: &mut crate::Structure, insulators: &InsulatorLibrary) {
         if x.stiffness.is_none() {
             x.stiffness = Some(i.axial_stiffness.si());
         }
-        // A post insulator (owner, 2026-11-14): the string is one,
+        // A post insulator (decided 2026-11-14): the string is one,
         // its ratings its own over the assembly's.
         if i.kind == AssemblyKind::Post {
             x.post = true;

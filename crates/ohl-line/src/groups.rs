@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! **Structure groups**: which load cases each structure takes (owner,
+//! **Structure groups**: which load cases each structure takes (decided
 //! 2026-11-15: "most of the features here are doubled with simply
 //! defining load cases and then have them attributed in groups of
 //! pylons"; roadmap O38).
@@ -21,7 +21,7 @@
 //! the library; in groups that tick no case only: none (no loads, no
 //! check, said wherever loads and checks are listed per structure).
 //!
-//! **A load case's own list** (owner, 2026-11-15: "manual should always
+//! **A load case's own list** (decided 2026-11-15: "manual should always
 //! be available where load cases rules are defined and on which pylon
 //! they apply with a list of them. Not per type but per position"): a
 //! group with [`StructureGroup::load_case`] set belongs to that case and
@@ -33,7 +33,7 @@
 //! every case": it only ever adds its case, or takes away exactly that
 //! case, never more (the safe side; [`Line::give_case`]).
 //!
-//! **An own list with rules** (2026-11-15, owner: the 60 N/m ice case "should
+//! **An own list with rules** (decided 2026-11-15: the 60 N/m ice case "should
 //! only be applied above 1000m"): the case applies **only where the rules
 //! hold** — every structure for which they hold takes the case (on top of
 //! its groups' cases), every other one does not (whatever its groups
@@ -928,7 +928,7 @@ impl Line {
                 .any(|s| !s.load_cases.is_empty() || s.no_load_cases)
     }
 
-    /// The load case sets of before 2026-11-15 read into groups (owner,
+    /// The load case sets of before 2026-11-15 read into groups (decided
     /// 2026-11-15): a group `type X` per type set (rule: type X), a group
     /// per distinct own set (its structures picked, named after them), a
     /// group `no load case` for the structures that took none — each

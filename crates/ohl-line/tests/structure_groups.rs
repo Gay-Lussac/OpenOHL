@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The structure groups (owner, 2026-11-15; line file version 18): a
+//! The structure groups (decided 2026-11-15; line file version 18): a
 //! structure takes the union of the load cases of its groups, every case
 //! in no group, none when its groups tick none; membership picked or by
 //! rules (types, line angle, station on an alignment, dead end — bounds
@@ -379,7 +379,7 @@ fn the_old_loads_for_structures_settings_are_said_once() {
     assert_eq!(back.structure_loads.weather_cases, ["storm"]);
 }
 
-/// Per position, not per type (owner, 2026-11-15): two structures of the
+/// Per position, not per type (decided 2026-11-15): two structures of the
 /// same type take different cases — by a group's picks, and by the
 /// cases' own lists; the type rule is only a helper.
 #[test]
@@ -601,7 +601,7 @@ fn the_elevation_rule_reads_the_ground_at_the_structure() {
     );
 }
 
-/// A load case's own list with a rule (owner 2026-11-15, the 60 N/m ice
+/// A load case's own list with a rule (decided 2026-11-15, the 60 N/m ice
 /// only above 1000 m): the case only where the rule holds — a structure
 /// below does not take it whatever its groups give, one above takes it on
 /// top of its groups' cases — and nothing else changes: a structure in no

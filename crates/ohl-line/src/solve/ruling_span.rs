@@ -463,7 +463,7 @@ pub fn hot_creep_of(
 /// ([`point_loads_left_out`]).
 ///
 /// It keeps the equal horizontal tension whatever the line's in-the-blocks
-/// model ([`crate::InTheBlocks`], owner decision 2026-10-25): the ruling
+/// model ([`crate::InTheBlocks`], decision 2026-10-25): the ruling
 /// span is itself that simplification (one tension, one equivalent span);
 /// the sheaves are the finite-element calculation's.
 pub(super) fn solve_rs(
@@ -570,7 +570,7 @@ pub(super) fn solve_rs(
             surface_radius: case.iced_diameter(cable.diameter).si() / 2.0,
         });
     }
-    // Above the wire's strength (owner, 2026-10-22).
+    // Above the wire's strength (decided 2026-10-22).
     flags.extend(rts_flags(&out, cable));
     // The point loads this method leaves out (roadmap O22 item 7).
     flags.extend(point_loads_left_out(section));
@@ -647,7 +647,7 @@ pub const RTS_WARNING: &str = "exceeds the wire's rated tensile strength";
 
 /// The warnings of the spans whose tension at their most tensioned
 /// support (`SpanShape::max_tension`, per wire) exceeds the wire type's
-/// rated tensile strength (owner, 2026-10-22: always warned, whatever the
+/// rated tensile strength (decided 2026-10-22: always warned, whatever the
 /// range warnings do), in every solver — "span 2: tension 41.20 kN at
 /// the most tensioned support exceeds the wire's rated tensile strength
 /// (RTS 40.00 kN, 103.0 %)". Nothing for a wire type without an RTS (0).

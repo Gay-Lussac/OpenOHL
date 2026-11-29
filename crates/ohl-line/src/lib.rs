@@ -87,7 +87,7 @@ use legacy::{SpanLoad, SpreadLoad};
 /// File format identifier.
 pub const LINE_FILE_FORMAT: &str = "ohl-line";
 /// Latest line file version: 23 adds the measured movements of a placed
-/// structure's feet (`foot_movements`, [`feet::FootMovements`]; owner
+/// structure's feet (`foot_movements`, [`feet::FootMovements`]; decided
 /// 2026-11-16), written only by a line that has some (else 22 or older,
 /// [`Line::to_json`]: an older program must not read such a line with
 /// its structures as designed); 22 adds the reference case of the
@@ -101,27 +101,27 @@ pub const LINE_FILE_FORMAT: &str = "ohl-line";
 /// [`Line::to_json`]: an older program must not read such a line as
 /// rigid); 20 adds the calculation options of a wind
 /// at an angle on the wires (`solver.wind`: the law and the friction
-/// along the wire, [`wind::WireWindOptions`]; owner, 2026-11-15), written
+/// along the wire, [`wind::WireWindOptions`]; decided 2026-11-15), written
 /// only by a line that changes them (else 19 or older, [`Line::to_json`]);
 /// 19 adds a hinged post's hinge friction (a
 /// string's `hinge_friction_nm`: [`InsulatorString::hinge_friction_nm`];
-/// owner, 2026-11-15), written only by a line that has one (else 18 or
+/// decided 2026-11-15), written only by a line that has one (else 18 or
 /// older, [`Line::to_json`]: an older program must not read such a post as
 /// frictionless); 18 adds the structure groups (`structure_groups`:
-/// [`StructureGroup`], which load cases each structure takes; owner,
+/// [`StructureGroup`], which load cases each structure takes; decided
 /// 2026-11-15) and, the same unreleased raise, a load case's own list (a
 /// group's `load_case` and `excluded`, its `name` optional for it: the
 /// Load cases form's Applies to), written only by a line that has one (else 17 or older,
 /// [`Line::to_json`]: an older program must not read such a line and give
 /// every structure every case); 17 adds the post insulators (a string's
 /// `post`, `cantilever_load`, `exit_angle_deg`, `exit_direction_deg`:
-/// [`InsulatorString`]; owner, 2026-11-14; `hinged` in the same
+/// [`InsulatorString`]; decided 2026-11-14; `hinged` in the same
 /// unreleased raise), written only by a line that has one (else 16 or older, [`Line::to_json`]); 16 adds an object's tap or spacer clamp use
 /// and one on each subconductor (`clamp_for`, `per_subconductor`:
-/// [`LineObject`]; owner, 2026-11-14), written only by a line that uses
+/// [`LineObject`]; decided 2026-11-14), written only by a line that uses
 /// them (else 15 or older, [`Line::to_json`]); 15 adds a system's highest operating voltage
 /// and insulation level (`highest_voltage_kv`, `insulation_level`,
-/// [`electrical::System`]; owner 2026-11-11) and a section's stringing
+/// [`electrical::System`]; decided 2026-11-11) and a section's stringing
 /// given in a final condition (`condition`: after creep or after load,
 /// [`StrungAt`]) or by its catenary constant
 /// (`kind = "catenary_constant"`, [`Stringing::CatenaryConstant`]; roadmap
@@ -133,14 +133,14 @@ pub const LINE_FILE_FORMAT: &str = "ohl-line";
 /// item 6, the same raise), written only by a line that uses one of them
 /// (else 14 or older, [`Line::to_json`]: an older program must not read
 /// such a stringing as an initial one); 14 adds a structure that takes no load case
-/// (`no_load_cases`, [`Structure::no_load_cases`]; owner 2026-11-10),
+/// (`no_load_cases`, [`Structure::no_load_cases`]; decided 2026-11-10),
 /// written only by a line with one (else 13 or older, [`Line::to_json`]:
 /// an older program must not read such a line and compute loads for that
 /// structure); 13 adds a system's operating current
-/// (`current_a`, [`electrical::System::current_a`]; owner 2026-11-04),
+/// (`current_a`, [`electrical::System::current_a`]; decided 2026-11-04),
 /// written only by a line with one (else 12 or older, [`Line::to_json`]);
 /// 12 adds the torus among a string's own
-/// volumes (`kind = "torus"`, `tube`: a grading ring; owner 2026-10-31),
+/// volumes (`kind = "torus"`, `tube`: a grading ring; decided 2026-10-31),
 /// written only by a line with one (else 11 or older, [`Line::to_json`]);
 /// 11 adds the line's electrical settings
 /// (`electrical`: soil resistivity, earth return method, the wires' height
@@ -148,7 +148,7 @@ pub const LINE_FILE_FORMAT: &str = "ohl-line";
 /// written only when they are not the defaults (else 10 or older,
 /// [`Line::to_json`]); 10 adds the in-the-blocks model of the line's
 /// calculation options (`solver.blocks`, [`SolverOptions::blocks`], written
-/// only when the simplified equal-H model is chosen; owner decision
+/// only when the simplified equal-H model is chosen; decision
 /// 2026-10-25) and a jumper given by its tension (`tension`,
 /// [`Jumper::tension`], the riser; the same raise), written only by a line
 /// that uses one (else 9, 8 or 7, [`Line::to_json`]); 9 adds a section's local winds
@@ -173,7 +173,7 @@ pub const LINE_FILE_FORMAT: &str = "ohl-line";
 /// into the current form.
 pub const LINE_FILE_VERSION: u32 = 23;
 
-/// The version before the foot movements (`foot_movements`; owner
+/// The version before the foot movements (`foot_movements`; decided
 /// 2026-11-16): what a line without them is written as (when it has a
 /// reference case).
 const BEFORE_FEET_VERSION: u32 = 22;
@@ -189,28 +189,28 @@ const BEFORE_REFERENCE_VERSION: u32 = 21;
 /// options).
 const BEFORE_STRUCTURES_VERSION: u32 = 20;
 
-/// The version before the oblique-wind options (`solver.wind`; owner,
+/// The version before the oblique-wind options (`solver.wind`; decided
 /// 2026-11-15): what a line without them is written as (when it has a
 /// hinge friction).
 const BEFORE_WIND_OPTIONS_VERSION: u32 = 19;
 
 /// The version before a hinged post's hinge friction (`hinge_friction_nm`;
-/// owner, 2026-11-15): what a line without one is written as (when it has
+/// decided 2026-11-15): what a line without one is written as (when it has
 /// structure groups).
 const BEFORE_HINGE_FRICTION_VERSION: u32 = 18;
 
-/// The version before the structure groups (`structure_groups`; owner,
+/// The version before the structure groups (`structure_groups`; decided
 /// 2026-11-15): what a line without them is written as (when it has a post
 /// insulator).
 const BEFORE_GROUPS_VERSION: u32 = 17;
 
 /// The version before the post insulators (`post`, `cantilever_load`,
-/// `exit_angle_deg`, `exit_direction_deg` on a string; owner, 2026-11-14):
+/// `exit_angle_deg`, `exit_direction_deg` on a string; decided 2026-11-14):
 /// what a line without them is written as.
 const BEFORE_POST_VERSION: u32 = 16;
 
 /// The version before an object's tap or spacer clamp use and one on each
-/// subconductor (`clamp_for`, `per_subconductor`: [`LineObject`]; owner,
+/// subconductor (`clamp_for`, `per_subconductor`: [`LineObject`]; decided
 /// 2026-11-14): what a line without them is written as.
 const BEFORE_CLAMP_FOR_VERSION: u32 = 15;
 
@@ -355,7 +355,7 @@ pub struct Line {
     /// (read into [`Line::structure_groups`]).
     #[serde(default, skip_serializing_if = "StructureLoads::is_default")]
     pub structure_loads: StructureLoads,
-    /// The structure groups (owner, 2026-11-15; line file version 18):
+    /// The structure groups (decided 2026-11-15; line file version 18):
     /// which load cases of the library each structure takes — the union of
     /// its groups' ([`Line::case_sets`]; in no group: every case).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -375,7 +375,7 @@ pub struct Line {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reference: Option<reference::StructureReference>,
     /// The structures with their measured foot movements alone
-    /// ([`Structure::foot_movements`]; owner 2026-11-16): solved without
+    /// ([`Structure::foot_movements`]; decided 2026-11-16): solved without
     /// loads by the program that checks the reference state
     /// (`ohl_loads::reference::check_reference`), used by the level-2
     /// solves when no reference state is (no reference case, or one not
@@ -449,7 +449,7 @@ impl HeightDatum {
 }
 
 /// The settings of Line › Criteria › Loads for structures of before
-/// 2026-11-15 (owner, 2026-11-15: the menu is gone; a placed structure
+/// 2026-11-15 (decided 2026-11-15: the menu is gone; a placed structure
 /// gets its library cases only), kept as read so that nothing is dropped
 /// silently: the weather cases that were sent unfactored, the wires'
 /// condition in them and the broken-wire cases sent — no longer used,
@@ -482,7 +482,7 @@ pub struct StructureLoads {
     /// case reaches a structure through its groups like every other.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub broken_cases: Vec<String>,
-    /// Per structure type (by id), its default load cases (owner
+    /// Per structure type (by id), its default load cases (decided
     /// 2026-11-03, per-pylon sets, until 2026-11-15): read into a group
     /// `type X` of rule type X ([`Line::adopt_structure_groups`]) and
     /// emptied.
@@ -498,7 +498,7 @@ impl StructureLoads {
 }
 
 /// The stringing temperature the program gives new data, °C: a new
-/// section's stringing condition, a new jumper's temperature (owner
+/// section's stringing condition, a new jumper's temperature (the
 /// decision 2026-10-21; before, 15 °C). Values given in data are kept.
 pub const DEFAULT_STRINGING_TEMPERATURE: f64 = 20.0;
 
@@ -528,24 +528,24 @@ pub struct SolverOptions {
     #[serde(default, skip_serializing_if = "TapLoads::is_default")]
     pub taps: TapLoads,
     /// Per what metre of the wire the finite elements carry the ice and
-    /// wind (owner decision 2026-10-21): the stretched (real) wire, exact,
+    /// wind (decision 2026-10-21): the stretched (real) wire, exact,
     /// the default; or the unstretched wire, the former treatment, as
     /// other programs appear to do it.
     #[serde(default, skip_serializing_if = "LoadsPer::is_default")]
     pub loads_per: LoadsPer,
     /// How a section in the blocks shares its wire between its spans
-    /// (owner decision 2026-10-25, line file version 10 when not the
+    /// (decision 2026-10-25, line file version 10 when not the
     /// default): over frictionless sheaves, the wire's tension equal on
     /// both sides of each (the default); or the simplified model, one
     /// horizontal tension for every span. A file without it: the default.
     #[serde(default, skip_serializing_if = "InTheBlocks::is_default")]
     pub blocks: InTheBlocks,
-    /// How a span takes its two structures' local factors (owner,
+    /// How a span takes its two structures' local factors (decided
     /// 2026-11-03; [`local::SpanRule`]): the worst, the default, or the
     /// mean.
     #[serde(default, skip_serializing_if = "local::SpanRule::is_default")]
     pub local_spans: local::SpanRule,
-    /// A wind at an angle on the wires (owner, 2026-11-15; line file
+    /// A wind at an angle on the wires (decided 2026-11-15; line file
     /// version 20 when not the defaults): the law of the force normal to a
     /// wire at an angle (the projected area by default) and the friction
     /// along it (none by default). No effect on a case without a direction
@@ -663,7 +663,7 @@ pub fn rigid_check_note(line: &Line) -> Option<String> {
 }
 
 /// How a section in the blocks shares its unstressed length between its
-/// spans in each weather case ([`SolverOptions::blocks`]; owner decision
+/// spans in each weather case ([`SolverOptions::blocks`]; decision
 /// 2026-10-25). The section's length is the same either way: every span
 /// sagged at the stringing tension (the horizontal tension in the ruling
 /// span) with the strings plumb, at the stringing temperature.
@@ -718,7 +718,7 @@ impl InTheBlocks {
 }
 
 /// Per what metre of the wire the finite elements carry the ice and wind
-/// ([`SolverOptions::loads_per`]; owner decision 2026-10-21). The own
+/// ([`SolverOptions::loads_per`]; decision 2026-10-21). The own
 /// weight is per metre of unstressed wire either way (it is conserved);
 /// the closed forms (ruling span, the sag-tension job) always carry the
 /// ice and wind per metre of the stretched catenary.
@@ -917,7 +917,7 @@ pub struct Jumper {
     /// end (its `from` end when both are level), in still air at
     /// `temperature`: a taut jumper (a riser, dead-ended between two
     /// strain points, any direction, vertical included), solved as a taut
-    /// wire ([`jumper`], owner decision 2026-10-25; line file version 10).
+    /// wire ([`jumper`], decision 2026-10-25; line file version 10).
     /// Its cut length is found from it in its design case and kept, as
     /// for a sag.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1638,44 +1638,44 @@ pub struct Structure {
     pub routes: Vec<String>,
     /// Its weather case groups (of the weather case file, by name): a
     /// check at structures with the structure override ticked takes here
-    /// only its cases that are in these groups (owner, 2026-10-25; e.g. a
+    /// only its cases that are in these groups (decided 2026-10-25; e.g. a
     /// wind study's lower winds; none: the check's cases). Nothing is
     /// solved again for them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub weather_groups: Vec<String>,
-    /// The soil resistivity measured at the structure, Ω·m (owner,
+    /// The soil resistivity measured at the structure, Ω·m (decided
     /// 2026-10-27); none: not measured. The line parameters take on each
     /// span the geometric mean of its two structures' (one measured: that
     /// one; none: the line's [`electrical::ElectricalSettings`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub soil_resistivity_ohm_m: Option<f64>,
-    /// The resistance of its earthing (footing) to remote earth, Ω (owner,
+    /// The resistance of its earthing (footing) to remote earth, Ω (decided
     /// 2026-10-29); none: the line's
     /// ([`electrical::ElectricalSettings::earthing_resistance_ohm`]). The
     /// magnetic field's earth wire network takes it: the current a tower
     /// leads from the earth wires into the ground.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub earthing_resistance_ohm: Option<f64>,
-    /// Its local conditions (owner, 2026-11-03; [`local::LocalConditions`]):
+    /// Its local conditions (decided 2026-11-03; [`local::LocalConditions`]):
     /// factors on the wind and ice there and its snow, taken by the checks
     /// with Use local conditions ticked.
     #[serde(default, skip_serializing_if = "local::LocalConditions::is_empty")]
     pub local: local::LocalConditions,
-    /// Its own load cases (owner 2026-11-03, until 2026-11-15): names of
+    /// Its own load cases (decided 2026-11-03, until 2026-11-15): names of
     /// cases of the line's load case library. Read into a group picking
     /// it ([`Line::adopt_structure_groups`]) and emptied: since 2026-11-15
     /// a structure takes the cases of its groups
     /// ([`Line::structure_groups`], [`Line::case_sets`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub load_cases: Vec<String>,
-    /// It took **no** load case (owner 2026-11-10, line file 14; until
+    /// It took **no** load case (decided 2026-11-10, line file 14; until
     /// 2026-11-15): read into the group `no load case`, which ticks none
     /// ([`Line::adopt_structure_groups`]), and set back to false. With it,
     /// `load_cases` must be empty (refused: a list and none contradict).
     #[serde(default, skip_serializing_if = "is_false")]
     pub no_load_cases: bool,
     /// The measured movements of its feet from the design, with their
-    /// source and date (owner 2026-11-16; line file 23,
+    /// source and date (decided 2026-11-16; line file 23,
     /// [`feet::FootMovements`]): the structure is modelled from its plans
     /// and moved by them (none: as designed).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2913,12 +2913,12 @@ pub struct Section {
     pub calculation: condition::Calculation,
     /// Its weather case groups (of the weather case file, by name): a
     /// check with the section override ticked takes on it only its cases
-    /// that are in these groups (owner, 2026-10-25: e.g. the snow load
+    /// that are in these groups (decided 2026-10-25: e.g. the snow load
     /// varying along the line; none: the check's cases). Nothing is
     /// solved again for them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub weather_groups: Vec<String>,
-    /// Local winds (roadmap O15, owner 2026-10-25: "a factor, for every
+    /// Local winds (roadmap O15, decided 2026-10-25: "a factor, for every
     /// wind case"): spans whose wind is the weather case's times a factor
     /// of their own (e.g. 1.2 on an exposed ridge, 0.7 in a sheltered
     /// valley), in every weather case with wind, wherever the case's wind
@@ -2926,7 +2926,7 @@ pub struct Section {
     /// takes the case's wind (factor 1). Line file version 9.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub wind_factors: Vec<SpanWind>,
-    /// Local ice (owner 2026-11-03, with the structures' local
+    /// Local ice (decided 2026-11-03, with the structures' local
     /// conditions): spans whose ice (and wet snow) is the weather case's
     /// times a factor of their own, in every case with ice
     /// ([`Section::ice_factor`]); a span not listed takes the case's.
@@ -3164,7 +3164,7 @@ pub fn bundle_point(q: Point, a: Point, b: Point, offset: [f64; 2]) -> Point {
 
 impl Section {
     /// The piece of this section from point `from` to point `to` (spans
-    /// `from..to`), as section `id` (owner, 2026-10-27: a section split
+    /// `from..to`), as section `id` (decided 2026-10-27: a section split
     /// where an imported variant's stretch ends): its span points, spreads
     /// and local winds of those spans (renumbered), its stringing — a
     /// clipped-in section's lengths of those spans, a sag given in a span

@@ -36,7 +36,7 @@
 //! **rolls**: in each weather case, the stringing state included, its
 //! unstressed length is shared out over frictionless sheaves at the
 //! suspension clamps, the wire's tension equal on both sides of each (the
-//! default, owner decision 2026-10-25), or — simplified, the line's
+//! default, decision 2026-10-25), or — simplified, the line's
 //! calculation options — so that every span has the same horizontal
 //! tension.
 
@@ -202,7 +202,7 @@ pub struct SectionShape {
     pub support_stiffness: Option<SupportStiffness>,
     /// At every point of the section, a pivoting post's hinge holding it by
     /// its friction, as solved (none: frictionless, no pivoting post, or
-    /// not solved by finite elements; owner, 2026-11-15).
+    /// not solved by finite elements; decided 2026-11-15).
     pub hinges: Vec<Option<HingeState>>,
 }
 
@@ -316,7 +316,7 @@ pub struct HingeState {
     pub turn_deg: f64,
 }
 
-/// Solves `built` with the hinge friction of its pivoting posts (owner,
+/// Solves `built` with the hinge friction of its pivoting posts (decided
 /// 2026-11-15: "keep it frictionless for now with an option to add it if
 /// needed"): stick and slip about each post's axis. Every hinge first
 /// sticks — the post held where it is given to point by a stiff bar across
@@ -556,7 +556,7 @@ pub(crate) fn oblique_span_load(
 /// `along` (a plan unit vector): weight and ice down, and the case's full
 /// wind pressure square to the wire in plan, as on the spans
 /// ([`span_load`]), pushed to the side of the line the case's wind blows
-/// to (physics review 2026-10-26, owner-approved: before, the wire took
+/// to (physics review 2026-10-26, approved: before, the wire took
 /// only the part of the across-line wind normal to it, by cos² of the
 /// angle between the wind and its normal, so a jumper across the line
 /// took almost none — unsafe for its clearances, since a wind along the
@@ -564,7 +564,7 @@ pub(crate) fn oblique_span_load(
 /// pushed ahead. Without a direction, as [`span_load`]. For wires whose
 /// own direction does not tell the line's (jumpers).
 ///
-/// A case with a wind at an angle (owner 2026-11-15): the one wind from
+/// A case with a wind at an angle (decided 2026-11-15): the one wind from
 /// its direction relative to the line there (`along`), each piece the
 /// part normal to it by the law of `options` (and its friction).
 pub(crate) fn wire_load_in_line_wind(
@@ -810,7 +810,7 @@ impl LocalWinds {
             return None;
         }
         let n = section.points.len().saturating_sub(1);
-        // Each span's wind and ice times its factors (local ice, owner
+        // Each span's wind and ice times its factors (local ice, decided
         // 2026-11-03).
         let local = |c: &WeatherCase, s: usize| {
             c.with_wind_factor(section.wind_factor(s))
@@ -848,7 +848,7 @@ struct Reference {
     /// the length grew without adding weight (a permanent stretch, the
     /// stress-strain curves' strain, the core alone past the transition).
     /// The elements carry the cable's weight times this over their thermal
-    /// factor: a span weighs the same hot or cold (owner decision
+    /// factor: a span weighs the same hot or cold (decision
     /// 2026-10-21).
     weight_scale: Vec<f64>,
     /// Per what metre the elements carry the ice and wind (the line's
@@ -892,10 +892,10 @@ fn span_load_scaled(
 
 /// [`span_load_scaled`] split as the finite elements carry it: per unit of
 /// an element's unstressed length the cable's own weight times `scale`;
-/// per metre of the stretched (real) wire the ice and wind (owner decision
+/// per metre of the stretched (real) wire the ice and wind (decision
 /// 2026-10-21: they act on the conductor as it is, longer by its elastic
 /// strain; [`ohl_wirefe::CableElement::stretched_load`]). With `per`
-/// [`crate::LoadsPer::Unstretched`] (the solver option, owner decision
+/// [`crate::LoadsPer::Unstretched`] (the solver option, decision
 /// 2026-10-21) the ice and wind too per unit of unstressed length, as
 /// before: none per stretched metre.
 ///
@@ -964,7 +964,7 @@ enum Shape {
     Strain,
     /// Two strings from the structure to the clamp, in the middle.
     VString,
-    /// A **pivoting post** in the middle (owner, 2026-11-15): a hinged post
+    /// A **pivoting post** in the middle (decided 2026-11-15): a hinged post
     /// and its brace(s) from the structure to the clamp, their bases on one
     /// line — the axis it turns about freely, nothing in the assembly
     /// holding it there (one brace, or braces whose bases line up with the
@@ -1215,7 +1215,7 @@ fn holders_of(line: &Line, section: &Section) -> Result<Vec<Holder>, LineError> 
                 });
                 first.is_none_or(|x| x.id == section.id)
             };
-            // A pivoting post's hinge friction (owner, 2026-11-15), per
+            // A pivoting post's hinge friction (decided 2026-11-15), per
             // subconductor as the model's loads.
             let friction = (shape == Shape::Pivot)
                 .then(|| {
@@ -2613,7 +2613,7 @@ fn shared_out(
 
 /// The reference's unstressed length shared out between the spans between
 /// `clamps` over frictionless sheaves in `case` ([`ohl_sagtension::sheaves`],
-/// owner decision 2026-10-25): the wire's tension (along it, at the
+/// decision 2026-10-25): the wire's tension (along it, at the
 /// clamp: |force| of the span's catenary there, with its load — own
 /// weight, ice, wind) equal on both sides of every suspension clamp. One
 /// unknown, the first span's horizontal tension (from `guess`, the
@@ -2828,7 +2828,7 @@ fn in_the_blocks_at_stringing(
 }
 
 /// The cable as strung in `section`: its own weight per metre of
-/// unstressed cable at the section's stringing temperature (owner decision
+/// unstressed cable at the section's stringing temperature (decision
 /// 2026-10-21). The data sheet's weight is at its reference temperature
 /// ([`Cable::mass_reference_temperature`], 20 °C unless the cable gives
 /// one); at the stringing temperature \\( t_s \\) a metre of the cable holds
@@ -2972,7 +2972,7 @@ pub fn solve_section_span_cases_coupled(
 }
 
 /// Solves one section of a line in a weather case with the wire of span
-/// `span` (0 = first) gone: a **broken wire** (roadmap O9, owner
+/// `span` (0 = first) gone: a **broken wire** (roadmap O9, decided
 /// 2026-10-19 and 2026-10-25), for the security loads of the design
 /// codes.
 ///
@@ -3015,7 +3015,7 @@ pub fn solve_section_broken(
 }
 
 /// [`solve_section_broken`] with the wires of several spans `spans` (0 =
-/// first) gone together in one solve (owner 2026-11-03: a load case may
+/// first) gone together in one solve (decided 2026-11-03: a load case may
 /// break several wires at once): no element in any of them; a point
 /// between two broken spans holds no wire (its strings hang under their
 /// own weight, as a section end next to a broken span). Each piece of
@@ -3251,7 +3251,7 @@ pub fn solve_line_broken(
     solve_line_broken_spans(line, library, case, &[(section, vec![span])], budget)
 }
 
-/// [`solve_line_broken`] with several wires broken together (owner
+/// [`solve_line_broken`] with several wires broken together (decided
 /// 2026-11-03): per section listed, its spans (0 = first) broken in one
 /// solve ([`solve_section_broken_spans`]); the other sections as they
 /// are. A section listed twice has its spans joined. One result per
@@ -3888,7 +3888,7 @@ fn solve_fe(
         on_core_branch,
         &wire_tensions(&built, &solution, cases),
     ));
-    // Above the wire's strength (owner, 2026-10-22).
+    // Above the wire's strength (decided 2026-10-22).
     flags.extend(rts_flags(&spans, cable));
     // What the permanent state says of itself (the creep at elevated
     // temperature: the user's law, or none).
