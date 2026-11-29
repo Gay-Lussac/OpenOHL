@@ -11300,7 +11300,7 @@ So:
   The exact treatment — the line solved with the one-sided condition —
   exists (broken and removed wires) and is named there.
 
-Decided on the way (the brief left them open):
+Decided on the way (left open until then):
 
 - *Back* and *ahead* are the span before and after the point **in its
   section's order of points** (not the line's direction); a section end
@@ -11988,7 +11988,7 @@ would make the arcs' ground check faster at the cost of precision.
 
 ## 2026-11-04
 
-**The conductor surface gradient, 2D only** (owner, 2026-11-04: "yes go
+**The conductor surface gradient, 2D only** (**Decision (2026-11-04):** "yes go
 ahead with 1-4 but only for the 2D cuts for the noise do not apply it in
 3D as these are different usage. also please cite properly hvlbuzz in
 the theory for the validation as it's open source and they have been of
@@ -12004,7 +12004,7 @@ development, not approved yet.
   \( r/k \), \( k = 1 + 2\sin(\pi/n) \) (the placement first suggested,
   hvlbuzz's) leave a ripple of some 0.3 % between the collocation points
   that does not fall with more charges; at 0.3 r it falls as
-  \( 0.3^n \). **8 charges** by the owner's rule: the smallest count
+  \( 0.3^n \). **8 charges** by the rule decided: the smallest count
   within 0.05 % of 64 on every benchmark (cross-sections within 0.01 %,
   closed forms 0.03 %); a setting.
 - **The average maximum** per bundle (what the noise formulas take), the
@@ -12015,13 +12015,13 @@ development, not approved yet.
   `electrical-066…073` (236 cases). hvlbuzz cited with its authors as its
   `Cargo.toml` names them, FKH, its repository, documentation and
   licence (GNU GPL version 3 — the earlier "GPL-3.0-or-later" corrected:
-  the project states version 3, no "or later"), with the owner's thanks,
+  the project states version 3, no "or later"), with thanks,
   in the theory, the validation page and the benchmark files.
 - Markt and Mengele's original publication not found in a readable
   source: the formula derived in the theory page instead, the source to
   add. No published worked example found yet.
 **Vertical and radial clearances: every step counted, Stop at once, the
-corridor test faster** (owner, 2026-11-04: "i'm trying the radial
+corridor test faster** (reported 2026-11-04: "i'm trying the radial
 clearances but the time estimation said it should be done 0sec left on
 [a real line] after around 800 seconds and clicking stop does nothing.
 can you investigate" … "okay just make it count and look if it can be
@@ -12047,14 +12047,14 @@ to improve it"). Built, in active development, not approved yet.
   225 s, vertical 69 s → 45 s, the findings compared in full and
   identical (`docs/development/performance.md`). The ground check of the
   swing arcs (some 3 min there) is left: faster only with a coarser arc
-  tolerance (the owner's decision, not taken).
-- One pass over the points for every rule, wind position and arc (the
-  owner's direction) was already how both windows check (2026-10-27);
+  tolerance (awaiting a decision, not taken).
+- One pass over the points for every rule, wind position and arc (as
+  asked) was already how both windows check (2026-10-27);
   with rules of several calculations the points are read once per
   calculation (each its own step, said "calculation 1 of 2").
 
 **A circuit's current in the line; the Thermal rating in four pages; one
-step from a current to the clearance** (owner, 2026-11-04: "go ahead
+step from a current to the clearance** (**Decision (2026-11-04):** "go ahead
 with 1-3 and also review the thermal menu as all the others in the app
 with a setup and result and explanations of the workings (maybe also
 separate the 4 things that work in 4 sub menus)"). Built, in active
@@ -12104,7 +12104,7 @@ development, not approved yet.
   tolerance here); they share every other option.
 - No thermal formula changed; no plugin touched.
 
-**A weld's size and length; the plate checks** (owner, 2026-11-04: "add
+**A weld's size and length; the plate checks** (asked 2026-11-04: "add
 weld size and length and the plate checks"). Built, in active
 development, not approved yet.
 
@@ -12131,8 +12131,9 @@ development, not approved yet.
   ([theory](../theory/joint-plates.md)).
 
 **The structures' local ice in every iced case taking the local
-conditions; the wind study a structure's local condition** (owner,
-2026-11-04: "yes apply local ice too, and make the wind study local").
+conditions; the wind study a structure's local condition** (**Decision
+(2026-11-04):** "yes apply local ice too, and make the wind study local";
+the wind study's column had been left awaiting a decision on 2026-11-03).
 Built, in active development, not approved yet.
 
 - **Local ice.** A load case taking the local conditions (its
@@ -12184,7 +12185,7 @@ Built, in active development, not approved yet.
   values). The group-based path in the check is removed.
 
 **The Detail view: smooth close-up, Edit without asking again, welded
-plates, a member's roll, gauge lines from the holes** (owner,
+plates, a member's roll, gauge lines from the holes** (asked
 2026-11-04). Built, in active development, not approved yet.
 
 - **The close-up smooth again** ("the joint view is a bit laggy now on
@@ -12244,12 +12245,12 @@ plates, a member's roll, gauge lines from the holes** (owner,
 
 **Load cases, step 5: the Load cases library as a form, per-pylon sets,
 one rule for the local conditions, OHL-Structure takes the library's
-cases** (owner, 2026-11-03: "design it so that it's easy to understand
+cases** (asked 2026-11-03: "design it so that it's easy to understand
 and use for a human (load cases for structure and load cases library)
 the library should be where the load cases are saved then on each pylon
 you should have a load case for structure that can be different per
-structure and composed of cases from the library"; for OHL-Structure the
-owner chose "The library's cases"). Built, in active development, not
+structure and composed of cases from the library"; for OHL-Structure,
+**Decision (2026-11-03):** "The library's cases"). Built, in active development, not
 approved yet.
 
 - The Load cases library is a form (weather from the project's list,
@@ -12284,7 +12285,7 @@ approved yet.
 the structure wind's direction, ice and snow on the structures, per-pylon
 sets** (step 4 of the approved local-conditions and load-case design, the
 core; the form in the Load cases library and OHL-Structure's use of the
-library cases come next). The owner: "a removed conductor option and
+library cases come next). **Decision (2026-11-03):** "a removed conductor option and
 broken is only used for actually broke cables"; "a load case should be
 able to apply ice and snow on a pylon structure"; "on each pylon you
 should have a load case for structure that can be different per
@@ -12322,7 +12323,7 @@ development, not approved yet.
   checked against the library when the loads are computed.
 
 **Use local conditions, one switch per check; weather case groups only
-for picking cases** (owner, 2026-11-03: "maybe it's easier to remove the
+for picking cases** (asked 2026-11-03: "maybe it's easier to remove the
 groups entirely and just have wind for static and wind for internal
 clearances, with ice on the tower, and ice and wind on the sections and
 to have the button to overwrite the values"; the proposal's step 3,
@@ -12348,8 +12349,9 @@ approved). Built, in active development, not approved yet.
 - A group's wind study column (`structure_wind`) stays as it was, taken
   by Internal clearances with the switch ticked, its runs on the line as
   written (its pressure is the case's, not times the structures'
-  factors) — for the owner to decide whether it becomes a structure's
-  local condition.
+  factors) — awaiting a decision whether it becomes a structure's
+  local condition. Superseded on 2026-11-04: see [the wind study a
+  structure's local condition](#2026-11-04).
 - The structures' and sections' `weather_groups` are read and kept, no
   longer read by the checks (a run notes them once); the Structures and
   Sections tables' **weather groups** columns are gone. The Structures
@@ -12365,7 +12367,7 @@ approved). Built, in active development, not approved yet.
 - Time: each check's last run with and without the local conditions is
   shown in the switch's hover (measured, the project's rule).
 
-**Steel pole shafts by ASCE/SEI 48-19** (owner, 2026-11-03: "Can you look
+**Steel pole shafts by ASCE/SEI 48-19** (asked 2026-11-03: "Can you look
 in the code what would apply for pole structures and start implementing
 it", then "What code would be needed for the polygonal or round
 structures?" and the standard given). ASCE 10-97 covers latticed
@@ -12384,7 +12386,7 @@ force and of the torsion added at one point. Not yet: the net section
 in tension, slip joints, base plates, anchor bolts, arms, several plies.
 ([theory](../theory/asce48.md))
 
-**Bolt tools that keep the design code** (owner, 2026-11-03: "Can the
+**Bolt tools that keep the design code** (asked 2026-11-03: "Can the
 tool to add bolts or move them on joints or members actually take the
 codes into account and either snap on existing lines or offer to create
 a new one that respect the norm? … And if the code changes that it adapts
@@ -12402,8 +12404,9 @@ bolt layout form show the minimums and the force used. Connections may
 say `rolled_edge = true` (none: sheared, the larger minimum).
 
 **ASCE 10-97: the connection and end-restraint rules brought onto the
-safe side, as the standard says** (owner, 2026-11-03: "Please fix them to
-be on the safe side and according with the code"):
+safe side, as the standard says** (**Decision (2026-11-03):** "Please
+fix them to be on the safe side and according with the code" — the
+points left awaiting a decision in the theory page's entry below):
 
 - two bolts or more onto a **gusset plate only** no longer restrain the
   end (3.7.4.5, C3.7.4 (c));
@@ -12420,7 +12423,7 @@ be on the safe side and according with the code"):
   several gauge lines with their gauges: the least of the outer line's
   block times the lines (equal shares, 4.1) and the block of all lines;
   without gauges, the outer line alone (said);
-- **up to three gauge lines** in a connection (owner, 2026-11-03: "On big
+- **up to three gauge lines** in a connection (asked 2026-11-03: "On big
   profiles up to 3 lines might be needed"; was 1 or 2): the file check,
   OHL-Structure's bolt layout (every second line staggered by half a
   pitch) and the checks;
@@ -12444,7 +12447,7 @@ shows a plate connection as not restrained; onto a member it leaves the
 restraint not given (the check works it out).
 
 **ASCE 10-97: the whole calculation on its own theory page; one constant
-corrected** (owner, 2026-11-03: "make sure the theory is complete for this
+corrected** (asked 2026-11-03: "make sure the theory is complete for this
 code's calculation in the docs based on the asce 10 97 we can not just
 have the code as reference and no explanation of the functions on side of
 the program"). [Member capacities by ASCE 10-97](../theory/asce10.md)
@@ -12457,7 +12460,9 @@ code was read against the standard's text clause by clause:
   144 Ψ/√f_y = 377.3/√f_y (Eq. 3.7-2, Ψ = 2.62); the code had 378/√f_y
   (a member with w/t between the two now takes the elastic F_cr, lower
   by at most 0.1 %);
-- **not on the safe side, documented, left for the owner to decide**:
+- **not on the safe side, documented, left awaiting a decision**
+  (superseded on 2026-11-03: see [the connection and end-restraint rules
+  brought onto the safe side](#2026-11-03), above):
   two bolts onto a gusset plate taken as restraining the end (3.7.4.5 and
   C3.7.4 (c) say a connection only on a gusset plate does not); "larger
   area" in place of C3.7.4 (b)'s stiffness I/L against the sum of the
@@ -12469,7 +12474,7 @@ code was read against the standard's text clause by clause:
   (3.7.1) not checked.
 
 **Torsional and torsional-flexural buckling in the ASCE 10-97 check**
-(owner, 2026-11-03: "is it written in the norm when a profile knicks and
+(asked 2026-11-03: "is it written in the norm when a profile knicks and
 turn at the same time in the failure modes?", then "Go ahead with the
 code build"; the standard's text given for the local documents). ASCE
 10-97 checks single angles for flexural and local buckling only (its
@@ -12481,7 +12486,7 @@ L/r_t, channels and two angles back to back (3.9.5) by L/r_tf (Eqs.
 3.8-1, 3.8-2 with C3.8's mixed ends); closed sections flexural only
 (3.9.7); a `general` profile not checked, said (3.9.8). Conservative:
 K_t 1 (free to warp over the whole length), built-up shapes' warping
-constant 0; both said when they govern. Where it sits (owner: "should it
+constant 0; both said when they govern. Where it sits (asked: "should it
 be in the core though or part of a code?"): the shear centre, warping
 constant and symmetry are geometry, in the section library for any code
 (a later SIA 263 check takes the same); the clauses are ASCE 10-97's, in
@@ -12491,7 +12496,7 @@ and 16. ([theory](../theory/asce10.md))
 ## 2026-11-02
 
 **Field plan templates; the field-presets report one cut at a time
-(owner, 2026-11-02: "Run it on [a real line] to check then add a field in
+(asked 2026-11-02: "Run it on [a real line] to check then add a field in
 the check window with all relevant presets required and also prepare a
 preset template for the export plans (where we can put a logo, choose
 the point class and dxf or tin we want to see in the cut and define the
