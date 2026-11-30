@@ -1692,7 +1692,11 @@ fn a_reference_along_the_axis_gives_no_nan() {
     let library = example_library();
     let s = ohl_structure_link::export_structure(&text, &library, None, &[]).unwrap();
     let m = s.members.iter().find(|m| m.id == "m-RHS").unwrap();
-    assert!(m.axes.iter().flatten().all(|x| x.is_finite()), "{:?}", m.axes);
+    assert!(
+        m.axes.iter().flatten().all(|x| x.is_finite()),
+        "{:?}",
+        m.axes
+    );
     let plain = ohl_structure_link::member_axes([0.0, 0.0, 5.0], [4.0, 3.0, 5.0], None, 0.0);
     assert_eq!(m.axes, plain);
     assert!(
@@ -1719,8 +1723,16 @@ fn ifc_refuses_a_direction_of_no_length() {
     let s = structure(&text, &example_library(), &example_bolts(), None).unwrap();
     let mut b = s.clone();
     b.bolts[0].axis = [0.0; 3];
-    assert!(ifc::ifc(&b, &IfcOptions::default()).unwrap_err().contains("no axis"));
+    assert!(
+        ifc::ifc(&b, &IfcOptions::default())
+            .unwrap_err()
+            .contains("no axis")
+    );
     let mut p = s;
     p.joint_plates[0].normal = [f64::NAN; 3];
-    assert!(ifc::ifc(&p, &IfcOptions::default()).unwrap_err().contains("no normal"));
+    assert!(
+        ifc::ifc(&p, &IfcOptions::default())
+            .unwrap_err()
+            .contains("no normal")
+    );
 }
