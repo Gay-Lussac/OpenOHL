@@ -8,6 +8,56 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-11-30 (joint layout: a plate's thickness by the checks where load cases exist — decision 23, L34)
+
+Built, in active development, not approved yet (roadmap O44 L34;
+[theory](../theory/joint-layout.md#a-plates-thickness-by-the-checks-where-load-cases-exist-decision-23)).
+
+- **Decision (2026-11-29):** *"23 ok"* — as recommended: without load
+  cases the checks do not choose a plate's thickness (the least thickness
+  and the bound of its free length do, said); with load cases they
+  choose from the practice's stock list, and a bent plate no listed
+  thickness makes pass is not planned.
+- **Open question 37, taken as recommended (2026-11-29)** until decided:
+  the thinnest listed thickness whose bend stays below yield with the
+  whole eccentricity is preferred; a plate whose bend passes only at
+  yield is taken only where no listed thickness keeps it below, said in
+  the run's notes.
+- **Built** (`plate_by_checks::after_run`, between the run and Solve
+  the clashes after the run; `LayoutSettings::thickness_by_checks`, on
+  by default, off in `plates_before_l34`): the written file solved with
+  its load cases (its own, else the table given), the joint checks' rows
+  worked out by the structure's code plugin as in the results; each
+  plate whose plate buckling row or bend row fails, or whose bend is at
+  yield, weighed at every thicker listed thickness (the same file with
+  only that thickness changed, the same forces); the thinnest that passes
+  asked of the plan of its joint — `PlanCtx::thick` (member → thickness
+  and why) —, a bent plate none makes pass refused — `PlanCtx::no_bend`
+  (member → why), its end left for a hand detail with the reason; the
+  joints concerned — only they, on the file as written, and only joints
+  this run wrote — laid out again and the written file checked again,
+  at most four rounds (`ROUNDS`, the program's bound). What still fails
+  as written is said in the run's notes with the reason (a row that
+  still fails at the thickest listed thickness; a row that does not
+  change with the plate's thickness — not traced yet).
+- **The planner's inputs.** What the checks asked is carried by the
+  settings (`LayoutSettings::by_checks`) from the rounds to the run,
+  which hands each joint its own part as `PlanCtx::thick` and
+  `PlanCtx::no_bend` — in a plan's key. The carried value itself is not
+  read by the planner and is left out of the settings' text and
+  comparison, so that a joint nothing was asked of keeps its plan from
+  one round to the next. A joint something was asked of is planned on
+  its own, never from its kind's plan.
+- **Not a changed calculation**: the check rows are the code plugin's,
+  unchanged. A plate made thicker puts its members farther out of the
+  flange — marked NOT ON THE SAFE SIDE in its note as every plate
+  thicker than its legs.
+- **No core, interface, plugin or format change.** Lay out joints: the
+  tick "Plate thickness by the checks (with load cases)"; command line:
+  `ohl-structure-layout run --no-thickness-by-checks`.
+- **Measured** (the eight private towers, each with a load table of one
+  case; against the same run without the step): 2 285 plates had a plate buckling or a bend row; 458 ends lie on a plate the checks made thicker (plates of 6 mm 3 565 to 3 225, 8 mm 620 to 642, 10 mm 420 to 514, 12 mm 164 to 241, 15 mm none to 25, 20 mm none to 29), 19 ends were refused a bent plate (bent plates 585 to 527), the joints concerned were laid out again twice a tower (17 rounds in all), and 160 plates still fail one of the two rows as written (a row failing at 20 mm too, or one that does not change with the plate's thickness — not traced yet); no bend is left at yield. Joints whole 3 420 to 3 392 of 6 852 (28 lost, none gained: a thicker plate moves its members out, a refused bend leaves its end), ends laid out 12 752 to 12 710, plates 5 072 to 4 966, clashes left 182 as before. The review's rows on the written files, every member at its bolts' capacity, failing at 100 / 20 / 10 %: bends 585 / 392 / 272 of 585 to 525 / 301 / 196 of 527, plate buckling 2 208 / 408 / 117 of 2 246 to 2 150 / 296 / 66 of 2 225, holding bolts 3 127 / 289 / 24 of 4 509 to 3 069 / 248 / 25 of 4 467. Time: the run's CPU 44 % more (3 161 to 4 546 s on the eight towers; the step itself 286 s by the clock in all, about 36 s a tower). Without a load table the smallest tower's file is byte for byte the one before, with the note.
+
 ## 2026-11-29 (the reference state of the structures: each section's own case, first in the list)
 
 Built, in active development (not approved yet).
