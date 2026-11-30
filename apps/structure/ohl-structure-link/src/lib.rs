@@ -142,6 +142,9 @@ mod plane_hosts_tests;
 pub mod plane_rolls;
 #[cfg(test)]
 mod plane_rolls_tests;
+pub mod plate_by_checks;
+#[cfg(test)]
+mod plate_by_checks_tests;
 mod plate_checks;
 #[cfg(test)]
 mod plate_checks_tests;
@@ -188,14 +191,14 @@ pub use export::{
 pub use in_line::{InLine, in_line_pieces};
 pub use joint_groups::{DOES_NOT_FIT, DOES_NOT_FIT_ASSUMED};
 pub use joint_layout::{
-    BEND_RADIUS_RATIO, BEND_SMALL_MAX, BendPlan, BoltArea, CUT_TRIES, EdgeRule, EndPlan, GAP_START,
-    HoldPlan, Join, JoinKind, JointPlan, LAP_BOLTS_MAX, LAPPED, LayoutSettings, NODE_LIMIT,
-    NOT_HELD_PLAN, NOT_PULLED_LINE, Onto, OwnPlane, PLATE_FREE_RATIO, PLATE_LEAST_START,
-    PLATE_STOCK_START, PULL_BACK_START, PULL_FLAT_BOLTS, PULL_FLAT_LINE, PULL_FLAT_START,
-    PULLED_FLAT, PlatePlan, RAISED_BY_BOUND, RANGE_PRECISION, RangeSearch, Reach, SHARED,
-    SHARED_NOT, SHIFT_LIMIT_START, SPLICE_UNKNOWN, TILT_MAX, bend_radius, flat_turns,
-    hand_cut_floor, hosts_to_name, hosts_to_name_by, joins_of, mm_text, plan_joint,
-    plan_joint_except, plan_joint_with, splice_unknown, weld_throat,
+    BEND_BY_CHECKS, BEND_RADIUS_RATIO, BEND_SMALL_MAX, BendPlan, BoltArea, CUT_TRIES, EdgeRule,
+    EndPlan, GAP_START, HoldPlan, Join, JoinKind, JointPlan, LAP_BOLTS_MAX, LAPPED, LayoutSettings,
+    NODE_LIMIT, NOT_HELD_PLAN, NOT_PULLED_LINE, Onto, OwnPlane, PLATE_FREE_RATIO,
+    PLATE_LEAST_START, PLATE_STOCK_START, PULL_BACK_START, PULL_FLAT_BOLTS, PULL_FLAT_LINE,
+    PULL_FLAT_START, PULLED_FLAT, PlatePlan, RAISED_BY_BOUND, RAISED_BY_CHECKS, RANGE_PRECISION,
+    RangeSearch, Reach, SHARED, SHARED_NOT, SHIFT_LIMIT_START, SPLICE_UNKNOWN, TILT_MAX,
+    bend_radius, flat_turns, hand_cut_floor, hosts_to_name, hosts_to_name_by, joins_of, mm_text,
+    plan_joint, plan_joint_except, plan_joint_with, splice_unknown, weld_throat,
 };
 pub use joint_order::{JointOrder, Zone, joint_order};
 pub use joint_sheet::{
