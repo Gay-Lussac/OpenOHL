@@ -1158,7 +1158,10 @@ pub fn wind_plates(
                 no_joint.push(format!("{}/{id}", j.id));
                 continue;
             };
-            let (Some(normal), area) = (plane_normal(outline), polygon_area(outline)) else {
+            let (Some(normal), area) = (
+                plane_normal(outline),
+                ohl_bom::structure::polygon_area(outline),
+            ) else {
                 no_outline.push(format!("{}/{id}", j.id));
                 continue;
             };
@@ -1195,18 +1198,6 @@ fn first_ten(list: &[String]) -> String {
         s.push_str(", …");
     }
     s
-}
-
-/// The area of a plane polygon in 3D (Newell's method), m².
-fn polygon_area(outline: &[[f64; 3]]) -> f64 {
-    let mut n = [0.0; 3];
-    for k in 0..outline.len() {
-        let (a, b) = (outline[k], outline[(k + 1) % outline.len()]);
-        n[0] += (a[1] - b[1]) * (a[2] + b[2]);
-        n[1] += (a[2] - b[2]) * (a[0] + b[0]);
-        n[2] += (a[0] - b[0]) * (a[1] + b[1]);
-    }
-    0.5 * (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt()
 }
 
 /// The perimeter of a profile's outline (its outer edge, an angle's
