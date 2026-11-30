@@ -14,6 +14,7 @@ pub mod grid;
 pub mod memory;
 pub mod pattern;
 pub mod text;
+pub mod time;
 pub mod units;
 
 /// Version of the OpenOHL core.
