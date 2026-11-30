@@ -807,6 +807,9 @@ with its own pull, its `from` end's section's case. These are said in
 the results; they matter only where neighbouring sections were surveyed
 in different weather, and their error is that of the case difference on
 the shared part alone.
+Kept as line file version 24 (`reference.each_section`, written only by
+a line with this choice); the times measured are in the
+[user guide](../user-guide/calculation-level.md#each-sections-own-case).
 
 **A structure between sections in different cases** carries the wires
 of each section in that section's case (exact, through the loop), but

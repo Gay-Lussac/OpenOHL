@@ -4,7 +4,9 @@
 
 (2026-11-26, roadmap O44 L31; built, in active development, not approved
 yet.) **What it is for:** the [automatic joint layout](joint-layout.md)
-lays most of a tower's joints out, not all. **Design › Review the joints
+does not lay out every joint yet — on the eight private towers it is
+measured on, about half of the joints it can lay out are laid out whole
+([its status](joint-layout.md)). **Design › Review the joints
 left…** lists every joint it did not lay out whole, with why, grouped by
 reason, so that an engineer can go through the rest quickly: see each one
 in the Detail view, lay it out or solve its clashes from there, detail it

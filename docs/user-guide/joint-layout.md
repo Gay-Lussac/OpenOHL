@@ -2,6 +2,15 @@
 
 ![The Lay out joints window: the joints, the settings, the preview with what changes, the joints left for a hand detail and a joint's close-up before and after](../images/structure-tools/tool-lay-out-joints.png)
 
+> **Status (2026-11-30): the automatic layout does not lay out every
+> joint yet.** On the eight private towers it is measured on, it lays out
+> about half of the joints it can lay out whole — 3 420 of 6 365 (53.7 %,
+> 2026-11-29; 3 392 with one load case a tower and the plates' thickness
+> chosen by the checks, 2026-11-30). The rest is listed with its reason in
+> [Review the joints left](joint-review.md) for a person to detail or
+> check. Its results are proposals to check: built, in active
+> development, not approved yet.
+
 (2026-11-18; built, in active development.) **What it is for:** places
 the member ends of a tower's joints so that they physically fit — no
 steel through steel — once the members are chosen: each end pulled back
@@ -478,10 +487,12 @@ without it, and — should that lay out less still — with its laps again,
 the better of the two kept. Nothing to set; the run's result simply has
 fewer laps that cost a plate elsewhere.
 
-Not built yet of the review's ten recommendations (roadmap O44 L34): one
-bolt through two redundants and the member they bolt onto, clipped
-corners, one basis for the minimum distances, and the bent plates' own
-rule.
+Not built yet of the review's ten recommendations (roadmap O44 L34):
+clipped corners and one basis for the minimum distances. (One bolt
+through two light ends and the flange between them is built since
+2026-11-29, [below](#one-bolt-through-two-light-ends); the bent plates'
+rule since 2026-11-30, with [the plate thickness by the
+checks](#plate-thickness-by-the-checks).)
 
 ![Joint details on an invented joint as the layout left it before L34: a light one-bolt diagonal D1 arriving over the heel of a leg's flange, on a plate G1 that nothing holds — the panel says the joint needs a hand detail because nothing holds the plate](../images/structure-tools/lap-first-before.png)
 
@@ -692,6 +703,15 @@ is on by default.
   row, how many ends are on a plate made thicker, how many were refused
   a bent plate, how many rounds, what still fails as written and why,
   and the time it took (measured).
+- **Open questions** (roadmap O44 L34, each with its recommendation):
+  37, a bend passing only at yield (taken as recommended 2026-11-29: a
+  thickness keeping the bend below yield preferred, as above); 38, the
+  joints whole the step costs (28 of 3 420 on the eight towers) —
+  recommended: keep it on by default, the tick and the flag turn it off;
+  39, the plates still failing as written (160 of 2 285) — recommended:
+  trace first the rows that do not change with the plate's thickness,
+  then leave a flat plate no listed thickness makes pass for a hand
+  detail as a bent plate's is (today it is only said).
 
 ### Ends a few degrees off bolted flat
 
