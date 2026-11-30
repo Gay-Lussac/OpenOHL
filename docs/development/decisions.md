@@ -58,6 +58,56 @@ Built, in active development, not approved yet (roadmap O44 L34;
 - **Measured** (the eight private towers, each with a load table of one
   case; against the same run without the step): 2 285 plates had a plate buckling or a bend row; 458 ends lie on a plate the checks made thicker (plates of 6 mm 3 565 to 3 225, 8 mm 620 to 642, 10 mm 420 to 514, 12 mm 164 to 241, 15 mm none to 25, 20 mm none to 29), 19 ends were refused a bent plate (bent plates 585 to 527), the joints concerned were laid out again twice a tower (17 rounds in all), and 160 plates still fail one of the two rows as written (a row failing at 20 mm too, or one that does not change with the plate's thickness — not traced yet); no bend is left at yield. Joints whole 3 420 to 3 392 of 6 852 (28 lost, none gained: a thicker plate moves its members out, a refused bend leaves its end), ends laid out 12 752 to 12 710, plates 5 072 to 4 966, clashes left 182 as before. The review's rows on the written files, every member at its bolts' capacity, failing at 100 / 20 / 10 %: bends 585 / 392 / 272 of 585 to 525 / 301 / 196 of 527, plate buckling 2 208 / 408 / 117 of 2 246 to 2 150 / 296 / 66 of 2 225, holding bolts 3 127 / 289 / 24 of 4 509 to 3 069 / 248 / 25 of 4 467. Time: the run's CPU 44 % more (3 161 to 4 546 s on the eight towers; the step itself 286 s by the clock in all, about 36 s a tower). Without a load table the smallest tower's file is byte for byte the one before, with the note.
 
+## 2026-11-29 (Load cases: ice and wind on single spans)
+
+Built, in active development (not approved yet).
+
+**Decision (2026-11-29):** "go ahead with the ice and wind on a single
+span." The design codes' unbalanced cases — ice reduced on the spans on
+one side of a support, ice on the cross-arms on one side of its centre
+line, a fictitious overload on the spans in one direction, the wind on
+the spans to one side — could not be written: a load case put one
+weather case on the whole line. What follows:
+
+- **The format** (`.ohllc` version 8, written only when a case uses it;
+  every older file and every case without it read and solved bit for
+  bit as before): a case's **span rules** (`[[case.spans]]`) relative to
+  the structure the loads are for — `side` (back, ahead, both), `spans`
+  (the n next to it), `wires` (all, phases, earth), `wire_side` (left,
+  right of the centre line), `sets`, `circuit`; `ice` (a factor on the
+  ice **load**: the codes give their unbalanced ice as a share of the
+  load; a thickness is turned into the one weighing that much, so the
+  iced diameter follows), `wind`, `weight` (× each wire's own weight);
+  the first rule taking a span of a wire gives it. Designed general, for
+  the unbalanced cases of other codes too; the core knows no code's
+  factors.
+- **Both ways by default** (`mirror = true`): a code's "one side" may be
+  either; each way is its own case and the checks keep the worst — the
+  safe side. `mirror = false` solves as written, said in the notes.
+- **Each structure its own solve**: the rules are relative to the
+  structure, so each structure takes the line solved with them about
+  itself and keeps only its own loads. At calculation level 2 the
+  structures whose sections are apart share a line solve (exact: the
+  sections are independent); at level 3 and 4 one coupled solve per
+  structure (the structures' deflection couples the sections). The
+  spans are counted along the sections through the structure (exact at
+  level 2; at level 3 and 4 marked NOT ON THE SAFE SIDE with what is
+  left out, why and what makes it safe).
+- **In the solve** (`ohl_line::Section::case_spans`, never in files): a
+  span's own case, clipped in; the strings at a point take the larger
+  wind of its spans (conservative); the stretch of the after-creep and
+  after-load conditions and the stringing take the line's own factors;
+  the jumpers and the structure bodies the weather case's (NOT ON THE
+  SAFE SIDE where a rule's factor is above 1, said with the three
+  parts).
+- **What refuses**: the allowable spans (Method 1) are not checked in
+  such a case — they describe one weather on every span; said in the
+  usage notes. The clearances take weather cases, not load cases:
+  nothing to refuse there.
+- **The form**: Line › Structures › Load cases… › section 4 *Ice and wind
+  on single spans* (the later sections renumbered 5 to 9), with the
+  number of line solves on the line open.
+
 ## 2026-11-29 (the reference state of the structures: each section's own case, first in the list)
 
 Built, in active development (not approved yet).

@@ -32,6 +32,7 @@ tags = ["ULS"]
 | `tags` | no | | Code, limit state… |
 | `[case.structure]` | no | | Version 2: the wind on the structures' own bodies, when it differs from the wind on the wires (below). |
 | `[case.broken]` | no | | Version 3: a broken wire, the section solved with the wire of one span gone (below). |
+| `[[case.spans]]`, `mirror` | no | | Version 8: the spans' own ice, wind and added weight, relative to the structure the loads are for — unbalanced ice and wind ([below](#version-8-ice-and-wind-on-single-spans-casespans)). |
 
 **The factors act on components, not on actions** (**Simplification**): the wires are solved with the unfactored weather, and the factors then multiply each structure load's transverse, longitudinal and vertical components. So the transverse factor also scales the angle component of the wire tension, the longitudinal factor the tension unbalance, the vertical factor the vertical part of the tension on inclined spans. A design code that factors actions (wind, ice, tension) gives other loads — higher or lower depending on its factors (worked example: [Structure analysis](../theory/structures-fe.md#load-factors-on-components-not-on-actions)). Choose the factors with this in mind.
 
@@ -208,7 +209,7 @@ ice_factor = 0.5             # times this: 20 mm on the structure bodies
 - **The engineer's choice:** a factor below 1 puts less ice on the bodies than on the wires — not checked by the program; give it as your design code says.
 - A file is written at version 6 only when a case uses one of these; older programs refuse it as "newer".
 
-In the Load cases library form, section 5: ice **the wires' ice** (the hover gives the rule), and **factor on the thickness** (shown with any ice; with the wires' ice the form shows the thickness it gives, e.g. *the wires' ice: 20.0 mm × 1 = 20.0 mm on every structure taking the case*). The first choice, formerly *by the weather case*, is now called **default** (the same rule: the local ice when the case takes the local conditions and its weather case has ice, else none).
+In the Load cases library form, section 6: ice **the wires' ice** (the hover gives the rule), and **factor on the thickness** (shown with any ice; with the wires' ice the form shows the thickness it gives, e.g. *the wires' ice: 20.0 mm × 1 = 20.0 mm on every structure taking the case*). The first choice, formerly *by the weather case*, is now called **default** (the same rule: the local ice when the case takes the local conditions and its weather case has ice, else none).
 
 **Where the wind on the bodies blows from another direction:** the wind bands give one area, the one a wind across the line meets; a wind from another direction takes that same area, its force along the direction it blows (|F| = q · c · A), so a wind from ahead gives a longitudinal load. This is an approximation and **not on the safe side** where the structure shows more area along the line (its crossarms seen in full): its wind is then too low; a structure model gives the wind per direction. The member wind of the **fe** check and the wind on a pole follow the direction exactly as their own models do ([theory](../theory/structure-wind.md#direction-ice-and-snow-on-the-structure)).
 
@@ -224,6 +225,92 @@ In the application: Line › Structures › **Load cases per group…** makes th
 
 **Notes.** Each case's notes say what was assumed: the wires' wind side, the local conditions, the conductors removed (and the jumpers and spacers left out with them), the wires broken, the structures its groups do not give it, the direction of the wind on the bodies, the ice and snow and where they were not counted. `ohl line … --load-cases` prints them under each case.
 
+### Version 8: ice and wind on single spans (`[[case.spans]]`)
+
+*Built, in active development, not approved yet.* **Decision (2026-11-29):** "go ahead with the ice and wind on a single span." The design codes' unbalanced cases — ice reduced on the spans on one side of a support, ice on the cross-arms on one side of its centre line only, a fictitious overload on the spans in one direction, the wind on the spans to one side — load a support along the line and in torsion. One weather case on the whole line cannot say that; a case's **span rules** can. They are written **relative to the structure whose loads are computed**: the spans behind it, ahead of it, or both, optionally only the ones next to it and only some of its wires, each with a share of the weather case's ice and wind, or an added weight.
+
+```toml
+format = "ohl-load-cases"
+version = 8
+
+[[case]]
+name = "unbalanced ice, along the line"
+weather = "ice"                # the weather case's ice: the "full" ice
+# mirror = true                # the default: also solved with the sides swapped
+
+[[case.spans]]                 # the first rule taking a span of a wire gives it
+side = "back"                  # back, ahead or both (default)
+ice = 0.4                      # × the weather case's ice load on those spans
+
+[[case.spans]]
+side = "ahead"
+ice = 0.8
+
+[[case]]
+name = "unbalanced ice, torsion"
+weather = "ice"
+
+[[case.spans]]
+side = "back"
+wire_side = "left"             # only the wires left of the structure's centre line
+ice = 0.4
+
+[[case.spans]]                 # every other span of every wire
+ice = 0.8
+
+[[case]]
+name = "longitudinal security, overload"
+weather = "everyday"           # no wind, no ice
+
+[[case.spans]]
+side = "back"
+weight = 1.0                   # an added load of once each wire's own weight per metre
+```
+
+| Field | Default | Notes |
+|---|---|---|
+| `side` | `"both"` | `"back"`: the spans behind the structure (towards the line's start, as the line runs at it; a section running against the line counted the right way round), `"ahead"`, or `"both"`. |
+| `spans` | all | Only the spans next to the structure, this many on each side the rule takes (1 = the adjacent span). Counted along the sections through the structure: a section ending at a strain structure ends the count there (below). |
+| `wires` | `"all"` | `"phases"`: the wires whose conductor path has an electrical system; `"earth"`: those whose path has none (earth wires, OPGW). |
+| `wire_side` | either | `"left"` or `"right"`: only the wires attached on that side of the structure's centre line, in its axes (looking ahead). A wire within 1 cm of the centre line (an earth wire on the peak, a vertical arrangement) is on neither side: no `wire_side` rule takes it. |
+| `sets` | every set | Only the wires at the structure's wire points of these sets (e.g. `[1, 2]`). |
+| `circuit` | every circuit | Only the wires of this circuit (a section's circuit name). |
+| `ice` | 1 | Factor on the weather case's **ice load** (weight per metre of wire), 0 to 10. A weather case giving its ice as a load (`ice_load`) has it scaled; one giving a thickness has it replaced by the thickness whose ice weighs that much on each wire at the same density, so the iced diameter the wind meets follows: \\( t'(t' + d) = f \, t (t + d) \\). |
+| `wind` | 1 | Factor on the weather case's wind pressure on those spans, 0 to 10. |
+| `weight` | 0 | An added downward load on those spans, times each wire's own weight per metre (each subconductor's), 0 to 10, with no wind area — a code's fictitious overload. |
+| `mirror` (of the case) | `true` | The rules naming back or ahead are also solved with back and ahead swapped, and those naming a `wire_side` with left and right swapped, each way **its own case**: `<case> (as written)`, `<case> (back and ahead swapped)`, `<case> (left and right swapped)`, `<case> (back and ahead, left and right swapped)`. A code's "one side" may be either — **the safe side**, the default. `mirror = false`: as written only; the case's notes say that the other way is not checked by it. |
+
+A span of a wire no rule takes keeps the weather case as it is. The rules come on top of the line's local winds and ice per span (a span's local factor times the rule's) and of everything else of the case (its wind direction or set of directions — each direction solved with each way —, removed and broken wires, local conditions, factors).
+
+**How it is solved.** The spans behind one structure are ahead of the one behind it, so **each structure takes the line solved with the rules about itself** and keeps only its own loads (the Structure loads page, the CSV, the usage checks and OHL-Structure's line cases see one load set per structure, as in any case). At calculation level 2 the structures are rigid and a structure's loads come only from the sections through it (and those sharing strings, spacers or a jumper with them), so structures whose sections are apart are solved together: a case takes about as many line solves as the longest section has structures — on a line of suspension sections between strain structures, the most structures of one section plus one. At calculation level 3 and 4 the structures' deflection couples every section: one coupled line solve per structure. Each span's own weather acts as a span's own case does in the solve (the wire clipped in; [theory](../theory/wirefe.md#a-load-cases-own-weather-on-single-spans)). The wires' history (the stretch of the after-creep and after-load conditions) is the line's, not the case's.
+
+What the case's notes say, and what is assumed:
+
+- **Conservative:** the strings at a point take the larger wind of its two spans (they swing at least as far as with either), as with the local winds.
+- The jumpers and the structure bodies take the weather case's ice and wind as it is: conservative where the rules' factors are 1 or less. **NOT ON THE SAFE SIDE** where a factor is above 1: what is left out is that factor on the jumpers' ice and wind; why it can be unsafe: their loads on the clamps can then be larger than shown; what makes it safe: give the bodies their own values in `[case.structure]` and keep a margin for the jumpers (or give factors of at most 1 and put the larger ice in the weather case).
+- **The spans counted** are those of the sections through the structure. At level 2 this is exact: a rigid strain structure keeps a section's loads apart from the next. **NOT ON THE SAFE SIDE at level 3 and 4:** what is left out is the rules' weather on spans of sections not through the structure (they keep the weather case); why it can be unsafe: the strain structures ending the structure's sections deflect under their other sections' loads and so move those sections' ends; what makes it safe: every load is never below the rigid solve's, which is exact for rigid structures.
+- **The allowable spans** (Method 1: wind and weight spans) are not checked in such a case — they describe one weather on every span; the allowable loads, the finite-element and the pole checks check it. The usage table's notes say so.
+- An ice (wind) factor with a weather case without ice (wind) has no effect: said.
+
+**Time** (measured): a line solve with the rules costs about what one without them does, so a case costs about *ways × line solves* of a uniform case — on the invented test lines of the tests (one section of three structures) three line solves per way; the Load cases form shows the count for the line open. Measured on the example line `examples/synthetic-line`: see [the numbers below](#version-8-measured-times).
+
+**Old files.** Files up to version 7, and every case without `[[case.spans]]`, are read and solved as before, bit for bit (a case's rules all at factor 1 give the loads of the case without them, bit for bit: tested). A file is written at version 8 only when a case has rules; older programs refuse it as "newer". In the form: section 4, **Ice and wind on single spans** (below).
+
+**For a design code's plugin** the rules are the interface: the code's factors stay with the plugin, OpenOHL knows none. Reduced ice on the conductors on one side of a support is a `wire_side` rule; one share of the ice in one direction and another in the other, two `side` rules; a non-uniform ice limited to some spans next to the support, `spans`; the wind on the spans in one direction only, a `side` rule with `wind = 0` on the other side; an overload proportional to the conductors' own weight in one direction, a `weight` rule on one side.
+
+#### Version 8: measured times
+
+Measured on 2026-11-29 on the example line `examples/synthetic-line` (7 structures, 3 sections; a debug build, `ohl line … --load-cases`, three runs each, the *structure loads* time printed):
+
+| Case | Ways | Line solves per way | Time |
+|---|---|---|---|
+| `glaze ice`, uniform | 1 | 1 | 13 ms |
+| the same with `back` × 0.4, `ahead` × 0.8 (mirror) | 2 | 5 | 121–126 ms (about 9 ×) |
+| uniform, calculation level 3 (`synthetic-line-typed.ohl.json`, three structures flexible) | 1 | 1 coupled solve | 584–643 ms |
+| the rules above, calculation level 3 | 2 | 7 coupled solves (one per structure) | 1.1 s (about 2 ×: the structures' setup for the level, made once, weighs more than the solves) |
+
+A line of many short sections between strain structures takes about as many line solves per way as its longest section has structures, whatever its length; where back and ahead sections end on the same wire point of a strain structure (one set for both), they are solved together and the structures through either share no solve — more solves (as on the test lines).
+
 ### The Load cases library, a form
 
 Line › Structures › **Load cases…** (until 2026-11-15 Line › Criteria › Load cases library) shows the file as a **form** (**Request:** "design it so that it's easy to understand and use for a human"; built, in active development, not approved yet): the cases on the left — **Add** (the first weather case, every factor 1), **Duplicate**, **Delete** (its hover names the structure groups ticking the case and its own list when it picks structures: deleted, their structures are not checked in it, said in the usage and the Structures table), **Rename** (2026-11-14: in a project, one change of the project — the case renamed in the file, comments kept, and in every structure group ticking it and in its own list, undone as one; with unsaved changes on the page, save or discard them first; a file outside a project: the file only), **Add the default cases…** (2026-11-15: OpenOHL's default load cases the file lacks, [below](#the-default-load-cases)) (a case that does not check is marked ⚠) — and the case picked on the right, in plain sections:
@@ -231,12 +318,13 @@ Line › Structures › **Load cases…** (until 2026-11-15 Line › Criteria �
 1. **Weather** — the weather case, picked from the project's weather cases only (a case naming another says so in red), and the wires' condition (as strung, after creep, after the heaviest load, the one that sags more; *as strung* is the default, said in grey).
 2. **Wind on the wires** — shown only when the weather case has wind: *as the weather case* (with its direction, e.g. *as the weather case: from the right (90°)*, or its angle), *from the left* or *from the right* (`wind_from`); below, greyed, the direction the wires take in the case (*The wires: from ahead (0°)*), with the case's own wind direction when it gives one (version 7, edited in Fields (expert); it replaces the side) and a set of directions when it gives one.
 3. **Wires removed and wires broken** — per section of the line (open when the line has four or fewer, else click its name): **removed (not strung)** — a construction state, every span of that section left out, it puts no load anywhere — and, for a real break, a tick per span (*S1 span 2 (T2–T3) broken*; several break together) or **every span broken, one at a time** (its cost in the hover: one solve per span), with the **set checked** when the section has several sets. A section with a broken span cannot be removed too (its tick greyed).
-4. **Wind on the structures** — *off*, *the weather case's* (its pressure shown) or *own pressure* (Pa); the direction: *as the wires* (with the direction the wires actually take in the case: *as the wires: from ahead (0°)* for the default case with the wind from ahead — the case's wind direction, else the weather case's at an angle, else across from the side; decided 2026-11-15: never a fixed side), *from the left*, *from the right*, *from ahead*, *from behind* or *at an angle* with its degrees (since 2026-11-15 in the program's convention: 0° from ahead, 90° from the right, clockwise; an angle read from an older file is shown converted and kept as read until changed); *own factor* (else the transverse one).
+4. **Ice and wind on single spans** — the case's rules (version 8, [below](#version-8-ice-and-wind-on-single-spans-casespans)), one row each: *spans behind*, *spans ahead* or *spans both sides*, *all* or how many *next to it*, *every wire*, *phases* or *earth wires*, *either side*, *left of the centre* or *right of the centre*, the factors *ice ×* and *wind ×* and *+ own weight ×* (at their defaults, 1, 1 and 0, in grey), **Delete rule**; under each row *only sets* and *only circuit*, and the rule in words, greyed (*back spans, wires left: ice × 1, wind × 1*); **Add a rule** and **both ways** (`mirror`, ticked by default). Under them, greyed, how many cases it is solved as and its time on the line open: *Solved as 2 case(s); each takes 3 line solves at calculation level 2 (3 at level 3 and 4: one per structure) instead of one. Time: about 6 times a uniform case's*.
+5. **Wind on the structures** — *off*, *the weather case's* (its pressure shown) or *own pressure* (Pa); the direction: *as the wires* (with the direction the wires actually take in the case: *as the wires: from ahead (0°)* for the default case with the wind from ahead — the case's wind direction, else the weather case's at an angle, else across from the side; decided 2026-11-15: never a fixed side), *from the left*, *from the right*, *from ahead*, *from behind* or *at an angle* with its degrees (since 2026-11-15 in the program's convention: 0° from ahead, 90° from the right, clockwise; an angle read from an older file is shown converted and kept as read until changed); *own factor* (else the transverse one).
    The values the case does not give are shown greyed beside: the weather case's pressure (*600 Pa (the weather case's)*), the factor (*× 1.4 (the transverse factor)*), and the design pressure on the bodies (*= 840 Pa on the bodies*).
-5. **Ice and snow on the structures** — ice *default* (the structures' local ice when the case takes the local conditions and its weather case has ice, else none), *none* (not even the local ice), *the structures' local ice*, *the wires' ice* (the weather case's thickness, version 6) or *a thickness* (mm); *factor on the thickness* (version 6, any of them; unticked 1); with *own density* (else the weather case's; when it gives none the form says a density is needed); **Snow on the structures** with μ, C_e and C_T (0.8, 1.0, 1.0 by default; the hover cites SIA 261:2014 5.3.4, 5.2.4 and 5.2.5, and says that μ = 0.8 for a pylon's horizontal surfaces is an assumption the engineer is to confirm). What applies is shown greyed under the choice: for *default*, *default: each structure's local ice — T3 20.0 mm (1 of 8 structure(s); …)* or *default: none here — the case does not take the local conditions*; for the local ice, each structure's; for the wires' ice and a thickness, the thickness after the factor; the factor *× 1 (none given: 1)* and the density (*913 kg/m³ (the weather case's)*, or *(glaze ice, the weather case gives none)* with the wires' ice) as greyed fields; with snow, μ, C_e and C_T in grey while not given, their product and each structure's snow on the ground and snow load (*s_k per structure (Structures table): T3 s_k 2.00 kN/m², q 1.60 kN/m²*).
-6. **Factors** — vertical, transverse, longitudinal and the strength factor φ (at 1, no factor, the number in grey); **Use local conditions** (what it takes and its cost in the hover).
-7. **Tags and description**.
-8. **Applies to** — which structures of the line take the case, how each gets it, and ticks to change it right there ([below](#applies-to-which-structures-take-the-case)).
+6. **Ice and snow on the structures** — ice *default* (the structures' local ice when the case takes the local conditions and its weather case has ice, else none), *none* (not even the local ice), *the structures' local ice*, *the wires' ice* (the weather case's thickness, version 6) or *a thickness* (mm); *factor on the thickness* (version 6, any of them; unticked 1); with *own density* (else the weather case's; when it gives none the form says a density is needed); **Snow on the structures** with μ, C_e and C_T (0.8, 1.0, 1.0 by default; the hover cites SIA 261:2014 5.3.4, 5.2.4 and 5.2.5, and says that μ = 0.8 for a pylon's horizontal surfaces is an assumption the engineer is to confirm). What applies is shown greyed under the choice: for *default*, *default: each structure's local ice — T3 20.0 mm (1 of 8 structure(s); …)* or *default: none here — the case does not take the local conditions*; for the local ice, each structure's; for the wires' ice and a thickness, the thickness after the factor; the factor *× 1 (none given: 1)* and the density (*913 kg/m³ (the weather case's)*, or *(glaze ice, the weather case gives none)* with the wires' ice) as greyed fields; with snow, μ, C_e and C_T in grey while not given, their product and each structure's snow on the ground and snow load (*s_k per structure (Structures table): T3 s_k 2.00 kN/m², q 1.60 kN/m²*).
+7. **Factors** — vertical, transverse, longitudinal and the strength factor φ (at 1, no factor, the number in grey); **Use local conditions** (what it takes and its cost in the hover).
+8. **Tags and description**.
+9. **Applies to** — which structures of the line take the case, how each gets it, and ticks to change it right there ([below](#applies-to-which-structures-take-the-case)).
 
 **Greyed values show what applies** (decided 2026-11-15: "the default should show what the value is even if greyed out for example the ice and snow on the structure or the wind factor"; built, in active development, not approved yet). Where a case gives no value — an *own …* box unticked, a *default* choice, a factor left at 1 — the form shows the value that applies, in grey, with where it comes from. Each is computed by the same function the loads use (the wind on the bodies, the ice on each structure, its density, the snow factor), so what is shown is what is computed. A greyed field is not editable: tick its *own …* box to give a value, which then starts from the value shown. The snow's μ, C_e, C_T and the load factors are typed over directly (typing the default back gives none again).
 
@@ -273,7 +361,7 @@ The form writes the file with OpenOHL's own writer, at the lowest version its ca
 
 ### Use local conditions: one rule
 
-A check's **Use local conditions** switch (Checks › Structure loads) and a case's `use_local` mean the same (2026-11-03): *this case takes the structures' local conditions*. Ticked, every case is computed as if it said `use_local = true`: the wires on the line with the spans' local wind and ice for strength, and the wind on each structure's body — its wind bands, the members of the usage check's **fe** model and a pole — times its `wind_static`, **once** (a structure of 1.5 gets 1.5 × its body wind, never 2.25 ×; tested). Unticked, each case as written (a case's own `use_local` kept). The snow on the structures comes from the case's section 5 (each structure's s_k), with or without the switch; the ice too, and with the switch also the structures' local ice ([below](#the-structures-local-ice)).
+A check's **Use local conditions** switch (Checks › Structure loads) and a case's `use_local` mean the same (2026-11-03): *this case takes the structures' local conditions*. Ticked, every case is computed as if it said `use_local = true`: the wires on the line with the spans' local wind and ice for strength, and the wind on each structure's body — its wind bands, the members of the usage check's **fe** model and a pole — times its `wind_static`, **once** (a structure of 1.5 gets 1.5 × its body wind, never 2.25 ×; tested). Unticked, each case as written (a case's own `use_local` kept). The snow on the structures comes from the case's section 6 (each structure's s_k), with or without the switch; the ice too, and with the switch also the structures' local ice ([below](#the-structures-local-ice)).
 
 **OHL-Structure follows the switch** (2026-11-14, built, in active development, not approved yet): the switch is kept with the project (per project line), and what a placed structure gets in OHL-Structure (**Open in OHL-Structure…**) takes it too — every library case as if it said `use_local = true`, so both checks take the same loads; OHL-Structure's status block says *With the local conditions…*. Before, OHL-Structure got the cases as written: with the switch ticked, its loads were lower than the line check's where a structure's `wind_static` is above 1 — **not on the safe side**, and not said. Changing the switch writes the open structures' line values again.
 
@@ -304,7 +392,7 @@ In a project, the load case files are kept in the project like the other librari
 **What the factors mean** (they act on the load components, [above](#load-case-files-ohllc)):
 
 - *"A factor 1.5 on wind for the pylons"*: `transverse = 1.5` multiplies the wires' and strings' loads across the line, and `[case.structure] wind_factor = 1.5` the wind on the structure bodies (the wind bands, the **fe** check's member wind, a pole). The transverse factor acts on the whole transverse component — at a line angle also the wires' pull across the structure — so it is **above** a factor on the wind alone: on the safe side. Vertical and longitudinal stay 1.
-- *"1.3 on the ice"*: `vertical = 1.3`. It acts on the whole vertical component — the wires' and strings' own weight with the ice — so it is above a factor on the ice alone: on the safe side for the downward loads (an uplift is made larger too). The structure bodies take no ice in this case: the weather case gives its ice per metre of wire, which is no thickness for a structure (`ice = "weather"` refuses such a case, [version 6](#version-6-the-wires-ice-on-the-structures-with-a-factor)). **Not on the safe side** where a code puts ice on the structure too: give it in the case's section 5.
+- *"1.3 on the ice"*: `vertical = 1.3`. It acts on the whole vertical component — the wires' and strings' own weight with the ice — so it is above a factor on the ice alone: on the safe side for the downward loads (an uplift is made larger too). The structure bodies take no ice in this case: the weather case gives its ice per metre of wire, which is no thickness for a structure (`ice = "weather"` refuses such a case, [version 6](#version-6-the-wires-ice-on-the-structures-with-a-factor)). **Not on the safe side** where a code puts ice on the structure too: give it in the case's section 6.
 
 **The 60 N/m ice only above 1000 m** (decided 2026-11-15: "add a load case 0° + 60N/m ice … for the 60 it should only be applied above 1000m"): `0 °C + 60 N/m ice` has the same factors as the 20 N/m case and goes only to the structures whose **ground elevation** (the height of their position, the centre at the ground, in the line's heights) is **1000 m or more**. That is a rule in the line, not in the load case file: the case's **own list** with the rule *ground elevation from 1000 m* ([Load cases per group](load-cases-per-group.md#a-load-cases-own-list-with-rules)) — every structure at or above 1000 m takes the case on top of its groups' cases, every one below does not; **every other case is untouched** (the 20 N/m ice included: every structure keeps it). A group "above 1000 m" ticking only this case would not do: a structure in a group takes only its groups' cases, so those structures would lose every other case. A new project with the default cases gets the own list in its line; **Add the default cases…** in the Load cases library puts it in the line when it adds the case (one command of the line, its own undo step; a line with an own list for that case keeps its own). A structure whose ground elevation is not known takes the case (the safe side). **A line without that own list** — the command line with `--load-cases libraries/loadcases/default-load-cases.ohllc` on a line of its own, a project that had the case before — gives the 60 N/m case to **every** structure: more load, on the safe side; add the rule where the case is defined (Load cases… › Applies to, or the groups window). The 1000 m and the 60 N/m are, like every value here, arbitrary values for checking, not from a design code.
 

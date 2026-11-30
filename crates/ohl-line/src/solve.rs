@@ -939,6 +939,10 @@ struct Cases<'a> {
     /// The line's direction at the spans and points, for the cases with
     /// a wind at an angle (none: every case across, or not yet known).
     wind: Option<&'a WireWind>,
+    /// A load case's added weight per span, N per metre of each
+    /// subconductor as cut ([`crate::CaseSpan::weight`], 2026-11-29; none:
+    /// none). Not in the rolling.
+    weights: Option<&'a std::collections::BTreeMap<usize, f64>>,
 }
 
 impl<'a> Cases<'a> {
@@ -952,6 +956,7 @@ impl<'a> Cases<'a> {
             broken: &[],
             partial: &[],
             wind: None,
+            weights: None,
         }
     }
 
@@ -1004,8 +1009,18 @@ impl<'a> Cases<'a> {
             rolling: self.rolling,
             broken: &[],
             partial: &[],
+            weights: None,
             ..*self
         }
+    }
+
+    /// A load case's added weight on span `s`, N/m of each subconductor
+    /// (none: none).
+    fn weight(&self, s: usize) -> Option<f64> {
+        self.weights
+            .and_then(|w| w.get(&s))
+            .copied()
+            .filter(|w| *w != 0.0)
     }
 
     /// Whether span `s` is a broken one.
@@ -1043,13 +1058,16 @@ struct LocalWinds {
     spans: std::collections::BTreeMap<usize, WeatherCase>,
     rolling: std::collections::BTreeMap<usize, WeatherCase>,
     points: Vec<f64>,
+    /// A load case's added weight per span ([`crate::CaseSpan::weight`]).
+    weights: std::collections::BTreeMap<usize, f64>,
 }
 
 impl LocalWinds {
-    /// None when no span has a factor other than 1 (the section solved
-    /// as before, bit for bit).
-    fn of(section: &Section, cases: Cases<'_>) -> Option<Self> {
-        if !section.has_local_wind() && !section.has_local_ice() {
+    /// None when no span has a factor other than 1 and no load case gives
+    /// a span its own weather (the section solved as before, bit for
+    /// bit).
+    fn of(section: &Section, cable: &Cable, cases: Cases<'_>) -> Option<Self> {
+        if !section.has_local_wind() && !section.has_local_ice() && section.case_spans.is_empty() {
             return None;
         }
         let n = section.points.len().saturating_sub(1);
@@ -1059,11 +1077,46 @@ impl LocalWinds {
             c.with_wind_factor(section.wind_factor(s))
                 .with_ice_factor(section.ice_factor(s))
         };
-        Some(Self {
-            spans: (0..n).map(|s| (s, local(cases.of(s), s))).collect(),
-            rolling: (0..n).map(|s| (s, local(cases.base, s))).collect(),
-            points: (0..section.points.len())
+        // A load case's own weather on a span (decided 2026-11-29): its
+        // wind and ice load times the case's factors over the local ones,
+        // as a span's own case (clipped in: not in the rolling).
+        let own = |c: &WeatherCase, s: usize| {
+            let l = local(c, s);
+            match section.case_span(s) {
+                Some(x) => l
+                    .with_wind_factor(x.wind)
+                    .with_ice_load_factor(x.ice, cable.diameter),
+                None => l,
+            }
+        };
+        let points = if section.case_spans.is_empty() {
+            (0..section.points.len())
                 .map(|k| section.wind_factor_at_point(k))
+                .collect()
+        } else {
+            // The strings at a point take the larger of its two spans'
+            // wind (conservative: they swing at least as far as with
+            // either), a load case's factors included.
+            (0..section.points.len())
+                .map(|k| {
+                    [k.checked_sub(1), (k < n).then_some(k)]
+                        .into_iter()
+                        .flatten()
+                        .map(|s| section.solve_wind_factor(s))
+                        .reduce(f64::max)
+                        .unwrap_or(1.0)
+                })
+                .collect()
+        };
+        Some(Self {
+            spans: (0..n).map(|s| (s, own(cases.of(s), s))).collect(),
+            rolling: (0..n).map(|s| (s, local(cases.base, s))).collect(),
+            points,
+            weights: section
+                .case_spans
+                .iter()
+                .filter(|c| c.weight != 0.0)
+                .map(|c| (c.span, c.weight))
                 .collect(),
         })
     }
@@ -1074,6 +1127,7 @@ impl LocalWinds {
             own: Some(&self.spans),
             points: Some(&self.points),
             rolling: Some(&self.rolling),
+            weights: (!self.weights.is_empty()).then_some(&self.weights),
             ..cases
         }
     }
@@ -1948,6 +2002,16 @@ fn build(
         let mut sites: Vec<(f64, Vector3<f64>, Option<String>)> = Vec::new();
         // Spread loads: (from, to along the wire, per metre).
         let mut spread: Vec<(f64, f64, Vector3<f64>)> = Vec::new();
+        // A load case's added weight on the span (2026-11-29): spread over
+        // the whole of it, per metre of the wire as cut (as its own
+        // weight), each subconductor's (the model is one).
+        if let Some(w) = cases.weight(s) {
+            spread.push((
+                0.0,
+                f64::INFINITY,
+                Vector3::new(0.0, 0.0, -w * scale * carried),
+            ));
+        }
         let mut shape = None;
         let here = section.span_points.iter().any(|p| p.span == s);
         if with_loads && here {
@@ -3587,7 +3651,7 @@ fn solve_cases(
     // Places given by station: as fractions of their spans.
     let section = &*line.section_with_fractions(section);
     // Its local winds (roadmap O15): each span's case with its factor.
-    let local = LocalWinds::of(section, cases);
+    let local = LocalWinds::of(section, cable, cases);
     let cases = match &local {
         Some(l) => l.apply(cases),
         None => cases,

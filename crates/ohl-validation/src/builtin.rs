@@ -60,6 +60,7 @@ pub(crate) fn register(registry: &mut Registry) {
     registry.register(Box::new(SafetyVolumeCase));
     registry.register(Box::new(SpanCasesSection));
     registry.register(Box::new(BrokenWireSection));
+    registry.register(Box::new(SpanRulesLoads));
     registry.register(Box::new(LocalWindSpan));
     registry.register(Box::new(FlexibleSupport));
 }
@@ -2360,6 +2361,65 @@ outer = { area = "400 mm²", modulus = "86.6 GPa", thermal_expansion = 18.9e-6 }
 /// synthetic, one component.
 fn two_span_cable() -> Result<ohl_cables::Cable, String> {
     toml::from_str(TWO_SPAN_CABLE).map_err(|e| e.to_string())
+}
+
+/// `loads.span_rules`: the section of `line.span_cases` (two level 300 m
+/// spans, a suspension string at T2; strung at 28 kN at 15 °C) in a load
+/// case with span rules (`[[case.spans]]`, load case file version 8,
+/// decided 2026-11-29): the weather case still air at `temperature` with
+/// `ice_load` (glaze ice) on every span, the rule `ice = 0` on the spans
+/// ahead of the structure (as written, no mirror). The structure loads
+/// ([`ohl_loads::structure_loads`]) at T2's string top: along the line
+/// (positive ahead) and down. The same line state as `line.span_cases`
+/// with span 0 iced: the case's path through the loads must give its
+/// spans' tensions' difference at T2.
+struct SpanRulesLoads;
+
+impl Calculation for SpanRulesLoads {
+    fn id(&self) -> &'static str {
+        "loads.span_rules"
+    }
+
+    fn description(&self) -> &'static str {
+        "Two level spans and a suspension string, a load case with the ice behind T2 only \
+         (inputs: temperature, ice_load); outputs along_n, down_n (the load on T2)"
+    }
+
+    fn run(&self, inputs: &Inputs) -> Result<Outputs, String> {
+        let line = two_span_line()?;
+        let mut library = ohl_cables::Library::default();
+        library
+            .add_toml(
+                std::path::Path::new("span-cases.ohlw"),
+                &format!(
+                    "format = \"ohl-wire\"\nversion = 1\n[[cable]]\n{}",
+                    TWO_SPAN_CABLE
+                ),
+            )
+            .map_err(|e| e.to_string())?;
+        let mut weather = WeatherCase::still(
+            "iced",
+            quantity_input::<Temperature>(inputs, "temperature")?,
+        );
+        weather.ice_load = Some(quantity_input::<ForcePerLength>(inputs, "ice_load")?);
+        let cases = ohl_loads::LoadCases::parse(
+            "format = \"ohl-load-cases\"\nversion = 8\n[[case]]\nname = \"behind\"\n\
+             weather = \"iced\"\nmirror = false\n[[case.spans]]\nside = \"ahead\"\nice = 0.0\n",
+        )?;
+        let r = ohl_loads::structure_loads(
+            &line,
+            &library,
+            &[weather],
+            &cases.cases,
+            &default_fe_budget(),
+        )?;
+        let l = r[0]
+            .loads
+            .iter()
+            .find(|l| l.structure == "T2" && l.point == "A1")
+            .ok_or("no load at T2")?;
+        Ok(outputs([("along_n", l.local[1]), ("down_n", l.local[2])]))
+    }
 }
 
 /// `line.broken_wire`: the section of `line.span_cases` (two level 300 m
