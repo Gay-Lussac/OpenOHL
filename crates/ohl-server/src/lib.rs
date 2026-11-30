@@ -79,6 +79,7 @@ pub use stream::{
 use std::collections::BTreeMap;
 use std::fmt;
 
+use ohl_core::text::hex;
 use ohl_session::collab::Grant;
 use ohl_session::versions::Choices;
 use ohl_session::working_set::{ExtentSummary, Pick, RouteDetail, Rows, WorkingSetSpec};
@@ -1514,10 +1515,6 @@ pub fn general_code(secret: &str) -> String {
     h.update(secret.as_bytes());
     h.update(b"\n*");
     hex(&h.finalize()[..6])
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// HMAC-SHA-256 (RFC 2104).

@@ -128,19 +128,13 @@ fn named_list(v: &toml::Value) -> Option<Vec<(String, &toml::Value)>> {
 pub fn version_of(v: &toml::Value) -> String {
     let mut s = String::new();
     canonical(v, &mut s);
-    Sha256::digest(s.as_bytes())
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    ohl_core::text::hex(&Sha256::digest(s.as_bytes()))
 }
 
 /// The text of a file's hash (SHA-256, hex): what a release keeps a file
 /// by.
 pub fn text_hash(text: &str) -> String {
-    Sha256::digest(text.as_bytes())
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    ohl_core::text::hex(&Sha256::digest(text.as_bytes()))
 }
 
 /// A text as the version store keeps a blob (compressed as the session's
