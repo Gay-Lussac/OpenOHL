@@ -309,6 +309,26 @@ pub fn ifc(s: &ExportStructure, o: &IfcOptions) -> Result<String, String> {
     if !o.members && !o.analysis {
         return Err("nothing to write: neither members nor the analysis model".into());
     }
+    // A direction of no length (or not finite) is no IFC direction:
+    // refused, never written as zeros or NaN.
+    let valid = |d: [f64; 3]| d.iter().all(|x| x.is_finite()) && dot(d, d) > 0.0;
+    if let Some(m) = s.members.iter().find(|m| !m.axes.iter().all(|a| valid(*a))) {
+        return Err(format!(
+            "member {}: its axes are not valid (a member of no length?)",
+            m.id
+        ));
+    }
+    if o.members {
+        if let Some(b) = s.bolts.iter().find(|b| !valid(b.axis)) {
+            return Err(format!(
+                "a bolt of member {} at joint {}: no axis",
+                b.member, b.joint
+            ));
+        }
+        if let Some(p) = s.joint_plates.iter().find(|p| !valid(p.normal)) {
+            return Err(format!("plate {}: no normal", p.id));
+        }
+    }
     let ifc4 = o.schema == Schema::Ifc4;
     let mut f = Step::new(&s.id);
     // Contexts, units, owner history (IFC2x3).

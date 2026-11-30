@@ -540,28 +540,48 @@ fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 
-fn unit(a: [f64; 3]) -> [f64; 3] {
+/// `a` of length 1; none for a vector of no length (or not finite).
+fn unit(a: [f64; 3]) -> Option<[f64; 3]> {
     let n = (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt();
-    [a[0] / n, a[1] / n, a[2] / n]
+    (n > 0.0 && n.is_finite()).then(|| [a[0] / n, a[1] / n, a[2] / n])
+}
+
+/// Whether the member from `from` to `to` has an axis and its
+/// `reference` (when given) does not lie along it: else
+/// [`member_axes`] takes the global axes or the default reference.
+fn axes_given(from: [f64; 3], to: [f64; 3], reference: Option<[f64; 3]>) -> (bool, bool) {
+    match unit(sub(to, from)) {
+        None => (false, false),
+        Some(x) => (true, reference.is_none_or(|r| unit(cross(x, r)).is_some())),
+    }
 }
 
 /// A member's local axes as the finite-element model takes them
 /// (`ohl_structures_fe`'s element axes): x along the member, y in the
 /// plane of x and the reference (global z, or global x for a vertical
-/// member), z = x × y; then turned by the roll about x.
+/// member), z = x × y; then turned by the roll about x. Never NaN: a
+/// member of no length has the global axes, and a reference along the
+/// member's axis is taken as none (the default reference); the export
+/// refuses the first and says the second.
 pub fn member_axes(
     from: [f64; 3],
     to: [f64; 3],
     reference: Option<[f64; 3]>,
     roll: f64,
 ) -> [[f64; 3]; 3] {
-    let x = unit(sub(to, from));
-    let r = reference.unwrap_or(if x[2].abs() > 0.999 {
+    let Some(x) = unit(sub(to, from)) else {
+        return [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+    };
+    let default = if x[2].abs() > 0.999 {
         [1.0, 0.0, 0.0]
     } else {
         [0.0, 0.0, 1.0]
-    });
-    let z = unit(cross(x, r));
+    };
+    let r = reference.unwrap_or(default);
+    // The default reference is never along x (|x × default| ≥ 0.04).
+    let z = unit(cross(x, r))
+        .or_else(|| unit(cross(x, default)))
+        .unwrap_or([0.0, 0.0, 1.0]);
     let y = cross(z, x);
     let (s, c) = roll.sin_cos();
     let y2 = [0, 1, 2].map(|k| c * y[k] + s * z[k]);
@@ -743,6 +763,20 @@ pub(crate) fn export_of(
             size,
             centroid,
         });
+    }
+    // A member of no length has no axes: refused (never NaN in a file);
+    // a reference along the member's axis: the default reference, said.
+    for m in &model.members {
+        let (a, b) = (model.nodes[m.i].point, model.nodes[m.j].point);
+        match axes_given(a, b, m.reference) {
+            (false, _) => return Err(format!("member {}: zero length (no axes)", m.id)),
+            (true, false) => out.notes.push(format!(
+                "member {}: its reference lies along its axis; its axes are taken \
+                 with the default reference",
+                m.id
+            )),
+            (true, true) => {}
+        }
     }
     out.members = model
         .members
