@@ -162,7 +162,8 @@ pub struct SpanRule {
     #[serde(default)]
     pub side: SpanSide,
     /// Only the spans next to the structure, this many on each side it
-    /// takes, counted along each section through it (none: all of them).
+    /// takes, counted along each section through it, at calculation level
+    /// 3 and 4 on along the route ([`spans_at`]; none: all of them).
     #[serde(default)]
     pub spans: Option<u32>,
     /// The kind of wire.
@@ -341,6 +342,10 @@ pub(crate) struct Facts {
     /// Per structure: the sections whose loads reach it (through it, and
     /// those sharing strings, spacers or a jumper with them), by index.
     reach: BTreeMap<String, BTreeSet<usize>>,
+    /// Per wire point (structure, set): the sections with a point there.
+    at: BTreeMap<(String, u32), Vec<usize>>,
+    /// Per wire point: the wire points a jumper joins it to.
+    joined: BTreeMap<(String, u32), Vec<(String, u32)>>,
 }
 
 impl Facts {
@@ -463,27 +468,109 @@ impl Facts {
             }
             reach.insert(st.id.clone(), set);
         }
+        let at = at
+            .into_iter()
+            .map(|((st, set), ks)| ((st.to_owned(), set), ks))
+            .collect();
+        let mut joined: BTreeMap<(String, u32), Vec<(String, u32)>> = BTreeMap::new();
+        for j in &line.jumpers {
+            if let (ohl_line::JumperEnd::Wire(a), ohl_line::JumperEnd::Wire(b)) = (&j.from, &j.to) {
+                let (a, b) = ((a.structure.clone(), a.set), (b.structure.clone(), b.set));
+                joined.entry(a.clone()).or_default().push(b.clone());
+                joined.entry(b).or_default().push(a);
+            }
+        }
         Self {
             against,
             earth,
             own_weight,
             wires,
             reach,
+            at,
+            joined,
         }
     }
+}
+
+/// The rule of `case` giving the span `rank` spans from the structure on
+/// side `back` of wire `w` (of section `section`, as at the structure).
+fn rule_of<'a>(
+    case: &'a LoadCase,
+    facts: &Facts,
+    section: &ohl_line::Section,
+    w: &WireAt,
+    back: bool,
+    rank: usize,
+) -> Option<&'a SpanRule> {
+    case.spans.iter().find(|r| {
+        let side = match r.side {
+            SpanSide::Both => true,
+            SpanSide::Back => back,
+            SpanSide::Ahead => !back,
+        };
+        side && r.spans.is_none_or(|m| rank <= m as usize)
+            && match r.wires {
+                WireSelect::All => true,
+                WireSelect::Phases => !facts.earth[w.section],
+                WireSelect::Earth => facts.earth[w.section],
+            }
+            && r.wire_side.is_none_or(|x| match x {
+                WireSide::Left => w.side < 0,
+                WireSide::Right => w.side > 0,
+            })
+            && (r.sets.is_empty() || r.sets.contains(&w.set))
+            && r.circuit
+                .as_ref()
+                .is_none_or(|c| *c == section.circuit_name)
+    })
+}
+
+/// A span's own weather by `rule` (none where it changes nothing), on a
+/// wire of section `k`.
+fn case_span(facts: &Facts, rule: Option<&SpanRule>, k: usize, span: usize) -> Option<CaseSpan> {
+    rule.filter(|r| r.ice != 1.0 || r.wind != 1.0 || r.weight != 0.0)
+        .map(|r| CaseSpan {
+            span,
+            ice: r.ice,
+            wind: r.wind,
+            weight: r.weight * facts.own_weight[k],
+        })
 }
 
 /// The spans' weather of the sections through structure `structure` in
 /// case `case` ([`LoadCase::spans`]): per section index its spans the rules
 /// give (others: none — the weather case as it is).
+///
+/// `along_route` (calculation level 3 and 4, decided 2026-11-30: "You can
+/// fix the small things already"): the spans are counted on along the
+/// route through the strain structures — each wire at the structure on
+/// into the sections continuing it at the far end of its section (at the
+/// same wire point, or joined to it by a jumper: its conductor path),
+/// end to end, the side (back or ahead) and the count running on, the
+/// rules taking the wire as it is at the structure (its side of the
+/// centre line, its set, phase or earth, circuit). Else (level 2) the
+/// sections through the structure only: exact with rigid structures.
+///
+/// Expected cost: linear in the sections' points the rules reach.
 pub(crate) fn spans_at(
     line: &Line,
     facts: &Facts,
     case: &LoadCase,
     structure: &str,
+    along_route: bool,
 ) -> Vec<(usize, Vec<CaseSpan>)> {
     let mut out = Vec::new();
-    for w in facts.wires.get(structure).into_iter().flatten() {
+    let wires = facts.wires.get(structure).map_or(&[][..], Vec::as_slice);
+    // The sections given their spans' weather (through the structure:
+    // by their own wire there).
+    let mut done: BTreeSet<usize> = wires.iter().map(|w| w.section).collect();
+    // How far along the route the rules reach (none: to the line's ends).
+    let reach = case
+        .spans
+        .iter()
+        .map(|r| r.spans.map(|m| m as usize))
+        .try_fold(0, |a, m| m.map(|m| a.max(m)));
+    for w in wires {
         let s = &line.sections[w.section];
         let n = s.points.len().saturating_sub(1);
         let mut spans = Vec::new();
@@ -492,38 +579,64 @@ pub(crate) fn spans_at(
             let start = j < w.point;
             let back = start != facts.against[w.section];
             let rank = if start { w.point - j } else { j - w.point + 1 };
-            let rule = case.spans.iter().find(|r| {
-                let side = match r.side {
-                    SpanSide::Both => true,
-                    SpanSide::Back => back,
-                    SpanSide::Ahead => !back,
-                };
-                side && r.spans.is_none_or(|m| rank <= m as usize)
-                    && match r.wires {
-                        WireSelect::All => true,
-                        WireSelect::Phases => !facts.earth[w.section],
-                        WireSelect::Earth => facts.earth[w.section],
-                    }
-                    && r.wire_side.is_none_or(|x| match x {
-                        WireSide::Left => w.side < 0,
-                        WireSide::Right => w.side > 0,
-                    })
-                    && (r.sets.is_empty() || r.sets.contains(&w.set))
-                    && r.circuit.as_ref().is_none_or(|c| *c == s.circuit_name)
-            });
-            if let Some(r) = rule
-                && (r.ice != 1.0 || r.wind != 1.0 || r.weight != 0.0)
-            {
-                spans.push(CaseSpan {
-                    span: j,
-                    ice: r.ice,
-                    wind: r.wind,
-                    weight: r.weight * facts.own_weight[w.section],
-                });
-            }
+            let rule = rule_of(case, facts, s, w, back, rank);
+            spans.extend(case_span(facts, rule, w.section, j));
         }
         if !spans.is_empty() {
             out.push((w.section, spans));
+        }
+        if !along_route {
+            continue;
+        }
+        // On along the route from each far end of its section: (the end,
+        // back, the spans counted to it).
+        let mut todo: Vec<(&ohl_line::SectionPoint, bool, usize)> = Vec::new();
+        if w.point > 0 {
+            todo.push((&s.points[0], !facts.against[w.section], w.point));
+        }
+        if w.point < n {
+            todo.push((&s.points[n], facts.against[w.section], n - w.point));
+        }
+        while let Some((end, back, counted)) = todo.pop() {
+            if reach.is_some_and(|m| counted >= m) {
+                continue;
+            }
+            let here = (end.structure.clone(), end.set);
+            let joined = facts.joined.get(&here).map_or(&[][..], Vec::as_slice);
+            // The wire points it continues at: its own, and those a jumper
+            // joins to it.
+            let continues = |p: &ohl_line::SectionPoint| {
+                *p == *end
+                    || joined
+                        .iter()
+                        .any(|(st, set)| *st == p.structure && *set == p.set)
+            };
+            let next: Vec<usize> = std::iter::once(&here)
+                .chain(joined)
+                .flat_map(|p| facts.at.get(p).into_iter().flatten().copied())
+                .collect();
+            for c in next {
+                let sc = &line.sections[c];
+                let m = sc.points.len().saturating_sub(1);
+                // It continues the wire where it ends there (a section
+                // passing through the point is no continuation).
+                let first = m > 0 && continues(&sc.points[0]);
+                let last = m > 0 && !first && continues(&sc.points[m]);
+                if !(first || last) || !done.insert(c) {
+                    continue;
+                }
+                let mut spans = Vec::new();
+                for j in 0..m {
+                    let rank = counted + if first { j + 1 } else { m - j };
+                    let rule = rule_of(case, facts, s, w, back, rank);
+                    spans.extend(case_span(facts, rule, c, j));
+                }
+                if !spans.is_empty() {
+                    out.push((c, spans));
+                }
+                let far = if first { &sc.points[m] } else { &sc.points[0] };
+                todo.push((far, back, counted + m));
+            }
         }
     }
     out
@@ -549,7 +662,7 @@ pub(crate) fn plan(
         .map(|structures| {
             let mut l = line.clone();
             for st in &structures {
-                for (k, spans) in spans_at(line, facts, case, st) {
+                for (k, spans) in spans_at(line, facts, case, st, one_each) {
                     l.sections[k].case_spans = spans;
                 }
             }
@@ -633,9 +746,17 @@ pub(crate) fn notes(case: &LoadCase, solves: usize, level: Option<u8>) -> Vec<St
          and wind; why it can be unsafe: the wind and ice on the bodies can then be larger than \
          shown; what makes it safe: give the bodies their own values in [case.structure]"
             .into(),
-        "spans are counted along the sections through the structure: a section ending at a \
-         strain structure ends the count there"
-            .into(),
+        if level.is_some() {
+            "spans are counted along the route: each wire at the structure on through the \
+             strain structures into the sections continuing it (at the same wire point or by a \
+             jumper), the side and the count running on; a wire beginning beyond a strain \
+             structure is not one of the structure's and keeps the weather case"
+                .into()
+        } else {
+            "spans are counted along the sections through the structure (exact with rigid \
+             structures: a strain structure keeps a section's loads apart from the next)"
+                .into()
+        },
         "the allowable spans (wind and weight spans) are not checked in this case: its spans \
          carry different weather; the allowable loads and the analyses check it"
             .into(),
@@ -646,17 +767,6 @@ pub(crate) fn notes(case: &LoadCase, solves: usize, level: Option<u8>) -> Vec<St
              the jumpers (it acts on the spans' wires only); why it can be unsafe: the jumpers' \
              downward loads on their clamps can then be larger than shown; what makes it safe: \
              a margin on the jumpers' vertical loads (the rule's multiple of their own weight)"
-                .into(),
-        );
-    }
-    if level.is_some() {
-        out.push(
-            "NOT ON THE SAFE SIDE at calculation level 3 and 4: what is left out is the rules' \
-             weather on spans of sections not through the structure (beyond the strain \
-             structures ending its sections, which keep the weather case); why it can be \
-             unsafe: those strain structures deflect under their other sections' loads and so \
-             move the ends of the structure's own sections; what makes it safe: each load is \
-             never below the rigid solve's, which is exact for rigid structures"
                 .into(),
         );
     }

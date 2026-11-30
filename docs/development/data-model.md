@@ -3029,8 +3029,12 @@ loads reach a structure — through it, at a jumper's end at it, then
 closed over `coupled_groups` and `spacer_groups`), `spans::groups(line,
 facts, one_each)` (level 2: structures whose reach is disjoint in one
 group; level 3/4: one per structure), `spans::plan` → a line copy per
-group with `ohl_line::Section::case_spans` set by `spans::spans_at`
-relative to each of its structures, each structure keeping its own loads
+group with `ohl_line::Section::case_spans` set by `spans::spans_at(line,
+facts, case, structure, along_route)` relative to each of its structures
+(`along_route` at level 3/4, 2026-11-30: each wire's spans counted on
+through the strain structures into the sections continuing it — `Facts`
+`at`: the sections at each wire point, `joined`: the wire points a jumper
+joins), each structure keeping its own loads
 and missing wires; `spans::line_solves(line) -> (level 2, level 3/4)`
 (the Load cases form's time); `spans::notes`. `capacity` skips the
 allowable spans (Method 1) in such a case, said.

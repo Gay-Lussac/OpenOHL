@@ -518,7 +518,7 @@ fn ways_and_groups() {
     let facts = spans::Facts::of(&line, Some(&lib));
     for st in ["T1", "T2", "T3", "T4", "T5"] {
         let mut alone = line.clone();
-        for (k, sp) in spans::spans_at(&line, &facts, &c[0], st) {
+        for (k, sp) in spans::spans_at(&line, &facts, &c[0], st, false) {
             alone.sections[k].case_spans = sp;
         }
         let plain = LoadCase {
@@ -534,5 +534,99 @@ fn ways_and_groups() {
                 .collect()
         };
         assert_eq!(mine(&together), mine(&r), "{st}");
+    }
+}
+
+/// T1 dead end, T2 suspension, T3 strain, T4 suspension, T5 dead end, one
+/// wire: S1 (T1–T3) and S2 (T3–T5) end on T3's one wire point, or, with
+/// `jumper`, S2 starts at T3's set 2 and a jumper joins sets 1 and 2.
+/// INVENTED.
+fn strain_next_to(jumper: bool) -> Line {
+    let line = line_of(
+        &[
+            straight("T1", 0.0, false, vec![(1, 0.0)]),
+            straight("T2", 300.0, true, vec![(1, 0.0)]),
+            straight("T3", 600.0, false, vec![(1, 0.0), (2, 0.0)]),
+            straight("T4", 900.0, true, vec![(1, 0.0)]),
+            straight("T5", 1200.0, false, vec![(1, 0.0)]),
+        ],
+        &[
+            ("S1", 1, &["T1", "T2", "T3"]),
+            ("S2", 1, &["T3", "T4", "T5"]),
+        ],
+    );
+    if !jumper {
+        return line;
+    }
+    let mut line = line;
+    line.sections[1].points[0].set = 2;
+    // A jumper of the example line, moved to T3.
+    let example = Line::load(
+        &Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/synthetic-line/synthetic-line.ohl.json"),
+    )
+    .unwrap();
+    line.jumpers.push(ohl_line::Jumper {
+        id: "J".into(),
+        cable: CABLE.into(),
+        from: ohl_line::JumperEnd::wire("T3", 1),
+        to: ohl_line::JumperEnd::wire("T3", 2),
+        ..example.jumpers[0].clone()
+    });
+    line
+}
+
+/// At calculation level 3 and 4 the spans are counted on along the route
+/// through a strain structure (decided 2026-11-30): for T4, next to the
+/// strain structure T3, the back spans are S2's first (1), then S1's
+/// second (2) and first (3) — at the same wire point or across a jumper;
+/// at level 2 S1 keeps the weather case (exact: T3 rigid). `spans = 2`
+/// stops after S1's second span. Ahead of T2: S1's second span, then
+/// S2's two. The rules at factor 1 give nothing anywhere.
+#[test]
+fn spans_counted_along_the_route_at_level_three() {
+    let factors = |r: &[(usize, Vec<ohl_line::CaseSpan>)], k: usize| -> Vec<(usize, f64)> {
+        r.iter()
+            .filter(|(s, _)| *s == k)
+            .flat_map(|(_, sp)| sp.iter().map(|c| (c.span, c.ice)))
+            .collect()
+    };
+    for jumper in [false, true] {
+        let line = strain_next_to(jumper);
+        let lib = library();
+        let facts = spans::Facts::of(&line, Some(&lib));
+        let all = &cases(
+            "[[case]]\nname = \"b\"\nweather = \"ice\"\nmirror = false\n\
+             [[case.spans]]\nside = \"back\"\nice = 0.4\n",
+        )[0];
+        let r = spans::spans_at(&line, &facts, all, "T4", true);
+        assert_eq!(factors(&r, 1), [(0, 0.4)], "{jumper}");
+        assert_eq!(factors(&r, 0), [(0, 0.4), (1, 0.4)], "{jumper}");
+        let rigid = spans::spans_at(&line, &facts, all, "T4", false);
+        assert_eq!(factors(&rigid, 0), [], "{jumper}");
+        let two = &cases(
+            "[[case]]\nname = \"b\"\nweather = \"ice\"\nmirror = false\n\
+             [[case.spans]]\nside = \"back\"\nspans = 2\nice = 0.4\n",
+        )[0];
+        let r = spans::spans_at(&line, &facts, two, "T4", true);
+        assert_eq!(factors(&r, 0), [(1, 0.4)], "{jumper}");
+        let ahead = &cases(
+            "[[case]]\nname = \"a\"\nweather = \"ice\"\nmirror = false\n\
+             [[case.spans]]\nside = \"ahead\"\nice = 1.5\n",
+        )[0];
+        let r = spans::spans_at(&line, &facts, ahead, "T2", true);
+        assert_eq!(factors(&r, 0), [(1, 1.5)], "{jumper}");
+        assert_eq!(factors(&r, 1), [(0, 1.5), (1, 1.5)], "{jumper}");
+        // The structures' line copies at level 3 and 4 carry it.
+        let plan = spans::plan(&line, &facts, all, true);
+        let (copy, _) = plan.iter().find(|(_, s)| s.contains("T4")).unwrap();
+        assert_eq!(copy.sections[0].case_spans.len(), 2, "{jumper}");
+        let ones = &cases(
+            "[[case]]\nname = \"o\"\nweather = \"ice\"\nmirror = false\n\
+             [[case.spans]]\nside = \"back\"\nice = 1.0\n",
+        )[0];
+        for st in ["T1", "T2", "T3", "T4", "T5"] {
+            assert!(spans::spans_at(&line, &facts, ones, st, true).is_empty());
+        }
     }
 }

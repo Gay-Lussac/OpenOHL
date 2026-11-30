@@ -1424,8 +1424,9 @@ fn spans_ui(
             if ui
                 .checkbox(&mut all, "all")
                 .on_hover_text(
-                    "Every span of the sections through the structure on that side; untick to \
-                     give how many next to it",
+                    "Every span on that side: of the sections through the structure (level 2), \
+                     on along the route through the strain structures (level 3 and 4); untick \
+                     to give how many next to it",
                 )
                 .changed()
             {
