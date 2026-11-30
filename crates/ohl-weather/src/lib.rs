@@ -420,6 +420,33 @@ impl WeatherCase {
         }
     }
 
+    /// The case with its ice **load** (weight per metre) on a wire of bare
+    /// diameter `diameter` times `factor` (a load case's ice on single
+    /// spans, decided 2026-11-29): a load given is scaled (its iced
+    /// diameter follows at the case's density); a thickness \( t \) becomes
+    /// the one whose ice weighs `factor` times as much on that wire at the
+    /// same density, \( t' (t' + d) = f \, t (t + d) \), so
+    /// \( t' = \tfrac{1}{2} \left( \sqrt{d^2 + 4 f t (t + d)} - d \right) \)
+    /// (the ice's cross-section \( \pi t (t + d) \)). The same case when
+    /// `factor` is 1 or without ice.
+    pub fn with_ice_load_factor(&self, factor: f64, diameter: Length) -> Self {
+        if factor == 1.0 || (self.ice_thickness.si() == 0.0 && self.ice_load.is_none()) {
+            return self.clone();
+        }
+        if let Some(l) = self.ice_load {
+            return Self {
+                ice_load: Some(l * factor),
+                ..self.clone()
+            };
+        }
+        let (t, d) = (self.ice_thickness.si(), diameter.si().max(0.0));
+        let t2 = 0.5 * ((d * d + 4.0 * factor.max(0.0) * t * (t + d)).sqrt() - d);
+        Self {
+            ice_thickness: Length::from_si(t2.max(0.0)),
+            ..self.clone()
+        }
+    }
+
     /// The case without its ice (the same temperature and wind).
     pub fn without_ice(&self) -> Self {
         Self {

@@ -240,3 +240,47 @@ fn as_the_wires_says_the_wires_direction_of_the_default_cases() {
         h.get_by_label_contains(&format!("The wires: {words}"));
     }
 }
+
+/// Section 4, *Ice and wind on single spans* (2026-11-29): a case's span
+/// rules shown as fields (the factors, how many spans next to the
+/// structure, the rule in words), the cases it is solved as and its line
+/// solves on the line open; Delete and Add a rule change the file.
+#[test]
+fn the_span_rules_show_their_fields_and_time() {
+    let text = "format = \"ohl-load-cases\"\nversion = 8\n\
+        [[case]]\nname = \"unbalanced\"\nweather = \"glaze ice\"\n\
+        [[case.spans]]\nside = \"back\"\nspans = 3\nice = 0.4\n\
+        [[case.spans]]\nside = \"ahead\"\nice = 0.8\n";
+    let line = synthetic_line();
+    let mut h = form(text, synthetic_weather(), Some(line.clone()));
+    h.get_by_label("4  Ice and wind on single spans");
+    assert_eq!(
+        field(&h, "ice ×"),
+        [("0.4".to_owned(), false), ("0.8".to_owned(), false)]
+    );
+    assert_eq!(field(&h, "next to it"), [("3".to_owned(), false)]);
+    h.get_by_label("back 3 span(s): ice × 0.4, wind × 1");
+    let (rigid, each) = ohl_loads::spans::line_solves(&line);
+    h.get_by_label(&format!(
+        "Solved as 2 case(s); each takes {rigid} line solves at calculation level 2 ({each} at \
+         level 3 and 4: one per structure) instead of one. Time: about {} times a uniform \
+         case's (measured: a line solve with these rules costs about as much as one without).",
+        2 * rigid
+    ));
+    // Delete the first rule: the ahead one is left.
+    h.get_all_by_label("Delete rule")
+        .next()
+        .expect("a Delete rule per rule")
+        .click();
+    h.run();
+    h.run();
+    let c = case(&mut h, "unbalanced");
+    assert_eq!(c.spans.len(), 1);
+    assert_eq!(c.spans[0].side, ohl_loads::SpanSide::Ahead);
+    h.get_by_label("Add a rule").click();
+    h.run();
+    h.run();
+    let c = case(&mut h, "unbalanced");
+    assert_eq!(c.spans.len(), 2);
+    assert!(h.state().text.contains("version = 8"));
+}

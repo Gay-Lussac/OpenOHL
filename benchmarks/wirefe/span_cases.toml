@@ -64,3 +64,21 @@ expected.clamp_x_m = { value = 300.1226825, abs_tol = 1e-6 }
 expected.clamp_z_m = { value = 27.0021974, abs_tol = 1e-6 }
 expected.swing_deg = { value = 2.343472685, abs_tol = 1e-6 }
 expected.string_n = { value = 5198.163237, rel_tol = 1e-7 }
+
+# A load case's span rules (`[[case.spans]]`, load case file version 8,
+# decided 2026-11-29): the same section, the weather case's 10 N/m of
+# glaze ice on every span, the rule "no ice ahead of the structure" — at
+# T2, span 0 is behind and iced, span 1 ahead and bare: spancases-002's
+# line state. Hand check: the load on T2 along the line is the difference
+# of the spans' horizontal tensions at the clamp (level spans, the string
+# carries it to its top), H1 - H0 = 38624.50623 - 38963.2608 = -338.75 N
+# (towards span 0, behind: negative); down: the two spans' vertical pulls
+# at the clamp and the string's 800 N.
+[[case]]
+id = "spanrules-001"
+title = "Ice behind T2 only (a load case's span rule): the unbalance of spancases-002 on T2"
+calculation = "loads.span_rules"
+reference = "spancases-002 (benchmarks/wirefe/reference_span_cases.py): H1 - H0"
+max_seconds = 2.0
+inputs = { temperature = "-5 °C", ice_load = "10 N/m" }
+expected.along_n = { value = -338.75457, rel_tol = 1e-5 }

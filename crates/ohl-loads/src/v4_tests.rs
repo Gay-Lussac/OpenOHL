@@ -211,7 +211,7 @@ span = 1
         "[[case]]\nname = \"a\"\nweather = \"w\"\n[case.structure]\nice = \"lots\"\n",
         "[[case]]\nname = \"a\"\nweather = \"w\"\n[case.structure]\nice = -0.01\n",
         "[[case]]\nname = \"a\"\nweather = \"w\"\nwind_from = \"ahead\"\n",
-        "version = 8\n[[case]]\nname = \"a\"\nweather = \"w\"\n",
+        "version = 9\n[[case]]\nname = \"a\"\nweather = \"w\"\n",
     ] {
         assert!(LoadCases::parse(bad).is_err(), "{bad}");
     }
@@ -963,7 +963,7 @@ fn subconductors_of_a_broken_wire_are_version_5() {
     let e = LoadCases::parse(&zero).unwrap_err();
     assert!(e.contains("subconductors = 0"), "{e}");
     // A newer file is refused as newer.
-    let newer = text.replace("version = 5", "version = 8");
+    let newer = text.replace("version = 5", "version = 9");
     assert!(LoadCases::parse(&newer).is_err());
 }
 
@@ -1039,6 +1039,6 @@ fn ice_on_the_structures_from_the_weather_case_with_a_factor() {
             .contains("ice_factor")
     );
     // A newer file is refused.
-    let newer = text.replace("version = 6", "version = 8");
+    let newer = text.replace("version = 6", "version = 9");
     assert!(LoadCases::parse(&newer).is_err());
 }

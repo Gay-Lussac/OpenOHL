@@ -16,7 +16,7 @@ type but per position"): picking structures by hand is the first way —
 two structures of the same type can take different cases; the rules
 (type, line angle, station, dead end) are an optional automatic helper.
 The manual way is also where each case is defined: the Load cases form's
-section **8 Applies to** lists every structure, says how it gets the case
+section **9 Applies to** lists every structure, says how it gets the case
 and ticks it on or off — the case's **own list**
 ([below](#a-load-cases-own-list)), shown here as *wind (own list)*.
 
@@ -158,7 +158,7 @@ every case.
 
 *Built, in active development, not approved yet* (decided 2026-11-15).
 Each load case can have one **own list**, made and changed where the case
-is defined — Line › Structures › Load cases… › the case › **8 Applies
+is defined — Line › Structures › Load cases… › the case › **9 Applies
 to** ([Load cases](loads.md#applies-to-which-structures-take-the-case)) —
 and shown in this window as the row *wind (own list)*. It is a group of
 the line with two lists and nothing else:

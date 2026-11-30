@@ -692,8 +692,9 @@ pub(super) fn solve_spacer_group_based(
             return [0.0; 3];
         }
         let left = Vector3::new(-h.y, h.x, 0.0) / h.norm();
-        // The span's local wind (roadmap O15).
-        let local = line.sections[k].wind_factor(span);
+        // The span's local wind (roadmap O15), times a load case's own
+        // there (2026-11-29).
+        let local = line.sections[k].solve_wind_factor(span);
         // A wind at an angle: the full pressure along where it blows.
         let mid = v(shape.clamps[span]) + d * 0.5;
         if let Some([x, y]) = line

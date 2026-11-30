@@ -1,0 +1,538 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! Ice and wind on single spans, relative to the structure the loads are
+//! for (`[[case.spans]]`, file version 8; decided 2026-11-29). Every line
+//! and value here is INVENTED.
+
+use std::path::Path;
+
+use super::*;
+
+fn library() -> ohl_cables::Library {
+    ohl_cables::Library::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/cables"))
+        .unwrap()
+}
+
+const CABLE: &str = "acsr-drake-26-7";
+const H0: f64 = 20_000.0;
+
+/// A structure: id, plan position, orientation, suspension (a 3 m string
+/// of 800 N from 30 m), and its wires (set, right-of-centre offset m).
+struct St {
+    id: &'static str,
+    at: [f64; 2],
+    orientation: f64,
+    suspension: bool,
+    wires: Vec<(u32, f64)>,
+}
+
+/// The line of `structures` and its sections (id, set, structures in
+/// order), strung at 20 kN at 15 °C. INVENTED.
+fn line_of(structures: &[St], sections: &[(&str, u32, &[&str])]) -> Line {
+    let st: Vec<String> = structures
+        .iter()
+        .map(|s| {
+            let (right, _) = axes(s.orientation);
+            let place = |off: f64| [s.at[0] + right[0] * off, s.at[1] + right[1] * off];
+            let wires: Vec<String> = s
+                .wires
+                .iter()
+                .map(|(set, off)| {
+                    let [x, y] = place(*off);
+                    format!(r#"{{"label": "W{set}", "position": [{x}, {y}, 27], "set": {set}}}"#)
+                })
+                .collect();
+            let (points, strings): (Vec<String>, Vec<String>) = if s.suspension {
+                s.wires
+                    .iter()
+                    .map(|(set, off)| {
+                        let [x, y] = place(*off);
+                        (
+                            format!(r#"{{"label": "A{set}", "position": [{x}, {y}, 30]}}"#),
+                            format!(
+                                r#"{{"label": "S{set}", "top": "A{set}", "wire": "W{set}",
+                                     "length": 3.0, "weight": 800.0, "stiffness": 5e7}}"#
+                            ),
+                        )
+                    })
+                    .unzip()
+            } else {
+                (Vec::new(), Vec::new())
+            };
+            format!(
+                r#"{{"id": "{}", "position": [{}, {}, 0], "orientation_deg": {},
+                     "points": [{}], "strings": [{}], "wires": [{}]}}"#,
+                s.id,
+                s.at[0],
+                s.at[1],
+                s.orientation,
+                points.join(", "),
+                strings.join(", "),
+                wires.join(", ")
+            )
+        })
+        .collect();
+    let sec: Vec<String> = sections
+        .iter()
+        .map(|(id, set, on)| {
+            let points: Vec<String> = on
+                .iter()
+                .map(|s| format!(r#"{{"structure": "{s}", "set": {set}}}"#))
+                .collect();
+            format!(
+                r#"{{"id": "{id}", "cable": "{CABLE}", "bundle": 1, "points": [{}],
+                     "stringing": {{"kind": "tension", "horizontal_tension": {H0},
+                                    "temperature": 15.0}}}}"#,
+                points.join(", ")
+            )
+        })
+        .collect();
+    Line::from_json(&format!(
+        r#"{{"format": "ohl-line", "version": 6, "name": "invented", "crs": "local",
+             "structures": [{}], "sections": [{}]}}"#,
+        st.join(", "),
+        sec.join(", ")
+    ))
+    .unwrap()
+}
+
+/// Straight along x (orientation −90: right of the line is −y).
+fn straight(id: &'static str, x: f64, suspension: bool, wires: Vec<(u32, f64)>) -> St {
+    St {
+        id,
+        at: [x, 0.0],
+        orientation: -90.0,
+        suspension,
+        wires,
+    }
+}
+
+/// T1 dead end, T2 strain, T3 dead end: two single 300 m spans, a wire
+/// left (set 1, 3 m left) and right (set 2, 3 m right) of the centre,
+/// each its own section each side.
+fn strain_line() -> Line {
+    let w = || vec![(1, -3.0), (2, 3.0)];
+    line_of(
+        &[
+            straight("T1", 0.0, false, w()),
+            straight("T2", 300.0, false, w()),
+            straight("T3", 600.0, false, w()),
+        ],
+        &[
+            ("S1L", 1, &["T1", "T2"]),
+            ("S1R", 2, &["T1", "T2"]),
+            ("S2L", 1, &["T2", "T3"]),
+            ("S2R", 2, &["T2", "T3"]),
+        ],
+    )
+}
+
+/// T1 dead end, T2 suspension, T3 dead end: one wire, one section, two
+/// 300 m spans.
+fn suspension_line() -> Line {
+    line_of(
+        &[
+            straight("T1", 0.0, false, vec![(1, 0.0)]),
+            straight("T2", 300.0, true, vec![(1, 0.0)]),
+            straight("T3", 600.0, false, vec![(1, 0.0)]),
+        ],
+        &[("S1", 1, &["T1", "T2", "T3"])],
+    )
+}
+
+fn weather() -> Vec<WeatherCase> {
+    ohl_weather::WeatherCases::parse(
+        "[[case]]\nname = \"ice\"\ntemperature = \"15 °C\"\nice_thickness = \"10 mm\"\n\
+         [[case]]\nname = \"bare\"\ntemperature = \"15 °C\"\n\
+         [[case]]\nname = \"wind\"\ntemperature = \"15 °C\"\nwind_pressure = \"500 Pa\"\n",
+    )
+    .unwrap()
+    .cases
+}
+
+fn cases(text: &str) -> Vec<LoadCase> {
+    LoadCases::parse(&format!("format = \"ohl-load-cases\"\nversion = 8\n{text}"))
+        .unwrap()
+        .cases
+}
+
+fn run(line: &Line, cases: &[LoadCase]) -> Vec<CaseLoads> {
+    structure_loads(line, &library(), &weather(), cases, &default_budget()).unwrap()
+}
+
+/// The load at `structure`'s point `point` in case `case` (by name).
+fn at<'a>(r: &'a [CaseLoads], case: &str, structure: &str, point: &str) -> &'a AttachmentLoad {
+    r.iter()
+        .find(|c| c.case.name == case)
+        .unwrap_or_else(|| panic!("no case {case}"))
+        .loads
+        .iter()
+        .find(|l| l.structure == structure && l.point == point)
+        .unwrap_or_else(|| panic!("no load {structure} {point} in {case}"))
+}
+
+/// The hand calculation: the horizontal tension of a level span `span`
+/// strung at `h0` with own weight `w0`, loaded to `w` at the same
+/// temperature (elastic, the parabola's change of state):
+/// \\( H^2 (H - H_0 + \frac{EA w_0^2 L^2}{24 H_0^2}) = \frac{EA w^2 L^2}{24} \\),
+/// solved by Newton.
+fn hand_tension(ea: f64, w0: f64, w: f64, span: f64, h0: f64) -> f64 {
+    let a = h0 - ea * w0 * w0 * span * span / (24.0 * h0 * h0);
+    let b = ea * w * w * span * span / 24.0;
+    let mut h = h0 * w / w0;
+    for _ in 0..60 {
+        let f = h * h * (h - a) - b;
+        let df = 3.0 * h * h - 2.0 * a * h;
+        h -= f / df;
+    }
+    h
+}
+
+/// The drake's own weight and ice weight per metre with 10 mm of glaze
+/// ice (913 kg/m³): \\( \rho g \pi t (t + d) \\).
+fn drake() -> (f64, f64, f64) {
+    let lib = library();
+    let c = lib.get(CABLE).unwrap();
+    let d = c.diameter.si();
+    let t = 0.010;
+    let ice = 913.0 * 9.80665 * std::f64::consts::PI * t * (t + d);
+    (c.axial_stiffness().si(), c.weight().si(), ice)
+}
+
+/// Ice behind T2 only, at a strain structure between two single-span
+/// sections: each wire pulls back with the iced span's tension less the
+/// bare one's. Hand calculation (drake, 300 m, 20 kN at 15 °C, 10 mm of
+/// glaze ice at 15 °C): the iced span's tension from the parabola's change
+/// of state, about 31 kN, the bare span's stays 20 kN, so about 11 kN
+/// backwards (longitudinal negative). The FE solve within 2 % (the
+/// parabola is the approximation). Mirrored: the same ahead.
+#[test]
+fn ice_behind_a_strain_structure_pulls_it_back() {
+    let line = strain_line();
+    let c = cases(
+        "[[case]]\nname = \"along\"\nweather = \"ice\"\n\
+         [[case.spans]]\nside = \"back\"\nice = 1.0\n\
+         [[case.spans]]\nside = \"ahead\"\nice = 0.0\n",
+    );
+    let r = run(&line, &c);
+    let names: Vec<&str> = r.iter().map(|c| c.case.name.as_str()).collect();
+    assert_eq!(
+        names,
+        ["along (as written)", "along (back and ahead swapped)"]
+    );
+    let (ea, w0, ice) = drake();
+    let hand = hand_tension(ea, w0, w0 + ice, 300.0, H0) - H0;
+    assert!(hand > 9_000.0 && hand < 14_000.0, "{hand}");
+    for p in ["W1", "W2"] {
+        let l = at(&r, "along (as written)", "T2", p).local[1];
+        assert!((l + hand).abs() < 0.02 * hand, "{p}: {l} against −{hand}");
+        let m = at(&r, "along (back and ahead swapped)", "T2", p).local[1];
+        assert!((m - hand).abs() < 0.02 * hand, "{p}: {m} against {hand}");
+    }
+    // The dead ends take their own side's span as the rules say about
+    // themselves: T1's only span is ahead of it — bare in the case as
+    // written (20 kN), iced when swapped.
+    let t1 = at(&r, "along (as written)", "T1", "W1").local[1];
+    assert!((t1 - H0).abs() < 0.01 * H0, "{t1}");
+    // The notes say what was assumed.
+    assert!(
+        r[0].notes
+            .iter()
+            .any(|n| n.contains("relative to each structure"))
+    );
+}
+
+/// One wire iced behind, every other span with 0.4 of the ice: the
+/// left wire pulls back by the difference of a full and a 0.4 iced span,
+/// the right one is balanced (both its spans 0.4): torsion of the
+/// difference times the 6 m between the wires. Hand calculation: the
+/// left wire's unbalance from the change of state for the full and the
+/// 0.4 ice load (within 2 %), the right one's below 1 N.
+#[test]
+fn one_wire_iced_twists_the_structure() {
+    let line = strain_line();
+    let c = cases(
+        "[[case]]\nname = \"torsion\"\nweather = \"ice\"\nmirror = false\n\
+         [[case.spans]]\nside = \"back\"\nwire_side = \"left\"\nice = 1.0\n\
+         [[case.spans]]\nice = 0.4\n",
+    );
+    let r = run(&line, &c);
+    assert_eq!(r.len(), 1, "mirror = false: as written only");
+    let (ea, w0, ice) = drake();
+    let full = hand_tension(ea, w0, w0 + ice, 300.0, H0);
+    let part = hand_tension(ea, w0, w0 + 0.4 * ice, 300.0, H0);
+    let left = at(&r, "torsion", "T2", "W1").local[1];
+    let right = at(&r, "torsion", "T2", "W2").local[1];
+    assert!(
+        (left + (full - part)).abs() < 0.02 * (full - part),
+        "{left} {full} {part}"
+    );
+    assert!(right.abs() < 1.0, "{right}");
+    assert!(
+        r[0].notes.iter().any(|n| n.contains("mirror = false")),
+        "{:?}",
+        r[0].notes
+    );
+}
+
+/// The wind behind a straight strain structure only: its transverse load
+/// is half the uniform case's (the wind span is half), the hand
+/// calculation \\( p \, d \, L / 2 \\) = 500 Pa × the drake's diameter ×
+/// 150 m per wire; the uniform case \\( p \, d \, L \\).
+#[test]
+fn wind_on_one_side_halves_the_wind_span() {
+    let line = strain_line();
+    let c = cases(
+        "[[case]]\nname = \"wind all\"\nweather = \"wind\"\n\
+         [[case]]\nname = \"wind back\"\nweather = \"wind\"\nmirror = false\n\
+         [[case.spans]]\nside = \"ahead\"\nwind = 0.0\n",
+    );
+    let r = run(&line, &c);
+    let d = library().get(CABLE).unwrap().diameter.si();
+    let all = at(&r, "wind all", "T2", "W1").local[0].abs();
+    let back = at(&r, "wind back", "T2", "W1").local[0].abs();
+    assert!((all - 500.0 * d * 300.0).abs() < 0.01 * all, "{all}");
+    assert!((back - 500.0 * d * 150.0).abs() < 0.01 * back, "{back}");
+}
+
+/// Ice behind a suspension structure: the string swings back until it
+/// holds the difference of the spans' pulls — longitudinal backwards,
+/// less than at a strain structure (the hand value of
+/// [`ice_behind_a_strain_structure_pulls_it_back`]: the swing relieves
+/// it), equal to the difference of the pulls the load reports.
+#[test]
+fn ice_behind_a_suspension_structure_swings_its_string() {
+    let line = suspension_line();
+    let c = cases(
+        "[[case]]\nname = \"ice back\"\nweather = \"ice\"\nmirror = false\n\
+         [[case.spans]]\nside = \"back\"\nice = 1.0\n\
+         [[case.spans]]\nice = 0.0\n",
+    );
+    let r = run(&line, &c);
+    let l = at(&r, "ice back", "T2", "A1");
+    let (ea, w0, ice) = drake();
+    let hand = hand_tension(ea, w0, w0 + ice, 300.0, H0) - H0;
+    assert!(l.local[1] < -100.0, "{:?}", l.local);
+    assert!(-l.local[1] < hand, "{} {hand}", l.local[1]);
+    let pulls = l.pull_back[1] + l.pull_ahead[1];
+    assert!(
+        (pulls - l.local[1]).abs() < 0.05 * l.local[1].abs(),
+        "{pulls} {:?}",
+        l.local
+    );
+    // One section through every structure: three line solves.
+    assert_eq!(spans::line_solves(&line), (3, 3));
+}
+
+/// At a line angle of 20° (T2 a strain structure along the bisector),
+/// ice behind only: transverse \\( (H_b + H_a) \sin 10° \\) and
+/// longitudinal \\( -(H_b - H_a) \cos 10° \\), with \\( H_b \\) the iced
+/// span's tension and \\( H_a \\) the bare one's, both read from the
+/// uniform cases (each section on its own: superposition is exact at a
+/// strain structure).
+#[test]
+fn ice_behind_an_angle_structure() {
+    let a = 20f64.to_radians();
+    let t3 = [300.0 + 300.0 * a.cos(), 300.0 * a.sin()];
+    let line = line_of(
+        &[
+            straight("T1", 0.0, false, vec![(1, 0.0)]),
+            St {
+                id: "T2",
+                at: [300.0, 0.0],
+                orientation: -80.0,
+                suspension: false,
+                wires: vec![(1, 0.0)],
+            },
+            St {
+                id: "T3",
+                at: t3,
+                orientation: -70.0,
+                suspension: false,
+                wires: vec![(1, 0.0)],
+            },
+        ],
+        &[("S1", 1, &["T1", "T2"]), ("S2", 1, &["T2", "T3"])],
+    );
+    let c = cases(
+        "[[case]]\nname = \"ice\"\nweather = \"ice\"\n\
+         [[case]]\nname = \"bare\"\nweather = \"bare\"\n\
+         [[case]]\nname = \"ice back\"\nweather = \"ice\"\nmirror = false\n\
+         [[case.spans]]\nside = \"ahead\"\nice = 0.0\n",
+    );
+    let r = run(&line, &c);
+    let hb = -at(&r, "ice", "T2", "W1").pull_back[1] / (10f64.to_radians().cos());
+    let ha = at(&r, "bare", "T2", "W1").pull_ahead[1] / (10f64.to_radians().cos());
+    let l = at(&r, "ice back", "T2", "W1");
+    let (s, c10) = (10f64.to_radians().sin(), 10f64.to_radians().cos());
+    let along = -(hb - ha) * c10;
+    let across = (hb + ha) * s;
+    assert!(
+        (l.local[1] - along).abs() < 0.005 * along.abs(),
+        "{:?} {along}",
+        l.local
+    );
+    assert!(
+        (l.local[0].abs() - across).abs() < 0.005 * across,
+        "{:?} {across}",
+        l.local
+    );
+}
+
+/// An added weight of once the wire's own weight (a code's fictitious
+/// overload) behind a strain structure equals ice of that load per metre
+/// behind it.
+#[test]
+fn added_weight_is_a_load_per_metre() {
+    let line = strain_line();
+    let (_, w0, _) = drake();
+    let mut weather = weather();
+    weather.push(
+        ohl_weather::WeatherCases::parse(&format!(
+            "[[case]]\nname = \"own weight as ice\"\ntemperature = \"15 °C\"\n\
+             ice_load = \"{w0} N/m\"\n"
+        ))
+        .unwrap()
+        .cases
+        .remove(0),
+    );
+    let c = cases(
+        "[[case]]\nname = \"overload\"\nweather = \"bare\"\nmirror = false\n\
+         [[case.spans]]\nside = \"back\"\nweight = 1.0\n\
+         [[case]]\nname = \"as ice\"\nweather = \"own weight as ice\"\nmirror = false\n\
+         [[case.spans]]\nside = \"ahead\"\nice = 0.0\n",
+    );
+    let r = structure_loads(&line, &library(), &weather, &c, &default_budget()).unwrap();
+    let a = at(&r, "overload", "T2", "W1").local[1];
+    let b = at(&r, "as ice", "T2", "W1").local[1];
+    assert!(a < -1000.0, "{a}");
+    assert!((a - b).abs() < 1e-3 * b.abs(), "{a} {b}");
+}
+
+/// Rules that change nothing (factors 1) give the loads of the case
+/// without rules bit for bit: every structure solved in its group, each
+/// keeping its own loads, adds up to the one solve.
+#[test]
+fn rules_of_factor_one_change_nothing() {
+    for line in [strain_line(), suspension_line()] {
+        let c = cases(
+            "[[case]]\nname = \"plain\"\nweather = \"ice\"\n\
+             [[case]]\nname = \"ones\"\nweather = \"ice\"\nmirror = false\n\
+             [[case.spans]]\nside = \"back\"\nice = 1.0\nwind = 1.0\n",
+        );
+        let r = run(&line, &c);
+        assert_eq!(r[0].loads, r[1].loads);
+    }
+}
+
+/// Old files read and write as before: a version-7 file stays at 7,
+/// a case with rules is written at 8 and read back the same; bad values
+/// are refused.
+#[test]
+fn version_8_only_with_rules() {
+    let old = "format = \"ohl-load-cases\"\nversion = 7\n[[case]]\nname = \"a\"\n\
+               weather = \"ice\"\nwind_direction = 180\n";
+    let set = LoadCases::parse(old).unwrap();
+    assert_eq!(set.written_version(), 7);
+    assert!(set.cases[0].spans.is_empty() && set.cases[0].mirror);
+    let text = "format = \"ohl-load-cases\"\nversion = 8\n[[case]]\nname = \"b\"\n\
+                weather = \"ice\"\nmirror = false\n[[case.spans]]\nside = \"back\"\n\
+                spans = 3\nwires = \"phases\"\nwire_side = \"left\"\nsets = [1, 2]\n\
+                circuit = \"A\"\nice = 0.3\nwind = 0.5\nweight = 1.0\n";
+    let set = LoadCases::parse(text).unwrap();
+    assert_eq!(set.written_version(), 8);
+    let again = LoadCases::parse(&set.to_toml()).unwrap();
+    assert_eq!(again.cases, set.cases);
+    assert!(set.to_toml().contains("version = 8"));
+    for bad in [
+        "spans = 0\n",
+        "ice = 11.0\n",
+        "wind = -1.0\n",
+        "side = \"up\"\n",
+        "colour = 1\n",
+    ] {
+        let t = format!(
+            "format = \"ohl-load-cases\"\nversion = 8\n[[case]]\nname = \"c\"\n\
+             weather = \"ice\"\n[[case.spans]]\n{bad}"
+        );
+        assert!(LoadCases::parse(&t).is_err(), "{bad}");
+    }
+    // A version-7 program refuses a version-8 file (it is "newer").
+    assert!(
+        ohl_core::files::check_header(
+            Some(LOAD_CASE_FILE_FORMAT),
+            Some(8),
+            LOAD_CASE_FILE_FORMAT,
+            7,
+            "load case"
+        )
+        .is_err()
+    );
+}
+
+/// The ways of a mirrored case, and the structures' groups at level 2
+/// (apart where their sections are) and at level 3 and 4 (one each).
+#[test]
+fn ways_and_groups() {
+    let c = cases(
+        "[[case]]\nname = \"x\"\nweather = \"ice\"\n\
+         [[case.spans]]\nside = \"back\"\nwire_side = \"right\"\nice = 1.0\n\
+         [[case.spans]]\nice = 0.5\n",
+    );
+    let ways = spans::expand_mirrors(c.clone());
+    assert_eq!(ways.len(), 4);
+    assert_eq!(ways[3].spans[0].side, SpanSide::Ahead);
+    assert_eq!(ways[3].spans[0].wire_side, Some(WireSide::Left));
+    assert!(ways.iter().all(|w| w.set_name() == "x"));
+    // The strain line: the back and ahead sections end on T2's one wire
+    // point, so they are solved together (shared assembly) — every
+    // structure reaches all four: three solves.
+    assert_eq!(spans::line_solves(&strain_line()), (3, 3));
+    // Two sections apart at T3 (back on set 1, ahead on set 2): T1 and T4
+    // share a solve, T2 and T5 another, T3 its own — 3 solves for 5
+    // structures at level 2, 5 at level 3 and 4.
+    let line = line_of(
+        &[
+            straight("T1", 0.0, false, vec![(1, 0.0)]),
+            straight("T2", 300.0, true, vec![(1, 0.0)]),
+            straight("T3", 600.0, false, vec![(1, 0.0), (2, 0.0)]),
+            straight("T4", 900.0, true, vec![(2, 0.0)]),
+            straight("T5", 1200.0, false, vec![(2, 0.0)]),
+        ],
+        &[
+            ("S1", 1, &["T1", "T2", "T3"]),
+            ("S2", 2, &["T3", "T4", "T5"]),
+        ],
+    );
+    assert_eq!(spans::line_solves(&line), (3, 5));
+    // And the loads of each structure as if solved alone: the colours
+    // change nothing.
+    let c = cases(
+        "[[case]]\nname = \"u\"\nweather = \"ice\"\nmirror = false\n\
+         [[case.spans]]\nside = \"back\"\nice = 0.3\n",
+    );
+    let together = run(&line, &c);
+    let lib = library();
+    let facts = spans::Facts::of(&line, Some(&lib));
+    for st in ["T1", "T2", "T3", "T4", "T5"] {
+        let mut alone = line.clone();
+        for (k, sp) in spans::spans_at(&line, &facts, &c[0], st) {
+            alone.sections[k].case_spans = sp;
+        }
+        let plain = LoadCase {
+            spans: Vec::new(),
+            ..c[0].clone()
+        };
+        let r = run(&alone, &[plain]);
+        let mine = |r: &[CaseLoads]| -> Vec<AttachmentLoad> {
+            r[0].loads
+                .iter()
+                .filter(|l| l.structure == st)
+                .cloned()
+                .collect()
+        };
+        assert_eq!(mine(&together), mine(&r), "{st}");
+    }
+}
