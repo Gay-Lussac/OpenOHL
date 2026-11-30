@@ -767,12 +767,12 @@ pub struct LayoutSettings {
     /// planned (its end by hand, said). Without load cases the checks do
     /// not choose (said in the notes). On by default. Not an input of a
     /// joint's plan by itself: what it asks reaches the plan through
-    /// [`PlanCtx::thick`] and [`PlanCtx::no_bend`].
+    /// `PlanCtx::thick` and `PlanCtx::no_bend`.
     pub thickness_by_checks: bool,
     /// O44 L34 (decision 23): what the checks asked so far, carried from
     /// [`crate::plate_by_checks`]'s rounds to the run; empty outside them.
     /// **Never read by the planner** (a joint's part reaches its plan as
-    /// [`PlanCtx::thick`] and [`PlanCtx::no_bend`], which are in the plan's
+    /// `PlanCtx::thick` and `PlanCtx::no_bend`, which are in the plan's
     /// key).
     pub by_checks: crate::plate_by_checks::Asks,
 }
