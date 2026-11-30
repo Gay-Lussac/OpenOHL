@@ -31,7 +31,7 @@
 //!    is;
 //! 5. the joints concerned — and only they — are laid out again on the
 //!    written file with what was asked (an input of the planner:
-//!    [`crate::joint_layout::PlanCtx`]'s `thick` and `no_bend`), and the
+//!    `PlanCtx`'s `thick` and `no_bend`), and the
 //!    written file is checked again — at most [`ROUNDS`] times; what
 //!    still fails then is said. Only joints this run wrote are asked
 //!    anything: a plate an earlier run or a person made at a joint the
@@ -79,7 +79,7 @@ struct JointAsks {
 /// What the checks asked so far, by joint
 /// ([`crate::LayoutSettings::by_checks`]): carried by the settings from
 /// [`after_run`]'s rounds to the run, which hands each joint its own part
-/// as [`crate::joint_layout::PlanCtx`]'s `thick` and `no_bend` — the
+/// as `PlanCtx`'s `thick` and `no_bend` — the
 /// planner's inputs, in a plan's key. The planner cannot read this value
 /// (its content is private to this module and the run), so it is **left
 /// out of the settings' text and comparison**: a joint nothing was asked
@@ -444,7 +444,7 @@ fn weigh(
 /// of a file as asked (the written file, the joints concerned, what the
 /// checks asked in the settings). `loads`: the table given, else the
 /// file's own load cases (none: the checks do not choose, said).
-pub(crate) fn after_run(
+pub fn after_run(
     run: LayoutRun,
     ask: &RunAsk<'_>,
     loads: Option<&crate::two_plates::Loads<'_>>,
