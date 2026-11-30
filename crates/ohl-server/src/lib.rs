@@ -1711,18 +1711,10 @@ pub fn utc_day(days_from_today: i64) -> u32 {
 }
 
 /// The date of day `z` after 1970-01-01 as `YYYYMMDD` (the proleptic
-/// Gregorian calendar; H. Hinnant's civil-from-days).
+/// Gregorian calendar; [`ohl_core::time::civil_from_days`]).
 pub fn ymd(z: i64) -> u32 {
-    let z = z + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = yoe + era * 400 + i64::from(m <= 2);
-    (y * 10_000 + m * 100 + d) as u32
+    let (y, m, d) = ohl_core::time::civil_from_days(z);
+    (y * 10_000 + i64::from(m) * 100 + i64::from(d)) as u32
 }
 
 /// Makes a new directory only its owner may enter (0700 on Unix), with a
