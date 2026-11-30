@@ -621,11 +621,17 @@ pub(crate) fn notes(case: &LoadCase, solves: usize, level: Option<u8>) -> Vec<St
          meets follows"
             .into(),
         "the strings at a point take the larger wind of its two spans (conservative: they swing \
-         at least as far as with either); the jumpers and the structure bodies take the weather \
-         case's ice and wind as it is — conservative where the rules' factors are 1 or less; \
-         NOT ON THE SAFE SIDE where a factor is above 1: what is left out is that factor on the \
-         jumpers' ice and wind, so their loads on the clamps can be larger than shown; give the \
-         structure bodies their own values in [case.structure] and keep a margin for the jumpers"
+         at least as far as with either)"
+            .into(),
+        "a jumper takes, for its ice and for its wind, the larger factor of the spans at its two \
+         ends (a span no rule takes counts 1; conservative: at least the weather of either span \
+         it joins, above the weather case only where a rule gives a span at its ends more)"
+            .into(),
+        "the structure bodies take the weather case's ice and wind as it is (or the case's own \
+         [case.structure]) — conservative where the rules' factors are 1 or less; NOT ON THE \
+         SAFE SIDE where a factor is above 1: what is left out is that factor on the bodies' ice \
+         and wind; why it can be unsafe: the wind and ice on the bodies can then be larger than \
+         shown; what makes it safe: give the bodies their own values in [case.structure]"
             .into(),
         "spans are counted along the sections through the structure: a section ending at a \
          strain structure ends the count there"
@@ -634,6 +640,15 @@ pub(crate) fn notes(case: &LoadCase, solves: usize, level: Option<u8>) -> Vec<St
          carry different weather; the allowable loads and the analyses check it"
             .into(),
     ];
+    if case.spans.iter().any(|r| r.weight != 0.0) {
+        out.push(
+            "NOT ON THE SAFE SIDE where a rule adds a weight: what is left out is that weight on \
+             the jumpers (it acts on the spans' wires only); why it can be unsafe: the jumpers' \
+             downward loads on their clamps can then be larger than shown; what makes it safe: \
+             a margin on the jumpers' vertical loads (the rule's multiple of their own weight)"
+                .into(),
+        );
+    }
     if level.is_some() {
         out.push(
             "NOT ON THE SAFE SIDE at calculation level 3 and 4: what is left out is the rules' \

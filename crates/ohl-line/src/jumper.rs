@@ -133,8 +133,9 @@ pub fn end_loads<'a>(
         let Some(c) = cable(&j.cable) else {
             continue;
         };
-        // The local wind at its structures (roadmap O15).
-        let case = &case.with_wind_factor(line.jumper_wind_factor(j));
+        // The local wind at its structures (roadmap O15), a load case's
+        // own weather on the spans at its ends.
+        let case = &jumper_case(line, j, case, c);
         let c = &cut_cable(c, j);
         let (Some(a), Some(b)) = (
             approximate_end(line, &j.from, 0),
@@ -2010,6 +2011,19 @@ pub fn taut_riser(
     Ok((l, s.points.iter().map(|q| p(*q)).collect(), s.ends.map(p)))
 }
 
+/// The weather case `case` on jumper `jumper` (of cable `cable`): its wind
+/// times the jumper's factor ([`Line::jumper_wind_factor`]: the local wind,
+/// a load case's own), its ice load times a load case's own factor
+/// ([`Line::jumper_case_factors`]; a thickness turned into the one weighing
+/// that much on the jumper's wire). The case as before without them.
+fn jumper_case(line: &Line, jumper: &Jumper, case: &WeatherCase, cable: &Cable) -> WeatherCase {
+    let wind = case.with_wind_factor(line.jumper_wind_factor(jumper));
+    match line.jumper_case_factors(jumper) {
+        Some((ice, _)) => wind.with_ice_load_factor(ice, cable.diameter),
+        None => wind,
+    }
+}
+
 /// Solves one jumper in a weather case, between the solved section ends,
 /// with what the jumpers solved before it give ([`TapContext`]; the
 /// default: none): its taps on their points, the loads of the jumpers
@@ -2025,8 +2039,9 @@ pub fn solve_jumper_in(
 ) -> Result<JumperShape, LineError> {
     let invalid = |m: String| LineError::Invalid(format!("jumper {}: {m}", jumper.id));
     // The local wind at its structures (roadmap O15): the largest of the
-    // spans next to them (1 without).
-    let case = &case.with_wind_factor(line.jumper_wind_factor(jumper));
+    // spans next to them (1 without); a load case's own weather on the
+    // spans at its ends.
+    let case = &jumper_case(line, jumper, case, cable);
     // Its own weight per metre at its temperature.
     let cable = &cut_cable(cable, jumper);
     // Its ends are the solved clamps: a section through an end that did not

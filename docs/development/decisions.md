@@ -8,6 +8,31 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-11-30 (Load cases: ice and wind on single spans, the jumpers)
+
+Built, in active development, not approved yet (roadmap O9;
+[user guide](../user-guide/loads.md#version-8-ice-and-wind-on-single-spans-casespans),
+[theory](../theory/wirefe.md#a-load-cases-own-weather-on-single-spans)).
+
+- **Decision (2026-11-30):** "You can fix the small things already" — on
+  the gaps of the [single spans' weather](#2026-11-29-load-cases-ice-and-wind-on-single-spans)
+  marked NOT ON THE SAFE SIDE, as recommended.
+- **The jumpers**: in a case with span rules a jumper takes, for its ice
+  load and for its wind pressure, the larger factor of the spans at its
+  two ends (at a wire point the spans next to it of every section there,
+  at a tap the span it hangs on; a span no rule takes counts 1;
+  `ohl_line::Line::jumper_case_factors`). Conservative: at least the
+  weather of either span it joins, above the weather case only where a
+  rule gives a span at its ends more. Before, the jumpers took the
+  weather case as it is (NOT ON THE SAFE SIDE where a factor was above
+  1). The NOT ON THE SAFE SIDE mark stays for the structure bodies
+  (their own values go in `[case.structure]`), and is new, with its three
+  parts, for a rule's added weight, which acts on the spans' wires and
+  not on the jumpers. Tested by hand: a jumper between a span at 1.5 and
+  one without takes the weather case × 1.5, the ice part of its end loads
+  1.5 times the case's. Cases without rules, and rules at factor 1, solve
+  as before, bit for bit.
+
 ## 2026-11-30 (joint layout: a plate's thickness by the checks where load cases exist — decision 23, L34)
 
 Built, in active development, not approved yet (roadmap O44 L34;
@@ -97,9 +122,10 @@ weather case on the whole line. What follows:
   span's own case, clipped in; the strings at a point take the larger
   wind of its spans (conservative); the stretch of the after-creep and
   after-load conditions and the stringing take the line's own factors;
-  the jumpers and the structure bodies the weather case's (NOT ON THE
-  SAFE SIDE where a rule's factor is above 1, said with the three
-  parts).
+  the structure bodies the weather case's (NOT ON THE SAFE SIDE where a
+  rule's factor is above 1, said with the three parts). The jumpers the
+  weather case's: superseded on 2026-11-30, see [the newer
+  entry](#2026-11-30-load-cases-ice-and-wind-on-single-spans-the-jumpers).
 - **What refuses**: the allowable spans (Method 1) are not checked in
   such a case — they describe one weather on every span; said in the
   usage notes. The clearances take weather cases, not load cases:

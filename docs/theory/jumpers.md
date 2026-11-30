@@ -44,6 +44,8 @@ A jumper uses the wire as the line's spans do, as far as it matters at a jumper'
 
 The bimetallic model is used: it costs nothing and keeps jumpers consistent with their spans. It only makes a difference for two-component wires as a bird cage or with a low compression limit, and there by up to about a centimetre of sag.
 
+**The weather on a jumper.** A jumper takes the weather case with the local wind at the structures of its ends (the largest factor of the spans next to them, roadmap O15). In a load case with its own weather on single spans ([theory](wirefe.md#a-load-cases-own-weather-on-single-spans)) it also takes, for its ice load and for its wind, the larger factor of the spans at its two ends, a span without one counting 1 (**Decision (2026-11-30):** "You can fix the small things already"). **Conservative:** it hangs between those spans and takes at least the weather of either.
+
 ## Hinged jumper: one catenary element
 
 If neither end is clamped (both ends are taps on through wires), or `bending_stiffness` is 0, the jumper is one **exact elastic catenary element** between its ends. This is the element of [Finite-element wire systems](wirefe.md): it is exact for any sag and needs no meshing. With a support string, the jumper is two elements and a tension-only truss, and the Newton solver of `ohl-wirefe` finds the point where the string holds it. Its pull on its ends is the element's exact force on its nodes (since 2026-11-15; before, its tension along the first and last of the 64 pieces it is drawn with — off by up to half a piece's turn, ~0.5° on a slack jumper).

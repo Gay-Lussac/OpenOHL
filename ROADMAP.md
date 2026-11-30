@@ -6703,6 +6703,10 @@ spans* edits it, with its time
 For the design codes' unbalanced ice, unbalanced wind and longitudinal
 security overloads; the codes' plugins write the rules with their own
 factors.
+**Decision (2026-11-30):** "You can fix the small things already" — a
+jumper takes the larger ice and wind factor of the spans at its two
+ends (conservative); the structure bodies keep the weather case
+(NOT ON THE SAFE SIDE where a factor is above 1, said).
 > **Decision (2026-10-19):** All three, each in its respective design-code
 > plugin. The core gets a **broken-wire case** type (the section solved
 > with the wire gone) for the plugins to use: approved.
