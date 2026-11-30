@@ -1222,7 +1222,7 @@ impl StructureApp {
                      checks do not choose: the least thickness and the bound of the plate's \
                      free length do, said in the notes. Off: as without load cases. Time: each \
                      round solves the load cases and lays the joints concerned out again — \
-                     @@BYCHECKS_TIME@@ (measured; see the user guide).",
+                     about 36 s a tower on eight large private towers with one load case, the run's CPU 44 % more (measured; see the user guide).",
                 );
                 ui.checkbox(
                     &mut w.take_out,

@@ -5252,10 +5252,11 @@ only where it helps):
   out on a tick (decision 16), the share of the joints the layout can lay
   out (decision 28), the plate buckling row's free length to the plate's
   own holding bolts (decision 22) and the bend row's eccentricity on the
-  plate only up to its yield (decision 21) built and measured 2026-11-29
-  — all in active development, not approved yet. Still to build: the
-  rest of step 2, the plate's thickness by the checks where load cases
-  exist (decision 23), and the decisions 25 and 29 to 31 (list below).
+  plate only up to its yield (decision 21) built and measured 2026-11-29;
+  the plate's thickness by the checks where load cases exist (decision
+  23) built and measured 2026-11-30 — all in active development, not
+  approved yet. Still to build: the rest of step 2 and the decisions 25
+  and 29 to 31 (list below).
 
   **What is built** (each measured on the eight private towers):
   - [x] Step 1, **honest counts** (review point 10): after every run each joint
@@ -5470,14 +5471,29 @@ only where it helps):
     its bolts' capacity, rows failing at 100 / 20 / 10 %: bends 585 / 531
     / 453 of 585 → 585 / 392 / 272 of 585 (at yield, passing and marked: none / 189 / 309).
     Open question 37.
-  - [ ] **The plate's thickness by the checks and the bent plates' rule**
-    (not built): with the load cases' forces where the file has them,
-    the next stock thickness that passes the plate buckling and the bend
-    row; a bent plate no listed thickness makes pass not planned (its
-    end by hand, said). Sketched: a pass after the run like the second
-    plate's (L33), the thickness asked and the bends refused as inputs
-    of the planner, the joints concerned laid out again. Without load
-    cases the checks do not choose (decision 23).
+  - [x] (2026-11-30) **Decision 23: the plate's thickness by the checks
+    where load cases exist, and the bent plates' rule**
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-plates-thickness-by-the-checks-where-load-cases-exist-decision-23);
+    `plate_by_checks`, `LayoutSettings::thickness_by_checks`, on by
+    default; in active development). After the run the written file is
+    solved with its load cases (its own, or the table given with
+    `--loads`) and the joint checks' rows worked out; a plate whose plate
+    buckling row or bend row fails takes **the thinnest thickness of the
+    practice's stock list whose rows pass** and its joint is laid out
+    again (at most four rounds; the thickness asked and the bends refused
+    are inputs of the planner, `PlanCtx::thick` and `PlanCtx::no_bend`);
+    **a bent plate no listed thickness makes pass is not planned** — its
+    end left for a hand detail with the reason; a flat plate whose
+    buckling row none makes pass is said and left. A bend preferably
+    below yield with the whole eccentricity; at yield only where no
+    listed thickness keeps it below, said (open question 37, taken as
+    recommended 2026-11-29). Without load cases the checks do not choose:
+    the least thickness and the bound of the free length do, said in the
+    run's notes. No check, interface, plugin or format change. Lay out
+    joints' tick "Plate thickness by the checks (with load cases)",
+    `ohl-structure-layout run --no-thickness-by-checks`. Measured on the
+    eight private towers, each with a load table of one case:
+    2 285 plates had a plate buckling or a bend row; 458 ends lie on a plate the checks made thicker (plates of 6 mm 3 565 to 3 225, 8 mm 620 to 642, 10 mm 420 to 514, 12 mm 164 to 241, 15 mm none to 25, 20 mm none to 29), 19 ends were refused a bent plate (bent plates 585 to 527), the joints concerned were laid out again twice a tower (17 rounds in all), and 160 plates still fail one of the two rows as written (a row failing at 20 mm too, or one that does not change with the plate's thickness — not traced yet); no bend is left at yield. Joints whole 3 420 to 3 392 of 6 852 (28 lost, none gained: a thicker plate moves its members out, a refused bend leaves its end), ends laid out 12 752 to 12 710, plates 5 072 to 4 966, clashes left 182 as before. The review's rows on the written files, every member at its bolts' capacity, failing at 100 / 20 / 10 %: bends 585 / 392 / 272 of 585 to 525 / 301 / 196 of 527, plate buckling 2 208 / 408 / 117 of 2 246 to 2 150 / 296 / 66 of 2 225, holding bolts 3 127 / 289 / 24 of 4 509 to 3 069 / 248 / 25 of 4 467. Time: the run's CPU 44 % more (3 161 to 4 546 s on the eight towers; the step itself 286 s by the clock in all, about 36 s a tower). Without a load table the smallest tower's file is byte for byte the one before, with the note.
   - [x] (2026-11-29) **Small repairs.** A plate's provisional bolts go
     from the layout record with the plate: a run again that no longer
     made a plate at its joint, or made it under another number, left its
@@ -5971,16 +5987,20 @@ only where it helps):
     detailing practice (holding bolts, the free length's ratio, lap on/off
     and its bolt limit are settings of the run only). Together these
     reach at most 150 to 200 joints.
-  - The plate's thickness by the checks and the bent plates' rule
-    (decisions 15 and 23; a plate bent only where the bend check passes
-    with the member's force, else by hand): next — the two rows it
-    chooses by are as decided since 2026-11-29 (the bend row's
-    eccentricity, 21; the holding bolts in the buckling row, 22). A pass
-    after the run like the second plate's, where the file has load cases:
-    the next listed thickness that passes, preferring one whose bend
-    stays below yield with the whole eccentricity (open question 37); a
-    bent plate none makes pass not planned, said; without load cases a
-    note only.
+  - (The plate's thickness by the checks and the bent plates' rule,
+    decisions 15 and 23: built 2026-11-30, the item above.)
+  - **The joints not whole, counted again (2026-11-30)** on the eight
+    private towers as written today (3 420 of 6 852 joints whole; 3 432
+    not, of them 1 997 written in part and 1 435 not written), by what
+    keeps them from whole — joints where it is the only cause / joints
+    where it is one of several: a bolted leg off its flange 739 / 830;
+    built-up members 453 / 139; a plate that could not be held 253 / 439;
+    an end on the inner face 217 / 228; a clash after writing 178 / 301;
+    a plate running into a part 56 / 338; bolts joining nothing 116 /
+    147; nothing to lay out 158; a clash left 83; the pull-back 26 / 78;
+    an end too short 0 / 90; a splice cover 20 / 14. Taken away one
+    after the other in that order they would make 739, 570, 380, 373,
+    349, 364, 212, 158, 83, 80, 90 and 34 joints whole.
   - Stacking as a practice option (25, at most 430 joints); the shared
     bolt's limit a practice value (26). (The earlier layout taken out on
     a tick, 16: built 2026-11-29.) (One end flat, plates at the other, 20: read and
@@ -6006,6 +6026,23 @@ only where it helps):
       choose a plate's thickness (decision 23), prefer the thinnest
       listed thickness whose bend stays below yield with the whole
       eccentricity, and take a plate at yield only where none does, said.
+      **Taken as recommended (2026-11-29)** until decided: decision 23 is
+      built so (2026-11-30).
+  38. **Decision 23 costs joints whole where the checks ask for thicker
+      plates.** With one load case a tower, 28 of 3 420 whole joints are
+      no longer whole (a thicker plate moves its members out; an end
+      refused a bent plate is left), for 458 ends on plates the checks
+      pass and 58 bent plates fewer. Recommended: keep it on by default —
+      a joint counted whole with a plate that fails its check is not a
+      joint a person can pass quickly; the tick and the command line's
+      flag turn it off.
+  39. **Plates still failing as written (160 of 2 285 with such a row).**
+      Some fail at 20 mm too; at others the plate buckling row does not
+      change with the plate's thickness, which is not traced yet.
+      Recommended: trace the second kind first (the row's strut may be
+      another ply); then, for a flat plate no listed thickness makes
+      pass, leave the end for a hand detail as a bent plate's is, said —
+      today it is only said.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not

@@ -658,8 +658,40 @@ red where one runs into a part it does not bolt to.
 
 | Setting | Where | Default | Effect on the results | Time |
 |---|---|---|---|---|
+| Plate thickness by the checks (with load cases) | Lay out joints' tick; `ohl-structure-layout run --no-thickness-by-checks` turns it off | on | without load cases: none (a note); with load cases, on eight private towers with one case each: 458 ends on a plate made thicker (to 8, 10, 12, 15 or 20 mm), 19 ends refused a bent plate, 160 of 2 285 plates still failing as written, said; joints whole 3 420 to 3 392, plates 5 072 to 4 966; the plate buckling rows failing at a tenth of bolt capacity 117 to 66, the bends 272 to 196 | with load cases the run's CPU 44 % more (3 161 to 4 546 s on the eight towers, about 36 s a tower by the clock); without load cases none, measured |
 | A plate too long for its thickness raised to the stock thickness that reaches | the detailing practice's plate thicknesses (**Design › Detailing practice…**); without a list the program's series (the layout's settings, `plate_stock`; empty: no plate raised) | on, 6 / 8 / 10 / 12 / 15 / 20 mm | on eight private towers about 1 000 plates raised to 8, 10 or 12 mm, ends laid out 11 926 to 12 927, joints whole 3 146 to 3 465 (325 gained, 6 lost), plates 4 605 to 5 095, ends bolted directly 5 877 to 5 570 (a plate with every end of a face now wins over a plan that left one); the plate buckling rows failing at a tenth of bolt capacity 422 to 633 (longer plates) | the run 10 % shorter (3 074 to 2 774 s of CPU on the eight towers), measured |
 | The plates' four rules | `ohl-structure-layout run --plates-as-before` turns them off; the least thickness and the welding also in **Design › Detailing practice…** | on (holding bolts as many as the members' bolts on the larger side, a plate without them not made; the first bolt at most 28.9 thicknesses out; 6 mm; no welds) | on eight private towers: no plate that nothing holds (4 055 before), every plate 6 mm or more (6 082 of 8 081 were thinner), joints whole 2 577 to 3 056 (802 gained, 323 lost), ends laid out 15 427 to 11 629, plates 8 081 to 4 845; plates failing the buckling check at a tenth of their members' bolt capacity 1 588 to 410 | the run 15 % shorter (3 347 to 2 852 s of CPU on the eight towers), measured |
+
+### Plate thickness by the checks
+
+(Built 2026-11-30, in active development, not approved yet;
+[theory](../theory/joint-layout.md#a-plates-thickness-by-the-checks-where-load-cases-exist-decision-23).)
+Lay out joints' tick **Plate thickness by the checks (with load cases)**
+is on by default.
+
+- **A structure without load cases**: nothing changes. The layout cannot
+  know a plate's forces, so the least thickness and the bound of the
+  plate's free length choose its thickness, and the run's notes say that
+  the checks did not (*"the plates' thickness not chosen by the checks
+  (decision 23): no load case …"*). Check the plates in the results once
+  the structure has its loads.
+- **A structure with load cases** (its own, or a table given to
+  `ohl-structure-layout run --loads`): after the run the joints are
+  checked with those forces. A plate whose **plate buckling** or **bend**
+  row fails takes the **thinnest thickness of the practice's list whose
+  rows pass**, and its joint is laid out again; the plate's note says so
+  (*"… is 10 mm … — raised by the checks with the load cases' forces
+  (plate buckling 134 % at 6 mm; its rows pass at 10 mm; decision
+  23)"*), marked NOT ON THE SAFE SIDE as every plate thicker than its
+  legs (its members sit farther out of the flange). A **bent plate no
+  listed thickness makes pass is not made**: its end is listed under
+  *Needs a hand detail* with the reason. A bend that passes only at
+  yield is kept only where no listed thickness keeps it below yield;
+  the notes count them.
+- One line of the run's notes sums it up: how many plates had such a
+  row, how many ends are on a plate made thicker, how many were refused
+  a bent plate, how many rounds, what still fails as written and why,
+  and the time it took (measured).
 
 ### Ends a few degrees off bolted flat
 

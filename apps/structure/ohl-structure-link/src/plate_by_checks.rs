@@ -29,10 +29,13 @@
 //!    end is left for a hand detail with the reason; a flat plate whose
 //!    buckling row no listed thickness makes pass is said and left as it
 //!    is;
-//! 5. the joints concerned are laid out again with what was asked (an
-//!    input of the planner: [`crate::joint_layout::PlanCtx`]'s `thick` and
-//!    `no_bend`), and the written file is checked again — at most
-//!    [`ROUNDS`] times; what still fails then is said.
+//! 5. the joints concerned — and only they — are laid out again on the
+//!    written file with what was asked (an input of the planner:
+//!    [`crate::joint_layout::PlanCtx`]'s `thick` and `no_bend`), and the
+//!    written file is checked again — at most [`ROUNDS`] times; what
+//!    still fails then is said. Only joints this run wrote are asked
+//!    anything: a plate an earlier run or a person made at a joint the
+//!    run leaves is not the layout's to change.
 //!
 //! A thicker plate puts its members farther out of the flange: marked NOT
 //! ON THE SAFE SIDE in the plate's note as every plate thicker than its
@@ -342,10 +345,11 @@ fn weigh(
     ask: &RunAsk<'_>,
     cases: &[Case],
     stock: &[f64],
+    written: &BTreeSet<String>,
 ) -> Result<(Vec<Found>, usize), String> {
     let t = StructureType::parse(std::path::Path::new("structure.ohls"), text)
         .map_err(|e| e.message)?;
-    let asked = |j: &str| ask.joints.as_ref().is_none_or(|s| s.contains(j));
+    let asked = |j: &str| written.contains(j);
     let (now, partner) = stands(&rows(text, ask, cases)?);
     let weighed = now.len();
     let thickness: BTreeMap<Pid, f64> = t
@@ -436,15 +440,15 @@ fn weigh(
 }
 
 /// Lay out joints' step after a run that lets the checks choose the
-/// plates' thickness ([module docs](self)): `run` the run on `text`,
-/// `again` the same run with other settings (what the checks asked in
-/// them). `loads`: the table given, else the file's own load cases (none:
-/// the checks do not choose, said).
+/// plates' thickness ([module docs](self)): `run` the run, `again` a run
+/// of a file as asked (the written file, the joints concerned, what the
+/// checks asked in the settings). `loads`: the table given, else the
+/// file's own load cases (none: the checks do not choose, said).
 pub(crate) fn after_run(
     run: LayoutRun,
     ask: &RunAsk<'_>,
     loads: Option<&crate::two_plates::Loads<'_>>,
-    again: &dyn Fn(&RunAsk<'_>) -> Result<LayoutRun, String>,
+    again: &dyn Fn(&str, &RunAsk<'_>) -> Result<LayoutRun, String>,
 ) -> Result<LayoutRun, String> {
     if !ask.settings.thickness_by_checks || !run.text.contains("[[plate]]") {
         return Ok(run);
@@ -470,8 +474,10 @@ pub(crate) fn after_run(
             );
             return Ok(run);
         };
-        let (found, weighed) = weigh(&run.text, ask, &cases, &stock)?;
+        let written: BTreeSet<String> = run.laid_out().map(|o| o.joint.clone()).collect();
+        let (found, weighed) = weigh(&run.text, ask, &cases, &stock, &written)?;
         let mut new = false;
+        let mut changed: BTreeSet<String> = BTreeSet::new();
         for f in &found {
             let a = asks.entry(f.joint.clone()).or_default();
             match f.take {
@@ -492,6 +498,7 @@ pub(crate) fn after_run(
                         if a.thick.get(m).is_none_or(|x| x.0 + 1e-9 < tk) {
                             a.thick.insert(m.clone(), (tk, why.clone()));
                             new = true;
+                            changed.insert(f.joint.clone());
                         }
                     }
                 }
@@ -510,6 +517,7 @@ pub(crate) fn after_run(
                         if !a.no_bend.contains_key(m) {
                             a.no_bend.insert(m.clone(), why.clone());
                             new = true;
+                            changed.insert(f.joint.clone());
                         }
                     }
                 }
@@ -523,10 +531,34 @@ pub(crate) fn after_run(
                 by_checks: Asks(Arc::new(asks.clone())),
                 ..ask.settings.clone()
             };
-            run = again(&RunAsk {
-                settings: &settings,
-                ..ask.clone()
-            })?;
+            // Only the joints something new was asked of, on the file as
+            // written; one no longer written at all loses what the round
+            // before wrote there (the plate the checks refused).
+            let r = again(
+                &run.text,
+                &RunAsk {
+                    settings: &settings,
+                    joints: Some(changed.clone()),
+                    ..ask.clone()
+                },
+            )?;
+            let gone: BTreeSet<String> = r
+                .joints
+                .iter()
+                .filter(|o| !o.written)
+                .map(|o| o.joint.clone())
+                .collect();
+            run.text = if gone.is_empty() {
+                r.text
+            } else {
+                crate::layout_run::take_out_joints(&r.text, &gone)?
+            };
+            run.clashes.1 = (run.clashes.1 + r.clashes.1).saturating_sub(r.clashes.0);
+            for o in r.joints {
+                if let Some(x) = run.joints.iter_mut().find(|x| x.joint == o.joint) {
+                    *x = o;
+                }
+            }
             continue;
         }
         // What was asked, and what the written file's rows still say.
@@ -547,6 +579,9 @@ pub(crate) fn after_run(
                             "; {} would pass — its thickness is not the layout's to choose here",
                             crate::mm_text(tk)
                         ),
+                        _ if f.last == f.stand
+                            && stock.last().is_some_and(|x| *x > f.now + 1e-9) =>
+                            "; its rows do not change with its thickness".to_owned(),
                         _ if f.last.fails() =>
                             format!("; {} at the thickest listed", f.last.words()),
                         _ => String::new(),

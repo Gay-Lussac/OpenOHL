@@ -6551,6 +6551,91 @@ written files, every member at its bolts' capacity; rows failing at 100 /
 
 At the bolts' whole capacity every bend still fails by its equilibrium parts — the moment in the plate's plane and, at the folds, the force across the bend. At a tenth of it 272 fail (453 before), 309 pass at yield, marked, and 4 pass below yield.
 
+### A plate's thickness by the checks where load cases exist (decision 23)
+
+(Built and measured 2026-11-30; in active development, not approved yet.
+The code: `plate_by_checks`, `LayoutSettings::thickness_by_checks`,
+`PlanCtx::thick`, `PlanCtx::no_bend`, `RAISED_BY_CHECKS`,
+`BEND_BY_CHECKS`. **No check, interface, plugin or format change.**)
+
+**Decision (2026-11-29):** *"23 ok"*. Before any force is known the
+layout cannot check a plate: its thickness is the detailing practice's
+least thickness, raised only by the bound of its free length (above).
+The measure "every member at its bolts' capacity" is far too severe to
+choose by — nearly every plate fails it at any listed thickness (the
+hand calculation above). So:
+
+- **Without load cases the checks do not choose.** The run says so in
+  its notes (*"the plates' thickness not chosen by the checks (decision
+  23): no load case …"*); the joint checks check every plate later with
+  the forces, as before.
+- **With load cases** (the file's own, or a table given on the command
+  line) **the checks choose, after the run**:
+  1. the written file is solved with its load cases and the joint
+     checks' rows are worked out by the structure's code plugin, exactly
+     as in the results;
+  2. a plate whose **plate buckling row** or **bend row** fails — or
+     whose bend passes only *at yield* (decision 21) — is weighed at
+     every thicker thickness of the stock list (the detailing practice's
+     list, else the program's series 6, 8, 10, 12, 15, 20 mm): the same
+     written file with only that plate's thickness changed, the same
+     member forces, the rows worked out again. A bent plate's two flats
+     are one plate: one thickness;
+  3. the plate takes **the thinnest listed thickness whose rows pass**.
+     **Open question 37, taken as recommended (2026-11-29):** a thickness
+     whose bend stays below yield with the whole eccentricity is
+     preferred; a plate *at yield* (passing, marked NOT ON THE SAFE SIDE
+     by its row) is taken only where no listed thickness keeps the bend
+     below yield, and the run's notes count those plates;
+  4. **a bent plate no listed thickness makes pass is not planned**: its
+     end is left for a hand detail with the reason (*"… no listed plate
+     thickness makes its bend pass: the bend 934 % at 7 mm, 122 % at the
+     thickest listed, 20 mm …"*). A flat plate whose buckling row no
+     listed thickness makes pass is said in the notes and left as it is
+     (the checks show it failing, as before);
+  5. the joints concerned — only they, and only joints this run wrote
+     (a plate an earlier run or a person made at a joint the run leaves
+     is not the layout's to change) — are **laid out again** on the
+     written file with what was asked, and the written file is checked
+     again — a thicker plate moves its
+     members out and may change the plan —, at most four rounds (the
+     program's bound on the extra work, not a standard's). What still
+     fails as written is listed in the run's notes with why (a row that
+     still fails at the thickest listed thickness; a row that does not
+     change with the plate's thickness — not traced yet).
+
+**The planner's inputs.** What the checks asked reaches a joint's plan as
+two values the run tells it: per member the least thickness of the plate
+its end lies on, with the row that asked for it, and the members refused
+a bent plate. They are part of what a plan is made of (a plan kept
+within a run is found again only for the same values), and a joint
+something was asked of is planned on its own, never from the plan of a
+joint like it.
+
+**What is conservative, what is not.** The rows are the code plugin's,
+unchanged, with the load cases' forces: no assumption is added. A plate
+made thicker puts its members farther out of the flange by the extra
+thickness — **NOT ON THE SAFE SIDE**, marked in the plate's note as every
+plate thicker than its legs: *left out* — the analysis does not take an
+end's seat out of the flange on a gusset plate; *why it can be unsafe* —
+that offset is a moment at the member's end the member check does not
+see; *what makes it safe* — the analysis at level 4 with the end's real
+offset (O45 D). The forces are those of the file as first written: a
+thicker plate changes the member forces only through level 4's offsets,
+and each round solves the file as written again. The rows chosen by are
+the plate buckling and the bend rows only; every other row of a plate
+(its bolts' bearing, its net section, its block shear) falls with a
+thicker plate and is checked in the results as before.
+
+**To be adapted by the code plugins.** Which rows a code has for a plate
+in compression and for a bend is the plugin's: the bundled ASCE 10-97 and
+SIA 263 plugins give "plate buckling as a strut" and the bend row with
+"(at yield)"; a plugin with neither gives nothing to choose by, and the
+run's notes say how many plates had such a row.
+
+**Measured** (the eight private towers, each with a load table of one
+case; against the same run without the step): 2 285 plates had a plate buckling or a bend row; 458 ends lie on a plate the checks made thicker (plates of 6 mm 3 565 to 3 225, 8 mm 620 to 642, 10 mm 420 to 514, 12 mm 164 to 241, 15 mm none to 25, 20 mm none to 29), 19 ends were refused a bent plate (bent plates 585 to 527), the joints concerned were laid out again twice a tower (17 rounds in all), and 160 plates still fail one of the two rows as written (a row failing at 20 mm too, or one that does not change with the plate's thickness — not traced yet); no bend is left at yield. Joints whole 3 420 to 3 392 of 6 852 (28 lost, none gained: a thicker plate moves its members out, a refused bend leaves its end), ends laid out 12 752 to 12 710, plates 5 072 to 4 966, clashes left 182 as before. The review's rows on the written files, every member at its bolts' capacity, failing at 100 / 20 / 10 %: bends 585 / 392 / 272 of 585 to 525 / 301 / 196 of 527, plate buckling 2 208 / 408 / 117 of 2 246 to 2 150 / 296 / 66 of 2 225, holding bolts 3 127 / 289 / 24 of 4 509 to 3 069 / 248 / 25 of 4 467. Time: the run's CPU 44 % more (3 161 to 4 546 s on the eight towers; the step itself 286 s by the clock in all, about 36 s a tower). Without a load table the smallest tower's file is byte for byte the one before, with the note.
+
 ### One bolt through two light ends and the flange (decision 2)
 
 Built 2026-11-29, in active development, not approved yet
@@ -6795,6 +6880,7 @@ the same towers:
 | A joint written with its laps weighed against its plan without them (L34, `LayoutSettings::lap_weighed`) | on | question 17 as recommended; measured on the eight private towers: 58 joints better, none worse, 54 plates fewer (5 095 to 5 041), the joints laid out worse with lap first than without it 94 to 36, the run 4 % longer ([the lap weighed joint by joint](#the-lap-weighed-joint-by-joint)); off: as before 2026-11-29 |
 | A member's half turn weighed once more where its lapped end is refused after writing (L34, `LayoutSettings::lap_turn_again`) | off | question 24 as recommended; measured on the eight private towers: no effect (the turn chosen is taken back by the run, the files the same on and off; not traced yet), no measurable time |
 | The most a light end's own line may run out of the flange's face and the end still be pulled in (L34, `LayoutSettings::pull_flat_line`) | 5° (off: as wide as the pull-in; built in part) | decision 19; at 2° (the flatness, the value meant: the program's, a practice value): measured on the eight private towers, run again on files laid out with the pull-in (before → with the limit): ends pulled in 512 → 414, joints whole 3 473 → 3 420 (6 gained, 59 lost), 33 joints better and 248 worse, ends laid out 12 941 → 12 752, plates 4 999 → 5 072 (bent 479 → 585), the run 3 % shorter; not yet reaching ends a file already marks as pulled in ([only a twist is pulled in](#only-a-twist-is-pulled-in-decision-19)); as wide as the pull-in: as before |
+| A plate's thickness chosen by the checks where load cases exist (L34, `LayoutSettings::thickness_by_checks`; at most 4 rounds, `plate_by_checks::ROUNDS`) | on | decision 23; without load cases nothing changes but a note; measured on the eight private towers with a load table of one case: 458 ends on a plate made thicker (to 8, 10, 12, 15 or 20 mm), 19 ends refused a bent plate, 160 of 2 285 plates still failing as written, said; joints whole 3 420 to 3 392, plates 5 072 to 4 966; the plate buckling rows failing at a tenth of bolt capacity 117 to 66, the bends 272 to 196 |
 | The earlier layout taken out at the joints the run leaves (L34, `LayoutSettings::take_out_left`) | off | decision 16: nothing of a file is taken out unasked; measured on the eight private towers run again: 579 joints left with an earlier layout (999 plates, 1 052 member ends) — off, the files of before; on, those gone, nothing else changed ([the earlier layout](#the-earlier-layout-at-the-joints-a-run-leaves-decision-16)) |
 | One bolt through two light ends and the flange (L34, `LayoutSettings::shared_bolt`; the grid of the common point 2 mm, at most 80 points worked out in full, the bolts within 1 mm to count as one: the program's values) | on | decision 2; measured on the eight private towers: 51 pairs share a bolt, 50 joints better, none worse, 42 plates fewer (5 041 to 4 999), 8 more joints whole (3 465 to 3 473); off: the files of before, byte for byte; the run 3 % longer (2 886 to 2 983 s of CPU) |
 | L1's guard's fallback taken back where it writes the joint worse (L32, `LayoutSettings::guard_taken_back`) | on | measured on the eight private towers (a run without L28 item 1): 65 joints better, 2 worse, the run 11 % longer ([item 2's joints traced](#item-2s-joints-laid-out-worse-traced-l32)); off: as before |

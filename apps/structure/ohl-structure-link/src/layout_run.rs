@@ -1030,7 +1030,7 @@ pub fn lay_out_loads(
     let mut run = lay_out_turns(text, ask)?;
     // (L34, decision 23) A plate's thickness by the checks where load
     // cases exist: the joints concerned laid out again.
-    run = crate::plate_by_checks::after_run(run, ask, loads, &|a| lay_out_turns(text, a))?;
+    run = crate::plate_by_checks::after_run(run, ask, loads, &lay_out_turns)?;
     // (L30) Solve the clashes after the run at the joints it left not
     // whole, where asked.
     if ask.settings.solve_left {
