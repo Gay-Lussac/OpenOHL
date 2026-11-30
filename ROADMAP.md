@@ -6706,7 +6706,9 @@ factors.
 **Decision (2026-11-30):** "You can fix the small things already" — a
 jumper takes the larger ice and wind factor of the spans at its two
 ends (conservative); the structure bodies keep the weather case
-(NOT ON THE SAFE SIDE where a factor is above 1, said).
+(NOT ON THE SAFE SIDE where a factor is above 1, said); at calculation
+level 3 and 4 the spans are counted along the route, through the strain
+structures.
 > **Decision (2026-10-19):** All three, each in its respective design-code
 > plugin. The core gets a **broken-wire case** type (the section solved
 > with the wire gone) for the plugins to use: approved.

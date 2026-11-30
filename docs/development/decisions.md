@@ -8,7 +8,7 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
-## 2026-11-30 (Load cases: ice and wind on single spans, the jumpers)
+## 2026-11-30 (Load cases: ice and wind on single spans, the jumpers and the spans along the route)
 
 Built, in active development, not approved yet (roadmap O9;
 [user guide](../user-guide/loads.md#version-8-ice-and-wind-on-single-spans-casespans),
@@ -32,6 +32,18 @@ Built, in active development, not approved yet (roadmap O9;
   one without takes the weather case × 1.5, the ice part of its end loads
   1.5 times the case's. Cases without rules, and rules at factor 1, solve
   as before, bit for bit.
+- **The spans counted at level 3 and 4** run along the route: each wire
+  at the structure on, through the strain structure at the far end of
+  its section, into the section continuing it there (at the same wire
+  point, or joined to it by a jumper: its conductor path), end to end or
+  as far as the rules' `spans` reach, the side (back or ahead) and the
+  count running on; the rules take the wire as it is at the structure.
+  A wire beginning beyond a strain structure is not one of the
+  structure's wires and keeps the weather case. At level 2 the count
+  stays along the sections through the structure (exact with rigid
+  structures). The NOT ON THE SAFE SIDE mark for level 3 and 4 is gone.
+  Tested on an invented line with a strain structure next to the
+  structure, at the same wire point and across a jumper.
 
 ## 2026-11-30 (joint layout: a plate's thickness by the checks where load cases exist — decision 23, L34)
 
@@ -116,8 +128,8 @@ weather case on the whole line. What follows:
   sections are independent); at level 3 and 4 one coupled solve per
   structure (the structures' deflection couples the sections). The
   spans are counted along the sections through the structure (exact at
-  level 2; at level 3 and 4 marked NOT ON THE SAFE SIDE with what is
-  left out, why and what makes it safe).
+  level 2). At level 3 and 4: superseded on 2026-11-30, see [the newer
+  entry](#2026-11-30-load-cases-ice-and-wind-on-single-spans-the-jumpers-and-the-spans-along-the-route).
 - **In the solve** (`ohl_line::Section::case_spans`, never in files): a
   span's own case, clipped in; the strings at a point take the larger
   wind of its spans (conservative); the stretch of the after-creep and
@@ -125,7 +137,7 @@ weather case on the whole line. What follows:
   the structure bodies the weather case's (NOT ON THE SAFE SIDE where a
   rule's factor is above 1, said with the three parts). The jumpers the
   weather case's: superseded on 2026-11-30, see [the newer
-  entry](#2026-11-30-load-cases-ice-and-wind-on-single-spans-the-jumpers).
+  entry](#2026-11-30-load-cases-ice-and-wind-on-single-spans-the-jumpers-and-the-spans-along-the-route).
 - **What refuses**: the allowable spans (Method 1) are not checked in
   such a case — they describe one weather on every span; said in the
   usage notes. The clearances take weather cases, not load cases:
