@@ -138,3 +138,109 @@ fn the_ruling_span_takes_one_case_only() {
     let e = solve_section_span_cases(&line, section, cable, &one, &budget).unwrap_err();
     assert!(e.to_string().contains("finite-element"), "{e}");
 }
+
+/// A jumper between a span with a load case's own ice and wind × 1.5 and
+/// one without (× 1): it takes the larger at its ends, its load as in the
+/// weather case × 1.5 (decided 2026-11-30); the ice part of its end
+/// loads is 1.5 times the case's (an ice load per metre: by hand). Rules
+/// below 1 on both ends: the larger of the two. No section at its ends
+/// with a case's own weather: none (as before).
+#[test]
+fn a_jumper_takes_the_larger_of_its_spans_factors() {
+    use ohl_core::units::ForcePerLength;
+    let line = crate::tests::example();
+    let lib = library();
+    let j = line.jumpers[0].clone();
+    assert_eq!(line.jumper_case_factors(&j), None);
+    let crate::JumperEnd::Wire(from) = &j.from else {
+        panic!("{:?}", j.from)
+    };
+    let (k, s) = line
+        .sections
+        .iter()
+        .enumerate()
+        .find(|(_, s)| s.points.contains(from))
+        .unwrap();
+    let i = s.points.iter().position(|q| q == from).unwrap();
+    let n = s.points.len() - 1;
+    let spans: Vec<usize> = [i.checked_sub(1), (i < n).then_some(i)]
+        .into_iter()
+        .flatten()
+        .collect();
+    let with = |ice: f64, wind: f64| {
+        let mut l = line.clone();
+        l.sections[k].case_spans = spans
+            .iter()
+            .map(|&span| crate::CaseSpan {
+                span,
+                ice,
+                wind,
+                weight: 0.0,
+            })
+            .collect();
+        l
+    };
+    let up = with(1.5, 1.5);
+    assert_eq!(up.jumper_case_factors(&j), Some((1.5, 1.5)));
+    // Below 1 on the one end, the other end's spans without: 1.
+    assert_eq!(with(0.4, 0.6).jumper_case_factors(&j), Some((1.0, 1.0)));
+    // Its load as in the weather case × 1.5, bit for bit (the end loads
+    // between the wire points as given).
+    let cable = lib.get(&j.cable).unwrap();
+    let case = iced(-5.0, 10.0, 400.0);
+    let scaled = case
+        .with_wind_factor(1.5)
+        .with_ice_load_factor(1.5, cable.diameter);
+    let got = crate::jumper::end_loads(&up, &case, |id| lib.get(id));
+    let want = crate::jumper::end_loads(&line, &scaled, |id| lib.get(id));
+    assert!(!got.is_empty());
+    assert_eq!(got, want);
+    assert_ne!(
+        got,
+        crate::jumper::end_loads(&line, &case, |id| lib.get(id))
+    );
+    // By hand: an ice load of 10 N/m, no wind: the ice part of the
+    // vertical end loads 1.5 times the case's.
+    let still = iced(-5.0, 0.0, 0.0);
+    let ice = WeatherCase {
+        ice_load: Some(ForcePerLength::from_si(10.0)),
+        ..still.clone()
+    };
+    let z = |l: &Line, c: &WeatherCase| -> Vec<f64> {
+        crate::jumper::end_loads(l, c, |id| lib.get(id))
+            .values()
+            .map(|f| f[2])
+            .collect()
+    };
+    let bare = z(&line, &still);
+    let once = z(&line, &ice);
+    let more = z(&up, &ice);
+    for ((b, o), m) in bare.iter().zip(&once).zip(&more) {
+        let (a, c) = (o - b, m - b);
+        assert!(a < -1.0, "{a}");
+        assert!((c / a - 1.5).abs() < 1e-12, "{c} {a}");
+    }
+    // Both ends below 1: the larger of the two.
+    let mut both = with(0.4, 0.6);
+    let crate::JumperEnd::Wire(to) = &j.to else {
+        panic!("{:?}", j.to)
+    };
+    for s in &mut both.sections {
+        let m = s.points.len() - 1;
+        if let Some(i) = s.points.iter().position(|q| q == to)
+            && s.case_spans.is_empty()
+        {
+            s.case_spans = [i.checked_sub(1), (i < m).then_some(i)]
+                .into_iter()
+                .flatten()
+                .map(|span| crate::CaseSpan {
+                    span,
+                    ice: 0.7,
+                    wind: 0.5,
+                    weight: 0.0,
+                })
+                .collect();
+        }
+    }
+    assert_eq!(both.jumper_case_factors(&j), Some((0.7, 0.6)));
+}

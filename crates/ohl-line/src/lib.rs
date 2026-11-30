@@ -2954,7 +2954,8 @@ pub struct Section {
     /// copy of the line a load case solves. Read by the finite-element
     /// solve as each span's own case (clipped in, as
     /// [`solve::SpanCases`]): its ice and wind times these factors over its
-    /// local ones, and an added weight. The final state (creep, load) and
+    /// local ones, and an added weight; and by the jumpers at its ends
+    /// ([`Line::jumper_case_factors`]). The final state (creep, load) and
     /// the ruling span take the line's own factors only. Empty: the
     /// section solved as before, bit for bit.
     #[serde(skip)]
@@ -3631,9 +3632,65 @@ impl Line {
         }
     }
 
+    /// The wind factor of jumper `jumper` in the solve: its local one
+    /// ([`Line::jumper_local_wind_factor`]) times a load case's own
+    /// ([`Line::jumper_case_factors`]).
+    pub fn jumper_wind_factor(&self, jumper: &Jumper) -> f64 {
+        let local = self.jumper_local_wind_factor(jumper);
+        match self.jumper_case_factors(jumper) {
+            Some((_, wind)) => local * wind,
+            None => local,
+        }
+    }
+
+    /// A load case's own factors on jumper `jumper`'s ice load and wind
+    /// pressure (decided 2026-11-30: "You can fix the small things
+    /// already"), `(ice, wind)`: for each, the **larger** of the spans' at
+    /// its ends ([`Section::case_spans`]) — at a wire point the spans next
+    /// to it of every section there, at a tap the span it hangs on; a span
+    /// the case gives no own weather counts 1. Conservative: the jumper
+    /// takes at least the weather of either span it joins, and a factor
+    /// above 1 only where a rule gives one to a span at its ends. None
+    /// when no section at its ends has a case's own weather (the jumper
+    /// solved as before, bit for bit).
+    pub fn jumper_case_factors(&self, jumper: &Jumper) -> Option<(f64, f64)> {
+        let mut spans: Vec<(&Section, usize)> = Vec::new();
+        for end in [&jumper.from, &jumper.to] {
+            match end {
+                JumperEnd::Wire(p) => {
+                    for s in self.sections_at_point(p) {
+                        let n = s.points.len().saturating_sub(1);
+                        for (k, _) in s.points.iter().enumerate().filter(|(_, q)| *q == p) {
+                            spans.extend(k.checked_sub(1).map(|j| (s, j)));
+                            spans.extend((k < n).then_some((s, k)));
+                        }
+                    }
+                }
+                JumperEnd::Tap { tap: Tap::Span(r) } => {
+                    if let Some(s) = self.section_by_id(&r.section)
+                        && let Some(q) = s.span_points.iter().find(|q| q.label == r.point)
+                    {
+                        spans.push((s, q.span));
+                    }
+                }
+                JumperEnd::Tap { .. } => {}
+            }
+        }
+        if spans.iter().all(|(s, _)| s.case_spans.is_empty()) {
+            return None;
+        }
+        let larger = |of: fn(&CaseSpan) -> f64| {
+            spans
+                .iter()
+                .map(|(s, j)| s.case_span(*j).map_or(1.0, of))
+                .fold(f64::MIN, f64::max)
+        };
+        Some((larger(|c| c.ice), larger(|c| c.wind)))
+    }
+
     /// The local wind factor of jumper `jumper`: the largest at the
     /// structures of its ends ([`Line::wind_factor_at_structure`]).
-    pub fn jumper_wind_factor(&self, jumper: &Jumper) -> f64 {
+    pub fn jumper_local_wind_factor(&self, jumper: &Jumper) -> f64 {
         let local = lookups::with(self, |l| l.local_wind(self))
             .unwrap_or_else(|| self.sections.iter().any(Section::has_local_wind));
         if !local {
