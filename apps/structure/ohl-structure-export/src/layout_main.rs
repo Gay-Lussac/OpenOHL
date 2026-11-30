@@ -90,6 +90,13 @@ struct RunArgs {
     /// O44 L33: no second plate on any end (one plate each, as before).
     #[arg(long)]
     no_two_plates: bool,
+    /// O44 L34 (decision 23): the checks do not choose the plates'
+    /// thickness (by default, where the file has load cases or a table is
+    /// given with --loads, a plate whose plate buckling or bend row fails
+    /// takes the thinnest listed thickness whose rows pass and its joint is
+    /// laid out again; a bent plate none makes pass is not planned).
+    #[arg(long)]
+    no_thickness_by_checks: bool,
     /// O44 L34: count a joint written with no end left as whole whatever
     /// its plates and clashes, as before (by default a joint with a plate
     /// that nothing holds or with a clash left is not counted whole).
@@ -211,6 +218,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         clash_tries: true,
         solve_left: a.solve_left,
         two_plates: !a.no_two_plates,
+        thickness_by_checks: !a.no_thickness_by_checks,
         whole_honest: !a.whole_as_before,
         pull_flat: a.pull_flat,
         pull_flat_line: a.pull_flat_line,

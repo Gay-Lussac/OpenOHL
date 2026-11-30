@@ -1028,6 +1028,9 @@ pub fn lay_out_loads(
     // (L24) A detailing practice refused: said in the run's notes (the
     // default used).
     let mut run = lay_out_turns(text, ask)?;
+    // (L34, decision 23) A plate's thickness by the checks where load
+    // cases exist: the joints concerned laid out again.
+    run = crate::plate_by_checks::after_run(run, ask, loads, &|a| lay_out_turns(text, a))?;
     // (L30) Solve the clashes after the run at the joints it left not
     // whole, where asked.
     if ask.settings.solve_left {
@@ -3947,7 +3950,7 @@ fn plans_of(
                 g.no_level.contains(&j.id),
                 g.no_lap.contains(&j.id),
             ];
-            let any = f.iter().any(|x| *x);
+            let any = f.iter().any(|x| *x) || settings.by_checks.asks_at(&j.id);
             let mapped = !any
                 && kinds
                     .get(&j.id)
@@ -4013,9 +4016,12 @@ fn plans_of(
         };
         let own_with = |plain: bool, no_l11: bool| own_with3(plain, no_l11, no_between);
         let own = |plain: bool| own_with(plain, no_l11);
+        // (L34, decision 23) A joint the checks asked something of is
+        // planned on its own, never from its kind's plan.
+        let asked = settings.by_checks.asks_at(&j.id);
         let mut p = match kinds
             .get(&j.id)
-            .filter(|_| !plain && !no_l11 && !no_between && !no_level && !no_lap)
+            .filter(|_| !plain && !no_l11 && !no_between && !no_level && !no_lap && !asked)
             .and_then(|l| planned.get(&l.of).map(|p| (l, p)))
         {
             Some((l, rep)) => {
@@ -4027,7 +4033,7 @@ fn plans_of(
             }
             None => {
                 let p = own(plain);
-                if !plain && !no_l11 && !no_between && !no_level && !no_lap {
+                if !plain && !no_l11 && !no_between && !no_level && !no_lap && !asked {
                     planned.insert(j.id.clone(), p.clone());
                 }
                 p
@@ -4171,6 +4177,9 @@ fn ctx_of(
         no_between,
         no_level,
         no_lap,
+        // (L34, decision 23) What the checks asked at this joint.
+        thick: settings.by_checks.thick_at(j),
+        no_bend: settings.by_checks.no_bend_at(j),
     }
 }
 

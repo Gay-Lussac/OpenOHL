@@ -270,6 +270,9 @@ pub struct LayoutWindow {
     /// O44 L30: Solve the clashes after the run at every joint it leaves
     /// not whole (off by default: slow).
     pub solve_left: bool,
+    /// O44 L34 (decision 23): the plates' thickness chosen by the checks
+    /// where the file has load cases (on by default).
+    pub by_checks: bool,
     /// O44 L34 (decision 16): with Apply, the earlier layout taken out at
     /// the joints this run leaves (off by default; what would go is
     /// listed in the preview either way). Not an input of the preview:
@@ -438,6 +441,9 @@ impl LayoutWindow {
             // L30 (2026-11-26): Solve the clashes after the run at the
             // joints left not whole — the window's tick (off by default).
             solve_left: self.solve_left,
+            // L34 (decision 23): a plate's thickness by the checks where
+            // the file has load cases — the window's tick (on by default).
+            thickness_by_checks: self.by_checks,
             // L28 (2026-11-26): each turn the far-out welded plates (L20
             // item 2) change decided with and without them over every joint
             // its member reaches (the roll with them kept only where it
@@ -471,6 +477,7 @@ impl LayoutWindow {
             self.welded,
             self.replace,
             self.solve_left,
+            self.by_checks,
         )
             .hash(&mut h);
         self.practice
@@ -527,6 +534,7 @@ impl StructureApp {
             welded: rec.as_ref().is_some_and(|r| r.welded),
             replace: false,
             solve_left: false,
+            by_checks: true,
             take_out: false,
             preview: None,
             job: None,
@@ -1199,6 +1207,22 @@ impl StructureApp {
                      the notes; it never confirms a proposal or turns a leg. Slow: about 20 s per \
                      joint left, more on a busy machine — hours on a large tower (measured; see \
                      the user guide).",
+                );
+                ui.checkbox(
+                    &mut w.by_checks,
+                    "Plate thickness by the checks (with load cases)",
+                )
+                .on_hover_text(
+                    "On (the default): where the structure has load cases, the written joints \
+                     are checked with their forces after the run; a plate whose plate buckling \
+                     or bend row fails takes the thinnest thickness of the practice's list \
+                     whose rows pass (a bend preferably below yield), and its joint is laid out \
+                     again; a bent plate no listed thickness makes pass is not planned — its \
+                     end is left for a hand detail with the reason. Without load cases the \
+                     checks do not choose: the least thickness and the bound of the plate's \
+                     free length do, said in the notes. Off: as without load cases. Time: each \
+                     round solves the load cases and lays the joints concerned out again — \
+                     @@BYCHECKS_TIME@@ (measured; see the user guide).",
                 );
                 ui.checkbox(
                     &mut w.take_out,

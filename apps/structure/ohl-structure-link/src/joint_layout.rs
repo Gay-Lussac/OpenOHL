@@ -756,6 +756,25 @@ pub struct LayoutSettings {
     /// before. Default [`PLATE_STOCK_START`] (**the program's series, a
     /// practice value**); empty: no plate raised (as before).
     pub plate_stock: Vec<f64>,
+    /// O44 L34 (decision 23): **a plate's thickness by the checks** where
+    /// load cases exist ([`crate::plate_by_checks`]). After the run the
+    /// written joints are checked with the forces of the file's own load
+    /// cases (or the table given); a plate whose plate buckling row or bend
+    /// row fails takes the thinnest thickness of
+    /// [`LayoutSettings::stock`] whose rows pass (a bend preferably below
+    /// its yield with the whole eccentricity), and the joints concerned are
+    /// laid out again; a bent plate no listed thickness makes pass is not
+    /// planned (its end by hand, said). Without load cases the checks do
+    /// not choose (said in the notes). On by default. Not an input of a
+    /// joint's plan by itself: what it asks reaches the plan through
+    /// [`PlanCtx::thick`] and [`PlanCtx::no_bend`].
+    pub thickness_by_checks: bool,
+    /// O44 L34 (decision 23): what the checks asked so far, carried from
+    /// [`crate::plate_by_checks`]'s rounds to the run; empty outside them.
+    /// **Never read by the planner** (a joint's part reaches its plan as
+    /// [`PlanCtx::thick`] and [`PlanCtx::no_bend`], which are in the plan's
+    /// key).
+    pub by_checks: crate::plate_by_checks::Asks,
 }
 
 /// How a search over the pull-back or the shift range finds the least
@@ -922,6 +941,8 @@ impl Default for LayoutSettings {
             first_end_flat: false,
             take_out_left: false,
             plate_stock: PLATE_STOCK_START.to_vec(),
+            thickness_by_checks: true,
+            by_checks: crate::plate_by_checks::Asks::default(),
         }
     }
 }
@@ -944,6 +965,7 @@ impl LayoutSettings {
             plate_least: 0.0,
             own_plane_welded: true,
             plate_stock: Vec::new(),
+            thickness_by_checks: false,
             ..self
         }
     }
@@ -1005,6 +1027,15 @@ pub const PLATE_STOCK_START: [f64; 6] = [0.006, 0.008, 0.010, 0.012, 0.015, 0.02
 /// an end's first bolt stays within the bound of the plate's free length
 /// (O44 L34, [`LayoutSettings::plate_stock`]).
 pub const RAISED_BY_BOUND: &str = "raised to keep";
+
+/// Said in the note of a plate raised to a thicker stock thickness by the
+/// checks with the load cases' forces (O44 L34, decision 23,
+/// [`LayoutSettings::thickness_by_checks`]).
+pub const RAISED_BY_CHECKS: &str = "raised by the checks";
+
+/// Said of an end not put onto a bent plate because no listed thickness
+/// makes the bend pass with the load cases' forces (O44 L34, decision 23).
+pub const BEND_BY_CHECKS: &str = "no listed plate thickness makes its bend pass";
 
 /// Said of an end left because the gap between a built-up member's angles
 /// is thinner than the least plate thickness (O44 L29; the words kept
@@ -1719,6 +1750,7 @@ fn bent_over(
     laid_cut: &BTreeMap<String, f64>,
     plate_of: &BTreeMap<usize, usize>,
     plates: &[PlatePlan],
+    ctx: &PlanCtx,
 ) -> Result<BentOver, Vec<(usize, String)>> {
     let first = &strips[group[0].k];
     let o = first.over.as_ref().expect("an end over the heel");
@@ -1769,6 +1801,19 @@ fn bent_over(
         Ok(t) => t,
         Err(e) => return Err(group.iter().map(|p| (p.k, why(p.k, &e))).collect()),
     };
+    // (L34, decision 23) No bent plate where the checks found no listed
+    // thickness making its bend pass; else at least as thick as they asked.
+    if let Some(w) = group
+        .iter()
+        .find_map(|p| ctx.no_bend.get(&strips[p.k].member))
+    {
+        return Err(group.iter().map(|p| (p.k, why(p.k, w))).collect());
+    }
+    let tp = group
+        .iter()
+        .filter_map(|p| ctx.thick.get(&strips[p.k].member))
+        .map(|c| c.0)
+        .fold(tp, f64::max);
     // (L34, [`LayoutSettings::holds_required`]) Its flat is held by two
     // bolts: no more member bolts on it than that.
     if s.holds_required {
@@ -3211,6 +3256,17 @@ pub(crate) struct PlanCtx {
     /// plate) — a lap is kept only where the joint is written no worse
     /// with it.
     pub no_lap: bool,
+    /// (O44 L34, decision 23) Member → (thickness, m; why): the plate that
+    /// member's end lies on is at least that thick — asked by the checks
+    /// with the load cases' forces after a run
+    /// ([`crate::plate_by_checks`]); a listed thickness, said in the
+    /// plate's note with the row that asked for it.
+    pub thick: BTreeMap<String, (f64, String)>,
+    /// (O44 L34, decision 23) Member → why: its end is not put onto a
+    /// plate bent to it — no listed thickness makes the bend pass with the
+    /// load cases' forces (the end left for a hand detail with that
+    /// reason, where nothing else takes it).
+    pub no_bend: BTreeMap<String, String>,
 }
 
 /// How many faces bolted directly are tried on a plate per joint (L1 b,
@@ -4737,7 +4793,13 @@ fn plan_avoiding(
                 .cloned()
                 .collect();
             let mut dropped: Vec<usize> = Vec::new();
-            let tf_all = s.plate_planned(tf(&kept));
+            // (L34, decision 23: at least what the checks asked for an end
+            // on it.)
+            let tf_all = kept
+                .iter()
+                .filter_map(|p| ctx.thick.get(&strips[p.k].member))
+                .map(|c| c.0)
+                .fold(s.plate_planned(tf(&kept)), f64::max);
             for kp in kept.iter_mut() {
                 let p = kp.clone();
                 let x = &strips[p.k];
@@ -4752,6 +4814,14 @@ fn plan_avoiding(
                 let mut fits: Vec<(f64, OwnGeo, f64)> = Vec::new();
                 let mut errs: Vec<(Room, String)> = Vec::new();
                 for (room, cut) in rooms.get(&p.k).cloned().unwrap_or_default() {
+                    // (L34, decision 23) No bent plate where the checks
+                    // found no listed thickness making the bend pass.
+                    if matches!(room, Room::Bend { .. })
+                        && let Some(w) = ctx.no_bend.get(&x.member)
+                    {
+                        errs.push((room, w.clone()));
+                        continue;
+                    }
                     let geo = match own_geometry(
                         t,
                         cut3(t, cut),
@@ -4831,7 +4901,14 @@ fn plan_avoiding(
                     if x.tilted.is_some() || x.between.is_some() || x.hand_cut.is_some() {
                         continue;
                     }
-                    let tp = s.plate_planned(x.own_t);
+                    // (Decision 23: a plate the checks made thicker reaches
+                    // as far as its thickness allows.)
+                    let tp = ctx
+                        .thick
+                        .get(&x.member)
+                        .map_or(s.plate_planned(x.own_t), |c| {
+                            c.0.max(s.plate_planned(x.own_t))
+                        });
                     let first = p.cut + x.bolts.iter().map(|b| b.0).fold(f64::INFINITY, f64::min);
                     if first.is_finite() && first > s.plate_free_ratio * tp + 1e-9 {
                         if let Some(t) = s
@@ -4932,8 +5009,21 @@ fn plan_avoiding(
                             .copied()
                             .max_by(|a, b| a.2.total_cmp(&b.2));
                         let t = ask.map_or(t0, |r| r.2.max(t0));
+                        // (L34, decision 23) Thicker where the checks with
+                        // the load cases' forces asked it of an end on it.
+                        let checked = placed
+                            .iter()
+                            .filter_map(|p| ctx.thick.get(&strips[p.k].member))
+                            .max_by(|a, b| a.0.total_cmp(&b.0))
+                            .filter(|c| c.0 > t + 1e-9);
+                        let t = checked.map_or(t, |c| c.0);
                         if t > thickness + 1e-9 {
                             let why = match ask.filter(|r| r.2 > t0 + 1e-9) {
+                                _ if checked.is_some() => format!(
+                                    " — {RAISED_BY_CHECKS} with the load cases' forces ({}; \
+                                     decision 23)",
+                                    checked.map_or("", |c| c.1.as_str())
+                                ),
                                 Some((k, first, _)) => format!(
                                     " — {RAISED_BY_BOUND} {}'s first bolt, {} from the work \
                                      point, within {:.0} plate thicknesses (the plate's free \
@@ -5528,8 +5618,32 @@ fn plan_avoiding(
             &laid_cut,
             &plate_of,
             &plan.plates,
+            ctx,
         ) {
             Ok(b) => {
+                // (L34, decision 23) Thicker by the checks: said, marked as
+                // every plate thicker than its legs.
+                if let Some(c) = group
+                    .iter()
+                    .filter_map(|p| ctx.thick.get(&strips[p.k].member))
+                    .max_by(|a, b| a.0.total_cmp(&b.0))
+                    .filter(|c| (b.flat.thickness - c.0).abs() < 1e-9)
+                {
+                    plan.notes.push(format!(
+                        "a bent plate on {} for {} is {} {}: its members sit farther out of the \
+                         flange — {RAISED_BY_CHECKS} with the load cases' forces ({}; decision \
+                         23)",
+                        strips[group[0].k].host,
+                        group
+                            .iter()
+                            .map(|p| strips[p.k].member.as_str())
+                            .collect::<Vec<_>>()
+                            .join(", "),
+                        mm_text(b.flat.thickness),
+                        crate::practice::THICKER_MARK,
+                        c.1
+                    ));
+                }
                 if let Some(h) = &b.flat.hold {
                     plan.notes.push(format!(
                         "{}: {} provisional bolt(s) holding a bent plate's flat, {}",
