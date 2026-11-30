@@ -1040,10 +1040,18 @@ out. Each change is one undo step.
   governing check; a weld ASCE 10-97 does not check reads NOT CHECKED, NOT
   ON THE SAFE SIDE); the simple check checks neither. A plate in compression
   (2026-11-18): checked as a strut of Whitmore's width over its free length
-  (to the nearest bolt of a leg on it, else its edge), K = 2, by the code's
-  column curve — an assumption on the safe side, said in the check's name;
-  one bolt, or no free length known: not checked, said NOT ON THE SAFE
-  SIDE. A frame member's end shear and moments at its bolts are taken
+  (to the nearest bolt of a leg on it — since 2026-11-29, decision 22, or
+  of the plate's own holding bolts, said in the row — else its edge),
+  K = 2, by the code's column curve — an assumption on the safe side, said
+  in the check's name; one bolt, or no free length known: not checked,
+  said NOT ON THE SAFE SIDE
+  ([theory](../theory/joint-plates.md#a-plate-in-compression-an-assumption)).
+  A bent plate's **bend** is a row of its own; since 2026-11-29 (decision
+  21) the eccentricity of a single angle bolted by one leg is taken on
+  the plate only up to its yield, the rest in the member: such a row
+  shows at least 100 % *(at yield)* with both numbers and is marked NOT
+  ON THE SAFE SIDE with its three parts
+  ([theory](../theory/joint-layout.md#the-bend-rows-eccentricity-on-the-plate-up-to-its-yield-the-rest-in-the-member-decision-21)). A frame member's end shear and moments at its bolts are taken
   with its axial force (2026-11-18; a force square to the plate pulls on
   the bolts: bolts in tension not checked, said). Every assumption is on
   the theory page

@@ -2443,7 +2443,17 @@ later with the codes"; approved the same day with every recommendation).
 Built, in active development, not approved yet
 ([user guide](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/joint-layout.md),
 [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md),
-[joint details](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/joint-details.md)):
+[joint details](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/joint-details.md)).
+
+**Status (2026-11-30): the automatic layout does not lay out every joint
+yet.** On the eight private towers it is measured on, it lays out about
+half of the joints it can lay out whole — 3 420 of 6 365 (53.7 %,
+2026-11-29; 3 392 with one load case a tower and the plates' thickness
+chosen by the checks, 2026-11-30; L34 below). The rest is listed with its
+reason in *Review the joints left* for a person to detail or check. Its
+results are proposals to check: built, in active development, not
+approved yet.
+
 - [x] Stages 1 to 6 (2026-11-18): the 3D clash check at joints; the plane
   layout engine (concentric first with the ends pulled back, a sideways
   shift up to a limit only where that fails, else *needs a hand detail*

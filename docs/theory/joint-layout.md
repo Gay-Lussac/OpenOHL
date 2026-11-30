@@ -8,6 +8,17 @@ analysis and the checks. The code: `ohl_structure_link::joint_layout`
 file, its record, following later edits), `clash` (the 3D check),
 `joint_order` (the body, the arms and the top; L1).
 
+> **Status (2026-11-30): the automatic layout does not lay out every
+> joint yet.** On the eight private towers it is measured on, it lays out
+> about half of the joints it can lay out whole — 3 420 of 6 365 (53.7 %,
+> 2026-11-29, [the share](#the-share-of-joints-whole-decision-28); 3 392
+> with one load case a tower and the plates' thickness chosen by the
+> checks, 2026-11-30, [below](#a-plates-thickness-by-the-checks-where-load-cases-exist-decision-23)).
+> The rest is listed with its reason in
+> [Review the joints left](../user-guide/joint-review.md) for a person to
+> detail or check. Its results are proposals to check: built, in active
+> development, not approved yet.
+
 ## What is decided, and what is not
 
 The layout decides, per member end bolting by one leg of an angle onto
@@ -6540,6 +6551,13 @@ normal stress and the shear at one point).
 **A plugin without the new export** is called as before with the whole
 moment on the bend (more severe); the row says so.
 
+**Open question 37** (roadmap O44 L34): this reading — a row at yield
+passes, shows 100 % and is marked. **Recommended:** keep; when the checks
+choose a plate's thickness, prefer the thinnest listed thickness whose
+bend stays below yield with the whole eccentricity. Taken as recommended
+(2026-11-29) until decided: decision 23 is built so
+([below](#a-plates-thickness-by-the-checks-where-load-cases-exist-decision-23)).
+
 **Measured** (the review's rows on the eight private towers, the same
 written files, every member at its bolts' capacity; rows failing at 100 /
 20 / 10 % of it; "at yield": rows shown at 100 % and marked):
@@ -6632,6 +6650,28 @@ in compression and for a bend is the plugin's: the bundled ASCE 10-97 and
 SIA 263 plugins give "plate buckling as a strut" and the bend row with
 "(at yield)"; a plugin with neither gives nothing to choose by, and the
 run's notes say how many plates had such a row.
+
+**Turned off** by Lay out joints' tick "Plate thickness by the checks
+(with load cases)" (on by default) or the command line's
+`ohl-structure-layout run --no-thickness-by-checks`. Without load cases
+nothing changes but the note (measured below).
+
+**Open questions** (roadmap O44 L34):
+
+- **38. The joints whole the step costs.** With one load case a tower,
+  28 of 3 420 whole joints are no longer whole (a thicker plate moves its
+  members out; an end refused a bent plate is left), for 458 ends on
+  plates the checks pass and 58 bent plates fewer. **Recommended:** keep
+  it on by default — a joint counted whole with a plate that fails its
+  check is not a joint a person can pass quickly; the tick and the
+  command line's flag turn it off.
+- **39. Plates still failing as written** (160 of 2 285 with such a
+  row). Some fail at 20 mm too; at others the plate buckling row does not
+  change with the plate's thickness, which is not traced yet.
+  **Recommended:** trace the second kind first (the row's strut may be
+  another ply); then, for a flat plate no listed thickness makes pass,
+  leave the end for a hand detail as a bent plate's is, said — today it
+  is only said.
 
 **Measured** (the eight private towers, each with a load table of one
 case; against the same run without the step): 2 285 plates had a plate buckling or a bend row; 458 ends lie on a plate the checks made thicker (plates of 6 mm 3 565 to 3 225, 8 mm 620 to 642, 10 mm 420 to 514, 12 mm 164 to 241, 15 mm none to 25, 20 mm none to 29), 19 ends were refused a bent plate (bent plates 585 to 527), the joints concerned were laid out again twice a tower (17 rounds in all), and 160 plates still fail one of the two rows as written (a row failing at 20 mm too, or one that does not change with the plate's thickness — not traced yet); no bend is left at yield. Joints whole 3 420 to 3 392 of 6 852 (28 lost, none gained: a thicker plate moves its members out, a refused bend leaves its end), ends laid out 12 752 to 12 710, plates 5 072 to 4 966, clashes left 182 as before. The review's rows on the written files, every member at its bolts' capacity, failing at 100 / 20 / 10 %: bends 585 / 392 / 272 of 585 to 525 / 301 / 196 of 527, plate buckling 2 208 / 408 / 117 of 2 246 to 2 150 / 296 / 66 of 2 225, holding bolts 3 127 / 289 / 24 of 4 509 to 3 069 / 248 / 25 of 4 467. Time: the run's CPU 44 % more (3 161 to 4 546 s on the eight towers; the step itself 286 s by the clock in all, about 36 s a tower). Without a load table the smallest tower's file is byte for byte the one before, with the note.

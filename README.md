@@ -21,12 +21,13 @@ OpenOHL covers terrain and LiDAR, conductor sag-tension, finite-element wire sys
 - **Line model**: routes, structure and insulator libraries, sections, jumpers, electrical systems, incremental re-solving.
 - **Terrain and LiDAR**: survey points and TINs, LAS/LAZ and COPC, point clouds stored in the project with levels of detail, ground classification, vegetation encroachment, as-built wire fitting.
 - **Clearances**: vertical and radial, to the ground, LiDAR classes, other lines and the line's own wires, by voltage; envelopes over weather cases; galloping ellipses and blowout against the right of way.
-- **Loads and structures**: load cases, design-code plugins (EN 50341, IEC 60826, NESC, CSA C22.3, ASCE MOP 74, GO 95; the code parameters are your own data), structure loads, capacity checks, frame/truss finite elements and pole checks.
+- **Loads and structures**: load cases (ice and wind on single spans relative to each structure among them), design-code plugins (EN 50341, IEC 60826, NESC, CSA C22.3, ASCE MOP 74, GO 95; the code parameters are your own data), structure loads, capacity checks, frame/truss finite elements and pole checks.
 - **More engineering**: thermal rating (IEEE 738, CIGRE TB 601 / 207, clearance-limited temperature), optimum structure spotting, bill of materials and cost estimate.
 - **Drawings and exchange**: plan and profile sheets (SVG, DXF, PDF, PNG); OHL XML, LandXML, GeoJSON, Shapefile, GeoPackage, IFC, KML/KMZ, CSV, XLSX; file-format and project plugins.
 - **Projects and collaboration**: a SQLite project file with an operation log and per-user undo, git-like versions (branches, merges, reviews, edit grants), a server mode for several users and a browser client.
 - **OHL-Design** (`ohl-design`), the line application: 3D, plan and profile views, editing tools, tables, library and structure editors, a Python console and a plugin manager.
 - **OHL-Structure** (`ohl-structure`), the structure application: one structure file from stick figure to full design, its load cases and analysis.
+- **Automatic joint layout** (OHL-Structure, [user guide](docs/user-guide/joint-layout.md)): a lattice tower's member ends placed so that they fit, bolted onto the flange or onto plates. **It does not lay out every joint yet**: on the eight private towers it is measured on, it lays out about half of the joints it can lay out whole — 3 420 of 6 365 (53.7 %, 2026-11-29; 3 392 with one load case a tower and the plates' thickness chosen by the checks, 2026-11-30). The rest is listed with its reason in [Review the joints left](docs/user-guide/joint-review.md) for a person to detail or check. Its results are proposals to check: built, in active development, not approved yet.
 
 ## Quick start
 

@@ -189,6 +189,10 @@ change. With many weather cases this is what makes Solve and keep
 cost only its own case: on a real line of 554 sections and 187 weather
 cases, every case solved again took about 1.5 s each (286 s in all),
 which the program did before in the background right after the click.
+(After an ordinary edit the cases shown are solved again at once and the
+four shown last before them in the background, 2 s after the last edit;
+every other case when it is needed:
+[Weather cases are solved when needed](desktop-app.md#menus-quick-bar-and-pages).)
 
 **Out of date.** The state keeps a fingerprint of what it was solved
 from: the line (its structures, sections, jumpers, settings), the wires'
