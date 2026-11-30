@@ -26,6 +26,25 @@ pub fn distance_to_segment(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
     (a[0] + t * d[0] - p[0]).hypot(a[1] + t * d[1] - p[1])
 }
 
+/// Whether plan point `p` lies inside polygon `poly` (either turning; the
+/// even-odd rule). A point on the boundary is inside on the edges with
+/// the lower x and lower y of a rectangle (the half-open crossing test),
+/// outside on the others; no points: outside.
+pub fn point_in_polygon(poly: &[[f64; 2]], p: [f64; 2]) -> bool {
+    let mut odd = false;
+    let mut j = poly.len().wrapping_sub(1);
+    for i in 0..poly.len() {
+        let (a, b) = (poly[i], poly[j]);
+        if (a[1] > p[1]) != (b[1] > p[1])
+            && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]
+        {
+            odd = !odd;
+        }
+        j = i;
+    }
+    odd
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -37,5 +56,33 @@ mod tests {
         assert_eq!(distance_to_segment([13.0, 4.0], a, b), 5.0);
         assert_eq!(distance_to_segment([-3.0, 4.0], a, b), 5.0);
         assert_eq!(distance_to_segment([3.0, 4.0], a, a), 5.0);
+    }
+
+    #[test]
+    fn polygon_inside_and_boundary() {
+        let square = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+        let reversed: Vec<[f64; 2]> = square.iter().rev().copied().collect();
+        for poly in [&square[..], &reversed[..]] {
+            assert!(point_in_polygon(poly, [0.5, 0.5]));
+            assert!(!point_in_polygon(poly, [1.5, 0.5]));
+            // On the boundary: inside on the lower x and y edges, outside
+            // on the upper ones (as every copy answered before).
+            assert!(point_in_polygon(poly, [0.0, 0.5]));
+            assert!(point_in_polygon(poly, [0.5, 0.0]));
+            assert!(!point_in_polygon(poly, [1.0, 0.5]));
+            assert!(!point_in_polygon(poly, [0.5, 1.0]));
+        }
+        // A concave L: its notch outside.
+        let l = [
+            [0.0, 0.0],
+            [2.0, 0.0],
+            [2.0, 1.0],
+            [1.0, 1.0],
+            [1.0, 2.0],
+            [0.0, 2.0],
+        ];
+        assert!(point_in_polygon(&l, [0.5, 1.5]));
+        assert!(!point_in_polygon(&l, [1.5, 1.5]));
+        assert!(!point_in_polygon(&[], [0.0, 0.0]));
     }
 }
