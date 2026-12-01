@@ -31,6 +31,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import glossary_figures as gf  # noqa: E402  (the glossary's palette switch)
+
 LIGHT = {"ink": "#1f2328", "muted": "#59636e", "acc": "#0969da", "acc2": "#bc4c00",
          "ok": "#1a7f37", "bg": "#ffffff", "fill": "#eef1f4", "line": "#8c959f"}
 DARK = {"ink": "#e6edf3", "muted": "#9198a1", "acc": "#58a6ff", "acc2": "#f0883e",
@@ -45,18 +48,8 @@ OHL = os.environ.get("OHL", "target/debug/ohl")
 FIT = None
 
 
-def palette(p):
-    return "".join(f"--{k}:{v};" for k, v in p.items())
-
-
 def style(theme):
-    if theme == "light":
-        colours = f"svg.f{{{palette(LIGHT)}}}"
-    elif theme == "dark":
-        colours = f"svg.f{{{palette(DARK)}}}"
-    else:
-        colours = (f"svg.f{{{palette(LIGHT)}}}"
-                   f"@media (prefers-color-scheme: dark){{svg.f{{{palette(DARK)}}}}}")
+    colours = gf.colours(theme, LIGHT, DARK, "svg.f")
     return (f"<style>{colours}"
             "svg.f text.t{font-family:system-ui,-apple-system,'Segoe UI',Helvetica,Arial,"
             "sans-serif;fill:var(--ink)}"

@@ -31,16 +31,20 @@ def palette(p):
     return "".join(f"--{k}:{v};" for k, v in p.items())
 
 
-def style(theme):
+def colours(theme, light=LIGHT, dark=DARK, selector="svg"):
+    """The palette's CSS for `theme`: light, dark, or both switched by
+    `prefers-color-scheme` (any other value), on `selector`."""
     if theme == "light":
-        colours = f"svg{{{palette(LIGHT)}}}"
-    elif theme == "dark":
-        colours = f"svg{{{palette(DARK)}}}"
-    else:
-        colours = (f"svg{{{palette(LIGHT)}}}"
-                   f"@media (prefers-color-scheme: dark){{svg{{{palette(DARK)}}}}}")
+        return f"{selector}{{{palette(light)}}}"
+    if theme == "dark":
+        return f"{selector}{{{palette(dark)}}}"
+    return (f"{selector}{{{palette(light)}}}"
+            f"@media (prefers-color-scheme: dark){{{selector}{{{palette(dark)}}}}}")
+
+
+def style(theme):
     return (
-        "<style>" + colours +
+        "<style>" + colours(theme) +
         ".bg{fill:var(--bg)}"
         ".st{stroke:var(--ink);stroke-width:2.5;fill:none;stroke-linecap:round;stroke-linejoin:round}"
         ".thin{stroke:var(--muted);stroke-width:1.2;fill:none}"
