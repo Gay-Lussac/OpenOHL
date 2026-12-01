@@ -201,7 +201,11 @@ collapse is kept only when
   the primitive's radius.
 
 It runs in parts of 24 m in parallel (their borders kept), twice, the
-second time with the parts shifted by half. The result is then **checked
+second time with the parts shifted by half. Collapses of equal cost are
+taken in a fixed order (the parts by position, the vertices by number),
+so the same input gives the same mesh, triangle for triangle, in every
+run (since 2026-12-01; before, the order changed from run to run and with
+it the number of triangles, each result checked as below). The result is then **checked
 as a whole**: closed, no triangle within any primitive's radius, and one
 point of every primitive inside the mesh (each connected part of the
 envelope's inside holds whole primitives, so each part is inside). A
