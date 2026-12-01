@@ -123,7 +123,7 @@ fixed along some axes along each of them (springs not counted); a
 within 5 % of the shorter length) gives a point there, held along it.
 
 **What the plugin takes** (`plugins/codes/asce10/src/lengths.rs`,
-`bracing.rs`):
+`plugins/codes/lattice-common/src/bracing.rs`):
 
 - \\( L \\) about each axis is the longest stretch of the run **between
   the points that hold that axis** overlapping the member (3.6: "L =

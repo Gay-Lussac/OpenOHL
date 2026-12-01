@@ -8,6 +8,49 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-01 (The lattice code plugins' shared code: `ohl-lattice-common`, AGPL-3.0-or-later)
+
+Built, in active development, not approved yet
+([plugins](plugins.md)).
+
+- **The question**: the structure-code plugins `asce10` and `sia263` had
+  the same code twice (a file byte for byte, and many items the same
+  after removing comments and whitespace). They are AGPL-3.0-or-later;
+  the design-code plugins' shared crate `ohl-code-common` is MPL-2.0, so
+  their shared code could not move there without being relicensed, and
+  the licence paragraph of the plugins page said every plugin under
+  `plugins/` is MPL-2.0, which these two never were.
+- **Decision (2026-12-01):** "ok as recommended for the licence" — a new
+  AGPL-3.0-or-later crate beside them, used only by these two plugins,
+  and the licence paragraph corrected.
+- **Built**: `plugins/codes/lattice-common` (`ohl-lattice-common`,
+  AGPL-3.0-or-later, depending on `ohl-sections` only, as the plugins
+  already did), built with each plugin natively and for
+  `wasm32-wasip2`. Moved into it, unchanged: `bracing` (buckling lengths
+  from what braces a member); in `model` the records both codes read the
+  same (`Section`, `MemberForces`, `Bolts`, `EndBolts`, `Grade`,
+  `Analysis`, `Supported`, `OntoLeg`, `Condition`, `Source`, `Onto`,
+  `DefaultBolt`, `Ends`, `ConnectedLeg`, `MemberClass`, `MemberKind`); in
+  `check` the usage record, the marks in what governs, `moments_along`,
+  `usage_order`, `is_single_angle`; the records of the plate, bolt group
+  and bend checks (`joints`, `groups`, `bends`) and a limit's record
+  (`limits`); in `capacity` `proved_planes` and torsional and
+  torsional-flexural buckling by elastic theory. Each plugin re-exports
+  them under its own module paths: its code, tests and results are the
+  same as before.
+- **Stays in each plugin**: what differs between the two codes — a
+  member's design data, its ends' design and conditions and so the
+  member itself, and every function taking them (`euler_load`,
+  `shifted`, `axial_member`, `end_bolts`, `given` …); functions that call
+  one that differs (`check_bend`, `weld`, `bolted_with`); those taking a
+  bolt group, whose record differs (`whitmore_width`, `moment_factor`,
+  `end_of`); the conversions from the types wit-bindgen makes in each
+  plugin (`wasm.rs`); and each standard's own values that happen to be
+  equal (the bolt root area share, the default bolt).
+- **Licence** ([plugins](plugins.md)): the plugin interface and every
+  plugin under `plugins/` are MPL-2.0 except `asce10`, `sia263` and
+  `ohl-lattice-common`, which are AGPL-3.0-or-later as OpenOHL.
+
 ## 2026-12-01 (Distance between conductors: the structures of each row, C before and after the height correction)
 
 Built, in active development, not approved yet

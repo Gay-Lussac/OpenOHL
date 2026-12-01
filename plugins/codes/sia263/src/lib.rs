@@ -31,11 +31,16 @@
 //! - **Parameters** (`Plugins/sia263.toml` beside a structure): γ_M1, γ_M2,
 //!   f_uE ([`params`]); without a file, the standard's.
 //!
+//! What it has in common with the other lattice code plugin (buckling
+//! lengths from bracing, the records both codes read the same) is in
+//! `ohl-lattice-common` (`plugins/codes/lattice-common`, 2026-12-01),
+//! re-exported under this plugin's module paths.
+//!
 //! Build with `cargo build --release --target wasm32-wasip2`; its own
 //! tests with `cargo test` (natively).
 
 pub mod bends;
-pub mod bracing;
+pub use ohl_lattice_common::bracing;
 pub mod check;
 pub mod groups;
 pub mod joints;

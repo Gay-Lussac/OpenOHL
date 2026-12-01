@@ -102,6 +102,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ohl-lattice-common"
+version = "0.1.0"
+dependencies = [
+ "ohl-sections",
+]
+
+[[package]]
 name = "ohl-sections"
 version = "0.0.2"
 dependencies = [
@@ -200,6 +207,7 @@ dependencies = [
 name = "sia263"
 version = "0.1.0"
 dependencies = [
+ "ohl-lattice-common",
  "ohl-sections",
  "toml",
  "wit-bindgen",

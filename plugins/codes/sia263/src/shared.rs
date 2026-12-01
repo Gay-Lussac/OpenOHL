@@ -7,7 +7,10 @@
 //! capacities' record, the bolts at a member's end, and torsional and
 //! torsional-flexural buckling by elastic theory.
 
-use crate::model::{Bolts, EndDesign, MemberDesign, Onto, Section};
+use crate::model::{Bolts, EndDesign, MemberDesign};
+pub use ohl_lattice_common::capacity::{
+    proved_planes, torsional_flexural_radius, torsional_radius, torsional_slenderness,
+};
 
 /// The capacities of one member and what they rest on.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -105,82 +108,4 @@ pub fn end_bolts(
         grade: own.grade.or(same.and_then(|b| b.grade)),
     };
     Some((b, own.shear_capacity_shank, own.threads_in_shear))
-}
-
-/// Whether `planes` worked out for an end onto `onto` are proved by its
-/// plies and so count over the member's design data: a splice's covers,
-/// or two planes or more (O49 stage 1b, 2026-11-27; the same rule as
-/// OpenOHL's `ohl_structures_fe::member_ends::proved_planes`).
-pub fn proved_planes(onto: Option<&Onto>, planes: u32) -> bool {
-    matches!(onto, Some(Onto::Splice)) || planes >= 2
-}
-
-/// The torsional radius of gyration r_t (ASCE 10-97 Eq. 3.9-2): √((C_w +
-/// 0.04 J (K_t L)²)/I_ps).
-pub fn torsional_radius(cw: f64, j: f64, ips: f64, kt_l: f64) -> f64 {
-    ((cw + 0.04 * j * kt_l * kt_l) / ips).sqrt()
-}
-
-/// The equivalent radius of gyration for torsional-flexural buckling r_tf
-/// (ASCE 10-97 Eq. 3.8-1).
-pub fn torsional_flexural_radius(rt: f64, ru: f64, u0: f64, rps: f64) -> f64 {
-    let (a, b) = (1.0 / (rt * rt), 1.0 / (ru * ru));
-    let c = u0 / (rt * ru * rps);
-    let sum = a + b + ((a - b).powi(2) + 4.0 * c * c).sqrt();
-    (2.0 / sum).sqrt()
-}
-
-/// The slenderness of torsional or torsional-flexural buckling of the
-/// section's profile over `length`, with the mode in words; none where
-/// only flexural buckling applies (single angles, closed sections) and
-/// where the profile is not known (`Err` for a `general` profile). The
-/// member's ends free to warp; bending about the axis of symmetry by the
-/// member's length ratio for it.
-pub fn torsional_slenderness(
-    s: &Section,
-    length: f64,
-    ratios: [f64; 3],
-) -> Option<Result<(f64, &'static str), ()>> {
-    use ohl_sections::Symmetry;
-    let p = s.profile.as_ref()?;
-    let sym = p.shape.symmetry();
-    if matches!(sym, Symmetry::Angle | Symmetry::Closed) {
-        return None;
-    }
-    let q = s.properties.as_ref()?;
-    let (Some(sc), Some(cw)) = (q.shear_centre, q.warping) else {
-        return Some(Err(()));
-    };
-    if sym == Symmetry::Unknown || q.area <= 0.0 || length <= 0.0 {
-        return Some(Err(()));
-    }
-    let j = q.it.unwrap_or(s.j);
-    let u0 = match sym {
-        Symmetry::AboutY => (sc[0] - q.centroid[0]).abs(),
-        Symmetry::AboutZ => (sc[1] - q.centroid[1]).abs(),
-        _ => 0.0,
-    };
-    let ips = q.iy + q.iz + q.area * u0 * u0;
-    let rt = torsional_radius(cw, j, ips, length);
-    Some(Ok(match sym {
-        Symmetry::AboutY | Symmetry::AboutZ => {
-            let (i, k) = if sym == Symmetry::AboutY {
-                (q.iy, ratios[0])
-            } else {
-                (q.iz, ratios[1])
-            };
-            let ru = (i / q.area).sqrt() / k.max(f64::MIN_POSITIVE);
-            let rps = (ips / q.area).sqrt();
-            let rtf = torsional_flexural_radius(rt, ru, u0, rps);
-            (length / rtf, "torsional-flexural, 3.9.5")
-        }
-        _ => (
-            length / rt,
-            if sym == Symmetry::Double {
-                "torsional, 3.9.4"
-            } else {
-                "torsional, 3.9.6"
-            },
-        ),
-    }))
 }

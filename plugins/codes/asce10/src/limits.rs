@@ -26,23 +26,7 @@
 
 use crate::asce10::Capacity;
 use crate::model::{Member, MemberClass, MemberKind};
-
-/// One limit, as the interface gives it.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Limit {
-    /// What is bounded.
-    pub name: String,
-    /// The member's value.
-    pub value: f64,
-    /// Largest allowed.
-    pub maximum: Option<f64>,
-    /// Smallest allowed.
-    pub minimum: Option<f64>,
-    /// Only for a member carrying compression.
-    pub compression: bool,
-    /// The clause.
-    pub clause: String,
-}
+pub use ohl_lattice_common::limits::Limit;
 
 /// 3.4: leg members' L/r.
 pub const LEG_SLENDERNESS: f64 = 150.0;

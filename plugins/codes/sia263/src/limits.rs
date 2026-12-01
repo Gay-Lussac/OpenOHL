@@ -24,23 +24,7 @@
 
 use crate::model::{Member, MemberClass, MemberKind};
 use crate::shared::Capacity;
-
-/// One limit, as the interface gives it.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Limit {
-    /// What is bounded.
-    pub name: String,
-    /// The member's value.
-    pub value: f64,
-    /// Largest allowed.
-    pub maximum: Option<f64>,
-    /// Smallest allowed.
-    pub minimum: Option<f64>,
-    /// Only for a member carrying compression.
-    pub compression: bool,
-    /// The clause.
-    pub clause: String,
-}
+pub use ohl_lattice_common::limits::Limit;
 
 /// 4.5.1.7: bracing and secondary members.
 pub const SECONDARY_SLENDERNESS: f64 = 250.0;

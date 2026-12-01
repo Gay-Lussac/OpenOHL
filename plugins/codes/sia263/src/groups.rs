@@ -36,25 +36,8 @@
 use crate::joints::{Checked, PlateCheck};
 use crate::params::{gamma_m1, gamma_m2};
 use crate::sia263;
-
-/// A ply the bolts bear on.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Ply {
-    /// Its id (a member's or a plate's).
-    pub part: String,
-    /// A member (an angle's leg); false: a plate.
-    pub member: bool,
-    /// Thickness, m.
-    pub thickness: f64,
-    /// Yield strength, Pa.
-    pub fy: Option<f64>,
-    /// Ultimate strength, Pa.
-    pub fu: Option<f64>,
-    /// A redundant member.
-    pub redundant: bool,
-    /// Its edges' distances are known.
-    pub known: bool,
-}
+pub use ohl_lattice_common::groups::{BoltTension, GroupResult, GroupTension, Load, Ply, Tee};
+use ohl_lattice_common::mm;
 
 /// One physical bolt.
 #[derive(Debug, Clone, PartialEq)]
@@ -81,21 +64,6 @@ pub struct Bolt {
     pub at: [f64; 2],
 }
 
-/// One bolt in one case: its force and, per ply, the distances along the
-/// direction it pushes that ply (to the edge, to the next hole) and square
-/// to it.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct Load {
-    /// The force's size, N.
-    pub force: f64,
-    /// Per ply: to the edge along it, m (none: no edge).
-    pub ends: Vec<Option<f64>>,
-    /// Per ply: to the nearer edge square to it, m (none: none).
-    pub sides: Vec<Option<f64>>,
-    /// Per ply: to the next hole's centre along it, m (none: none).
-    pub ahead: Vec<Option<f64>>,
-}
-
 /// One group.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Group {
@@ -110,48 +78,6 @@ pub struct Group {
     /// not sent (an export before `joint-check-groups-packing`, O49 stage
     /// 1c: OpenOHL says where packings were not sent).
     pub packings: Option<Vec<Option<f64>>>,
-}
-
-/// A flange a bolt bends as it pulls (a T-stub's flange; theory page).
-#[derive(Debug, Clone, PartialEq)]
-pub struct Tee {
-    /// The member or plate.
-    pub part: String,
-    /// Its thickness, m.
-    pub thickness: f64,
-    /// Its yield strength, Pa.
-    pub fy: Option<f64>,
-    /// From the bolt to its free edge, m (`a`).
-    pub edge: f64,
-    /// From the bolt to the web's face, m (`b`).
-    pub web: f64,
-    /// Its length along the bolts the bolt takes, m (`w`).
-    pub width: f64,
-}
-
-/// A bolt's data in tension.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct BoltTension {
-    /// Its library's tension capacity (its ultimate tensile load f_ub
-    /// A_s), N.
-    pub capacity: Option<f64>,
-    /// The flanges it bends.
-    pub tees: Vec<Tee>,
-    /// The plates it bends (2026-11-19): flanges without a web — the
-    /// whole moment of the pull at the bolt line ([`plate_prying`]).
-    pub plates: Vec<Tee>,
-    /// The plies it pulls whose bending is not known, in words.
-    pub unknown: Vec<String>,
-}
-
-/// A group's bolts in tension: per bolt its data, per case per bolt its
-/// pull, N.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct GroupTension {
-    /// Per bolt (the group's order).
-    pub bolts: Vec<BoltTension>,
-    /// Per case, per bolt.
-    pub loads: Vec<Vec<f64>>,
 }
 
 /// The prying force on a bolt (diameter `d`, hole `d0`) pulled by `t`
@@ -396,25 +322,6 @@ pub fn tension_checks(b: &Bolt, bt: &BoltTension, t: f64, v: f64) -> Checked {
         });
     }
     out
-}
-
-/// What a group gives: per case its usage and the check (none: nothing
-/// checked in that case), the governing check, notes and what is not on
-/// the safe side.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct GroupResult {
-    /// Per case.
-    pub usages: Vec<Option<(f64, String)>>,
-    /// The governing check over the cases.
-    pub governs: String,
-    /// Notes.
-    pub notes: Vec<String>,
-    /// Not on the safe side or not checked.
-    pub not_safe: Vec<String>,
-}
-
-fn mm(x: f64) -> f64 {
-    x * 1000.0
 }
 
 fn note(out: &mut Vec<String>, w: String) {
