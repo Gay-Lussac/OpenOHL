@@ -14,6 +14,67 @@ pub fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     ]
 }
 
+/// Vectors in space as `[f64; 3]`: one set of the small helpers, each the
+/// plain arithmetic in a fixed order (the same bits wherever it is used).
+pub mod vec3 {
+    pub use super::cross;
+
+    /// `a` − `b`.
+    #[inline]
+    pub fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+        [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+    }
+
+    /// `a` + `b`.
+    #[inline]
+    pub fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+        [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
+    }
+
+    /// `a` × `k`.
+    #[inline]
+    pub fn scale(a: [f64; 3], k: f64) -> [f64; 3] {
+        [a[0] * k, a[1] * k, a[2] * k]
+    }
+
+    /// The dot product, summed x, y, z.
+    #[inline]
+    pub fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+        a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    }
+
+    /// The length, `dot(a, a)` square-rooted.
+    #[inline]
+    pub fn norm(a: [f64; 3]) -> f64 {
+        dot(a, a).sqrt()
+    }
+
+    /// The distance between `a` and `b`: the length of `a` − `b` (the same
+    /// bits as of `b` − `a`).
+    #[inline]
+    pub fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
+        norm(sub(a, b))
+    }
+
+    /// The point a share `t` of the way from `a` to `b`: `a + t (b − a)`.
+    #[inline]
+    pub fn lerp(a: [f64; 3], b: [f64; 3], t: f64) -> [f64; 3] {
+        [
+            a[0] + t * (b[0] - a[0]),
+            a[1] + t * (b[1] - a[1]),
+            a[2] + t * (b[2] - a[2]),
+        ]
+    }
+
+    /// `a` divided by its length; none when the length is 1e-12 or less
+    /// (or not a number).
+    #[inline]
+    pub fn unit_opt(a: [f64; 3]) -> Option<[f64; 3]> {
+        let n = norm(a);
+        (n > 1e-12).then(|| a.map(|c| c / n))
+    }
+}
+
 /// The point of the segment `a`–`b` nearest to `p` in the plane, and its
 /// place `t` along the segment (0 at `a`, 1 at `b`). A segment of zero
 /// length: `a`, `t` = 0.
@@ -79,6 +140,24 @@ mod tests {
         assert_eq!(closest_on_segment_2d([5.0, 3.0], a, b), ([5.0, 0.0], 0.5));
         assert_eq!(closest_on_segment_2d([13.0, 4.0], a, b), ([10.0, 0.0], 1.0));
         assert_eq!(closest_on_segment_2d([3.0, 4.0], a, a), ([0.0, 0.0], 0.0));
+    }
+
+    #[test]
+    fn vectors() {
+        use vec3::*;
+        let (a, b) = ([1.0, 2.0, 2.0], [4.0, 6.0, 2.0]);
+        assert_eq!(sub(b, a), [3.0, 4.0, 0.0]);
+        assert_eq!(add(a, b), [5.0, 8.0, 4.0]);
+        assert_eq!(scale(a, 2.0), [2.0, 4.0, 4.0]);
+        assert_eq!(dot(a, b), 24.0);
+        assert_eq!(norm(a), 3.0);
+        assert_eq!(dist(a, b), 5.0);
+        assert_eq!(dist(a, b).to_bits(), dist(b, a).to_bits());
+        assert_eq!(lerp(a, b, 0.5), [2.5, 4.0, 2.0]);
+        assert_eq!(unit_opt([0.0, 0.0, 2.0]), Some([0.0, 0.0, 1.0]));
+        assert_eq!(unit_opt([1e-13, 0.0, 0.0]), None);
+        assert_eq!(unit_opt([f64::NAN, 0.0, 0.0]), None);
+        assert_eq!(cross([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]), [0.0, 0.0, 1.0]);
     }
 
     #[test]
