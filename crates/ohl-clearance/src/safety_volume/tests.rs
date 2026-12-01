@@ -612,3 +612,29 @@ fn the_volume_s_positions_include_the_jumpers() {
             .all(|s| !s.wire.section.starts_with("jumper:"))
     );
 }
+
+/// The same input gives the same volume, triangle for triangle: the
+/// simplification takes its parts and the ties of equal cost in a fixed
+/// order, not in a hash order that changes from run to run. A straight
+/// capsule has many collapses of equal cost; two wires make parts on
+/// either side of a part border.
+#[test]
+fn the_same_input_gives_the_same_mesh() {
+    let mut a = straight(60.0, 0.0, 20.0, None);
+    a.surface_radius = 0.015;
+    let mut b = straight(60.0, 5.0, 23.0, None);
+    b.surface_radius = 0.015;
+    let positions = Positions::of_wires("still", vec![a, b]);
+    let mut p = params(3.0);
+    p.grouping = Grouping::Circuit;
+    let first = build(&positions, &p, &Budget::new()).unwrap();
+    for _ in 0..3 {
+        let again = build(&positions, &p, &Budget::new()).unwrap();
+        assert_eq!(first.volumes.len(), again.volumes.len());
+        for (x, y) in first.volumes.iter().zip(&again.volumes) {
+            assert_eq!(x.simplified.after, y.simplified.after);
+            assert_eq!(x.mesh.triangles, y.mesh.triangles);
+            assert_eq!(x.mesh.vertices, y.mesh.vertices);
+        }
+    }
+}
