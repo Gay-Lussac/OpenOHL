@@ -32,6 +32,8 @@
 
 use std::collections::BTreeMap;
 
+pub use ohl_core::geometry::vec3::dist as distance;
+use ohl_core::geometry::vec3::{add, cross, dot, norm, scale, sub};
 use ohl_structure_edit::Handle;
 
 /// Within this, two tops are one, m.
@@ -166,39 +168,6 @@ impl Moved {
         }
         out
     }
-}
-
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn norm(a: [f64; 3]) -> f64 {
-    dot(a, a).sqrt()
-}
-
-fn scale(a: [f64; 3], k: f64) -> [f64; 3] {
-    a.map(|v| v * k)
-}
-
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-/// The distance from `a` to `b`.
-pub fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
-    norm(sub(b, a))
 }
 
 /// Spheres (centre, radius) with the same centre made one (`None`: two
