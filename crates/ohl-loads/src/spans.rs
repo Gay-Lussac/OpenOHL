@@ -163,7 +163,8 @@ pub struct SpanRule {
     pub side: SpanSide,
     /// Only the spans next to the structure, this many on each side it
     /// takes, counted along each section through it, at calculation level
-    /// 3 and 4 on along the route ([`spans_at`]; none: all of them).
+    /// 3 and 4 on along the route through the strain structures (none: all
+    /// of them).
     #[serde(default)]
     pub spans: Option<u32>,
     /// The kind of wire.
