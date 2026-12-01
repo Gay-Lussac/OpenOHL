@@ -4,32 +4,14 @@
 
 //! Closest points between points, segments and triangles in 3D.
 
+pub use ohl_core::geometry::vec3::dist as distance;
+use ohl_core::geometry::vec3::{add, scale};
+pub(crate) use ohl_core::geometry::vec3::{dot, sub};
+
 pub(crate) use ohl_core::geometry::cross;
 
 /// A point, m.
 pub type P3 = [f64; 3];
-
-pub(crate) fn sub(a: P3, b: P3) -> P3 {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn add(a: P3, b: P3) -> P3 {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn scale(a: P3, k: f64) -> P3 {
-    [a[0] * k, a[1] * k, a[2] * k]
-}
-
-pub(crate) fn dot(a: P3, b: P3) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-/// Distance between two points.
-pub fn distance(a: P3, b: P3) -> f64 {
-    let d = sub(a, b);
-    dot(d, d).sqrt()
-}
 
 /// Closest point to `p` on the segment a–b, and its parameter t ∈ [0, 1].
 pub fn closest_on_segment(p: P3, a: P3, b: P3) -> (P3, f64) {

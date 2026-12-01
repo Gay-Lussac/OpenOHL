@@ -24,14 +24,7 @@ use ohl_weather::{WeatherCase, WindSide};
 
 use crate::checks::{Wire, wires_of};
 use crate::geometry::{P3, closest_on_segment, cross, distance, dot, sub};
-
-fn lerp(a: P3, b: P3, t: f64) -> P3 {
-    [
-        a[0] + t * (b[0] - a[0]),
-        a[1] + t * (b[1] - a[1]),
-        a[2] + t * (b[2] - a[2]),
-    ]
-}
+use ohl_core::geometry::vec3::lerp;
 
 fn unit(a: P3) -> Option<P3> {
     let n = dot(a, a).sqrt();

@@ -70,18 +70,7 @@
 //! their chords, within 1 mm.
 
 use crate::geometry::{P3, cross, dot, sub};
-
-fn add(a: P3, b: P3) -> P3 {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn scale(a: P3, k: f64) -> P3 {
-    [a[0] * k, a[1] * k, a[2] * k]
-}
-
-fn norm(a: P3) -> f64 {
-    dot(a, a).sqrt()
-}
+use ohl_core::geometry::vec3::{add, norm, scale};
 
 fn unit(a: P3) -> Option<P3> {
     let n = norm(a);

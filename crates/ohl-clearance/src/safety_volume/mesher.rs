@@ -42,10 +42,7 @@ use std::collections::HashMap;
 use ohl_core::budget::Budget;
 
 use crate::geometry::{P3, closest_on_segment, closest_on_triangle, cross, dot, sub};
-
-fn norm(a: P3) -> f64 {
-    dot(a, a).sqrt()
-}
+use ohl_core::geometry::vec3::norm;
 
 /// A thick segment or a thick triangle: every point within `radius` of
 /// it.
