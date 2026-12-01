@@ -577,11 +577,7 @@ fn inside(p: [f64; 2], poly: &[[f64; 2]]) -> bool {
     (0..n).all(|k| cross(poly[k], poly[(k + 1) % n], p) * sign >= 0.0)
 }
 
-fn segments_cross(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> bool {
-    let (d1, d2) = (cross(c, d, a), cross(c, d, b));
-    let (d3, d4) = (cross(a, b, c), cross(a, b, d));
-    d1 * d2 < 0.0 && d3 * d4 < 0.0
-}
+use ohl_core::geometry::segments_cross;
 
 /// The distance between two ellipses (as circumscribed polygons: never
 /// more than the true distance), m; 0 when they overlap.

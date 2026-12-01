@@ -12,7 +12,7 @@
 //! runs through the three structures (600 m).
 
 use crate::analysis::{InPoint, analyse, presets};
-use crate::geom::{convex_hull, signed_area};
+use crate::geom::{convex_hull, segments_cross, signed_area};
 use crate::model::{Alignment, Model};
 use crate::params::{OutlineKind, Params, TEMPLATE, matches};
 use crate::report::{Plan, report, report_cut};
@@ -860,4 +860,27 @@ fn timing_large() {
         a.places.len(),
         t.elapsed()
     );
+}
+
+/// A span's end touching a building's edge meets it whichever way the
+/// edge runs (it gave "no" in one direction before).
+#[test]
+fn touching_segments_meet_in_both_orders() {
+    let (c, d) = ([0.0, 0.0], [2.0, 0.0]);
+    let (a, b) = ([1.0, 0.0], [1.0, 1.0]);
+    for (p, q) in [(a, b), (b, a)] {
+        assert!(segments_cross(p, q, c, d));
+        assert!(segments_cross(p, q, d, c));
+        assert!(segments_cross(c, d, p, q));
+        assert!(segments_cross(d, c, p, q));
+    }
+    // Apart, and collinear apart or overlapping: no (the ends' distances
+    // decide).
+    assert!(!segments_cross([0.0, 1.0], [1.0, 2.0], c, d));
+    assert!(!segments_cross([3.0, 0.0], [4.0, 0.0], c, d));
+    assert!(!segments_cross([1.0, 0.0], [3.0, 0.0], c, d));
+    // An end on the other's line beyond its end: no.
+    assert!(!segments_cross([3.0, 0.0], [3.0, 1.0], c, d));
+    // A proper crossing: yes.
+    assert!(segments_cross([1.0, -1.0], [1.0, 1.0], c, d));
 }

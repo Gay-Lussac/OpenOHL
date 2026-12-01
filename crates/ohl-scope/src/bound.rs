@@ -191,14 +191,7 @@ pub fn point_segment(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
     (p[0] - a[0] - t * dx).hypot(p[1] - a[1] - t * dy)
 }
 
-fn segments_cross(p: [f64; 2], q: [f64; 2], c: [f64; 2], d: [f64; 2]) -> bool {
-    let orient = |a: [f64; 2], b: [f64; 2], x: [f64; 2]| {
-        (b[0] - a[0]) * (x[1] - a[1]) - (b[1] - a[1]) * (x[0] - a[0])
-    };
-    let (o1, o2) = (orient(p, q, c), orient(p, q, d));
-    let (o3, o4) = (orient(c, d, p), orient(c, d, q));
-    (o1 * o2 < 0.0) && (o3 * o4 < 0.0)
-}
+use ohl_core::geometry::segments_cross;
 
 /// Plan segments in a grid, to ask whether anything lies within a
 /// distance of a point or a segment.

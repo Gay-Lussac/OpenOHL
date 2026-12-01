@@ -34,6 +34,18 @@ pub fn distance_to_segment(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
     (q[0] - p[0]).hypot(q[1] - p[1])
 }
 
+/// Whether plan segments `p`–`q` and `c`–`d` cross strictly: each one's
+/// ends on opposite sides of the other's line. Touching (an end on the
+/// other segment) and segments on one line: no.
+pub fn segments_cross(p: [f64; 2], q: [f64; 2], c: [f64; 2], d: [f64; 2]) -> bool {
+    let orient = |a: [f64; 2], b: [f64; 2], x: [f64; 2]| {
+        (b[0] - a[0]) * (x[1] - a[1]) - (b[1] - a[1]) * (x[0] - a[0])
+    };
+    let (o1, o2) = (orient(p, q, c), orient(p, q, d));
+    let (o3, o4) = (orient(c, d, p), orient(c, d, q));
+    (o1 * o2 < 0.0) && (o3 * o4 < 0.0)
+}
+
 /// Whether plan point `p` lies inside polygon `poly` (either turning; the
 /// even-odd rule). A point on the boundary is inside on the edges with
 /// the lower x and lower y of a rectangle (the half-open crossing test),
@@ -67,6 +79,16 @@ mod tests {
         assert_eq!(closest_on_segment_2d([5.0, 3.0], a, b), ([5.0, 0.0], 0.5));
         assert_eq!(closest_on_segment_2d([13.0, 4.0], a, b), ([10.0, 0.0], 1.0));
         assert_eq!(closest_on_segment_2d([3.0, 4.0], a, a), ([0.0, 0.0], 0.0));
+    }
+
+    #[test]
+    fn strict_crossing() {
+        let (c, d) = ([0.0, 0.0], [2.0, 0.0]);
+        assert!(segments_cross([1.0, -1.0], [1.0, 1.0], c, d));
+        // Touching, on one line, apart: no.
+        assert!(!segments_cross([1.0, 0.0], [1.0, 1.0], c, d));
+        assert!(!segments_cross([1.0, 0.0], [3.0, 0.0], c, d));
+        assert!(!segments_cross([3.0, -1.0], [3.0, 1.0], c, d));
     }
 
     #[test]
