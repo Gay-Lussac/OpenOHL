@@ -1118,8 +1118,20 @@ fn write(
     let _ = ohl_structure_edit::connection_edits::set_plate_outline(doc, id, &p.outline);
 }
 
-// Point `p` inside polygon `poly` (either turning).
-use ohl_core::geometry::point_in_polygon as inside;
+/// Point `p` inside polygon `poly` (either turning).
+fn inside(poly: &[[f64; 2]], p: [f64; 2]) -> bool {
+    let mut c = false;
+    let n = poly.len();
+    for i in 0..n {
+        let (a, b) = (poly[i], poly[(i + 1) % n]);
+        if (a[1] > p[1]) != (b[1] > p[1])
+            && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]
+        {
+            c = !c;
+        }
+    }
+    c
+}
 
 /// The distance from `p` to the nearest edge of `poly`.
 fn edge_distance(poly: &[[f64; 2]], p: [f64; 2]) -> f64 {
