@@ -7253,11 +7253,8 @@ pub fn mm_text(v: f64) -> String {
     }
 }
 
-/// `v` to the nearest multiple of `step`.
-fn round_to(v: f64, step: f64) -> f64 {
-    let r = (v / step).round() * step;
-    if r == 0.0 { 0.0 } else { r }
-}
+// `v` to the nearest multiple of `step` (no negative zero).
+use ohl_core::round::round_to;
 
 /// `v` up to the next multiple of `step`.
 fn ceil_to(v: f64, step: f64) -> f64 {

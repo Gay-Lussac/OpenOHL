@@ -634,7 +634,7 @@ fn kind_name(k: StructureKind) -> &'static str {
 }
 
 fn round(v: f64) -> f64 {
-    (v * 1000.0).round() / 1000.0 + 0.0
+    ohl_core::round::round_dp(v, 3)
 }
 
 fn quote(s: &str) -> String {

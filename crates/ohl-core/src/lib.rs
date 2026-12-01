@@ -13,6 +13,7 @@ pub mod geometry;
 pub mod grid;
 pub mod memory;
 pub mod pattern;
+pub mod round;
 pub mod text;
 pub mod time;
 pub mod units;

@@ -142,8 +142,7 @@ impl Build {
 }
 
 fn round3(v: f64) -> f64 {
-    let r = (v * 1000.0).round() / 1000.0;
-    if r == 0.0 { 0.0 } else { r }
+    ohl_core::round::round_dp(v, 3)
 }
 
 fn mid(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {

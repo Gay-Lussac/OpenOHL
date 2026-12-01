@@ -59,8 +59,7 @@ fn length(v: f64) -> Item {
 /// Rounded to 3 decimals, without a negative zero (a small negative
 /// value would otherwise be written as `-0` into the file).
 fn round3(v: f64) -> f64 {
-    let r = (v * 1000.0).round() / 1000.0;
-    if r == 0.0 { 0.0 } else { r }
+    ohl_core::round::round_dp(v, 3)
 }
 
 /// The array of tables `key` of the file (made when missing).
