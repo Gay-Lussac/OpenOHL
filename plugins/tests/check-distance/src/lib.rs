@@ -6,8 +6,9 @@
 //! windows *Distance between conductors* and *… under unequal wind*)
 //! with an **invented** fixed distance z — the values file's `distance`,
 //! 3 m as shipped — whatever was measured: not a design code. It returns
-//! per station z, then two numbers of its own (shown as k, here 0) and
-//! C = z.
+//! per station z, then (in the span) two numbers of its own (shown as k,
+//! here 0), then C = z twice: used, and before a height correction (none
+//! here; the second from version 0.2.0, 2026-12-01).
 //!
 //! Build with `cargo build --release --target wasm32-wasip2`.
 
@@ -100,7 +101,7 @@ impl Guest for Plugin {
     }
 
     fn evaluate(
-        _check: String,
+        check: String,
         values: String,
         _choices: Vec<u32>,
         _pair: ConductorPair,
@@ -108,9 +109,15 @@ impl Guest for Plugin {
     ) -> Result<Evaluated, String> {
         let z = distance(&values)?;
         let n = stations.len() / 6;
+        // No height correction: C before it is C used.
+        let (values, per_station) = if check == "unequal-wind" {
+            ((0..n).flat_map(|_| [z, z, z]).collect(), 3)
+        } else {
+            ((0..n).flat_map(|_| [z, 0.0, 0.0, z, z]).collect(), 5)
+        };
         Ok(Evaluated {
-            values: (0..n).flat_map(|_| [z, 0.0, 0.0, z]).collect(),
-            per_station: 4,
+            values,
+            per_station,
             rule: "invented fixed distance".into(),
         })
     }

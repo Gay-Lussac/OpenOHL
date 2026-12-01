@@ -787,7 +787,17 @@ geometry, and fast), the code's numbers and its formulas stay out of it.
   l_k), the
   numbers required at
   each station — the distance first, then the check's own (kept with the
-  worst station) — and the rule applied.
+  worst station) — and the rule applied. **What OpenOHL shows of the
+  check's own** (2026-12-01; an additive reading of the same record,
+  interface 0.3 unchanged — the comment of `evaluated` in the live WIT
+  says it, the frozen copy stays as it is): `phase-distance` — k of each
+  conductor, C used (m, after any height correction), C as read from the
+  values before that correction (m): `per-station` 5; a plugin sending 4
+  (without the last) keeps working, its *C table* column shows "—".
+  `unequal-wind` — C used, C before the height correction: 3; with 2,
+  the same "—". Fewer numbers: those missing shown "—"; more: kept, not
+  shown. The results table shows C before and after the correction with
+  the span's mean conductor height (the `altitude` of `conductor-pair`).
 
 The host (`ohl_io::checks`, `WasmHost::load_check`) measures
 (`ohl_clearance::phase_distance`), calls the plugin once per pair, one

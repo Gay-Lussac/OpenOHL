@@ -198,6 +198,11 @@ pub struct Row {
     pub case: String,
     /// Each conductor's span (section, span index).
     pub span: [(String, usize); 2],
+    /// Each span's first and last structure, in the line's direction
+    /// (2026-12-01; a report saved before: filled from the line when
+    /// opened, empty where its span is no more).
+    #[serde(default, skip_serializing_if = "no_structures")]
+    pub structures: [[String; 2]; 2],
     /// Each conductor's circuit and phase, in words.
     pub what: [String; 2],
     /// Within one electrical system, or towards an earth wire: C₁.
@@ -231,9 +236,19 @@ pub struct Row {
     /// k of each (none under unequal wind: NaN, written `null`).
     #[serde(deserialize_with = "nan::pair")]
     pub k: [f64; 2],
-    /// C after the altitude, m.
+    /// C after the altitude (the height correction), m.
     #[serde(deserialize_with = "nan::one")]
     pub c: f64,
+    /// C as read from the values, before the height correction, m
+    /// (2026-12-01; NaN, written `null`: a plugin or a report from
+    /// before, or a plugin that does not give it).
+    #[serde(default = "nan::none", deserialize_with = "nan::one")]
+    pub c_table: f64,
+    /// Mean conductor height of the span, m above sea level: the height
+    /// correction of C is taken at it (2026-12-01; NaN: a report from
+    /// before).
+    #[serde(default = "nan::none", deserialize_with = "nan::one")]
+    pub altitude: f64,
     /// The rule applied (e.g. "2.2.1"; "2.2.4 (phase spacers)").
     #[serde(default)]
     pub rule: String,
@@ -255,6 +270,11 @@ pub struct Row {
 mod nan {
     use serde::{Deserialize, Deserializer};
 
+    /// Not given (a field missing in a report saved before it).
+    pub fn none() -> f64 {
+        f64::NAN
+    }
+
     /// A number; `null`: NaN.
     pub fn one<'de, D: Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
         Ok(Option::<f64>::deserialize(d)?.unwrap_or(f64::NAN))
@@ -265,6 +285,34 @@ mod nan {
         let [a, b] = <[Option<f64>; 2]>::deserialize(d)?;
         Ok([a.unwrap_or(f64::NAN), b.unwrap_or(f64::NAN)])
     }
+}
+
+/// No structures named (a report saved before 2026-12-01 kept none).
+fn no_structures(s: &[[String; 2]; 2]) -> bool {
+    s.iter().flatten().all(String::is_empty)
+}
+
+/// A span's first and last structure, in the line's direction (empty
+/// where the line has no such span, or for a jumper).
+fn span_structures(line: &ohl_line::Line, section: &str, span: usize) -> [String; 2] {
+    line.sections
+        .iter()
+        .find(|s| s.id == section)
+        .and_then(|s| Some([s.points.get(span)?, s.points.get(span + 1)?]))
+        .map_or_else(Default::default, |[a, b]| {
+            [a.structure.clone(), b.structure.clone()]
+        })
+}
+
+/// The plugin's C at the worst station, from its numbers after z: with
+/// the height correction (C used) and before it (C from its table).
+/// `first`: where C used is (2 in the span, after k of each; 0 under
+/// unequal wind); C from the table follows it. A plugin from before
+/// 2026-12-01 sends no C from the table: NaN (shown "—").
+fn plugin_c(values: &[f64], first: usize) -> (Option<f64>, f64) {
+    let c = values.get(first).copied();
+    let table = values.get(first + 1).copied().unwrap_or(f64::NAN);
+    (c, table)
 }
 
 impl Row {
@@ -1318,11 +1366,18 @@ impl PhaseDistanceWindow {
                     .unwrap_or_default();
                 for p in pairs {
                     let (a, b) = (&cs[p.a], &cs[p.b]);
+                    // The plugin's numbers after z: C used, C from its
+                    // table.
+                    let (c, c_table) = plugin_c(&p.values, 0);
                     rows.push(Row {
                         case: case.name.clone(),
                         span: [
                             (a.wire.section.clone(), a.wire.span),
                             (b.wire.section.clone(), b.wire.span),
+                        ],
+                        structures: [
+                            span_structures(&line, &a.wire.section, a.wire.span),
+                            span_structures(&line, &b.wire.section, b.wire.span),
                         ],
                         what: [what(a), what(b)],
                         same_system: p.same_system,
@@ -1349,7 +1404,9 @@ impl PhaseDistanceWindow {
                             }
                         },
                         k: [f64::NAN; 2],
-                        c: p.values.first().copied().unwrap_or(p.required),
+                        c: c.unwrap_or(p.required),
+                        c_table,
+                        altitude: p.altitude,
                         rule: p.rule.clone(),
                         pressure: Some(p.pressure),
                         side: Some(p.side.as_str().to_owned()),
@@ -1402,13 +1459,19 @@ impl PhaseDistanceWindow {
                     let (a, b) = (&cs[p.a], &cs[p.b]);
                     let w = &p.worst;
                     let near = |c: &Conductor, s: f64| s < NEAR_CLAMP || length(c) - s < NEAR_CLAMP;
-                    // The plugin's numbers: k of each, C.
+                    // The plugin's numbers: k of each, C used, C from
+                    // its table.
                     let v = |i: usize| w.values.get(i).copied().unwrap_or(f64::NAN);
+                    let (c, c_table) = plugin_c(&w.values, 2);
                     rows.push(Row {
                         case: name.clone(),
                         span: [
                             (a.wire.section.clone(), a.wire.span),
                             (b.wire.section.clone(), b.wire.span),
+                        ],
+                        structures: [
+                            span_structures(&line, &a.wire.section, a.wire.span),
+                            span_structures(&line, &b.wire.section, b.wire.span),
                         ],
                         what: [what(a), what(b)],
                         same_system: p.same_system,
@@ -1424,7 +1487,9 @@ impl PhaseDistanceWindow {
                         lk: w.lk,
                         beta: w.beta,
                         k: [v(0), v(1)],
-                        c: v(2),
+                        c: c.unwrap_or(f64::NAN),
+                        c_table,
+                        altitude: p.altitude,
                         rule: p.rule.clone(),
                         pressure: None,
                         side: None,
@@ -1508,11 +1573,20 @@ impl PhaseDistanceWindow {
         self.compared = true;
         // A saved report: compared with the line by its own state.
         self.job.stamp.clear();
+        // A report saved before 2026-12-01 kept no structures: those of
+        // its spans in the line now.
+        let mut rows = saved.rows.clone();
+        for row in rows.iter_mut().filter(|r| no_structures(&r.structures)) {
+            row.structures = [0, 1].map(|k| {
+                let (section, span) = &row.span[k];
+                span_structures(&model.line, section, *span)
+            });
+        }
         self.job.result = Some(Ok(Report {
             code: saved.code.clone(),
             diagram: params.diagram_name.clone(),
             notes,
-            rows: saved.rows.clone(),
+            rows,
             pairs: saved.pairs,
             params,
             state: Some(r.state.clone()),
@@ -2686,11 +2760,30 @@ impl PhaseDistanceWindow {
             .rows
             .iter()
             .map(|r| {
+                // A number not given (a plugin or a report from before):
+                // "—".
+                let or_dash = |v: f64, digits: usize| {
+                    if v.is_finite() {
+                        Cell::sorted(format!("{v:.digits$}"), v)
+                    } else {
+                        Cell::sorted("—", f64::INFINITY)
+                    }
+                };
+                let structure = |s: &String| Cell::text(if s.is_empty() { "—" } else { s });
+                let [[from, to], [other_from, other_to]] = &r.structures;
+                let other = if other_from.is_empty() && other_to.is_empty() {
+                    "—".to_owned()
+                } else {
+                    format!("{other_from} – {other_to}")
+                };
                 let mut cells = vec![
                     Cell::text(&r.case),
                     Cell::span(&r.span[0].0, r.span[0].1),
+                    structure(from),
+                    structure(to),
                     Cell::text(&r.what[0]),
                     Cell::span(&r.span[1].0, r.span[1].1),
+                    Cell::text(other),
                     Cell::text(&r.what[1]),
                     Cell::text(match (unequal, r.same_system) {
                         (false, true) => "C₁",
@@ -2709,6 +2802,9 @@ impl PhaseDistanceWindow {
                         Cell::sorted(format!("{pa:.0} / {pb:.0}"), pa),
                         Cell::text(r.side.as_deref().unwrap_or("—")),
                         Cell::sorted(format!("{:.0}", r.beta), r.beta),
+                        or_dash(r.c_table, 2),
+                        or_dash(r.c, 2),
+                        or_dash(r.altitude, 0),
                     ]);
                 } else {
                     cells.extend([
@@ -2717,7 +2813,9 @@ impl PhaseDistanceWindow {
                         Cell::sorted(format!("{:.2} / {:.2}", r.lk[0], r.lk[1]), r.lk[0]),
                         Cell::sorted(format!("{:.0}", r.beta), r.beta),
                         Cell::sorted(format!("{:.2} / {:.2}", r.k[0], r.k[1]), r.k[0]),
-                        Cell::num(Some(r.c), 2),
+                        or_dash(r.c_table, 2),
+                        or_dash(r.c, 2),
+                        or_dash(r.altitude, 0),
                     ]);
                 }
                 let mut note = Vec::new();
@@ -2806,11 +2904,23 @@ impl PhaseDistanceWindow {
             );
         });
         use check_ui::Col;
+        let c_table_tip = "C as read from the plugin's values, before the height correction \
+                           (— : the plugin does not give it, or a report saved before)";
+        let c_tip = "C used: after the height correction at the span's mean conductor height \
+                     (Mean height)";
+        let height_tip = "The span's mean conductor height, m above sea level: the height \
+                          correction of C is taken at it";
         let mut cols = vec![
             Col::text("Case"),
             Col::text("Span"),
+            Col::text("From structure").tip("The span's first structure, in the line's direction"),
+            Col::text("To structure").tip("The span's last structure, in the line's direction"),
             Col::text("Circuit"),
             Col::text("Other span"),
+            Col::text("Other structures").tip(
+                "The other conductor's span: its first – last structure, in the line's \
+                 direction (in the same span: From – To)",
+            ),
             Col::text("Other circuit"),
             Col::text("C"),
             Col::num("Voltage [kV]"),
@@ -2824,8 +2934,11 @@ impl PhaseDistanceWindow {
                     "The wind pressure on the first and on the other conductor at the closest \
                      approach",
                 ),
-                Col::text("From"),
+                Col::text("Wind from"),
                 Col::num("β [°]"),
+                Col::num("C table [m]").tip(c_table_tip),
+                Col::num("C [m]").tip(c_tip),
+                Col::num("Mean height [m]").tip(height_tip),
             ]);
         } else {
             cols.extend([
@@ -2834,9 +2947,13 @@ impl PhaseDistanceWindow {
                 Col::text("l_k [m]"),
                 Col::num("β [°]"),
                 Col::text("k"),
-                Col::num("C [m]"),
+                Col::num("C table [m]").tip(c_table_tip),
+                Col::num("C [m]").tip(c_tip),
+                Col::num("Mean height [m]").tip(height_tip),
             ]);
         }
+        // Grouped by case, span and rule.
+        let rule_column = cols.len();
         cols.extend([Col::text("Rule"), Col::text("Note")]);
         if self.comparison.is_some() {
             cols.push(Col::text("vs saved"));
@@ -2861,7 +2978,7 @@ impl PhaseDistanceWindow {
         };
         if let Some(k) = check_ui::ResultTable::new(&id, cols)
             .rows_kept(rows)
-            .group_by(&[0, 1, if unequal { 13 } else { 16 }])
+            .group_by(&[0, 1, rule_column])
             .csv(csv_name)
             .full_csv(
                 if unequal {
@@ -2869,8 +2986,9 @@ impl PhaseDistanceWindow {
                 } else {
                     "phase-distance.csv"
                 },
-                "Every pair kept with every value (the sags, k, the winds, the points' \
-                 coordinates)",
+                "Every pair kept with every value (the spans' structures, the sags, k, C \
+                 before and after the height correction, the mean height, the winds, the \
+                 points' coordinates)",
                 || csv(report),
             )
             .below(check_ui::FOLDS_BELOW)
@@ -3021,22 +3139,27 @@ fn csv(r: &Report) -> String {
         }
     };
     let mut out = String::from(
-        "case,section,span,circuit,other_section,other_span,other_circuit,c,kv,distance_m,\
+        "case,section,span,from_structure,to_structure,circuit,other_section,other_span,\
+         other_from_structure,other_to_structure,other_circuit,c,kv,distance_m,\
          required_m,margin_m,length_below_m,sag_m,other_sag_m,lk_m,other_lk_m,beta_deg,k,\
-         other_k,c_m,at_clamp,same_span,along_m,other_along_m,x,y,z,other_x,other_y,other_z,\
-         wind_pa,other_wind_pa,wind_from\n",
+         other_k,c_table_m,c_m,mean_height_m,at_clamp,same_span,along_m,other_along_m,x,y,z,\
+         other_x,other_y,other_z,wind_pa,other_wind_pa,wind_from\n",
     );
     for row in &r.rows {
         let _ = writeln!(
             out,
-            "{},{},{},{},{},{},{},{},{},{:.3},{:.3},{:.3},{:.1},{},{},{},{},{},\
-             {},{},{},{},{},{:.1},{:.1},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{},{},{}",
+            "{},{},{},{},{},{},{},{},{},{},{},{},{},{:.3},{:.3},{:.3},{:.1},{},{},{},{},{},\
+             {},{},{},{},{},{},{},{:.1},{:.1},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{},{},{}",
             q(&row.case),
             q(&row.span[0].0),
             row.span[0].1 + 1,
+            q(&row.structures[0][0]),
+            q(&row.structures[0][1]),
             q(&row.what[0]),
             q(&row.span[1].0),
             row.span[1].1 + 1,
+            q(&row.structures[1][0]),
+            q(&row.structures[1][1]),
             q(&row.what[1]),
             if row.same_system { "C1" } else { "C2" },
             row.kv,
@@ -3051,7 +3174,9 @@ fn csv(r: &Report) -> String {
             n(row.beta, 1),
             n(row.k[0], 3),
             n(row.k[1], 3),
+            n(row.c_table, 3),
             n(row.c, 3),
+            n(row.altitude, 1),
             row.at_clamp,
             row.same_span,
             row.along[0],
@@ -3182,5 +3307,135 @@ mod guide_tests {
         }
         let summary = std::fs::read_to_string(root.join("docs/SUMMARY.md")).unwrap();
         assert!(summary.contains(&format!("({GUIDE}.md)")), "{summary}");
+    }
+}
+
+#[cfg(test)]
+mod column_tests {
+    use super::{Kind, PhaseDistanceWindow, Report, Row, csv, plugin_c};
+
+    fn row() -> Row {
+        Row {
+            case: "10".into(),
+            span: [("A".into(), 0), ("B".into(), 1)],
+            structures: [["1".into(), "2".into()], ["2".into(), "3".into()]],
+            what: ["c1 L1".into(), "c2 L1".into()],
+            same_system: false,
+            same_span: false,
+            kv: 380.0,
+            distance: 5.0,
+            required: 6.0,
+            length_below: 10.0,
+            at: [[0.0; 3]; 2],
+            along: [1.0, 2.0],
+            at_clamp: false,
+            sag: [3.0, 3.0],
+            lk: [0.0, 0.0],
+            beta: 90.0,
+            k: [0.6, 0.6],
+            c: 3.306,
+            c_table: 2.9,
+            altitude: 2000.0,
+            rule: "2.2.1".into(),
+            pressure: None,
+            side: None,
+            wires: Vec::new(),
+        }
+    }
+
+    /// The plugin's C after z: with the height correction, then from its
+    /// table; a plugin from before sends none from the table (NaN).
+    #[test]
+    fn c_with_and_without_the_height_correction() {
+        // In the span: k of each, C used, C from the table.
+        assert_eq!(plugin_c(&[0.7, 0.7, 3.306, 2.9], 2), (Some(3.306), 2.9));
+        let (c, t) = plugin_c(&[0.7, 0.7, 3.306], 2);
+        assert_eq!(c, Some(3.306));
+        assert!(t.is_nan());
+        // Under unequal wind: C used, C from the table.
+        assert_eq!(plugin_c(&[2.66, 2.33], 0), (Some(2.66), 2.33));
+        let (c, t) = plugin_c(&[2.66], 0);
+        assert_eq!(c, Some(2.66));
+        assert!(t.is_nan());
+        assert_eq!(plugin_c(&[], 0).0, None);
+    }
+
+    /// A row saved before 2026-12-01 (no structures, no C from the table,
+    /// no mean height) is read: none, NaN; shown "—"; written back as
+    /// read.
+    #[test]
+    fn an_older_saved_row_is_read() {
+        let mut v = serde_json::to_value(row()).unwrap();
+        let o = v.as_object_mut().unwrap();
+        for k in ["structures", "c_table", "altitude"] {
+            assert!(o.remove(k).is_some(), "{k}");
+        }
+        let old: Row = serde_json::from_value(v).unwrap();
+        assert!(old.structures.iter().flatten().all(String::is_empty));
+        assert!(old.c_table.is_nan() && old.altitude.is_nan());
+        assert_eq!(old.c, 3.306);
+        let again = serde_json::to_value(&old).unwrap();
+        assert!(again.get("structures").is_none());
+        assert!(again["c_table"].is_null());
+        // Its winds (an unequal wind pair's).
+        let mut old = old;
+        old.pressure = Some([500.0, 300.0]);
+        old.side = Some("left".into());
+        let report = Report {
+            rows: vec![old],
+            ..Report::default()
+        };
+        for kind in [Kind::Span, Kind::UnequalWind] {
+            let cells = &PhaseDistanceWindow::table_rows(kind, None, &report)[0].cells;
+            let texts: Vec<&str> = cells.iter().map(|c| c.text.as_str()).collect();
+            // From, To, Other structures.
+            assert_eq!(&texts[2..4], &["—", "—"]);
+            assert_eq!(texts[6], "—");
+            assert!(!texts.iter().any(|t| t.contains("NaN")), "{texts:?}");
+        }
+        // A new row round trip keeps every field.
+        let new = row();
+        let back: Row = serde_json::from_value(serde_json::to_value(&new).unwrap()).unwrap();
+        assert_eq!(back, new);
+    }
+
+    /// The table: the structures of each span and C before and after the
+    /// height correction, with the mean height; the full CSV too.
+    #[test]
+    fn the_columns_of_the_table_and_the_csv() {
+        let report = Report {
+            rows: vec![row()],
+            ..Report::default()
+        };
+        let cells = &PhaseDistanceWindow::table_rows(Kind::Span, None, &report)[0].cells;
+        let texts: Vec<&str> = cells.iter().map(|c| c.text.as_str()).collect();
+        assert_eq!(&texts[2..4], &["1", "2"]);
+        assert_eq!(texts[6], "2 – 3");
+        assert_eq!(&texts[18..21], &["2.90", "3.31", "2000"]);
+        let mut unequal = row();
+        unequal.pressure = Some([500.0, 300.0]);
+        unequal.side = Some("left".into());
+        let report_wind = Report {
+            rows: vec![unequal],
+            ..Report::default()
+        };
+        let cells =
+            &PhaseDistanceWindow::table_rows(Kind::UnequalWind, None, &report_wind)[0].cells;
+        let texts: Vec<&str> = cells.iter().map(|c| c.text.as_str()).collect();
+        assert_eq!(&texts[16..19], &["2.90", "3.31", "2000"]);
+        let text = csv(&report);
+        let mut lines = text.lines();
+        let head: Vec<&str> = lines.next().unwrap().split(',').collect();
+        let line: Vec<&str> = lines.next().unwrap().split(',').collect();
+        assert_eq!(head.len(), line.len());
+        let at = |k: &str| line[head.iter().position(|h| *h == k).unwrap()];
+        assert_eq!(at("from_structure"), "1");
+        assert_eq!(at("to_structure"), "2");
+        assert_eq!(at("other_from_structure"), "2");
+        assert_eq!(at("other_to_structure"), "3");
+        assert_eq!(at("c_table_m"), "2.900");
+        assert_eq!(at("c_m"), "3.306");
+        assert_eq!(at("mean_height_m"), "2000.0");
+        assert_eq!(at("distance_m"), "5.000");
     }
 }

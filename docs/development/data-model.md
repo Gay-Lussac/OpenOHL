@@ -4372,7 +4372,16 @@ as measured, each at its wind, to draw the pair), its sag, l_k and
 length below 0, its `k` none (written `[null, null]`: serde_json writes
 a NaN so). A pair's numbers `null` are read as none (NaN; `sag`, `lk`,
 `beta`, `k`, `c` — 2026-11-04: before, such a report was refused when
-opened again, so unequal wind reports could not be reopened). A run
+opened again, so unequal wind reports could not be reopened). Each pair
+of both checks also keeps, since 2026-12-01 (additive, the report's
+version unchanged): `structures` (each span's first and last structure
+id in the line's direction, `[[from, to], [from, to]]`; left out when
+none), `c_table` (the plugin's C as read from its values before the
+height correction, m; `null` when the plugin does not give it) beside
+`c` (the C used, after it), and `altitude` (the span's mean conductor
+height, m above sea level). A report saved before reads them as none
+and NaN: opened, the structures are taken from its spans in the line
+now, C table and mean height shown "—". A run
 again is compared with the saved pairs by case, the two spans and the
 two conductors (circuit and phase; before 2026-11-04 by case and spans
 only, which merged a span's phase pairs).
