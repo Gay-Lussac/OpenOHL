@@ -89,13 +89,6 @@ fn bin_dir() -> Option<PathBuf> {
     has(&d).then_some(d)
 }
 
-/// FNV-1a, 64 bits (a stable name for a key; not for security).
-fn fnv(text: &str) -> u64 {
-    text.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| {
-        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
-    })
-}
-
 /// The folder of the shared clusters and their locks.
 fn base() -> PathBuf {
     std::env::temp_dir().join("ohl-pg-tests")
@@ -303,7 +296,7 @@ impl Cluster {
         let exe = std::env::current_exe().expect("the test program");
         let key = format!(
             "{:016x}",
-            fnv(&format!("{}\n{}", exe.display(), bin.display()))
+            ohl_core::text::fnv1a(format!("{}\n{}", exe.display(), bin.display()).as_bytes())
         );
         let dir = base.join(&key);
         let key_lock = base.join(format!("{key}.lock"));

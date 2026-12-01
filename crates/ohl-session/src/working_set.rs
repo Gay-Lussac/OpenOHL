@@ -288,12 +288,7 @@ pub struct StructureStation {
 /// it): what a replica joining again says it holds.
 pub fn object_hash(value: &Value) -> u64 {
     let text = serde_json::to_string(value).unwrap_or_default();
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for b in text.as_bytes() {
-        h ^= u64::from(*b);
-        h = h.wrapping_mul(0x0100_0000_01b3);
-    }
-    h
+    ohl_core::text::fnv1a(text.as_bytes())
 }
 
 // Whether plan point `p` is inside polygon `poly` (even-odd).

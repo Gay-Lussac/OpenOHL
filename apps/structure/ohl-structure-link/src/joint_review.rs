@@ -540,19 +540,12 @@ pub fn layout_stamps(
         .into_iter()
         .map(|(j, mut v)| {
             v.sort();
-            (j, format!("{:016x}", fnv1a(v.join("\n").as_bytes())))
+            (
+                j,
+                format!("{:016x}", ohl_core::text::fnv1a(v.join("\n").as_bytes())),
+            )
         })
         .collect())
-}
-
-/// FNV-1a, 64 bits (the same on every machine and build).
-fn fnv1a(bytes: &[u8]) -> u64 {
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for b in bytes {
-        h ^= u64::from(*b);
-        h = h.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    h
 }
 
 /// A table's values in one canonical line (keys sorted).

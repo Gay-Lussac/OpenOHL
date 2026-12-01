@@ -139,9 +139,7 @@ fn opt<T>(v: Option<T>, f: impl Fn(T) -> String) -> String {
 
 pub(crate) fn hash(text: &str) -> u64 {
     // FNV-1a: GlobalIds stay the same from one export to the next.
-    text.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| {
-        (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
-    })
+    ohl_core::text::fnv1a(text.as_bytes())
 }
 
 /// A structure's polylines in its own frame (x along its orientation).
