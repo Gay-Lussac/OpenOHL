@@ -8,6 +8,47 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-01 (Distance between conductors: the structures of each row, C before and after the height correction)
+
+Built, in active development, not approved yet
+([user guide](../user-guide/distance-between-conductors.md#the-results),
+[plugins](plugins.md)).
+
+- **Decision (2026-12-01):** "on the LeV plugin for distance between
+  conductors test i would like to have for each line of the report the
+  from mast and to mast and the original C value without the height
+  correction and also the one with the correction."
+- **The structures**: both checks' results tables (in the span and under
+  unequal wind) show for each row **From structure** and **To
+  structure** — the span's first and last structure, in the line's
+  direction — and **Other structures**, the other conductor's span as
+  "first – last" (a nearby pair's own span; in the same span the same
+  two). OpenOHL knows the spans: no plugin takes part. Under unequal wind
+  the wind side's column is now **Wind from** (it was *From*), not to be
+  read as a structure.
+- **C before and after the height correction**: the plugin's numbers
+  per station gain one, after those it gave — C as read from its values
+  before the height correction (in the span: z, k of each, C used, C
+  from the table, 5 per station; under unequal wind: z, C used, C from
+  the table, 3). The tables show **C table [m]** (before) and **C [m]**
+  (after, as before; now also under unequal wind) with the span's **Mean
+  height [m]**, at which the correction is taken. Additive on interface
+  0.3: the record `evaluated` is unchanged, its comment in the live WIT
+  says what is read; a plugin sending the earlier counts keeps working,
+  its *C table* shows "—". The national-code plugin kept outside the
+  repository sends it; the test plugin `check-distance` from 0.2.0 (no
+  correction: both the same).
+- **Results unchanged**: z, d and d − z are the same to the digit; C used
+  is computed as before (the table's value times the factor).
+- **Exports and saved reports**: the table's CSV and the full report CSV
+  carry the new columns (`from_structure`, `to_structure`,
+  `other_from_structure`, `other_to_structure`, `c_table_m`,
+  `mean_height_m`); a saved report's pairs keep `structures`, `c_table`
+  and `altitude` (additive, [data model](data-model.md)); a report saved
+  before opens with the structures of its spans as the line has them now
+  and "—" for C table and mean height; the comparison with a saved report
+  is unchanged (by case, spans and conductors).
+
 ## 2026-11-30 (Load cases: ice and wind on single spans, the jumpers and the spans along the route)
 
 Built, in active development, not approved yet (roadmap O9;

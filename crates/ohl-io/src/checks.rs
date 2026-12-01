@@ -286,6 +286,11 @@ mod tests {
             let (k, c) = (&w.values[..2], w.values[2]);
             let term = |i: usize| k[i] * (w.sag[i] + w.lk[i]).sqrt();
             assert!((w.required - (term(0).max(term(1)) + c)).abs() < 1e-9);
+            // C from the table, before the height correction: at most
+            // the one used (from the plugin's 0.18.0; 2026-12-01).
+            if let Some(table) = w.values.get(3) {
+                assert!(*table <= c + 1e-12, "{table} > {c}");
+            }
             assert!(cs[p.a].diameter_mm > 0.0);
         }
         // A spacer between the first two sections' conductors at mid-span.
@@ -417,7 +422,10 @@ mod tests {
         .unwrap();
         for p in &pairs {
             assert!(p.rule.starts_with("2.2 unequal wind"), "{}", p.rule);
-            assert_eq!(p.values, vec![p.required]);
+            // C used (z), then C from its table before the height
+            // correction (from the plugin's 0.18.0; 2026-12-01).
+            assert_eq!(p.values[0], p.required);
+            assert!(p.values.len() == 1 || p.values[1] <= p.values[0] + 1e-12);
             let [hi, lo] = if p.pressure[0] >= p.pressure[1] {
                 p.pressure
             } else {

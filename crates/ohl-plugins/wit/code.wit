@@ -236,6 +236,12 @@ interface check {
     record evaluated {
         /// Per station, `per-station` values: the required distance (m)
         /// first, then the check's own (shown with the worst station).
+        /// What OpenOHL shows of them: `phase-distance` — k of each
+        /// conductor, C used (m, after any height correction), C as read
+        /// from the values before it (m; from 2026-12-01, optional):
+        /// 5 per station, 4 without the last; `unequal-wind` — C used,
+        /// C before the height correction (optional): 3, or 2. Fewer:
+        /// those not sent shown "—"; more: kept, not shown.
         values: list<f64>,
         /// How many values per station.
         per-station: u32,

@@ -279,6 +279,8 @@ rule):
 |---|---|
 | Case | the weather case |
 | Span, Circuit; Other span, Other circuit | the two conductors (section and span; circuit and phase, or earth wire) |
+| From structure, To structure | the span's first and last structure, in the line's direction |
+| Other structures | the other conductor's span: its first – last structure (in the same span the same as From – To; a nearby span its own) |
 | C | the kind of pair the plugin's values distinguish: within one electrical system (or towards an earth wire), or between systems |
 | Voltage [kV] | the nominal voltage used |
 | d [m] | the distance found (between the axes) |
@@ -287,8 +289,11 @@ rule):
 | Below [m] (in the span) | the length of conductor below z |
 | f [m], l_k [m] (in the span) | each conductor's local sag and string length at the worst station |
 | β [°] | the angle of the line joining them from the vertical |
-| k, C [m] (in the span) | the plugin's own numbers at the worst station |
-| Wind [Pa], From (under unequal wind) | the wind on each conductor at the closest approach, and its side |
+| k (in the span) | the plugin's own numbers at the worst station |
+| C table [m] | the plugin's C as read from its values, **before** the height correction; — where the plugin does not give it (a plugin or a saved report from before 2026-12-01) |
+| C [m] | the C used, **after** the plugin's height correction (e.g. a share per 1000 m of mean conductor height above a given height); below that height the same as C table |
+| Mean height [m] | the span's mean conductor height above sea level, at which the height correction is taken (— in a report saved before 2026-12-01) |
+| Wind [Pa], Wind from (under unequal wind) | the wind on each conductor at the closest approach, and its side |
 | Rule | the plugin's rule applied |
 | Note | *at a clamp (f ≈ 0)*, *nearby span* |
 | vs saved | after a run again of a saved report: new, fixed, worse, better |
@@ -299,8 +304,9 @@ result's weather case**, and draws the line between the two points in the
 conductors as measured, each at its wind and labelled with it — nothing
 solved again. The line goes when the window closes. **Export CSV…**
 writes the rows shown, **Full report (CSV)…** every pair kept with every
-value (the sags, the plugin's numbers, the winds, the points'
-coordinates). The notes (sections not solved, local conditions) are
+value (the spans' structures, the sags, the plugin's numbers — C before
+and after the height correction, with the mean height —, the winds, the
+points' coordinates). The notes (sections not solved, local conditions) are
 folded below.
 
 **Save in the library of performed checks** keeps the run under a name
@@ -309,7 +315,10 @@ parameters (the values file's text included), the pairs below z and
 within 1 m of it, the counts. Opened again it shows its results and
 whether the line changed since; **Run** runs it again with its
 parameters, shows each pair against the saved run and asks whether to
-replace it.
+replace it. A report saved before 2026-12-01 kept no structures, no C
+before the height correction and no mean height: opened, it shows the
+structures of its spans as the line has them now, and — for the other
+two.
 
 ## Every setting kept
 
