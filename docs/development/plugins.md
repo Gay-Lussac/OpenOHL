@@ -104,9 +104,9 @@ its file name without the extension (as the applications list it).
 
 
 **Licence.** The plugin interface (the WIT files in
-`crates/ohl-plugins/wit/`) and everything under `plugins/` except the
-three crates below (the shared crate `ohl-code-common`, the design-code,
-example and test plugins) are under the
+`crates/ohl-plugins/wit/`) and everything under `plugins/` (the shared
+crate `ohl-code-common`, the design-code, example and test plugins)
+except the three crates named next are under the
 [Mozilla Public License 2.0](https://github.com/Gay-Lussac/OpenOHL/blob/main/LICENSE-MPL-2.0):
 a plugin built on them may keep any licence, a closed one included.
 The two lattice structure-code plugins `plugins/codes/asce10` and
@@ -114,6 +114,7 @@ The two lattice structure-code plugins `plugins/codes/asce10` and
 and the crate they share, `ohl-lattice-common` (`plugins/codes/lattice-common`,
 used by these two only), are under the AGPL-3.0-or-later, as OpenOHL
 itself ([ADR-0011](../adr/0011-license-agpl.md)).
+
 ## Start a plugin, check it, keep it working
 
 *Built 2026-11-07, in active development (not approved yet);
