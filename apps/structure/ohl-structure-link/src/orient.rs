@@ -1087,8 +1087,7 @@ fn round_deg(d: f64) -> f64 {
     } else if d <= -180.0 {
         d += 360.0;
     }
-    let r = (d * 100.0).round() / 100.0;
-    if r == 0.0 { 0.0 } else { r }
+    ohl_core::round::round_dp(d, 2)
 }
 
 /// The convex outline of `pts` (2D), counter-clockwise, as indices; points

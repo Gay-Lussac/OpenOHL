@@ -661,8 +661,7 @@ impl Generator {
 }
 
 fn round3(v: f64) -> f64 {
-    let r = (v * 1000.0).round() / 1000.0;
-    if r == 0.0 { 0.0 } else { r }
+    ohl_core::round::round_dp(v, 3)
 }
 
 /// The mirror planes of a symmetry.
