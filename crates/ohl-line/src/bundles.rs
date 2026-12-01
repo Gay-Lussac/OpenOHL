@@ -17,14 +17,10 @@ use std::collections::HashMap;
 use crate::jumper::JumperShape;
 use crate::solve::SectionShape;
 use crate::{Line, Point, SectionPoint, bundle_point};
+use ohl_core::geometry::vec3::unit_opt as unit;
 
 fn key(p: &SectionPoint) -> (String, u32) {
     (p.structure.clone(), p.set)
-}
-
-fn unit(v: [f64; 3]) -> Option<[f64; 3]> {
-    let n = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-    (n > 1e-12).then(|| v.map(|x| x / n))
 }
 
 fn sub(a: Point, b: Point) -> [f64; 3] {
