@@ -179,14 +179,8 @@ pub fn closest_segment_triangle(p: P3, q: P3, a: P3, b: P3, c: P3) -> (P3, P3) {
 /// horizontal distance `band`: the closest point of the segment in plan,
 /// its height there and its horizontal distance. `None` if farther.
 pub fn over_in_plan(x: f64, y: f64, a: P3, b: P3, band: f64) -> Option<(P3, f64)> {
-    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-    let len2 = dx * dx + dy * dy;
-    let t = if len2 > 0.0 {
-        (((x - a[0]) * dx + (y - a[1]) * dy) / len2).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    let q = [a[0] + dx * t, a[1] + dy * t, a[2] + (b[2] - a[2]) * t];
+    let (c, t) = ohl_core::geometry::closest_on_segment_2d([x, y], [a[0], a[1]], [b[0], b[1]]);
+    let q = [c[0], c[1], a[2] + (b[2] - a[2]) * t];
     let h = (q[0] - x).hypot(q[1] - y);
     (h <= band).then_some((q, h))
 }

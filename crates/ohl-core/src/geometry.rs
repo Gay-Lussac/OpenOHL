@@ -14,8 +14,10 @@ pub fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
     ]
 }
 
-/// Distance from `p` to the segment `a`–`b` in the plane.
-pub fn distance_to_segment(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
+/// The point of the segment `a`–`b` nearest to `p` in the plane, and its
+/// place `t` along the segment (0 at `a`, 1 at `b`). A segment of zero
+/// length: `a`, `t` = 0.
+pub fn closest_on_segment_2d(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> ([f64; 2], f64) {
     let d = [b[0] - a[0], b[1] - a[1]];
     let len2 = d[0] * d[0] + d[1] * d[1];
     let t = if len2 > 0.0 {
@@ -23,7 +25,13 @@ pub fn distance_to_segment(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
     } else {
         0.0
     };
-    (a[0] + t * d[0] - p[0]).hypot(a[1] + t * d[1] - p[1])
+    ([a[0] + t * d[0], a[1] + t * d[1]], t)
+}
+
+/// Distance from `p` to the segment `a`–`b` in the plane.
+pub fn distance_to_segment(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
+    let (q, _) = closest_on_segment_2d(p, a, b);
+    (q[0] - p[0]).hypot(q[1] - p[1])
 }
 
 /// Whether plan point `p` lies inside polygon `poly` (either turning; the
@@ -56,6 +64,9 @@ mod tests {
         assert_eq!(distance_to_segment([13.0, 4.0], a, b), 5.0);
         assert_eq!(distance_to_segment([-3.0, 4.0], a, b), 5.0);
         assert_eq!(distance_to_segment([3.0, 4.0], a, a), 5.0);
+        assert_eq!(closest_on_segment_2d([5.0, 3.0], a, b), ([5.0, 0.0], 0.5));
+        assert_eq!(closest_on_segment_2d([13.0, 4.0], a, b), ([10.0, 0.0], 1.0));
+        assert_eq!(closest_on_segment_2d([3.0, 4.0], a, a), ([0.0, 0.0], 0.0));
     }
 
     #[test]
