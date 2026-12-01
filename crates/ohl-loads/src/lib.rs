@@ -155,6 +155,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use ohl_core::budget::Budget;
+use ohl_core::geometry::vec3::norm;
 use ohl_line::condition::{Calculation, Condition, Method};
 use ohl_line::{Line, Point};
 use ohl_weather::WeatherCase;
@@ -1772,10 +1773,6 @@ impl FlexibleLoads {
         }
         best
     }
-}
-
-fn norm(v: [f64; 3]) -> f64 {
-    (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()
 }
 
 /// One load set of a case the structures' checks take on its own
