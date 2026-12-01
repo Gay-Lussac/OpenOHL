@@ -1679,3 +1679,60 @@ fn bill_of_materials_in_csv_xlsx_and_report() {
     assert!(html.contains("Not every joint is defined"));
     assert!(html.contains("class=\"notsafe\""));
 }
+
+/// A member whose reference lies along its axis: its axes with the
+/// default reference (said in the notes), never NaN.
+#[test]
+fn a_reference_along_the_axis_gives_no_nan() {
+    // m-RHS runs (4, 3, 0) m: its unit axis (0.8, 0.6, 0) exactly.
+    let text = SHAPES.replace(
+        "section = \"RHS-121x79x5\"\n",
+        "section = \"RHS-121x79x5\"\nreference = [0.8, 0.6, 0]\n",
+    );
+    let library = example_library();
+    let s = ohl_structure_link::export_structure(&text, &library, None, &[]).unwrap();
+    let m = s.members.iter().find(|m| m.id == "m-RHS").unwrap();
+    assert!(
+        m.axes.iter().flatten().all(|x| x.is_finite()),
+        "{:?}",
+        m.axes
+    );
+    let plain = ohl_structure_link::member_axes([0.0, 0.0, 5.0], [4.0, 3.0, 5.0], None, 0.0);
+    assert_eq!(m.axes, plain);
+    assert!(
+        s.notes
+            .iter()
+            .any(|n| n.starts_with("member m-RHS: its reference lies along its axis")),
+        "{:?}",
+        s.notes
+    );
+    // A member of no length: the global axes, never NaN.
+    let none = ohl_structure_link::member_axes([1.0; 3], [1.0; 3], None, 0.3);
+    assert!(none.iter().flatten().all(|x| x.is_finite()));
+}
+
+/// IFC refuses a member axis, a bolt axis or a plate normal of no length
+/// (never a zero or NaN direction in the file).
+#[test]
+fn ifc_refuses_a_direction_of_no_length() {
+    let mut s = shapes();
+    s.members[0].axes[0] = [0.0; 3];
+    let e = ifc::ifc(&s, &IfcOptions::default()).unwrap_err();
+    assert!(e.contains("its axes are not valid"), "{e}");
+    let text = format!("{TOWER}{TOWER_JOINT}");
+    let s = structure(&text, &example_library(), &example_bolts(), None).unwrap();
+    let mut b = s.clone();
+    b.bolts[0].axis = [0.0; 3];
+    assert!(
+        ifc::ifc(&b, &IfcOptions::default())
+            .unwrap_err()
+            .contains("no axis")
+    );
+    let mut p = s;
+    p.joint_plates[0].normal = [f64::NAN; 3];
+    assert!(
+        ifc::ifc(&p, &IfcOptions::default())
+            .unwrap_err()
+            .contains("no normal")
+    );
+}

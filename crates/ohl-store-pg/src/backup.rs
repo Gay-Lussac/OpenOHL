@@ -43,6 +43,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Instant;
 
+use ohl_core::text::hex;
 use postgres::fallible_iterator::FallibleIterator;
 use postgres::types::ToSql;
 use serde::{Deserialize, Serialize};
@@ -259,10 +260,6 @@ impl Write for Hasher {
     fn flush(&mut self) -> std::io::Result<()> {
         Ok(())
     }
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// SHA-256 of a file.

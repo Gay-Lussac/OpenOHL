@@ -56,8 +56,11 @@ fn length(v: f64) -> Item {
     toml_edit::value(format!("{v:.3} m"))
 }
 
+/// Rounded to 3 decimals, without a negative zero (a small negative
+/// value would otherwise be written as `-0` into the file).
 fn round3(v: f64) -> f64 {
-    (v * 1000.0).round() / 1000.0
+    let r = (v * 1000.0).round() / 1000.0;
+    if r == 0.0 { 0.0 } else { r }
 }
 
 /// The array of tables `key` of the file (made when missing).
@@ -1895,4 +1898,18 @@ pub fn item_fields(doc: &DocumentMut, key: &str, id: &str) -> Vec<(String, Strin
                 .collect()
         })
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::round3;
+
+    /// A small negative value is written as `0`, never as `-0`
+    /// (the same text as a small positive one).
+    #[test]
+    fn round3_writes_no_negative_zero() {
+        assert_eq!(format!("{}", round3(-0.0004)), "0");
+        assert_eq!(format!("{}", round3(0.0004)), "0");
+        assert_eq!(format!("{}", round3(-1.2344)), "-1.234");
+    }
 }

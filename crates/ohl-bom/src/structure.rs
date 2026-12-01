@@ -585,6 +585,9 @@ mod tests {
             .map(|p| [p[0], p[1] * c, p[1] * s + 5.0])
             .collect();
         assert!((polygon_area(&tilted) - 0.06).abs() < 1e-12);
+        // Fewer than three points: no area.
+        assert_eq!(polygon_area(&flat[..2]), 0.0);
+        assert_eq!(polygon_area(&[]), 0.0);
         assert!((plate_mass(0.06, 0.01, 7850.0) - 4.71).abs() < 1e-12);
         // Four holes of 17.5 mm: 4 × π 0.0175²/4 = 962.1 mm²; light count
         // (0.06 − 0.000 962 1) × 0.01 × 7 850 = 4.6345 kg.

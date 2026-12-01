@@ -1164,7 +1164,7 @@ fn drill_work(
         bytes += n as u64;
         hash.update(&buf[..n]);
     }
-    let sha: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
+    let sha = ohl_core::text::hex(&hash.finalize());
     if sha != manifest.sha256 || bytes != manifest.bytes {
         return Err(format!(
             "the restore drill failed: the dump of {backup} is not the one its manifest names \

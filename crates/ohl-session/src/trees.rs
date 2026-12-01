@@ -77,9 +77,10 @@ pub(crate) type Entry = (Kind, String, i64, H);
 /// second), each its place and value hash.
 pub(crate) type Changed = BTreeMap<(Kind, String), (Option<(i64, H)>, Option<(i64, H)>)>;
 
-/// Hexadecimal.
+/// Hexadecimal ([`ohl_core::text::hex`], typed for a hash: it is passed
+/// as a function to maps of hashes).
 pub(crate) fn hex(h: &H) -> String {
-    h.iter().map(|b| format!("{b:02x}")).collect()
+    ohl_core::text::hex(h)
 }
 
 /// A hash from its hexadecimal (`None`: not one).

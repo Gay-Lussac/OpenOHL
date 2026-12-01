@@ -93,16 +93,7 @@ impl Default for IfcOptions {
 pub fn iso_time(t: i64) -> String {
     let days = t.div_euclid(86_400);
     let s = t.rem_euclid(86_400);
-    // Howard Hinnant's civil_from_days.
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = yoe + era * 400 + i64::from(m <= 2);
+    let (y, m, d) = ohl_core::time::civil_from_days(days);
     format!(
         "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}",
         s / 3600,
@@ -308,6 +299,26 @@ pub fn ifc(s: &ExportStructure, o: &IfcOptions) -> Result<String, String> {
     }
     if !o.members && !o.analysis {
         return Err("nothing to write: neither members nor the analysis model".into());
+    }
+    // A direction of no length (or not finite) is no IFC direction:
+    // refused, never written as zeros or NaN.
+    let valid = |d: [f64; 3]| d.iter().all(|x| x.is_finite()) && dot(d, d) > 0.0;
+    if let Some(m) = s.members.iter().find(|m| !m.axes.iter().all(|a| valid(*a))) {
+        return Err(format!(
+            "member {}: its axes are not valid (a member of no length?)",
+            m.id
+        ));
+    }
+    if o.members {
+        if let Some(b) = s.bolts.iter().find(|b| !valid(b.axis)) {
+            return Err(format!(
+                "a bolt of member {} at joint {}: no axis",
+                b.member, b.joint
+            ));
+        }
+        if let Some(p) = s.joint_plates.iter().find(|p| !valid(p.normal)) {
+            return Err(format!("plate {}: no normal", p.id));
+        }
     }
     let ifc4 = o.schema == Schema::Ifc4;
     let mut f = Step::new(&s.id);

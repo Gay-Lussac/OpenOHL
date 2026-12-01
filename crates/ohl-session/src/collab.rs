@@ -149,20 +149,7 @@ impl Grant {
 }
 
 /// Whether `p` lies inside polygon `poly` (even-odd rule).
-pub fn inside(poly: &[[f64; 2]], p: [f64; 2]) -> bool {
-    let mut odd = false;
-    let mut j = poly.len().wrapping_sub(1);
-    for i in 0..poly.len() {
-        let (a, b) = (poly[i], poly[j]);
-        if (a[1] > p[1]) != (b[1] > p[1])
-            && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]
-        {
-            odd = !odd;
-        }
-        j = i;
-    }
-    odd
-}
+pub use ohl_core::geometry::point_in_polygon as inside;
 
 /// A grant stored.
 #[derive(Debug, Clone, PartialEq)]
