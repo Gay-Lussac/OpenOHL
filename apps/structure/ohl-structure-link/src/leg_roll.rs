@@ -33,6 +33,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::joints::{Arrival, FLAT_OFF, JointDetails};
+use ohl_core::geometry::vec3::{cross, dot, norm, scale};
 
 /// An end gives an estimate only where the plane through the leg's axis
 /// and its own lies within this of one of the leg's flanges, degrees (a
@@ -382,24 +383,4 @@ fn angle_deg(a: [f64; 3], b: [f64; 3]) -> f64 {
 
 fn neg(a: [f64; 3]) -> [f64; 3] {
     [-a[0], -a[1], -a[2]]
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-fn norm(a: [f64; 3]) -> f64 {
-    dot(a, a).sqrt()
-}
-
-fn scale(a: [f64; 3], k: f64) -> [f64; 3] {
-    [a[0] * k, a[1] * k, a[2] * k]
 }

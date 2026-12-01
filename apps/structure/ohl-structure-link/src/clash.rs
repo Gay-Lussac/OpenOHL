@@ -43,6 +43,7 @@ use ohl_core::geometry::cross;
 
 use crate::joints::{Arrival, BoltPart, PlateDetail, SpliceDetail};
 use crate::member_solids::{ear_clip, outline_at, steel_start};
+use ohl_core::geometry::vec3::{add, dot, norm, scale, sub};
 
 /// How far two solids may run into each other and still only touch, m:
 /// faces lying on each other and the drawings' rounding (an assumption of
@@ -1008,24 +1009,4 @@ fn newell(poly: &[[f64; 3]]) -> Option<[f64; 3]> {
     }
     let l = norm(n);
     (l >= 1e-15).then(|| scale(n, 1.0 / l))
-}
-
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn scale(a: [f64; 3], k: f64) -> [f64; 3] {
-    [a[0] * k, a[1] * k, a[2] * k]
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn norm(a: [f64; 3]) -> f64 {
-    dot(a, a).sqrt()
 }

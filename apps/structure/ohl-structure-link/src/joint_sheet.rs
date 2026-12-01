@@ -12,6 +12,7 @@
 use ohl_drawing::model::{Anchor, Color, Drawing, Item, Layer, Pen, Text};
 
 use crate::joints::{Arrival, JointDetail, Source};
+use ohl_core::geometry::vec3::{add, dist, dot, scale, sub};
 
 /// What a line of the face view is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -690,25 +691,4 @@ pub(crate) fn hull(mut p: Vec<[f64; 2]>) -> Vec<[f64; 2]> {
     upper.pop();
     lower.extend(upper);
     lower
-}
-
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn scale(a: [f64; 3], k: f64) -> [f64; 3] {
-    [a[0] * k, a[1] * k, a[2] * k]
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn dist(a: [f64; 3], b: [f64; 3]) -> f64 {
-    let d = sub(a, b);
-    dot(d, d).sqrt()
 }

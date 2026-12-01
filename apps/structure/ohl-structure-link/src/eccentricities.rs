@@ -64,6 +64,7 @@ use toml_edit::{ArrayOfTables, DocumentMut, Item, Table};
 use crate::joint_layout::{BoltArea, LayoutSettings, Onto};
 use crate::layout_run::{LayoutRecord, RECORD_ID, RECORD_KIND, RunAsk, presets_by_class};
 use crate::{CaseResult, MemberResult};
+use ohl_core::geometry::vec3::{cross, norm, sub, unit_opt as unit};
 
 /// The option's key in the joint layout's record (`[[generator]] kind =
 /// "joint_layout"`).
@@ -497,27 +498,6 @@ impl EndOffset {
     pub fn e(&self) -> f64 {
         (norm(self.offset).powi(2) + self.free.iter().map(|r| norm(*r).powi(2)).sum::<f64>()).sqrt()
     }
-}
-
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn norm(a: [f64; 3]) -> f64 {
-    (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt()
-}
-
-fn unit(a: [f64; 3]) -> Option<[f64; 3]> {
-    let l = norm(a);
-    (l > 1e-12).then(|| a.map(|c| c / l))
-}
-
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
 }
 
 /// The offsets of `estimates` in `model` (A2): a shift of known sign as

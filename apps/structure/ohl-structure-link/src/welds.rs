@@ -19,6 +19,7 @@
 
 use crate::joints::{Arrival, JointDetail};
 use ohl_core::geometry::cross;
+use ohl_core::geometry::vec3::{add, dot, norm, scale, sub};
 
 /// Where two plates of a welded assembly meet: the seam's two ends
 /// (structure's axes, m) and, from the seam, the directions into each
@@ -318,26 +319,6 @@ pub fn flat_roll(axes: [[f64; 3]; 3], leg_y: bool, target: [f64; 3]) -> Option<F
         .acos()
         .to_degrees();
     Some(Flat { off, turn: t })
-}
-
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn scale(a: [f64; 3], k: f64) -> [f64; 3] {
-    [a[0] * k, a[1] * k, a[2] * k]
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn norm(a: [f64; 3]) -> f64 {
-    dot(a, a).sqrt()
 }
 
 #[cfg(test)]

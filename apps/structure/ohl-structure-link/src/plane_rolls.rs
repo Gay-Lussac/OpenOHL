@@ -49,6 +49,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::joints::{Arrival, JointDetail, JointDetails};
+use ohl_core::geometry::vec3::dot;
 
 /// A run is turned at most this from the roll it starts from, degrees (the
 /// tool's value: Orient angles' corner lets each flange lie up to 22.5°
@@ -689,8 +690,4 @@ pub fn with_turns<'a>(
 
 fn round3(x: f64) -> f64 {
     (x * 1000.0).round() / 1000.0
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }

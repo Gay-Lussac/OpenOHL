@@ -19,6 +19,7 @@
 
 use crate::{JointDetail, PlateDetail};
 use ohl_core::geometry::cross;
+use ohl_core::geometry::vec3::{add, dot, norm, scale, sub};
 
 /// A plate's axes in its plane, structure's axes, m.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -34,22 +35,6 @@ pub struct PlateFrame {
     /// How far the work point lies from the plate's plane along n, m
     /// (positive: on n's side).
     pub work_point: f64,
-}
-
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-fn scale(a: [f64; 3], k: f64) -> [f64; 3] {
-    [a[0] * k, a[1] * k, a[2] * k]
-}
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-fn norm(a: [f64; 3]) -> f64 {
-    dot(a, a).sqrt()
 }
 
 /// The normal of a polygon (Newell's sum), unit, its largest component

@@ -22,6 +22,7 @@ use ohl_structures::{LibraryItem, StructureType};
 use toml_edit::DocumentMut;
 
 use crate::{Arrival, JointDetail, JointDetails, Problem};
+use ohl_core::geometry::vec3::dot;
 
 /// One change of a fix.
 #[derive(Debug, Clone, PartialEq)]
@@ -156,10 +157,6 @@ pub fn runs_on(j: &JointDetail, a: &Arrival) -> bool {
 /// Two members run on in line through a joint where their directions lie
 /// within 10° of opposite (the cosine), as Orient angles takes them.
 const IN_LINE_COS: f64 = 0.984_807_753_012_208;
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
 
 /// The fixes to try for problem `p` of `a` (member end at joint `j`) of
 /// structure `t`.

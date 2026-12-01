@@ -7,6 +7,7 @@
 
 use crate::joints::joint_details;
 use crate::joints_tests::library;
+use ohl_core::geometry::vec3::dot;
 
 /// An invented built-up diagonal (two angles back to back) in two pieces
 /// B1, B2 through joint N, inclined 45°, and a redundant `R` arriving at N
@@ -56,10 +57,6 @@ design = {{ class = "redundant" }}{r_extra}
 "#,
         far[0], far[1], far[2]
     )
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
 #[test]

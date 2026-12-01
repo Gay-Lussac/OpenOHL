@@ -31,6 +31,7 @@
 
 use crate::joint_layout::{JointPlan, LayoutSettings, Onto, mm_text};
 use crate::joints::{Arrival, BOLT_DRAWN, FLAT_OFF, JointDetail, host_flange};
+use ohl_core::geometry::vec3::{cross, dot, norm};
 
 /// An end leaves over the heel when its direction runs at least this much
 /// (the cosine's share) towards the heel across the flange: a member nearly
@@ -349,20 +350,4 @@ fn back_cut(
     (c <= limit + 1e-9)
         .then_some(c)
         .filter(|_| j.arrivals.len() > 1)
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-fn norm(a: [f64; 3]) -> f64 {
-    dot(a, a).sqrt()
 }
