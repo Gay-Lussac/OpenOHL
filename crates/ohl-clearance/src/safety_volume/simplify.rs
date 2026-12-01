@@ -21,7 +21,7 @@
 //! the check is not used (the caller keeps the finer one).
 
 use std::cmp::Ordering;
-use std::collections::{BinaryHeap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 
 use ohl_core::budget::Budget;
 
@@ -159,8 +159,11 @@ struct State<'a> {
 }
 
 impl State<'_> {
-    fn neighbours(&self, u: u32) -> HashSet<u32> {
-        let mut s = HashSet::new();
+    /// The vertices sharing a triangle with `u`, in id order (the order
+    /// the new candidates enter the heap: ties of equal cost are taken in
+    /// it, so it must not change from run to run).
+    fn neighbours(&self, u: u32) -> BTreeSet<u32> {
+        let mut s = BTreeSet::new();
         for &t in &self.of[u as usize] {
             for &x in &self.tris[t as usize] {
                 if x != u {
@@ -428,7 +431,9 @@ pub fn simplify(
             let p = mesh.vertices[t[0] as usize];
             [0, 1, 2].map(|k| ((p[k] + shift) / PART).floor() as i64)
         };
-        let mut parts: std::collections::HashMap<[i64; 3], Vec<usize>> = Default::default();
+        // In the parts' order (not a hash order): the triangles of the
+        // next pass, and so its collapses, come in it.
+        let mut parts: BTreeMap<[i64; 3], Vec<usize>> = BTreeMap::new();
         for (k, t) in tris.iter().enumerate() {
             parts.entry(part_of(t)).or_default().push(k);
         }
