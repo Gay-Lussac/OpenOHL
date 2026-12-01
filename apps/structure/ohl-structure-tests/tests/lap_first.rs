@@ -48,6 +48,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use ohl_core::geometry::vec3::{dot, sub};
 use ohl_structure_link::{BoltArea, LayoutSettings, Onto, RunAsk, joint_details, lay_out};
 use ohl_structures::{LibraryItem, StructureType};
 
@@ -119,14 +120,6 @@ joint = "N2"
 kind = "continuous"
 onto = "L2"
 "#;
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
 
 #[test]
 fn a_lapped_one_bolt_end_lies_where_the_hand_calculation_puts_it() {
