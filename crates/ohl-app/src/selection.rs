@@ -191,14 +191,7 @@ pub fn on_span(
         let (Some(a), Some(b)) = (project(w[0]), project(w[1])) else {
             continue;
         };
-        let d = [b[0] - a[0], b[1] - a[1]];
-        let len2 = d[0] * d[0] + d[1] * d[1];
-        let u = if len2 > 0.0 {
-            (((at[0] - a[0]) * d[0] + (at[1] - a[1]) * d[1]) / len2).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        let q = [a[0] + u * d[0], a[1] + u * d[1]];
+        let (q, u) = ohl_core::geometry::closest_on_segment_2d(at, a, b);
         let e = (q[0] - at[0]).hypot(q[1] - at[1]);
         if best.is_none_or(|b| e < b.0) {
             best = Some((e, [0, 1, 2].map(|k| w[0][k] + u * (w[1][k] - w[0][k]))));
@@ -1399,14 +1392,7 @@ pub fn pick_shown_at(
 
 /// The point of the segment `a`–`b` nearest to `at` (all on the screen).
 pub fn nearest_on_segment(at: [f64; 2], a: [f64; 2], b: [f64; 2]) -> [f64; 2] {
-    let ab = [b[0] - a[0], b[1] - a[1]];
-    let len2 = ab[0] * ab[0] + ab[1] * ab[1];
-    let u = if len2 > 0.0 {
-        (((at[0] - a[0]) * ab[0] + (at[1] - a[1]) * ab[1]) / len2).clamp(0.0, 1.0)
-    } else {
-        0.0
-    };
-    [a[0] + u * ab[0], a[1] + u * ab[1]]
+    ohl_core::geometry::closest_on_segment_2d(at, a, b).0
 }
 
 /// How much a candidate of `s` is preferred, px taken off its distance:

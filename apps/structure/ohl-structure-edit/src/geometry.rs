@@ -368,14 +368,7 @@ pub fn pick_at(
     // The point of a segment nearest to `at`, as projected.
     let segment = |a: [f64; 3], b: [f64; 3]| -> Option<[f64; 2]> {
         let (qa, qb) = (project(a)?, project(b)?);
-        let (dx, dy) = (qb[0] - qa[0], qb[1] - qa[1]);
-        let len2 = dx * dx + dy * dy;
-        let s = if len2 > 0.0 {
-            (((at[0] - qa[0]) * dx + (at[1] - qa[1]) * dy) / len2).clamp(0.0, 1.0)
-        } else {
-            0.0
-        };
-        Some([qa[0] + s * dx, qa[1] + s * dy])
+        Some(ohl_core::geometry::closest_on_segment_2d(at, qa, qb).0)
     };
     // A rigid link picks its attachment point.
     let links = g
