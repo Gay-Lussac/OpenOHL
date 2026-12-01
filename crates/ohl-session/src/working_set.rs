@@ -296,22 +296,8 @@ pub fn object_hash(value: &Value) -> u64 {
     h
 }
 
-/// Whether plan point `p` is inside polygon `poly` (even-odd).
-fn inside(poly: &[[f64; 2]], p: [f64; 2]) -> bool {
-    let mut c = false;
-    let n = poly.len();
-    let mut j = n - 1;
-    for i in 0..n {
-        let (a, b) = (poly[i], poly[j]);
-        if (a[1] > p[1]) != (b[1] > p[1])
-            && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]
-        {
-            c = !c;
-        }
-        j = i;
-    }
-    c
-}
+// Whether plan point `p` is inside polygon `poly` (even-odd).
+use ohl_core::geometry::point_in_polygon as inside;
 
 /// Whether plan segments `a`–`b` and `c`–`d` cross or touch.
 fn crosses(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> bool {

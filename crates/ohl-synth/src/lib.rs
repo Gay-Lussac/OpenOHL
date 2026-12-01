@@ -25,6 +25,7 @@
 //! Cost: about a second for the default size (12 000 pylons). Memory: the
 //! line (≈ 0.3 GB at the default size while it is built as JSON).
 
+use ohl_core::text::hex;
 use ohl_line::Line;
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -164,10 +165,6 @@ impl Country {
         let text = serde_json::to_string(&self.line).unwrap_or_default();
         hex(&Sha256::digest(text.as_bytes()))
     }
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// A small deterministic random generator (SplitMix64): the same numbers

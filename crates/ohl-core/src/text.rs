@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! Small text forms shared by files and exports: CSV fields and `#rrggbb`
-//! colours.
+//! Small text forms shared by files and exports: CSV fields, `#rrggbb`
+//! colours and lowercase hexadecimal.
 
 /// A CSV field: quoted (with `"` doubled) when it holds a comma, a quote
 /// or a line break.
@@ -28,6 +28,11 @@ pub fn parse_rgb(s: &str) -> Option<[u8; 3]> {
 /// RGB as `#rrggbb`.
 pub fn format_rgb(c: [u8; 3]) -> String {
     format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2])
+}
+
+/// `bytes` as lowercase hexadecimal, two digits a byte.
+pub fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// Natural order of names: runs of digits compare as numbers, the rest
@@ -64,6 +69,12 @@ pub fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn lowercase_hex() {
+        assert_eq!(super::hex(&[]), "");
+        assert_eq!(super::hex(&[0x00, 0x0f, 0xa0, 0xff]), "000fa0ff");
+    }
+
     #[test]
     fn natural_order() {
         let mut v = vec![

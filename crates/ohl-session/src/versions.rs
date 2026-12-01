@@ -565,10 +565,7 @@ pub fn canonical(v: &Value) -> String {
 
 /// SHA-256 of a text, hexadecimal.
 pub fn hash(text: &str) -> String {
-    Sha256::digest(text.as_bytes())
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    ohl_core::text::hex(&Sha256::digest(text.as_bytes()))
 }
 
 /// The tree of a state and the blobs it needs (hash → text).
