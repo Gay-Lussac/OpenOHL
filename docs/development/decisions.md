@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-01 (Safety volumes: the same mesh in every run)
+
+**Decision (2026-12-01):** "look at the mesher". The simplification of a
+safety volume took its parts and its collapses of equal cost in a hash
+order that changed from run to run, so the same line gave volumes with
+different numbers of triangles (each checked: closed, out of the
+envelope, holding every primitive; never unsafe, but not repeatable). The
+parts are now taken by position and the neighbouring vertices by number:
+the same input gives the same mesh, triangle for triangle. Test:
+`the_same_input_gives_the_same_mesh` (fails before, passes after). The
+meshes differ from those of earlier runs only as earlier runs differed
+from each other ([theory](../theory/safety-volumes.md#fewer-triangles-only-outward)).
+
 ## 2026-12-01 (Distance between conductors: the structures of each row, C before and after the height correction)
 
 Built, in active development, not approved yet
