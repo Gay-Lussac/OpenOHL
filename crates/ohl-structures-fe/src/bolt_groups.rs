@@ -26,6 +26,8 @@
 //! centroid) cannot carry a moment: [`Elastic::shared`] false — the caller
 //! says so (a pin), never a share.
 
+use ohl_core::geometry::vec3::{add, cross, dot, norm, scale, sub};
+
 /// A point or vector in a plane, m or N.
 pub type V2 = [f64; 2];
 /// A point or vector in the structure's axes.
@@ -265,34 +267,6 @@ pub fn tension(points: &[V2], normal: f64, moment: V2) -> Tension {
 /// and a force.
 pub fn cross2(a: V2, b: V2) -> f64 {
     a[0] * b[1] - a[1] * b[0]
-}
-
-fn sub(a: V3, b: V3) -> V3 {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn add(a: V3, b: V3) -> V3 {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn scale(a: V3, k: f64) -> V3 {
-    [a[0] * k, a[1] * k, a[2] * k]
-}
-
-fn dot(a: V3, b: V3) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn norm(a: V3) -> f64 {
-    dot(a, a).sqrt()
-}
-
-fn cross(a: V3, b: V3) -> V3 {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
 }
 
 #[cfg(test)]
