@@ -37,6 +37,11 @@ the SDK under a weaker licence leaves plugins free to choose theirs.
   and test plugins) (`LICENSE-MPL-2.0`). MPL-2.0 is compatible with the
   AGPL (its secondary-licence clause), and a plugin built on these files
   may keep any licence, closed ones included.
+  **Note (2026-12-01):** except the two lattice structure-code plugins
+  `plugins/codes/asce10` and `plugins/codes/sia263` (OpenOHL's code
+  before it moved out of the core) and the crate they share,
+  `plugins/codes/lattice-common`: these are under the AGPL-3.0-or-later,
+  as their file headers say ([plugins](../development/plugins.md)).
 - Every source file names its licence in its header
   (`SPDX-License-Identifier: AGPL-3.0-or-later`, or the MPL-2.0 notice in
   the plugin interface and plugins).
