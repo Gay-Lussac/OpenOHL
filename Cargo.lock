@@ -4599,6 +4599,7 @@ dependencies = [
 name = "ohl-member-check"
 version = "0.0.2"
 dependencies = [
+ "ohl-core",
  "ohl-plugins",
  "ohl-sections",
  "ohl-structures",
