@@ -50,6 +50,7 @@ use crate::earth::MU0;
 use crate::field_views::{self, CutValues, VerticalCut, VolumeBox, VolumeValues, compute_all};
 use crate::matrices::{self, Wire};
 use crate::parameters::{CircuitKey, DEFAULT_FREQUENCY_HZ};
+use ohl_core::geometry::vec3::{dot, sub};
 
 /// A complex number.
 pub type C = Complex<f64>;
@@ -77,14 +78,6 @@ pub const WIDTH: f64 = 100.0;
 
 // ---------------------------------------------------------------------------
 // The closed forms.
-
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
 
 /// The flux density at `p` of a current of 1 A flowing in the straight
 /// segment from `a` to `b`, T (Biot–Savart integrated along the segment):
