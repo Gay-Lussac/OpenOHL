@@ -28,6 +28,7 @@ use std::sync::Arc;
 
 use eframe::egui;
 use ohl_core::geometry::cross;
+use ohl_core::geometry::vec3::{add as add3, dot, norm, scale as scale3, sub};
 use ohl_structure_link::{BoltPart, JointDetail, Source};
 
 /// The most pieces a close-up is cut into: beyond it the finest size is
@@ -923,26 +924,6 @@ fn mesh_of(tris: &[Tri], to: &dyn Fn([f64; 3]) -> egui::Pos2) -> egui::Mesh {
         }
     }
     mesh
-}
-
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn add3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn scale3(a: [f64; 3], k: f64) -> [f64; 3] {
-    [a[0] * k, a[1] * k, a[2] * k]
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn norm(a: [f64; 3]) -> f64 {
-    dot(a, a).sqrt()
 }
 
 #[cfg(test)]
