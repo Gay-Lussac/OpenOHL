@@ -87,6 +87,7 @@
 //! moment = ["0 kN m", "0 kN m", "0 kN m"]
 //! ```
 
+pub(crate) use ohl_core::geometry::vec3::{dot, norm, sub};
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -1872,18 +1873,6 @@ impl Model {
             .map(|m| self.sections[m.section].weight() * self.length(m))
             .sum()
     }
-}
-
-pub(crate) fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-pub(crate) fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-pub(crate) fn norm(a: [f64; 3]) -> f64 {
-    (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt()
 }
 
 /// The tables of a structure file with extension `name` as `x` makes it:
