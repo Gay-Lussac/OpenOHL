@@ -97,15 +97,8 @@ pub fn leg(shape: &Shape) -> Option<(f64, f64, f64)> {
     }
 }
 
-/// Millimetres for the words.
-fn mm(x: f64) -> String {
-    let v = x * 1e3;
-    if (v - v.round()).abs() < 0.05 {
-        format!("{v:.0}")
-    } else {
-        format!("{v:.1}")
-    }
-}
+// Millimetres for the words.
+use ohl_core::text::mm_text as mm;
 
 /// A library bolt in words: its id, and its diameter where the id does not
 /// say it.

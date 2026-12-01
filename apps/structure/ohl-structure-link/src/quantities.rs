@@ -30,14 +30,7 @@ use ohl_structures_fe::Model;
 
 use crate::joints::{Arrival, BOLT_DRAWN, JointDetail, bolted_onto};
 
-fn mm(x: f64) -> String {
-    let v = x * 1000.0;
-    if (v - v.round()).abs() < 0.05 {
-        format!("{:.0}", v.round())
-    } else {
-        format!("{v:.1}")
-    }
-}
+use ohl_core::text::mm_text as mm;
 
 /// How much shorter a plate `t` thick bent through `angle` degrees at an
 /// inside radius `r` is developed than its two flats taken to the line

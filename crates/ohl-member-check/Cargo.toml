@@ -9,6 +9,7 @@ repository.workspace = true
 authors.workspace = true
 
 [dependencies]
+ohl-core.workspace = true
 ohl-plugins.workspace = true
 ohl-sections.workspace = true
 ohl-structures.workspace = true

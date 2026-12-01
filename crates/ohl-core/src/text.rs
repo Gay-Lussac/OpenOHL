@@ -35,6 +35,17 @@ pub fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// A length `x` in metres as millimetres for words: a whole number when
+/// within 0.05 mm of one, else one decimal (`0.0125` → `12.5`).
+pub fn mm_text(x: f64) -> String {
+    let v = x * 1000.0;
+    if (v - v.round()).abs() < 0.05 {
+        format!("{v:.0}")
+    } else {
+        format!("{v:.1}")
+    }
+}
+
 /// FNV-1a, 64 bits, of `bytes`: a stable short key, the same on every
 /// machine and build (not for security).
 pub fn fnv1a(bytes: &[u8]) -> u64 {
@@ -80,6 +91,14 @@ pub fn natural_cmp(a: &str, b: &str) -> std::cmp::Ordering {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn millimetres_for_words() {
+        assert_eq!(super::mm_text(0.016), "16");
+        assert_eq!(super::mm_text(0.01601), "16");
+        assert_eq!(super::mm_text(0.0125), "12.5");
+        assert_eq!(super::mm_text(-0.00001), "-0");
+    }
+
     #[test]
     fn fnv1a_known_values() {
         assert_eq!(super::fnv1a(b""), 0xcbf2_9ce4_8422_2325);
