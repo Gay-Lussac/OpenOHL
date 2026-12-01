@@ -11,8 +11,8 @@
 //! hold which direction is the code's ([`Held`], [`Axis`]: the plugin
 //! picks the members that count first).
 //!
-//! The same file in the asce10 and sia263 plugins (each code passes its
-//! own rules).
+//! Used by the asce10 and sia263 plugins (each code passes its own
+//! rules); the same file in both until 2026-12-01.
 //!
 //! Assumptions (no code gives them; in the theory pages):
 //! - two holding directions at least [`APART_DEG`] apart hold the point

@@ -59,6 +59,11 @@ and Member details; `asce10` takes none).
 `common/` is shared by the plugins (parameter files, writing the files,
 clearance presets).
 
+`lattice-common/` (`ohl-lattice-common`, 2026-12-01) holds what `asce10`
+and `sia263` have in common (buckling lengths from bracing, the records
+both codes read the same); used by these two only, AGPL-3.0-or-later as
+they are (the other plugins and `common/` are MPL-2.0).
+
 Build one (or all) for WebAssembly:
 
 ```bash

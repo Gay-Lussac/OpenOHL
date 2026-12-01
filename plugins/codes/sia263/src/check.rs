@@ -25,85 +25,11 @@
 use crate::lengths::Worked;
 use crate::model::{Analysis, Member, MemberForces, MemberKind, Supported};
 use crate::sia263;
-
-/// A member's usage in one load case.
-#[derive(Debug, Clone, PartialEq)]
-pub struct MemberUsage {
-    /// Share of the capacity used (1 = 100 %); none: no capacity.
-    pub usage: Option<f64>,
-    /// What governs, in words.
-    pub governs: String,
-}
-
-/// The mark before what a capacity method assumed for a member's missing
-/// design data, in what governs: `[assumed: length ratios 1, …]`.
-pub const ASSUMED: &str = "[assumed:";
-
-/// The mark before what a member's check could not do, so that its usage
-/// may be too low: `[not on the safe side: …]` (OpenOHL counts it).
-pub const NOT_SAFE: &str = "[not on the safe side:";
-
-/// Whether a capacity method's note on a member is a part it could not
-/// check (its usage then possibly too low), not an assumption on the safe
-/// side.
-fn unchecked_note(note: &str) -> bool {
-    note.contains("not checked")
-}
-
-/// A single angle's (or lattice member's) end moments are left out of
-/// its check unless they would add at least this share of its capacity
-/// (1 %): above it the member says what they would add.
-pub const ANGLE_MOMENTS_SAID: f64 = 0.01;
-
-/// The mark before the conditions a member's ends take from their
-/// connections, per end, in what governs: `[joints: …]`.
-pub const JOINTS: &str = "[joints:";
-
-/// The mark of a member checked by the simple check under a design code
-/// because its section has no yield strength.
-pub const NO_YIELD: &str = "no yield strength: simple check";
-
-/// The mark on what governs a bowed tension-only member, followed by its
-/// buckling load: `bowed: carries its buckling load 0.83 kN`.
-pub const BOWED: &str = "bowed: carries its buckling load";
-
-/// What governs a slack tension-only member of a model whose tension-only
-/// members carry no compression (`[analysis] tension_compression =
-/// "none"`).
-pub const SLACK_NO_COMPRESSION: &str = "slack (no compression)";
-
-/// The mark before a redundant member's nominal force check in what
-/// governs (`[analysis] redundant_force`): `[redundant force: 2.5 % of
-/// 37.0 kN, the compression of L12 at N4 (the member it braces): 0.93 kN,
-/// 6 % — own force governs]`.
-pub const REDUNDANT_FORCE: &str = "[redundant force:";
-
-/// The largest bending moments along a member, about its local y and z
-/// (N·m), between its joints: from its end forces and the load along it
-/// they include (a frame's self-weight), the moment at every point x —
-/// M_y(x) = M_y,i + x F_z,i + q_z x² / 2, M_z(x) = M_z,i − x F_y,i − q_y x²
-/// / 2 — its largest at an end or where the shear is zero; plus, for the
-/// load put on its joints as halves (member wind, ice, a truss's
-/// self-weight), q L² / 8 (a simply supported member's: on the safe side,
-/// whatever its ends do).
-pub fn moments_along(f: &MemberForces) -> [f64; 2] {
-    let e = &f.end_forces;
-    let l = f.length;
-    let largest = |m0: f64, v: f64, q: f64| -> f64 {
-        let at = |x: f64| (m0 + v * x + q * x * x / 2.0).abs();
-        let mut best = at(0.0).max(at(l));
-        if q.abs() > 0.0 {
-            let x = -v / q;
-            if x > 0.0 && x < l {
-                best = best.max(at(x));
-            }
-        }
-        best
-    };
-    let my = largest(e[4], e[2], f.span_load[2]) + f.lumped_load[2].abs() * l * l / 8.0;
-    let mz = largest(e[5], -e[1], -f.span_load[1]) + f.lumped_load[1].abs() * l * l / 8.0;
-    [my, mz]
-}
+use ohl_lattice_common::check::unchecked_note;
+pub use ohl_lattice_common::check::{
+    ANGLE_MOMENTS_SAID, ASSUMED, BOWED, JOINTS, MemberUsage, NO_YIELD, NOT_SAFE, REDUNDANT_FORCE,
+    SLACK_NO_COMPRESSION, is_single_angle, moments_along, usage_order,
+};
 
 /// Euler buckling load of a member, N (none without a second moment).
 pub fn euler_load(m: &Member) -> Option<f64> {
@@ -113,16 +39,6 @@ pub fn euler_load(m: &Member) -> Option<f64> {
         None => m.k * m.length,
     };
     (s.i_min > 0.0).then(|| std::f64::consts::PI.powi(2) * s.e * s.i_min / (kl * kl))
-}
-
-/// Orders two usages, a usage that is not a number above every other
-/// (whatever its sign bit), so that the worst of a list is never a pass
-/// hiding a failed computation.
-pub fn usage_order(a: f64, b: f64) -> std::cmp::Ordering {
-    let key = |u: f64| if u.is_nan() { f64::INFINITY } else { u };
-    key(a)
-        .total_cmp(&key(b))
-        .then_with(|| a.is_nan().cmp(&b.is_nan()))
 }
 
 /// The member's usage in one case: its own forces `f`, and — a redundant
@@ -637,15 +553,6 @@ pub fn shifted(m: &Member, f: &MemberForces) -> bool {
     !m.is_frame()
         && m.kind != MemberKind::Cable
         && [4, 5, 10, 11].iter().any(|&k| f.end_forces[k] != 0.0)
-}
-
-/// Whether a section is a single angle (a profile `equal_angle` or
-/// `unequal_angle`).
-pub fn is_single_angle(s: &crate::model::Section) -> bool {
-    matches!(
-        s.profile.as_ref().map(|p| &p.shape),
-        Some(ohl_sections::Shape::EqualAngle { .. } | ohl_sections::Shape::UnequalAngle { .. })
-    )
 }
 
 /// Whether a frame member is checked for its axial force only (unless

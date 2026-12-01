@@ -58,6 +58,8 @@
 //! - *NOT ON THE SAFE SIDE*, said on every row that yields: what is left
 //!   out, why it can be unsafe and what makes it safe ([`YIELDS`]).
 
+pub use ohl_lattice_common::bends::{Bend, BendLoad, BendResult};
+
 /// Said (not on the safe side) of a bend that yields under the lap's
 /// eccentricity: what is left out, why it can be unsafe, what makes it
 /// safe.
@@ -69,43 +71,6 @@ pub const YIELDS: &str = "the bend yields under the eccentricity of the angle(s)
      eccentricity its curves take. Safe with a plate thick enough that the bend stays below \
      yield with the whole eccentricity under the loads that recur, with the end bolted directly \
      onto the flange or between two plates, or with the bend checked by hand for repeated loads";
-
-/// One bend as the interface gives it.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Bend {
-    /// The two flats, in words.
-    pub part: String,
-    /// Thickness, m.
-    pub thickness: f64,
-    /// Yield strength, Pa.
-    pub fy: Option<f64>,
-    /// The bend's length (the section's width), m.
-    pub width: f64,
-    /// Its inside radius, m.
-    pub inner_radius: f64,
-    /// A weld on either flat.
-    pub welded: bool,
-}
-
-/// What acts on the section in one case: across (N, tension +), along
-/// (N), about the bend line (N m), in the plate's plane (N m).
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct BendLoad {
-    pub axial: f64,
-    pub shear: f64,
-    pub moment: f64,
-    pub moment_in_plane: f64,
-}
-
-/// A bend's result: per case its usage and check, what governs, notes,
-/// what is not on the safe side.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct BendResult {
-    pub usages: Vec<Option<(f64, String)>>,
-    pub governs: String,
-    pub notes: Vec<String>,
-    pub not_safe: Vec<String>,
-}
 
 /// The bend `b` in every case (`strengths`: each case's strength factor),
 /// the whole moment about the bend line on its elastic section.
