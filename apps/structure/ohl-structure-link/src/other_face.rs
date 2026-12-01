@@ -23,6 +23,7 @@
 use crate::Face;
 use crate::joint_layout::{ClassRank, JointPlan};
 use crate::joints::{Arrival, JointDetails, Source};
+use ohl_core::geometry::vec3::dot;
 
 /// Where an end's leg bolted lies across the flange it lies on (its
 /// middle plane), from the work point along the flange's normal into the
@@ -398,8 +399,4 @@ pub(crate) fn stress_ratio(a: &Arrival, e: f64) -> Option<f64> {
     let i = (second - area * mid * mid).abs();
     let far = pts.iter().map(|q| (q[k] - mid).abs()).fold(0.0, f64::max);
     (i > 0.0 && far > 0.0).then(|| e.abs() * area.abs() * far / i)
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }

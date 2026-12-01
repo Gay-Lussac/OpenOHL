@@ -32,6 +32,7 @@
 
 use crate::joint_order::Zone;
 use crate::joints::{Arrival, JointDetail};
+use ohl_core::geometry::vec3::dot;
 
 /// Two pieces run on in line through a joint within this, degrees (the
 /// tool's value, as Orient angles' in-line tolerance).
@@ -242,10 +243,6 @@ impl JointFeatures {
         }
         b
     }
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
 /// An end's steel area as drawn (its outlines' areas), m².

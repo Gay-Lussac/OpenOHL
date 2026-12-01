@@ -57,6 +57,7 @@ use toml_edit::DocumentMut;
 
 use crate::joints::HORIZONTAL_OFF;
 use crate::layout_run::LayoutRecord;
+use ohl_core::geometry::vec3::{add, cross, dot, norm, scale, sub};
 
 /// Two members running on in line through a joint: within this angle of
 /// each other, degrees (a taper change of a tower's leg is a few degrees;
@@ -1140,32 +1141,4 @@ fn angle_deg(a: [f64; 3], b: [f64; 3]) -> f64 {
 
 fn unit(a: [f64; 3]) -> [f64; 3] {
     scale(a, 1.0 / norm(a).max(1e-300))
-}
-
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn scale(a: [f64; 3], k: f64) -> [f64; 3] {
-    [a[0] * k, a[1] * k, a[2] * k]
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-fn norm(a: [f64; 3]) -> f64 {
-    dot(a, a).sqrt()
 }

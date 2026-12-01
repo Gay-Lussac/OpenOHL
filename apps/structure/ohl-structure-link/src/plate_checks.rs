@@ -50,6 +50,7 @@ use ohl_structures_fe::model::{CapacityMethod, Model};
 use ohl_structures_fe::plates::{self, BoltGroup, PlateSteel, WeldInput};
 
 use crate::joints::{Arrival, JointDetail, PlateDetail};
+use ohl_core::geometry::vec3::{add, dot, norm, scale, sub};
 
 /// What one check of a plate is about.
 #[derive(Debug, Clone, PartialEq)]
@@ -2184,26 +2185,6 @@ pub(crate) fn ray_to_outline(outline: &[[f64; 3]], origin: [f64; 3], dir: [f64; 
         }
     }
     best
-}
-
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn scale(a: [f64; 3], k: f64) -> [f64; 3] {
-    [a[0] * k, a[1] * k, a[2] * k]
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn norm(a: [f64; 3]) -> f64 {
-    dot(a, a).sqrt()
 }
 
 #[cfg(test)]

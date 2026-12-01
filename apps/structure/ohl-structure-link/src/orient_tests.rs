@@ -15,6 +15,7 @@ use ohl_structures::{LibraryItem, StructureType};
 use crate::joints_tests::library;
 use crate::layout_run::LayoutRecord;
 use crate::orient::{OrientAsk, OrientKind, OrientRun, orient_angles};
+use ohl_core::geometry::vec3::{cross, dot};
 
 /// A body of four legs: `levels` (z, half widths along x and y), each
 /// level's corners joined by face horizontals, each panel's faces by one
@@ -119,21 +120,9 @@ fn axes(text: &str) -> Vec<Placed> {
         .collect()
 }
 
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
 fn unit(a: [f64; 3]) -> [f64; 3] {
     let n = dot(a, a).sqrt();
     [a[0] / n, a[1] / n, a[2] / n]
-}
-
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
 }
 
 /// The legs of `text` (ids starting with `prefix`) with their heel out

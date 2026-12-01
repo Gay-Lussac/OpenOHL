@@ -46,6 +46,7 @@ use toml_edit::DocumentMut;
 
 use crate::joint_layout::BoltArea;
 use crate::joints::{Arrival, JointDetail, JointDetails, NESTED_ANGLE_DEG, Source};
+use ohl_core::geometry::vec3::dot;
 
 /// Two pieces in line through a joint, of other sections: a splice
 /// proposed, or not and why.
@@ -421,10 +422,6 @@ pub fn confirm_text(
     let mut doc: DocumentMut = text.parse().map_err(|e| format!("not TOML: {e}"))?;
     confirm(&mut doc, &t, list, bolt)?;
     Ok(doc.to_string())
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
 /// The angle between two directions, degrees.

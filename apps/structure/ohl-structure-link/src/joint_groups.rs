@@ -61,6 +61,7 @@ use ohl_structures_fe::model::Model;
 
 use crate::joints::{Arrival, JointDetail, JointDetails};
 use crate::plate_checks::{EndForces, PlateCase, PlatePart, PlateUsage};
+use ohl_core::geometry::vec3::{add, cross, dot, norm, scale, sub};
 
 /// Bolts of different parts nearer than this share one hole: a quarter of
 /// the smaller diameter, at least 2 mm.
@@ -3609,34 +3610,6 @@ fn end_steel_row(e: &EndSteel, c: &PlateCase) -> PlateUsage {
         does_not_fit: None,
         misfit_assumed: false,
     }
-}
-
-fn sub(a: V3, b: V3) -> V3 {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn add(a: V3, b: V3) -> V3 {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn scale(a: V3, k: f64) -> V3 {
-    [a[0] * k, a[1] * k, a[2] * k]
-}
-
-fn dot(a: V3, b: V3) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn norm(a: V3) -> f64 {
-    dot(a, a).sqrt()
-}
-
-fn cross(a: V3, b: V3) -> V3 {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
 }
 
 #[cfg(test)]

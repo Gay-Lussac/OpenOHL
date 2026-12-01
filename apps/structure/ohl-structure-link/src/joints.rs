@@ -27,6 +27,7 @@
 use std::collections::BTreeMap;
 
 use ohl_core::geometry::cross;
+use ohl_core::geometry::vec3::{add, dot, norm, scale, sub};
 use ohl_sections::{SectionLibrary, Shape};
 use ohl_structures::connections::{
     BoltedLeg, ConnectionKind, CoverFace, CoverLeg, Face, MAX_GAUGE_LINES, TypeConnection,
@@ -4652,26 +4653,6 @@ fn profile(axes: [[f64; 3]; 3], s: &crate::ExportSection) -> Profile {
         section_id: s.id.clone(),
         shaped,
     }
-}
-
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn scale(a: [f64; 3], k: f64) -> [f64; 3] {
-    [a[0] * k, a[1] * k, a[2] * k]
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn norm(a: [f64; 3]) -> f64 {
-    dot(a, a).sqrt()
 }
 
 /// The angle between two members' lines, 0 to 90°.

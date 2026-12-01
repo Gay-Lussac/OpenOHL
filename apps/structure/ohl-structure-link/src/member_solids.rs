@@ -35,6 +35,7 @@
 
 use crate::joints::{Arrival, JointDetails, Profile};
 use ohl_core::geometry::cross;
+use ohl_core::geometry::vec3::{add, dot, norm, scale, sub};
 
 /// One flat face of a solid: its triangles (each with the edges that are
 /// the face's own, `p[k]` to `p[k + 1]`) and its outward unit normal.
@@ -632,24 +633,4 @@ fn mean(p: &[[f64; 3]]) -> [f64; 3] {
         }
     }
     m
-}
-
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn scale(a: [f64; 3], k: f64) -> [f64; 3] {
-    [a[0] * k, a[1] * k, a[2] * k]
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn norm(a: [f64; 3]) -> f64 {
-    dot(a, a).sqrt()
 }

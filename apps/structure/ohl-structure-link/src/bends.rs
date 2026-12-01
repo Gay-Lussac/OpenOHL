@@ -62,6 +62,7 @@ use ohl_structures_fe::model::Model;
 
 use crate::joints::{JointDetails, PlateDetail};
 use crate::plate_checks::{EndForces, PlateCase, PlatePart, PlateUsage};
+use ohl_core::geometry::vec3::{add, cross, dot, norm, sub, unit_opt as unit};
 
 type V3 = [f64; 3];
 
@@ -118,35 +119,6 @@ pub(crate) struct BendPlan {
     notes: Vec<String>,
     /// Why it cannot be worked out (none: it can).
     unknown: Option<String>,
-}
-
-fn sub(a: V3, b: V3) -> V3 {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn dot(a: V3, b: V3) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn add(a: V3, b: V3) -> V3 {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn cross(a: V3, b: V3) -> V3 {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-fn norm(a: V3) -> f64 {
-    dot(a, a).sqrt()
-}
-
-fn unit(a: V3) -> Option<V3> {
-    let l = norm(a);
-    (l > 1e-12).then(|| a.map(|c| c / l))
 }
 
 /// Distance of `q` from the line through `o` along unit `l`.

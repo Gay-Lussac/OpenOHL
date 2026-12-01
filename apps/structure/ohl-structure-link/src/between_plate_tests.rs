@@ -13,6 +13,7 @@ use crate::joint_layout::{BoltArea, LayoutSettings};
 use crate::joints::joint_details;
 use crate::joints_tests::library;
 use crate::layout_run::{RunAsk, lay_out};
+use ohl_core::geometry::vec3::dot;
 
 /// An invented built-up diagonal (two angles back to back, a 9 mm gap) in
 /// two pieces B1, B2 through joint N, one part there, and a redundant `R`
@@ -92,10 +93,6 @@ fn run(text: &str, s: &LayoutSettings) -> crate::LayoutRun {
         replace_hand: false,
     };
     lay_out(text, &ask).unwrap()
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
 /// The joint with `R` in the plane of the gap between B's angles (along

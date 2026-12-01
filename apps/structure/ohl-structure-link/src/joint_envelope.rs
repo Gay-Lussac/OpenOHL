@@ -21,6 +21,7 @@
 use ohl_structures_fe::joint_stiffness::governs_without;
 
 use crate::CaseResult;
+use ohl_core::geometry::vec3::norm;
 
 /// The words of a member's or a joint check's result taken from the solve
 /// without the joint options (in its `governs`).
@@ -93,10 +94,6 @@ fn tagged(what: &str) -> String {
     } else {
         format!("{what} ({WITHOUT})")
     }
-}
-
-fn norm(d: [f64; 3]) -> f64 {
-    (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
 }
 
 /// One case's results `with` the joint options and `without` them (the

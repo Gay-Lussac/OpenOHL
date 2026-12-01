@@ -55,6 +55,7 @@ use toml_edit::{Array, DocumentMut, Item, Table, Value};
 
 use crate::joints::{Arrival, PlateDetail};
 use crate::layout_run::{LayoutRun, RunAsk};
+use ohl_core::geometry::vec3::{add, cross, dot, norm, scale, sub};
 
 /// The second plate of a member end lying between two plates, as drawn
 /// (structure axes, m).
@@ -1146,32 +1147,4 @@ fn edge_distance(poly: &[[f64; 2]], p: [f64; 2]) -> f64 {
             (q[0] * q[0] + q[1] * q[1]).sqrt()
         })
         .fold(f64::INFINITY, f64::min)
-}
-
-fn add(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn scale(a: [f64; 3], k: f64) -> [f64; 3] {
-    [a[0] * k, a[1] * k, a[2] * k]
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn norm(a: [f64; 3]) -> f64 {
-    dot(a, a).sqrt()
-}
-
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
 }

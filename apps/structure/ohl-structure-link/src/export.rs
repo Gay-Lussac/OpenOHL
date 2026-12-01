@@ -15,6 +15,7 @@
 use std::collections::BTreeMap;
 
 use ohl_core::geometry::cross;
+use ohl_core::geometry::vec3::{dot as dot3, sub};
 use ohl_sections::{SectionLibrary, Shape};
 use ohl_structure_loads::{At, LoadCaseRecipe, LoadTable, MODEL_CASE};
 use ohl_structures::{LibraryItem, StructureType};
@@ -331,10 +332,6 @@ fn add3(a: [f64; 3], b: [f64; 3], k: f64) -> [f64; 3] {
     [a[0] + k * b[0], a[1] + k * b[1], a[2] + k * b[2]]
 }
 
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
 /// The unit normal of a polygon (Newell's method); none when degenerate.
 fn polygon_normal(pts: &[[f64; 3]]) -> Option<[f64; 3]> {
     let mut n = [0.0; 3];
@@ -534,10 +531,6 @@ pub fn export_joints(
         }
     }
     Ok(())
-}
-
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 
 /// `a` of length 1; none for a vector of no length (or not finite).

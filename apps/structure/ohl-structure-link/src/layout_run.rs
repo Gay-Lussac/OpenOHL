@@ -51,6 +51,7 @@ use crate::joint_layout::{
 use crate::joint_order::JointOrder;
 use crate::joints::{JointDetails, joint_details_at};
 use crate::whole_roll::{EndTurn, RollWay, whole_roll};
+use ohl_core::geometry::vec3::{dot as dot3, sub as sub3};
 
 /// The record's id and kind.
 pub const RECORD_ID: &str = "joint-layout";
@@ -5695,14 +5696,6 @@ type OutlinePass = (
     Option<Reach>,
     Vec<([f64; 3], [f64; 3])>,
 );
-
-fn sub3(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
 
 /// `poly` (planar, 3D) cut to where `f` ≥ 0 (`f` linear).
 fn clip3(poly: &[[f64; 3]], f: impl Fn([f64; 3]) -> f64) -> Vec<[f64; 3]> {

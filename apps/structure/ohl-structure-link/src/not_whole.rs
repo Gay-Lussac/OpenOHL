@@ -53,6 +53,7 @@ use ohl_structures::{LibraryItem, StructureType};
 
 use crate::joints::{Arrival, JointDetail, PlateDetail};
 use crate::layout_run::{LayoutRecord, LayoutRun, RunAsk};
+use ohl_core::geometry::vec3::{dot, sub};
 
 /// The words of a plate that nothing holds start with this (then the
 /// plate's id; [`crate::left_reasons::LeftReason::PlateNotHeld`]).
@@ -97,14 +98,6 @@ impl Unheld {
             self.plates.join("+")
         )
     }
-}
-
-fn sub(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
 /// The plates of joint `j` grouped into parts: each plate with its welded

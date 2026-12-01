@@ -9,6 +9,7 @@ use std::path::Path;
 
 use crate::joints::{Completeness, Source, joint_details};
 use crate::{BoltedLeg, ConnectionKind, SectionLibrary};
+use ohl_core::geometry::vec3::dot as dot3;
 
 pub(crate) fn library() -> SectionLibrary {
     SectionLibrary::load(
@@ -1613,10 +1614,6 @@ fn an_end_on_a_seated_member_is_drawn_on_it_where_it_is_drawn() {
             .any(|dt| (h - (x + dt)).abs() < 1e-6)
     });
     assert!(ok, "R's heel {h}, D1's heel {f} across R's face");
-}
-
-fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
 /// L9 (2026-11-21): a plate's outline given whose first three corners lie
