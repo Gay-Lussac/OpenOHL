@@ -300,7 +300,7 @@ pub fn object_hash(value: &Value) -> u64 {
 use ohl_core::geometry::point_in_polygon as inside;
 
 /// Whether plan segments `a`–`b` and `c`–`d` cross or touch.
-fn crosses(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> bool {
+fn touch_or_cross(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> bool {
     let o = |p: [f64; 2], q: [f64; 2], r: [f64; 2]| {
         (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
     };
@@ -326,7 +326,7 @@ fn segment_in(poly: &[[f64; 2]], a: [f64; 2], b: [f64; 2]) -> bool {
         return true;
     }
     let n = poly.len();
-    (0..n).any(|i| crosses(a, b, poly[i], poly[(i + 1) % n]))
+    (0..n).any(|i| touch_or_cross(a, b, poly[i], poly[(i + 1) % n]))
 }
 
 fn xy(p: &[f64; 3]) -> [f64; 2] {

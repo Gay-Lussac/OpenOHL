@@ -131,10 +131,19 @@ pub fn distance_to_boundary(p: P2, ring: &[P2]) -> f64 {
         .fold(f64::INFINITY, f64::min)
 }
 
-fn segments_cross(a: P2, b: P2, c: P2, d: P2) -> bool {
+/// Whether segments `a`–`b` and `c`–`d` cross or touch (an end on the
+/// other segment), the same in every order of the arguments. Touching
+/// counts as meeting: a span touching a building's edge is then at
+/// distance 0 from it and kept beside the span (the safe side for the
+/// cutting-line decision), never at the small remnant the ends' distances
+/// may leave by rounding. Segments on one line: no (the ends' distances
+/// decide).
+pub(crate) fn segments_cross(a: P2, b: P2, c: P2, d: P2) -> bool {
     let (d1, d2) = (cross(c, d, a), cross(c, d, b));
     let (d3, d4) = (cross(a, b, c), cross(a, b, d));
-    ((d1 > 0.0) != (d2 > 0.0)) && ((d3 > 0.0) != (d4 > 0.0))
+    let straddle = |u: f64, v: f64| (u <= 0.0 && v >= 0.0) || (u >= 0.0 && v <= 0.0);
+    let collinear = (d1 == 0.0 && d2 == 0.0) || (d3 == 0.0 && d4 == 0.0);
+    !collinear && straddle(d1, d2) && straddle(d3, d4)
 }
 
 /// The distance from segment `a`–`b` to the ring's area (0 when they
