@@ -53,6 +53,7 @@ use ohl_structure_link::{
 };
 
 use crate::step::{Step, opt_string, real, string};
+use ohl_core::geometry::vec3::dot;
 
 /// The IFC schema written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -104,10 +105,6 @@ pub fn iso_time(t: i64) -> String {
 
 fn add3(a: [f64; 3], b: [f64; 3], f: f64) -> [f64; 3] {
     [a[0] + f * b[0], a[1] + f * b[1], a[2] + f * b[2]]
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
 fn unit(a: [f64; 3]) -> [f64; 3] {
