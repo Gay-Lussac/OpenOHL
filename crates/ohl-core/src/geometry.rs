@@ -149,7 +149,7 @@ mod tests {
         assert_eq!(sub(b, a), [3.0, 4.0, 0.0]);
         assert_eq!(add(a, b), [5.0, 8.0, 4.0]);
         assert_eq!(scale(a, 2.0), [2.0, 4.0, 4.0]);
-        assert_eq!(dot(a, b), 24.0);
+        assert_eq!(dot(a, b), 20.0);
         assert_eq!(norm(a), 3.0);
         assert_eq!(dist(a, b), 5.0);
         assert_eq!(dist(a, b).to_bits(), dist(b, a).to_bits());
