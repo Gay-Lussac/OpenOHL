@@ -647,10 +647,30 @@ pub struct LayoutSettings {
     /// the eccentricity it makes and, where the analysis does not take it,
     /// NOT ON THE SAFE SIDE with its three parts), written as the ends'
     /// `shares_bolt` (structure file version 33) and in the record. Two
-    /// ends on the **same** face are not stacked on one bolt (a pack or a
-    /// joggle: not built). On by default; off: as before (such an end onto
-    /// a plate, or left).
+    /// ends on the **same** face are stacked on one bolt only where the
+    /// detailing practice allows it ([`LayoutSettings::stack_light`]). On
+    /// by default; off: as before (such an end onto a plate, or left).
     pub shared_bolt: bool,
+    /// O44 L34 (decision 25 of 2026-11-29: stacking *"a practice option,
+    /// off by default"*): where a light one-bolt end cannot be lapped
+    /// because another light one-bolt end of the **same face** is in its
+    /// way, the two are **stacked** — one lies flat on the flange, the
+    /// other on that end's leg, both placed anew with **one bolt through
+    /// the three plies** (upper leg, lower leg, flange), no plate, no
+    /// joggle: the lower end's leg is the upper end's packing. Each line
+    /// is moved sideways to the common bolt (its `shift`, at most
+    /// [`LayoutSettings::shift_limit`]), the larger shift made least; the
+    /// upper end's steel keeps clear of the lower end's outstanding leg.
+    /// Only ends with the same bolt (one bolt size per joint). Said in
+    /// the notes of both ends (the shifts, the upper end's offset out of
+    /// the face with NOT ON THE SAFE SIDE and its three parts, the plane
+    /// next to the flange under the sum of both forces' sizes), written
+    /// as the upper end's `stacked_on` (structure file version 35) and in
+    /// the record. Off by default — the detailing practice's
+    /// `faces.stack_light_ends`
+    /// ([`crate::practice::DetailingPractice::stack_light_ends`]) turns it
+    /// on; needs [`LayoutSettings::lap_first`].
+    pub stack_light: bool,
     /// O44 L34 step 3 (decision 7 of 2026-11-28: a plate's
     /// holding bolts *"at least the members' bolts on the larger side"*; a
     /// plate that cannot get them is not planned). On by default since it
@@ -934,6 +954,7 @@ impl Default for LayoutSettings {
             lap_weighed: true,
             lap_turn_again: true,
             shared_bolt: true,
+            stack_light: false,
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,
             pull_flat: PULL_FLAT_START,
@@ -1256,6 +1277,11 @@ pub struct EndPlan {
     /// (the end's `shares_bolt`; the other end names this one). None: its
     /// bolts are its own.
     pub shared: Option<String>,
+    /// O44 L34 (decision 25, [`LayoutSettings::stack_light`]): its leg
+    /// lies on the leg of this member's end on the same face of the
+    /// flange both bolt onto, one bolt through the three plies (the end's
+    /// `stacked_on`). None: it lies on what it bolts onto.
+    pub stacked: Option<String>,
 }
 
 /// A plate the layout makes.
@@ -1553,6 +1579,8 @@ struct Strip {
     edge: f64,
     /// Its leg's thickness, m.
     own_t: f64,
+    /// Its own root radius (the fillet between its legs), m.
+    own_r: f64,
     /// Order: class rank, wider first, larger angle first, id.
     rank: (u8, i64, i64),
     /// Provisional bolts to give it.
@@ -4114,6 +4142,9 @@ fn plan_avoiding(
     // (L34) The ends sharing one bolt through the flange between them
     // (strip indices, both ways).
     let mut shared_of: BTreeMap<usize, usize> = BTreeMap::new();
+    // (L34, decision 25) The ends stacked on another end's leg: the upper
+    // end's strip to the lower end's.
+    let mut stacked_of: BTreeMap<usize, usize> = BTreeMap::new();
     // (The bolt of a strip: its size, grade and library bolt — two ends
     // share a bolt only where these are the same.)
     let bolt_id = |k: usize| -> (i64, Option<String>, Option<String>) {
@@ -4380,8 +4411,13 @@ fn plan_avoiding(
             // (Why an end that met a light end on the other face does not
             // share its bolt, for the notes.)
             let mut unshared: Vec<String> = Vec::new();
+            // (L34, decision 25: two light ends stacked on this face) The
+            // pairs as (upper strip, lower strip).
+            let mut stack: Vec<(usize, usize)> = Vec::new();
             for i in 0..cur.len() {
-                if landed.contains(&cur[i].k) {
+                if landed.contains(&cur[i].k)
+                    || stack.iter().any(|q| q.0 == cur[i].k || q.1 == cur[i].k)
+                {
                     continue;
                 }
                 let x = &strips[cur[i].k];
@@ -4467,12 +4503,79 @@ fn plan_avoiding(
                             (&cur[i], &others, from),
                             (&a_now, &mates, from_a),
                             s,
+                            false,
                         ) {
                             share.push((bk, ak));
                             share_a.push(qa);
                             lap_ks.insert(bk);
                             cur[i] = qb;
                             break;
+                        }
+                    }
+                }
+                // (L34, decision 25) Stacked with another light one-bolt
+                // end of this face: one of the two on the other's leg, one
+                // bolt through both legs and the flange.
+                let ik = cur[i].k;
+                if s.stack_light && !lap_ks.contains(&ik) {
+                    let free = |k: usize| {
+                        !share.iter().any(|q| q.0 == k || q.1 == k)
+                            && !stack.iter().any(|q| q.0 == k || q.1 == k)
+                            && !strips.iter().any(|z| z.host == strips[k].member)
+                    };
+                    let cands: Vec<usize> = (0..cur.len())
+                        .filter(|&n| {
+                            n != i && free(cur[n].k) && stacks_face(&strips[ik], &strips[cur[n].k])
+                        })
+                        .collect();
+                    'stack: for n in cands.into_iter().filter(|_| free(ik)) {
+                        let nk = cur[n].k;
+                        if bolt_id(nk) != bolt_id(ik) {
+                            unshared.push(format!(
+                                "{}: {STACKED_NOT} {} on {}'s flange — their bolts differ (M{:.0} \
+                                 and M{:.0}): one bolt through both would need the larger one \
+                                 for both, and a member's own bolt is never changed by the \
+                                 layout (give both ends the same bolt to stack them)",
+                                strips[ik].member,
+                                strips[nk].member,
+                                strips[ik].host,
+                                strips_bolts[ik].0 * 1000.0,
+                                strips_bolts[nk].0 * 1000.0,
+                            ));
+                            continue;
+                        }
+                        let rest: Vec<Placed> = cur
+                            .iter()
+                            .enumerate()
+                            .filter(|(m, _)| *m != i && *m != n)
+                            .map(|(_, q)| q.clone())
+                            .collect();
+                        let from_n = laid_cut
+                            .get(&strips[nk].host)
+                            .copied()
+                            .unwrap_or(strips[nk].host_cut);
+                        // The end in the way as the lower one first (it
+                        // may lie where it lies), then the other way round.
+                        for (up, low) in [(i, n), (n, i)] {
+                            let (fu, fl) = if up == i {
+                                (from, from_n)
+                            } else {
+                                (from_n, from)
+                            };
+                            if let Some((qu, ql)) = land_shared(
+                                &strips,
+                                (&cur[up], &rest, fu),
+                                (&cur[low], &rest, fl),
+                                s,
+                                true,
+                            ) {
+                                stack.push((qu.k, ql.k));
+                                lap_ks.insert(qu.k);
+                                lap_ks.insert(ql.k);
+                                cur[up] = qu;
+                                cur[low] = ql;
+                                break 'stack;
+                            }
                         }
                     }
                 }
@@ -4486,6 +4589,25 @@ fn plan_avoiding(
             if !lap_ks.is_empty() && all {
                 for p in cur.iter().filter(|p| lap_ks.contains(&p.k)) {
                     let x = &strips[p.k];
+                    // (L34, decision 25) Stacked: the upper end's note and
+                    // the lower end's.
+                    if let Some(&(uk, lk)) = stack.iter().find(|q| q.0 == p.k || q.1 == p.k) {
+                        let other = cur
+                            .iter()
+                            .find(|q| q.k == if p.k == uk { lk } else { uk })
+                            .expect("stacked pair");
+                        if p.k == uk {
+                            stacked_of.insert(uk, lk);
+                        }
+                        plan.notes.push(stack_note(
+                            x,
+                            &strips[other.k],
+                            p.k == uk,
+                            (p.moved - concentric_of(x)).abs(),
+                            p.cut,
+                        ));
+                        continue;
+                    }
                     // (L34) Sharing the bolt of an end on the other face.
                     if let Some(&(_, ak)) = share.iter().find(|q| q.0 == p.k) {
                         let y = &strips[ak];
@@ -4543,7 +4665,14 @@ fn plan_avoiding(
                     lapped_ks.insert(qa.k);
                 }
                 lapped_ks.extend(lap_ks.iter().copied());
-                laid3.extend(solids_of(&strips, &cur, 0.0, s, None));
+                // (A stacked end's steel lies on the lower end's leg.)
+                for p in &cur {
+                    let lift = stack
+                        .iter()
+                        .find(|q| q.0 == p.k)
+                        .map_or(0.0, |q| strips[q.1].own_t);
+                    laid3.extend(solids_of(&strips, std::slice::from_ref(p), lift, s, None));
+                }
                 for p in &cur {
                     laid_cut.insert(strips[p.k].member.clone(), cut_of(&strips[p.k], p));
                 }
@@ -5741,6 +5870,7 @@ fn plan_avoiding(
             lapped: lapped_ks.contains(&p.k),
             pulled: x.pulled,
             shared: shared_of.get(&p.k).map(|k| strips[*k].member.clone()),
+            stacked: stacked_of.get(&p.k).map(|k| strips[*k].member.clone()),
         });
     }
     // L10 (decided 2026-11-21: "here there are 2 bolts not used in the
@@ -7738,6 +7868,7 @@ fn strip_of(
         r: f.r,
         edge,
         own_t: g.t,
+        own_r: g.r,
         rank: (rank, -mm(leg_w), -mm(angle)),
         give,
         host_ends: host.continuous.is_none(),
@@ -8888,15 +9019,27 @@ const SHARE_STEP: f64 = 0.002;
 /// nothing fits within [`SHARE_TRIES`] points, or the two are not such a
 /// pair ([`shares_flange`]: the bolts' sizes are the caller's to compare),
 /// or an end's cut or shift is given by hand.
+///
+/// `stack` (decision 25, [`LayoutSettings::stack_light`]): the two lie on
+/// the **same** face ([`stacks_face`]) — `b` the upper end, on the leg of
+/// `a`, the lower one, flat on the flange; the upper end's steel also
+/// keeps clear of the lower end's outstanding leg (which stands in the
+/// upper leg's way; nothing of the upper end is in the lower leg's).
 fn land_shared(
     strips: &[Strip],
     b: (&Placed, &[Placed], f64),
     a: (&Placed, &[Placed], f64),
     s: &LayoutSettings,
+    stack: bool,
 ) -> Option<(Placed, Placed)> {
     let (x, y) = (&strips[b.0.k], &strips[a.0.k]);
     let free = |z: &Strip| z.hand_cut.is_none() && !z.hand_shift && z.shift_per.is_some();
-    if !shares_flange(x, y) || !free(x) || !free(y) {
+    let pair = if stack {
+        stacks_face(x, y)
+    } else {
+        shares_flange(x, y)
+    };
+    if !pair || !free(x) || !free(y) {
         return None;
     }
     // A point of `x`'s plane in `y`'s.
@@ -8980,10 +9123,118 @@ fn land_shared(
         let (need, _) = cut_need_lap(strips, q.k, others, s, q.moved, true, Some(skip));
         q.cut >= need - 1e-4 && partner_misfit(z, q.cut, q.moved, s).is_none()
     };
+    // (Stacked) The upper end's leg clear of the lower end's outstanding
+    // leg and root fillet as that end then lies: it lies on the flat of
+    // the lower leg only (no gap asked: the two bolt together; its edge
+    // may reach the fillet's start, not ride up it).
+    let fillet = if (y.out_band[0] - y.lat[0]).abs() <= (y.out_band[1] - y.lat[1]).abs() {
+        [y.out_band[0], y.out_band[1] + y.own_r]
+    } else {
+        [y.out_band[0] - y.own_r, y.out_band[1]]
+    };
+    let over = |up: &Placed, low: &Placed| -> bool {
+        !stack
+            || up.cut
+                >= clear_band(
+                    x,
+                    [x.lat[0] + up.moved, x.lat[1] + up.moved],
+                    y,
+                    low,
+                    fillet,
+                    0.0,
+                ) - 1e-4
+    };
     fits.into_iter()
         .take(SHARE_TRIES)
-        .find(|f| clear(&f.3, b.1, &y.member) && clear(&f.4, a.1, &x.member))
+        .find(|f| clear(&f.3, b.1, &y.member) && clear(&f.4, a.1, &x.member) && over(&f.3, &f.4))
         .map(|f| (f.3, f.4))
+}
+
+/// Said in the notes of an end stacked with another light end on the same
+/// face of the flange both bolt onto (O44 L34, decision 25,
+/// [`LayoutSettings::stack_light`]).
+pub const STACKED: &str = "stacked with";
+
+/// Said in the notes of an end that met a light end in its way on the
+/// same face but is not stacked with it (their bolts differ).
+pub const STACKED_NOT: &str = "is not stacked with";
+
+/// Strips `x` and `y` lie on the same face of one flange of one member
+/// (O44 L34, decision 25): each may share its one bolt ([`may_share`]),
+/// the same member bolted onto, the same plane.
+fn stacks_face(x: &Strip, y: &Strip) -> bool {
+    may_share(x)
+        && may_share(y)
+        && x.member != y.member
+        && x.host == y.host
+        && x.inside == y.inside
+        && x.plane == y.plane
+}
+
+/// The run's note of end `x` stacked with end `y` on the same face of the
+/// flange both bolt onto (O44 L34, decision 25), `upper`: `x` lies on
+/// `y`'s leg (else `y` on `x`'s); moved `by` m sideways to the common bolt
+/// and cut at `cut`: what is done, the eccentricities it makes and what
+/// of them the analysis does not take — NOT ON THE SAFE SIDE with what is
+/// left out, why that can be unsafe and what makes it safe.
+fn stack_note(x: &Strip, y: &Strip, upper: bool, by: f64, cut: f64) -> String {
+    let past = if cut < -1e-9 {
+        format!("its steel run {} past the work point", mm_text(-cut))
+    } else {
+        format!("pulled back {}", mm_text(cut))
+    };
+    let moved = if by > 5e-5 {
+        format!(
+            "its line moved {} sideways to that bolt (its shift: its force passes the work \
+             point by {}, an eccentricity the analysis takes as a rigid end offset at the \
+             calculation level with the joints fully modelled, and at level 3 with the estimated \
+             eccentricities on; at level 3 without them NOT ON THE SAFE SIDE: left out is the \
+             moment of its force times {} in {} and in the member itself; that can be unsafe \
+             where {} is slender or the member is near its capacity, the bending is in no \
+             check; it is safe where that option or level 4 is on, or both have that reserve)",
+            mm_text(by),
+            mm_text(by),
+            mm_text(by),
+            x.host,
+            x.host
+        )
+    } else {
+        "its line still through the work point (no shift: no eccentricity added)".to_owned()
+    };
+    if upper {
+        format!(
+            "{}: {STACKED} {} on {}'s flange, on {}'s leg (L34, the detailing practice's option: \
+             one bolt through three plies — its leg, {}'s leg, the flange — no plate, no \
+             joggle: that leg is its packing) — {moved}, {past}; its leg lies {} off the \
+             flange's face (that leg's thickness: its line that much farther out of the face \
+             than an end bolted directly — NOT ON THE SAFE SIDE: left out is the moment of its \
+             force times {} about the flange's face, in the member itself and in {}; that can \
+             be unsafe where the member is slender or near its capacity, a code's rule for an \
+             angle bolted by one leg takes the member lying on what it bolts onto; it is safe \
+             where the member has that reserve, or its capacity is taken with that offset by \
+             hand); its bolt in one shear plane (between the two legs) under its own force; \
+             one bolt size for both (the same bolt)",
+            x.member,
+            y.member,
+            x.host,
+            y.member,
+            y.member,
+            mm_text(y.own_t),
+            mm_text(y.own_t),
+            x.host
+        )
+    } else {
+        format!(
+            "{}: {STACKED} {} on {}'s flange, flat on the flange under {}'s leg (L34, the \
+             detailing practice's option: one bolt through three plies — {}'s leg, its leg, \
+             the flange — no plate) — {moved}, {past}; the bolt's shear plane next to the \
+             flange carries both ends' forces: checked under the sum of their sizes (on the \
+             safe side: the two never add to more), the flange's bearing at that hole the \
+             same way (the joint checks' bolts of {} and onto {}); one bolt size for both (the \
+             same bolt)",
+            x.member, y.member, x.host, y.member, y.member, x.member, x.host
+        )
+    }
 }
 
 /// The run's note of end `x` sharing the one bolt of end `y` on the other
@@ -9278,6 +9529,7 @@ pub(crate) fn hold_by_base(
             lapped: false,
             pulled: None,
             shared: None,
+            stacked: None,
             bolts,
         });
         let head = format!("{m}: ");
@@ -9892,6 +10144,12 @@ fn solids_of(
 /// half the gap) overlap, and half the gap. Minus infinity: they never
 /// meet; infinity: they run together (parallel and overlapping).
 fn clear_of(x: &Strip, lat: [f64; 2], b: &Strip, q: &Placed, gap: f64) -> f64 {
+    clear_band(x, lat, b, q, b.lat, gap)
+}
+
+/// [`clear_of`] with `b`'s steel taken across `band` only (from its work
+/// point along its `v`, as its `lat`; its outstanding leg: `out_band`).
+fn clear_band(x: &Strip, lat: [f64; 2], b: &Strip, q: &Placed, band: [f64; 2], gap: f64) -> f64 {
     const FAR: f64 = 50.0;
     let h = gap / 2.0;
     let poly = vec![
@@ -9900,7 +10158,7 @@ fn clear_of(x: &Strip, lat: [f64; 2], b: &Strip, q: &Placed, gap: f64) -> f64 {
         x.at(FAR, lat[1] + h),
         x.at(-FAR, lat[1] + h),
     ];
-    let blat = [b.lat[0] + q.moved - h, b.lat[1] + q.moved + h];
+    let blat = [band[0] + q.moved - h, band[1] + q.moved + h];
     // b's half-planes: across within blat, along from its cut less h.
     let rel = |p: [f64; 2]| sub2(p, b.w);
     let poly = clip(&poly, |p| dot2(rel(p), b.v) - blat[0]);

@@ -49,6 +49,16 @@ use crate::joint_layout::{
 };
 use crate::joints::FLAT_OFF;
 
+/// What stacking two light ends on one face does, as the practice window
+/// and its table say it (`faces.stack_light_ends`; O44 L34, decision 25).
+pub const STACK_EFFECT: &str = "yes: where a light one-bolt end cannot be lapped because another \
+     light one-bolt end of the same face is in its way, one of the two is laid on the other's \
+     leg and both get one bolt through the two legs and the flange (no plate, no joggle; only \
+     ends with the same bolt). The upper end lies the lower leg's thickness off the flange — \
+     NOT ON THE SAFE SIDE, said at each such end with what is left out, why it can be unsafe \
+     and what makes it safe; the bolt's plane next to the flange is checked under the sum of \
+     both forces' sizes. Measured: with the option on no pair is stacked on any of the eight towers (6 852 joints, 9 794 one-bolt ends) — the written files are those without it byte for byte: joints whole 3 392, plates 4 966, ends laid out 12 710, no joint better or worse, the run's time the same (3 227 and 3 158 s of CPU, within the noise); on invented joints a 45 × 5 end stacks on a 100 × 10 end, two 45 × 5 ends do not";
+
 /// The format name of a practice's text (a plugin's answer, a file).
 pub const FORMAT: &str = "ohl-layout-practice";
 /// The format's version: 2 since O44 L29 (2026-11-26), the plate thickness
@@ -63,6 +73,11 @@ pub const VERSION_1: i64 = 1;
 /// practice without it is written at 1 or 2, as before; all three are
 /// read.
 pub const VERSION_3: i64 = 3;
+/// The format's version of a practice that lets the layout stack two
+/// light ends on one face (`faces.stack_light_ends`; O44 L34, decision 25
+/// of 2026-11-29): 4, the newest. A practice without it is written at 1
+/// to 3, as before; all four are read.
+pub const VERSION_4: i64 = 4;
 
 /// The gap between steel a practice may give, m: from twice the clash
 /// check's tolerance (a smaller gap the clash check would not see) to the
@@ -204,6 +219,13 @@ pub struct DetailingPractice {
     pub both_sides_of_flange: bool,
     /// Ends on both faces of one plate (L11).
     pub both_faces_of_plate: bool,
+    /// Two light one-bolt ends on the **same** face of a flange may be
+    /// stacked — one flat on the flange, the other on that end's leg, one
+    /// bolt through both legs and the flange, no pack plate beside the
+    /// lower leg and no joggle (O44 L34, decision 25 of 2026-11-29: a
+    /// practice option, off by default;
+    /// [`LayoutSettings::stack_light`]). Default: no.
+    pub stack_light_ends: bool,
     /// The gap between steel that does not bolt together, to start with.
     pub gap: f64,
     /// The longest pull-back before a shift is tried, to start with.
@@ -277,6 +299,7 @@ impl Default for DetailingPractice {
             face_pattern: FacePattern::DiagonalInner,
             both_sides_of_flange: true,
             both_faces_of_plate: true,
+            stack_light_ends: false,
             gap: GAP_START,
             pull_back: PULL_BACK_START,
             shift: SHIFT_LIMIT_START,
@@ -402,7 +425,12 @@ const TOP_KEYS: [&str; 9] = [
     "bolts",
     "classes",
 ];
-const FACE_KEYS: [&str; 3] = ["pattern", "both_sides_of_flange", "both_faces_of_plate"];
+const FACE_KEYS: [&str; 4] = [
+    "pattern",
+    "both_sides_of_flange",
+    "both_faces_of_plate",
+    "stack_light_ends",
+];
 const LIMIT_KEYS: [&str; 7] = [
     "gap",
     "pull_back",
@@ -445,11 +473,14 @@ impl DetailingPractice {
             errs.push(format!("format: \"{FORMAT}\" expected"));
         }
         if let Some(v) = t.get("version")
-            && !matches!(v.as_integer(), Some(VERSION_1 | VERSION | VERSION_3))
+            && !matches!(
+                v.as_integer(),
+                Some(VERSION_1 | VERSION | VERSION_3 | VERSION_4)
+            )
         {
             errs.push(format!(
-                "version: {VERSION_1} to {VERSION_3} expected (this program reads versions \
-                 {VERSION_1} to {VERSION_3})"
+                "version: {VERSION_1} to {VERSION_4} expected (this program reads versions \
+                 {VERSION_1} to {VERSION_4})"
             ));
         }
         if let Some(n) = t.get("name") {
@@ -528,6 +559,13 @@ impl DetailingPractice {
                 "both_faces_of_plate",
                 "faces.",
                 &mut p.both_faces_of_plate,
+                &mut errs,
+            );
+            flag(
+                &f,
+                "stack_light_ends",
+                "faces.",
+                &mut p.stack_light_ends,
                 &mut errs,
             );
         }
@@ -930,6 +968,12 @@ impl DetailingPractice {
         (self.pull_in_line_deg - crate::PULL_FLAT_LINE).abs() > 1e-12
     }
 
+    /// It lets the layout stack two light ends on one face (not the
+    /// program's default; O44 L34, decision 25, format version 4).
+    pub fn has_stack(&self) -> bool {
+        self.stack_light_ends
+    }
+
     /// It gives a thickness rule (a least thickness or a list; O44 L29).
     pub fn has_thickness_rules(&self) -> bool {
         self.least_thickness > 0.0 || !self.thicknesses.is_empty()
@@ -982,7 +1026,9 @@ impl DetailingPractice {
     /// allow turned off, its values in place of the program's, the order
     /// where the engine breaks a tie by form. It only restricts what `s`
     /// turns on — a setting off in `s` stays off — so the default practice
-    /// leaves `s` exactly as it is. The gap, pull-back and shift are
+    /// leaves `s` exactly as it is; the one option a practice turns **on**
+    /// is stacking two light ends on one face (`faces.stack_light_ends`,
+    /// off in the program's settings and in the default practice). The gap, pull-back and shift are
     /// starting values (the window's own, recorded with a run), not set
     /// here.
     pub fn apply(&self, s: &mut LayoutSettings) {
@@ -1000,6 +1046,7 @@ impl DetailingPractice {
         s.face_pattern &= self.face_pattern == FacePattern::DiagonalInner;
         s.other_face &= self.both_sides_of_flange;
         s.both_faces &= self.both_faces_of_plate;
+        s.stack_light |= self.stack_light_ends;
         s.short_plates &= self.short_plates;
         s.flat_off = self.flatness_deg;
         s.bend_small_max = self.small_bend_deg;
@@ -1030,7 +1077,9 @@ impl DetailingPractice {
         t.insert("format".into(), Value::from(FORMAT));
         t.insert(
             "version".into(),
-            Value::from(if self.has_pull_in_line() {
+            Value::from(if self.has_stack() {
+                VERSION_4
+            } else if self.has_pull_in_line() {
                 VERSION_3
             } else if self.has_thickness_rules() {
                 VERSION
@@ -1069,6 +1118,11 @@ impl DetailingPractice {
             "both_faces_of_plate".into(),
             Value::from(self.both_faces_of_plate),
         );
+        // (Written only where it is on: a practice without it reads as
+        // before, at versions 1 to 3.)
+        if self.has_stack() {
+            faces.insert("stack_light_ends".into(), Value::from(true));
+        }
         t.insert("faces".into(), Value::Table(faces));
         let mut limits = Table::new();
         limits.insert("gap".into(), Value::from(crate::mm_text(self.gap)));
@@ -1192,6 +1246,12 @@ impl DetailingPractice {
                 "no: an end on the inner side of a flange's plane stays on its own welded \
                  plate (L11). Measured (three real towers, 1 996 joints, a run again): as many \
                  ends, 78 plates more; no measurable change in time",
+            ),
+            (
+                &["faces.stack_light_ends"],
+                "Two light ends stacked on one face",
+                yes(self.stack_light_ends),
+                STACK_EFFECT,
             ),
             (
                 &["limits.gap", "limits.pull_back", "limits.shift"],
@@ -1460,6 +1520,21 @@ impl DetailingPractice {
         // (The line's limit of the ends bolted flat is written only where
         // it is not the program's default: back at the default over a
         // practice that gives one, said by the default's value.)
+        // (Stacking is written only where it is on: off over a practice
+        // that turns it on, said by its value.)
+        if under.has_stack() && !self.has_stack() {
+            let v = Value::from(false);
+            match out.get_mut("faces") {
+                Some(Value::Table(l)) => {
+                    l.insert("stack_light_ends".into(), v);
+                }
+                _ => {
+                    let mut l = Table::new();
+                    l.insert("stack_light_ends".into(), v);
+                    out.insert("faces".into(), Value::Table(l));
+                }
+            }
+        }
         if under.has_pull_in_line() && !self.has_pull_in_line() {
             let v = Value::from(self.pull_in_line_deg);
             match out.get_mut("limits") {
@@ -1500,7 +1575,9 @@ impl DetailingPractice {
         t.insert("format".into(), Value::from(FORMAT));
         t.insert(
             "version".into(),
-            Value::from(if gives(&out, "limits.pull_in_line_deg") {
+            Value::from(if gives(&out, "faces.stack_light_ends") {
+                VERSION_4
+            } else if gives(&out, "limits.pull_in_line_deg") {
                 VERSION_3
             } else if gives(&out, "plates.least_thickness") || gives(&out, "plates.thicknesses") {
                 VERSION
@@ -1578,11 +1655,13 @@ pub fn beyond_note(s: &LayoutSettings) -> Option<String> {
 /// or 30 where the table gives a plate thickness rule
 /// (`LAYOUT_PRACTICE_THICKNESS_VERSION`), or 34 where it gives the limit of
 /// an end's own line for the ends bolted flat
-/// (`LAYOUT_PRACTICE_PULL_LINE_VERSION`) — never lowered.
+/// (`LAYOUT_PRACTICE_PULL_LINE_VERSION`), or 35 where it says whether two
+/// light ends may be stacked on one face (`LAYOUT_PRACTICE_STACK_VERSION`)
+/// — never lowered.
 pub fn write_own(doc: &mut toml_edit::DocumentMut, own: Option<&Table>) -> Result<(), String> {
     use ohl_structures::structures::{
-        LAYOUT_PRACTICE_PULL_LINE_VERSION, LAYOUT_PRACTICE_THICKNESS_VERSION,
-        LAYOUT_PRACTICE_VERSION,
+        LAYOUT_PRACTICE_PULL_LINE_VERSION, LAYOUT_PRACTICE_STACK_VERSION,
+        LAYOUT_PRACTICE_THICKNESS_VERSION, LAYOUT_PRACTICE_VERSION,
     };
     match own {
         None => {
@@ -1610,7 +1689,9 @@ pub fn write_own(doc: &mut toml_edit::DocumentMut, own: Option<&Table>) -> Resul
             let thick = gives(t, "plates.least_thickness") || gives(t, "plates.thicknesses");
             ohl_structure_edit::edits::raise_version(
                 doc,
-                i64::from(if gives(t, "limits.pull_in_line_deg") {
+                i64::from(if gives(t, "faces.stack_light_ends") {
+                    LAYOUT_PRACTICE_STACK_VERSION
+                } else if gives(t, "limits.pull_in_line_deg") {
                     LAYOUT_PRACTICE_PULL_LINE_VERSION
                 } else if thick {
                     LAYOUT_PRACTICE_THICKNESS_VERSION

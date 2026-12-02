@@ -22,7 +22,7 @@ use toml_edit::{ArrayOfTables, DocumentMut, InlineTable, Item, Table, Value};
 use crate::edits::{array, next_id, raise_version};
 
 /// The fields of a connection a user gives (not its member and joint).
-pub const FIELDS: [&str; 19] = [
+pub const FIELDS: [&str; 20] = [
     "kind",
     "onto",
     "other_onto",
@@ -42,6 +42,7 @@ pub const FIELDS: [&str; 19] = [
     "shift",
     "face",
     "shares_bolt",
+    "stacked_on",
 ];
 
 /// The fields a preset or a copy to other members carries: all but
@@ -252,6 +253,14 @@ pub fn set_connection_field(
                 crate::edits::raise_version(
                     doc,
                     i64::from(ohl_structures::connections::SHARED_BOLT_VERSION),
+                );
+            }
+            // An end's leg on another end's leg (two light ends stacked on
+            // one face, one bolt through three plies) is version 35.
+            if field == "stacked_on" {
+                crate::edits::raise_version(
+                    doc,
+                    i64::from(ohl_structures::connections::STACKED_ON_VERSION),
                 );
             }
         }

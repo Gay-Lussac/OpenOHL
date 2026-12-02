@@ -224,7 +224,7 @@ fn values_out_of_range_are_refused_with_why() {
     assert!(e.contains("true or false"), "{e}");
     let e = refused("format = \"something-else\"\n");
     assert!(e.contains("format"), "{e}");
-    let e = refused("version = 4\n");
+    let e = refused("version = 5\n");
     assert!(e.contains("version"), "{e}");
     let e = refused("[limits]\nshift = \"50 mm\"\nflatness_deg = 5\n");
     assert!(
@@ -576,7 +576,7 @@ fn the_thickness_rules_read_back_and_are_checked() {
         refused("[plates]\nleast_thickness = \"10 mm\"\nthicknesses = [\"6 mm\", \"8 mm\"]")
             .contains("thicker than the thickest plate listed")
     );
-    assert!(refused("version = 4").contains("1 to 3 expected"));
+    assert!(refused("version = 5").contains("1 to 4 expected"));
     // The settings take them.
     let s = with_practice(settings(), Some(&recorded(p.clone())));
     assert!((s.plate_least - 0.006).abs() < 1e-12);
@@ -818,6 +818,72 @@ fn the_line_limit_of_the_ends_bolted_flat_is_a_practice_value() {
     let mut s2 = settings();
     d.apply(&mut s2);
     assert!(!pulled(&s2));
+}
+
+/// Decision 25 (2026-11-29): stacking two light ends on one face is a
+/// practice option, off by default — not written by the default practice
+/// (its text as before), read, written at format version 4 and into the
+/// structure file at version 35, turned on in the engine's settings by the
+/// practice alone, and taken back over a plugin's practice that allows it.
+#[test]
+fn stacking_two_light_ends_is_a_practice_option_off_by_default() {
+    let d = DetailingPractice::default();
+    assert!(!d.stack_light_ends && !d.has_stack());
+    assert!(!crate::practice::gives(
+        &d.to_table(),
+        "faces.stack_light_ends"
+    ));
+    assert_eq!(d.to_table()["version"].as_integer(), Some(2));
+    let mut s = settings();
+    assert!(!s.stack_light);
+    d.apply(&mut s);
+    assert!(!s.stack_light);
+    let p = DetailingPractice::from_table(&table("[faces]\nstack_light_ends = true\n")).unwrap();
+    assert!(p.stack_light_ends);
+    let t = p.to_table();
+    assert_eq!(t["version"].as_integer(), Some(4));
+    assert_eq!(DetailingPractice::from_table(&t).unwrap(), p);
+    p.apply(&mut s);
+    assert!(s.stack_light);
+    let row = p
+        .rows()
+        .into_iter()
+        .find(|x| x.0.contains(&"faces.stack_light_ends"))
+        .expect("its row");
+    assert!(row.3.contains("NOT ON THE SAFE SIDE") && row.3.contains("Measured"));
+    let e = refused("[faces]\nstack_light_ends = 1\n");
+    assert!(e.contains("faces.stack_light_ends"), "{e}");
+    // The editor's table: only what differs; off again over a plugin's
+    // practice that allows it, said by its value.
+    let own = p.own_over(&d).unwrap();
+    assert_eq!(own["version"].as_integer(), Some(4));
+    assert!(crate::practice::gives(&own, "faces.stack_light_ends"));
+    let plugin = answer("[faces]\nstack_light_ends = true\n");
+    let under = DetailingPractice::from_table(&plugin.table).unwrap();
+    let edited = DetailingPractice {
+        stack_light_ends: false,
+        ..under.clone()
+    };
+    let own2 = edited.own_over(&under).unwrap();
+    let back = in_force(Some(&own2), Some(&plugin))
+        .unwrap()
+        .unwrap()
+        .practice;
+    assert_eq!(back, edited);
+    // Written into the file: structure file version 35.
+    let base = format!(
+        "format = \"ohl-structure\"\nversion = 26\n{}",
+        d1_spoiled(4.0)
+    );
+    let mut doc: toml_edit::DocumentMut = base.parse().unwrap();
+    crate::practice::write_own(&mut doc, Some(&own)).unwrap();
+    assert_eq!(
+        doc["version"].as_integer(),
+        Some(i64::from(
+            ohl_structures::structures::LAYOUT_PRACTICE_STACK_VERSION
+        ))
+    );
+    const { assert!(ohl_structures::structures::LAYOUT_PRACTICE_STACK_VERSION == 35) };
 }
 
 /// A laid-out file with plates that have sub-tables (`[plate.bend]`) and

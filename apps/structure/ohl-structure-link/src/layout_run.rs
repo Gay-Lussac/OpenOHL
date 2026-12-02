@@ -145,7 +145,7 @@ pub(crate) fn hand_onto(
 }
 
 /// The fields of a member end the layout sets.
-pub const END_FIELDS: [&str; 9] = [
+pub const END_FIELDS: [&str; 10] = [
     "cut",
     "shift",
     "onto",
@@ -155,6 +155,7 @@ pub const END_FIELDS: [&str; 9] = [
     "kind",
     "face",
     "shares_bolt",
+    "stacked_on",
 ];
 
 /// What the layout set in a file, and its settings.
@@ -6295,6 +6296,17 @@ fn write_plan(
                 i64::from(ohl_structures::connections::SHARED_BOLT_VERSION),
             );
         }
+        // (L34, decision 25) Its leg on another end's leg on the same
+        // face, one bolt through both and the flange: the end's
+        // `stacked_on` (structure file version 35).
+        if let Some(m) = &e.stacked {
+            set(w, doc, "stacked_on", FieldValue::Word(m.clone()));
+            fields.insert("stacked_on".into());
+            ohl_structure_edit::edits::raise_version(
+                doc,
+                i64::from(ohl_structures::connections::STACKED_ON_VERSION),
+            );
+        }
         if let Some(c) = e.cut {
             set(w, doc, "cut", FieldValue::SignedLength(c));
             fields.insert("cut".into());
@@ -6577,6 +6589,7 @@ fn follow_parsed(
                 "cut" => a.map(|c| &c.cut) == b.map(|c| &c.cut),
                 "shift" => a.map(|c| &c.shift) == b.map(|c| &c.shift),
                 "shares_bolt" => a.map(|c| &c.shares_bolt) == b.map(|c| &c.shares_bolt),
+                "stacked_on" => a.map(|c| &c.stacked_on) == b.map(|c| &c.stacked_on),
                 "onto" => a.map(|c| &c.onto) == b.map(|c| &c.onto),
                 "bolts" | "preset" => a.map(|c| &c.bolts) == b.map(|c| &c.bolts),
                 "gauge_lines" => a.map(|c| &c.gauge_lines) == b.map(|c| &c.gauge_lines),

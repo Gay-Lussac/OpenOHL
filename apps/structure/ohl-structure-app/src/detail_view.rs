@@ -394,9 +394,19 @@ impl StructureApp {
             // on the flange's other face.
             if let Some(s) = &a.shares {
                 ui.label(format!(
-                    "Shares this bolt with {} on the other face of the flange: one bolt through \
-                     three plies{}",
-                    s.with,
+                    "{} {}: one bolt through three plies{}",
+                    if !s.stacked {
+                        "Shares this bolt with"
+                    } else if s.draws {
+                        "Stacked on the leg of"
+                    } else {
+                        "Under the leg of"
+                    },
+                    if s.stacked {
+                        format!("{} on the same face of the flange", s.with)
+                    } else {
+                        format!("{} on the other face of the flange", s.with)
+                    },
                     if s.draws {
                         " (drawn and counted here)"
                     } else {
@@ -404,12 +414,14 @@ impl StructureApp {
                     }
                 ))
                 .on_hover_text(
-                    "The end's shares_bolt (the automatic joint layout writes it, or given by \
-                     hand): each end keeps its own check, its own force in one shear plane (its \
-                     face of the flange); the flange's bearing at the hole is checked under both \
-                     forces together (the joint checks' bolts onto that member). Not taken as \
-                     one bolt — said in the end's notes — where the two bolts no longer lie at \
-                     the same place",
+                    "The end's shares_bolt (two ends on the two faces of a flange), or the upper \
+                     end's stacked_on (two ends stacked on one face; the automatic joint layout \
+                     writes them, or given by hand): each end keeps its own check, its own force \
+                     in one shear plane; the flange's bearing at the hole is checked under both \
+                     forces together, and for stacked ends the plane next to the flange under \
+                     the sum of both forces' sizes (the joint checks' bolts of the lower end and \
+                     onto that member). Not taken as one bolt — said in the end's notes — where \
+                     the two bolts no longer lie at the same place",
                 );
             }
             // The bolt libraries: a member end's bolts are of one kind.

@@ -434,6 +434,7 @@ pub fn map_plan(p: &crate::joint_layout::JointPlan, l: &Like) -> crate::joint_la
                     Onto::Plate(k) => Onto::Plate(*k),
                 },
                 shared: e.shared.as_deref().map(m),
+                stacked: e.stacked.as_deref().map(m),
                 ..e.clone()
             })
             .collect(),

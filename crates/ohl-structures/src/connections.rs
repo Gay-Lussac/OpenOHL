@@ -45,6 +45,10 @@
 //! #   one bolt of D7's end at this joint, on the other face of the flange
 //! #   both bolt onto — one bolt through the three plies (D7's end names
 //! #   this member the same way)
+//! # stacked_on = "D7"  # version 35 (2026-12-02): its leg lies on the leg of
+//! #   D7's end at this joint, on the same face of the flange both bolt
+//! #   onto, their one bolts at the same place — one bolt through the three
+//! #   plies (this end's leg, D7's leg, the flange)
 //!
 //! [[connection]]          # one part through the joint (2026-11-05):
 //! member = "L1"           #   no bolts, the two members in line, of the
@@ -522,6 +526,21 @@ pub struct TypeConnection {
     /// through all three. None: its bolts are its own.
     #[serde(default)]
     pub shares_bolt: Option<String>,
+    /// Its leg lies on another end's leg (2026-12-02, structure file
+    /// version 35, [`STACKED_ON_VERSION`]; the automatic joint layout's
+    /// L34, decision 25 of 2026-11-29: two light ends stacked on one face,
+    /// a detailing practice's option): the member named has an end at this
+    /// joint on the same face of the flange both bolt onto, flat on the
+    /// flange; this end lies on that end's leg, their one bolts at the
+    /// same place — **one bolt through the three plies** (this end's leg,
+    /// the other end's leg, the flange). This end keeps its own layout
+    /// and its one shear plane (between the two legs) under its own force;
+    /// the plane next to the flange carries both ends' forces, taken as
+    /// the sum of their sizes. The bolt is drawn and counted once (by this
+    /// end, its head on it), its grip through all three. None: it lies on
+    /// what it bolts onto.
+    #[serde(default)]
+    pub stacked_on: Option<String>,
 }
 
 /// The direction a member end's `shift` is measured in: across the
@@ -723,6 +742,15 @@ pub const CUT_BELOW_ZERO_VERSION: u32 = 32;
 /// end gives one; an older program refuses such a file (rather than draw
 /// and count two bolts in one hole).
 pub const SHARED_BOLT_VERSION: u32 = 33;
+
+/// The structure file version of a member end's `stacked_on` (2026-12-02,
+/// the automatic joint layout's L34, decision 25: two light ends stacked
+/// on one face of the flange they bolt onto, one bolt through both legs
+/// and the flange, [`TypeConnection::stacked_on`]). A file is written at
+/// 35 only when an end gives one; an older program refuses such a file
+/// (rather than draw the two ends in the same place with two bolts in one
+/// hole).
+pub const STACKED_ON_VERSION: u32 = 35;
 
 /// The second plate of a member end lying between two plates
 /// (`[plate.paired]`, 2026-11-27, structure file version 31, the
@@ -1554,6 +1582,21 @@ impl StructureType {
                 .is_some_and(|o| o.is_empty() || o == c.member)
             {
                 return Err(format!("{at}: shares_bolt names another member"));
+            }
+            // (Version 35, [`STACKED_ON_VERSION`]) The end whose leg it
+            // lies on: not its own, and not also the end it shares a bolt
+            // with across the flange.
+            if c.stacked_on
+                .as_deref()
+                .is_some_and(|o| o.is_empty() || o == c.member)
+            {
+                return Err(format!("{at}: stacked_on names another member"));
+            }
+            if c.stacked_on.is_some() && c.shares_bolt.is_some() {
+                return Err(format!(
+                    "{at}: stacked_on and shares_bolt both given (one bolt through three \
+                     plies either way: give one)"
+                ));
             }
         }
         let mut plates = std::collections::BTreeSet::new();

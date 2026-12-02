@@ -594,10 +594,41 @@ through both and the flange** instead of putting the second onto a plate:
 4. Ends whose bolts differ are **not** given one bolt — a member's own
    bolt is never changed; the note says so with both sizes. Give both
    ends the same bolt and run again to share it.
-5. Two ends on the **same** face are not stacked on one bolt; where every
-   end of such a face is a light one-bolt end, the run tries one of them
-   on the flange's other face (half a turn of its member, kept only where
-   its joints are laid out no worse) and the two may then share.
+5. Two ends on the **same** face are not stacked on one bolt unless the
+   detailing practice allows it (below); where every end of such a face
+   is a light one-bolt end, the run tries one of them on the flange's
+   other face (half a turn of its member, kept only where its joints are
+   laid out no worse) and the two may then share.
+
+**Two light ends stacked on one face** (a detailing practice's option,
+off by default; in active development, not approved yet).
+
+1. Open **Design ▸ Detailing practice…** and tick *Two light ends stacked
+   on one face* (`faces.stack_light_ends` in a practice file or a code
+   plugin's answer). The structure file is then written at version 35.
+2. Run **Lay out joints**. Where a light one-bolt end cannot be bolted
+   directly because another light one-bolt end of the same face is in
+   its way, one of the two is laid flat on the flange and the other **on
+   that end's leg**, both on **one bolt through the two legs and the
+   flange** — no plate, no joggle. Only ends with the same bolt are
+   stacked (a member's own bolt is never changed; the note says so).
+3. Read the notes of both ends: each line's sideways shift, and for the
+   upper end its offset out of the flange's face — the lower leg's
+   thickness — marked NOT ON THE SAFE SIDE with what is left out, why
+   that can be unsafe and what makes it safe.
+4. The joint details draw the upper end on the lower leg and one bolt;
+   the bolts' panel says *Stacked on the leg of …* / *Under the leg of
+   …*. The joint checks check the bolt's plane next to the flange and
+   the flange's hole under the sum of both forces' sizes.
+
+The upper end's leg must lie on the flat of the lower leg, clear of its
+outstanding leg and root fillet. Two small angles of the same size never
+fit that way about one bolt; a small end on a much wider one does.
+Measured on eight private towers: with the option on no pair is stacked on any of the eight towers (6 852 joints, 9 794 one-bolt ends) — the written files are those without it byte for byte: joints whole 3 392, plates 4 966, ends laid out 12 710, no joint better or worse, the run's time the same (3 227 and 3 158 s of CPU, within the noise); on invented joints a 45 × 5 end stacks on a 100 × 10 end, two 45 × 5 ends do not.
+
+![Joint details on an invented joint laid out without the option, seen from below: the light diagonal D1 and the wide light horizontal H1 on one plate G1 on a leg's flange, each with its own bolt](../images/structure-tools/stack-before.png)
+
+![The same joint laid out with the practice's option, from the same side: H1 flat on the flange, D1 on H1's leg, one bolt through D1's leg, H1's leg and the flange — no plate](../images/structure-tools/stack-after.png)
 
 The file is written at structure file version 33 where an end shares its
 bolt (each end's `shares_bolt` names the other; you may give it by hand
@@ -772,6 +803,7 @@ lays out fewer joints whole).
 | Setting | Where | Default | Effect on the results | Time |
 |---|---|---|---|---|
 | The most a light end's own line may run out of the flange's face and the end still be bolted flat (this row replaces the one in the table of the laps above) | the detailing practice (`limits.pull_in_line_deg`); `ohl-structure-layout run --pull-flat-line DEG`; the layout's settings (`pull_flat_line`) | 2° (the flatness) | on eight private towers, against no limit of the line's own (5°): ends pulled in 512 to 215 (none with its line more than 2° out, 270 before), 99 of the ends no longer pulled in on a plate bent by as much and 176 left for a hand detail (about 110 of them bolt onto a built-up member), joints whole 3 473 to 3 420 (6 gained, 59 lost), 33 joints better and 248 worse, plates 4 999 to 5 072 (bent 479 to 585); at 5° the files of before | none measurable (2 978 and 2 888 s of CPU on the eight towers) |
+| Two light one-bolt ends on the same face stacked on one bolt | the detailing practice (`faces.stack_light_ends`; the layout's settings `stack_light`) | off | with the option on no pair is stacked on any of the eight towers (6 852 joints, 9 794 one-bolt ends) — the written files are those without it byte for byte: joints whole 3 392, plates 4 966, ends laid out 12 710, no joint better or worse, the run's time the same (3 227 and 3 158 s of CPU, within the noise); on invented joints a 45 × 5 end stacks on a 100 × 10 end, two 45 × 5 ends do not; the upper end's offset out of the face is NOT ON THE SAFE SIDE (said in the notes with its three parts) | none measurable |
 | A member's half turn weighed once more where its lapped end is refused after writing (this row replaces the one above) | the layout's settings (`lap_turn_again`; `ohl-structure-layout run --no-lap-turn-again` turns it off) | on | on eight private towers, with the line's limit at 2°: six joints more laid out whole, none worse (without that limit: none — the case does not arise in the layout kept) | none measurable |
 | A member lying flat at an end that is not its first bottom up, then out, turned to lie flat at the first | `ohl-structure-layout run --first-end-flat`; the layout's settings (`first_end_flat`) | off | on eight private towers 535 members so turned, joints whole 3 414 → 3 399 (13 gained, 28 lost), joints better / worse 113 / 134 | the run about a quarter longer |
 
