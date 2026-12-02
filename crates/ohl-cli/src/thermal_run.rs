@@ -882,8 +882,18 @@ mod tests {
         assert_eq!(s2[3], "limited");
         let t: f64 = s2[2].parse().unwrap();
         assert!((15.0..80.0).contains(&t), "{t}");
-        assert_eq!((s2[5].as_str(), s2[6].as_str()), ("2", "vertical"));
-        let amps: f64 = s2[9].parse().unwrap();
+        assert_eq!((s2[5].as_str(), s2[8].as_str()), ("2", "vertical"));
+        // The governing span's structures beside it (2026-12-02).
+        let line =
+            ohl_line::Line::load(&root().join("examples/synthetic-line/synthetic-line.ohl.json"))
+                .unwrap();
+        let [from, to] = line.span_structures("S2", 1);
+        assert!(!from.is_empty());
+        assert_eq!(
+            (s2[6].as_str(), s2[7].as_str()),
+            (from.as_str(), to.as_str())
+        );
+        let amps: f64 = s2[11].parse().unwrap();
         assert!((500.0..2000.0).contains(&amps), "{amps}");
     }
 
@@ -918,13 +928,13 @@ mod tests {
         let t: f64 = s2[4].parse().unwrap();
         assert!(t < limit, "{t} {limit}");
         assert_eq!(s2[6], "pass");
-        assert_eq!((s2[8].as_str(), s2[9].as_str()), ("2", "vertical"));
+        assert_eq!((s2[8].as_str(), s2[11].as_str()), ("2", "vertical"));
         let hot = check(Some(1500.0), None).unwrap();
         let s2 = row(&hot, "S2");
         let t: f64 = s2[4].parse().unwrap();
         assert!(t > limit, "{t} {limit}");
         assert_eq!(s2[6], "fail");
-        let margin: f64 = s2[12].parse().unwrap();
+        let margin: f64 = s2[14].parse().unwrap();
         assert!(margin < 0.0, "{margin}");
         // No current anywhere: refused, saying how to give one.
         let e = check(None, None).unwrap_err();
