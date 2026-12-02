@@ -719,6 +719,7 @@ impl LightningWindow {
         )
         .rows_kept(rows)
         .group_by(&[2, 3, 0])
+        .span_structures(0)
         .csv("lightning-table.csv")
         .full_csv(
             "lightning.csv",
@@ -1367,6 +1368,7 @@ fn table_rows(report: &Report) -> Vec<check_ui::Row> {
                 ],
                 bad,
             )
+            .export([r.from.clone(), r.to.clone()])
         })
         .collect()
 }

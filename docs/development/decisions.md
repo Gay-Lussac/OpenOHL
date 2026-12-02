@@ -8,6 +8,79 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-02 (Exported check reports: the span's structures beside each span)
+
+Built, in active development, not approved yet
+([check windows](../user-guide/desktop-app.md#check-windows-one-design),
+[data model](data-model.md)).
+
+- **Decision (2026-12-02):** "we checked the plugin to have in the
+  report the mast from and to when it concerns a span. would it be
+  possible to have this for the clearances too and maybe other test
+  reports where it might be necessary ? this is only on the exported
+  report since in the app itself we can click directly on the value to
+  show it"
+- **What is written**: wherever a row of an exported report concerns a
+  span, the span's first and last structure in the line's direction
+  beside its span column — *From structure*, *To structure* in a table's
+  *Export CSV…*, `from_structure`, `to_structure` in the full reports and
+  the command line's CSVs; for a row about two spans (a pair of wires)
+  also the other span's (*Other from structure*, *Other to structure*;
+  `other_from_structure`, `other_to_structure`). Empty for a row at a
+  structure or a jumper, for the ground or a point, and for another
+  line's wire (its structures are not the line's). One way to find
+  them, the one the distance-between-conductors check used
+  (2026-12-01): `Line::span_structures`.
+- **Only the exports**: the tables on screen are unchanged (a row
+  clicked shows its span). The tables write the structures as
+  export-only columns, one mechanism for every table
+  (`ResultTable::export_cols`, `span_structures`,
+  `other_span_structures`; [check pages](check-pages.md)).
+- **Reports given them**: Clearances (the table; `ohl line
+  --clearance-csv`, envelope rows too), Vertical and Radial clearances
+  (the table; `ohl zones --csv`), Wire tensions (the table, the full
+  report, `ohl tensions --csv`), Ice shedding (the table, the full
+  report, `ohl ice-shedding --csv`: both spans), Galloping ellipses (the
+  table, the full report, `ohl clearance galloping --csv`: both spans),
+  Vegetation (the table, *Export points CSV…*, `ohl lidar vegetation
+  --csv`), As-built wires (the table, `ohl lidar fit-wires --csv`), the
+  right of way (`ohl clearance row --csv`), Thermal rating's clearance
+  limit and clearance at the current (the governing span's: the tables,
+  `ohl thermal clearance-limit` and `clearance-check --csv`), Lightning
+  shielding (the table; its full report and `ohl lightning --csv` had
+  them as `from`, `to`).
+- **Reports without them** (a row at a structure, a section, a circuit
+  or the line, or the structures already there): Internal clearances,
+  String checks, Structure loads and usage, shared towers, Staking
+  (structures, feet), Safety volumes (a wire's or circuit's volume over
+  its sections), Line parameters (circuits and stretches), Thermal
+  ampacity, temperature and step change (per section), Building fields
+  (buildings; the command line's `buildings.csv` names the span by its
+  structures already), Magnetic and Electric field and Surface gradient
+  (their CSVs have `from`, `to` of each cut already), Bill of
+  materials, Performed checks, Distance between conductors (2026-12-01).
+  Not check reports, unchanged: `ohl line --spans-csv` and `--csv` (the
+  solved spans and wire points), the isoclearance lines, the older
+  per-case vegetation CSV (`vegetation::CSV_HEADER`, written by no
+  report).
+- **Additive, and the headers that changed**: no value changes, no
+  column removed or renamed; the new columns come after the span
+  columns, so a script reading the CSVs by column position must take
+  them into account (by name it reads as before): the command line's
+  `--clearance-csv` of `ohl line`, `ohl zones`, `ohl tensions`, `ohl
+  ice-shedding`, `ohl clearance galloping` and `row`, `ohl lidar
+  vegetation` and `fit-wires`, `ohl thermal clearance-limit` and
+  `clearance-check`; the app's `wire-tensions.csv`, `ice-shedding.csv`,
+  `galloping.csv`, `danger-trees.csv` and the tables' CSVs
+  (`wire-clearances.csv`, `vertical-clearances.csv`,
+  `radial-clearances.csv`, `wire-tensions-table.csv`,
+  `ice-shedding-table.csv`, `galloping-table.csv`,
+  `vegetation-spans.csv`, `as-built-table.csv`, `lightning-table.csv`,
+  `thermal-clearance-limit.csv`, `thermal-clearance-at-current.csv`).
+  Nothing saved changes: the reports kept in Performed checks are
+  unchanged and read as before (the structures are taken from the line
+  when a CSV is written).
+
 ## 2026-12-01 (The lattice code plugins' shared code: `ohl-lattice-common`, AGPL-3.0-or-later)
 
 Built, in active development, not approved yet

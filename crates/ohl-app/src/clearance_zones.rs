@@ -1550,7 +1550,7 @@ impl ZoneWindow {
         let key = (self.arrived, findings.len(), class_names(&model.scheme));
         let rows = self
             .rows
-            .get_or_build(key, || table_rows(report, &model.scheme));
+            .get_or_build(key, || table_rows(report, &model.scheme, &model.line));
         let clicked = check_ui::ResultTable::new(
             &id,
             vec![
@@ -1567,6 +1567,7 @@ impl ZoneWindow {
         )
         .rows_kept(rows)
         .group_by(&[1, 0, 6])
+        .span_structures(0)
         .csv(&csv)
         .below(check_ui::FOLDS_BELOW)
         .ui(ui);
@@ -1604,7 +1605,11 @@ fn class_names(scheme: &ohl_lidar::ClassScheme) -> u64 {
 }
 
 /// The results table's rows: one per finding (a span below a rule).
-fn table_rows(report: &Report, scheme: &ohl_lidar::ClassScheme) -> Vec<check_ui::Row> {
+fn table_rows(
+    report: &Report,
+    scheme: &ohl_lidar::ClassScheme,
+    line: &ohl_line::Line,
+) -> Vec<check_ui::Row> {
     report
         .zone
         .findings
@@ -1661,6 +1666,7 @@ fn table_rows(report: &Report, scheme: &ohl_lidar::ClassScheme) -> Vec<check_ui:
                 ],
                 true,
             )
+            .export(check_ui::structures_of(line, &finding_span(f)))
         })
         .collect()
 }

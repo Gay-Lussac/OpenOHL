@@ -241,9 +241,13 @@ conditions), then the table, one row per pair and method checked:
 | **Ellipse [m]**, **Other ellipse [m]** | each wire's ellipse at its largest, A × B |
 
 **Only violations** (on by default), **Search**, **Group by**, **Export
-CSV…** (the rows shown) and **Full report (CSV)…** (every pair, with the
-weather case, the spans' 0-based indices and where along the span as a
-fraction) as in every check window
+CSV…** (the rows shown, with each span's **From structure** and **To
+structure** after Span and **Other from structure** and **Other to
+structure** after Other span — the first and last structure in the
+line's direction, only in the file, 2026-12-02) and **Full report
+(CSV)…** (every pair, with the weather case, the spans' 0-based indices
+and structures and where along the span as a fraction) as in every
+check window
 ([Check windows](desktop-app.md#check-windows-one-design)).
 
 ## Every field of the parameter file
@@ -347,5 +351,5 @@ ohl clearance galloping synthetic-line.ohl.json \
 
 It prints the *NOT CHECKED* notes and the 20 worst pairs per
 case (spans counted from 0 there, from 1 in the window); `--csv` writes
-every pair (with the overlap, both ellipses' axes and the first wire's
-position). It does not apply the window's scope or Use local conditions.
+every pair (with both spans' structures, the overlap, both ellipses' axes
+and the first wire's position). It does not apply the window's scope or Use local conditions.

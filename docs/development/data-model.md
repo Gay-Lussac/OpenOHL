@@ -1674,6 +1674,31 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   jumper). The radial ground clearance is the samples' shortest
   distance lowered by `checks::sampled_floor`. Until 2026-10 every
   clearance was to the axis, without these.
+- **The spans' structures in the exported reports** (2026-12-02,
+  additive; no stored format changes): `ohl_line::Line::span_structures(section,
+  span) -> [String; 2]` (the section's points `span` and `span + 1`'s
+  structures, in the line's direction; empty: no such span, a jumper)
+  is the one way they are found. The command-line CSVs gain
+  `from_structure,to_structure` after `section,span` (and
+  `other_from_structure,other_to_structure` after
+  `other_section,other_span`): `ohl line --clearance-csv`
+  (`clearance_run::CSV_HEADER`; envelope rows by the wire's name, another
+  line's wire empty), `ohl zones --csv` (`zones_run::CSV_HEADER`),
+  `ohl tensions --csv` (`TensionReport::csv(rules, line)`),
+  `ohl ice-shedding --csv` (`IceSheddingReport::csv(rules,
+  line)`), `ohl clearance galloping --csv`, `ohl clearance row --csv`,
+  `ohl lidar vegetation --csv` (`vegetation::DANGER_CSV_HEADER`,
+  `danger_csv(…, line)`, `questionable_csv(…, line)`), `ohl lidar
+  fit-wires --csv`, `ohl thermal clearance-limit|clearance-check --csv`
+  (the governing span's, after `span`). The app's full reports (Wire
+  tensions, Ice shedding, Galloping ellipses, Vegetation's *Export points
+  CSV…*) write the same; the tables' *Export CSV…* add `From structure`,
+  `To structure` (`Other from structure`, `Other to structure`) as
+  export-only columns (`check_ui::ResultTable::export_cols`, `Row::export`).
+  Lightning shielding's CSV already had them (`from`, `to`), as had the
+  distance-between-conductors reports (2026-12-01). The older per-case
+  vegetation CSV (`vegetation::CSV_HEADER`, `to_csv`), written by no
+  report, is unchanged.
 - **A rule's calculation** (2026-11-01, additive): `[[rule]]`,
   `[[tension_rule]]`, `[[string_rule]]` and the galloping file may hold
   `calculation` — `ohl_line::condition::Calculation` by its file name

@@ -525,21 +525,25 @@ impl TensionReport {
     }
 
     /// The results as CSV (one row per span, case and rule; the largest
-    /// usage first).
-    pub fn csv(&self, rules: &[TensionRule]) -> String {
+    /// usage first), each span's structures taken from `line`
+    /// ([`Line::span_structures`], 2026-12-02).
+    pub fn csv(&self, rules: &[TensionRule], line: &Line) -> String {
         use std::fmt::Write;
         let mut out = String::from(
-            "rule,case,section,span,wire_type,measure,tension_n,rts_n,factor,allowed_n,usage_pct,status,x,y,z,limit\n",
+            "rule,case,section,span,from_structure,to_structure,wire_type,measure,tension_n,rts_n,factor,allowed_n,usage_pct,status,x,y,z,limit\n",
         );
         for r in &self.rows {
             let rule = &rules[r.rule];
+            let [from, to] = line.span_structures(&r.section, r.span);
             let _ = writeln!(
                 out,
-                "{},{},{},{},{},{},{:.1},{:.1},{},{:.1},{:.2},{},{:.3},{:.3},{:.3},{}",
+                "{},{},{},{},{},{},{},{},{:.1},{:.1},{},{:.1},{:.2},{},{:.3},{:.3},{:.3},{}",
                 ohl_core::text::csv_field(&rule.name),
                 ohl_core::text::csv_field(&crate::calculation::label(&r.case, r.calculation)),
                 ohl_core::text::csv_field(&r.section),
                 r.span + 1,
+                ohl_core::text::csv_field(&from),
+                ohl_core::text::csv_field(&to),
                 ohl_core::text::csv_field(&r.wire_type),
                 rule.measured().as_str(),
                 r.tension,
@@ -1192,8 +1196,21 @@ mod tests {
         let h = row(1);
         assert_eq!(h.usage, span.horizontal_tension / (0.2 * rts));
         assert!(h.usage < max.usage);
-        let csv = report.csv(&rules);
-        assert!(csv.starts_with("rule,case,section,span,wire_type,measure,tension_n"));
+        let csv = report.csv(&rules, &line);
+        assert!(csv.starts_with(
+            "rule,case,section,span,from_structure,to_structure,wire_type,measure,tension_n"
+        ));
+        // Each row's span's structures, in the line's direction.
+        let first = &report.rows[0];
+        let [from, to] = line.span_structures(&first.section, first.span);
+        assert!(!from.is_empty() && !to.is_empty());
+        assert!(
+            csv.lines()
+                .nth(1)
+                .unwrap()
+                .contains(&format!(",{},{from},{to},", first.span + 1)),
+            "{csv}"
+        );
         assert_eq!(csv.lines().count(), 1 + 2 * spans);
         // Every span within 0.2 RTS at 15 °C: the worst marked.
         assert_eq!(report.failures().count(), 0);

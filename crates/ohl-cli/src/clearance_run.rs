@@ -181,18 +181,41 @@ fn wire_name(w: &Wire) -> String {
     }
 }
 
-/// One row per result and measure for the CSV.
-fn csv_rows(out: &mut String, rule: &Rule, a: &Wire, b: Option<&Wire>, r: &WireResult) {
+/// A span's structures as two CSV fields (2026-12-02): of `line`'s own
+/// wire `w` (none — a jumper, another line's wire, no wire: two empty
+/// fields).
+fn structure_fields(line: Option<&Line>, w: Option<&Wire>) -> String {
+    match (line, w) {
+        (Some(line), Some(w)) => line
+            .span_structures(&w.section, w.span)
+            .map(|s| csv_field(&s))
+            .join(","),
+        _ => ",".to_owned(),
+    }
+}
+
+/// One row per result and measure for the CSV: `a` is a wire of
+/// `line`, `b` of `b_line` (none: another line's, its structures not
+/// known).
+fn csv_rows(
+    out: &mut String,
+    rule: &Rule,
+    (a, line): (&Wire, &Line),
+    (b, b_line): (Option<&Wire>, Option<&Line>),
+    r: &WireResult,
+) {
     for (kind, hit, required, count) in r.measures() {
         let Some(h) = hit else { continue };
         let _ = writeln!(
             out,
-            "{},{kind},{},{},{},{},{:.3},{},{count},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{}",
+            "{},{kind},{},{},{},{},{},{},{:.3},{},{count},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{}",
             csv_field(&rule.name),
             csv_field(&a.section),
             a.span,
+            structure_fields(Some(line), Some(a)),
             b.map_or(String::new(), |w| csv_field(&w.section)),
             b.map_or(String::new(), |w| w.span.to_string()),
+            structure_fields(b_line, b),
             h.distance,
             required.map_or(String::new(), |v| format!("{v:.3}")),
             h.wire[0],
@@ -451,7 +474,7 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
 /// The CSV header of the clearance rows ([`check`], [`cross_cases`],
 /// [`envelope_report`]): per-case rows, then envelope rows with
 /// `case = envelope` and the case that governs each value.
-pub const CSV_HEADER: &str = "case,rule,measure,section,span,other_section,other_span,clearance_m,required_m,violations,wire_x,wire_y,wire_z,target_x,target_y,target_z,class,governing_case\n";
+pub const CSV_HEADER: &str = "case,rule,measure,section,span,from_structure,to_structure,other_section,other_span,other_from_structure,other_to_structure,clearance_m,required_m,violations,wire_x,wire_y,wire_z,target_x,target_y,target_z,class,governing_case\n";
 
 fn rule_header(rule: &Rule, p: &Prepared) -> String {
     let required = |r: &Option<ohl_clearance::Requirement>| {
@@ -486,14 +509,15 @@ pub struct CaseWires {
     pub other: Vec<Wire>,
 }
 
-/// Prints and records wire-pair results.
+/// Prints and records wire-pair results: the first wires of `line`, the
+/// second of `b_line` (none: other lines').
 #[allow(clippy::too_many_arguments)]
 fn report_pairs(
     rule_index: usize,
     rule: &Rule,
     label: &str,
-    a_wires: &[Wire],
-    b_wires: &[Wire],
+    (a_wires, line): (&[Wire], &Line),
+    (b_wires, b_line): (&[Wire], Option<&Line>),
     pairs: &[PairResult],
     rows: &mut String,
     extras: &mut ViewerExtras,
@@ -527,7 +551,13 @@ fn report_pairs(
         );
     }
     for pr in pairs {
-        csv_rows(rows, rule, &a_wires[pr.a], Some(&b_wires[pr.b]), &pr.result);
+        csv_rows(
+            rows,
+            rule,
+            (&a_wires[pr.a], line),
+            (Some(&b_wires[pr.b]), b_line),
+            &pr.result,
+        );
         env.add(
             rule_index,
             label,
@@ -665,17 +695,25 @@ pub fn check(
                     );
                 }
                 for (w, r) in results.iter().enumerate() {
-                    csv_rows(&mut rows, rule, &wires[w], None, r);
+                    csv_rows(&mut rows, rule, (&wires[w], line), (None, None), r);
                     env.add(ri, &case.name, &wire_name(&wires[w]), None, r);
                 }
             }
             Outcome::Pairs(pairs) => {
-                let others = match rule.target {
-                    Target::OtherLines => &other_wires,
-                    _ => wires,
+                let (others, b_line) = match rule.target {
+                    Target::OtherLines => (&other_wires, None),
+                    _ => (wires, Some(line)),
                 };
                 report_pairs(
-                    ri, rule, &case.name, wires, others, pairs, &mut rows, extras, env,
+                    ri,
+                    rule,
+                    &case.name,
+                    (wires, line),
+                    (others, b_line),
+                    pairs,
+                    &mut rows,
+                    extras,
+                    env,
                 );
             }
         }
@@ -689,8 +727,10 @@ pub fn check(
 }
 
 /// Wire rules with `case_pairs`: the first wire in one case, the second in
-/// another (e.g. an iced upper wire over a cold lower one).
+/// another (e.g. an iced upper wire over a cold lower one); `line` the
+/// line checked (its spans' structures in the CSV).
 pub fn cross_cases(
+    line: &Line,
     p: &Prepared,
     all: &[CaseWires],
     csv: &mut String,
@@ -739,7 +779,14 @@ pub fn cross_cases(
                                 },
                             );
                             report_pairs(
-                                ri, rule, &label, &a_parts, &set.wires, &pairs, &mut rows, extras,
+                                ri,
+                                rule,
+                                &label,
+                                (&a_parts, line),
+                                (&set.wires, Some(line)),
+                                &pairs,
+                                &mut rows,
+                                extras,
                                 env,
                             );
                         }
@@ -755,7 +802,14 @@ pub fn cross_cases(
                                 PairMode::OtherLines,
                             );
                             report_pairs(
-                                ri, rule, &label, &a_parts, &set.wires, &pairs, &mut rows, extras,
+                                ri,
+                                rule,
+                                &label,
+                                (&a_parts, line),
+                                (&set.wires, None),
+                                &pairs,
+                                &mut rows,
+                                extras,
                                 env,
                             );
                         }
@@ -769,7 +823,24 @@ pub fn cross_cases(
 
 /// The envelope over all cases: per rule the lowest clearances with the
 /// governing case, and every wire (pair) below a required clearance in any case.
-pub fn envelope_report(p: &Prepared, env: &ohl_clearance::Envelope, csv: &mut String) {
+/// `own`: the wires of `line` checked (any case), whose spans'
+/// structures the CSV gives by the envelope's wire names; another
+/// line's wire: none.
+pub fn envelope_report<'a>(
+    p: &Prepared,
+    env: &ohl_clearance::Envelope,
+    csv: &mut String,
+    line: &Line,
+    own: impl IntoIterator<Item = &'a Wire>,
+) {
+    let named: std::collections::HashMap<String, String> = own
+        .into_iter()
+        .map(|w| (wire_name(w), structure_fields(Some(line), Some(w))))
+        .collect();
+    let structures = |name: Option<&str>| {
+        name.and_then(|n| named.get(n))
+            .map_or_else(|| ",".to_owned(), Clone::clone)
+    };
     let (pairs, cases): (Vec<&String>, Vec<&String>) =
         env.cases().iter().partition(|c| c.contains(" × "));
     if cases.len() + pairs.len() < 2 {
@@ -842,10 +913,12 @@ pub fn envelope_report(p: &Prepared, env: &ohl_clearance::Envelope, csv: &mut St
                 let Some((h, c)) = value else { continue };
                 let _ = writeln!(
                     csv,
-                    "envelope,{},{measure},{},,{},,{:.3},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{},{}",
+                    "envelope,{},{measure},{},,{},{},,{},{:.3},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{},{}",
                     csv_field(&rule.name),
                     csv_field(&e.a),
+                    structures(Some(&e.a)),
                     csv_field(e.b.as_deref().unwrap_or("")),
+                    structures(e.b.as_deref()),
                     h.distance,
                     required.map_or(String::new(), |v| format!("{v:.3}")),
                     e.violated_in.len(),

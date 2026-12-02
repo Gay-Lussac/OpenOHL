@@ -89,8 +89,10 @@ along = "sine"                      # or "constant"
 | `constant` | a length |
 | `major` | × the major axis (minor axis only) |
 
-CSV columns: case, method, both spans, distance, required, overlap, where
-(fraction of the span), both ellipses' axes, the first wire's position.
+CSV columns: case, method, both spans (each with its `from_structure`
+and `to_structure`, the first and last structure in the line's direction,
+2026-12-02), distance, required, overlap, where (fraction of the span),
+both ellipses' axes, the first wire's position.
 
 The output starts with the *NOT CHECKED* notes of the case
 (2026-11-15): the pairs beyond the requirement's table, and those with a
@@ -169,8 +171,11 @@ the largest rise, the jump (k × rise), the clearance before (both iced)
 and after the jump, the required distance and pass or fail, the smallest
 margin first; exit status 0 when every clearance is kept, 1 when one is
 not, 2 on an error. CSV columns: rule, case, bare case, section, span,
-other section, other span, factor, rise, jump, before, after, required,
-margin, status, where (fraction of the span), the closest points.
+`from_structure`, `to_structure`, other section, other span,
+`other_from_structure`, `other_to_structure` (each span's first and last
+structure in the line's direction, 2026-12-02), factor, rise, jump,
+before, after, required, margin, status, where (fraction of the span),
+the closest points.
 
 In the desktop app: **Checks › Ice shedding…** — the rules in *3 Rules*
 (kept in the project as `<line>.ice-shedding-rules.ohlr`; a design-code
@@ -200,7 +205,9 @@ How far each wire swings to the right and to the left of its route's
 centreline (alignment, or the line through the structures) in each case,
 to its outer surface (bundle radius and conductor radius, iced in a case
 with ice, included), and how far it goes beyond the right of way (`--left`,
-`--right` for different widths each side). Clearances of the blown-out wires
+`--right` for different widths each side). The CSV (`--csv`): case,
+section, span, `from_structure`, `to_structure` (2026-12-02), right,
+left, encroachment and the point. Clearances of the blown-out wires
 to buildings, trees and other wires are the radial clearances of a rule file
 run in the windy case (`ohl line --rules`, the Clearances window).
 
@@ -384,7 +391,9 @@ fall-in margin, each with its case and position (`case`, `left`,
 `right`, `arc`, `ice`, `ice left`, `ice right`). The CSV (`--csv`) holds
 per span its counts, its nearest point, its worst falling tree and its
 worst points (10), with the case and position of each:
-`section,span,circuit,phase,kind,grow_in,fall_in,class,x,y,z,distance_m,grow_case,grow_position,height_m,fall_margin_m,fall_case,fall_position,margin_m`.
+`section,span,from_structure,to_structure,circuit,phase,kind,grow_in,fall_in,class,x,y,z,distance_m,grow_case,grow_position,height_m,fall_margin_m,fall_case,fall_position,margin_m`
+(the span's first and last structure in the line's direction since
+2026-12-02).
 (Before 2026-10-20 the CSV had one block per case.) `--lidar DIR` reads
 LAS/LAZ tiles instead of a project's cloud; `--lidar-classes` gives the
 class scheme. A project file's own libraries are used, as `ohl line`
@@ -474,7 +483,8 @@ fitted 10 of 10 spans; temperature at the survey: mean 15.0 °C over 10 spans
 The example tile's wire points were made from the wires solved at 15 °C
 (with 3 cm of noise): the fit finds that temperature again. With a point
 cloud kept in a project: `ohl lidar fit-wires line.ohl.json --pointcloud
-project.ohl#scan --csv as-built.csv`.
+project.ohl#scan --csv as-built.csv` (a row per span: section, span, its
+`from_structure` and `to_structure` since 2026-12-02, then the fit).
 
 For each span: a catenary fitted to the points of the wire classes
 (`--role`, default `conductor` and `shield_wire`) near the span's vertical

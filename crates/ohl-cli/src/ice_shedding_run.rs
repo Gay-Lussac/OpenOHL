@@ -136,7 +136,8 @@ pub fn run(a: &IceSheddingArgs) -> Result<bool, String> {
         report.rows.len()
     );
     if let Some(path) = &a.csv {
-        std::fs::write(path, report.csv(rules)).map_err(|e| format!("{}: {e}", path.display()))?;
+        std::fs::write(path, report.csv(rules, &line))
+            .map_err(|e| format!("{}: {e}", path.display()))?;
         println!("written: {}", path.display());
     }
     Ok(failed == 0)

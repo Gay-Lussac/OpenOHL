@@ -78,7 +78,16 @@ not approved yet.
   screenshots of a report need is two clicks away from the results.
 - **Notes** (what was assumed, what was left out) above the table; an
   **out-of-date banner** when the line changed since the run; **Export
-  CSV** of what is shown.
+  CSV** of what is shown. A row about a span also writes, only in the
+  file, the span's first and last structure in the line's direction
+  beside its span column (`From structure`, `To structure`; a row about
+  two spans also `Other from structure`, `Other to structure`):
+  `ResultTable::span_structures` / `other_span_structures` with
+  `Row::export(line.span_structures(…))` — one mechanism for every
+  table (`ResultTable::export_cols`), decided 2026-12-02. The full
+  report and the command line's CSV of the same check write them too
+  (`from_structure`, `to_structure`, `other_from_structure`,
+  `other_to_structure`).
 
 ## 5. Layout rules
 

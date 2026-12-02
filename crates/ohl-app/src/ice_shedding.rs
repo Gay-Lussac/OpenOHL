@@ -647,7 +647,8 @@ impl IceSheddingWindow {
         check_ui::notes_fold(ui, WINDOW, &report.report.notes);
         // Built once per answer, not every frame.
         let key = (self.job.generation, report.report.rows.len());
-        let rows = self.rows.get_or_build(key, || table_rows(&report));
+        let line = &model.line;
+        let rows = self.rows.get_or_build(key, || table_rows(&report, line));
         if let Some(k) = check_ui::ResultTable::new(
             "ice-shedding-rows",
             vec![
@@ -666,12 +667,14 @@ impl IceSheddingWindow {
         )
         .rows_kept(rows)
         .group_by(&[2, 3, 0])
+        .span_structures(0)
+        .other_span_structures(1)
         .csv("ice-shedding-table.csv")
         .full_csv(
             "ice-shedding.csv",
-            "Every row with every field (the bare case, the factor, the margin, the closest \
-             points), as ohl ice-shedding writes it",
-            || report.report.csv(&report.rules),
+            "Every row with every field (both spans' structures, the bare case, the factor, \
+             the margin, the closest points), as ohl ice-shedding writes it",
+            || report.report.csv(&report.rules, line),
         )
         .ui(ui)
         {
@@ -965,7 +968,7 @@ pub fn handle(r: &mut crate::app::Ready, out: Out) {
 }
 
 /// The results table's rows: one per pair × case × rule.
-fn table_rows(report: &Report) -> Vec<check_ui::Row> {
+fn table_rows(report: &Report, line: &ohl_line::Line) -> Vec<check_ui::Row> {
     use check_ui::Cell;
     report
         .report
@@ -990,6 +993,8 @@ fn table_rows(report: &Report) -> Vec<check_ui::Row> {
                 ],
                 bad,
             )
+            .export(line.span_structures(&r.section, r.span))
+            .export(line.span_structures(&r.other, r.other_span))
         })
         .collect()
 }

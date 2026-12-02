@@ -777,20 +777,28 @@ impl Report {
         self.labels.get(label as usize).map_or("-", String::as_str)
     }
 
-    /// The worst points of every span, and every point found, as CSV.
-    pub fn csv(&self) -> String {
+    /// The worst points of every span, and every point found, as CSV;
+    /// each span's structures taken from `line` (2026-12-02; a point
+    /// without a span: empty).
+    pub fn csv(&self, line: &ohl_line::Line) -> String {
         use std::fmt::Write as _;
         let mut t = String::from(
-            "section,span,kind,class,x,y,z,distance_m,height_m,fall_margin_m,margin_m,required_m,case_position\n",
+            "section,span,from_structure,to_structure,kind,class,x,y,z,distance_m,height_m,fall_margin_m,margin_m,required_m,case_position\n",
         );
         let f = |v: Option<f64>| v.map_or(String::new(), |v| format!("{v:.3}"));
+        let structures = |section: &str, span: usize| {
+            line.span_structures(section, span)
+                .map(|s| ohl_core::text::csv_field(&s))
+                .join(",")
+        };
         for s in &self.spans {
             for w in &s.worst {
                 let _ = writeln!(
                     t,
-                    "{},{},worst,{},{:.3},{:.3},{:.3},{},{},{},{:.3},{:.3},{}",
+                    "{},{},{},worst,{},{:.3},{:.3},{:.3},{},{},{},{:.3},{:.3},{}",
                     ohl_core::text::csv_field(&s.section),
                     s.span,
+                    structures(&s.section, s.span),
                     w.class,
                     w.point[0],
                     w.point[1],
@@ -806,15 +814,19 @@ impl Report {
         }
         // The questionable points: where and why, nothing worked out.
         for q in &self.questionable {
-            let (section, span) = self
-                .questionable_spans
-                .get(q.place as usize)
-                .map_or((String::new(), String::new()), |(s, k)| {
-                    (ohl_core::text::csv_field(s), k.to_string())
-                });
+            let (section, span, at) = self.questionable_spans.get(q.place as usize).map_or(
+                (String::new(), String::new(), ",".to_owned()),
+                |(s, k)| {
+                    (
+                        ohl_core::text::csv_field(s),
+                        k.to_string(),
+                        structures(s, *k),
+                    )
+                },
+            );
             let _ = writeln!(
                 t,
-                "{section},{span},{},{},{:.3},{:.3},{:.3},,,,,,",
+                "{section},{span},{at},{},{},{:.3},{:.3},{:.3},,,,,,",
                 ohl_core::text::csv_field(&format!("questionable: {}", self.why(q))),
                 q.class,
                 q.point[0],
@@ -826,7 +838,7 @@ impl Report {
             for p in list {
                 let _ = writeln!(
                     t,
-                    ",,{kind},,{:.3},{:.3},{:.3},,{},,,,{}",
+                    ",,,,{kind},,{:.3},{:.3},{:.3},,{},,,,{}",
                     p.point[0],
                     p.point[1],
                     p.point[2],
@@ -1499,8 +1511,9 @@ impl VegetationWindow {
                                 // (a run's, or a saved run's shown).
                                 let key =
                                     (self.job.generation, self.generation, report.spans.len());
-                                let rows = self.rows.get_or_build(key, || table_rows(report));
-                                if let Some(go) = report_ui(ui, report, rows) {
+                                let line = &model.line;
+                                let rows = self.rows.get_or_build(key, || table_rows(report, line));
+                                if let Some(go) = report_ui(ui, report, line, rows) {
                                     out.go = Some(go);
                                 }
                             }
@@ -2290,7 +2303,7 @@ impl VegetationWindow {
 }
 
 /// The results table's rows: one per span.
-fn table_rows(report: &Report) -> Vec<check_ui::Row> {
+fn table_rows(report: &Report, line: &ohl_line::Line) -> Vec<check_ui::Row> {
     use check_ui::Cell;
     report
         .spans
@@ -2312,6 +2325,7 @@ fn table_rows(report: &Report) -> Vec<check_ui::Row> {
                 ],
                 r.encroaching > 0 || r.fall_in > 0,
             )
+            .export(line.span_structures(&r.section, r.span))
         })
         .collect()
 }
@@ -2322,6 +2336,7 @@ fn table_rows(report: &Report) -> Vec<check_ui::Row> {
 fn report_ui(
     ui: &mut egui::Ui,
     report: &Report,
+    line: &ohl_line::Line,
     rows: check_ui::KeptRows<'_>,
 ) -> Option<Selection> {
     let mut go = None;
@@ -2411,7 +2426,7 @@ fn report_ui(
             .on_hover_text("Every span with its counts and every worst point, as a CSV file")
             .clicked()
         {
-            save_csv("danger-trees.csv", &report.csv());
+            save_csv("danger-trees.csv", &report.csv(line));
         }
         if let Some((lines, _)) = &report.lines
             && ui
@@ -2439,6 +2454,7 @@ fn report_ui(
         ],
     )
     .rows_kept(rows)
+    .span_structures(0)
     .csv("vegetation-spans.csv")
     // Room for the folds below: the notes, the worst points, the save
     // row, and the questionable trees' list open (2026-11-12: it covered

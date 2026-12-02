@@ -378,8 +378,10 @@ fn trees_without_a_base_are_listed_as_questionable() {
     h.run_steps(2);
     h.get_by_label(&crate::vegetation::questionable_title(&report));
     h.get_by_label_contains("questionable tree");
-    // The CSV: a row each, where and why.
-    let csv = report.csv();
+    // The CSV: a row each, where and why (with its span's structures).
+    let line = h.state_mut().ready().unwrap().model.line.clone();
+    let csv = report.csv(&line);
+    assert!(csv.starts_with("section,span,from_structure,to_structure,kind,"));
     let rows: Vec<&str> = csv
         .lines()
         .filter(|l| l.contains(",questionable: no ground "))
@@ -433,7 +435,8 @@ fn trees_without_a_base_are_listed_as_questionable() {
     let results = crate::vegetation::saved::results(&plain).unwrap();
     assert_eq!(results["version"], 1);
     assert!(results.get("questionable").is_none());
-    assert!(!plain.csv().contains("questionable"));
+    let line = h.state_mut().ready().unwrap().model.line.clone();
+    assert!(!plain.csv(&line).contains("questionable"));
     h.run_steps(2);
     assert!(h.query_by_label_contains("Questionable trees").is_none());
     std::fs::remove_dir_all(file.parent().unwrap()).ok();

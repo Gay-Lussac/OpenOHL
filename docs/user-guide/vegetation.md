@@ -141,6 +141,9 @@ lines too, when asked for.
 **Export points CSV…** writes every span's counts, its worst points and
 every point found (with its case and position, and a row per questionable
 tree); **Export CSV…** under the table writes its rows as shown;
+both give each span's **From structure** and **To structure** beside it
+(its first and last structure in the line's direction; 2026-12-02, only
+in the files; a grow-in or danger-tree point without a span: empty);
 **Export lines (CSV)…** the isoclearance lines. **Save in Performed
 checks** keeps the run (settings, cases, results, every point found):
 reopened from Checks › Performed checks, it says *out of date* when the
@@ -346,4 +349,5 @@ Not on the safe side, and said in the results each time it applies:
 `ohl lidar vegetation` runs the same check from the command line, with
 the options in the table above, a table per span on the screen and
 `--csv` for every span's counts and worst points (and the questionable
-trees): [Vegetation and danger trees](analyses.md#vegetation-and-danger-trees).
+trees), each span's `from_structure` and `to_structure` beside it:
+[Vegetation and danger trees](analyses.md#vegetation-and-danger-trees).

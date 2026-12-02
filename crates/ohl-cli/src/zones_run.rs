@@ -695,7 +695,7 @@ pub fn run(args: &ZonesArgs) -> Result<ZoneCheckResult, String> {
     .map_err(stopped)?;
     print_report(&result, &scheme);
     if let Some(out) = &args.csv {
-        std::fs::write(out, csv(&result, &scheme))
+        std::fs::write(out, csv(&result, &scheme, &line))
             .map_err(|e| format!("{}: {e}", out.display()))?;
         println!("findings written to {}", out.display());
     }
@@ -1045,23 +1045,30 @@ pub fn nothing_within_reach(rows: &[(&str, &[f64])], notes: &[String]) -> Vec<St
 }
 
 /// The CSV header of [`csv`].
-pub const CSV_HEADER: &str = "status,rule,section,span,case,wind_pa,wind_from,target,class,clearance_m,required_m,count,wire_x,wire_y,wire_z,target_x,target_y,target_z,arc_deg\n";
+pub const CSV_HEADER: &str = "status,rule,section,span,from_structure,to_structure,case,wind_pa,wind_from,target,class,clearance_m,required_m,count,wire_x,wire_y,wire_z,target_x,target_y,target_z,arc_deg\n";
 
 /// Every finding as CSV: the violations, then each rule's lowest clearance
-/// that keeps its required clearance (`status` ok).
-pub fn csv(r: &ZoneCheckResult, scheme: &ohl_lidar::ClassScheme) -> String {
+/// that keeps its required clearance (`status` ok); each span's
+/// structures taken from `line` (2026-12-02; a jumper: empty).
+pub fn csv(r: &ZoneCheckResult, scheme: &ohl_lidar::ClassScheme, line: &ohl_line::Line) -> String {
     let mut out = String::from(CSV_HEADER);
     for (status, f) in rows(r) {
         let s = &r.states[f.state];
-        let (section, span) = match f.section.strip_prefix("jumper:") {
-            Some(j) => (format!("jumper {j}"), String::new()),
-            None => (f.section.clone(), (f.span + 1).to_string()),
+        let (section, span, [from, to]) = match f.section.strip_prefix("jumper:") {
+            Some(j) => (format!("jumper {j}"), String::new(), Default::default()),
+            None => (
+                f.section.clone(),
+                (f.span + 1).to_string(),
+                line.span_structures(&f.section, f.span),
+            ),
         };
         let _ = writeln!(
             out,
-            "{status},{},{},{span},{},{:.0},{},{},{},{:.3},{:.3},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{}",
+            "{status},{},{},{span},{},{},{},{:.0},{},{},{},{:.3},{:.3},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{}",
             csv_field(&r.rules[f.rule].name),
             csv_field(&section),
+            csv_field(&from),
+            csv_field(&to),
             csv_field(&s.name),
             if f.arc.is_some() { s.full } else { s.pressure },
             match f.arc {
