@@ -299,8 +299,12 @@ role stay under the table. Cut (unstressed) lengths; with the cost file's string
 pub const DRUMS_HELP: &str = "The drum proposal: each section's wires (by the order length \
 with a stringing allowance, else the cut length) put on drums of the wire type's maximum \
 length (the wire library's max_length, or the cost file's [[order.cable]] max_length for this \
-estimate). A wire longer than a drum is cut into pieces and the joint flagged. First-fit \
-decreasing: a proposal, not an optimum; no length is changed.";
+estimate). A wire runs on through the strain structures from one drum while the drum allows \
+(the wire there forms the jumper; the cuts at strain structures listed with why; the cost \
+file's cut_at_every_strain_structure = true: one piece per section). Each subconductor of a \
+bundle on its own drum. A wire longer than a drum is cut into pieces and the joint flagged. A \
+jumper with jumper_overlap is two halves (they may share a drum). First-fit decreasing: a \
+proposal, not an optimum; no length is changed.";
 
 /// *Drums* without a maximum length for any wire type.
 pub const NO_DRUMS: &str = "No drum proposal: no wire type has a maximum length. Give one \
@@ -318,11 +322,17 @@ pub(crate) fn drum_target(bom: &ohl_bom::Bom, k: usize) -> Vec<Selection> {
         let more = if p.kind == "jumper" {
             vec![Selection::Jumper(p.id.clone())]
         } else {
-            bom.sections
-                .iter()
-                .position(|s| s.section == p.id)
-                .map(|i| row_target(bom, i))
-                .unwrap_or_default()
+            // A chain's sections and the jumpers its wire forms.
+            let ids = if p.sections.is_empty() {
+                std::slice::from_ref(&p.id)
+            } else {
+                p.sections.as_slice()
+            };
+            ids.iter()
+                .filter_map(|id| bom.sections.iter().position(|s| s.section == *id))
+                .flat_map(|i| row_target(bom, i))
+                .chain(p.jumpers.iter().map(|j| Selection::Jumper(j.clone())))
+                .collect()
         };
         for s in more {
             if !out.contains(&s) {
@@ -342,7 +352,8 @@ fn drum_cols() -> Vec<crate::check_ui::Col> {
         Col::num("Drum length [m]").tip("The wire type's maximum length (one piece)"),
         Col::text("On it").tip(
             "The pieces put on it: section (or jumper), wire of its bundle, piece of a wire \
-             cut into several",
+             cut into several; a chain of sections (first–last) with the strain structures it \
+             runs through; a jumper's half",
         ),
         Col::num("Used [m]"),
         Col::num("Spare [m]"),
@@ -356,7 +367,7 @@ fn drum_rows(p: &ohl_bom::drums::DrumProposal) -> Vec<crate::check_ui::Row> {
     p.drums
         .iter()
         .map(|d| {
-            let joint = d.pieces.iter().any(|x| x.pieces > 1);
+            let joint = d.pieces.iter().any(ohl_bom::drums::DrumPiece::joint);
             Row::new(
                 vec![
                     Cell::num(Some(d.number as f64), 0),
@@ -388,7 +399,9 @@ fn drum_table(
     p: &ohl_bom::drums::DrumProposal,
     rows: crate::check_ui::KeptRows<'_>,
 ) -> Option<usize> {
-    let lines = p.limits.len() + 2 * p.joints.len() + usize::from(!p.without_limit.is_empty());
+    let lines = p.limits.len()
+        + 2 * (p.joints.len() + p.cuts.len())
+        + usize::from(!p.without_limit.is_empty());
     let below = UNDER_MIN.max(60.0 + 18.0 * lines as f32).min(UNDER_MAX);
     let clicked = crate::check_ui::ResultTable::new("bom-drums", drum_cols())
         .rows_kept(rows)
@@ -407,6 +420,9 @@ fn drum_table(
         for l in p.limit_lines() {
             ui.label(l);
         }
+        for c in &p.cuts {
+            ui.label(format!("Cut: {c}"));
+        }
         for j in &p.joints {
             ui.colored_label(ui.visuals().warn_fg_color, format!("Joint: {j}"));
         }
@@ -416,9 +432,10 @@ fn drum_table(
                 p.without_limit.join(", ")
             ));
         }
-        let note = ohl_bom::drums::PROPOSAL_NOTE;
-        let note = format!("{}{}.", note[..1].to_uppercase(), &note[1..]);
-        ui.label(egui::RichText::new(note).small().weak());
+        for note in std::iter::once(ohl_bom::drums::PROPOSAL_NOTE).chain(p.notes()) {
+            let note = format!("{}{}.", note[..1].to_uppercase(), &note[1..]);
+            ui.label(egui::RichText::new(note).small().weak());
+        }
         cut_lengths_note(ui, &e.bom);
     });
     clicked
@@ -477,6 +494,14 @@ fn section_cols() -> Vec<crate::check_ui::Col> {
         Col::text("Method"),
         Col::num("Order per wire [m]").tip(ORDER_TIP),
         Col::num("Order total [m]").tip("Order per wire × wires"),
+        Col::num("Overlap [m]").tip(
+            "A jumper's two halves overlap by this length, where the clamps bind both (the \
+             cost file's jumper_overlap); empty: one piece",
+        ),
+        Col::text("Pieces per wire").tip(
+            "A jumper with jumper_overlap: 2 halves of (order per wire) / 2 each, one from \
+             each section's side",
+        ),
     ]
 }
 
@@ -525,6 +550,8 @@ fn section_rows(bom: &ohl_bom::Bom) -> Vec<crate::check_ui::Row> {
                     method,
                     order_cell(s.order_length_per_wire_m),
                     order_cell(s.order_length_m),
+                    Cell::num(None, 2),
+                    Cell::text(""),
                 ],
                 false,
             )
@@ -546,6 +573,11 @@ fn section_rows(bom: &ohl_bom::Bom) -> Vec<crate::check_ui::Row> {
                 Cell::text(&j.method),
                 order_cell(j.order_length_per_wire_m),
                 order_cell(j.order_length_m),
+                Cell::num(j.overlap_m, 2),
+                match j.piece_length_m {
+                    Some(l) => Cell::text(format!("{} × {l:.2} m", j.pieces)),
+                    None => Cell::text("1").tip(ohl_bom::JUMPERS_ONE_PIECE_NOTE),
+                },
             ],
             false,
         )
@@ -596,11 +628,12 @@ fn section_table(
 /// Under the tables: the lengths are cut lengths, the order lengths
 /// beside them with an allowance (2026-12-02).
 fn cut_lengths_note(ui: &mut egui::Ui, bom: &ohl_bom::Bom) {
-    let note = bom.lengths_note();
-    let mut text = note[..1].to_uppercase();
-    text.push_str(&note[1..]);
-    text.push('.');
-    ui.label(egui::RichText::new(text).small().weak());
+    for note in std::iter::once(bom.lengths_note()).chain(bom.jumper_notes()) {
+        let mut text = note[..1].to_uppercase();
+        text.push_str(&note[1..]);
+        text.push('.');
+        ui.label(egui::RichText::new(text).small().weak());
+    }
 }
 
 /// The table's rows: one per line of the estimate.

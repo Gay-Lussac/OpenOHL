@@ -8,6 +8,76 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-02 (Bill of materials: jumper halves and wires through strain structures)
+
+Built, in active development, not approved yet
+([jumpers in two overlapping halves](../user-guide/bom-and-cost.md#jumpers-in-two-overlapping-halves),
+[the drum proposal](../user-guide/bom-and-cost.md#the-drum-proposal)).
+The two open questions of the [drum proposal](#2026-12-02-bill-of-materials-order-lengths-and-the-drum-proposal),
+decided:
+
+- **1. May sections share a drum?** **Decision (2026-12-02):** "1 yes
+  for a bundle of 2, 2 drums would be needed for one phase" — as built:
+  sections (and jumpers) may share a drum, cut on site; a drum never
+  carries two pieces of one section, each subconductor of a bundle on
+  its own drum (a twin bundle: 2 drums for one phase). Nothing changed;
+  the rule's wording now says so (tested on a twin-bundle section).
+- **2. How a long wire is cut; jumpers on drums.** **Decision
+  (2026-12-02):** "2 ok but usually the jumpers must overlay each other
+  (for clamps that will bind both cable) so the length should take both
+  jumpers into account" — and how they overlay: "Two halves overlap".
+  A long wire stays as built (full drums, then the rest, each joint
+  listed). A jumper is two pieces, one from each section's side,
+  overlapping in the middle where the clamps bind both.
+- **Decision (2026-12-02):** "Also if the max length can do multiple
+  sections it's not necessary to have a cut in all jumpers. Some lines
+  might have multiple tension pylons in a row but with just one
+  conductor from one drum".
+- **The jumper overlap**: the cost file's `jumper_overlap` (cost file
+  version 3; versions 1 and 2 read unchanged), in `[order]` for every
+  wire type and in `[[order.cable]]` for one, the length over which the
+  two halves overlap (the clamps bind both). No default is assumed:
+  without it a jumper is one piece, as before, and the output says
+  *jumpers as one piece; set jumper_overlap for two overlapping
+  halves*. With it each jumper wire (each subconductor) is two pieces:
+  order length per wire = cut length × (1 + p / 100, with an allowance)
+  + overlap, two equal halves of that; the cut length stays the
+  jumper's geometric length. By hand: 8.0 m with 1.0 m and 0 % → two
+  pieces of 4.5 m, 9.0 m ordered; with 2 % → (8.0 × 1.02 + 1.0) / 2
+  each; a twin-bundle jumper → four pieces. Shown in the window's
+  *Lengths per section* (*Overlap [m]*, *Pieces per wire*), the text,
+  `--wires-csv` (three more columns, `jumper_overlap_m,pieces,
+  piece_length_m`, empty without an overlap) and the JSON (`overlap_m`,
+  `pieces`, `piece_length_m`, `jumper_overlaps`; written only when
+  present). On drums the halves are pieces of their own; cut on site,
+  not pulled, they may share a drum (`joint` `overlap` in the CSV, no
+  joint).
+- **Wires through strain structures**: the drum proposal strings
+  consecutive sections of one wire — the next section continuing it at
+  the same wire point, or joined to it by a jumper of the same wire
+  type and bundle (not rigid, between two section ends; the conductor
+  path the single-span load rules follow, 2026-11-30) — from one drum,
+  greedily in route order, while the chain's order length fits: the cut
+  lengths of its sections and of the jumpers between them × (1 + p /
+  100), + a tail at the chain's two ends only. The wire forms the
+  jumper there (its cut length, no halves, no overlap, no tails). Where
+  the next section no longer fits, the cut is at that strain structure
+  (the jumper then its own piece: two halves with an overlap, else one),
+  listed with why (the drum full, or a section alone longer than a
+  drum); never in a span unless one section alone is longer than a drum
+  (then as built). Each subconductor of a bundle is its own chain, on
+  its own drum. The cost file's `cut_at_every_strain_structure = true`
+  (version 3; default false) keeps one piece per section. The drum
+  table shows a chain as *S1–S3 wire 1 (through T4, T7)*; the CSV
+  (`ohl bom --drums-csv`) has two more columns, `last_section,through`;
+  the per-section table is unchanged (each section and jumper as if
+  cut). By hand: three sections of 900 m in a row with two jumpers of
+  8 m on 3 000 m drums → one drum, no cut; on 2 000 m drums → two, cut
+  at the second strain structure with its jumper in halves; with the
+  setting → three sections and two jumpers as before; a twin bundle →
+  two drums per chain. Without a link along the route (as on the
+  synthetic example line) the proposal is the same as before.
+
 ## 2026-12-02 (Bill of materials: order lengths and the drum proposal)
 
 Built, in active development, not approved yet
@@ -64,10 +134,9 @@ Built, in active development, not approved yet
   it, used, spare, joint), the drum lengths and their sources, the
   joints and the wire types without a maximum length under it, a row
   selecting the spans of the sections on it; in the text, `ohl bom
-  --drums-csv` (one row per piece) and the JSON (`drums`). Open
-  questions (sharing drums; how a long wire is cut, jumpers on drums),
-  each with a recommendation: [roadmap](../roadmap.md), the bill of
-  materials item.
+  --drums-csv` (one row per piece) and the JSON (`drums`). The two
+  open questions (sharing drums; how a long wire is cut, jumpers on
+  drums) were decided the same day: see [the newer entry](#2026-12-02-bill-of-materials-jumper-halves-and-wires-through-strain-structures).
 - **A row clicked, then the menu bar** (fixed): the notes under the
   window's tables wrapped past the room the table left them, so the
   window grew at every repaint — a row clicked repaints — until egui

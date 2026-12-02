@@ -7,7 +7,7 @@
 //!
 //! ```toml
 //! format = "ohl-cost"
-//! version = 2
+//! version = 3
 //! name = "Example unit costs (invented)"
 //! currency = "EUR"
 //!
@@ -45,12 +45,19 @@
 //! tail = "15 m"            # per section end and wire (both ends: twice)
 //! allowance_percent = 1.0  # of the cut length
 //! price_by_order_length = false   # supply by the cut length (default)
+//! jumper_overlap = "1 m"   # optional (version 3): jumpers in two halves
+//!                          # overlapping by this length (the clamps bind
+//!                          # both); empty: one piece
+//! cut_at_every_strain_structure = false   # (version 3) default: a wire
+//!                          # runs on through strain structures where the
+//!                          # drum allows
 //!
 //! [[order.cable]]          # one wire type's own (optional)
 //! id = "acsr-drake-26-7"
 //! tail = "20 m"            # replaces order.tail for it
 //! max_length = "2500 m"    # one drum, for this estimate: replaces the
 //!                          # wire library's max_length
+//! jumper_overlap = "1.5 m" # replaces order.jumper_overlap for it
 //! ```
 //!
 //! `[order]` (2026-12-02) adds a stringing allowance to the bill's cut
@@ -60,6 +67,18 @@
 //! blocks). A wire type with neither (its own nor the defaults) has no
 //! allowance: nothing is added and no order length given. The wire supply
 //! is priced by the cut length unless `price_by_order_length = true`.
+//!
+//! `jumper_overlap` (version 3, decided 2026-12-02: "Two halves
+//! overlap"): each jumper wire is two pieces, one from each section's
+//! side, overlapping in the middle over this length (the clamps there
+//! bind both halves): its order length is the cut length × (1 +
+//! `allowance_percent` / 100) + the overlap, two equal halves of that.
+//! None by default (no number is assumed): a jumper is then one piece, as
+//! before. `cut_at_every_strain_structure` (version 3, 2026-12-02;
+//! default false): the drum proposal cuts every wire at every strain
+//! structure (one piece per section, as before); else consecutive
+//! sections of one wire run on through the strain structures between
+//! them from one drum where the drum's length allows ([`crate::drums`]).
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -70,10 +89,11 @@ use serde::Deserialize;
 /// `format` of a cost file.
 pub const COST_FILE_FORMAT: &str = "ohl-cost";
 /// Newest format version read: 2 adds `[order]` (the stringing
-/// allowance, the drum length per wire type, [`Order`]; 2026-12-02) — a
-/// file needs it only when it has `[order]`; files of version 1 read
-/// unchanged.
-pub const COST_FILE_VERSION: u32 = 2;
+/// allowance, the drum length per wire type, [`Order`]; 2026-12-02), 3
+/// its `jumper_overlap` and `cut_at_every_strain_structure` (2026-12-02)
+/// — a file needs it only when it has them; files of versions 1 and 2
+/// read unchanged.
+pub const COST_FILE_VERSION: u32 = 3;
 /// File extension of cost files.
 pub const COST_FILE_EXTENSION: &str = "ohlcost";
 
@@ -181,6 +201,16 @@ pub struct Order {
     /// length, as before).
     #[serde(default)]
     pub price_by_order_length: bool,
+    /// The length two jumper halves overlap (the clamps bind both),
+    /// every wire type without its own (version 3); none: a jumper is
+    /// one piece.
+    #[serde(default)]
+    pub jumper_overlap: Option<Length>,
+    /// The drum proposal cuts each wire at every strain structure (one
+    /// piece per section, version 3); default false: consecutive sections
+    /// of one wire run on from one drum where it allows.
+    #[serde(default)]
+    pub cut_at_every_strain_structure: bool,
     /// Per wire type.
     #[serde(rename = "cable", default)]
     pub cables: Vec<OrderCable>,
@@ -202,6 +232,9 @@ pub struct OrderCable {
     /// replaces the wire library's `max_length`.
     #[serde(default)]
     pub max_length: Option<Length>,
+    /// Its jumper halves' overlap (replaces [`Order::jumper_overlap`]).
+    #[serde(default)]
+    pub jumper_overlap: Option<Length>,
 }
 
 /// A wire type's stringing allowance.
@@ -237,6 +270,17 @@ impl Order {
         })
     }
 
+    /// The overlap of the two halves of wire type `cable`'s jumpers, m:
+    /// its own, else the default; none: one piece.
+    pub fn jumper_overlap(&self, cable: &str) -> Option<f64> {
+        self.cables
+            .iter()
+            .find(|c| c.id == cable)
+            .and_then(|c| c.jumper_overlap)
+            .or(self.jumper_overlap)
+            .map(|l| l.si())
+    }
+
     /// The drum length this file gives wire type `cable`, m.
     pub fn max_length(&self, cable: &str) -> Option<f64> {
         self.cables
@@ -259,8 +303,15 @@ impl Order {
             }
             _ => Ok(()),
         };
+        let overlap = |what: String, t: Option<Length>| match t {
+            Some(t) if !(t.si().is_finite() && t.si() >= 0.0) => {
+                Err(format!("{what}: jumper_overlap must be a length ≥ 0"))
+            }
+            _ => Ok(()),
+        };
         tail("order".into(), self.tail)?;
         percent("order".into(), self.allowance_percent)?;
+        overlap("order".into(), self.jumper_overlap)?;
         let mut seen = std::collections::BTreeSet::new();
         for c in &self.cables {
             let what = format!("order, wire type {}", c.id);
@@ -269,6 +320,7 @@ impl Order {
             }
             tail(what.clone(), c.tail)?;
             percent(what.clone(), c.allowance_percent)?;
+            overlap(what.clone(), c.jumper_overlap)?;
             if c.max_length
                 .is_some_and(|l| !(l.si().is_finite() && l.si() > 0.0))
             {
@@ -474,6 +526,42 @@ mod tests {
         assert_eq!(c.order.max_length("acsr-drake-26-7"), Some(2500.0));
         assert_eq!(c.order.max_length("other"), None);
         assert!(!c.order.price_by_order_length);
+        assert_eq!(c.order.jumper_overlap("acsr-drake-26-7"), Some(1.5));
+        assert_eq!(c.order.jumper_overlap("other"), Some(1.0));
+        assert!(!c.order.cut_at_every_strain_structure);
+    }
+
+    /// `jumper_overlap` and `cut_at_every_strain_structure` (version 3,
+    /// 2026-12-02): files of version 1 and 2 read unchanged (no overlap,
+    /// not cut at every strain structure); bad values refused.
+    #[test]
+    fn jumper_overlap_and_old_files() {
+        for v in [1, 2] {
+            let old = CostData::from_toml(&format!(
+                "format = \"ohl-cost\"\nversion = {v}\n[[cable]]\nid = \"a\"\nprice_per_m = 2.0"
+            ))
+            .unwrap();
+            assert_eq!(old.order.jumper_overlap("a"), None);
+            assert!(!old.order.cut_at_every_strain_structure);
+        }
+        let v2 = CostData::from_toml("version = 2\n[order]\ntail = \"10 m\"").unwrap();
+        assert_eq!(v2.order.jumper_overlap("a"), None);
+        let c = CostData::from_toml(
+            "version = 3\n[order]\njumper_overlap = \"1 m\"\n\
+             cut_at_every_strain_structure = true\n\
+             [[order.cable]]\nid = \"a\"\njumper_overlap = \"0.8 m\"",
+        )
+        .unwrap();
+        assert_eq!(c.order.jumper_overlap("a"), Some(0.8));
+        assert_eq!(c.order.jumper_overlap("b"), Some(1.0));
+        assert!(c.order.cut_at_every_strain_structure);
+        // An overlap alone gives no stringing allowance.
+        assert_eq!(c.order.allowance("b"), None);
+        assert!(CostData::from_toml("[order]\njumper_overlap = \"-1 m\"").is_err());
+        assert!(
+            CostData::from_toml("[[order.cable]]\nid = \"a\"\njumper_overlap = \"-1 m\"").is_err()
+        );
+        assert!(CostData::from_toml("version = 4").is_err());
     }
 
     /// `[order]` (version 2, 2026-12-02): a file without it (version 1)

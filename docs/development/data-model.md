@@ -1333,6 +1333,32 @@ section). Serialized only when present (the JSON otherwise as before).
 `Bom::wires_csv` has two more columns (`order_length_per_wire_m,
 order_length_m`), `DrumProposal::csv` its own (`ohl bom --drums-csv`).
 
+**Cost file version 3** (`.ohlcost`, 2026-12-02): `[order]` gains
+`jumper_overlap` (length ≥ 0, also per `[[order.cable]]`, which replaces
+it; `Order::jumper_overlap(cable)`; none by default) and
+`cut_at_every_strain_structure` (bool, default false); versions 1 and 2
+read unchanged (no overlap, not cut at every strain structure). With an
+overlap a jumper is two halves: `JumperLength::{overlap_m, pieces (2;
+1 without, not serialized), piece_length_m}`, its order length per wire
+= cut × (1 + percent / 100, with an allowance) + overlap, each piece
+half of it; `Bom::jumper_overlaps` (by wire type, m); a jumper role's
+`CableLength::order_length_m` given with an overlap alone;
+`Bom::jumper_notes()`. `Bom::wires_csv` has three more columns
+(`jumper_overlap_m,pieces,piece_length_m`, empty without an overlap).
+The drum proposal (`drums::propose(sections, jumpers, links, library,
+order)`) chains consecutive sections of one wire along
+`drums::continuations(line, sections, jumpers) -> [Link { a, b: (section
+index, end), jumper: Option<index>, structure }]` (same wire point, or a
+non-rigid jumper between two section ends, same wire type and bundle; a
+branch none), greedily in route order while the chain's order length
+(cut lengths × (1 + percent / 100) + 2 tails) fits a drum; none with
+`cut_at_every_strain_structure`. `DrumPiece` gains `sections`,
+`through`, `jumpers` (a chain) and `halves` (a jumper's half: no key,
+may share a drum; `DrumPiece::joint()`), `DrumProposal::cuts` (words)
+and `notes()`; `DrumProposal::csv` two more columns (`last_section,
+through`), `joint` `overlap` for a half. Each new field serialized only
+when present.
+
 **Wire library version 3** (2026-11-11, roadmap O22 item 6; the
 mechanism only): a wire type's optional law of creep at elevated
 temperature, `[cable.hot_creep]` — `Cable::hot_creep:

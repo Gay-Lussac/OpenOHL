@@ -24,7 +24,9 @@
 //!   their **order lengths** beside them (the cut lengths never change),
 //!   and with a maximum length per wire type (the wire library's
 //!   `max_length`, or the cost file's for an estimate) a **drum
-//!   proposal** ([`drums`]);
+//!   proposal** ([`drums`]); with the cost file's `jumper_overlap` each
+//!   jumper wire in **two overlapping halves** ([`JumperLength::
+//!   overlap_m`], 2026-12-02);
 //! - **hardware** by rule ([`cost::Hardware`]): spacers every so many
 //!   metres on bundles, dampers per subconductor and span;
 //! - **spans** between structures (stringing labour).
@@ -160,12 +162,32 @@ pub struct JumperLength {
     /// Its total, m: per wire × [`JumperLength::bundle`].
     pub length_m: f64,
     /// Order length per wire, m: the cut length × (1 + p) (a jumper is not
-    /// pulled through blocks: no tails); none without an allowance.
+    /// pulled through blocks: no tails), + the overlap of its two halves
+    /// with one ([`JumperLength::overlap_m`]); none without an allowance
+    /// or an overlap.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub order_length_per_wire_m: Option<f64>,
     /// Its order total, m: per wire × wires.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub order_length_m: Option<f64>,
+    /// The length its two halves overlap, m (the cost file's
+    /// `jumper_overlap`, decided 2026-12-02: "Two halves overlap"): each
+    /// wire is two pieces, one from each section's side, overlapping in
+    /// the middle where the clamps bind both; none: one piece.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overlap_m: Option<f64>,
+    /// Pieces per wire: 2 (halves) with an overlap, else 1.
+    #[serde(skip_serializing_if = "is_one")]
+    pub pieces: u32,
+    /// Each piece's length with an overlap, m: the order length per
+    /// wire / 2.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub piece_length_m: Option<f64>,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // serde's skip_serializing_if
+fn is_one(n: &u32) -> bool {
+    *n == 1
 }
 
 /// Hardware of one kind.
@@ -202,6 +224,10 @@ pub struct Bom {
     /// file's `[order]`), by wire type id; empty: nothing added.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub allowances: BTreeMap<String, cost::Allowance>,
+    /// The overlap of the jumper halves of each wire type that has one
+    /// (the cost file's `jumper_overlap`), m; empty: jumpers as one piece.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub jumper_overlaps: BTreeMap<String, f64>,
     /// The drum proposal (none: no wire type has a maximum length).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub drums: Option<drums::DrumProposal>,
@@ -459,6 +485,9 @@ pub fn bill_of_materials_ordered(
             length_m: total,
             order_length_per_wire_m: None,
             order_length_m: None,
+            overlap_m: None,
+            pieces: 1,
+            piece_length_m: None,
         });
     }
     // The order lengths (2026-12-02): beside the cut lengths, never in
@@ -472,18 +501,36 @@ pub fn bill_of_materials_ordered(
             allowances.insert(s.cable.clone(), a);
         }
     }
+    // A jumper in two overlapping halves (2026-12-02): + the overlap, two
+    // equal halves of that.
+    let mut jumper_overlaps = BTreeMap::new();
     for j in &mut jumpers {
-        if let Some(a) = order.allowance(&j.cable) {
-            let per = a.order_length(j.length_per_wire_m, 0);
-            j.order_length_per_wire_m = Some(per);
-            j.order_length_m = Some(per * f64::from(j.bundle));
-            allowances.insert(j.cable.clone(), a);
+        let allowance = order.allowance(&j.cable);
+        let overlap = order.jumper_overlap(&j.cable);
+        let mut per = match allowance {
+            Some(a) => {
+                allowances.insert(j.cable.clone(), a);
+                a.order_length(j.length_per_wire_m, 0)
+            }
+            None if overlap.is_some() => j.length_per_wire_m,
+            None => continue,
+        };
+        if let Some(o) = overlap {
+            per += o;
+            j.overlap_m = Some(o);
+            j.pieces = 2;
+            j.piece_length_m = Some(per / 2.0);
+            jumper_overlaps.insert(j.cable.clone(), o);
         }
+        j.order_length_per_wire_m = Some(per);
+        j.order_length_m = Some(per * f64::from(j.bundle));
     }
     let cables = cables
         .into_iter()
         .map(|((cable, role), (length_m, items))| {
-            let order_length_m = allowances.contains_key(&cable).then(|| {
+            let ordered = allowances.contains_key(&cable)
+                || (role == "jumper" && jumper_overlaps.contains_key(&cable));
+            let order_length_m = ordered.then(|| {
                 if role == "jumper" {
                     jumpers
                         .iter()
@@ -507,7 +554,14 @@ pub fn bill_of_materials_ordered(
             }
         })
         .collect();
-    let drums = drums::propose(&sections, &jumpers, library, order);
+    // Where a wire may run on through a strain structure from one drum
+    // (2026-12-02), unless the cost file cuts at every one.
+    let links = if order.cut_at_every_strain_structure {
+        Vec::new()
+    } else {
+        drums::continuations(line, &sections, &jumpers)
+    };
+    let drums = drums::propose(&sections, &jumpers, &links, library, order);
     let mut hw = Vec::new();
     if spacers > 0 {
         hw.push(HardwareCount {
@@ -532,14 +586,18 @@ pub fn bill_of_materials_ordered(
         spans: spans.len(),
         notes,
         allowances,
+        jumper_overlaps,
         drums,
     }
 }
 
 /// The header of [`Bom::wires_csv`] (the two order lengths added
-/// 2026-12-02, empty without an allowance).
+/// 2026-12-02, empty without an allowance; then a jumper's overlap, its
+/// pieces per wire and their length, 2026-12-02, empty without an
+/// overlap).
 pub const WIRES_CSV_HEADER: &str = "kind,id,from_structure,to_structure,cable,role,spans,wires,\
-length_per_wire_m,length_m,temperature_c,method,estimate,order_length_per_wire_m,order_length_m";
+length_per_wire_m,length_m,temperature_c,method,estimate,order_length_per_wire_m,order_length_m,\
+jumper_overlap_m,pieces,piece_length_m";
 
 /// What [`Bom::wires_text`] and the application say of the lengths
 /// without a stringing allowance: cut lengths, nothing added.
@@ -552,6 +610,15 @@ pub const ORDER_LENGTHS_NOTE: &str = "cut (unstressed) lengths, never changed; t
 lengths beside them add the cost file's stringing allowance ([order]): per wire, cut × (1 + \
 percent / 100) + 2 × tail, a jumper the percentage only; a wire type without one: nothing \
 added, no order length";
+
+/// What they say of the jumpers without an overlap (2026-12-02).
+pub const JUMPERS_ONE_PIECE_NOTE: &str =
+    "jumpers as one piece; set jumper_overlap for two overlapping halves";
+
+/// What they say of the jumpers with one.
+pub const JUMPER_HALVES_NOTE: &str = "a jumper with jumper_overlap is two pieces per wire, one \
+from each section's side, overlapping in the middle where the clamps bind both: order length = \
+cut × (1 + percent / 100) + overlap, two equal halves of that; its cut length is unchanged";
 
 fn opt_m(x: Option<f64>) -> String {
     x.map_or(String::new(), |v| format!("{v}"))
@@ -568,6 +635,20 @@ impl Bom {
         }
     }
 
+    /// What the jumpers are (2026-12-02): [`JUMPER_HALVES_NOTE`] when one
+    /// has an overlap, [`JUMPERS_ONE_PIECE_NOTE`] when one has none; empty
+    /// without jumpers.
+    pub fn jumper_notes(&self) -> Vec<&'static str> {
+        let mut out = Vec::new();
+        if self.jumpers.iter().any(|j| j.overlap_m.is_some()) {
+            out.push(JUMPER_HALVES_NOTE);
+        }
+        if self.jumpers.iter().any(|j| j.overlap_m.is_none()) {
+            out.push(JUMPERS_ONE_PIECE_NOTE);
+        }
+        out
+    }
+
     /// The wire lengths per section as CSV ([`WIRES_CSV_HEADER`]): one
     /// `section` row per section (its first and last structure, spans,
     /// wires = subconductors, the cut length per wire and the section's
@@ -581,7 +662,7 @@ impl Bom {
         for s in &self.sections {
             let _ = writeln!(
                 out,
-                "section,{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
+                "section,{},{},{},{},{},{},{},{},{},{},{},{},{},{},,,",
                 csv_field(&s.section),
                 csv_field(&s.from),
                 csv_field(&s.to),
@@ -601,7 +682,7 @@ impl Bom {
         for j in &self.jumpers {
             let _ = writeln!(
                 out,
-                "jumper,{},{},{},{},jumper,,{},{},{},,{},,{},{}",
+                "jumper,{},{},{},{},jumper,,{},{},{},,{},,{},{},{},{},{}",
                 csv_field(&j.jumper),
                 csv_field(&j.from),
                 csv_field(&j.to),
@@ -611,7 +692,14 @@ impl Bom {
                 j.length_m,
                 j.method,
                 opt_m(j.order_length_per_wire_m),
-                opt_m(j.order_length_m)
+                opt_m(j.order_length_m),
+                opt_m(j.overlap_m),
+                if j.overlap_m.is_some() {
+                    j.pieces.to_string()
+                } else {
+                    String::new()
+                },
+                opt_m(j.piece_length_m)
             );
         }
         for c in &self.cables {
@@ -630,7 +718,7 @@ impl Bom {
             };
             let _ = writeln!(
                 out,
-                "total,,,,{},{},{spans},,,{},,,{},,{}",
+                "total,,,,{},{},{spans},,,{},,,{},,{},,,",
                 csv_field(&c.cable),
                 csv_field(&c.role),
                 c.length_m,
@@ -650,7 +738,8 @@ impl Bom {
             return out;
         }
         let _ = writeln!(out, "Wire lengths per section ({}):", self.lengths_note());
-        let ordered = !self.allowances.is_empty();
+        let halves = !self.jumper_overlaps.is_empty();
+        let ordered = !self.allowances.is_empty() || halves;
         let order = |per: Option<f64>, total: Option<f64>| {
             let f = |x: Option<f64>| x.map_or("nothing added".to_owned(), |v| format!("{v:.1}"));
             [f(per), total.map_or(String::new(), |v| format!("{v:.1}"))]
@@ -669,9 +758,11 @@ impl Bom {
             "method",
             "order/wire m",
             "order total m",
+            "overlap m",
+            "pieces/wire",
         ]
         .map(str::to_owned);
-        let mut rows: Vec<[String; 13]> = vec![head];
+        let mut rows: Vec<[String; 15]> = vec![head];
         for s in &self.sections {
             let [op, ot] = order(s.order_length_per_wire_m, s.order_length_m);
             rows.push([
@@ -692,6 +783,8 @@ impl Bom {
                 },
                 op,
                 ot,
+                String::new(),
+                String::new(),
             ]);
         }
         for j in &self.jumpers {
@@ -710,10 +803,21 @@ impl Bom {
                 j.method.clone(),
                 op,
                 ot,
+                j.overlap_m.map_or(String::new(), |o| format!("{o:.2}")),
+                match j.piece_length_m {
+                    Some(l) => format!("{} × {l:.2} m", j.pieces),
+                    None => "1".to_owned(),
+                },
             ]);
         }
-        let shown = if ordered { 13 } else { 11 };
-        let mut width = [0usize; 13];
+        let shown = if halves {
+            15
+        } else if ordered {
+            13
+        } else {
+            11
+        };
+        let mut width = [0usize; 15];
         for r in &rows {
             for (k, c) in r.iter().enumerate() {
                 width[k] = width[k].max(c.chars().count());
@@ -758,6 +862,12 @@ impl Bom {
                 "  stringing allowance of {cable}: {} m per section end, {} %",
                 a.tail_m, a.percent
             );
+        }
+        for (cable, o) in &self.jumper_overlaps {
+            let _ = writeln!(out, "  jumper halves of {cable}: overlap {o} m");
+        }
+        for n in self.jumper_notes() {
+            let _ = writeln!(out, "  {n}");
         }
         out
     }
