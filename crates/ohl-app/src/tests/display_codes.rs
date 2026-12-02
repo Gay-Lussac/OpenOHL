@@ -303,6 +303,83 @@ fn bill_of_materials_and_spotting_windows() {
             vec![crate::selection::Selection::Jumper("J-T3-branch".into())]
         );
     }
+    // No stringing allowance in the example's cost file: the order
+    // lengths say so (2026-12-02).
+    harness.get_by_label("Order total [m]");
+    assert!(harness.query_all_by_label("nothing added").next().is_some());
+
+    // Options › Drums (2026-12-02): ticking it unticks Lengths per
+    // section (the menu stays open); without a maximum length for any wire
+    // type it says where to give one; with the cost file's (an [order]
+    // with a drum length and an allowance) the drum table, the drum
+    // lengths and the joints under it, the order lengths beside the cut
+    // lengths.
+    harness.get_by_label("Drums").click();
+    harness.run();
+    {
+        let w = &harness.state_mut().ready().unwrap().bom;
+        assert!(w.drums && !w.per_section);
+    }
+    harness.get_by_label("Drums");
+    harness.get_by_label(crate::bom::NO_DRUMS);
+    let dir = std::env::temp_dir().join(format!("ohl-app-bom-drums-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let costs = dir.join("costs.ohlcost");
+    std::fs::write(
+        &costs,
+        std::fs::read_to_string(ex.join("unit-costs.ohlcost")).unwrap()
+            + "\n[order]\ntail = \"15 m\"\n\n[[order.cable]]\nid = \"acsr-drake-26-7\"\n\
+               max_length = \"1000 m\"\n",
+    )
+    .unwrap();
+    {
+        let r = harness.state_mut().ready().unwrap();
+        r.bom.cost_path = Some(costs);
+        r.bom.start(&r.model, &egui::Context::default());
+    }
+    run_until(&mut harness, |a| {
+        let r = a.ready().unwrap();
+        r.bom.result.is_some() && !r.bom.running()
+    });
+    harness.run();
+    harness.get_by_label("On it");
+    harness.get_by_label("Drum lengths");
+    assert!(
+        harness
+            .query_all_by_label_contains("(cost file), by the order lengths")
+            .next()
+            .is_some()
+    );
+    assert!(
+        harness
+            .query_all_by_label_contains("Joint: section")
+            .next()
+            .is_some()
+    );
+    {
+        let r = harness.state_mut().ready().unwrap();
+        let e = r.bom.result.as_ref().unwrap().as_ref().unwrap();
+        let p = e.bom.drums.as_ref().unwrap();
+        // A drum's row selects the spans of the sections on it.
+        let picked = crate::bom::drum_target(&e.bom, 0);
+        let on: std::collections::BTreeSet<&str> =
+            p.drums[0].pieces.iter().map(|x| x.id.as_str()).collect();
+        assert!(!picked.is_empty());
+        assert!(picked.iter().all(|s| match s {
+            crate::selection::Selection::Span { section, .. } => on.contains(section.as_str()),
+            crate::selection::Selection::Jumper(j) => on.contains(j.as_str()),
+            _ => false,
+        }));
+        assert!(e.bom.cables.iter().all(|c| c.order_length_m.is_some()));
+    }
+    // Lengths per section again: Drums unticked; the order lengths shown.
+    harness.get_by_label("Lengths per section").click();
+    harness.run();
+    {
+        let w = &harness.state_mut().ready().unwrap().bom;
+        assert!(!w.drums && w.per_section);
+    }
+    assert!(harness.query_by_label("nothing added").is_none());
     harness.get_by_label("Lengths per section").click();
     harness.run();
     assert!(!harness.state_mut().ready().unwrap().bom.per_section);
@@ -311,6 +388,46 @@ fn bill_of_materials_and_spotting_windows() {
     harness.run();
     assert!(harness.query_by_label("Lengths per section").is_none());
     assert!(harness.query_by_label("Per wire [m]").is_none());
+    assert!(harness.query_by_label("On it").is_none());
+
+    // A row clicked, the Options menu still open (the click outside
+    // closes it): the section's spans selected, no popup left open, no
+    // focus kept, the window as large as before and under the menu bar;
+    // then the menu bar opens Line › Structures (the next step).
+    // 2026-12-02: the notes under the table wrapped past the room left to
+    // them, and the window grew at every repaint (a row click repaints)
+    // until egui moved it up over the menu bar, whose clicks then went to
+    // the window; they are in a scroll box of that room now.
+    let window = |h: &Harness<'_, App>| {
+        h.query_all_by_label("Bill of materials: wires")
+            .map(|n| n.rect())
+            .next()
+            .unwrap()
+    };
+    let before = window(&harness);
+    harness.get_by_label("Options").click();
+    harness.run();
+    harness.get_by_label("Lengths per section").click();
+    harness.run();
+    for _ in 0..3 {
+        harness.query_all_by_label("S2").next().unwrap().click();
+        harness.run();
+    }
+    let after = window(&harness);
+    assert_eq!(before, after);
+    assert!(after.min.y > harness.get_by_label("Line").rect().center().y);
+    {
+        let r = harness.state_mut().ready().unwrap();
+        assert!(
+            matches!(&r.selection, crate::selection::Selection::Span { section, .. } if section == "S2"),
+            "{:?}",
+            r.selection
+        );
+        assert_eq!(r.model.selected_also.len(), 3);
+    }
+    assert!(harness.query_by_label("Drums").is_none());
+    assert!(!egui::Popup::is_any_open(&harness.ctx));
+    assert_eq!(harness.ctx.memory(|m| m.focused()), None);
 
     // The menu: Line › Structures.
     crate::tests::line_menu(&mut harness, "Structures");
@@ -328,6 +445,7 @@ fn bill_of_materials_and_spotting_windows() {
     assert!(s.structures.len() >= 3);
     assert_eq!(line.structures.len(), s.structures.len());
     assert!(s.spans.iter().all(|x| x.clearance >= 7.0 - 1e-9));
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// Criteria › Design code: a design-code plugin's cases written into the

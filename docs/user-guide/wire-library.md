@@ -21,7 +21,7 @@ A `.ohlw` file is plain **TOML** text (any text editor works; editors highlight 
 | Field | Value | Meaning |
 |---|---|---|
 | `format` | `"ohl-wire"` | Identifies the file. Any other value is rejected. |
-| `version` | `3` | Format version (3: a wire type's law of creep at elevated temperature, `[cable.hot_creep]`, and the gap type, `bimetallic_behavior = "gap"`; 2: a wire type's `reference_temperature`; older files read unchanged, and a file needs the higher version only when a wire type of it uses the field). Newer versions than the program supports are rejected. |
+| `version` | `4` | Format version (4: a wire type's `max_length`; 3: a wire type's law of creep at elevated temperature, `[cable.hot_creep]`, and the gap type, `bimetallic_behavior = "gap"`; 2: a wire type's `reference_temperature`; older files read unchanged, and a file needs the higher version only when a wire type of it uses the field). Newer versions than the program supports are rejected. |
 
 ## `[[cable]]`
 
@@ -42,6 +42,7 @@ A `.ohlw` file is plain **TOML** text (any text editor works; editors highlight 
 | `creep_shift_tension` | `linear_creep_tension` | force | The creep weather case tension at which the stretch equals `creep_temperature_shift`. |
 | `bimetallic_behavior` | no (the line's choice) | `"compression"`, `"bird_cage"`, `"gap"` | Wire types with a core: what the outer strands do above the transition temperature (below). Not given: the line's bimetallic conductor model (Line › Criteria › Bimetallic conductor model; compression unless chosen otherwise). `"gap"` (wire library version 3): a gap-type conductor, below. |
 | `max_virtual_compression` | `bimetallic_behavior = "compression"` (default `"68947.4 MPa"`, 10⁷ psi: in practice no limit) | stress | The outer strands' largest virtual compressive stress. |
+| `max_length` | no (no limit) | length: `m`, `km`, `ft`, … (above 0) | The longest piece of the wire type delivered in one length — one drum (file version 4, 2026-12-02). The [bill of materials](bom-and-cost.md#the-drum-proposal) proposes how the sections' wires fill drums of this length (a longer wire is cut into pieces and the joint flagged); a cost file may replace it for one estimate. Read by no calculation; not given: no drum proposal, nothing checked. |
 
 ### Wire models
 

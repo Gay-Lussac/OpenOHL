@@ -8,6 +8,76 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-02 (Bill of materials: order lengths and the drum proposal)
+
+Built, in active development, not approved yet
+([bill of materials](../user-guide/bom-and-cost.md#order-lengths-and-drums),
+[wire library](../user-guide/wire-library.md)).
+
+- **Decision (2026-12-02):** "Yes go ahead with the recommendation" —
+  on the open question of the bill's stringing allowance: an optional
+  allowance in the cost file (metres per section end plus a
+  percentage), shown as its own order length, never added into the cut
+  length; an optional drum length per wire type that proposes how the
+  sections fill drums.
+- **Decision (2026-12-02):** "Make the drum proposal and in the wire
+  file accept a maximum length parameter that can be given so that we
+  already can define the limit at the wire level".
+- **The allowance**: the cost file's `[order]` (cost file version 2;
+  version 1 files read unchanged): `tail` (per section end and wire)
+  and `allowance_percent`, for every wire type, and `[[order.cable]]`
+  with a wire type's own (each field replacing the default on its own).
+  Order length per wire = cut length per wire × (1 + p / 100) + 2 ×
+  tail; a section's order total = per wire × wires; a jumper takes the
+  percentage only (it is not pulled through blocks). A wire type with
+  no allowance: nothing added, no order length (*nothing added* in the
+  window).
+- **Shown beside the cut lengths**, which never change (the bill
+  without an allowance is the same bit for bit): the window's totals
+  (*Order [m]*) and *Lengths per section* (*Order per wire [m]*, *Order
+  total [m]*), the text of `ohl bom`, `--wires-csv` (two more columns,
+  `order_length_per_wire_m,order_length_m`, empty without an
+  allowance), the JSON (fields written only when present). `--csv`
+  keeps its columns.
+- **Pricing**: the wire supply stays priced by the cut length;
+  `price_by_order_length = true` prices it by the order length (the
+  line named `…, order length`); off by default. The stringing labour
+  stays per metre of cut length.
+- **The maximum length at the wire level**: a wire type's optional
+  `max_length` in the wire library (version 4; older files read
+  unchanged), the longest piece delivered in one length (one drum);
+  read by no calculation. The app's wire library editor lists it with
+  its unit and help and saves the file at version 4. The cost file's
+  `[[order.cable]] max_length` replaces it for one estimate, said in
+  the output.
+- **The drum proposal** (with a maximum length; proposals only, no
+  length changed): each section's wires (every subconductor) and each
+  jumper's, by the order length (else the cut length), packed per wire
+  type by first-fit decreasing — a proposal, not an optimum. A wire
+  longer than a drum is cut into full drums and the rest, each joint
+  listed (a joint in a span is a design decision, never hidden).
+  Sections may share a drum (cut on site); a drum never carries two
+  pieces of one section (a bundle's wires are pulled together, each
+  from its own drum). In the window *Options › Drums* (a tick, the
+  menu stays open; it unticks *Lengths per section* and the other way
+  round): one row per drum (number, wire type, drum length, what is on
+  it, used, spare, joint), the drum lengths and their sources, the
+  joints and the wire types without a maximum length under it, a row
+  selecting the spans of the sections on it; in the text, `ohl bom
+  --drums-csv` (one row per piece) and the JSON (`drums`). Open
+  questions (sharing drums; how a long wire is cut, jumpers on drums),
+  each with a recommendation: [roadmap](../roadmap.md), the bill of
+  materials item.
+- **A row clicked, then the menu bar** (fixed): the notes under the
+  window's tables wrapped past the room the table left them, so the
+  window grew at every repaint — a row clicked repaints — until egui
+  moved it up over the menu bar, whose clicks then went to the window
+  (in the application as in the tests). What is under each table is
+  now in a scroll box of that room: the window keeps its size. The row
+  click itself leaves no popup open and no focus. The test clicks a
+  row (the Options menu still open), checks the window kept its size
+  and place, and opens *Line › Structures*.
+
 ## 2026-12-02 (Bill of materials: the wire lengths per section)
 
 Built, in active development, not approved yet
@@ -40,9 +110,9 @@ Built, in active development, not approved yet
 - **Cut lengths only**: nothing is added for stringing (tails, the wire
   in the blocks, a drum's spare); the report and the window say so.
   The section totals summed per wire type and role in the line's order
-  are the totals bit for bit (the same sums in the same order). Open
-  question with a recommendation: [roadmap](../roadmap.md), the bill
-  of materials item.
+  are the totals bit for bit (the same sums in the same order). The
+  stringing allowance: superseded on 2026-12-02, see [the newer
+  entry](#2026-12-02-bill-of-materials-order-lengths-and-the-drum-proposal).
 
 ## 2026-12-02 (Exported check reports: the span's structures beside each span)
 

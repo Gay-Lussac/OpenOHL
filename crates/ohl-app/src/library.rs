@@ -128,6 +128,14 @@ const CABLE: &[Field] = &[
         "bimetallic_behavior = compression: the largest virtual compressive stress of the outer \
          strands (actual stress × outer area / total area)",
     ),
+    (
+        "max_length",
+        "\"3000 m\"",
+        "the longest piece delivered in one length (one drum), a length (m, km, ft…): the bill \
+         of materials' drum proposal packs the sections' wires onto drums of this length (a \
+         longer wire is split, the joint flagged). Empty: no limit, nothing proposed. Read by \
+         no calculation (file version 4)",
+    ),
 ];
 
 const CASE: &[Field] = &[
@@ -1140,7 +1148,8 @@ impl LibraryPage {
     /// A wire library one of whose cables gives its `reference_temperature`
     /// is written at version 2, one with a law of creep at elevated
     /// temperature (`hot_creep`) or a gap-type conductor
-    /// (`bimetallic_behavior = "gap"`) at version 3
+    /// (`bimetallic_behavior = "gap"`) at version 3, one with a
+    /// `max_length` (2026-12-02) at version 4
     /// ([`ohl_cables::WIRE_FILE_VERSION`]): its `version` raised when
     /// lower; without one it keeps its version.
     fn raise_wire_version(&mut self) {
@@ -1159,7 +1168,9 @@ impl LibraryPage {
             .get("cable")
             .and_then(toml_edit::Item::as_array_of_tables)
             .is_some_and(|cables| cables.iter().any(|c| bimetallic_behavior(c) == "gap"));
-        let want = if gap || any("hot_creep") {
+        let want = if any("max_length") {
+            4
+        } else if gap || any("hot_creep") {
             3
         } else if any("reference_temperature") {
             2
@@ -2625,6 +2636,40 @@ mod tests {
             .find(|c| c.reference_temperature.is_some())
             .unwrap();
         assert!((first.mass_reference_temperature().celsius() - 15.0).abs() < 1e-12);
+    }
+
+    /// A wire type given its `max_length` (one drum, 2026-12-02) is saved
+    /// at version 4, and the library reads it.
+    #[test]
+    fn a_cable_with_its_max_length_is_saved_at_version_4() {
+        let dir = temp("wires-max-length");
+        let path = dir.join("wires.ohlw");
+        std::fs::copy(root().join("libraries/cables/acsr-examples.ohlw"), &path).unwrap();
+        let sources = Sources {
+            file: dir.join("line.ohl.json"),
+            library: Some(path.clone()),
+            ..Sources::default()
+        };
+        let mut page = LibraryPage::new(LibraryKind::Cables, &sources);
+        assert!(page.error.is_none(), "{:?}", page.error);
+        assert!(CABLE.iter().any(|f| f.0 == "max_length"));
+        let doc = page.edited.edit().unwrap();
+        doc["cable"]
+            .as_array_of_tables_mut()
+            .unwrap()
+            .get_mut(0)
+            .unwrap()["max_length"] = toml_edit::value("2500 m");
+        page.check();
+        assert!(page.error.is_none(), "{:?}", page.error);
+        page.save().unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("version = 4\n"), "{text}");
+        let mut lib = ohl_cables::Library::default();
+        lib.add_toml(&path, &text).unwrap();
+        assert!(
+            lib.iter()
+                .any(|c| c.max_length.is_some_and(|l| l.si() == 2500.0))
+        );
     }
 
     /// A load case given the structures' own wind (`[case.structure]`) is

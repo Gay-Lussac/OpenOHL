@@ -20,6 +20,7 @@ source = "Manufacturer X data sheet, rev. 2024-03"   # where the data comes from
 diameter = "28.14 mm"                       # REQUIRED overall diameter
 mass_per_length = "1.628 kg/m"              # REQUIRED mass (NOT weight): kg/m or lbm/ft
 rated_tensile_strength = "138.8 kN"         # REQUIRED RTS / RBS / UTS
+# max_length = "3000 m"                     # optional (version 4): the longest piece delivered in one length (one drum), for the bill of materials' drum proposal
 
 # Outer component (the whole cable for homogeneous conductors: AAC, AAAC, …)
 [cable.outer]

@@ -8,6 +8,10 @@
 //! export. *Options › Lengths per section* (decided 2026-12-02, for
 //! grouping the lengths into drums) shows one row per section and
 //! jumper instead, the totals per wire type and role under the table.
+//! With the cost file's stringing allowance (`[order]`, 2026-12-02) both
+//! tables show the order lengths beside the cut lengths; *Options ›
+//! Drums* shows the drum proposal (a maximum length per wire type: the
+//! wire library's `max_length`, or the cost file's).
 //! (The bill also counts structures, insulators and hardware; those parts
 //! are not offered yet.)
 
@@ -57,9 +61,12 @@ pub struct BomWindow {
     /// *Options › Lengths per section*: one row per section and jumper
     /// (else the totals per wire type and role).
     pub per_section: bool,
+    /// *Options › Drums*: the drum proposal (ticking it unticks
+    /// [`BomWindow::per_section`] and the other way round).
+    pub drums: bool,
     /// The table's rows, by the answers taken, the answer's lines and
-    /// [`BomWindow::per_section`].
-    rows: crate::check_ui::CachedRows<(u64, usize, bool)>,
+    /// the view (0 totals, 1 per section, 2 drums).
+    rows: crate::check_ui::CachedRows<(u64, usize, u8)>,
 }
 
 impl BomWindow {
@@ -92,7 +99,8 @@ impl BomWindow {
                     .as_ref()
                     .map(|c| c.hardware.clone())
                     .unwrap_or_default();
-                let bom = ohl_bom::bill_of_materials(&line, &library, &hardware);
+                let order = cost.as_ref().map(|c| c.order.clone()).unwrap_or_default();
+                let bom = ohl_bom::bill_of_materials_ordered(&line, &library, &hardware, &order);
                 only(CostEstimate::new(bom, cost.as_ref()), &CABLES)
             });
             let _ = tx.send(r);
@@ -212,8 +220,22 @@ impl BomWindow {
             }
             // A menu of ticks: ticking never closes it (2026-10-21).
             crate::menu::options_menu(ui, "Options", |ui| {
-                ui.checkbox(&mut self.per_section, "Lengths per section")
-                    .on_hover_text(PER_SECTION_HELP);
+                if ui
+                    .checkbox(&mut self.per_section, "Lengths per section")
+                    .on_hover_text(PER_SECTION_HELP)
+                    .changed()
+                    && self.per_section
+                {
+                    self.drums = false;
+                }
+                if ui
+                    .checkbox(&mut self.drums, "Drums")
+                    .on_hover_text(DRUMS_HELP)
+                    .changed()
+                    && self.drums
+                {
+                    self.per_section = false;
+                }
             });
         });
         if !self.status.is_empty() {
@@ -236,9 +258,24 @@ impl BomWindow {
             }
             Some(Ok(e)) => {
                 // Built once per answer and view, not every frame.
-                let per_section = self.per_section;
-                let key = (self.arrived, e.lines.len(), per_section);
-                if per_section {
+                let view = if self.drums {
+                    2
+                } else {
+                    u8::from(self.per_section)
+                };
+                let key = (self.arrived, e.lines.len(), view);
+                if view == 2 {
+                    match &e.bom.drums {
+                        Some(d) => {
+                            let rows = self.rows.get_or_build(key, || drum_rows(d));
+                            drum_table(ui, e, d, rows).map(|k| drum_target(&e.bom, k))
+                        }
+                        None => {
+                            ui.label(NO_DRUMS);
+                            None
+                        }
+                    }
+                } else if view == 1 {
                     let rows = self.rows.get_or_build(key, || section_rows(&e.bom));
                     section_table(ui, e, rows).map(|k| row_target(&e.bom, k))
                 } else {
@@ -255,8 +292,155 @@ impl BomWindow {
 pub const PER_SECTION_HELP: &str = "One row per section and jumper: its first and last \
 structure, wire type, role, spans, wires (subconductors), the cut length per wire and the \
 section's total; group by wire type to put sections on drums. The totals per wire type and \
-role stay under the table. Cut (unstressed) lengths: add the stringing allowance (tails, \
-sag in the blocks, drum spare) for ordering.";
+role stay under the table. Cut (unstressed) lengths; with the cost file's stringing allowance \
+([order]) the order lengths beside them (the cut lengths never change).";
+
+/// What *Drums* shows, on hover and in the user guide.
+pub const DRUMS_HELP: &str = "The drum proposal: each section's wires (by the order length \
+with a stringing allowance, else the cut length) put on drums of the wire type's maximum \
+length (the wire library's max_length, or the cost file's [[order.cable]] max_length for this \
+estimate). A wire longer than a drum is cut into pieces and the joint flagged. First-fit \
+decreasing: a proposal, not an optimum; no length is changed.";
+
+/// *Drums* without a maximum length for any wire type.
+pub const NO_DRUMS: &str = "No drum proposal: no wire type has a maximum length. Give one \
+in the wire library (max_length, the longest piece in one length) or in the cost file \
+([[order.cable]] max_length).";
+
+/// The sections and jumpers on drum row `k` of [`drum_rows`]: their
+/// spans and jumpers.
+pub(crate) fn drum_target(bom: &ohl_bom::Bom, k: usize) -> Vec<Selection> {
+    let Some(d) = bom.drums.as_ref().and_then(|p| p.drums.get(k)) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for p in &d.pieces {
+        let more = if p.kind == "jumper" {
+            vec![Selection::Jumper(p.id.clone())]
+        } else {
+            bom.sections
+                .iter()
+                .position(|s| s.section == p.id)
+                .map(|i| row_target(bom, i))
+                .unwrap_or_default()
+        };
+        for s in more {
+            if !out.contains(&s) {
+                out.push(s);
+            }
+        }
+    }
+    out
+}
+
+/// The columns of *Drums*.
+fn drum_cols() -> Vec<crate::check_ui::Col> {
+    use crate::check_ui::Col;
+    vec![
+        Col::num("Drum"),
+        Col::text("Wire type"),
+        Col::num("Drum length [m]").tip("The wire type's maximum length (one piece)"),
+        Col::text("On it").tip(
+            "The pieces put on it: section (or jumper), wire of its bundle, piece of a wire \
+             cut into several",
+        ),
+        Col::num("Used [m]"),
+        Col::num("Spare [m]"),
+        Col::text("Joint"),
+    ]
+}
+
+/// The rows of *Drums*: one per drum.
+fn drum_rows(p: &ohl_bom::drums::DrumProposal) -> Vec<crate::check_ui::Row> {
+    use crate::check_ui::{Cell, Row};
+    p.drums
+        .iter()
+        .map(|d| {
+            let joint = d.pieces.iter().any(|x| x.pieces > 1);
+            Row::new(
+                vec![
+                    Cell::num(Some(d.number as f64), 0),
+                    Cell::text(&d.cable),
+                    Cell::num(Some(d.max_length_m), 1),
+                    Cell::text(d.contents()),
+                    Cell::num(Some(d.used_m), 1),
+                    Cell::num(Some(d.spare_m), 1),
+                    if joint {
+                        Cell::text("joint")
+                            .bad(true)
+                            .tip("A piece of a wire cut into several: a joint in its section")
+                    } else {
+                        Cell::text("")
+                    },
+                ],
+                false,
+            )
+        })
+        .collect()
+}
+
+/// *Drums*: the table (grouped by wire type), the drum lengths and their
+/// sources, the joints and the wire types without a maximum length under
+/// it. The row clicked.
+fn drum_table(
+    ui: &mut egui::Ui,
+    e: &CostEstimate,
+    p: &ohl_bom::drums::DrumProposal,
+    rows: crate::check_ui::KeptRows<'_>,
+) -> Option<usize> {
+    let lines = p.limits.len() + 2 * p.joints.len() + usize::from(!p.without_limit.is_empty());
+    let below = UNDER_MIN.max(60.0 + 18.0 * lines as f32).min(UNDER_MAX);
+    let clicked = crate::check_ui::ResultTable::new("bom-drums", drum_cols())
+        .rows_kept(rows)
+        .no_filter()
+        .group_by(&[1])
+        .csv("bill-of-materials-drums-shown.csv")
+        .full_csv(
+            "bill-of-materials-drums.csv",
+            "One row per piece of wire on a drum (as ohl bom --drums-csv writes them)",
+            || p.csv(),
+        )
+        .below(below)
+        .ui(ui);
+    under_table(ui, "bom-under-drums", below, |ui| {
+        ui.strong("Drum lengths");
+        for l in p.limit_lines() {
+            ui.label(l);
+        }
+        for j in &p.joints {
+            ui.colored_label(ui.visuals().warn_fg_color, format!("Joint: {j}"));
+        }
+        if !p.without_limit.is_empty() {
+            ui.label(format!(
+                "No maximum length (not on drums): {}",
+                p.without_limit.join(", ")
+            ));
+        }
+        let note = ohl_bom::drums::PROPOSAL_NOTE;
+        let note = format!("{}{}.", note[..1].to_uppercase(), &note[1..]);
+        ui.label(egui::RichText::new(note).small().weak());
+        cut_lengths_note(ui, &e.bom);
+    });
+    clicked
+}
+
+/// The least and the most room under a table, px.
+const UNDER_MIN: f32 = 110.0;
+const UNDER_MAX: f32 = 220.0;
+
+/// What is under a table (totals, notes), in a scroll box of `below`
+/// less the separator: never taller than the room the table left, so the
+/// window does not grow (2026-12-02: wrapped notes grew it at every
+/// repaint — a row clicked repaints — until egui moved it up over the
+/// menu bar, whose clicks then went to the window).
+fn under_table(ui: &mut egui::Ui, id: &str, below: f32, add: impl FnOnce(&mut egui::Ui)) {
+    ui.separator();
+    egui::ScrollArea::vertical()
+        .id_salt(id)
+        .max_height((below - 16.0).max(40.0))
+        .auto_shrink([false, true])
+        .show(ui, add);
+}
 
 /// What row `k` of [`section_rows`] is about: a section's spans or a
 /// jumper.
@@ -291,7 +475,24 @@ fn section_cols() -> Vec<crate::check_ui::Col> {
         Col::num("Total [m]").tip("Per wire × wires"),
         Col::num("At [°C]").tip("The temperature the cut lengths are at"),
         Col::text("Method"),
+        Col::num("Order per wire [m]").tip(ORDER_TIP),
+        Col::num("Order total [m]").tip("Order per wire × wires"),
     ]
+}
+
+/// The order length columns' tip.
+const ORDER_TIP: &str = "The cut length per wire × (1 + percent / 100) + 2 × tail (a jumper: \
+the percentage only), by the cost file's stringing allowance ([order]); \"nothing added\": \
+none for this wire type";
+
+/// An order length's cell: "nothing added" without an allowance.
+fn order_cell(v: Option<f64>) -> crate::check_ui::Cell {
+    use crate::check_ui::Cell;
+    match v {
+        Some(v) => Cell::num(Some(v), 1),
+        None => Cell::text("nothing added")
+            .tip("No stringing allowance for this wire type in the cost file ([order])"),
+    }
 }
 
 /// The rows of *Lengths per section*: the sections in the line's order,
@@ -322,6 +523,8 @@ fn section_rows(bom: &ohl_bom::Bom) -> Vec<crate::check_ui::Row> {
                     Cell::num(Some(s.length_m), 1),
                     Cell::num(Some(s.temperature), 1),
                     method,
+                    order_cell(s.order_length_per_wire_m),
+                    order_cell(s.order_length_m),
                 ],
                 false,
             )
@@ -341,6 +544,8 @@ fn section_rows(bom: &ohl_bom::Bom) -> Vec<crate::check_ui::Row> {
                 Cell::num(Some(j.length_m), 1),
                 Cell::num(None, 1),
                 Cell::text(&j.method),
+                order_cell(j.order_length_per_wire_m),
+                order_cell(j.order_length_m),
             ],
             false,
         )
@@ -355,7 +560,9 @@ fn section_table(
     e: &CostEstimate,
     rows: crate::check_ui::KeptRows<'_>,
 ) -> Option<usize> {
-    let below = 40.0 + 18.0 * e.bom.cables.len() as f32;
+    let below = UNDER_MIN
+        .max(60.0 + 18.0 * e.bom.cables.len() as f32)
+        .min(UNDER_MAX);
     let bom = &e.bom;
     let clicked = crate::check_ui::ResultTable::new("bom-sections", section_cols())
         .rows_kept(rows)
@@ -370,19 +577,26 @@ fn section_table(
         )
         .below(below)
         .ui(ui);
-    ui.separator();
-    ui.strong("Totals per wire type and role");
-    for c in &e.bom.cables {
-        ui.label(format!("{} ({}): {:.1} m", c.cable, c.role, c.length_m));
-    }
-    cut_lengths_note(ui);
+    under_table(ui, "bom-under-sections", below, |ui| {
+        ui.strong("Totals per wire type and role");
+        for c in &e.bom.cables {
+            let order = c
+                .order_length_m
+                .map_or(String::new(), |o| format!("; order length {o:.1} m"));
+            ui.label(format!(
+                "{} ({}): {:.1} m{order}",
+                c.cable, c.role, c.length_m
+            ));
+        }
+        cut_lengths_note(ui, &e.bom);
+    });
     clicked
 }
 
-/// Under both tables: the lengths are cut lengths (nothing added for
-/// stringing; decided 2026-12-02).
-fn cut_lengths_note(ui: &mut egui::Ui) {
-    let note = ohl_bom::CUT_LENGTHS_NOTE;
+/// Under the tables: the lengths are cut lengths, the order lengths
+/// beside them with an allowance (2026-12-02).
+fn cut_lengths_note(ui: &mut egui::Ui, bom: &ohl_bom::Bom) {
+    let note = bom.lengths_note();
     let mut text = note[..1].to_uppercase();
     text.push_str(&note[1..]);
     text.push('.');
@@ -400,6 +614,11 @@ fn table_rows(e: &CostEstimate) -> Vec<crate::check_ui::Row> {
                 Cell::text(&l.item),
                 Cell::num(Some(l.quantity), if l.unit == "m" { 1 } else { 0 }),
                 Cell::text(&l.unit),
+                if l.unit == "m" {
+                    order_cell(l.order_quantity)
+                } else {
+                    Cell::text("")
+                },
             ];
             if e.priced {
                 cells.push(match l.unit_price {
@@ -427,6 +646,7 @@ fn table(ui: &mut egui::Ui, e: &CostEstimate, rows: crate::check_ui::KeptRows<'_
         Col::text("Item"),
         Col::num("Quantity"),
         Col::text("Unit"),
+        Col::num("Order [m]").tip(ORDER_TIP),
     ];
     if e.priced {
         cols.push(Col::num(format!("Unit price [{}]", currency.trim())));
@@ -437,25 +657,26 @@ fn table(ui: &mut egui::Ui, e: &CostEstimate, rows: crate::check_ui::KeptRows<'_
         .no_filter()
         .group_by(&[0])
         .csv("bill-of-materials-table.csv")
-        .below(108.0)
+        .below(UNDER_MIN + 20.0)
         .ui(ui);
-    ui.separator();
-    ui.label(format!("Spans between structures: {}", e.bom.spans));
-    cut_lengths_note(ui);
-    if e.priced {
-        ui.strong(format!("Total: {:.2}{currency}", e.total));
-        if !e.missing.is_empty() {
-            ui.colored_label(
-                ui.visuals().warn_fg_color,
-                format!(
-                    "{} item(s) without a price in the cost file",
-                    e.missing.len()
-                ),
-            )
-            .on_hover_text(e.missing.join("\n"));
+    under_table(ui, "bom-under-totals", UNDER_MIN + 20.0, |ui| {
+        ui.label(format!("Spans between structures: {}", e.bom.spans));
+        if e.priced {
+            ui.strong(format!("Total: {:.2}{currency}", e.total));
+            if !e.missing.is_empty() {
+                ui.colored_label(
+                    ui.visuals().warn_fg_color,
+                    format!(
+                        "{} item(s) without a price in the cost file",
+                        e.missing.len()
+                    ),
+                )
+                .on_hover_text(e.missing.join("\n"));
+            }
         }
-    }
-    for n in &e.bom.notes {
-        ui.label(egui::RichText::new(n).small().weak());
-    }
+        cut_lengths_note(ui, &e.bom);
+        for n in &e.bom.notes {
+            ui.label(egui::RichText::new(n).small().weak());
+        }
+    });
 }
