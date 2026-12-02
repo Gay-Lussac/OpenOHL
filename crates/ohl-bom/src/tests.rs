@@ -264,7 +264,7 @@ fn lengths_per_section_sum_to_the_totals() {
     let mut rows = csv.lines();
     assert_eq!(rows.next(), Some(WIRES_CSV_HEADER));
     let rows: Vec<Vec<&str>> = rows.map(|r| r.split(',').collect()).collect();
-    assert!(rows.iter().all(|r| r.len() == 13), "{csv}");
+    assert!(rows.iter().all(|r| r.len() == 15), "{csv}");
     assert_eq!(
         rows.len(),
         bom.sections.len() + bom.jumpers.len() + bom.cables.len()
@@ -283,9 +283,12 @@ fn lengths_per_section_sum_to_the_totals() {
     let conductor = bom.cables.iter().find(|c| c.role == "conductor").unwrap();
     assert_eq!(total[9].parse::<f64>().unwrap(), conductor.length_m);
 
+    // No allowance: the order lengths empty.
+    assert!(rows.iter().all(|r| r[13].is_empty() && r[14].is_empty()));
     let text = CostEstimate::new(bom.clone(), None).text();
     assert!(text.contains("Wire lengths per section"), "{text}");
     assert!(text.contains(CUT_LENGTHS_NOTE), "{text}");
+    assert!(!text.contains("order total m"), "{text}");
     assert!(text.contains(&format!("jumper {}", j.jumper)), "{text}");
 }
 
@@ -299,6 +302,265 @@ fn chord_lengths_are_flagged_as_an_estimate() {
     assert!(s1.estimate());
     let csv = bom.wires_csv();
     let row = csv.lines().find(|r| r.starts_with("section,S1,")).unwrap();
-    assert!(row.ends_with(",chord,yes"), "{row}");
+    assert!(row.ends_with(",chord,yes,,"), "{row}");
     assert!(bom.wires_text().contains("chord (estimate)"));
+}
+
+fn order(text: &str) -> cost::Order {
+    CostData::from_toml(text).unwrap().order
+}
+
+/// The shipped wire library with `max_length` given to the example
+/// conductor (wire library version 4).
+fn library_with_max_length(max: &str) -> ohl_cables::Library {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/cables");
+    let mut lib = ohl_cables::Library::default();
+    for e in std::fs::read_dir(&dir).unwrap() {
+        let p = e.unwrap().path();
+        if p.extension().is_some_and(|x| x == "ohlw") {
+            let text = std::fs::read_to_string(&p)
+                .unwrap()
+                .replace("version = 1\n", "version = 4\n")
+                .replace(
+                    "id = \"acsr-drake-26-7\"\n",
+                    &format!("id = \"acsr-drake-26-7\"\nmax_length = \"{max}\"\n"),
+                );
+            lib.add_toml(&p, &text).unwrap();
+        }
+    }
+    assert!(lib.skipped().is_empty(), "{:?}", lib.skipped());
+    lib
+}
+
+/// The stringing allowance (2026-12-02), by hand: per wire, cut × (1 +
+/// p / 100) + 2 × tail; a jumper the percentage only; the totals per wire
+/// × wires, summed per wire type and role. The cut lengths stay the same
+/// bit for bit; without an allowance (an `[order]` with only a drum
+/// length) the bill is the same bit for bit as before, no order length.
+#[test]
+fn order_lengths_by_hand_and_cut_lengths_unchanged() {
+    let mut line = typed_line();
+    line.sections[1].bundle = 2;
+    let hw = cost().hardware;
+    let plain = bill_of_materials(&line, &library(), &hw);
+    // An [order] without an allowance: nothing added, bit for bit.
+    let none = bill_of_materials_ordered(
+        &line,
+        &library(),
+        &hw,
+        &order("[[order.cable]]\nid = \"other\"\nmax_length = \"1 km\""),
+    );
+    assert_eq!(none, plain);
+    assert!(none.allowances.is_empty() && none.drums.is_none());
+    let json = serde_json::to_string(&plain).unwrap();
+    assert!(!json.contains("order_length") && !json.contains("drums"));
+
+    let o = order("[order]\ntail = \"15 m\"\nallowance_percent = 2.0");
+    let bom = bill_of_materials_ordered(&line, &library(), &hw, &o);
+    for (a, b) in bom.sections.iter().zip(&plain.sections) {
+        assert_eq!(a.length_per_wire_m.to_bits(), b.length_per_wire_m.to_bits());
+        assert_eq!(a.length_m.to_bits(), b.length_m.to_bits());
+        let per = a.length_per_wire_m * 1.02 + 30.0;
+        assert!((a.order_length_per_wire_m.unwrap() - per).abs() < 1e-9);
+        assert!((a.order_length_m.unwrap() - per * f64::from(a.bundle)).abs() < 1e-9);
+    }
+    let s2 = bom.sections.iter().find(|s| s.section == "S2").unwrap();
+    assert_eq!(
+        s2.order_length_m,
+        Some(s2.order_length_per_wire_m.unwrap() * 2.0)
+    );
+    let j = &bom.jumpers[0];
+    assert!((j.order_length_per_wire_m.unwrap() - j.length_per_wire_m * 1.02).abs() < 1e-12);
+    for (a, b) in bom.cables.iter().zip(&plain.cables) {
+        assert_eq!(a.length_m.to_bits(), b.length_m.to_bits());
+    }
+    let conductor = bom.cables.iter().find(|c| c.role == "conductor").unwrap();
+    let sum: f64 = bom.sections.iter().map(|s| s.order_length_m.unwrap()).sum();
+    assert_eq!(conductor.order_length_m, Some(sum));
+    assert_eq!(bom.allowances["acsr-drake-26-7"].tail_m, 15.0);
+
+    // The CSV's last two columns, the text's two columns and its note.
+    let csv = bom.wires_csv();
+    let row = csv.lines().find(|r| r.starts_with("section,S2,")).unwrap();
+    let cells: Vec<&str> = row.split(',').collect();
+    assert_eq!(
+        cells[14].parse::<f64>().unwrap(),
+        s2.order_length_m.unwrap()
+    );
+    let total = csv
+        .lines()
+        .find(|r| r.starts_with("total,") && r.contains(",conductor,"))
+        .unwrap();
+    assert_eq!(
+        total.split(',').nth(14).unwrap().parse::<f64>().unwrap(),
+        sum
+    );
+    let text = bom.wires_text();
+    assert!(text.contains(ORDER_LENGTHS_NOTE), "{text}");
+    assert!(text.contains("order total m"), "{text}");
+    assert!(
+        text.contains("stringing allowance of acsr-drake-26-7: 15 m"),
+        "{text}"
+    );
+
+    // Priced by the cut length (default), or by the order length.
+    let mut c = cost();
+    c.order = o.clone();
+    let e = CostEstimate::new(bom.clone(), Some(&c));
+    let wire = e
+        .lines
+        .iter()
+        .find(|l| l.category == "wire" && l.item == "acsr-drake-26-7 (conductor)")
+        .unwrap();
+    assert_eq!(wire.quantity, conductor.length_m);
+    assert_eq!(wire.order_quantity, Some(sum));
+    let stringing = e
+        .lines
+        .iter()
+        .find(|l| l.category == "stringing" && l.item == "acsr-drake-26-7 (conductor)")
+        .unwrap();
+    assert_eq!(stringing.quantity, conductor.length_m);
+    assert_eq!(stringing.order_quantity, Some(sum));
+    c.order.price_by_order_length = true;
+    let e = CostEstimate::new(bom, Some(&c));
+    let wire = e
+        .lines
+        .iter()
+        .find(|l| l.category == "wire" && l.item.starts_with("acsr-drake-26-7 (conductor)"))
+        .unwrap();
+    assert_eq!(wire.item, "acsr-drake-26-7 (conductor), order length");
+    assert_eq!(wire.quantity, sum);
+    assert_eq!(wire.amount, Some(sum * 6.2));
+}
+
+fn section(id: &str, bundle: u32, per_wire: f64) -> SectionLength {
+    SectionLength {
+        section: id.into(),
+        cable: "w".into(),
+        role: "conductor".into(),
+        from: String::new(),
+        to: String::new(),
+        bundle,
+        spans_m: vec![per_wire],
+        temperature: 15.0,
+        method: "given".into(),
+        length_per_wire_m: per_wire,
+        length_m: per_wire * f64::from(bundle),
+        order_length_per_wire_m: None,
+        order_length_m: None,
+    }
+}
+
+/// The drum proposal on an invented case, by hand: drums of 1000 m; A one
+/// wire of 600 m, B two wires of 450 m, C one wire of 2300 m (longer than
+/// a drum: 1000 + 1000 + 300, two joints, flagged), jumper J 20 m.
+/// First-fit decreasing: C 1/3 → drum 1, C 2/3 → drum 2, A → drum 3
+/// (spare 400), B wire 1 → drum 4 (450 > 400), B wire 2 → drum 5 (not
+/// with B's other wire), C 3/3 → drum 3 (spare 100), J → drum 3 (spare
+/// 80). No length changed.
+#[test]
+fn drum_proposal_by_hand() {
+    let sections = vec![
+        section("A", 1, 600.0),
+        section("B", 2, 450.0),
+        section("C", 1, 2300.0),
+    ];
+    let jumpers = vec![JumperLength {
+        jumper: "J".into(),
+        cable: "w".into(),
+        from: String::new(),
+        to: String::new(),
+        bundle: 1,
+        method: "given".into(),
+        length_per_wire_m: 20.0,
+        length_m: 20.0,
+        order_length_per_wire_m: None,
+        order_length_m: None,
+    }];
+    let o = order("[[order.cable]]\nid = \"w\"\nmax_length = \"1000 m\"");
+    let lib = ohl_cables::Library::default();
+    let p = drums::propose(&sections, &jumpers, &lib, &o).unwrap();
+    assert_eq!(p.limits.len(), 1);
+    assert_eq!(p.limits[0].source, "cost file");
+    assert_eq!(p.limits[0].lengths, "cut length");
+    let on: Vec<String> = p.drums.iter().map(drums::Drum::contents).collect();
+    assert_eq!(
+        on,
+        [
+            "C wire 1 piece 1/3",
+            "C wire 1 piece 2/3",
+            "A wire 1; C wire 1 piece 3/3; jumper J wire 1",
+            "B wire 1",
+            "B wire 2",
+        ]
+    );
+    let d3 = &p.drums[2];
+    assert_eq!((d3.number, d3.used_m, d3.spare_m), (3, 920.0, 80.0));
+    assert_eq!((p.drums[0].used_m, p.drums[0].spare_m), (1000.0, 0.0));
+    assert_eq!(p.joints.len(), 1);
+    assert!(
+        p.joints[0].starts_with("section C: its wire 2300.0 m"),
+        "{:?}",
+        p.joints
+    );
+    assert!(p.joints[0].contains("3 pieces, 2 joints per wire"));
+    // Every metre on a drum, once.
+    let on_drums: f64 = p.drums.iter().map(|d| d.used_m).sum();
+    assert_eq!(on_drums, 600.0 + 900.0 + 2300.0 + 20.0);
+    let csv = p.csv();
+    assert_eq!(csv.lines().next(), Some(drums::DRUMS_CSV_HEADER));
+    assert_eq!(csv.lines().count(), 1 + 7);
+    assert!(
+        csv.lines()
+            .any(|r| r == "3,w,1000,section,C,1,3,3,300,920,80,yes"),
+        "{csv}"
+    );
+    let text = p.text();
+    assert!(text.contains(drums::PROPOSAL_NOTE) && text.contains("joint: section C"));
+    // No maximum length anywhere: no proposal.
+    assert!(drums::propose(&sections, &jumpers, &lib, &cost::Order::default()).is_none());
+}
+
+/// The drum length from the wire library (version 4's `max_length`), by
+/// the order lengths with an allowance; the cost file's replaces it for
+/// the estimate, said in the output; the lengths unchanged.
+#[test]
+fn drum_length_from_the_wire_library_or_the_cost_file() {
+    let line = typed_line();
+    let hw = cost().hardware;
+    let lib = library_with_max_length("3 km");
+    let plain = bill_of_materials(&line, &library(), &hw);
+    let bom = bill_of_materials(&line, &lib, &hw);
+    assert_eq!(bom.sections, plain.sections);
+    assert_eq!(bom.cables, plain.cables);
+    let p = bom.drums.as_ref().unwrap();
+    assert_eq!(p.limits[0].source, "wire library");
+    assert_eq!(p.limits[0].max_length_m, 3000.0);
+    assert!(p.joints.is_empty(), "{:?}", p.joints);
+    let pieces: usize = p.drums.iter().map(|d| d.pieces.len()).sum();
+    assert_eq!(pieces, bom.sections.len() + bom.jumpers.len());
+    let text = CostEstimate::new(bom.clone(), None).text();
+    assert!(text.contains("Drum proposal"), "{text}");
+    assert!(
+        text.contains("(wire library), by the cut lengths"),
+        "{text}"
+    );
+
+    let o = order(
+        "[order]\ntail = \"10 m\"\n[[order.cable]]\nid = \"acsr-drake-26-7\"\nmax_length = \"500 m\"",
+    );
+    let bom = bill_of_materials_ordered(&line, &lib, &hw, &o);
+    let p = bom.drums.as_ref().unwrap();
+    assert_eq!(p.limits[0].source, "cost file");
+    assert_eq!(p.limits[0].replaced_m, Some(3000.0));
+    assert_eq!(p.limits[0].lengths, "order length");
+    assert!(!p.joints.is_empty());
+    assert!(p.drums.iter().all(|d| d.used_m <= 500.0 + 1e-6));
+    let on: f64 = p.drums.iter().map(|d| d.used_m).sum();
+    let ordered: f64 = bom.cables.iter().map(|c| c.order_length_m.unwrap()).sum();
+    assert!((on - ordered).abs() < 1e-6, "{on} {ordered}");
+    assert!(
+        p.text()
+            .contains("cost file; the wire library's 3000.0 m replaced")
+    );
 }

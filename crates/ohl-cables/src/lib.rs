@@ -175,6 +175,13 @@ pub struct Cable {
     /// no law is built in ([`hot_creep`]).
     #[serde(default)]
     pub hot_creep: Option<hot_creep::HotCreep>,
+    /// The longest piece of it delivered in one length — one drum (wire
+    /// library version 4, 2026-12-02): the bill of materials' drum
+    /// proposal packs the sections' wires onto drums of this length
+    /// (`ohl_bom`). None: no limit, nothing proposed or checked. Read by no
+    /// calculation.
+    #[serde(default)]
+    pub max_length: Option<Length>,
 }
 
 /// The bimetallic conductor model of a line: what the outer strands of its
@@ -769,6 +776,12 @@ impl Cable {
         {
             return Err(error(e));
         }
+        if self
+            .max_length
+            .is_some_and(|l| !(l.si().is_finite() && l.si() > 0.0))
+        {
+            return Err(error("max_length must be a length above 0".into()));
+        }
         if let Some(t) = self.reference_temperature
             && !(-100.0..=300.0).contains(&t.celsius())
         {
@@ -863,14 +876,17 @@ pub const WIRE_FILE_EXTENSION: &str = "ohlw";
 /// Value of the optional `format` header of wire libraries.
 pub const WIRE_FILE_FORMAT: &str = "ohl-wire";
 
-/// Latest wire library format version: 3 adds a cable's optional law of
+/// Latest wire library format version: 4 adds a cable's optional
+/// `max_length` (the longest piece delivered in one length, one drum;
+/// [`Cable::max_length`], 2026-12-02) — a file is of version 4 only when a
+/// cable of it gives one; 3 adds a cable's optional law of
 /// creep at elevated temperature (`[cable.hot_creep]`,
 /// [`hot_creep::HotCreep`]; roadmap O22 item 6, 2026-11-11) and the
 /// gap-type conductor (`bimetallic_behavior = "gap"`,
 /// [`BimetallicBehavior::Gap`]; roadmap O22 item 7, the same raise) — a
 /// file is of version 3 only when a cable of it uses one; 2 adds a cable's optional
 /// `reference_temperature` (of its mass per length).
-pub const WIRE_FILE_VERSION: u32 = 3;
+pub const WIRE_FILE_VERSION: u32 = 4;
 
 /// The temperature of a data sheet's mass per length when the cable does
 /// not give one, °C (decision 2026-10-21).
@@ -1318,6 +1334,36 @@ mod tests {
         assert_close(c.mass_reference_temperature().celsius(), 15.0, 1e-12);
         let e = refused(&text("500 °C")).unwrap();
         assert!(e.contains("reference_temperature"), "{e}");
+    }
+
+    /// A wire type's `max_length` (wire library version 4, 2026-12-02):
+    /// read with its unit, checked above 0; a file without it (version 1,
+    /// as the shipped ones) reads unchanged, every wire type without a
+    /// limit.
+    #[test]
+    fn max_length_is_read_and_checked() {
+        let text = |version: u32, l: &str| {
+            format!(
+                "format = \"ohl-wire\"\nversion = {version}\n[[cable]]\nid = \"c\"\nname = \"c\"\n\
+                 kind = \"aaac\"\ndiameter = \"28 mm\"\nmass_per_length = \"1.6 kg/m\"\n\
+                 {l}rated_tensile_strength = \"120 kN\"\n\
+                 outer = {{ area = \"400 mm²\", modulus = \"75 GPa\", thermal_expansion = 20e-6 }}\n"
+            )
+        };
+        let mut lib = Library::default();
+        lib.add_toml(Path::new("a.ohlw"), &text(4, "max_length = \"2.5 km\"\n"))
+            .unwrap();
+        assert_close(lib.get("c").unwrap().max_length.unwrap().si(), 2500.0, 1e-9);
+        let e = refused(&text(4, "max_length = \"0 m\"\n")).unwrap();
+        assert!(e.contains("max_length"), "{e}");
+        let mut old = Library::default();
+        old.add_toml(Path::new("b.ohlw"), &text(1, "")).unwrap();
+        assert_eq!(old.get("c").unwrap().max_length, None);
+        let shipped = Library::load_dir(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/cables"),
+        )
+        .unwrap();
+        assert!(shipped.iter().all(|c| c.max_length.is_none()));
     }
 
     #[test]

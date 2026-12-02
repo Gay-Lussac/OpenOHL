@@ -1277,7 +1277,7 @@ One directory per kind; TOML with units in the values. Each item has an
 
 | Kind (`LibraryKind`) | Extension | Format id | Items per file | Rust type | Guide |
 |---|---|---|---|---|---|
-| `Cables` | `.ohlw` | `ohl-wire` (version 3: a wire type's optional `[cable.hot_creep]` and `bimetallic_behavior = "gap"`; 2: its optional `reference_temperature`) | several (`[[cable]]`) | `ohl_cables::Cable` | [Wire library](../user-guide/wire-library.md) |
+| `Cables` | `.ohlw` | `ohl-wire` (version 4: a wire type's optional `max_length`; 3: its optional `[cable.hot_creep]` and `bimetallic_behavior = "gap"`; 2: its optional `reference_temperature`) | several (`[[cable]]`) | `ohl_cables::Cable` | [Wire library](../user-guide/wire-library.md) |
 | `Insulators` | `.ohli` | `ohl-insulator` | one | `ohl_structures::InsulatorAssembly` | [Structure library](../user-guide/structure-library.md#insulator-assemblies-ohli) |
 | `StructureTypes` | `.ohls` | `ohl-structure` | one | `ohl_structures::StructureType` | [Structure library](../user-guide/structure-library.md) |
 | (structure templates: shipped `libraries/structure-templates`, the project's `Structure templates` folder — the folders' names before 2026-10-21, `pylon-templates`, `Pylon templates`, `PylonTemplates/`, still read; not kept in the project file) | `.ohlpt` | `ohl-structure-template` (`ohl-pylon-template` before 2026-10-21, read) | one | `ohl_structures::templates::PylonTemplate` | [Structure templates](../user-guide/structure-library.md#structure-templates-ohlpt) |
@@ -1301,6 +1301,37 @@ metre at the stringing temperature from it (`Cable::weight_at`,
 wire types' mass at 20 °C). The app's wire library editor raises a file to 2
 when one of its wire types gives the field (`LibraryPage::save`); without it a
 file keeps its version.
+
+**Wire library version 4** (2026-12-02): a wire type's optional
+`max_length` (`Cable::max_length`, `Option<Length>`, above 0), the
+longest piece delivered in one length — one drum. Read by no
+calculation: only the bill of materials' drum proposal
+(`ohl_bom::drums::propose`) takes it; the cost file's `[[order.cable]]
+max_length` (cost file version 2) replaces it for one estimate
+(`DrumLimit::{source, replaced_m}`). None: no limit, nothing proposed or
+checked. Older files read unchanged; an older program refuses a file of
+version 4 (newer). The app's wire library editor lists the field (with
+its unit and help) and raises a file to 4 when a wire type has it
+(`raise_wire_version`). The JSON schema `ohl-wire-1` does not hold it.
+
+**Cost file version 2** (`.ohlcost`, 2026-12-02): an optional `[order]`
+(`ohl_bom::cost::Order`: `tail` (length), `allowance_percent`,
+`price_by_order_length` (default false), `[[order.cable]]`
+`OrderCable { id, tail, allowance_percent, max_length }`); version 1
+files read unchanged (`CostData::order` default: nothing added). The
+bill (`ohl_bom::bill_of_materials_ordered(line, library, hardware,
+order)`; `bill_of_materials` is it with no `[order]`) gains, beside the
+cut lengths that never change, `SectionLength`/`JumperLength::
+{order_length_per_wire_m, order_length_m}`, `CableLength::
+order_length_m`, `Bom::allowances` (by wire type, `Allowance { tail_m,
+percent }`: per wire cut × (1 + percent / 100) + 2 × tail, a jumper the
+percentage only), `CostLine::order_quantity`, and `Bom::drums:
+Option<DrumProposal { limits, drums, joints, without_limit }>` (first-fit
+decreasing per wire type; a wire longer than a drum cut into pieces, its
+joints listed; sections may share a drum, never two pieces of one
+section). Serialized only when present (the JSON otherwise as before).
+`Bom::wires_csv` has two more columns (`order_length_per_wire_m,
+order_length_m`), `DrumProposal::csv` its own (`ohl bom --drums-csv`).
 
 **Wire library version 3** (2026-11-11, roadmap O22 item 6; the
 mechanism only): a wire type's optional law of creep at elevated

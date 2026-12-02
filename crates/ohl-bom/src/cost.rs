@@ -7,7 +7,7 @@
 //!
 //! ```toml
 //! format = "ohl-cost"
-//! version = 1
+//! version = 2
 //! name = "Example unit costs (invented)"
 //! currency = "EUR"
 //!
@@ -40,7 +40,26 @@
 //! [[fixed]]
 //! item = "Site establishment"
 //! price = 25000.0
+//!
+//! [order]                  # optional (version 2): what is ordered
+//! tail = "15 m"            # per section end and wire (both ends: twice)
+//! allowance_percent = 1.0  # of the cut length
+//! price_by_order_length = false   # supply by the cut length (default)
+//!
+//! [[order.cable]]          # one wire type's own (optional)
+//! id = "acsr-drake-26-7"
+//! tail = "20 m"            # replaces order.tail for it
+//! max_length = "2500 m"    # one drum, for this estimate: replaces the
+//!                          # wire library's max_length
 //! ```
+//!
+//! `[order]` (2026-12-02) adds a stringing allowance to the bill's cut
+//! lengths, shown as their own *order lengths* (the cut lengths never
+//! change): per wire, cut length × (1 + `allowance_percent` / 100) + 2 ×
+//! `tail`; a jumper takes the percentage only (it is not pulled through
+//! blocks). A wire type with neither (its own nor the defaults) has no
+//! allowance: nothing is added and no order length given. The wire supply
+//! is priced by the cut length unless `price_by_order_length = true`.
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -50,8 +69,11 @@ use serde::Deserialize;
 
 /// `format` of a cost file.
 pub const COST_FILE_FORMAT: &str = "ohl-cost";
-/// Newest format version read.
-pub const COST_FILE_VERSION: u32 = 1;
+/// Newest format version read: 2 adds `[order]` (the stringing
+/// allowance, the drum length per wire type, [`Order`]; 2026-12-02) — a
+/// file needs it only when it has `[order]`; files of version 1 read
+/// unchanged.
+pub const COST_FILE_VERSION: u32 = 2;
 /// File extension of cost files.
 pub const COST_FILE_EXTENSION: &str = "ohlcost";
 
@@ -142,6 +164,121 @@ pub struct FixedItem {
     pub price: f64,
 }
 
+/// What is ordered (`[order]`, cost file version 2, 2026-12-02): the
+/// stringing allowance added to the cut lengths as their own order
+/// lengths, and the drum length per wire type for this estimate.
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Order {
+    /// Per section end and wire, every wire type without its own (both
+    /// ends: twice per wire).
+    #[serde(default)]
+    pub tail: Option<Length>,
+    /// Of the cut length, %, every wire type without its own.
+    #[serde(default)]
+    pub allowance_percent: Option<f64>,
+    /// Price the wire supply by the order length (default: the cut
+    /// length, as before).
+    #[serde(default)]
+    pub price_by_order_length: bool,
+    /// Per wire type.
+    #[serde(rename = "cable", default)]
+    pub cables: Vec<OrderCable>,
+}
+
+/// One wire type's own allowance and drum length (`[[order.cable]]`).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OrderCable {
+    /// Wire type id.
+    pub id: String,
+    /// Per section end and wire (replaces [`Order::tail`]).
+    #[serde(default)]
+    pub tail: Option<Length>,
+    /// Of the cut length, % (replaces [`Order::allowance_percent`]).
+    #[serde(default)]
+    pub allowance_percent: Option<f64>,
+    /// The longest piece in one length (one drum) for this estimate:
+    /// replaces the wire library's `max_length`.
+    #[serde(default)]
+    pub max_length: Option<Length>,
+}
+
+/// A wire type's stringing allowance.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
+pub struct Allowance {
+    /// Per section end and wire, m.
+    pub tail_m: f64,
+    /// Of the cut length, %.
+    pub percent: f64,
+}
+
+impl Allowance {
+    /// The order length of one wire whose cut length is `cut`, m, with
+    /// `ends` tails (2 for a section, 0 for a jumper).
+    pub fn order_length(&self, cut: f64, ends: u32) -> f64 {
+        cut * (1.0 + self.percent / 100.0) + f64::from(ends) * self.tail_m
+    }
+}
+
+impl Order {
+    /// The allowance of wire type `cable`: its own tail and percentage,
+    /// else the defaults, each on its own; none when neither is given
+    /// (nothing added).
+    pub fn allowance(&self, cable: &str) -> Option<Allowance> {
+        let own = self.cables.iter().find(|c| c.id == cable);
+        let tail = own.and_then(|c| c.tail).or(self.tail);
+        let percent = own
+            .and_then(|c| c.allowance_percent)
+            .or(self.allowance_percent);
+        (tail.is_some() || percent.is_some()).then(|| Allowance {
+            tail_m: tail.map_or(0.0, |t| t.si()),
+            percent: percent.unwrap_or(0.0),
+        })
+    }
+
+    /// The drum length this file gives wire type `cable`, m.
+    pub fn max_length(&self, cable: &str) -> Option<f64> {
+        self.cables
+            .iter()
+            .find(|c| c.id == cable)
+            .and_then(|c| c.max_length)
+            .map(|l| l.si())
+    }
+
+    fn check(&self) -> Result<(), String> {
+        let tail = |what: String, t: Option<Length>| match t {
+            Some(t) if !(t.si().is_finite() && t.si() >= 0.0) => {
+                Err(format!("{what}: tail must be a length ≥ 0"))
+            }
+            _ => Ok(()),
+        };
+        let percent = |what: String, p: Option<f64>| match p {
+            Some(p) if !(p.is_finite() && p >= 0.0) => {
+                Err(format!("{what}: allowance_percent must be a number ≥ 0"))
+            }
+            _ => Ok(()),
+        };
+        tail("order".into(), self.tail)?;
+        percent("order".into(), self.allowance_percent)?;
+        let mut seen = std::collections::BTreeSet::new();
+        for c in &self.cables {
+            let what = format!("order, wire type {}", c.id);
+            if !seen.insert(c.id.as_str()) {
+                return Err(format!("{what} given twice"));
+            }
+            tail(what.clone(), c.tail)?;
+            percent(what.clone(), c.allowance_percent)?;
+            if c.max_length
+                .is_some_and(|l| !(l.si().is_finite() && l.si() > 0.0))
+            {
+                return Err(format!("{what}: max_length must be a length above 0"));
+            }
+        }
+        Ok(())
+    }
+}
+
 /// A cost file.
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -176,6 +313,10 @@ pub struct CostData {
     /// Fixed items.
     #[serde(rename = "fixed", default)]
     pub fixed: Vec<FixedItem>,
+    /// What is ordered: the stringing allowance and drum lengths
+    /// (version 2; none: nothing added).
+    #[serde(default)]
+    pub order: Order,
 }
 
 impl CostData {
@@ -261,7 +402,7 @@ impl CostData {
         for f in &self.fixed {
             price(format!("fixed item {}", f.item), f.price)?;
         }
-        Ok(())
+        self.order.check()
     }
 
     /// The prices of a structure type.
@@ -325,6 +466,47 @@ mod tests {
         assert_eq!(c.structure_total("type-02", None), Some(51000.0));
         assert_eq!(c.hardware.spacer_interval.unwrap().si(), 60.0);
         assert_eq!(c.cable("acsr-drake-26-7").unwrap().price_per_m, 7.5);
+        // The allowance: the wire type's own tail, the default percentage.
+        let a = c.order.allowance("acsr-drake-26-7").unwrap();
+        assert_eq!((a.tail_m, a.percent), (20.0, 1.0));
+        let other = c.order.allowance("other").unwrap();
+        assert_eq!((other.tail_m, other.percent), (15.0, 1.0));
+        assert_eq!(c.order.max_length("acsr-drake-26-7"), Some(2500.0));
+        assert_eq!(c.order.max_length("other"), None);
+        assert!(!c.order.price_by_order_length);
+    }
+
+    /// `[order]` (version 2, 2026-12-02): a file without it (version 1)
+    /// reads as before, no allowance for any wire type; by hand, 1000 m
+    /// cut with 2 % and 10 m tails: 1000 × 1.02 + 2 × 10 = 1040 m; a
+    /// jumper (no tails) 10 m → 10.2 m; bad values refused.
+    #[test]
+    fn order_allowance_by_hand_and_old_files() {
+        let old = CostData::from_toml(
+            "format = \"ohl-cost\"\nversion = 1\n[[cable]]\nid = \"a\"\nprice_per_m = 2.0",
+        )
+        .unwrap();
+        assert_eq!(old.order, Order::default());
+        assert_eq!(old.order.allowance("a"), None);
+        let c = CostData::from_toml(
+            "version = 2\n[order]\nallowance_percent = 2.0\n[[order.cable]]\nid = \"a\"\n\
+             tail = \"10 m\"\n[[order.cable]]\nid = \"b\"\nmax_length = \"2 km\"",
+        )
+        .unwrap();
+        let a = c.order.allowance("a").unwrap();
+        assert_eq!(a.order_length(1000.0, 2), 1040.0);
+        assert!((a.order_length(10.0, 0) - 10.2).abs() < 1e-12);
+        let b = c.order.allowance("b").unwrap();
+        assert_eq!((b.tail_m, b.percent), (0.0, 2.0));
+        assert_eq!(c.order.max_length("b"), Some(2000.0));
+        assert!(CostData::from_toml("[order]\ntail = \"-1 m\"").is_err());
+        assert!(CostData::from_toml("[order]\nallowance_percent = -1.0").is_err());
+        assert!(CostData::from_toml("[[order.cable]]\nid = \"a\"\nmax_length = \"0 m\"").is_err());
+        assert!(
+            CostData::from_toml("[[order.cable]]\nid = \"a\"\n[[order.cable]]\nid = \"a\"")
+                .is_err()
+        );
+        assert!(CostData::from_toml("[order]\nunknown = 1").is_err());
     }
 
     #[test]

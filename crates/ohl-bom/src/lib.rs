@@ -19,7 +19,12 @@
 //!   plus the parabolic sag allowance \\( 8 d^2 / 3 c \\); also per section
 //!   and jumper ([`Bom::sections`], [`Bom::jumpers`], written by
 //!   [`Bom::wires_csv`] and [`Bom::wires_text`]; 2026-12-02, for grouping
-//!   them into drums), cut lengths with no stringing allowance;
+//!   them into drums), cut lengths; with the cost file's stringing
+//!   allowance ([`cost::Order`], [`bill_of_materials_ordered`]) also
+//!   their **order lengths** beside them (the cut lengths never change),
+//!   and with a maximum length per wire type (the wire library's
+//!   `max_length`, or the cost file's for an estimate) a **drum
+//!   proposal** ([`drums`]);
 //! - **hardware** by rule ([`cost::Hardware`]): spacers every so many
 //!   metres on bundles, dampers per subconductor and span;
 //! - **spans** between structures (stringing labour).
@@ -33,6 +38,7 @@
 //! materials (joint details stage 4.6).
 
 pub mod cost;
+pub mod drums;
 pub mod structure;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -78,6 +84,11 @@ pub struct CableLength {
     pub length_m: f64,
     /// Sections or jumpers counted.
     pub items: usize,
+    /// The order length, m: the order totals of its sections (or
+    /// jumpers) summed; none without a stringing allowance for the wire
+    /// type (nothing added).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order_length_m: Option<f64>,
 }
 
 /// The cut length of one section (one phase or one earth wire): the
@@ -111,6 +122,14 @@ pub struct SectionLength {
     /// The section's total, m: per wire × [`SectionLength::bundle`] (as
     /// added to its cable's [`CableLength::length_m`]).
     pub length_m: f64,
+    /// Order length per wire, m: the cut length per wire × (1 + p) + 2 ×
+    /// tail ([`cost::Allowance`]); none without an allowance for the wire
+    /// type.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order_length_per_wire_m: Option<f64>,
+    /// The section's order total, m: per wire × wires.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order_length_m: Option<f64>,
 }
 
 impl SectionLength {
@@ -140,6 +159,13 @@ pub struct JumperLength {
     pub length_per_wire_m: f64,
     /// Its total, m: per wire × [`JumperLength::bundle`].
     pub length_m: f64,
+    /// Order length per wire, m: the cut length × (1 + p) (a jumper is not
+    /// pulled through blocks: no tails); none without an allowance.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order_length_per_wire_m: Option<f64>,
+    /// Its order total, m: per wire × wires.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order_length_m: Option<f64>,
 }
 
 /// Hardware of one kind.
@@ -172,6 +198,13 @@ pub struct Bom {
     pub spans: usize,
     /// What was estimated or left out.
     pub notes: Vec<String>,
+    /// The stringing allowance of each wire type that has one (the cost
+    /// file's `[order]`), by wire type id; empty: nothing added.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub allowances: BTreeMap<String, cost::Allowance>,
+    /// The drum proposal (none: no wire type has a maximum length).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drums: Option<drums::DrumProposal>,
 }
 
 fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
@@ -210,7 +243,8 @@ fn parabolic_length(c: f64, d: f64) -> f64 {
 
 /// The bill of materials of a line whose typed structures are resolved
 /// ([`Line::resolve`]); cables from `library`, hardware by `hardware`'s
-/// rules.
+/// rules; no stringing allowance (the drum proposal from the wire
+/// library's maximum lengths, by the cut lengths).
 ///
 /// Expected cost: one still-air solve per section in the blocks (a few
 /// milliseconds each).
@@ -218,6 +252,19 @@ pub fn bill_of_materials(
     line: &Line,
     library: &ohl_cables::Library,
     hardware: &cost::Hardware,
+) -> Bom {
+    bill_of_materials_ordered(line, library, hardware, &cost::Order::default())
+}
+
+/// [`bill_of_materials`] with what is ordered (2026-12-02): the order
+/// lengths beside the cut lengths by `order`'s stringing allowance (the
+/// cut lengths are the same bit for bit), and the drum proposal by the
+/// wire library's maximum lengths or `order`'s.
+pub fn bill_of_materials_ordered(
+    line: &Line,
+    library: &ohl_cables::Library,
+    hardware: &cost::Hardware,
+    order: &cost::Order,
 ) -> Bom {
     let mut notes = Vec::new();
 
@@ -368,6 +415,8 @@ pub fn bill_of_materials(
             method: method.into(),
             length_per_wire_m: per_wire,
             length_m: total,
+            order_length_per_wire_m: None,
+            order_length_m: None,
         });
     }
     let mut jumpers = Vec::new();
@@ -408,17 +457,57 @@ pub fn bill_of_materials(
             method: method.into(),
             length_per_wire_m: length,
             length_m: total,
+            order_length_per_wire_m: None,
+            order_length_m: None,
         });
+    }
+    // The order lengths (2026-12-02): beside the cut lengths, never in
+    // them; a section has a tail at each end, a jumper none.
+    let mut allowances = BTreeMap::new();
+    for s in &mut sections {
+        if let Some(a) = order.allowance(&s.cable) {
+            let per = a.order_length(s.length_per_wire_m, 2);
+            s.order_length_per_wire_m = Some(per);
+            s.order_length_m = Some(per * f64::from(s.bundle));
+            allowances.insert(s.cable.clone(), a);
+        }
+    }
+    for j in &mut jumpers {
+        if let Some(a) = order.allowance(&j.cable) {
+            let per = a.order_length(j.length_per_wire_m, 0);
+            j.order_length_per_wire_m = Some(per);
+            j.order_length_m = Some(per * f64::from(j.bundle));
+            allowances.insert(j.cable.clone(), a);
+        }
     }
     let cables = cables
         .into_iter()
-        .map(|((cable, role), (length_m, items))| CableLength {
-            cable,
-            role,
-            length_m,
-            items,
+        .map(|((cable, role), (length_m, items))| {
+            let order_length_m = allowances.contains_key(&cable).then(|| {
+                if role == "jumper" {
+                    jumpers
+                        .iter()
+                        .filter(|j| j.cable == cable)
+                        .filter_map(|j| j.order_length_m)
+                        .sum()
+                } else {
+                    sections
+                        .iter()
+                        .filter(|s| s.cable == cable && s.role == role)
+                        .filter_map(|s| s.order_length_m)
+                        .sum()
+                }
+            });
+            CableLength {
+                cable,
+                role,
+                length_m,
+                items,
+                order_length_m,
+            }
         })
         .collect();
+    let drums = drums::propose(&sections, &jumpers, library, order);
     let mut hw = Vec::new();
     if spacers > 0 {
         hw.push(HardwareCount {
@@ -442,32 +531,57 @@ pub fn bill_of_materials(
         hardware: hw,
         spans: spans.len(),
         notes,
+        allowances,
+        drums,
     }
 }
 
-/// The header of [`Bom::wires_csv`].
+/// The header of [`Bom::wires_csv`] (the two order lengths added
+/// 2026-12-02, empty without an allowance).
 pub const WIRES_CSV_HEADER: &str = "kind,id,from_structure,to_structure,cable,role,spans,wires,\
-length_per_wire_m,length_m,temperature_c,method,estimate";
+length_per_wire_m,length_m,temperature_c,method,estimate,order_length_per_wire_m,order_length_m";
 
-/// What [`Bom::wires_text`] and the application say of the lengths: cut
-/// lengths, nothing added for stringing.
-pub const CUT_LENGTHS_NOTE: &str = "cut (unstressed) lengths; add the stringing allowance \
-(tails, sag in the blocks, drum spare) for ordering";
+/// What [`Bom::wires_text`] and the application say of the lengths
+/// without a stringing allowance: cut lengths, nothing added.
+pub const CUT_LENGTHS_NOTE: &str = "cut (unstressed) lengths; no stringing allowance set \
+(the cost file's [order]): nothing added — add the tails, the sag in the blocks and the drum \
+spare for ordering";
+
+/// What they say with one ([`Bom::allowances`]).
+pub const ORDER_LENGTHS_NOTE: &str = "cut (unstressed) lengths, never changed; the order \
+lengths beside them add the cost file's stringing allowance ([order]): per wire, cut × (1 + \
+percent / 100) + 2 × tail, a jumper the percentage only; a wire type without one: nothing \
+added, no order length";
+
+fn opt_m(x: Option<f64>) -> String {
+    x.map_or(String::new(), |v| format!("{v}"))
+}
 
 impl Bom {
+    /// What the lengths are: [`CUT_LENGTHS_NOTE`] without a stringing
+    /// allowance, else [`ORDER_LENGTHS_NOTE`].
+    pub fn lengths_note(&self) -> &'static str {
+        if self.allowances.is_empty() {
+            CUT_LENGTHS_NOTE
+        } else {
+            ORDER_LENGTHS_NOTE
+        }
+    }
+
     /// The wire lengths per section as CSV ([`WIRES_CSV_HEADER`]): one
     /// `section` row per section (its first and last structure, spans,
     /// wires = subconductors, the cut length per wire and the section's
     /// total, the temperature and how they were found; `estimate` `yes`
     /// for chords), one `jumper` row per jumper, then one `total` row per
-    /// cable and role ([`Bom::cables`]: the same totals as the estimate).
+    /// cable and role ([`Bom::cables`]: the same totals as the estimate);
+    /// the order lengths last (empty without an allowance).
     pub fn wires_csv(&self) -> String {
         let mut out = String::from(WIRES_CSV_HEADER);
         out.push('\n');
         for s in &self.sections {
             let _ = writeln!(
                 out,
-                "section,{},{},{},{},{},{},{},{},{},{},{},{}",
+                "section,{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
                 csv_field(&s.section),
                 csv_field(&s.from),
                 csv_field(&s.to),
@@ -479,13 +593,15 @@ impl Bom {
                 s.length_m,
                 s.temperature,
                 s.method,
-                if s.estimate() { "yes" } else { "" }
+                if s.estimate() { "yes" } else { "" },
+                opt_m(s.order_length_per_wire_m),
+                opt_m(s.order_length_m)
             );
         }
         for j in &self.jumpers {
             let _ = writeln!(
                 out,
-                "jumper,{},{},{},{},jumper,,{},{},{},,{},",
+                "jumper,{},{},{},{},jumper,,{},{},{},,{},,{},{}",
                 csv_field(&j.jumper),
                 csv_field(&j.from),
                 csv_field(&j.to),
@@ -493,7 +609,9 @@ impl Bom {
                 j.bundle,
                 j.length_per_wire_m,
                 j.length_m,
-                j.method
+                j.method,
+                opt_m(j.order_length_per_wire_m),
+                opt_m(j.order_length_m)
             );
         }
         for c in &self.cables {
@@ -512,25 +630,31 @@ impl Bom {
             };
             let _ = writeln!(
                 out,
-                "total,,,,{},{},{spans},,,{},,,{}",
+                "total,,,,{},{},{spans},,,{},,,{},,{}",
                 csv_field(&c.cable),
                 csv_field(&c.role),
                 c.length_m,
-                if estimate { "yes" } else { "" }
+                if estimate { "yes" } else { "" },
+                opt_m(c.order_length_m)
             );
         }
         out
     }
 
     /// The wire lengths per section as a text table (as
-    /// [`Bom::wires_csv`], lengths to the decimetre), then the totals per
-    /// cable and role.
+    /// [`Bom::wires_csv`], lengths to the decimetre; the order lengths
+    /// only with an allowance), then the totals per cable and role.
     pub fn wires_text(&self) -> String {
         let mut out = String::new();
         if self.sections.is_empty() && self.jumpers.is_empty() {
             return out;
         }
-        let _ = writeln!(out, "Wire lengths per section ({CUT_LENGTHS_NOTE}):");
+        let _ = writeln!(out, "Wire lengths per section ({}):", self.lengths_note());
+        let ordered = !self.allowances.is_empty();
+        let order = |per: Option<f64>, total: Option<f64>| {
+            let f = |x: Option<f64>| x.map_or("nothing added".to_owned(), |v| format!("{v:.1}"));
+            [f(per), total.map_or(String::new(), |v| format!("{v:.1}"))]
+        };
         let head = [
             "section",
             "from",
@@ -543,10 +667,13 @@ impl Bom {
             "total m",
             "at °C",
             "method",
+            "order/wire m",
+            "order total m",
         ]
         .map(str::to_owned);
-        let mut rows: Vec<[String; 11]> = vec![head];
+        let mut rows: Vec<[String; 13]> = vec![head];
         for s in &self.sections {
+            let [op, ot] = order(s.order_length_per_wire_m, s.order_length_m);
             rows.push([
                 s.section.clone(),
                 s.from.clone(),
@@ -563,9 +690,12 @@ impl Bom {
                 } else {
                     s.method.clone()
                 },
+                op,
+                ot,
             ]);
         }
         for j in &self.jumpers {
+            let [op, ot] = order(j.order_length_per_wire_m, j.order_length_m);
             rows.push([
                 format!("jumper {}", j.jumper),
                 j.from.clone(),
@@ -578,20 +708,23 @@ impl Bom {
                 format!("{:.1}", j.length_m),
                 String::new(),
                 j.method.clone(),
+                op,
+                ot,
             ]);
         }
-        let mut width = [0usize; 11];
+        let shown = if ordered { 13 } else { 11 };
+        let mut width = [0usize; 13];
         for r in &rows {
             for (k, c) in r.iter().enumerate() {
                 width[k] = width[k].max(c.chars().count());
             }
         }
         for r in &rows {
-            let cells: Vec<String> = r
+            let cells: Vec<String> = r[..shown]
                 .iter()
                 .enumerate()
                 .map(|(k, c)| {
-                    if (5..=9).contains(&k) {
+                    if (5..=9).contains(&k) || k >= 11 {
                         format!("{c:>w$}", w = width[k])
                     } else {
                         format!("{c:<w$}", w = width[k])
@@ -609,12 +742,21 @@ impl Bom {
             };
             let _ = writeln!(
                 out,
-                "  {} ({}): {:.1} m ({} {what}{})",
+                "  {} ({}): {:.1} m ({} {what}{}){}",
                 c.cable,
                 c.role,
                 c.length_m,
                 c.items,
-                if c.items == 1 { "" } else { "s" }
+                if c.items == 1 { "" } else { "s" },
+                c.order_length_m
+                    .map_or(String::new(), |o| format!("; order length {o:.1} m"))
+            );
+        }
+        for (cable, a) in &self.allowances {
+            let _ = writeln!(
+                out,
+                "  stringing allowance of {cable}: {} m per section end, {} %",
+                a.tail_m, a.percent
             );
         }
         out
@@ -637,6 +779,11 @@ pub struct CostLine {
     pub unit_price: Option<f64>,
     /// Quantity × unit price.
     pub amount: Option<f64>,
+    /// A wire's order length, m (with a stringing allowance; the
+    /// `quantity` stays the cut length unless the cost file prices by the
+    /// order length).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order_quantity: Option<f64>,
 }
 
 /// A bill of materials priced (or listed without prices).
@@ -668,6 +815,14 @@ impl CostEstimate {
     /// Prices `bom` with `cost` (none: quantities only).
     pub fn new(bom: Bom, cost: Option<&CostData>) -> Self {
         let mut lines = Vec::new();
+        let mut orders: Vec<(String, f64)> = Vec::new();
+        let supply_item_of = |item: &str, by_order: bool| {
+            if by_order {
+                format!("{item}, order length")
+            } else {
+                item.to_owned()
+            }
+        };
         let mut missing = Vec::new();
         let mut add = |category: &str,
                        item: String,
@@ -685,6 +840,7 @@ impl CostEstimate {
                 unit: unit.into(),
                 unit_price,
                 amount: unit_price.map(|p| p * quantity),
+                order_quantity: None,
             });
         };
         for s in &bom.structures {
@@ -715,14 +871,27 @@ impl CostEstimate {
         for c in &bom.cables {
             let price = cost.and_then(|x| x.cable(&c.cable));
             let item = format!("{} ({})", c.cable, c.role);
+            // The supply by the order length only when the file says so
+            // (2026-12-02; default the cut length, as before).
+            let by_order = cost.is_some_and(|x| x.order.price_by_order_length);
+            let by_order = by_order && c.order_length_m.is_some();
+            let supply_item = supply_item_of(&item, by_order);
+            let supply = match c.order_length_m {
+                Some(o) if by_order => o,
+                _ => c.length_m,
+            };
             add(
                 "wire",
-                item.clone(),
-                c.length_m,
+                supply_item,
+                supply,
                 "m",
                 price.map(|p| p.price_per_m),
                 true,
             );
+            if let Some(o) = c.order_length_m {
+                orders.push((supply_item_of(&item, by_order), o));
+                orders.push((item.clone(), o));
+            }
             if let Some(p) = price.and_then(|p| p.stringing_per_m) {
                 add("stringing", item, c.length_m, "m", Some(p), false);
             }
@@ -747,6 +916,12 @@ impl CostEstimate {
         }
         for f in cost.map(|c| c.fixed.as_slice()).unwrap_or_default() {
             add("fixed", f.item.clone(), 1.0, "pcs", Some(f.price), false);
+        }
+        // The order lengths beside the wire and stringing lines.
+        for l in &mut lines {
+            if l.category == "wire" || l.category == "stringing" {
+                l.order_quantity = orders.iter().find(|o| o.0 == l.item).map(|o| o.1);
+            }
         }
         let total = lines.iter().filter_map(|l| l.amount).sum();
         Self {
@@ -820,6 +995,9 @@ impl CostEstimate {
             }
         }
         out.push_str(&self.bom.wires_text());
+        if let Some(d) = &self.bom.drums {
+            out.push_str(&d.text());
+        }
         for n in &self.bom.notes {
             let _ = writeln!(out, "note: {n}");
         }

@@ -37,6 +37,11 @@ pub struct BomArgs {
     /// per wire type and role, as CSV: for grouping them into drums.
     #[arg(long)]
     wires_csv: Option<PathBuf>,
+    /// Write the drum proposal as CSV, one row per piece of wire on a
+    /// drum (needs a maximum length per wire type: the wire library's
+    /// `max_length` or the cost file's `[[order.cable]]`).
+    #[arg(long)]
+    drums_csv: Option<PathBuf>,
     /// Write the bill (and prices) as JSON.
     #[arg(long)]
     json: Option<PathBuf>,
@@ -158,7 +163,8 @@ pub fn bom(args: &BomArgs) -> Result<(), String> {
         .as_ref()
         .map(|c| c.hardware.clone())
         .unwrap_or_default();
-    let bom = ohl_bom::bill_of_materials(&line, &library, &hardware);
+    let order = cost.as_ref().map(|c| c.order.clone()).unwrap_or_default();
+    let bom = ohl_bom::bill_of_materials_ordered(&line, &library, &hardware, &order);
     let estimate = ohl_bom::CostEstimate::new(bom, cost.as_ref());
     print!("{}", estimate.text());
     if let Some(path) = &args.csv {
@@ -168,6 +174,14 @@ pub fn bom(args: &BomArgs) -> Result<(), String> {
     if let Some(path) = &args.wires_csv {
         std::fs::write(path, estimate.bom.wires_csv())
             .map_err(|e| format!("{}: {e}", path.display()))?;
+        println!("wrote {}", path.display());
+    }
+    if let Some(path) = &args.drums_csv {
+        let drums = estimate.bom.drums.as_ref().ok_or(
+            "--drums-csv: no wire type has a maximum length (max_length in the wire library, \
+             or [[order.cable]] max_length in the cost file)",
+        )?;
+        std::fs::write(path, drums.csv()).map_err(|e| format!("{}: {e}", path.display()))?;
         println!("wrote {}", path.display());
     }
     if let Some(path) = &args.json {
