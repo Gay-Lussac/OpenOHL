@@ -8,6 +8,42 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-02 (Bill of materials: the wire lengths per section)
+
+Built, in active development, not approved yet
+([bill of materials](../user-guide/bom-and-cost.md#wire-lengths-per-section)).
+
+- **Decision (2026-12-02):** "also for the bill of material for wires.
+  can you make sure that the length are described in the report as per
+  section. the tab showing it in the app should have the total length
+  and an option to show the length per section so that it's easier to
+  group them and order trommels." (Trommels: cable drums.)
+- **The report**: one row per section (one phase or one earth wire) —
+  its first and last structure in the line's direction, wire type,
+  role, spans, wires (the subconductors strung), the cut length per
+  wire (the sum of its spans) and the section's total (per wire ×
+  wires), the temperature and how the lengths were found (given,
+  stringing, or chord — an estimate, flagged) —; one row per jumper
+  (its ends' structures, given or chord and sag); then the totals per
+  wire type and role as before. In `ohl bom`'s text, its new
+  `--wires-csv` (`kind,id,from_structure,to_structure,cable,role,spans,
+  wires,length_per_wire_m,length_m,temperature_c,method,estimate`), its
+  JSON (`sections[]` gained `role`, `from`, `to`, `length_per_wire_m`,
+  `length_m`; a new `jumpers[]`) and the window's *Full report (CSV)…*.
+  `--csv` and the window's *Export CSV…* keep their columns.
+- **The window**: the totals per wire type and role as before;
+  *Options › Lengths per section* (a tick, the menu stays open) shows
+  the rows per section and jumper instead, sortable and grouped by wire
+  type or role, the totals per wire type and role under the table; a
+  row clicked selects the section's spans (or the jumper) and brings
+  the views to it.
+- **Cut lengths only**: nothing is added for stringing (tails, the wire
+  in the blocks, a drum's spare); the report and the window say so.
+  The section totals summed per wire type and role in the line's order
+  are the totals bit for bit (the same sums in the same order). Open
+  question with a recommendation: [roadmap](../roadmap.md), the bill
+  of materials item.
+
 ## 2026-12-02 (Exported check reports: the span's structures beside each span)
 
 Built, in active development, not approved yet

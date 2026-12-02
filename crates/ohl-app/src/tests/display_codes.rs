@@ -268,6 +268,49 @@ fn bill_of_materials_and_spotting_windows() {
             .next()
             .is_some()
     );
+    // Options › Lengths per section (decided 2026-12-02): one row per
+    // section and jumper, the totals per wire type and role under them;
+    // the menu stays open on the tick; off again: the totals as before.
+    assert!(harness.query_by_label("Per wire [m]").is_none());
+    harness.get_by_label("Options").click();
+    harness.run();
+    harness.get_by_label("Lengths per section").click();
+    harness.run();
+    assert!(harness.state_mut().ready().unwrap().bom.per_section);
+    harness.get_by_label("Lengths per section");
+    harness.get_by_label("Per wire [m]");
+    harness.get_by_label("Totals per wire type and role");
+    harness.get_by_label("Full report (CSV)…");
+    harness.get_by_label("jumper J-T3-branch");
+    // A row's target: a section's spans, a jumper (a click goes to the
+    // app's `go_to_all`, as every check table's).
+    {
+        let r = harness.state_mut().ready().unwrap();
+        let e = r.bom.result.as_ref().unwrap().as_ref().unwrap();
+        let k = e
+            .bom
+            .sections
+            .iter()
+            .position(|s| s.section == "S2")
+            .unwrap();
+        let picked = crate::bom::row_target(&e.bom, k);
+        assert_eq!(picked.len(), 4, "{picked:?}");
+        assert!(picked.iter().all(
+            |s| matches!(s, crate::selection::Selection::Span { section, .. } if section == "S2")
+        ));
+        assert_eq!(
+            crate::bom::row_target(&e.bom, e.bom.sections.len()),
+            vec![crate::selection::Selection::Jumper("J-T3-branch".into())]
+        );
+    }
+    harness.get_by_label("Lengths per section").click();
+    harness.run();
+    assert!(!harness.state_mut().ready().unwrap().bom.per_section);
+    // Its button again closes the menu.
+    harness.get_by_label("Options").click();
+    harness.run();
+    assert!(harness.query_by_label("Lengths per section").is_none());
+    assert!(harness.query_by_label("Per wire [m]").is_none());
 
     // The menu: Line › Structures.
     crate::tests::line_menu(&mut harness, "Structures");

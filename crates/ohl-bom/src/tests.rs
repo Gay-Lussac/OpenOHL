@@ -207,3 +207,98 @@ fn shipped_example_cost_file_reads() {
     assert_eq!(c.currency, "EUR");
     assert_eq!(c.structure_total("type-03", None), Some(39000.0));
 }
+
+/// The wire lengths per section (decided 2026-12-02, for grouping them
+/// into drums): each section's first and last structure, per wire = the
+/// sum of its spans, total = per wire × wires; summed per cable and role
+/// in the line's order they give the totals bit for bit (the same sums in
+/// the same order); the jumper on its own row; the CSV and text list them.
+#[test]
+fn lengths_per_section_sum_to_the_totals() {
+    let mut line = typed_line();
+    line.sections[1].bundle = 2;
+    let bom = bill_of_materials(&line, &library(), &cost().hardware);
+    assert_eq!(bom.sections.len(), line.sections.len());
+    for (s, sec) in bom.sections.iter().zip(&line.sections) {
+        assert_eq!(s.section, sec.id);
+        assert_eq!(s.from, sec.points.first().unwrap().structure);
+        assert_eq!(s.to, sec.points.last().unwrap().structure);
+        assert_eq!(s.role, "conductor");
+        assert_eq!(
+            s.length_per_wire_m.to_bits(),
+            s.spans_m.iter().sum::<f64>().to_bits()
+        );
+        assert_eq!(
+            s.length_m.to_bits(),
+            (s.length_per_wire_m * f64::from(s.bundle)).to_bits()
+        );
+    }
+    assert_eq!(bom.sections[1].bundle, 2);
+    for c in &bom.cables {
+        let mut sum = 0.0;
+        if c.role == "jumper" {
+            for j in bom.jumpers.iter().filter(|j| j.cable == c.cable) {
+                sum += j.length_m;
+            }
+        } else {
+            for s in &bom.sections {
+                if s.cable == c.cable && s.role == c.role {
+                    sum += s.length_m;
+                }
+            }
+        }
+        assert_eq!(
+            sum.to_bits(),
+            c.length_m.to_bits(),
+            "{} {}",
+            c.cable,
+            c.role
+        );
+    }
+    let j = &bom.jumpers[0];
+    assert_eq!(j.jumper, line.jumpers[0].id);
+    assert_eq!(j.method, "chord and sag");
+    assert_eq!(Some(j.from.as_str()), line.jumpers[0].from.structure());
+
+    let csv = bom.wires_csv();
+    let mut rows = csv.lines();
+    assert_eq!(rows.next(), Some(WIRES_CSV_HEADER));
+    let rows: Vec<Vec<&str>> = rows.map(|r| r.split(',').collect()).collect();
+    assert!(rows.iter().all(|r| r.len() == 13), "{csv}");
+    assert_eq!(
+        rows.len(),
+        bom.sections.len() + bom.jumpers.len() + bom.cables.len()
+    );
+    let s2 = rows
+        .iter()
+        .find(|r| r[0] == "section" && r[1] == "S2")
+        .unwrap();
+    assert_eq!(s2[6], "4");
+    assert_eq!(s2[7], "2");
+    assert_eq!(s2[11], "given");
+    let total = rows
+        .iter()
+        .find(|r| r[0] == "total" && r[5] == "conductor")
+        .unwrap();
+    let conductor = bom.cables.iter().find(|c| c.role == "conductor").unwrap();
+    assert_eq!(total[9].parse::<f64>().unwrap(), conductor.length_m);
+
+    let text = CostEstimate::new(bom.clone(), None).text();
+    assert!(text.contains("Wire lengths per section"), "{text}");
+    assert!(text.contains(CUT_LENGTHS_NOTE), "{text}");
+    assert!(text.contains(&format!("jumper {}", j.jumper)), "{text}");
+}
+
+/// A section that cannot be solved: its chords, marked as an estimate in
+/// the CSV and the text.
+#[test]
+fn chord_lengths_are_flagged_as_an_estimate() {
+    let line = typed_line();
+    let bom = bill_of_materials(&line, &ohl_cables::Library::default(), &cost().hardware);
+    let s1 = bom.sections.iter().find(|s| s.section == "S1").unwrap();
+    assert!(s1.estimate());
+    let csv = bom.wires_csv();
+    let row = csv.lines().find(|r| r.starts_with("section,S1,")).unwrap();
+    assert!(row.ends_with(",chord,yes"), "{row}");
+    assert!(bom.wires_text().contains("chord (estimate)"));
+}

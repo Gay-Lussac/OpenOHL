@@ -5,8 +5,11 @@
 //! Plans & sheets › Bill of materials › Cables: the wire lengths of each cable and
 //! their stringing, priced with a cost file (`.ohlcost`), computed in the
 //! background from the model as it is; the model is not changed. CSV
-//! export. (The bill also counts structures, insulators and hardware;
-//! those parts are not offered yet.)
+//! export. *Options › Lengths per section* (decided 2026-12-02, for
+//! grouping the lengths into drums) shows one row per section and
+//! jumper instead, the totals per wire type and role under the table.
+//! (The bill also counts structures, insulators and hardware; those parts
+//! are not offered yet.)
 
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
@@ -16,6 +19,7 @@ use ohl_bom::{CostData, CostEstimate};
 
 use crate::check_help as help;
 use crate::model::Model;
+use crate::selection::Selection;
 
 /// What its results are computed from ([`crate::revision`]).
 pub(crate) const USES: crate::revision::Uses = crate::revision::Uses::LINE;
@@ -50,8 +54,12 @@ pub struct BomWindow {
     stamp: crate::revision::Stamp,
     /// Counts the answers taken.
     arrived: u64,
-    /// The table's rows, by the answers taken and the answer's lines.
-    rows: crate::check_ui::CachedRows<(u64, usize)>,
+    /// *Options › Lengths per section*: one row per section and jumper
+    /// (else the totals per wire type and role).
+    pub per_section: bool,
+    /// The table's rows, by the answers taken, the answer's lines and
+    /// [`BomWindow::per_section`].
+    rows: crate::check_ui::CachedRows<(u64, usize, bool)>,
 }
 
 impl BomWindow {
@@ -120,13 +128,15 @@ impl BomWindow {
             .flatten()
     }
 
-    /// The window, when open.
-    pub fn show(&mut self, ctx: &egui::Context, model: &Model) {
+    /// The window, when open; what a row clicked is about (a section's
+    /// spans, a jumper), to select and bring the views to.
+    pub fn show(&mut self, ctx: &egui::Context, model: &Model) -> Option<Vec<Selection>> {
         if !self.open {
-            return;
+            return None;
         }
         self.poll();
         let mut open = true;
+        let mut go = None;
         help::window(
             ctx,
             crate::dockable::Panel::BillOfMaterials,
@@ -137,7 +147,7 @@ impl BomWindow {
                 // Run in the footer at the bottom left, always visible
                 // (decided 2026-10-21); the table fills the room above it
                 // (2026-10-28, the shared results table).
-                crate::check_ui::results_area(ui, "bom-window", |ui| self.ui(ui, model));
+                go = crate::check_ui::results_area(ui, "bom-window", |ui| self.ui(ui, model));
                 help::footer(ui, "bom-window", |ui| {
                     // The shared Run footer (2026-10-27): Stop while it
                     // runs (the previous estimate stays).
@@ -155,9 +165,10 @@ impl BomWindow {
             },
         );
         self.open = open;
+        go
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, model: &Model) {
+    fn ui(&mut self, ui: &mut egui::Ui, model: &Model) -> Option<Vec<Selection>> {
         ui.horizontal(|ui| {
             ui.label("Cost file:");
             let name =
@@ -199,6 +210,11 @@ impl BomWindow {
                     Err(err) => format!("{}: {err}", path.display()),
                 };
             }
+            // A menu of ticks: ticking never closes it (2026-10-21).
+            crate::menu::options_menu(ui, "Options", |ui| {
+                ui.checkbox(&mut self.per_section, "Lengths per section")
+                    .on_hover_text(PER_SECTION_HELP);
+            });
         });
         if !self.status.is_empty() {
             ui.label(egui::RichText::new(&self.status).small().weak());
@@ -212,18 +228,165 @@ impl BomWindow {
         match &self.result {
             None => {
                 ui.label("Computing…");
+                None
             }
             Some(Err(e)) => {
                 ui.colored_label(ui.visuals().error_fg_color, e);
+                None
             }
             Some(Ok(e)) => {
-                // Built once per answer, not every frame.
-                let key = (self.arrived, e.lines.len());
-                let rows = self.rows.get_or_build(key, || table_rows(e));
-                table(ui, e, rows);
+                // Built once per answer and view, not every frame.
+                let per_section = self.per_section;
+                let key = (self.arrived, e.lines.len(), per_section);
+                if per_section {
+                    let rows = self.rows.get_or_build(key, || section_rows(&e.bom));
+                    section_table(ui, e, rows).map(|k| row_target(&e.bom, k))
+                } else {
+                    let rows = self.rows.get_or_build(key, || table_rows(e));
+                    table(ui, e, rows);
+                    None
+                }
             }
         }
     }
+}
+
+/// What *Lengths per section* shows, on hover and in the user guide.
+pub const PER_SECTION_HELP: &str = "One row per section and jumper: its first and last \
+structure, wire type, role, spans, wires (subconductors), the cut length per wire and the \
+section's total; group by wire type to put sections on drums. The totals per wire type and \
+role stay under the table. Cut (unstressed) lengths: add the stringing allowance (tails, \
+sag in the blocks, drum spare) for ordering.";
+
+/// What row `k` of [`section_rows`] is about: a section's spans or a
+/// jumper.
+pub(crate) fn row_target(bom: &ohl_bom::Bom, k: usize) -> Vec<Selection> {
+    match bom.sections.get(k) {
+        Some(s) => (0..s.spans_m.len())
+            .map(|span| Selection::Span {
+                section: s.section.clone(),
+                span,
+            })
+            .collect(),
+        None => bom
+            .jumpers
+            .get(k - bom.sections.len())
+            .map(|j| vec![Selection::Jumper(j.jumper.clone())])
+            .unwrap_or_default(),
+    }
+}
+
+/// The columns of *Lengths per section*.
+fn section_cols() -> Vec<crate::check_ui::Col> {
+    use crate::check_ui::Col;
+    vec![
+        Col::text("Section"),
+        Col::text("From"),
+        Col::text("To"),
+        Col::text("Wire type"),
+        Col::text("Role"),
+        Col::num("Spans"),
+        Col::num("Wires").tip("Subconductors strung in the section"),
+        Col::num("Per wire [m]").tip("Cut length of one wire: the sum of the section's spans"),
+        Col::num("Total [m]").tip("Per wire × wires"),
+        Col::num("At [°C]").tip("The temperature the cut lengths are at"),
+        Col::text("Method"),
+    ]
+}
+
+/// The rows of *Lengths per section*: the sections in the line's order,
+/// then the jumpers.
+fn section_rows(bom: &ohl_bom::Bom) -> Vec<crate::check_ui::Row> {
+    use crate::check_ui::{Cell, Row};
+    let mut rows: Vec<Row> = bom
+        .sections
+        .iter()
+        .map(|s| {
+            let method = if s.estimate() {
+                Cell::text("chord (estimate)")
+                    .bad(true)
+                    .tip("The section could not be solved: its chords, shorter than the wire")
+            } else {
+                Cell::text(&s.method)
+            };
+            Row::new(
+                vec![
+                    Cell::text(&s.section),
+                    Cell::text(&s.from),
+                    Cell::text(&s.to),
+                    Cell::text(&s.cable),
+                    Cell::text(&s.role),
+                    Cell::num(Some(s.spans_m.len() as f64), 0),
+                    Cell::num(Some(f64::from(s.bundle)), 0),
+                    Cell::num(Some(s.length_per_wire_m), 1),
+                    Cell::num(Some(s.length_m), 1),
+                    Cell::num(Some(s.temperature), 1),
+                    method,
+                ],
+                false,
+            )
+        })
+        .collect();
+    rows.extend(bom.jumpers.iter().map(|j| {
+        Row::new(
+            vec![
+                Cell::text(format!("jumper {}", j.jumper)),
+                Cell::text(&j.from),
+                Cell::text(&j.to),
+                Cell::text(&j.cable),
+                Cell::text("jumper"),
+                Cell::num(None, 0),
+                Cell::num(Some(f64::from(j.bundle)), 0),
+                Cell::num(Some(j.length_per_wire_m), 1),
+                Cell::num(Some(j.length_m), 1),
+                Cell::num(None, 1),
+                Cell::text(&j.method),
+            ],
+            false,
+        )
+    }));
+    rows
+}
+
+/// *Lengths per section*: the table (grouped by wire type or role), the
+/// totals per wire type and role under it. The row clicked.
+fn section_table(
+    ui: &mut egui::Ui,
+    e: &CostEstimate,
+    rows: crate::check_ui::KeptRows<'_>,
+) -> Option<usize> {
+    let below = 40.0 + 18.0 * e.bom.cables.len() as f32;
+    let bom = &e.bom;
+    let clicked = crate::check_ui::ResultTable::new("bom-sections", section_cols())
+        .rows_kept(rows)
+        .no_filter()
+        .group_by(&[3, 4])
+        .csv("bill-of-materials-sections-shown.csv")
+        .full_csv(
+            "bill-of-materials-wire-sections.csv",
+            "Every section and jumper, then the totals per wire type and role (as ohl bom \
+             --wires-csv writes them)",
+            || bom.wires_csv(),
+        )
+        .below(below)
+        .ui(ui);
+    ui.separator();
+    ui.strong("Totals per wire type and role");
+    for c in &e.bom.cables {
+        ui.label(format!("{} ({}): {:.1} m", c.cable, c.role, c.length_m));
+    }
+    cut_lengths_note(ui);
+    clicked
+}
+
+/// Under both tables: the lengths are cut lengths (nothing added for
+/// stringing; decided 2026-12-02).
+fn cut_lengths_note(ui: &mut egui::Ui) {
+    let note = ohl_bom::CUT_LENGTHS_NOTE;
+    let mut text = note[..1].to_uppercase();
+    text.push_str(&note[1..]);
+    text.push('.');
+    ui.label(egui::RichText::new(text).small().weak());
 }
 
 /// The table's rows: one per line of the estimate.
@@ -274,10 +437,11 @@ fn table(ui: &mut egui::Ui, e: &CostEstimate, rows: crate::check_ui::KeptRows<'_
         .no_filter()
         .group_by(&[0])
         .csv("bill-of-materials-table.csv")
-        .below(90.0)
+        .below(108.0)
         .ui(ui);
     ui.separator();
     ui.label(format!("Spans between structures: {}", e.bom.spans));
+    cut_lengths_note(ui);
     if e.priced {
         ui.strong(format!("Total: {:.2}{currency}", e.total));
         if !e.missing.is_empty() {
