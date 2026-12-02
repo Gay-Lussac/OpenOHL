@@ -54,10 +54,12 @@ fn ohl_bom_writes_the_wire_lengths_per_section() {
 
 fn ohl_bom_header() -> &'static str {
     "kind,id,from_structure,to_structure,cable,role,spans,wires,length_per_wire_m,length_m,\
-temperature_c,method,estimate,order_length_per_wire_m,order_length_m"
+temperature_c,method,estimate,order_length_per_wire_m,order_length_m,jumper_overlap_m,pieces,\
+piece_length_m"
 }
 
-/// A cost file with `[order]` (version 2, 2026-12-02): the order lengths
+/// A cost file with `[order]` (version 2, 2026-12-02; `jumper_overlap`
+/// version 3): the order lengths, the jumper's two halves
 /// in the text and the wires CSV, the drum proposal in the text and
 /// `--drums-csv`; the `--csv` columns as before.
 #[test]
@@ -67,9 +69,9 @@ fn ohl_bom_writes_the_order_lengths_and_the_drums() {
     std::fs::create_dir_all(&dir).unwrap();
     let cost = std::fs::read_to_string(ex.join("unit-costs.ohlcost"))
         .unwrap()
-        .replace("version = 1\n", "version = 2\n")
-        + "\n[order]\ntail = \"15 m\"\nallowance_percent = 1.0\n\n[[order.cable]]\n\
-           id = \"acsr-drake-26-7\"\nmax_length = \"2000 m\"\n";
+        .replace("version = 1\n", "version = 3\n")
+        + "\n[order]\ntail = \"15 m\"\nallowance_percent = 1.0\njumper_overlap = \"1 m\"\n\n\
+           [[order.cable]]\nid = \"acsr-drake-26-7\"\nmax_length = \"2000 m\"\n";
     let cost_path = dir.join("costs.ohlcost");
     std::fs::write(&cost_path, cost).unwrap();
     let (csv, wires, drums) = (
@@ -103,8 +105,16 @@ fn ohl_bom_writes_the_order_lengths_and_the_drums() {
     let cut: f64 = cells[8].parse().unwrap();
     let order: f64 = cells[13].parse().unwrap();
     assert!((order - (cut * 1.01 + 30.0)).abs() < 1e-9, "{s1}");
+    // The jumper in two overlapping halves (version 3, 2026-12-02).
+    let j = table.lines().find(|l| l.starts_with("jumper,")).unwrap();
+    let cells: Vec<&str> = j.split(',').collect();
+    let (cut, order): (f64, f64) = (cells[8].parse().unwrap(), cells[13].parse().unwrap());
+    assert!((order - (cut * 1.01 + 1.0)).abs() < 1e-9, "{j}");
+    assert_eq!((cells[15], cells[16]), ("1", "2"), "{j}");
+    assert!(text.contains("2 × "), "{text}");
     let drums = std::fs::read_to_string(&drums).unwrap();
     assert!(drums.starts_with("drum,cable,max_length_m,"), "{drums}");
     assert!(drums.lines().count() > 1, "{drums}");
+    assert!(drums.lines().any(|l| l.contains(",overlap,")), "{drums}");
     let _ = std::fs::remove_dir_all(&dir);
 }

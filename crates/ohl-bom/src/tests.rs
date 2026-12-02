@@ -264,7 +264,7 @@ fn lengths_per_section_sum_to_the_totals() {
     let mut rows = csv.lines();
     assert_eq!(rows.next(), Some(WIRES_CSV_HEADER));
     let rows: Vec<Vec<&str>> = rows.map(|r| r.split(',').collect()).collect();
-    assert!(rows.iter().all(|r| r.len() == 15), "{csv}");
+    assert!(rows.iter().all(|r| r.len() == 18), "{csv}");
     assert_eq!(
         rows.len(),
         bom.sections.len() + bom.jumpers.len() + bom.cables.len()
@@ -302,7 +302,7 @@ fn chord_lengths_are_flagged_as_an_estimate() {
     assert!(s1.estimate());
     let csv = bom.wires_csv();
     let row = csv.lines().find(|r| r.starts_with("section,S1,")).unwrap();
-    assert!(row.ends_with(",chord,yes,,"), "{row}");
+    assert!(row.ends_with(",chord,yes,,,,,"), "{row}");
     assert!(bom.wires_text().contains("chord (estimate)"));
 }
 
@@ -465,21 +465,10 @@ fn drum_proposal_by_hand() {
         section("B", 2, 450.0),
         section("C", 1, 2300.0),
     ];
-    let jumpers = vec![JumperLength {
-        jumper: "J".into(),
-        cable: "w".into(),
-        from: String::new(),
-        to: String::new(),
-        bundle: 1,
-        method: "given".into(),
-        length_per_wire_m: 20.0,
-        length_m: 20.0,
-        order_length_per_wire_m: None,
-        order_length_m: None,
-    }];
+    let jumpers = vec![jumper("J", 1, 20.0, None)];
     let o = order("[[order.cable]]\nid = \"w\"\nmax_length = \"1000 m\"");
     let lib = ohl_cables::Library::default();
-    let p = drums::propose(&sections, &jumpers, &lib, &o).unwrap();
+    let p = drums::propose(&sections, &jumpers, &[], &lib, &o).unwrap();
     assert_eq!(p.limits.len(), 1);
     assert_eq!(p.limits[0].source, "cost file");
     assert_eq!(p.limits[0].lengths, "cut length");
@@ -512,13 +501,13 @@ fn drum_proposal_by_hand() {
     assert_eq!(csv.lines().count(), 1 + 7);
     assert!(
         csv.lines()
-            .any(|r| r == "3,w,1000,section,C,1,3,3,300,920,80,yes"),
+            .any(|r| r == "3,w,1000,section,C,1,3,3,300,920,80,yes,,"),
         "{csv}"
     );
     let text = p.text();
     assert!(text.contains(drums::PROPOSAL_NOTE) && text.contains("joint: section C"));
     // No maximum length anywhere: no proposal.
-    assert!(drums::propose(&sections, &jumpers, &lib, &cost::Order::default()).is_none());
+    assert!(drums::propose(&sections, &jumpers, &[], &lib, &cost::Order::default()).is_none());
 }
 
 /// The drum length from the wire library (version 4's `max_length`), by
@@ -562,5 +551,340 @@ fn drum_length_from_the_wire_library_or_the_cost_file() {
     assert!(
         p.text()
             .contains("cost file; the wire library's 3000.0 m replaced")
+    );
+}
+
+/// A jumper of wire type `w`, `per_wire` m per wire; with `overlap` in
+/// two halves (no allowance: order length = cut + overlap).
+fn jumper(id: &str, bundle: u32, per_wire: f64, overlap: Option<f64>) -> JumperLength {
+    let order = overlap.map(|o| per_wire + o);
+    JumperLength {
+        jumper: id.into(),
+        cable: "w".into(),
+        from: String::new(),
+        to: String::new(),
+        bundle,
+        method: "given".into(),
+        length_per_wire_m: per_wire,
+        length_m: per_wire * f64::from(bundle),
+        order_length_per_wire_m: order,
+        order_length_m: order.map(|o| o * f64::from(bundle)),
+        overlap_m: overlap,
+        pieces: if overlap.is_some() { 2 } else { 1 },
+        piece_length_m: order.map(|o| o / 2.0),
+    }
+}
+
+/// The synthetic line's jumper given 8.0 m and the cost file's `[order]`.
+fn jumper_bom(order_toml: &str, bundle: Option<u32>) -> Bom {
+    let mut line = typed_line();
+    line.jumpers[0].length = Some(8.0);
+    line.jumpers[0].bundle = bundle;
+    bill_of_materials_ordered(&line, &library(), &cost().hardware, &order(order_toml))
+}
+
+/// Jumpers in two overlapping halves (decided 2026-12-02: "Two halves
+/// overlap"), by hand: a jumper of 8.0 m with an overlap of 1.0 m and 0 %
+/// → two pieces of 4.5 m, order 9.0 m; with 2 % → (8.0 × 1.02 + 1.0) / 2
+/// each; a 2-bundle jumper → four pieces; the cut length unchanged;
+/// without an overlap the bill as before bit for bit, one piece, and the
+/// note saying so; the drums pack the halves (they may share one).
+#[test]
+fn jumper_halves_by_hand() {
+    let plain = jumper_bom("", None);
+    let j = &plain.jumpers[0];
+    assert_eq!((j.pieces, j.overlap_m, j.piece_length_m), (1, None, None));
+    assert_eq!(j.order_length_per_wire_m, None);
+    assert!(plain.jumper_overlaps.is_empty());
+    assert_eq!(plain.jumper_notes(), [JUMPERS_ONE_PIECE_NOTE]);
+    assert!(plain.wires_text().contains(JUMPERS_ONE_PIECE_NOTE));
+    let json = serde_json::to_string(&plain).unwrap();
+    assert!(
+        !json.contains("overlap") && !json.contains("pieces"),
+        "{json}"
+    );
+
+    let b = jumper_bom("[order]\njumper_overlap = \"1 m\"", None);
+    let j = &b.jumpers[0];
+    assert_eq!(j.length_per_wire_m, 8.0);
+    assert_eq!(j.length_m, 8.0);
+    assert_eq!(j.overlap_m, Some(1.0));
+    assert_eq!(j.pieces, 2);
+    assert_eq!(j.piece_length_m, Some(4.5));
+    assert_eq!(j.order_length_per_wire_m, Some(9.0));
+    assert_eq!(j.order_length_m, Some(9.0));
+    // No stringing allowance: the sections nothing added, the jumpers'
+    // total with the overlap.
+    assert!(b.allowances.is_empty());
+    assert!(b.sections.iter().all(|s| s.order_length_m.is_none()));
+    let jumper_total = b.cables.iter().find(|c| c.role == "jumper").unwrap();
+    assert_eq!(jumper_total.order_length_m, Some(9.0));
+    assert!(
+        b.cables
+            .iter()
+            .filter(|c| c.role != "jumper")
+            .all(|c| c.order_length_m.is_none())
+    );
+    assert_eq!(b.sections, plain.sections);
+    assert_eq!(b.jumper_notes(), [JUMPER_HALVES_NOTE]);
+    let csv = b.wires_csv();
+    let row = csv.lines().find(|r| r.starts_with("jumper,")).unwrap();
+    assert!(row.ends_with(",9,9,1,2,4.5"), "{row}");
+    let text = b.wires_text();
+    assert!(text.contains("2 × 4.50 m"), "{text}");
+    assert!(
+        text.contains("jumper halves of acsr-drake-26-7: overlap 1 m"),
+        "{text}"
+    );
+    let json = serde_json::to_string(&b).unwrap();
+    assert!(
+        json.contains("\"overlap_m\":1.0") && json.contains("\"pieces\":2"),
+        "{json}"
+    );
+
+    let b = jumper_bom(
+        "[order]\njumper_overlap = \"1 m\"\nallowance_percent = 2.0",
+        None,
+    );
+    let j = &b.jumpers[0];
+    let half = (8.0 * 1.02 + 1.0) / 2.0;
+    assert!((j.piece_length_m.unwrap() - half).abs() < 1e-12);
+    assert!((j.order_length_per_wire_m.unwrap() - 2.0 * half).abs() < 1e-12);
+
+    // A 2-bundle jumper: four pieces, its own overlap per wire type.
+    let b = jumper_bom(
+        "[order]\njumper_overlap = \"2 m\"\n[[order.cable]]\nid = \"acsr-drake-26-7\"\n\
+         jumper_overlap = \"1 m\"\nmax_length = \"3 km\"",
+        Some(2),
+    );
+    let j = &b.jumpers[0];
+    assert_eq!((j.bundle, j.pieces, j.piece_length_m), (2, 2, Some(4.5)));
+    assert_eq!(j.order_length_m, Some(18.0));
+    let p = b.drums.as_ref().unwrap();
+    let halves: Vec<&drums::DrumPiece> = p
+        .drums
+        .iter()
+        .flat_map(|d| &d.pieces)
+        .filter(|x| x.kind == "jumper")
+        .collect();
+    assert_eq!(halves.len(), 4);
+    assert!(halves.iter().all(|x| x.halves && x.length_m == 4.5));
+    // Cut on site: all four on one drum, none a joint.
+    assert!(halves.iter().all(|x| !x.joint()));
+    let on: BTreeSet<usize> = p
+        .drums
+        .iter()
+        .filter(|d| d.pieces.iter().any(|x| x.kind == "jumper"))
+        .map(|d| d.number)
+        .collect();
+    assert_eq!(on.len(), 1);
+    assert!(p.notes().contains(&drums::HALVES_NOTE));
+    let csv = p.csv();
+    assert!(
+        csv.lines()
+            .any(|r| r.contains(",jumper,J-T3-branch,2,2,2,4.5,") && r.ends_with(",overlap,,")),
+        "{csv}"
+    );
+    assert!(p.text().contains("jumper J-T3-branch wire 2 half 2/2"));
+}
+
+/// Three sections of 900 m per wire in a row joined by jumpers J1 (at
+/// T2) and J2 (at T3) of 8 m (decided 2026-12-02: "Also if the max length
+/// can do multiple sections it's not necessary to have a cut in all
+/// jumpers…").
+fn three_in_a_row(bundle: u32, overlap: Option<f64>) -> (Vec<SectionLength>, Vec<JumperLength>) {
+    let sections = ["A", "B", "C"]
+        .iter()
+        .map(|id| section(id, bundle, 900.0))
+        .collect();
+    let jumpers = vec![
+        jumper("J1", bundle, 8.0, overlap),
+        jumper("J2", bundle, 8.0, overlap),
+    ];
+    (sections, jumpers)
+}
+
+fn row_links() -> Vec<drums::Link> {
+    vec![
+        drums::Link {
+            a: (0, true),
+            b: (1, false),
+            jumper: Some(0),
+            structure: "T2".into(),
+        },
+        drums::Link {
+            a: (1, true),
+            b: (2, false),
+            jumper: Some(1),
+            structure: "T3".into(),
+        },
+    ]
+}
+
+/// By hand: on 3 000 m drums one drum, no cut: 900 + 8 + 900 + 8 + 900 =
+/// 2 716 m (with 10 m tails at the chain's two ends only: 2 736 m); on
+/// 2 000 m drums two: A–B with J1 (1 808 m) and C, cut at T3 with J2 in
+/// two halves of 4.5 m (overlap 1 m), the halves on A–B's drum; cut at
+/// every strain structure: three sections and two jumpers as before; a
+/// 2-bundle: two drums per chain.
+#[test]
+fn wires_run_on_through_strain_structures_by_hand() {
+    let lib = ohl_cables::Library::default();
+    let links = row_links();
+    let (sections, jumpers) = three_in_a_row(1, Some(1.0));
+    let o = order("[[order.cable]]\nid = \"w\"\nmax_length = \"3000 m\"");
+    let p = drums::propose(&sections, &jumpers, &links, &lib, &o).unwrap();
+    assert_eq!(p.drums.len(), 1);
+    assert_eq!(p.drums[0].contents(), "A–C wire 1 (through T2, T3)");
+    assert_eq!(p.drums[0].used_m, 2716.0);
+    let x = &p.drums[0].pieces[0];
+    assert_eq!(x.sections, ["A", "B", "C"]);
+    assert_eq!(x.jumpers, ["J1", "J2"]);
+    assert!(p.cuts.is_empty() && p.joints.is_empty());
+    assert_eq!(p.notes(), [drums::CHAINS_NOTE]);
+    assert_eq!(
+        p.csv().lines().nth(1),
+        Some("1,w,3000,section,A,1,1,1,2716,2716,284,,C,T2;T3")
+    );
+    // Tails at the chain's ends only.
+    let o = order("[order]\ntail = \"10 m\"\n[[order.cable]]\nid = \"w\"\nmax_length = \"3000 m\"");
+    let p = drums::propose(&sections, &jumpers, &links, &lib, &o).unwrap();
+    assert_eq!(p.drums.len(), 1);
+    assert_eq!(p.drums[0].used_m, 2736.0);
+
+    let o = order("[[order.cable]]\nid = \"w\"\nmax_length = \"2000 m\"");
+    let p = drums::propose(&sections, &jumpers, &links, &lib, &o).unwrap();
+    let on: Vec<String> = p.drums.iter().map(drums::Drum::contents).collect();
+    assert_eq!(
+        on,
+        [
+            "A–B wire 1 (through T2); jumper J2 wire 1 half 1/2; jumper J2 wire 1 half 2/2",
+            "C wire 1",
+        ]
+    );
+    assert_eq!(p.drums[0].used_m, 1808.0 + 9.0);
+    assert_eq!(
+        p.cuts,
+        [
+            "w: cut at strain structure T3 (jumper J2): A–B with jumper J2 and C would be \
+             2716.0 m per wire, longer than the 2000.0 m drum; jumper J2 in two overlapping \
+             halves"
+        ]
+    );
+    assert!(p.text().contains("  cut: w: cut at strain structure T3"));
+    // Without an overlap the jumper cut there is one piece.
+    let (s1, j1) = three_in_a_row(1, None);
+    let p1 = drums::propose(&s1, &j1, &links, &lib, &o).unwrap();
+    assert_eq!(
+        p1.drums[0].contents(),
+        "A–B wire 1 (through T2); jumper J2 wire 1"
+    );
+    assert!(p1.cuts[0].ends_with("; jumper J2 one piece"));
+
+    // Cut at every strain structure (no links): as before.
+    let p = drums::propose(&s1, &j1, &[], &lib, &o).unwrap();
+    let on: Vec<String> = p.drums.iter().map(drums::Drum::contents).collect();
+    assert_eq!(
+        on,
+        [
+            "A wire 1; B wire 1; jumper J1 wire 1; jumper J2 wire 1",
+            "C wire 1"
+        ]
+    );
+    assert!(p.cuts.is_empty() && p.notes().is_empty());
+
+    // A 2-bundle: each subconductor its own chain, on its own drum.
+    let (s2, j2) = three_in_a_row(2, None);
+    let o = order("[[order.cable]]\nid = \"w\"\nmax_length = \"3000 m\"");
+    let p = drums::propose(&s2, &j2, &links, &lib, &o).unwrap();
+    let on: Vec<String> = p.drums.iter().map(drums::Drum::contents).collect();
+    assert_eq!(
+        on,
+        ["A–C wire 1 (through T2, T3)", "A–C wire 2 (through T2, T3)"]
+    );
+}
+
+/// A section alone longer than a drum is never chained: full drums and
+/// the rest, its joint flagged, the cut at the strain structure listed.
+#[test]
+fn a_section_longer_than_a_drum_is_not_chained() {
+    let lib = ohl_cables::Library::default();
+    let sections = vec![
+        section("A", 1, 2500.0),
+        section("B", 1, 900.0),
+        section("C", 1, 900.0),
+    ];
+    let jumpers = vec![jumper("J1", 1, 8.0, None), jumper("J2", 1, 8.0, None)];
+    let o = order("[[order.cable]]\nid = \"w\"\nmax_length = \"2000 m\"");
+    let p = drums::propose(&sections, &jumpers, &row_links(), &lib, &o).unwrap();
+    let on: Vec<String> = p.drums.iter().map(drums::Drum::contents).collect();
+    assert_eq!(
+        on,
+        [
+            "A wire 1 piece 1/2",
+            "B–C wire 1 (through T3); jumper J1 wire 1",
+            "A wire 1 piece 2/2"
+        ]
+    );
+    assert_eq!(p.joints.len(), 1);
+    assert_eq!(
+        p.cuts,
+        [
+            "w: cut at strain structure T2 (jumper J1): section A alone is longer than the \
+             2000.0 m drum; jumper J1 one piece"
+        ]
+    );
+}
+
+/// The links of a line (2026-12-02): the synthetic line's jumper joins a
+/// wire point S1 passes through (no link); with S1 ending at T3 it joins
+/// S1's end to S3's start: one link at T3, and the drums chain them
+/// unless the cost file cuts at every strain structure.
+#[test]
+fn continuations_follow_the_jumpers() {
+    let line = typed_line();
+    let hw = cost().hardware;
+    let bom = bill_of_materials(&line, &library(), &hw);
+    assert!(drums::continuations(&line, &bom.sections, &bom.jumpers).is_empty());
+    let mut line = typed_line();
+    line.sections[0].points.truncate(3);
+    let bom = bill_of_materials(&line, &library(), &hw);
+    let links = drums::continuations(&line, &bom.sections, &bom.jumpers);
+    assert_eq!(
+        links,
+        [drums::Link {
+            a: (2, false),
+            b: (0, true),
+            jumper: Some(0),
+            structure: "T3".into(),
+        }]
+    );
+    let lib = library_with_max_length("5 km");
+    let chained = bill_of_materials(&line, &lib, &hw);
+    let p = chained.drums.as_ref().unwrap();
+    assert!(
+        p.drums
+            .iter()
+            .any(|d| d.contents().contains("S1–S3 wire 1 (through T3)")),
+        "{}",
+        p.text()
+    );
+    // The per-section table unchanged.
+    assert_eq!(chained.sections, bom.sections);
+    assert_eq!(chained.jumpers, bom.jumpers);
+    let cut = bill_of_materials_ordered(
+        &line,
+        &lib,
+        &hw,
+        &order("[order]\ncut_at_every_strain_structure = true"),
+    );
+    let p = cut.drums.as_ref().unwrap();
+    let pieces: usize = p.drums.iter().map(|d| d.pieces.len()).sum();
+    assert_eq!(pieces, cut.sections.len() + cut.jumpers.len());
+    assert!(
+        p.drums
+            .iter()
+            .flat_map(|d| &d.pieces)
+            .all(|x| x.through.is_empty())
     );
 }
