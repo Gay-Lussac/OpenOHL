@@ -181,6 +181,11 @@ struct Source {
     /// reach these bolts too (L14, [`riders`]): each along its line
     /// through its own bolts' centroid, the same case.
     riders: Vec<Source>,
+    /// (As a rider, O44 L34, decision 25) It is stacked on the member's
+    /// end, one bolt through both legs and the flange: its force is added
+    /// **by its size** along the member's own force (the sum of the two
+    /// sizes: on the safe side), not as a vector.
+    stacked: bool,
     /// The other holder of a level plate this member (or one of its
     /// riders) holds, and the ends laid onto that holder (L21, [`passed`]):
     /// the force the plate may pass between its two holders — each taken
@@ -1090,6 +1095,7 @@ fn paired_groups(
             centroid: centroid3(&a.bolt_points, j.position),
             bolts: Vec::new(),
             riders: Vec::new(),
+            stacked: false,
             passed: Vec::new(),
         };
         let mut second_holes: Vec<V3> = a.bolt_points.clone();
@@ -1204,6 +1210,15 @@ fn riders_into<'a>(
         out.push(e);
         riders_into(j, &e.member, seen, out);
     }
+    // (L34, decision 25) The end stacked on this one's leg: its force
+    // goes through this end's one bolt into the flange.
+    for e in j.arrivals.iter().filter(|e| stacked_on(e, host)) {
+        if seen.contains(&e.member) {
+            continue;
+        }
+        seen.push(e.member.clone());
+        out.push(e);
+    }
     // (L20) The ends bolted onto a level plate it holds (not its other
     // holder): each holder's own end bolts taken carrying their whole force
     // (on the safe side: how the two share it is not counted on).
@@ -1227,6 +1242,14 @@ fn riders_into<'a>(
     }
 }
 
+/// End `e` is stacked on `host`'s end, one bolt through both legs and the
+/// flange (O44 L34, decision 25: [`crate::shared_bolt`]).
+fn stacked_on(e: &Arrival, host: &str) -> bool {
+    e.shares
+        .as_ref()
+        .is_some_and(|s| s.stacked && s.draws && s.with == host)
+}
+
 /// [`riders`] of `host` as sources: each along its line through its bolts'
 /// centroid (the joint where its bolts are not placed).
 fn rider_sources(j: &JointDetail, host: &str) -> Vec<Source> {
@@ -1239,6 +1262,7 @@ fn rider_sources(j: &JointDetail, host: &str) -> Vec<Source> {
             centroid: centroid3(&e.bolt_points, j.position),
             bolts: Vec::new(),
             riders: Vec::new(),
+            stacked: stacked_on(e, host),
             passed: Vec::new(),
         })
         .collect()
@@ -1324,6 +1348,7 @@ fn plain_source(e: &Arrival, at: V3) -> Source {
         centroid: at,
         bolts: Vec::new(),
         riders: Vec::new(),
+        stacked: false,
         passed: Vec::new(),
     }
 }
@@ -1816,6 +1841,7 @@ fn end_bolt_groups(
             centroid: centroid3(&h.bolt_points, j.position),
             bolts: mine,
             riders: rider_sources(j, &h.member),
+            stacked: false,
             passed: passed_sources(j, &h.member),
         };
         if let Some(w) = passed_note(std::slice::from_ref(&own), &h.member) {
@@ -2178,6 +2204,7 @@ fn holding_groups(
                             centroid: centroid3(&a.bolt_points, j.position),
                             bolts: Vec::new(),
                             riders: rider_sources(j, &a.member),
+                            stacked: false,
                             passed: passed_sources(j, &a.member),
                         }
                     })
@@ -2473,6 +2500,14 @@ fn bearing_groups(
             let mut sources: Vec<Source> = Vec::new();
             let mut from: Vec<(usize, Vec<(usize, usize)>)> = Vec::new();
             for e in &list {
+                // (L34, decision 25) An end stacked on another end's leg:
+                // its force reaches this flange through that end's one
+                // bolt (that end's source, as laid onto it).
+                if let Some(s) = e.a.shares.as_ref().filter(|s| s.stacked && s.draws)
+                    && riders(j, &s.with).iter().any(|r| r.member == e.a.member)
+                {
+                    continue;
+                }
                 match e.holding {
                     Some(k) => {
                         let g = out.groups[k].clone();
@@ -2572,14 +2607,20 @@ fn bearing_groups(
                             // the two ends' forces summed at it.
                             if let Some(at) = crate::shared_bolt::drawn_at(j, e.a) {
                                 b.at = at;
+                                let stacked = e.a.shares.as_ref().is_some_and(|s| s.stacked);
                                 push_once(
                                     &mut notes,
                                     format!(
-                                        "{} and {} share one bolt through {part}'s flange (one \
-                                         on each face): its bearing there under both their \
-                                         forces together",
+                                        "{} and {} share one bolt through {part}'s flange ({}",
                                         e.a.shares.as_ref().map_or("", |s| s.with.as_str()),
-                                        e.a.member
+                                        e.a.member,
+                                        if stacked {
+                                            "stacked on one face): its bearing there under the \
+                                             sum of the two forces' sizes"
+                                        } else {
+                                            "one on each face): its bearing there under both \
+                                             their forces together"
+                                        }
                                     ),
                                 );
                             }
@@ -2603,6 +2644,7 @@ fn bearing_groups(
                             centroid: centroid3(&e.a.bolt_points, j.position),
                             bolts: mine,
                             riders: rider_sources(j, &e.a.member),
+                            stacked: false,
                             passed: passed_sources(j, &e.a.member),
                         });
                     }
@@ -2816,7 +2858,16 @@ fn riders_load(
     let mut f3 = [0.0; 3];
     let mut m3 = [0.0; 3];
     for r in &s.riders {
-        let (f, m) = source_load(r, plane, position, axial, ends);
+        let (mut f, m) = source_load(r, plane, position, axial, ends);
+        // (L34, decision 25) An end stacked on this one: its force by its
+        // size along this end's own force — the sum of the two sizes.
+        if r.stacked {
+            let (own, _) = source_load(s, plane, position, axial, ends);
+            let n = norm(own);
+            if n > 1e-9 {
+                f = scale(own, norm(f) / n);
+            }
+        }
         f3 = add(f3, f);
         m3 = add(m3, add(m, cross(in_plane(plane, r.centroid, about), f)));
     }
@@ -3646,6 +3697,7 @@ mod tests {
             centroid,
             bolts,
             riders: Vec::new(),
+            stacked: false,
             passed: Vec::new(),
         }
     }

@@ -1059,7 +1059,13 @@ words rather than the words themselves, it is marked so.
   flange are not stacked on one bolt by default. Stacking is a practice
   option, off by default, with a pack plate (never a joggle), and the
   shear plane next to the flange is checked for the sum of the two
-  forces' magnitudes. Not built yet.
+  forces' magnitudes. Built 2026-12-02 (the detailing practice's
+  `faces.stack_light_ends`, practice format version 4, structure file
+  version 35 with the upper end's `stacked_on`; the lower end's leg is
+  the upper end's packing, no separate pack plate; the sum of the two
+  forces' sizes through the joint checks' ends laid onto an end — no
+  plugin rule changed); measured on the eight private towers: with the option on no pair is stacked on any of the eight towers (6 852 joints, 9 794 one-bolt ends) — the written files are those without it byte for byte: joints whole 3 392, plates 4 966, ends laid out 12 710, no joint better or worse, the run's time the same (3 227 and 3 158 s of CPU, within the noise); on invented joints a 45 × 5 end stacks on a 100 × 10 end, two 45 × 5 ends do not
+  ([theory](../theory/joint-layout.md#two-light-ends-stacked-on-one-face-decision-25)).
 - **23 — Decision (2026-11-29):** "23 ok" (as recommended). Without load cases the checks do not
   choose a plate's thickness: the least thickness and the bound of the
   plate's free length do, said in the run's notes. With load cases the

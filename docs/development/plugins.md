@@ -1503,7 +1503,8 @@ empty table lays out exactly as today):
 ```toml
 format = "ohl-layout-practice"
 version = 2                    # 1 without the plate thickness rules, 3 with
-                               # limits.pull_in_line_deg (all three read)
+                               # limits.pull_in_line_deg, 4 with
+                               # faces.stack_light_ends (all four read)
 name = "invented shop"         # shown with where it comes from
 # The fabrication order: the five forms, each once, in the shop's order,
 # each allowed (a word) or not ({ form = "…", allowed = false }); "direct"
@@ -1519,6 +1520,11 @@ fabrication = ["direct", "plate", "bend", "bends", "welded"]
 pattern = "diagonal-inner"     # or "later-class-first" (L10)
 both_sides_of_flange = true    # members on either side of a leg's flange (L10)
 both_faces_of_plate = true     # ends on both faces of one plate (L11)
+# stack_light_ends = true      # (version 4; O44 L34, decision 25) two light
+                               # one-bolt ends on the same face may be stacked
+                               # on one bolt through both legs and the flange —
+                               # default false; a structure file giving it is
+                               # written at version 35
 
 [limits]
 gap = "10 mm"                  # starting values of the Lay out joints window

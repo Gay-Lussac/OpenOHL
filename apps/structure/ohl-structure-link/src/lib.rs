@@ -171,6 +171,8 @@ pub mod solve_pass;
 mod solve_pass_tests;
 #[cfg(test)]
 mod solve_tests;
+#[cfg(test)]
+mod stack_tests;
 pub mod two_plates;
 mod volumes;
 pub mod weighed_turns;
@@ -196,9 +198,10 @@ pub use joint_layout::{
     NODE_LIMIT, NOT_HELD_PLAN, NOT_PULLED_LINE, Onto, OwnPlane, PLATE_FREE_RATIO,
     PLATE_LEAST_START, PLATE_STOCK_START, PULL_BACK_START, PULL_FLAT_BOLTS, PULL_FLAT_LINE,
     PULL_FLAT_START, PULLED_FLAT, PlatePlan, RAISED_BY_BOUND, RAISED_BY_CHECKS, RANGE_PRECISION,
-    RangeSearch, Reach, SHARED, SHARED_NOT, SHIFT_LIMIT_START, SPLICE_UNKNOWN, TILT_MAX,
-    bend_radius, flat_turns, hand_cut_floor, hosts_to_name, hosts_to_name_by, joins_of, mm_text,
-    plan_joint, plan_joint_except, plan_joint_with, splice_unknown, weld_throat,
+    RangeSearch, Reach, SHARED, SHARED_NOT, SHIFT_LIMIT_START, SPLICE_UNKNOWN, STACKED,
+    STACKED_NOT, TILT_MAX, bend_radius, flat_turns, hand_cut_floor, hosts_to_name,
+    hosts_to_name_by, joins_of, mm_text, plan_joint, plan_joint_except, plan_joint_with,
+    splice_unknown, weld_throat,
 };
 pub use joint_order::{JointOrder, Zone, joint_order};
 pub use joint_sheet::{

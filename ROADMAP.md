@@ -5270,8 +5270,9 @@ only where it helps):
   plate only up to its yield (decision 21) built and measured 2026-11-29;
   the plate's thickness by the checks where load cases exist (decision
   23) built and measured 2026-11-30 — all in active development, not
-  approved yet. Still to build: the rest of step 2 and the decisions 25
-  and 29 to 31 (list below).
+  approved yet; two light ends stacked on one face as a practice option
+  (decision 25) built and measured 2026-12-02. Still to build: the rest
+  of step 2 and the decisions 29 to 31 (list below).
 
   **What is built** (each measured on the eight private towers):
   - [x] Step 1, **honest counts** (review point 10): after every run each joint
@@ -5913,7 +5914,22 @@ only where it helps):
       both forces' magnitudes. **Decision (2026-11-29):** as recommended —
       not stacked by default; stacking a practice option, off by default,
       with a pack plate (no joggle), the plane next to the flange checked
-      for the sum of the two forces' magnitudes. Not built yet.
+      for the sum of the two forces' magnitudes. **Built 2026-12-02**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#two-light-ends-stacked-on-one-face-decision-25);
+      the detailing practice's `faces.stack_light_ends`, practice format
+      version 4, **structure file version 35** with the upper end's
+      `stacked_on`): the upper end on the lower end's leg (that leg is
+      its packing; no separate pack plate, no joggle), one bolt through
+      both legs and the flange, both lines moved to it within the shift
+      limit; the upper end's leg clear of the lower end's outstanding leg
+      and root fillet; the lower end's bolt and the flange's hole checked
+      under the sum of both forces' sizes (the joint checks' ends laid
+      onto an end; no plugin rule changed); the upper end's offset out of
+      the face NOT ON THE SAFE SIDE with its three parts in the notes.
+      Measured on the eight private towers: with the option on no pair is stacked on any of the eight towers (6 852 joints, 9 794 one-bolt ends) — the written files are those without it byte for byte: joints whole 3 392, plates 4 966, ends laid out 12 710, no joint better or worse, the run's time the same (3 227 and 3 158 s of CPU, within the noise); on invented joints a 45 × 5 end stacks on a 100 × 10 end, two 45 × 5 ends do not. Why it is rare: about the common bolt the upper leg needs its end and edge distances of steel (20 mm and more for an M16 bolt), while the lower angle's root fillet starts only its gauge less its thickness and root radius from the bolt (13 mm for a 45 × 5 angle with its bolt 25 mm from the heel) — two angles of the same small size cannot lie leg on leg about one bolt; it fits where the lower leg is much wider than the upper one, or the two run nearly parallel — so the
+      430 joints counted as "another light end of the same face in the
+      way" were an upper bound that this form does not reach (open
+      question 40).
   26. **Which end the common bolt moves.** It moves both ends sideways
       (the larger shift made least); the alternatives were only the second
       end moved, or a smaller limit for shared bolts than the shift limit.
@@ -6016,7 +6032,7 @@ only where it helps):
     an end too short 0 / 90; a splice cover 20 / 14. Taken away one
     after the other in that order they would make 739, 570, 380, 373,
     349, 364, 212, 158, 83, 80, 90 and 34 joints whole.
-  - Stacking as a practice option (25, at most 430 joints); the shared
+  - (Stacking as a practice option, 25: built 2026-12-02, above.) The shared
     bolt's limit a practice value (26). (The earlier layout taken out on
     a tick, 16: built 2026-11-29.) (One end flat, plates at the other, 20: read and
     measured 2026-11-29, the item above — open question 34.)
@@ -6058,6 +6074,26 @@ only where it helps):
       another ply); then, for a flat plate no listed thickness makes
       pass, leave the end for a hand detail as a bent plate's is, said —
       today it is only said.
+  40. **Stacking reaches no joint of the eight towers as built (decision
+      25).** Two angles of the same small size cannot lie leg on leg
+      about one bolt: the lower end's outstanding leg and root fillet
+      stand within the upper leg's edge distance. What would reach those
+      joints is another fabrication form: (a) the lower end's outstanding
+      leg **coped** (cut away) over the lap, so that the upper leg lies
+      flat — the coped end's net section and its capacity as an angle
+      bolted by one leg then change, which the code plugins' rules do not
+      cover today (an additive, versioned plugin question); or (b) the
+      upper end bolted **beside** the lower leg on a pack plate of that
+      leg's thickness, crossing only its flat — which gains a few
+      millimetres at most, the bolt's head and the fillet being in the
+      way. The pack plate "where the legs differ in thickness" is not a
+      separate part as built: with one bolt through both legs the lower
+      leg is the packing. Recommended: keep the option as built (off by
+      default, sound where it applies); do not build (b); decide (a)
+      together with the clipped corners (review point 9), as one "cut
+      ends" form with its own net-section rule asked of the plugins —
+      and count first, from the towers' sizes, how many of the 430
+      joints a cope would reach.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not

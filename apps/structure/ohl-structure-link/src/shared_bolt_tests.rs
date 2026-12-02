@@ -27,7 +27,13 @@ pub(crate) fn lib() -> crate::SectionLibrary {
          \n[[section]]\nid = \"EA-80x8\"\nname = \"Equal angle 80 × 8 (invented)\"\n\
          shape = \"equal_angle\"\nh = \"80 mm\"\nt = \"8 mm\"\nr = \"10 mm\"\n\
          \n[[section]]\nid = \"EA-45x5\"\nname = \"Equal angle 45 × 5 (invented)\"\n\
-         shape = \"equal_angle\"\nh = \"45 mm\"\nt = \"5 mm\"\nr = \"7 mm\"\n",
+         shape = \"equal_angle\"\nh = \"45 mm\"\nt = \"5 mm\"\nr = \"7 mm\"\n\
+         \n[[section]]\nid = \"EA-70x6\"\nname = \"Equal angle 70 × 6 (invented)\"\n\
+         shape = \"equal_angle\"\nh = \"70 mm\"\nt = \"6 mm\"\nr = \"9 mm\"\n\
+         \n[[section]]\nid = \"EA-60x6\"\nname = \"Equal angle 60 × 6 (invented)\"\n\
+         shape = \"equal_angle\"\nh = \"60 mm\"\nt = \"6 mm\"\nr = \"8 mm\"\n\
+         \n[[section]]\nid = \"EA-120x12\"\nname = \"Equal angle 120 × 12 (invented)\"\n\
+         shape = \"equal_angle\"\nh = \"120 mm\"\nt = \"12 mm\"\nr = \"13 mm\"\n",
         std::fs::read_to_string(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
                 .join("../../../libraries/sections/example-sections.ohlsec"),

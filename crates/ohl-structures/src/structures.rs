@@ -339,8 +339,16 @@ pub const STRUCTURE_FILE_FORMAT: &str = "ohl-structure";
 /// limit of an end's own line for the ends bolted flat, pulled in
 /// (`[layout_practice.limits]` `pull_in_line_deg`:
 /// [`LAYOUT_PRACTICE_PULL_LINE_VERSION`]); a file is written at 34 only
-/// when its practice gives one.
-pub const STRUCTURE_FILE_VERSION: u32 = 34;
+/// when its practice gives one. Version 35 (2026-12-02, the automatic joint
+/// layout's L34, decision 25) adds a member end's `stacked_on` — its leg
+/// on the leg of another end on the same face of the flange both bolt
+/// onto, one bolt through both legs and the flange
+/// ([`crate::connections::STACKED_ON_VERSION`]) — and the detailing
+/// practice's option that lets the layout stack two light ends
+/// (`[layout_practice.faces]` `stack_light_ends`:
+/// [`LAYOUT_PRACTICE_STACK_VERSION`]); a file is written at 35 only when
+/// an end or its practice gives one.
+pub const STRUCTURE_FILE_VERSION: u32 = 35;
 
 /// The structure file version of a joint's review tick (`reviewed` on a
 /// `[[node]]`, O44 L31, 2026-11-26).
@@ -362,6 +370,12 @@ pub const LAYOUT_PRACTICE_THICKNESS_VERSION: u32 = 30;
 /// 2026-11-29). An older program refuses such a file (rather
 /// than laying it out with its own limit).
 pub const LAYOUT_PRACTICE_PULL_LINE_VERSION: u32 = 34;
+
+/// The structure file version of the detailing practice's option to
+/// stack two light ends on one face (`[layout_practice.faces]`
+/// `stack_light_ends`; O44 L34, decision 25, 2026-12-02). An older program
+/// refuses such a file (rather than laying it out without the option).
+pub const LAYOUT_PRACTICE_STACK_VERSION: u32 = 35;
 
 /// The structure file version of the bolt grades (`[[bolt_grade]]`, a
 /// member's `bolt_grade`; decided 2026-11-19).

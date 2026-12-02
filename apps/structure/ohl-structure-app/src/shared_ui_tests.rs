@@ -38,7 +38,7 @@ t = "5 mm"
 r = "7 mm"
 "#;
 
-const JOINT: &str = r#"format = "ohl-structure"
+pub(crate) const JOINT: &str = r#"format = "ohl-structure"
 version = 31
 id = "SHARED"
 name = "one bolt through two light ends"

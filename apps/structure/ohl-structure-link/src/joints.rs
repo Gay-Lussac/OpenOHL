@@ -1060,6 +1060,20 @@ fn joint_details_and_model_work(
                             a.grip = [a.grip[0], c.outer + c.leg_t + c.inner];
                             a.through = Some((c.splice, c.leg));
                         }
+                        // O44 L34 (decision 25): stacked on another end's
+                        // leg on the same face — seated on that leg, its
+                        // bolt through it and the flange.
+                        if let Some(lift) = c.and_then(|c| c.stacked_on.as_deref()).and_then(|o| {
+                            let low = t.connection(o, &n.id).and_then(|x| x.onto.as_deref());
+                            crate::shared_bolt::stack_lift(a, o, &snapshot, low)
+                        }) {
+                            let up = scale(a.bolt_axis, lift);
+                            a.offset = add(a.offset, up);
+                            for q in a.bolt_points.iter_mut().chain(a.other_points.iter_mut()) {
+                                *q = add(*q, up);
+                            }
+                            a.grip = [a.grip[0], lift + a.grip[1]];
+                        }
                         a.other_grip = match a
                             .other_onto
                             .as_ref()
@@ -1201,6 +1215,9 @@ fn joint_details_and_model_work(
             // (L34) The ends sharing one bolt through the flange between
             // them (`shares_bolt`).
             crate::shared_bolt::detail_shared(&t, &n.id, &mut arrivals);
+            // (L34, decision 25) The ends stacked on another end's leg
+            // (`stacked_on`).
+            crate::shared_bolt::detail_stacked(&t, &n.id, &mut arrivals);
             // Steel in the same place (2026-11-18): each clash a problem of
             // the member ends in it, a note of the plates.
             let clashes = if level3 {

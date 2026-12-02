@@ -6724,11 +6724,9 @@ worked out in full, the nearest first (the program's bound on the time).
 Where nothing fits, nothing is shared: the end goes on as before (a
 sideways move, a plate, or left).
 
-**Two ends on the same face are not stacked on one bolt.** That needs a
-pack or a joggle and puts both forces through the plane next to the
-flange (a changed bolt check) — not built; an open question
-([roadmap](https://github.com/Gay-Lussac/OpenOHL/blob/main/ROADMAP.md),
-O44 L34 question 25). Instead the run's pass that bolts an end on a
+**Two ends on the same face are stacked on one bolt only where the
+detailing practice allows it** (decision 25, below; off by default).
+Otherwise the run's pass that bolts an end on a
 flange's **other face** (L10: half a turn of its member, weighed on the
 whole tower, kept only where its joints lay out more ends or as many on
 fewer plates and none fewer anywhere, and applied only where the end's leg
@@ -6839,6 +6837,82 @@ become two ends on one bolt with no plate; a K of two light ends on one
 plate becomes the same; two light ends in line on the two faces, each
 with its own bolt 25 to 50 mm apart, come onto one bolt; at one joint two
 clashes go with the second bolt.
+
+### Two light ends stacked on one face (decision 25)
+
+**Decision (2026-11-29):** stacking is a practice option, off by default,
+with a pack plate (no joggle), the plane next to the flange checked for
+the sum of the two forces' magnitudes. Built 2026-12-02, in active
+development (not approved yet): the detailing practice's
+`faces.stack_light_ends` (`DetailingPractice::stack_light_ends`,
+`LayoutSettings::stack_light`; **structure file version 35**, the
+practice's own format version 4).
+
+**What is made.** Where the lap first rule cannot land a light one-bolt
+end (not a leg) on its flange and another light one-bolt end of the
+**same face** qualifies (a single angle flat on the flange, the same bolt
+size and grade, nothing bolted onto either), the two are placed anew
+with **one bolt through three plies**: the lower end's leg flat on the
+flange, the upper end's leg on the lower end's leg, the flange behind.
+Each line is moved sideways to the common bolt (its shift, at most the
+shift limit) and slid along itself; of the places that fit — the lower
+end's bolt where it lay, then a 2 mm grid over the flange's band — the
+one that makes the larger of the two shifts least. Both orders (which
+end lies below) are tried, the end in the way as the lower one first.
+The upper end is written with `stacked_on` naming the lower one.
+
+**The pack.** The lower end's leg *is* the upper end's packing: the
+upper end lies that leg's thickness off the flange, held on it by the
+common bolt. No separate pack plate is made and nothing is joggled (an
+upper end bolted beside the lower leg on a pack plate of its own is not
+built: open question 40).
+
+**What must fit** (all checked before the pair is taken): each bolt on
+the flange's band between the root fillet (the nut clear of it) and the
+toe's edge distance; each end's steel on the flange's side of the heel,
+clear of the other ends of the face and of the fixed steel as a lapped
+end's; and the **upper end's leg clear of the lower end's outstanding
+leg and root fillet** — it lies on the flat of the lower leg only (no
+gap is asked between the two: they bolt together; the upper leg's edge
+may reach the fillet's start). This last rule is what decides most
+pairs. Why it is rare: about the common bolt the upper leg needs its end and edge distances of steel (20 mm and more for an M16 bolt), while the lower angle's root fillet starts only its gauge less its thickness and root radius from the bolt (13 mm for a 45 × 5 angle with its bolt 25 mm from the heel) — two angles of the same small size cannot lie leg on leg about one bolt; it fits where the lower leg is much wider than the upper one, or the two run nearly parallel.
+
+**The checks.** The upper end keeps its own check: one shear plane
+(between the two legs), its own force, its own bearing and distances.
+The lower end's bolt is sheared next to the flange by both forces: the
+joint checks take the upper end as laid onto the lower one (the groups
+of a member's end bolts with the ends laid onto it, L14) and add its
+force **by its size along the lower end's own force — the sum of the two
+sizes**. *Conservative assumption:* two forces never add to more than
+the sum of their sizes; the true resultant is smaller wherever the two
+members are not in line and both in tension or both in compression. The
+flange's bearing at the hole is checked the same way (one hole, the
+lower end's, with the upper end laid onto it). No rule of a code plugin
+changes: the plugins receive the forces as for any end with ends laid
+onto it.
+
+**NOT ON THE SAFE SIDE — the upper end's offset.** *Left out:* the upper
+end's line lies the lower leg's thickness farther out of the flange's
+face than an end bolted directly; the moment of its force times that
+offset, in the member itself and in the member both bolt onto, is in no
+check. *Why it can be unsafe:* a code's rule for an angle bolted by one
+leg takes the member lying on what it bolts onto; a slender member or
+one near its capacity has no reserve for the added eccentricity. *What
+makes it safe:* a member with that reserve, or its capacity taken with
+that offset by hand. Said in the run's notes at every stacked end,
+together with each line's sideways shift (as for the shared bolt).
+
+**The joint details** lift the upper end by the lower leg's thickness,
+draw and count **one bolt** (the upper end's, its grip through the three
+plies) and take the bolt as bolted through both ends in the clash check.
+A `stacked_on` that no longer holds — the other end gone, not on the same
+flange and face, not one bolt each, the bolts apart by more than 1 mm
+across their axis or of different sizes — is void and said; both ends
+then count their own bolt and the clash check shows the two in one place.
+
+**Measured** (the eight private towers, the practice's option on against
+off): with the option on no pair is stacked on any of the eight towers (6 852 joints, 9 794 one-bolt ends) — the written files are those without it byte for byte: joints whole 3 392, plates 4 966, ends laid out 12 710, no joint better or worse, the run's time the same (3 227 and 3 158 s of CPU, within the noise); on invented joints a 45 × 5 end stacks on a 100 × 10 end, two 45 × 5 ends do not. Off (the default), the files are those of before byte for
+byte.
 
 ## The clash check
 
@@ -6957,6 +7031,7 @@ as today.
 | Flatness | 2° | where the planner decides an end lies flat on its flange, and the roll for a whole member |
 | Bolted flat: the end's own line out of the face, at most (L34, decision 19; `limits.pull_in_line_deg`, structure file version 34 where given) | 2° | which ends a few degrees off their flange are bolted flat, pulled in (a twist only), and which get a plate bent by as much |
 | Small bend, at most | 20° | L3's plate bent by a few degrees |
+| Two light ends stacked on one face (L34, decision 25; the detailing practice's `faces.stack_light_ends`, structure file version 35 where given) | off | where a light one-bolt end cannot be lapped for another light one-bolt end of the same face, the two on one bolt through both legs and the flange; the upper end's offset NOT ON THE SAFE SIDE (said); measured: with the option on no pair is stacked on any of the eight towers (6 852 joints, 9 794 one-bolt ends) — the written files are those without it byte for byte: joints whole 3 392, plates 4 966, ends laid out 12 710, no joint better or worse, the run's time the same (3 227 and 3 158 s of CPU, within the noise); on invented joints a 45 × 5 end stacks on a 100 × 10 end, two 45 × 5 ends do not |
 | Welded plate's axis offset, at most | 40 mm | L20 item 2 |
 | Bend's inside radius | 2 thicknesses | J2b's and L3's bent plates |
 | Plate between angles, least gap | 0.5 × the thickest leg | L15 |

@@ -384,6 +384,13 @@ fn practice_fields(
             );
             ui.checkbox(&mut p.both_faces_of_plate, "");
             ui.end_row();
+            label(
+                ui,
+                "Two light ends stacked on one face",
+                effect("faces.stack_light_ends"),
+            );
+            ui.checkbox(&mut p.stack_light_ends, "");
+            ui.end_row();
         });
     heading(ui, "3. Limits", effect("limits.gap"));
     egui::Grid::new("practice-limits")
