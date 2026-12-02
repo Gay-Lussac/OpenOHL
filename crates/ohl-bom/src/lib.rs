@@ -16,7 +16,10 @@
 //!   condition — given for a section clipped in, computed with
 //!   [`ohl_line::solve::clip_lengths`] for one in the blocks — times the
 //!   subconductors of the bundle; jumpers from their cut length, or chord
-//!   plus the parabolic sag allowance \\( 8 d^2 / 3 c \\);
+//!   plus the parabolic sag allowance \\( 8 d^2 / 3 c \\); also per section
+//!   and jumper ([`Bom::sections`], [`Bom::jumpers`], written by
+//!   [`Bom::wires_csv`] and [`Bom::wires_text`]; 2026-12-02, for grouping
+//!   them into drums), cut lengths with no stringing allowance;
 //! - **hardware** by rule ([`cost::Hardware`]): spacers every so many
 //!   metres on bundles, dampers per subconductor and span;
 //! - **spans** between structures (stringing labour).
@@ -77,14 +80,23 @@ pub struct CableLength {
     pub items: usize,
 }
 
-/// The cut length of one section.
+/// The cut length of one section (one phase or one earth wire): the
+/// wire lengths per section, for grouping them into drums.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct SectionLength {
     /// Section id.
     pub section: String,
     /// Cable id.
     pub cable: String,
-    /// Subconductors.
+    /// Its role, as in [`CableLength::role`] (`"conductor"`, `"earth
+    /// wire"` or `"wire"`).
+    pub role: String,
+    /// Its first structure, in the line's direction (the section's first
+    /// point).
+    pub from: String,
+    /// Its last structure.
+    pub to: String,
+    /// Subconductors: the wires strung in the section.
     pub bundle: u32,
     /// Unstressed length of each span, per wire, m.
     pub spans_m: Vec<f64>,
@@ -94,6 +106,40 @@ pub struct SectionLength {
     /// (sagged to the section's condition), `"chord"` (estimate: the
     /// section could not be solved).
     pub method: String,
+    /// Cut length per wire, m: the sum of [`SectionLength::spans_m`].
+    pub length_per_wire_m: f64,
+    /// The section's total, m: per wire × [`SectionLength::bundle`] (as
+    /// added to its cable's [`CableLength::length_m`]).
+    pub length_m: f64,
+}
+
+impl SectionLength {
+    /// Whether its lengths are an estimate (`"chord"`).
+    pub fn estimate(&self) -> bool {
+        self.method == "chord"
+    }
+}
+
+/// The cut length of one jumper.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct JumperLength {
+    /// Jumper id.
+    pub jumper: String,
+    /// Cable id.
+    pub cable: String,
+    /// The structure of its first end (a tap's text where it is on one).
+    pub from: String,
+    /// The structure of its other end.
+    pub to: String,
+    /// Subconductors of its bundle.
+    pub bundle: u32,
+    /// `"given"` (its cut length) or `"chord and sag"` (the chord between
+    /// the clamps plus the parabolic slack).
+    pub method: String,
+    /// Cut length per wire, m.
+    pub length_per_wire_m: f64,
+    /// Its total, m: per wire × [`JumperLength::bundle`].
+    pub length_m: f64,
 }
 
 /// Hardware of one kind.
@@ -116,8 +162,10 @@ pub struct Bom {
     pub insulators: Vec<InsulatorCount>,
     /// Wire lengths by cable and role.
     pub cables: Vec<CableLength>,
-    /// Cut lengths per section.
+    /// Cut lengths per section, in the line's order.
     pub sections: Vec<SectionLength>,
+    /// Cut lengths per jumper, in the line's order (those counted).
+    pub jumpers: Vec<JumperLength>,
     /// Hardware.
     pub hardware: Vec<HardwareCount>,
     /// Spans between two structures.
@@ -290,10 +338,10 @@ pub fn bill_of_materials(
             }
         };
         let bundle = s.bundle.max(1);
-        let total: f64 = spans_m.iter().sum::<f64>() * f64::from(bundle);
-        let e = cables
-            .entry((s.cable.clone(), role(&s.id).to_owned()))
-            .or_default();
+        let per_wire: f64 = spans_m.iter().sum::<f64>();
+        let total = per_wire * f64::from(bundle);
+        let role = role(&s.id).to_owned();
+        let e = cables.entry((s.cable.clone(), role.clone())).or_default();
         e.0 += total;
         e.1 += 1;
         if bundle >= 2
@@ -306,33 +354,61 @@ pub fn bill_of_materials(
                 .sum::<usize>();
         }
         dampers += hardware.dampers_per_span as usize * bundle as usize * spans_m.len();
+        let end =
+            |p: Option<&ohl_line::SectionPoint>| p.map_or(String::new(), |p| p.structure.clone());
         sections.push(SectionLength {
             section: s.id.clone(),
             cable: s.cable.clone(),
+            role,
+            from: end(s.points.first()),
+            to: end(s.points.last()),
             bundle,
             spans_m,
             temperature,
             method: method.into(),
+            length_per_wire_m: per_wire,
+            length_m: total,
         });
     }
+    let mut jumpers = Vec::new();
     for j in &line.jumpers {
         let ends = (
             ohl_line::jumper::approximate_end(line, &j.from, 0),
             ohl_line::jumper::approximate_end(line, &j.to, 0),
         );
-        let length = match (j.length, ends) {
-            (Some(l), _) => l,
-            (None, (Some(a), Some(b))) => parabolic_length(distance(a, b), j.sag.unwrap_or(0.0)),
+        let (length, method) = match (j.length, ends) {
+            (Some(l), _) => (l, "given"),
+            (None, (Some(a), Some(b))) => (
+                parabolic_length(distance(a, b), j.sag.unwrap_or(0.0)),
+                "chord and sag",
+            ),
             _ => {
                 notes.push(format!("jumper {}: ends not found (not counted)", j.id));
                 continue;
             }
         };
+        let bundle = line.jumper_bundle(j).count.max(1);
+        let total = length * f64::from(bundle);
         let e = cables
             .entry((j.cable.clone(), "jumper".to_owned()))
             .or_default();
-        e.0 += length * f64::from(line.jumper_bundle(j).count.max(1));
+        e.0 += total;
         e.1 += 1;
+        let end = |e: &ohl_line::JumperEnd| match (e.structure(), e.as_tap()) {
+            (Some(s), _) => s.to_owned(),
+            (None, Some(t)) => t.text(),
+            (None, None) => String::new(),
+        };
+        jumpers.push(JumperLength {
+            jumper: j.id.clone(),
+            cable: j.cable.clone(),
+            from: end(&j.from),
+            to: end(&j.to),
+            bundle,
+            method: method.into(),
+            length_per_wire_m: length,
+            length_m: total,
+        });
     }
     let cables = cables
         .into_iter()
@@ -362,9 +438,186 @@ pub fn bill_of_materials(
         insulators,
         cables,
         sections,
+        jumpers,
         hardware: hw,
         spans: spans.len(),
         notes,
+    }
+}
+
+/// The header of [`Bom::wires_csv`].
+pub const WIRES_CSV_HEADER: &str = "kind,id,from_structure,to_structure,cable,role,spans,wires,\
+length_per_wire_m,length_m,temperature_c,method,estimate";
+
+/// What [`Bom::wires_text`] and the application say of the lengths: cut
+/// lengths, nothing added for stringing.
+pub const CUT_LENGTHS_NOTE: &str = "cut (unstressed) lengths; add the stringing allowance \
+(tails, sag in the blocks, drum spare) for ordering";
+
+impl Bom {
+    /// The wire lengths per section as CSV ([`WIRES_CSV_HEADER`]): one
+    /// `section` row per section (its first and last structure, spans,
+    /// wires = subconductors, the cut length per wire and the section's
+    /// total, the temperature and how they were found; `estimate` `yes`
+    /// for chords), one `jumper` row per jumper, then one `total` row per
+    /// cable and role ([`Bom::cables`]: the same totals as the estimate).
+    pub fn wires_csv(&self) -> String {
+        let mut out = String::from(WIRES_CSV_HEADER);
+        out.push('\n');
+        for s in &self.sections {
+            let _ = writeln!(
+                out,
+                "section,{},{},{},{},{},{},{},{},{},{},{},{}",
+                csv_field(&s.section),
+                csv_field(&s.from),
+                csv_field(&s.to),
+                csv_field(&s.cable),
+                csv_field(&s.role),
+                s.spans_m.len(),
+                s.bundle,
+                s.length_per_wire_m,
+                s.length_m,
+                s.temperature,
+                s.method,
+                if s.estimate() { "yes" } else { "" }
+            );
+        }
+        for j in &self.jumpers {
+            let _ = writeln!(
+                out,
+                "jumper,{},{},{},{},jumper,,{},{},{},,{},",
+                csv_field(&j.jumper),
+                csv_field(&j.from),
+                csv_field(&j.to),
+                csv_field(&j.cable),
+                j.bundle,
+                j.length_per_wire_m,
+                j.length_m,
+                j.method
+            );
+        }
+        for c in &self.cables {
+            let of = |s: &&SectionLength| s.cable == c.cable && s.role == c.role;
+            let spans: usize = self
+                .sections
+                .iter()
+                .filter(of)
+                .map(|s| s.spans_m.len())
+                .sum();
+            let estimate = self.sections.iter().filter(of).any(SectionLength::estimate);
+            let spans = if c.role == "jumper" {
+                String::new()
+            } else {
+                spans.to_string()
+            };
+            let _ = writeln!(
+                out,
+                "total,,,,{},{},{spans},,,{},,,{}",
+                csv_field(&c.cable),
+                csv_field(&c.role),
+                c.length_m,
+                if estimate { "yes" } else { "" }
+            );
+        }
+        out
+    }
+
+    /// The wire lengths per section as a text table (as
+    /// [`Bom::wires_csv`], lengths to the decimetre), then the totals per
+    /// cable and role.
+    pub fn wires_text(&self) -> String {
+        let mut out = String::new();
+        if self.sections.is_empty() && self.jumpers.is_empty() {
+            return out;
+        }
+        let _ = writeln!(out, "Wire lengths per section ({CUT_LENGTHS_NOTE}):");
+        let head = [
+            "section",
+            "from",
+            "to",
+            "wire type",
+            "role",
+            "spans",
+            "wires",
+            "per wire m",
+            "total m",
+            "at °C",
+            "method",
+        ]
+        .map(str::to_owned);
+        let mut rows: Vec<[String; 11]> = vec![head];
+        for s in &self.sections {
+            rows.push([
+                s.section.clone(),
+                s.from.clone(),
+                s.to.clone(),
+                s.cable.clone(),
+                s.role.clone(),
+                s.spans_m.len().to_string(),
+                s.bundle.to_string(),
+                format!("{:.1}", s.length_per_wire_m),
+                format!("{:.1}", s.length_m),
+                format!("{}", s.temperature),
+                if s.estimate() {
+                    "chord (estimate)".to_owned()
+                } else {
+                    s.method.clone()
+                },
+            ]);
+        }
+        for j in &self.jumpers {
+            rows.push([
+                format!("jumper {}", j.jumper),
+                j.from.clone(),
+                j.to.clone(),
+                j.cable.clone(),
+                "jumper".into(),
+                String::new(),
+                j.bundle.to_string(),
+                format!("{:.1}", j.length_per_wire_m),
+                format!("{:.1}", j.length_m),
+                String::new(),
+                j.method.clone(),
+            ]);
+        }
+        let mut width = [0usize; 11];
+        for r in &rows {
+            for (k, c) in r.iter().enumerate() {
+                width[k] = width[k].max(c.chars().count());
+            }
+        }
+        for r in &rows {
+            let cells: Vec<String> = r
+                .iter()
+                .enumerate()
+                .map(|(k, c)| {
+                    if (5..=9).contains(&k) {
+                        format!("{c:>w$}", w = width[k])
+                    } else {
+                        format!("{c:<w$}", w = width[k])
+                    }
+                })
+                .collect();
+            let _ = writeln!(out, "  {}", cells.join("  ").trim_end());
+        }
+        let _ = writeln!(out, "Wire totals per wire type and role:");
+        for c in &self.cables {
+            let what = if c.role == "jumper" {
+                "jumper"
+            } else {
+                "section"
+            };
+            let _ = writeln!(
+                out,
+                "  {} ({}): {:.1} m ({} {what}{})",
+                c.cable,
+                c.role,
+                c.length_m,
+                c.items,
+                if c.items == 1 { "" } else { "s" }
+            );
+        }
+        out
     }
 }
 
@@ -566,6 +819,7 @@ impl CostEstimate {
                 }
             }
         }
+        out.push_str(&self.bom.wires_text());
         for n in &self.bom.notes {
             let _ = writeln!(out, "note: {n}");
         }

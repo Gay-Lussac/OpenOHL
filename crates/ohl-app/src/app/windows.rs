@@ -855,7 +855,9 @@ pub(super) fn tool_windows(
             r.view3d.dirty.insert(Layer::Clearances);
         }
     }
-    r.bom.show(ctx, &r.model);
+    if let Some(go) = r.bom.show(ctx, &r.model) {
+        r.go_to_all(go);
+    }
     r.staking.show(ctx, &r.model);
     r.spot.show(ctx, &r.model);
     string_builder_window(ctx, r);

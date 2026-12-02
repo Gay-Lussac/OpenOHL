@@ -33,6 +33,10 @@ pub struct BomArgs {
     /// Write the bill (and prices) as CSV.
     #[arg(long)]
     csv: Option<PathBuf>,
+    /// Write the wire lengths per section (and jumper), then the totals
+    /// per wire type and role, as CSV: for grouping them into drums.
+    #[arg(long)]
+    wires_csv: Option<PathBuf>,
     /// Write the bill (and prices) as JSON.
     #[arg(long)]
     json: Option<PathBuf>,
@@ -159,6 +163,11 @@ pub fn bom(args: &BomArgs) -> Result<(), String> {
     print!("{}", estimate.text());
     if let Some(path) = &args.csv {
         std::fs::write(path, estimate.csv()).map_err(|e| format!("{}: {e}", path.display()))?;
+        println!("wrote {}", path.display());
+    }
+    if let Some(path) = &args.wires_csv {
+        std::fs::write(path, estimate.bom.wires_csv())
+            .map_err(|e| format!("{}: {e}", path.display()))?;
         println!("wrote {}", path.display());
     }
     if let Some(path) = &args.json {
