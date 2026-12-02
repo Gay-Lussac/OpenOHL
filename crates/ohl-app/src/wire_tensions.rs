@@ -480,7 +480,7 @@ impl WireTensionsWindow {
                                 "Results",
                                 "5-the-results-and-the-marks",
                             ));
-                            self.results_ui(ui, &stale, &mut run, &mut out);
+                            self.results_ui(ui, &model.line, &stale, &mut run, &mut out);
                         })
                     }
                 }
@@ -709,6 +709,7 @@ impl WireTensionsWindow {
     fn results_ui(
         &mut self,
         ui: &mut egui::Ui,
+        line: &ohl_line::Line,
         stale: &Option<String>,
         run: &mut bool,
         out: &mut Out,
@@ -777,7 +778,7 @@ impl WireTensionsWindow {
         // selects its span and draws it in the row's weather case.
         // Built once per answer, not every frame.
         let key = (self.job.generation, report.report.rows.len());
-        let rows = self.rows.get_or_build(key, || table_rows(report));
+        let rows = self.rows.get_or_build(key, || table_rows(report, line));
         if let Some(k) = check_ui::ResultTable::new(
             "wire-tension-rows",
             vec![
@@ -792,12 +793,13 @@ impl WireTensionsWindow {
         )
         .rows_kept(rows)
         .group_by(&[1, 2, 0])
+        .span_structures(0)
         .csv("wire-tensions-table.csv")
         .full_csv(
             "wire-tensions.csv",
-            "Every row with every field (wire type, RTS, factor, tensions in N, the point), as \
-             ohl tensions writes it",
-            || report.report.csv(&report.rules),
+            "Every row with every field (the span's structures, wire type, RTS, factor, \
+             tensions in N, the point), as ohl tensions writes it",
+            || report.report.csv(&report.rules, line),
         )
         .ui(ui)
         {
@@ -812,7 +814,7 @@ impl WireTensionsWindow {
 }
 
 /// The results table's rows: one per span × case × rule.
-fn table_rows(report: &Report) -> Vec<check_ui::Row> {
+fn table_rows(report: &Report, line: &ohl_line::Line) -> Vec<check_ui::Row> {
     use check_ui::Cell;
     report
         .report
@@ -832,6 +834,7 @@ fn table_rows(report: &Report) -> Vec<check_ui::Row> {
                 ],
                 !r.passes(),
             )
+            .export(line.span_structures(&r.section, r.span))
         })
         .collect()
 }

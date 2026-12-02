@@ -292,18 +292,6 @@ fn no_structures(s: &[[String; 2]; 2]) -> bool {
     s.iter().flatten().all(String::is_empty)
 }
 
-/// A span's first and last structure, in the line's direction (empty
-/// where the line has no such span, or for a jumper).
-fn span_structures(line: &ohl_line::Line, section: &str, span: usize) -> [String; 2] {
-    line.sections
-        .iter()
-        .find(|s| s.id == section)
-        .and_then(|s| Some([s.points.get(span)?, s.points.get(span + 1)?]))
-        .map_or_else(Default::default, |[a, b]| {
-            [a.structure.clone(), b.structure.clone()]
-        })
-}
-
 /// The plugin's C at the worst station, from its numbers after z: with
 /// the height correction (C used) and before it (C from its table).
 /// `first`: where C used is (2 in the span, after k of each; 0 under
@@ -1376,8 +1364,8 @@ impl PhaseDistanceWindow {
                             (b.wire.section.clone(), b.wire.span),
                         ],
                         structures: [
-                            span_structures(&line, &a.wire.section, a.wire.span),
-                            span_structures(&line, &b.wire.section, b.wire.span),
+                            line.span_structures(&a.wire.section, a.wire.span),
+                            line.span_structures(&b.wire.section, b.wire.span),
                         ],
                         what: [what(a), what(b)],
                         same_system: p.same_system,
@@ -1470,8 +1458,8 @@ impl PhaseDistanceWindow {
                             (b.wire.section.clone(), b.wire.span),
                         ],
                         structures: [
-                            span_structures(&line, &a.wire.section, a.wire.span),
-                            span_structures(&line, &b.wire.section, b.wire.span),
+                            line.span_structures(&a.wire.section, a.wire.span),
+                            line.span_structures(&b.wire.section, b.wire.span),
                         ],
                         what: [what(a), what(b)],
                         same_system: p.same_system,
@@ -1579,7 +1567,7 @@ impl PhaseDistanceWindow {
         for row in rows.iter_mut().filter(|r| no_structures(&r.structures)) {
             row.structures = [0, 1].map(|k| {
                 let (section, span) = &row.span[k];
-                span_structures(&model.line, section, *span)
+                model.line.span_structures(section, *span)
             });
         }
         self.job.result = Some(Ok(Report {

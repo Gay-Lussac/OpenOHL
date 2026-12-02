@@ -40,7 +40,7 @@ fn ohl_tensions_writes_every_span_and_says_which_fail() {
     let rows: Vec<&str> = table.lines().skip(1).collect();
     assert!(!rows.is_empty());
     // The largest usage first.
-    let usage = |r: &str| r.split(',').nth(10).unwrap().parse::<f64>().unwrap();
+    let usage = |r: &str| r.split(',').nth(12).unwrap().parse::<f64>().unwrap();
     assert!(rows.windows(2).all(|w| usage(w[0]) >= usage(w[1])));
     // Only the cases the rules name.
     assert!(rows.iter().all(|r| !r.contains("high wind")));
@@ -111,7 +111,7 @@ fn a_tension_rule_takes_its_own_calculation() {
             .skip(1)
             .map(fields)
             .filter(|f| f[0] == rule)
-            .map(|f| (f[1].clone(), f[6].parse().unwrap()))
+            .map(|f| (f[1].clone(), f[8].parse().unwrap()))
             .collect()
     };
     let (own, rs) = (of("own"), of("rs"));

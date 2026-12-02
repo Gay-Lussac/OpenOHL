@@ -2351,6 +2351,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                 prepared.set_rules(ohl_clearance::calculation::only(&all_rules, calc));
             }
             clearance_run::cross_cases(
+                &line,
                 &prepared,
                 &case_wires[g],
                 &mut clearance_rows,
@@ -2359,7 +2360,13 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
             );
         }
         prepared.set_rules(all_rules.clone());
-        clearance_run::envelope_report(&prepared, &envelope, &mut clearance_rows);
+        clearance_run::envelope_report(
+            &prepared,
+            &envelope,
+            &mut clearance_rows,
+            &line,
+            case_wires.iter().flatten().flat_map(|c| &c.wires),
+        );
         let (first_case, shapes) = first.expect("at least one case");
         if cases.len() > 1 && (html.is_some() || csv.is_some() || spans_csv.is_some()) {
             println!(

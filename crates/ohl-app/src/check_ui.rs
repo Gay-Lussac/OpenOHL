@@ -1156,12 +1156,47 @@ pub struct Row {
     pub cells: Vec<Cell>,
     /// A violation (kept by *Only violations*).
     pub violation: bool,
+    /// Its texts written only to *Export CSV…*, one per export-only
+    /// column of the table ([`ResultTable::export_cols`]), in their
+    /// order; missing ones written empty.
+    pub export: Vec<String>,
 }
 
 impl Row {
     /// A row of `cells`.
     pub fn new(cells: Vec<Cell>, violation: bool) -> Self {
-        Self { cells, violation }
+        Self {
+            cells,
+            violation,
+            export: Vec::new(),
+        }
+    }
+
+    /// With `texts` written only to *Export CSV…*, after those given
+    /// before (e.g. a span's structures,
+    /// [`ohl_line::Line::span_structures`]).
+    pub fn export(mut self, texts: impl IntoIterator<Item = String>) -> Self {
+        self.export.extend(texts);
+        self
+    }
+}
+
+/// The headers of a span's structures in *Export CSV…*
+/// ([`ResultTable::span_structures`]; decided 2026-12-02): its first and
+/// last structure, in the line's direction.
+pub const SPAN_STRUCTURES: [&str; 2] = ["From structure", "To structure"];
+
+/// The same of the row's other span (a pair of wires, a crossing of
+/// two spans).
+pub const OTHER_SPAN_STRUCTURES: [&str; 2] = ["Other from structure", "Other to structure"];
+
+/// The structures of what a row is about, for [`Row::export`]: a span's
+/// first and last ([`ohl_line::Line::span_structures`]); empty for
+/// anything else (a structure, a jumper, nothing).
+pub fn structures_of(line: &ohl_line::Line, what: &crate::selection::Selection) -> [String; 2] {
+    match what {
+        crate::selection::Selection::Span { section, span } => line.span_structures(section, *span),
+        _ => Default::default(),
     }
 }
 
@@ -1311,6 +1346,9 @@ pub struct ResultTable<'a> {
     filter: bool,
     groups: Vec<usize>,
     csv: Option<&'a str>,
+    /// Columns written only to *Export CSV…*: each one's header and the
+    /// column it follows (on screen the row is clicked to show it).
+    export: Vec<(usize, String)>,
     /// *Full report (CSV)…*: the file's name, what it holds (on hover)
     /// and its text (made when clicked).
     full_csv: Option<FullCsv<'a>>,
@@ -1344,6 +1382,7 @@ impl<'a> ResultTable<'a> {
             filter: true,
             groups: Vec::new(),
             csv: None,
+            export: Vec::new(),
             full_csv: None,
             below: 0.0,
         }
@@ -1382,6 +1421,29 @@ impl<'a> ResultTable<'a> {
     pub fn csv(mut self, name: &'a str) -> Self {
         self.csv = Some(name);
         self
+    }
+
+    /// Columns written only to *Export CSV…*, not shown (decided
+    /// 2026-12-02: on screen the row is clicked to show what they say):
+    /// `heads` after column `after`, filled from each row's
+    /// [`Row::export`] texts in the order given over every call.
+    pub fn export_cols(mut self, after: usize, heads: &[&str]) -> Self {
+        self.export
+            .extend(heads.iter().map(|h| (after, (*h).to_owned())));
+        self
+    }
+
+    /// A span's structures ([`SPAN_STRUCTURES`]) after column `after`,
+    /// written only to *Export CSV…*; each row gives them with
+    /// [`Row::export`] (empty: a row at a structure, a jumper).
+    pub fn span_structures(self, after: usize) -> Self {
+        self.export_cols(after, &SPAN_STRUCTURES)
+    }
+
+    /// The other span's structures ([`OTHER_SPAN_STRUCTURES`]) after
+    /// column `after`, the same way.
+    pub fn other_span_structures(self, after: usize) -> Self {
+        self.export_cols(after, &OTHER_SPAN_STRUCTURES)
     }
 
     /// *Full report (CSV)…* beside *Export CSV…* (one place to export,
@@ -1542,7 +1604,9 @@ impl<'a> ResultTable<'a> {
         kept
     }
 
-    /// The rows shown as CSV (the headers first).
+    /// The rows shown as CSV (the headers first), with the export-only
+    /// columns ([`ResultTable::export_cols`]) after the columns they
+    /// follow.
     fn csv_text(&self, idx: &[usize]) -> String {
         let field = |s: &str| {
             if s.contains([',', '"', '\n']) {
@@ -1551,22 +1615,34 @@ impl<'a> ResultTable<'a> {
                 s.to_owned()
             }
         };
-        let mut out = self
-            .cols
-            .iter()
-            .map(|c| field(&c.head))
-            .collect::<Vec<_>>()
-            .join(",");
+        // The export-only columns after column `j` (their index among
+        // them, their header).
+        let after = |j: usize| {
+            self.export
+                .iter()
+                .enumerate()
+                .filter(move |(_, (a, _))| *a == j)
+                .map(|(e, (_, head))| (e, head))
+        };
+        let mut heads = Vec::new();
+        for (j, c) in self.cols.iter().enumerate() {
+            heads.push(field(&c.head));
+            heads.extend(after(j).map(|(_, h)| field(h)));
+        }
+        let mut out = heads.join(",");
         out.push('\n');
         for &k in idx {
-            out.push_str(
-                &self.rows[k]
-                    .cells
-                    .iter()
-                    .map(|c| field(&c.text))
-                    .collect::<Vec<_>>()
-                    .join(","),
-            );
+            let row = &self.rows[k];
+            let mut cells = Vec::new();
+            for j in 0..self.cols.len().max(row.cells.len()) {
+                if let Some(c) = row.cells.get(j) {
+                    cells.push(field(&c.text));
+                }
+                cells.extend(
+                    after(j).map(|(e, _)| field(row.export.get(e).map_or("", String::as_str))),
+                );
+            }
+            out.push_str(&cells.join(","));
             out.push('\n');
         }
         out
@@ -2585,5 +2661,44 @@ mod tests {
             Row::new(vec![Cell::text("a, b"), Cell::num(Some(1.0), 1)], true),
         ]);
         assert_eq!(t.csv_text(&[0]), "Span,Found [m]\n\"a, b\",1.0\n");
+    }
+
+    /// Export-only columns (2026-12-02): written to the CSV after the
+    /// column they follow, from each row's texts (missing: empty), and
+    /// not shown in the table.
+    #[test]
+    fn export_only_columns_are_written_not_shown() {
+        let rows = || {
+            vec![
+                Row::new(vec![Cell::span("S1", 0), Cell::num(Some(1.0), 1)], true)
+                    .export(["1".to_owned(), "2".to_owned()])
+                    .export(["7".to_owned(), "8, 9".to_owned()]),
+                Row::new(vec![Cell::span("S1", 1), Cell::num(Some(2.0), 1)], true),
+            ]
+        };
+        let t = ResultTable::new("export", vec![Col::text("Span"), Col::num("Found [m]")])
+            .rows(rows())
+            .span_structures(0)
+            .other_span_structures(1);
+        assert_eq!(
+            t.csv_text(&[0, 1]),
+            "Span,From structure,To structure,Found [m],Other from structure,\
+             Other to structure\n\
+             S1 span 1,1,2,1.0,7,\"8, 9\"\n\
+             S1 span 2,,,2.0,,\n"
+        );
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(600.0, 300.0))
+            .build_ui(|ui| {
+                ResultTable::new("export", vec![Col::text("Span"), Col::num("Found [m]")])
+                    .rows(rows())
+                    .span_structures(0)
+                    .csv("export.csv")
+                    .ui(ui);
+            });
+        h.run();
+        h.get_by_label("S1 span 1");
+        assert!(h.query_by_label("From structure").is_none(), "not shown");
+        assert!(h.query_by_label("8, 9").is_none(), "not shown");
     }
 }

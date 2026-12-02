@@ -4224,6 +4224,19 @@ impl Line {
         self.sections.iter().find(|s| s.id == id)
     }
 
+    /// Span `span` (0-based) of section `section`: its first and last
+    /// structure, in the line's direction (the structures of the
+    /// section's points `span` and `span + 1`); empty where the line
+    /// has no such span (a jumper, a span no more). What the exported
+    /// check reports write beside a span (2026-12-01, 2026-12-02).
+    pub fn span_structures(&self, section: &str, span: usize) -> [String; 2] {
+        self.section_by_id(section)
+            .and_then(|s| Some([s.points.get(span)?, s.points.get(span + 1)?]))
+            .map_or_else(Default::default, |[a, b]| {
+                [a.structure.clone(), b.structure.clone()]
+            })
+    }
+
     /// The first jumper of id `id` (as a search through the jumpers finds
     /// it; looked up while a solve's lookups are open, [`lookups`]).
     pub fn jumper_by_id(&self, id: &str) -> Option<&Jumper> {

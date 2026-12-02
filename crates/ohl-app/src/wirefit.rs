@@ -388,7 +388,9 @@ impl WireFitWindow {
                                         Cell::num(r.temperature, 1),
                                     ],
                                 };
-                                check_ui::Row::new(cells, false)
+                                check_ui::Row::new(cells, false).export(
+                                    model.line.span_structures(&r.wire.section, r.wire.span),
+                                )
                             })
                             .collect();
                         if let Some(k) = check_ui::ResultTable::new(
@@ -406,6 +408,7 @@ impl WireFitWindow {
                         )
                         .rows(table)
                         .no_filter()
+                        .span_structures(0)
                         .csv("as-built-table.csv")
                         .ui(ui)
                         {

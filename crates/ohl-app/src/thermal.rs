@@ -1751,7 +1751,7 @@ fn results(
             }
             match w.mode {
                 ClearanceMode::Limit => limit_table(ui, w, model),
-                ClearanceMode::AtCurrent => check_table(ui, w),
+                ClearanceMode::AtCurrent => check_table(ui, w, &model.line),
             }
         }
     }?;
@@ -2256,13 +2256,18 @@ fn limit_table(ui: &mut egui::Ui, w: &ThermalWindow, model: &Model) -> Option<St
                     });
                 }
                 let below = matches!(l.result, Ok(Limit::BelowRange) | Err(_));
-                check_ui::Row::new(cells, below)
+                // The governing span's structures, for the CSV.
+                let structures = l.governing.as_ref().map_or_else(Default::default, |g| {
+                    model.line.span_structures(&l.section, g.span)
+                });
+                check_ui::Row::new(cells, below).export(structures)
             })
             .collect()
     });
     let k = check_ui::ResultTable::new("thermal-limit-rows", cols)
         .rows_kept(rows)
         .no_filter()
+        .span_structures(3)
         .csv("thermal-clearance-limit.csv")
         .ui(ui)?;
     limits.get(k).map(|l| l.section.clone())
@@ -2271,7 +2276,7 @@ fn limit_table(ui: &mut egui::Ui, w: &ThermalWindow, model: &Model) -> Option<St
 /// The clearance at the current: per section its current, the case and
 /// temperature, the least clearance against its requirement, pass or
 /// fail; the section of the row clicked.
-fn check_table(ui: &mut egui::Ui, w: &ThermalWindow) -> Option<String> {
+fn check_table(ui: &mut egui::Ui, w: &ThermalWindow, line: &ohl_line::Line) -> Option<String> {
     let Some(check) = &w.checks else {
         ui.label(
             "Whether each section meets its ground and point clearances at the temperature its \
@@ -2339,9 +2344,12 @@ fn check_table(ui: &mut egui::Ui, w: &ThermalWindow) -> Option<String> {
                     None => Cell::text("—"),
                 });
                 let mut failing = false;
+                // The governing span's structures, for the CSV.
+                let mut structures = <[String; 2]>::default();
                 match found.map(|c| &c.result) {
                     Some(Ok(Some(g))) => {
                         failing = !g.met();
+                        structures = line.span_structures(&h.section, g.span);
                         cells.push(Cell::num(Some(g.clearance), 2).bad(failing));
                         cells.push(Cell::num(Some(g.required), 2));
                         cells.push(Cell::num(Some(g.margin()), 2).bad(failing));
@@ -2369,12 +2377,13 @@ fn check_table(ui: &mut egui::Ui, w: &ThermalWindow) -> Option<String> {
                         ]);
                     }
                 }
-                check_ui::Row::new(cells, failing)
+                check_ui::Row::new(cells, failing).export(structures)
             })
             .collect()
     });
     let k = check_ui::ResultTable::new("thermal-check-rows", cols)
         .rows_kept(rows)
+        .span_structures(9)
         .csv("thermal-clearance-at-current.csv")
         .ui(ui)?;
     check.heats.get(k).map(|h| h.section.clone())

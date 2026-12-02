@@ -84,9 +84,11 @@ case × rule — span, rule, case (with the calculation when the rule gives
 one), **Tension [kN]**, **Allowed [kN]**, **Usage [%]**, **Verdict** —
 the largest usage first, failures in red. A click on a row selects its
 span and draws it in the row's case. **Export CSV…** writes the rows
-shown; **Full report (CSV)…** every row with every field (wire type, RTS,
-factor, tensions in N, the marked point, the limit), as `ohl tensions`
-writes it.
+shown, with the span's **From structure** and **To structure** after
+Span (its first and last structure in the line's direction; only in the
+file, 2026-12-02); **Full report (CSV)…** every row with every field
+(the span's structures, wire type, RTS, factor, tensions in N, the
+marked point, the limit), as `ohl tensions` writes it.
 
 The spans above their allowed tension — none failing: the one of the
 largest usage — are **marked** at their most tensioned support (the

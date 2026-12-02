@@ -265,8 +265,10 @@ them), then the table: **Span**, **Phase**, **Rule**, **Case**,
 first structure), **Margin** (the angle needed in °, or r_max in m with
 its stroke current) and **Verdict** (*covered* or *exposed*, red).
 **Only violations**, **Search**, **Group by** (rule, case, span); sortable; **Export CSV…** (the table as
-shown) and **Full report (CSV)…** (every field, as `ohl lightning`
-writes it). Below the table, the cross-section of the row clicked at its
+shown, with the span's **From structure** and **To structure** after
+Span — only in the file, 2026-12-02) and **Full report (CSV)…** (every
+field, as `ohl lightning` writes it: its `from` and `to` are the span's
+structures). Below the table, the cross-section of the row clicked at its
 worst place. Only the cross-sections of the **last rule × case pair
 checked** are kept (for memory); a row of another pair draws that pair's
 cut of its span, its colours that pair's verdict — said in warning

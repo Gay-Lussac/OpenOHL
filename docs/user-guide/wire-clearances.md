@@ -156,7 +156,11 @@ measure and wire pair below its rule, the worst first:
 | Case | the weather case and wind ("high wind, 300 of 600 Pa from the left"; on the arc "high wind, swing arc: 240 of 600 Pa from the left"), or the case pair, that governs |
 | Count | how many wind positions and case pairs are below the rule |
 
-Sort by any column, group by rule, wire, measure or case, *Export CSV…*.
+Sort by any column, group by rule, wire, measure or case, *Export CSV…*
+(the file also has each span's **From structure** and **To structure**
+after Wire, and **Other from structure** and **Other to structure** after
+Other wire: the first and last structure in the line's direction; empty
+for a jumper, the ground or a point — 2026-12-02, only in the file).
 A click on a row selects the wire, draws it in the case and wind that
 governs and brings the views to it. The findings are drawn in **red** in
 the 3D view, the plan and the profile while the window is open.

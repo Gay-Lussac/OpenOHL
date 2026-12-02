@@ -1351,14 +1351,24 @@ fn rows(r: &WireVegetation) -> Vec<(&'static str, &VegPoint)> {
         .collect()
 }
 
+/// A span's structures in `line` as two CSV fields (2026-12-02; none:
+/// two empty fields).
+fn structure_fields(line: &ohl_line::Line, section: &str, span: usize) -> String {
+    line.span_structures(section, span)
+        .map(|s| ohl_core::text::csv_field(&s))
+        .join(",")
+}
+
 /// The questionable points as rows of [`danger_csv`] (appended to it):
 /// the kind says why — `questionable: no ground below it` —, the place
-/// is the nearest span's, the point's class and coordinates given; no
-/// distance, height or margin (none could be worked out).
+/// is the nearest span's (with its structures in `line`), the point's
+/// class and coordinates given; no distance, height or margin (none
+/// could be worked out).
 pub fn questionable_csv(
     positions: &Positions,
     list: &[Questionable],
     p: &VegetationParams,
+    line: &ohl_line::Line,
 ) -> String {
     use std::fmt::Write as _;
     let mut out = String::new();
@@ -1366,9 +1376,10 @@ pub fn questionable_csv(
         let w = &positions.spans[q.span].wire;
         let _ = writeln!(
             out,
-            "{},{},{},{},{},,,{},{:.3},{:.3},{:.3},,,,,,,,",
+            "{},{},{},{},{},{},,,{},{:.3},{:.3},{:.3},,,,,,,,",
             ohl_core::text::csv_field(&w.section),
             w.span,
+            structure_fields(line, &w.section, w.span),
             ohl_core::text::csv_field(&w.circuit),
             ohl_core::text::csv_field(&w.phase),
             ohl_core::text::csv_field(&format!(
@@ -1408,15 +1419,17 @@ pub fn questionable_note(count: u64, listed: usize, p: &VegetationParams) -> Opt
 }
 
 /// Header of [`danger_csv`].
-pub const DANGER_CSV_HEADER: &str = "section,span,circuit,phase,kind,grow_in,fall_in,class,x,y,z,distance_m,grow_case,grow_position,height_m,fall_margin_m,fall_case,fall_position,margin_m\n";
+pub const DANGER_CSV_HEADER: &str = "section,span,from_structure,to_structure,circuit,phase,kind,grow_in,fall_in,class,x,y,z,distance_m,grow_case,grow_position,height_m,fall_margin_m,fall_case,fall_position,margin_m\n";
 
-/// The danger-tree results as CSV: per span its counts, and its nearest
-/// point (the worst grow-in), its worst fall-in and its worst points,
-/// each with the case and position it was found in.
+/// The danger-tree results as CSV: per span its counts (and its
+/// structures in `line`), and its nearest point (the worst grow-in), its
+/// worst fall-in and its worst points, each with the case and position
+/// it was found in.
 pub fn danger_csv(
     positions: &Positions,
     results: &[WireVegetation],
     p: &VegetationParams,
+    line: &ohl_line::Line,
 ) -> String {
     use std::fmt::Write as _;
     let mut out = String::from(DANGER_CSV_HEADER);
@@ -1436,9 +1449,10 @@ pub fn danger_csv(
             let (fc, fp) = place(v.fall_position);
             let _ = writeln!(
                 out,
-                "{},{},{},{},{kind},{},{},{},{:.3},{:.3},{:.3},{},{gc},{gp},{},{},{fc},{fp},{:.3}",
+                "{},{},{},{},{},{kind},{},{},{},{:.3},{:.3},{:.3},{},{gc},{gp},{},{},{fc},{fp},{:.3}",
                 ohl_core::text::csv_field(&s.wire.section),
                 s.wire.span,
+                structure_fields(line, &s.wire.section, s.wire.span),
                 ohl_core::text::csv_field(&s.wire.circuit),
                 ohl_core::text::csv_field(&s.wire.phase),
                 r.encroaching,
@@ -2031,12 +2045,26 @@ mod tests {
         let some = questionable_note(25_000, QUESTIONABLE_KEPT, &params).unwrap();
         assert!(some.contains("the 10000 nearest to the wires listed as questionable — "));
         let positions = Arc::clone(check.positions());
-        let csv = questionable_csv(&positions, &list, &params);
+        // Section S's first span runs from structure A to B.
+        let line = ohl_line::Line::from_json(
+            r#"{
+  "format": "ohl-line", "version": 17, "name": "two", "crs": "local",
+  "structures": [
+    {"id": "A", "position": [0, 0, 0], "wires": [{"label": "W1", "position": [0, 0, 20], "set": 1}]},
+    {"id": "B", "position": [300, 0, 0], "wires": [{"label": "W1", "position": [300, 0, 20], "set": 1}]}
+  ],
+  "sections": [{"id": "S", "cable": "acsr-drake-26-7", "bundle": 1,
+    "points": [{"structure": "A", "set": 1}, {"structure": "B", "set": 1}],
+    "stringing": {"kind": "tension", "horizontal_tension": 20000.0, "temperature": 15.0}}]
+}"#,
+        )
+        .unwrap();
+        let csv = questionable_csv(&positions, &list, &params, &line);
         let rows: Vec<&str> = csv.lines().collect();
         assert_eq!(rows.len(), 3);
         assert_eq!(
             rows[0],
-            "S,0,c,L1,questionable: no ground point within 5 m,,,5,100.000,-10.000,18.000,,,,,,,,"
+            "S,0,A,B,c,L1,questionable: no ground point within 5 m,,,5,100.000,-10.000,18.000,,,,,,,,"
         );
         // As many cells as the danger trees' header.
         assert_eq!(

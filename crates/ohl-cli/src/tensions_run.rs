@@ -292,7 +292,7 @@ pub fn run(a: &TensionsArgs) -> Result<bool, String> {
         report.rows.len()
     );
     if let Some(path) = &a.csv {
-        std::fs::write(path, report.csv(&set.tension_rules))
+        std::fs::write(path, report.csv(&set.tension_rules, line))
             .map_err(|e| format!("{}: {e}", path.display()))?;
         println!("written: {}", path.display());
     }

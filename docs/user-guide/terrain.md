@@ -21,7 +21,7 @@ terrain: 2960 points, 5694 triangles — loaded and 10 spans checked in 7.7ms
 | `--clearance M` | Required vertical ground clearance, m: spans below it are listed and marked in the viewer. |
 | `--rules FILE` | Clearance rules (`.ohlr`, below): vertical and radial clearances to the ground, LiDAR classes, other lines and other wires of this line. `--clearance M` adds a vertical ground rule. |
 | `--other-line FILE` | Another line (`.ohl.json`) for wire-to-wire clearances; repeatable. Solved in the same weather case with the same libraries. |
-| `--clearance-csv FILE` | Every clearance found: `rule,measure,section,span,other_section,other_span,clearance_m,required_m,violations,wire_x,…,target_x,…,class`. |
+| `--clearance-csv FILE` | Every clearance found: `case,rule,measure,section,span,from_structure,to_structure,other_section,other_span,other_from_structure,other_to_structure,clearance_m,required_m,violations,wire_x,…,target_x,…,class,governing_case` — each span's first and last structure in the line's direction beside it (2026-12-02; empty for a jumper and for another line's wire). |
 
 Run it once per weather case that governs clearance (e.g. maximum operating
 temperature, ice), with `--temperature`, `--ice-thickness` and
@@ -275,8 +275,10 @@ ohl tensions examples/synthetic-line/synthetic-line.ohl.json \
 prints every span of every wire in each weather case of a rule — rule,
 case, section, span, tension, allowed, usage %, pass or FAIL — the
 largest usage first, and writes them as CSV with `--csv` (`rule, case,
-section, span, wire_type, measure, tension_n, rts_n, factor, allowed_n,
-usage_pct, status, x, y, z`, the point the most tensioned support). Exit
+section, span, from_structure, to_structure, wire_type, measure,
+tension_n, rts_n, factor, allowed_n, usage_pct, status, x, y, z, limit`,
+the point the most tensioned support; the span's structures since
+2026-12-02). Exit
 status 0: every span within its allowed tension, 1: some above, 2: an
 error (a rule file without tension rules too). The example's rule file
 (`examples/synthetic-line/tension-rules.ohlr`) uses **invented** factors.
@@ -597,7 +599,7 @@ are.
 | `--swing-arc`, `--wind-step PA`, `--wind-sides both\|left\|right`, `--band-margin M`, `--jumper-band-margin M` | Override the rule file's `[wind]`: add the swing arc, step the wind by this step, the sides, the swing band's margin (m, 2026-10-21; default the file's, else 0.15 m), the jumpers' bands' own margin (m, 2026-10-21; default the file's, else 0 m). |
 | `--search-distance M`, `--circuits NAME`, `--method fe\|rs` | Override the rule file's `[check]` (`--circuits` repeatable; `""`: the sections without a circuit). |
 | `--route ID`, `--alignment ID` | Check only the sections and jumpers on these routes or alignments (repeatable, 2026-10-27; override the rule file's `routes` and `alignments`; an unknown id is refused). `ohl line --rules` takes `--clearance-route` and `--clearance-alignment` for the same (`--route` names the route drawn in `ohl drawing`). |
-| `--csv FILE` | Every finding: `status` (`violation`, then `ok` for each rule's lowest clearance that keeps it), rule, section, span, case, wind pressure and side (`arc` on the swing arc), target, class, clearance and required distance, count, the wire and target points, and `arc_deg` (the angle on the swing arc, degrees from the vertical, positive to the right; empty off it). |
+| `--csv FILE` | Every finding: `status` (`violation`, then `ok` for each rule's lowest clearance that keeps it), rule, section, span, the span's `from_structure` and `to_structure` (2026-12-02; empty for a jumper), case, wind pressure and side (`arc` on the swing arc), target, class, clearance and required distance, count, the wire and target points, and `arc_deg` (the angle on the swing arc, degrees from the vertical, positive to the right; empty off it). |
 | `--time-limit S` | Stop after this many seconds: solving every wind position and reading the points. Default (2026-10-27): 900 s and 20 s more per million LiDAR points of the rules' classes in the cloud, as the desktop windows; printed before the run, and said with what makes a run faster when reached. |
 
 The report says where each library came from (`cables: the project's

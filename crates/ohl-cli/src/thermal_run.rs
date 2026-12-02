@@ -513,7 +513,7 @@ fn clearance_limit(l: &LimitArgs) -> Result<(), String> {
         }
     }
     let mut header =
-        "section,cable,limit_c,status,rule,span,measure,clearance_m,required_m".to_owned();
+        "section,cable,limit_c,status,rule,span,from_structure,to_structure,measure,clearance_m,required_m".to_owned();
     for c in &ambient {
         let _ = write!(header, ",{}", csv_field(&format!("ampacity_a {}", c.name)));
     }
@@ -550,17 +550,21 @@ fn clearance_limit(l: &LimitArgs) -> Result<(), String> {
         );
         match &s.governing {
             Some(g) => {
+                // The governing span's structures (2026-12-02).
+                let [from, to] = line.span_structures(&s.section, g.span);
                 let _ = write!(
                     row,
-                    "{},{},{},{:.3},{:.3}",
+                    "{},{},{},{},{},{:.3},{:.3}",
                     csv_field(&g.rule),
                     g.span + 1,
+                    csv_field(&from),
+                    csv_field(&to),
                     g.measure,
                     g.clearance,
                     g.required
                 );
             }
-            None => row.push_str(",,,,"),
+            None => row.push_str(",,,,,,"),
         }
         let conductor = library
             .get(&s.cable)
@@ -684,7 +688,7 @@ fn clearance_check(c: &CheckArgs) -> Result<(), String> {
     for n in thermal_notes(&line, &library) {
         println!("  {n}");
     }
-    let mut csv = "section,cable,current_a,bundle,temperature_c,ambient_case,status,rule,span,measure,clearance_m,required_m,margin_m\n".to_owned();
+    let mut csv = "section,cable,current_a,bundle,temperature_c,ambient_case,status,rule,span,from_structure,to_structure,measure,clearance_m,required_m,margin_m\n".to_owned();
     let (mut passed, mut failed) = (0, 0);
     for h in &heats {
         let check = checks.iter().find(|k| k.section == h.section);
@@ -742,18 +746,22 @@ fn clearance_check(c: &CheckArgs) -> Result<(), String> {
         );
         match g {
             Some(g) => {
+                // The governing span's structures (2026-12-02).
+                let [from, to] = line.span_structures(&h.section, g.span);
                 let _ = writeln!(
                     csv,
-                    "{},{},{},{:.3},{:.3},{:.3}",
+                    "{},{},{},{},{},{:.3},{:.3},{:.3}",
                     csv_field(&g.rule),
                     g.span + 1,
+                    csv_field(&from),
+                    csv_field(&to),
                     g.measure,
                     g.clearance,
                     g.required,
                     g.margin()
                 );
             }
-            None => csv.push_str(",,,,,\n"),
+            None => csv.push_str(",,,,,,,\n"),
         }
     }
     println!("{passed} pass, {failed} fail");

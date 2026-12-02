@@ -631,25 +631,34 @@ impl IceSheddingReport {
     }
 
     /// The results as CSV (one row per pair, rule and case; the smallest
-    /// margin first).
-    pub fn csv(&self, rules: &[IceSheddingRule]) -> String {
+    /// margin first), both spans' structures taken from `line`
+    /// ([`Line::span_structures`], 2026-12-02).
+    pub fn csv(&self, rules: &[IceSheddingRule], line: &Line) -> String {
         use std::fmt::Write;
         let mut out = String::from(
-            "rule,case,bare_case,section,span,other_section,other_span,factor,rise_m,jump_m,\
+            "rule,case,bare_case,section,span,from_structure,to_structure,other_section,\
+             other_span,other_from_structure,other_to_structure,factor,rise_m,jump_m,\
              before_m,after_m,required_m,margin_m,status,at_fraction,x,y,z,other_x,other_y,other_z\n",
         );
+        let q = ohl_core::text::csv_field;
         for r in &self.rows {
             let rule = &rules[r.rule];
+            let [from, to] = line.span_structures(&r.section, r.span);
+            let [other_from, other_to] = line.span_structures(&r.other, r.other_span);
             let _ = writeln!(
                 out,
-                "{},{},{},{},{},{},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}",
+                "{},{},{},{},{},{},{},{},{},{},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}",
                 ohl_core::text::csv_field(&rule.name),
                 ohl_core::text::csv_field(&crate::calculation::label(&r.case, r.calculation)),
                 ohl_core::text::csv_field(&r.bare),
                 ohl_core::text::csv_field(&r.section),
                 r.span + 1,
+                q(&from),
+                q(&to),
                 ohl_core::text::csv_field(&r.other),
                 r.other_span + 1,
+                q(&other_from),
+                q(&other_to),
                 rule.factor,
                 r.rise,
                 r.jump,
@@ -1284,7 +1293,11 @@ mod tests {
         assert!(a.rise > 0.0);
         assert_eq!(a.bare, "glaze ice without ice");
         assert!(report.jumped.len() == 16);
-        let csv = report.csv(&rules);
+        let csv = report.csv(&rules, &line);
         assert_eq!(csv.lines().count(), 1 + 16);
+        assert!(csv.starts_with(
+            "rule,case,bare_case,section,span,from_structure,to_structure,other_section,\
+             other_span,other_from_structure,other_to_structure,factor,"
+        ));
     }
 }

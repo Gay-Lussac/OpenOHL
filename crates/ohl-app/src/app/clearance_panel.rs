@@ -1352,8 +1352,12 @@ pub(super) fn clearance_panel_body(ui: &mut egui::Ui, r: &mut Ready) -> bool {
     false
 }
 
-/// The Clearances window's result rows: one per finding.
-fn clearance_rows(rep: &crate::clearance::Report) -> Vec<crate::check_ui::Row> {
+/// The Clearances window's result rows: one per finding (with the
+/// spans' structures of `line` for the CSV).
+fn clearance_rows(
+    rep: &crate::clearance::Report,
+    line: &ohl_line::Line,
+) -> Vec<crate::check_ui::Row> {
     rep.findings
         .iter()
         .map(|f| {
@@ -1394,6 +1398,13 @@ fn clearance_rows(rep: &crate::clearance::Report) -> Vec<crate::check_ui::Row> {
                     Cell::sorted(f.positions.to_string(), f.positions as f64),
                 ],
                 true,
+            )
+            .export(crate::check_ui::structures_of(line, &f.wire))
+            .export(
+                f.other
+                    .as_ref()
+                    .map(|o| crate::check_ui::structures_of(line, o))
+                    .unwrap_or_default(),
             )
         })
         .collect()
@@ -1452,7 +1463,8 @@ fn clearance_results(ui: &mut egui::Ui, r: &mut Ready) {
             }
             // Built once per report, not every frame.
             let key = (c.generation, rep.findings.len());
-            let rows = c.rows.get_or_build(key, || clearance_rows(rep));
+            let line = &r.model.line;
+            let rows = c.rows.get_or_build(key, || clearance_rows(rep, line));
             let notes: Vec<String> = rep
                 .rules
                 .iter()
@@ -1482,6 +1494,8 @@ fn clearance_results(ui: &mut egui::Ui, r: &mut Ready) {
             )
             .rows_kept(rows)
             .group_by(&[2, 0, 3, 7])
+            .span_structures(0)
+            .other_span_structures(1)
             .csv("wire-clearances.csv")
             .ui(ui);
             if let Some(k) = clicked {

@@ -240,8 +240,10 @@ fn zones_by_a_rule_file_with_its_check() {
         .unwrap_or_else(|| panic!("{rows}"))
         .split(',')
         .collect();
-    assert_eq!((tree[2], tree[3], tree[8]), ("S1", "1", "5"), "{rows}");
-    let found: f64 = tree[9].parse().unwrap();
+    assert_eq!((tree[2], tree[3], tree[10]), ("S1", "1", "5"), "{rows}");
+    // The span's structures beside it (2026-12-02).
+    assert!(!tree[4].is_empty() && !tree[5].is_empty(), "{rows}");
+    let found: f64 = tree[11].parse().unwrap();
     assert!((2.5..3.5).contains(&found), "{found}");
 
     // The same as the library function.
@@ -302,7 +304,7 @@ fn zones_by_a_rule_file_with_its_check() {
     let violations = rows.lines().filter(|l| l.starts_with("violation,")).count();
     assert_eq!(r.violations(), violations, "{rows}");
     let mine = r.zone.findings.iter().find(|f| f.class == Some(5)).unwrap();
-    assert_eq!(format!("{:.3}", mine.distance), tree[9]);
+    assert_eq!(format!("{:.3}", mine.distance), tree[11]);
     assert_eq!(r.zone.points, 1);
 }
 
@@ -462,7 +464,7 @@ fn a_zone_rule_takes_its_own_calculation() {
             .skip(1)
             .map(|l| l.split(',').collect::<Vec<_>>())
             .filter(|f| f[1].trim_matches('"') == rule)
-            .map(|f| f[9].parse::<f64>().unwrap())
+            .map(|f| f[11].parse::<f64>().unwrap())
             .fold(f64::INFINITY, f64::min)
     };
     let (a, b) = (lowest("own"), lowest("rs"));

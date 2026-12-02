@@ -143,7 +143,8 @@ stops the search with an error. The result per section:
 
 and the ampacity at the limit for every ambient case (`--ambient`,
 `--ambient-case`). `--step` (10 °C) sets the scan before the bisection. The
-CSV has one row per section: limit, status, governing rule, span, measure,
+CSV has one row per section: limit, status, governing rule, span (and
+its `from_structure` and `to_structure`, 2026-12-02), measure,
 clearance, requirement, then one ampacity column per ambient case.
 
 Wire-to-wire rules are not part of this check. A long line with LiDAR takes
@@ -179,8 +180,12 @@ solves and checks each temperature it tries. The options are those of
 `--step`, `--tolerance`). Earth wires carry no operating current and are
 left out. The CSV has one row per section: current, bundle, temperature,
 the ambient case, `pass` / `fail` (or `no_current`, `not_checked`,
-`error`), the rule, span and measure of the least clearance, the
+`error`), the rule, span (and its `from_structure` and
+`to_structure`, 2026-12-02) and measure of the least clearance, the
 clearance, the requirement and the margin (clearance − requirement).
+The window's two clearance tables' *Export CSV…* give the governing
+span's **From structure** and **To structure** after Governing (only in
+the file).
 
 ## Desktop application
 

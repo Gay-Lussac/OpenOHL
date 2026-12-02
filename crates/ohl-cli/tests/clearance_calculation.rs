@@ -57,6 +57,14 @@ fn a_ground_rule_takes_its_own_calculation() {
         "{text}"
     );
     let table = std::fs::read_to_string(&csv).unwrap();
+    // Each span's structures beside it (2026-12-02).
+    assert!(
+        table.starts_with(
+            "case,rule,measure,section,span,from_structure,to_structure,other_section,\
+             other_span,other_from_structure,other_to_structure,clearance_m,"
+        ),
+        "{table}"
+    );
     let rows = |rule: &str| {
         table
             .lines()
@@ -69,7 +77,7 @@ fn a_ground_rule_takes_its_own_calculation() {
         table
             .lines()
             .filter(|l| l.split(',').nth(1) == Some(rule))
-            .map(|l| l.split(',').nth(7).unwrap().parse::<f64>().unwrap())
+            .map(|l| l.split(',').nth(11).unwrap().parse::<f64>().unwrap())
             .fold(f64::INFINITY, f64::min)
     };
     assert!((lowest("own") - lowest("rs")).abs() > 0.01, "{table}");

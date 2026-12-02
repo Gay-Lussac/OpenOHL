@@ -483,7 +483,8 @@ impl GallopingWindow {
                         use check_ui::Col;
                         // Built once per answer, not every frame.
                         let key = (self.job.generation, report.rows.len());
-                        let rows = self.rows.get_or_build(key, || table_rows(report));
+                        let line = &model.line;
+                        let rows = self.rows.get_or_build(key, || table_rows(report, line));
                         if let Some(k) = check_ui::ResultTable::new(
                             "galloping-rows",
                             vec![
@@ -512,12 +513,14 @@ impl GallopingWindow {
                         )
                         .rows_kept(rows)
                         .group_by(&[0, 1])
+                        .span_structures(1)
+                        .other_span_structures(2)
                         .csv("galloping-table.csv")
                         .full_csv(
                             "galloping.csv",
                             "Every pair with the weather case, the spans' 0-based indices and \
-                             where along the span as a fraction",
-                            || csv(report),
+                             structures and where along the span as a fraction",
+                            || csv(report, line),
                         )
                         .ui(ui)
                         {
@@ -767,7 +770,7 @@ impl GallopingWindow {
 const WINDOW: &str = "galloping-window";
 
 /// The results table's rows: one per pair × method.
-fn table_rows(report: &Report) -> Vec<check_ui::Row> {
+fn table_rows(report: &Report, line: &ohl_line::Line) -> Vec<check_ui::Row> {
     use check_ui::Cell;
     report
         .rows
@@ -792,6 +795,8 @@ fn table_rows(report: &Report) -> Vec<check_ui::Row> {
                 ],
                 short(r),
             )
+            .export(line.span_structures(&r.a.0, r.a.1))
+            .export(line.span_structures(&r.b.0, r.b.1))
         })
         .collect()
 }
@@ -898,21 +903,31 @@ fn short(r: &Row) -> bool {
     r.required.is_some_and(|q| r.distance < q)
 }
 
-fn csv(r: &Report) -> String {
+/// The full report: every pair, with both spans' structures in `line`
+/// (2026-12-02).
+fn csv(r: &Report, line: &ohl_line::Line) -> String {
     use std::fmt::Write as _;
     let mut out = String::from(
-        "case,method,section,span,other_section,other_span,distance_m,required_m,at_fraction\n",
+        "case,method,section,span,from_structure,to_structure,other_section,other_span,\
+         other_from_structure,other_to_structure,distance_m,required_m,at_fraction\n",
     );
+    let q = ohl_core::text::csv_field;
     for row in &r.rows {
+        let [a_from, a_to] = line.span_structures(&row.a.0, row.a.1);
+        let [b_from, b_to] = line.span_structures(&row.b.0, row.b.1);
         let _ = writeln!(
             out,
-            "{},{},{},{},{},{},{:.3},{},{:.3}",
+            "{},{},{},{},{},{},{},{},{},{},{:.3},{},{:.3}",
             ohl_core::text::csv_field(&r.case),
             ohl_core::text::csv_field(&row.method),
             ohl_core::text::csv_field(&row.a.0),
             row.a.1,
+            q(&a_from),
+            q(&a_to),
             ohl_core::text::csv_field(&row.b.0),
             row.b.1,
+            q(&b_from),
+            q(&b_to),
             row.distance,
             row.required.map_or(String::new(), |v| format!("{v:.3}")),
             row.at

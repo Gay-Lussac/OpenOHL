@@ -621,7 +621,7 @@ pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
                 params.methods.len()
             );
             let mut rows = String::from(
-                "case,method,section,span,other_section,other_span,distance_m,required_m,overlap,at_fraction,major_m,minor_m,other_major_m,other_minor_m,x,y,z\n",
+                "case,method,section,span,from_structure,to_structure,other_section,other_span,other_from_structure,other_to_structure,distance_m,required_m,overlap,at_fraction,major_m,minor_m,other_major_m,other_minor_m,x,y,z\n",
             );
             let applying: Vec<_> = chosen.iter().filter(|c| params.applies(&c.name)).collect();
             if applying.is_empty() {
@@ -682,15 +682,22 @@ pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
                 }
                 for p in &pairs {
                     let (a, b) = (&wires[p.a].wire, &wires[p.b].wire);
+                    // The spans' structures (2026-12-02).
+                    let [a_from, a_to] = line.span_structures(&a.section, a.span);
+                    let [b_from, b_to] = line.span_structures(&b.section, b.span);
                     let _ = writeln!(
                         rows,
-                        "{},{},{},{},{},{},{:.3},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}",
+                        "{},{},{},{},{},{},{},{},{},{},{:.3},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}",
                         csv_field(&case.name),
                         csv_field(&params.methods[p.method].name),
                         csv_field(&a.section),
                         a.span,
+                        csv_field(&a_from),
+                        csv_field(&a_to),
                         csv_field(&b.section),
                         b.span,
+                        csv_field(&b_from),
+                        csv_field(&b_to),
                         p.distance,
                         p.required.map_or(String::new(), |r| format!("{r:.3}")),
                         p.overlap,
@@ -722,7 +729,9 @@ pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
             let chosen = cases(&case_args, &mut line)?;
             let (left, right) = (left.unwrap_or(half_width), right.unwrap_or(half_width));
             let centres = ohl_clearance::blowout::centrelines(&line);
-            let mut rows = String::from("case,section,span,right_m,left_m,encroachment_m,x,y,z\n");
+            let mut rows = String::from(
+                "case,section,span,from_structure,to_structure,right_m,left_m,encroachment_m,x,y,z\n",
+            );
             for case in &chosen {
                 let shapes = solve(&line, &library, case);
                 let wires = wires_of(&line, &shapes, &[]);
@@ -754,12 +763,16 @@ pub fn clearance(command: ClearanceCommand) -> Result<(), String> {
                     } else {
                         r.left.1
                     };
+                    // The span's structures (2026-12-02).
+                    let [from, to] = line.span_structures(&w.section, w.span);
                     let _ = writeln!(
                         rows,
-                        "{},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}",
+                        "{},{},{},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}",
                         csv_field(&case.name),
                         csv_field(&w.section),
                         w.span,
+                        csv_field(&from),
+                        csv_field(&to),
                         r.right.0,
                         r.left.0,
                         r.encroachment,
@@ -1239,11 +1252,12 @@ pub fn vegetation(a: VegetationArgs) -> Result<(), String> {
         );
     }
     if let Some(path) = &a.csv {
-        let mut text = ohl_clearance::vegetation::danger_csv(&positions, &results, &params);
+        let mut text = ohl_clearance::vegetation::danger_csv(&positions, &results, &params, &line);
         text.push_str(&ohl_clearance::vegetation::questionable_csv(
             &positions,
             &questionable,
             &params,
+            &line,
         ));
         write(path, &text)?;
     }
@@ -1363,7 +1377,7 @@ pub fn fit_wires(a: FitArgs) -> Result<(), String> {
     // Exit clause per span: ~10 iterations usual.
     let fits = collector.fit(&Budget::new().max_iterations(500));
     let mut rows = String::from(
-        "section,span,points,dropped,rms_m,catenary_m,sag_m,model_sag_m,sag_difference_m,mid_difference_m,low_x,low_y,low_z,low_difference_m,temperature_c\n",
+        "section,span,from_structure,to_structure,points,dropped,rms_m,catenary_m,sag_m,model_sag_m,sag_difference_m,mid_difference_m,low_x,low_y,low_z,low_difference_m,temperature_c\n",
     );
     println!(
         "  {:<18} {:>6} {:>7} {:>9} {:>9} {:>9} {:>9} {:>8}",
@@ -1415,11 +1429,15 @@ pub fn fit_wires(a: FitArgs) -> Result<(), String> {
             f.mid_difference,
             temperature.map_or("-".into(), |t| format!("{t:.1}"))
         );
+        // The span's structures (2026-12-02).
+        let [from, to] = line.span_structures(&w.section, w.span);
         let _ = writeln!(
             rows,
-            "{},{},{},{},{:.4},{:.2},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{}",
+            "{},{},{},{},{},{},{:.4},{:.2},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{}",
             csv_field(&w.section),
             w.span,
+            csv_field(&from),
+            csv_field(&to),
             f.fit.points,
             f.fit.dropped,
             f.fit.rms,
