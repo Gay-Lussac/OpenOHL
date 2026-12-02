@@ -77,6 +77,13 @@ decided:
   setting → three sections and two jumpers as before; a twin bundle →
   two drums per chain. Without a link along the route (as on the
   synthetic example line) the proposal is the same as before.
+- **Decision (2026-12-02):** "all three ok" — the three points stated
+  with what was built are kept as built: continuous runs through strain
+  structures are the default (`cut_at_every_strain_structure = false`;
+  `true` gives one piece per section); all pieces of a jumper in halves
+  may share a drum (a jumper in one piece keeps each wire on its own
+  drum); with an overlap but no allowance, only the jumpers get an
+  order length.
 
 ## 2026-12-02 (Bill of materials: order lengths and the drum proposal)
 
