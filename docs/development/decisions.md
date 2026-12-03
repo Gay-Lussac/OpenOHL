@@ -8,6 +8,39 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-03 (joint layout: a plan's level end onto a horizontal a few degrees out of its plane — decision 29's first part, L34)
+
+- **Decision (2026-11-29):** as recommended — a level plate for a
+  horizontal plan's members: "a plate in the plan's plane bolted onto the
+  horizontal flanges of the members meeting there, held as review point
+  7 asks, no weld; where only a leg is there, by hand" (roadmap O44 L34,
+  decision 29). **Built, first part (2026-12-03)**, in active
+  development, not approved yet
+  ([theory](../theory/joint-layout.md#a-plans-level-end-onto-a-horizontal-a-few-degrees-out-of-its-plane-decision-29-first-part)).
+- **Counted first** (eight private towers): 635 level ends left more
+  than 20° off the flange they would bolt onto, at 461 joints, the only
+  cause at 214. A member with a level flange meets nearly all of them
+  (within 2° at 417 ends, 2° to 10° out at 216); the rules naming such a
+  member (L13, L20) ask for a flange within 2°. On two towers, of 99 such
+  ends 44 never got a name and 55 were named and failed in the plan (a
+  plate into another part 29, the inner face 8, no welds 8, a clash
+  after writing 5, others 5).
+- **The rule**: a level end whose axis runs more than 20° out of the
+  flanges of what it would bolt onto, for which no member is named by its
+  plane, is named onto a level single angle ending at the joint whose
+  flange's plane its axis runs out of by at most
+  `LayoutSettings::level_near` (**off by default**; tried with 10°,
+  the program's value: `ohl-structure-layout run --level-near 10`). Its
+  member's roll is decided by its other ends (all so named: the middle,
+  its leg level). The plan lays it flat (a twist) or onto a plate bent
+  by as much, held by its own bolts onto the horizontal — no weld.
+  Weighed joint by joint as L13's names.
+- **Measured** with 10°: joints whole 3 392 → 3 392 (none gained, none lost); 44 joints better (more ends at 24, as many ends on fewer plates at 20) and 38 worse (fewer ends at 19, as many on more plates at 19) — the weighing is joint by joint, and a member's roll decided anew moves its ends at its other joints; ends laid out 12 710 → 12 715, plates 4 966 → 4 996 (bent 527 → 554), clashes left after writing 182 → 190, the level ends left more than 20° off 635 → 616 (at 461 → 446 joints); the run's time unchanged (3 220 → 3 223 s of processor time). With 5°: the same files. So the
+  rule is off by default.
+- No file format, no check and no code plugin's rule changed. The plate
+  in the plan's plane itself, for the ends whose plan with a name fails,
+  is not built (roadmap open question 41).
+
 ## 2026-12-02 (Bill of materials: jumper halves and wires through strain structures)
 
 Built, in active development, not approved yet
@@ -940,7 +973,9 @@ Built, in active development, not approved yet (roadmap O44 L34).
   now; the windows and the command line still show the share of all
   joints asked. (29) a level plate for a horizontal plan's members,
   (30) a refused half turn weighed as a sum over the member's joints,
-  (31) built-up members (J6's rest) after (29): approved, not built.
+  (31) built-up members (J6's rest) after (29): approved, not built
+  (29's first part built 2026-12-03: see
+  [that day's entry](#2026-12-03-joint-layout-a-plans-level-end-onto-a-horizontal-a-few-degrees-out-of-its-plane--decision-29s-first-part-l34)).
 - **Decision 19 finished.** **Decision (2026-11-29):** *"I feel like we
   should have a plate in such cases."* `LayoutSettings::pull_flat_line`
   is 2° by default (`PULL_FLAT_LINE`, the flatness — the program's

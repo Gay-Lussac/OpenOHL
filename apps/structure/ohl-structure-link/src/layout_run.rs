@@ -1499,6 +1499,10 @@ fn lay_out_once(
     // member ending at the joint (weighed after writing: the as-drawn pass
     // plans their joint again without them).
     let mut plane_named: BTreeSet<(String, String)> = BTreeSet::new();
+    // L34 (decision 29): those of them named onto a level flange a few
+    // degrees out of the plan's plane ([`LayoutSettings::level_near`]):
+    // such an end asks of its member's roll only that tolerance.
+    let mut near_named: BTreeSet<(String, String)> = BTreeSet::new();
     for j in around_details
         .joints
         .iter()
@@ -1518,15 +1522,21 @@ fn lay_out_once(
             named = true;
         }
         let joined: BTreeSet<&str> = js.iter().map(|x| x.member.as_str()).collect();
-        for (m, host, by_plane) in
-            crate::joint_layout::named_hosts(j, settings.plane_hosts, settings.level_plates)
-        {
+        for (m, host, by_plane) in crate::joint_layout::named_hosts(
+            j,
+            settings.plane_hosts,
+            settings.level_plates,
+            settings.level_near,
+        ) {
             let in_line_here = js.iter().any(|x| x.member == m || x.onto == m);
             if in_line_here || joined.contains(m.as_str()) {
                 continue;
             }
             if by_plane {
                 plane_named.insert((m.clone(), j.id.clone()));
+                if crate::joint_layout::axis_out_of(j, &m, &host) > crate::joints::FLAT_OFF {
+                    near_named.insert((m.clone(), j.id.clone()));
+                }
             }
             run_named
                 .entry((m.clone(), j.id.clone()))
@@ -1742,6 +1752,37 @@ fn lay_out_once(
             }
             let mut turns: Vec<EndTurn> = all.iter().map(|(_, e)| *e).collect();
             let mut whole = whole_roll(&turns, settings.flat_off);
+            // L34 (decision 29): an end named onto a level flange a few
+            // degrees out of the plan's plane asks nothing of the roll
+            // beyond that tolerance — the member's other ends decide it
+            // (all its ends so named: the middle of their turns, its leg
+            // level), the end then bolted flat or on a plate bent by what
+            // is left. A turn farther from it than the tolerance: the
+            // name taken back, as L13's.
+            if whole.is_none() && settings.level_near > settings.flat_off {
+                let is_near = |j: &String| near_named.contains(&(m.clone(), j.clone()));
+                if all.iter().any(|(j, _)| is_near(j)) {
+                    let rest: Vec<EndTurn> = all
+                        .iter()
+                        .filter(|(j, _)| !is_near(j))
+                        .map(|(_, e)| *e)
+                        .collect();
+                    let cand = if rest.is_empty() {
+                        whole_roll(&turns, settings.level_near)
+                    } else {
+                        whole_roll(&rest, settings.flat_off)
+                    };
+                    whole = cand.filter(|(x, _)| {
+                        all.iter().filter(|(j, _)| is_near(j)).all(|(_, e)| {
+                            let at = EndTurn {
+                                turn: *x,
+                                either_leg: false,
+                            };
+                            whole_roll(&[at, *e], settings.level_near).is_some()
+                        })
+                    });
+                }
+            }
             // L13: a name by the plane its axis lies in (onto a member
             // ending at the joint) whose turn no one roll gives with its
             // member's other ends is taken back (today's choice there):

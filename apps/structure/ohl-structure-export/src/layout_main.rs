@@ -128,6 +128,17 @@ struct RunArgs {
     /// line's own, as before 2026-11-29.
     #[arg(long, default_value_t = ohl_structure_link::PULL_FLAT_LINE)]
     pull_flat_line: f64,
+    /// O44 L34 (decision 29): a level end of a horizontal plan whose axis
+    /// runs more than 20° out of the flanges of what it would bolt onto (a
+    /// plan diagonal at a leg) is named onto a level member ending at the
+    /// joint whose flange's plane its axis runs out of by at most this
+    /// many degrees (the outstanding leg of a tapered face's horizontal):
+    /// bolted flat there or on a plate bent by as much, weighed joint by
+    /// joint. 2 or less: off, the default (measured with 10 and with 5:
+    /// no joint whole gained, as many joints worse as better) — the
+    /// files are then those of before 2026-12-03.
+    #[arg(long, default_value_t = 0.0)]
+    level_near: f64,
     /// O44 L34 (decision 20): a member no one roll lays flat at
     /// all its ends that lies flat at an end which is not its first bottom
     /// up, then out, is turned to lie flat at that first end (said in the
@@ -222,6 +233,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         whole_honest: !a.whole_as_before,
         pull_flat: a.pull_flat,
         pull_flat_line: a.pull_flat_line,
+        level_near: a.level_near,
         first_end_flat: a.first_end_flat,
         take_out_left: a.take_out_left,
         lap_weighed: !a.laps_unweighed,
