@@ -228,3 +228,36 @@ fn the_names_are_weighed_over_every_joint_the_member_reaches_as_a_sum() {
         "{names:?}"
     );
 }
+
+/// O44 L34 (decision 29's plate, `level_side`): a level end is named by
+/// its plane only onto a horizontal on its own side of the work point — a
+/// plate on one running off on the far side would have to cross the work
+/// point, where the post stands.
+#[test]
+fn a_plan_diagonal_is_named_onto_a_horizontal_on_its_side_of_the_work_point_only() {
+    let side = |on: bool| LayoutSettings {
+        level_side: on,
+        ..settings(0.0)
+    };
+    // G towards −x +y, 45° from H (which runs off along −x): named onto
+    // it with the rule and without.
+    let d = joint_details(&corner(0.0), &library(), &Default::default()).unwrap();
+    let p = d.joint("P").unwrap();
+    for on in [false, true] {
+        let named = hosts_to_name_by(p, &side(on));
+        assert!(named.iter().any(|(m, h)| m == "G" && h == "H"), "{named:?}");
+    }
+    // G towards +x +y, 135° from H: named onto it without the rule (the
+    // plate would cross the work point), not with it — the post kept.
+    let far = corner(0.0).replace(r#"["-2 m", "2 m", "3 m"]"#, r#"["2 m", "2 m", "3 m"]"#);
+    assert_ne!(far, corner(0.0));
+    let d = joint_details(&far, &library(), &Default::default()).unwrap();
+    let p = d.joint("P").unwrap();
+    let named = hosts_to_name_by(p, &side(false));
+    assert!(named.iter().any(|(m, h)| m == "G" && h == "H"), "{named:?}");
+    let named = hosts_to_name_by(p, &side(true));
+    assert!(!named.iter().any(|(m, _)| m == "G"), "{named:?}");
+    // The limit is the program's 110°: square to the horizontal is still
+    // its side.
+    const { assert!(crate::joint_layout::LEVEL_SIDE_MAX > 90.0) };
+}

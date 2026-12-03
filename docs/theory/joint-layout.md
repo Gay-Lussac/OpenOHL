@@ -7013,6 +7013,137 @@ plan's plane across the horizontals' level legs clear of the leg, with
 its own outline; the run's notes should also say the reason the plan
 with the name failed, not only the leg's flange.
 
+### Why a plan with a name failed, said and counted; the plate's first two rules (decision 29, question 41)
+
+(Built 2026-12-03, in active development, not approved yet. No file
+format changes; no check and no code plugin's rule changes. The two rules
+are settings, **off by default** for what was measured below.)
+
+**Said in the notes.** Where the run names what a member bolts onto, the
+plan with that name does not lay the member out and the joint planned
+again where the file draws it is kept, the note of that joint now ends
+with the reason, member by member: "…; with the name — G onto H: on a
+plate on H, the plate would run into D (…)" — the plan's own words for
+the member, a clash after writing, "laid out there, the joint no better
+for it" or "the joint not written". Before, only the reason of the plan
+kept was said (the leg's flange), which hid why the horizontal did not
+take the end. The written files do not change (the eight private towers:
+the same byte for byte).
+
+**Counted with it** (the eight private towers as written with the
+defaults of 2026-12-03: 6 852 joints, 3 455 whole). 635 level ends are
+left more than 20° off the flange they would bolt onto, at 461 joints
+(the only cause at 231). By what the notes say of the plan with a name
+— ends / joints (joints where the family is the only cause):
+
+| the plan with the run's name | ends | joints (only cause) |
+|---|---|---|
+| never named (no horizontal within 2° of its axis ends there, or it is lighter) | 280 | 240 (123) |
+| named, its plate would run into another part | 158 | 115 (50) |
+| named, its outstanding leg points towards the flange | 53 | 53 (29) |
+| named, no roll lays it flat and the practice makes no welds | 35 | 35 (27) |
+| named, its plate cannot get its holding bolts | 34 | 31 (13) |
+| named, a clash after writing | 27 | 25 (6) |
+| named, the inner face (towards the horizontal's other leg) | 19 | 17 (11) |
+| named, the joint not written with the name | 15 | 8 (6) |
+| named, bolts off the steel or outside the plate after writing | 13 | 13 (4) |
+| named, the pull-back | 1 | 1 (0) |
+
+Of the 158 ends whose plate would run into another part (154 with their
+geometry read): at 118 the horizontal lies on the end's side of the work
+point, at 36 on the far side (more than 90° from the end); at 18 the
+plate carries ends leaving on both sides of the work point. What the
+plate runs into is a face diagonal ending at the joint (58), a member
+running on through it (47: a horizontal, a redundant), the leg (39),
+another member ending there (10).
+
+**Traced** (two of the towers, the plan's own geometry printed for every
+such plate). Two causes, neither of them the name's 2° tolerance: (a)
+one plate takes **every** end named onto a horizontal, also one leaving
+on the far side of the work point — the part of the plate no cut may
+take (the legs over their bolts) then spans the work point, where the
+leg stands; (b) a face diagonal or the leg's flange passes **through the
+plate's thickness** between the horizontal's steel and the end's bolts,
+under the end's own leg: the end is pulled back only as far as its own
+steel asks (the diagonal passes under it), so the part of the plate
+under the end overlaps the diagonal by a few millimetres to a few
+centimetres and no straight cut clears it.
+
+**The two rules** (`LayoutSettings::level_side`, `plate_back`; both off
+by default):
+
+- **The horizontal on the end's side** (`level_side`,
+  `joint_layout::far_side`): a level end is named by its plane (L13's
+  name, L20's first holder, the name a few degrees out above) only onto
+  a level member ending at the joint that runs at most 110°
+  (`LEVEL_SIDE_MAX`, the program's value, not a code's: an end square to
+  the horizontal still lies on its flange beside the work point) from
+  the end; of a level plate's two holders the one on the end's side is
+  the one the plate lies on. Where only a horizontal on the far side is
+  there, the end keeps today's choice — by hand at the leg, as the
+  decision says.
+- **The ends pulled back until the plate under them is clear**
+  (`plate_back`: `Level` for a plate within 10° of level — a horizontal
+  plan's plate —, `All` for every flat plate): where the outline stopping
+  short of the work point still runs into something after its straight
+  cuts, the ends on the plate are pulled back along their own lines,
+  5 mm at a time, until the outline round them is clear and still lies
+  on the flange — each within the longest pull-back and its own length,
+  no end whose cut is given by hand, no bolt of a member left as it is
+  off its steel. The plate's free length stays bounded as for every
+  plate (the first bolt within 28.9 plate thicknesses of the work
+  point): where the pull-back passes that bound, the thinnest stock
+  thickness that reaches is taken, none that thick: not pulled back.
+  Said in the plan's notes ("a plate on H for G: its ends pulled back
+  25 mm more, so that the plate under them stops clear of D …"). The
+  plate's holding bolts, its checks and the clash check after writing
+  are those of every plate; *nothing new is assumed*: a longer free
+  length is a thicker plate or a plate the checks fail, never unsaid.
+
+**Measured** (the eight private towers against the defaults of
+2026-12-03, the load tables with one case a tower; 6 852 joints, 3 455
+whole, 12 963 ends laid out on 5 112 plates):
+
+| | joints whole | joints better / worse | ends laid out | plates |
+|---|---|---|---|---|
+| the horizontal on the end's side alone | 3 455 → 3 455 | 3 / 2 | 12 963 → 12 963 | 5 112 → 5 111 |
+| with the ends pulled back, level plates | 3 455 → 3 455 | 9 / 3 | 12 963 → 12 966 | 5 112 → 5 110 |
+| with the ends pulled back, every flat plate | 3 455 → 3 457 (2 gained, none lost) | 28 / 9 | 12 963 → 12 979 | 5 112 → 5 114 |
+| the last with the names a few degrees out (10°, weighed member-wide) | 3 455 → 3 457 | 36 / 9 | 12 963 → 12 987 | 5 112 → 5 130 |
+
+A joint is better where more of its ends are laid out or fewer plates
+carry them, worse the other way. The clashes left after writing go from
+210 at 89 joints to 218 at 91 with the ends pulled back; the run's time
+does not change beyond the scatter between two runs.
+
+**So both rules are off by default**: the naming rule alone and the
+pull-back on level plates make no joint whole, the pull-back on every
+flat plate two of 6 852, and the joints laid out better stand against
+joints laid out worse and a few more clashes left. The
+horizontal on the far side was rarely the only thing in the way (the end
+on its own side fails on a face diagonal as well), and a pull-back
+within the bounds seldom clears a diagonal that crosses the whole width
+of the horizontal's level leg: of the 158 ends whose plate ran into
+another part 16 get clear, and 20 more ends then stop at a plate that
+cannot get its holding bolts (a plate stopping short is not grown along
+the horizontal for them). The names a few degrees out on top lay out 12
+of the 280 ends never named, on 16 plates more and a run about a
+quarter longer, and make no joint whole. `ohl-structure-layout run --level-side`
+and `--plate-back level` (or `all`) turn them on; without them the
+written files are those of before byte for byte (run on one tower).
+
+**Still to build** (the plate itself, open question 41): the largest
+family is the ends **never named** (280): a horizontal 2° to 10° out of
+the plan's plane (the name a few degrees out, above, reaches those, and
+its plans then fail as the named ones do), a horizontal lighter than the
+end, or none. For the named ones the count says where the plate has to
+change: its outline must pass a face diagonal standing in its thickness
+(a notch or a plate on the other face of the level leg — the outline is
+convex today), the end's half turn must be weighed with the plate (53
+ends with the outstanding leg towards the flange), and the plate must be
+allowed to grow along the horizontal for its holding bolts when it
+stops short of the work point (34).
+
 ### A plate on a built-up member's angle held by its own bolts (decision 31, first part)
 
 (Built 2026-12-03, in active development, not approved yet. **Decision
@@ -7283,6 +7414,8 @@ the same towers:
 | One bolt through two light ends and the flange (L34, `LayoutSettings::shared_bolt`; the grid of the common point 2 mm, at most 80 points worked out in full, the bolts within 1 mm to count as one: the program's values) | on | decision 2; measured on the eight private towers: 51 pairs share a bolt, 50 joints better, none worse, 42 plates fewer (5 041 to 4 999), 8 more joints whole (3 465 to 3 473); off: the files of before, byte for byte; the run 3 % longer (2 886 to 2 983 s of CPU) |
 | A plate on a built-up member's angle held by its own bolts weighed by the run (L34, decision 31, `LayoutSettings::built_up_weighed`: the run's guard, and the members' turns chosen on plans without the rule) | on | open question 43's recommendation, first half; measured on the eight private towers against the rule weighed in the plan only: joints whole 3 432 → 3 455 (23 gained, none lost); 69 joints better (more ends at 41, as many ends on fewer plates at 28) and 33 worse (fewer ends at 22, as many on more plates at 11); ends laid out 12 932 → 12 963, plates 5 124 → 5 112, clashes left after writing 202 → 210 (at 81 → 89 joints); the run's processor time 3 375 → 3 322 s (within the scatter between two runs). Against the step before the rule: joints whole 3 392 → 3 455 (64 gained, 1 lost, where it was 64 gained and 24 lost), 205 joints better and 5 worse (it was 224 and 68), ends laid out 12 710 → 12 963. Off: as on 2026-12-03 before |
 | A refused turn weighed once more as a sum over the member's joints (L34, decision 30, `LayoutSettings::flange_sum`) | off | decision 30; measured on the eight private towers: a turn was kept as a sum at 7 members on 2 of the 8 towers (of the roughly 600 members the weighing left without a turn: with most of them a turn lays out no more ends at all, so the sum has nothing to weigh); joints whole 3 455 → 3 457 (2 gained, none lost); 31 joints better (more ends at 19, as many ends on fewer plates at 12) and 9 worse (fewer ends at 9); ends laid out 12 963 → 12 981 (27 gained, 9 lost), plates 5 112 → 5 120, clashes left after writing 210 at 89 joints as before; the run's processor time 3 322 → 4 156 s (a quarter more: every member left is laid out once more). |
+| A level end named by its plane only onto a horizontal on its own side of the work point (L34, decision 29's plate, `LayoutSettings::level_side`) | off | no joint whole more; 3 joints better, 2 worse (eight private towers, 6 852 joints) | none measured |
+| The ends on a plate pulled back until its outline stopping short of the work point is clear, a thicker stock thickness where the free length asks (L34, decision 29's plate, `LayoutSettings::plate_back`: off, level plates, every flat plate) | off | level plates: no joint whole more, 9 joints better, 3 worse; every flat plate: 2 joints whole more of 6 852, 28 better, 9 worse, 8 clashes more left after writing | none measured (within the scatter between two runs) |
 | A plan's level ends named onto a horizontal a few degrees out of its plane weighed member-wide (L34, decisions 29 and 30, `LayoutSettings::level_near_weighed`; it does nothing while `level_near` is off) | on | measured with 10° on the eight private towers: 117 members weighed on the eight private towers, the names kept at 8 of them (all on one tower) and refused at 109 (the member's joints together lay out no more ends, or one of them is laid out worse); 8 joints better (more ends), none worse, joints whole 3 455 as before, ends laid out 12 963 → 12 971, plates 5 112 → 5 128, clashes left after writing 210 at 89 joints as before; the run's processor time 3 322 → 4 078 s (the tower is laid out twice more for the weighing). |
 | L1's guard's fallback taken back where it writes the joint worse (L32, `LayoutSettings::guard_taken_back`) | on | measured on the eight private towers (a run without L28 item 1): 65 joints better, 2 worse, the run 11 % longer ([item 2's joints traced](#item-2s-joints-laid-out-worse-traced-l32)); off: as before |
 

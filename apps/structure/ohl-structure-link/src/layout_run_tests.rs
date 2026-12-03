@@ -1328,7 +1328,8 @@ fn a_run_keeps_the_place_of_a_member_left_by_hand() {
 /// elsewhere. Its joint is planned once more with it where the file draws
 /// it, kept where that lays out more ends (or as many on no more plates):
 /// on the invented tower, more ends than without, each such joint said in
-/// the notes, the name of such a member not written, nothing taken back
+/// the notes with why the plan with the name did not keep the member (O44
+/// L34), the name of such a member not written, nothing taken back
 /// for a plate's bolts off its outline; a run again changes nothing.
 #[test]
 fn a_member_named_but_not_laid_out_is_planned_where_it_is_drawn() {
@@ -1367,6 +1368,19 @@ fn a_member_named_but_not_laid_out_is_planned_where_it_is_drawn() {
             assert!(
                 t.connection(m, j).is_none_or(|c| c.onto.is_none()),
                 "{n}: {m}'s name written"
+            );
+        }
+        // O44 L34 (decision 29, question 41): the note says, member by
+        // member, why the plan with the name did not keep it.
+        let (_, why) = n
+            .split_once(crate::layout_run::NAMED_WHY)
+            .unwrap_or_else(|| panic!("no reason said: {n}"));
+        for m in ms.split(", ") {
+            assert!(
+                why.split(" | ")
+                    .any(|w| w.starts_with(&format!("{m} onto "))
+                        || w.starts_with(&format!("{m}: "))),
+                "{n}"
             );
         }
     }
@@ -2172,4 +2186,72 @@ fn a_welded_plates_flat_plate_is_planned_as_written_clear_of_a_run_on_its_face()
     // A run again: the same file.
     let again = run(&on.text, &welded(true), Some(&["N2"]), false);
     assert_eq!(again.text, on.text);
+}
+
+/// O44 L34 (decision 29's plate, `plate_back`): where a plate's outline
+/// stopping short of the work point still runs into a part, the ends on it
+/// are pulled back until it is clear. Off by default (nothing said). On,
+/// on the invented tower: every end so pulled back lies on a plate marked
+/// short and was not laid out without the rule, no joint is laid out with
+/// fewer ends than without, and a run again changes nothing. (No joint of
+/// the invented tower needs the rule yet — it was measured on the private
+/// towers —, so this holds the rule to "never worse" here; a joint that
+/// needs it is still to invent.)
+#[test]
+fn ends_are_pulled_back_until_their_plates_outline_is_clear() {
+    use crate::joint_layout::{Onto, PLATE_BACK, PlateBack};
+    let text = tall();
+    assert_eq!(LayoutSettings::default().plate_back, PlateBack::Off);
+    let with = LayoutSettings {
+        plate_back: PlateBack::All,
+        ..settings()
+    };
+    let r0 = run(&text, &settings(), None, false);
+    let r = run(&text, &with, None, false);
+    let said = |r: &crate::LayoutRun| -> Vec<(String, String)> {
+        r.joints
+            .iter()
+            .flat_map(|o| {
+                o.plan
+                    .notes
+                    .iter()
+                    .map(move |n| (o.joint.clone(), n.clone()))
+            })
+            .filter(|(_, n)| n.contains(PLATE_BACK))
+            .collect()
+    };
+    assert!(said(&r0).is_empty(), "{:?}", said(&r0));
+    let notes = said(&r);
+    for (j, n) in &notes {
+        let o = r.joints.iter().find(|o| &o.joint == j).unwrap();
+        let o0 = r0.joints.iter().find(|o| &o.joint == j).unwrap();
+        let ms = n
+            .split_once(" for ")
+            .and_then(|x| x.1.split_once(": "))
+            .map(|x| x.0)
+            .unwrap_or_else(|| panic!("{n}"));
+        for m in ms.split(", ") {
+            let Some(e) = o.plan.ends.iter().find(|e| e.member == m) else {
+                continue;
+            };
+            let Onto::Plate(k) = e.onto else {
+                panic!("{m} not on a plate: {n}");
+            };
+            assert!(o.plan.plates[k].short, "{n}");
+            // Without the rule the end was not laid out there.
+            assert!(!o0.plan.ends.iter().any(|x| x.member == m), "{n}");
+        }
+    }
+    for (o, o0) in r.joints.iter().zip(&r0.joints) {
+        assert_eq!(o.joint, o0.joint);
+        if o0.written {
+            assert!(
+                o.written && o.plan.ends.len() >= o0.plan.ends.len(),
+                "{}: {:?}",
+                o.joint,
+                o.hand
+            );
+        }
+    }
+    assert_eq!(run(&r.text, &with, None, false).text, r.text);
 }

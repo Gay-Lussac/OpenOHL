@@ -1542,7 +1542,11 @@ fn lay_out_once(
             j,
             settings.plane_hosts,
             settings.level_plates,
-            (settings.level_near, &settings.level_near_not),
+            (
+                settings.level_near,
+                &settings.level_near_not,
+                settings.level_side,
+            ),
         ) {
             let in_line_here = js.iter().any(|x| x.member == m || x.onto == m);
             if in_line_here || joined.contains(m.as_str()) {
@@ -2665,6 +2669,11 @@ fn lay_out_once(
     type Names = Vec<(String, Option<String>)>;
     type Laid = (usize, usize, BTreeSet<String>);
     let mut as_drawn: BTreeMap<String, (Laid, Names)> = BTreeMap::new();
+    // O44 L34 (decision 29, question 41): per such joint, why its plan with
+    // the names did not lay those members out (the plan's own words for
+    // each, or a clash after writing; none: laid out there) — said in the
+    // note where the plan as drawn is kept, which otherwise hides it.
+    let mut as_drawn_why: BTreeMap<String, Vec<String>> = BTreeMap::new();
     // L13: the turns the as-drawn pass changed with a name by the plane
     // taken out, per joint (member, its turn with the name), to put back
     // when the joint is not better without; and the changes to make to the
@@ -3438,12 +3447,14 @@ fn lay_out_once(
                     let keep = now.2.is_superset(&before.2)
                         && (now.0 > before.0 || (now.0 == before.0 && now.1 <= before.1));
                     let put_back = as_drawn_turns.remove(&j).unwrap_or_default();
+                    let why = as_drawn_why.remove(&j).unwrap_or_default();
                     if keep {
                         let ms: Vec<&str> = names.iter().map(|(m, _)| m.as_str()).collect();
                         notes.push(format!(
                             "{j}: planned with {} where the file draws it (not laid out \
-                             there: the run's name for what it bolts onto taken out)",
-                            ms.join(", ")
+                             there: the run's name for what it bolts onto taken out){}",
+                            ms.join(", "),
+                            named_why(&why)
                         ));
                         continue;
                     }
@@ -3509,6 +3520,13 @@ fn lay_out_once(
                             changes.insert(m.clone(), alt);
                         }
                         as_drawn_done.insert(o.joint.clone());
+                        as_drawn_why.insert(
+                            o.joint.clone(),
+                            names
+                                .iter()
+                                .map(|(m, host)| why_named(o, m, host.as_deref()))
+                                .collect(),
+                        );
                         as_drawn.insert(o.joint.clone(), (laid(o), names));
                         touched.insert(o.joint.clone());
                         again = true;
@@ -4766,6 +4784,50 @@ const CLASH_ROUNDS: usize = 6;
 /// (L1 d, [`LayoutSettings::onto_search`]): the program's bound on the
 /// extra work, not a standard's.
 pub const ONTO_TRIES: usize = 2;
+
+/// The words a kept as-drawn plan's note starts its reasons with (O44 L34,
+/// decision 29, question 41): what follows says, member by member, why the
+/// plan with the run's name for what it bolts onto did not lay it out.
+pub const NAMED_WHY: &str = "; with the name — ";
+
+/// Why the plan of a joint with the run's name for what `member` bolts
+/// onto (`host`) did not keep it (O44 L34, question 41): the outcome's own
+/// words for the member (the plan's, or a clash after writing), or that it
+/// was laid out there and the joint was no better for it.
+fn why_named(o: &JointOutcome, member: &str, host: Option<&str>) -> String {
+    let onto = host.map(|h| format!(" onto {h}")).unwrap_or_default();
+    let start = format!("{member}: ");
+    let words: Vec<&str> = o
+        .hand
+        .iter()
+        .filter_map(|w| w.strip_prefix(start.as_str()))
+        .collect();
+    if !words.is_empty() {
+        format!("{member}{onto}: {}", words.join("; "))
+    } else if o.written && o.plan.ends.iter().any(|e| e.member == member) {
+        format!("{member}{onto}: laid out there, the joint no better for it")
+    } else if !o.written {
+        format!(
+            "{member}{onto}: the joint not written{}",
+            o.hand
+                .first()
+                .map(|w| format!(" ({w})"))
+                .unwrap_or_default()
+        )
+    } else {
+        format!("{member}{onto}: not laid out there")
+    }
+}
+
+/// The reasons of [`why_named`] as the end of the as-drawn note (nothing
+/// where there are none).
+fn named_why(why: &[String]) -> String {
+    if why.is_empty() {
+        String::new()
+    } else {
+        format!("{NAMED_WHY}{}", why.join(" | "))
+    }
+}
 
 /// How many passes of a run take out the names of the members it named
 /// but does not lay out (L8, [`LayoutSettings::as_drawn`]): the program's

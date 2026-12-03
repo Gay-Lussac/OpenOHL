@@ -126,15 +126,18 @@ fn the_two_horizontals_are_found_as_the_diagonals_level_plate() {
     let d = joint_details(CORNER, &library(), &Default::default()).unwrap();
     let p = d.joint("P").unwrap();
     let g = p.arrivals.iter().find(|a| a.member == "G").unwrap();
-    let (a, b) = level_pair(&p.arrivals, g).expect("a level pair");
+    let (a, b) = level_pair(&p.arrivals, g, false).expect("a level pair");
     let mut names = [a.member.as_str(), b.member.as_str()];
     names.sort_unstable();
     assert_eq!(names, ["H1", "H2"]);
     // The post (not level) and a horizontal's own end never take part.
     let h1 = p.arrivals.iter().find(|a| a.member == "H1").unwrap();
-    assert!(level_pair(&p.arrivals, h1).is_none_or(|(x, y)| x.member != "V1" && y.member != "V1"));
+    assert!(
+        level_pair(&p.arrivals, h1, false)
+            .is_none_or(|(x, y)| x.member != "V1" && y.member != "V1")
+    );
     let v = p.arrivals.iter().find(|a| a.member == "V2").unwrap();
-    assert!(level_pair(&p.arrivals, v).is_none());
+    assert!(level_pair(&p.arrivals, v, false).is_none());
 }
 
 #[test]
@@ -148,7 +151,7 @@ fn a_horizontal_turned_over_is_no_level_plate() {
     let d = joint_details(&text, &library(), &Default::default()).unwrap();
     let p = d.joint("P").unwrap();
     let g = p.arrivals.iter().find(|a| a.member == "G").unwrap();
-    assert!(level_pair(&p.arrivals, g).is_none());
+    assert!(level_pair(&p.arrivals, g, false).is_none());
 }
 
 #[test]

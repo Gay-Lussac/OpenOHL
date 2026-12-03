@@ -168,6 +168,23 @@ struct RunArgs {
     /// that was whole is lost — two or more whole layouts more).
     #[arg(long)]
     level_near_unweighed: bool,
+    /// O44 L34 (decision 29's plate): a level end is named by its plane
+    /// only onto a level member ending at the joint on its own side of
+    /// the work point (at most 110° from it) — a plate on a horizontal
+    /// running off on the far side would have to cross the work point,
+    /// where the leg stands. Off by default (measured: see the theory
+    /// page).
+    #[arg(long)]
+    level_side: bool,
+    /// O44 L34 (decision 29's plate): where a plate's outline stopping
+    /// short of the work point still runs into a part (a face diagonal or
+    /// the leg's flange in its thickness), the ends on it are pulled back
+    /// along their own lines until it is clear, a thicker stock thickness
+    /// taken where the plate's free length asks: `level` for a plate in a
+    /// horizontal plan's plane, `all` for every flat plate, `off` (the
+    /// default) as before.
+    #[arg(long, default_value = "off", value_parser = ["off", "level", "all"])]
+    plate_back: String,
     /// O44 L34 (decision 20): a member no one roll lays flat at
     /// all its ends that lies flat at an end which is not its first bottom
     /// up, then out, is turned to lie flat at that first end (said in the
@@ -267,6 +284,12 @@ fn run(a: &RunArgs) -> Result<(), String> {
         pull_flat_line: a.pull_flat_line,
         level_near: a.level_near,
         level_near_weighed: !a.level_near_unweighed,
+        level_side: a.level_side,
+        plate_back: match a.plate_back.as_str() {
+            "level" => ohl_structure_link::PlateBack::Level,
+            "all" => ohl_structure_link::PlateBack::All,
+            _ => ohl_structure_link::PlateBack::Off,
+        },
         first_end_flat: a.first_end_flat,
         take_out_left: a.take_out_left,
         lap_weighed: !a.laps_unweighed,

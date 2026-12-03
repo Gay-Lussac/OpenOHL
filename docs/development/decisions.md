@@ -8,6 +8,34 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-03 (joint layout: why a plan with a name failed, said and counted; two first rules of decision 29's plate — L34, question 41)
+
+- **Decision (2026-11-29):** as recommended — a level plate for a
+  horizontal plan's members (decision 29, recorded
+  [below](#2026-12-03-joint-layout-a-plans-level-end-onto-a-horizontal-a-few-degrees-out-of-its-plane--decision-29s-first-part-l34));
+  no new decision here: this entry is what was built within it.
+- **Built (in active development, not approved yet):** the note of a
+  joint planned again where the file draws it says, member by member,
+  why the plan with the run's name did not lay the member out
+  (`layout_run::NAMED_WHY`); the files written do not change. Counted
+  with it on the eight private towers: of 635 level ends left more than
+  20° off, 280 are never named, 158 are named and their plate would run
+  into another part, 53 have their outstanding leg towards the flange,
+  35 need a weld the practice does not make, 34 a plate that cannot get
+  its holding bolts
+  ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#why-a-plan-with-a-name-failed-said-and-counted-the-plates-first-two-rules-decision-29-question-41)).
+- **Two rules, off by default** (`LayoutSettings::level_side`,
+  `plate_back`; `ohl-structure-layout run --level-side`, `--plate-back
+  level|all`): a level end named by its plane only onto a horizontal on
+  its own side of the work point (at most 110° from it, the program's
+  value); the ends on a plate pulled back, 5 mm at a time, until its
+  outline stopping short of the work point is clear, a thicker stock
+  thickness taken where the plate's free length asks. Measured:
+  the naming rule alone makes no joint whole (3 joints better, 2 worse); with the pull-back on level plates none either (9 better, 3 worse); with it on every flat plate 2 joints of 6 852 become whole and none is lost (28 better, 9 worse; 12 963 → 12 979 ends laid out), 218 clashes left after writing instead of 210, the run's time unchanged. Of the 158 ends whose plate ran into another part 16 get clear, and 20 more ends then stop at a plate that cannot get its holding bolts. No check, no
+  code plugin's rule, no file format changed.
+- **Open:** the plate itself (roadmap open question 41, with what the
+  count says it needs).
+
 ## 2026-12-03 (joint layout: a refused turn weighed once more as a sum over the member's joints — decision 30, L34)
 
 - **Decision (2026-11-29):** as recommended — a refused turn weighed
