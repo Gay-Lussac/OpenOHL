@@ -6099,18 +6099,32 @@ only where it helps):
     reach at most 150 to 200 joints.
   - (The plate's thickness by the checks and the bent plates' rule,
     decisions 15 and 23: built 2026-11-30, the item above.)
-  - **The joints not whole, counted again (2026-11-30)** on the eight
-    private towers as written today (3 420 of 6 852 joints whole; 3 432
-    not, of them 1 997 written in part and 1 435 not written), by what
-    keeps them from whole — joints where it is the only cause / joints
-    where it is one of several: a bolted leg off its flange 739 / 830;
-    built-up members 453 / 139; a plate that could not be held 253 / 439;
-    an end on the inner face 217 / 228; a clash after writing 178 / 301;
-    a plate running into a part 56 / 338; bolts joining nothing 116 /
-    147; nothing to lay out 158; a clash left 83; the pull-back 26 / 78;
-    an end too short 0 / 90; a splice cover 20 / 14. Taken away one
-    after the other in that order they would make 739, 570, 380, 373,
-    349, 364, 212, 158, 83, 80, 90 and 34 joints whole.
+  - **The joints not whole, counted again (2026-12-03)** on the eight
+    private towers as written with the defaults of that day (6 852
+    joints; 3 455 whole of the 6 365 the layout can lay out, 54.3 %;
+    3 397 not whole, of them 2 028 written in part and 1 369 not
+    written), by what keeps them from whole — joints where it is the
+    only cause / joints where it is one of several: a bolted leg off
+    its flange 777 / 791 (2 991 ends; where it is the only cause, the
+    largest angle among the ends left is at most 5° at 244 joints, 5°
+    to 10° at 112, 10° to 20° at 59, more than 20° at 362 — 261 of
+    those a member of a horizontal plan: decision 29's plate); built-up
+    members 407 / 75 (329 where only built-up members end — open
+    question 44 —, an end bolting onto one 78 / 75, down from 138 /
+    139 before decision 31's first part); a plate that could not be
+    held 255 / 455; an end on the inner face 224 / 231; a clash after
+    writing 175 / 306; a plate running into a part 56 / 337; bolts
+    joining nothing 116 / 147; nothing to lay out 158; a clash left
+    89; the pull-back 22 / 81; an end too short 0 / 90; a splice cover
+    20 / 14. Taken away one after the other in that order they would
+    make 777, 474, 393, 376, 355, 360, 212, 158, 89, 79, 90 and 34
+    joints whole. The ranking is that of 2026-11-30 (then 3 420 whole:
+    a leg off its flange 739 / 830, built-up members 453 / 139, a
+    plate not held 253 / 439, the inner face 217 / 228): the built-up
+    family shrank by decision 31's first part, and what a person
+    checks is still led by ends a few degrees off their flange (244
+    joints at most 5° off) and by the plans' members more than 20°
+    off (261).
   - (Stacking as a practice option, 25: built 2026-12-02, above.) The shared
     bolt's limit a practice value (26). (The earlier layout taken out on
     a tick, 16: built 2026-11-29.) (One end flat, plates at the other, 20: read and
