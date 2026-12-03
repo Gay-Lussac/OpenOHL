@@ -153,14 +153,27 @@ fn the_run_lays_the_diagonal_onto_the_horizontal_or_says_why_and_again_changes_n
                 crate::joint_layout::Onto::Plate(k) => o.plan.plates[*k].on.clone(),
             };
             assert_eq!(on, "H", "{ge:?}");
-            // H ends at P: its own end bolts carry G's force too, checked
-            // for H's own only — said.
+            // H ends at P: its own end bolts carry G's force too — said
+            // (checked so by the joint checks since L14). (Since O44 L34's
+            // bent plates kept clear of the joint's steel in the plan, G is
+            // laid out here: its bent plate round H's leg with its end
+            // pulled back — in the plan, then by the run's rounds — until it
+            // is clear.)
             assert!(
                 r.notes
                     .iter()
-                    .any(|n| n.contains("G onto H at P") && n.contains("NOT ON THE SAFE SIDE")),
+                    .any(|n| n.contains("G onto H at P")
+                        && n.contains("checked so by the joint checks")),
                 "{:?}",
                 r.notes
+            );
+            assert!(
+                o.plan
+                    .notes
+                    .iter()
+                    .any(|n| n.contains("holding a bent plate's flat")),
+                "{:?}",
+                o.plan.notes
             );
         }
         None => {

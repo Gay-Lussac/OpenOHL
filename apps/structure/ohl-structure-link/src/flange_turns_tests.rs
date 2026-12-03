@@ -251,10 +251,18 @@ fn the_sum_over_a_members_joints_passes_where_one_joint_loses_and_the_others_gai
 fn members_left_are_weighed_once_more_as_a_sum_and_not_again() {
     let text = body();
     assert!(!settings(true, true).flange_sum, "off by default");
-    let off = run(&text, &settings(true, true), false);
+    // (The bent plates as before O44 L34's open question 47: with them
+    // placed clear of the joint's steel in the plan, the weighing leaves
+    // no member of this invented body without a turn — nothing for the
+    // sum to weigh.)
+    let base = LayoutSettings {
+        solids_clear: false,
+        ..settings(true, true)
+    };
+    let off = run(&text, &base, false);
     let s = LayoutSettings {
         flange_sum: true,
-        ..settings(true, true)
+        ..base.clone()
     };
     let none = |t: &str| -> BTreeMap<String, FlangeTurnRow> {
         LayoutRecord::of(&parse(t))

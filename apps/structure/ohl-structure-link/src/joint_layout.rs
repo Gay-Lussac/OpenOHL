@@ -303,6 +303,31 @@ pub struct LayoutSettings {
     /// pieces make a run through the joint (within 20° of in line) is not
     /// changed.
     pub end_in_line: f64,
+    /// O44 L34 (open question 47, the clashes after writing traced,
+    /// 2026-12-03): **a bent plate, its holding bolts and a flat plate's
+    /// holding bolts are placed clear of the joint's steel in the plan**.
+    /// A bent plate keeps clear of the members the plan does not move
+    /// (running on, a leg's other piece, no single angle) and their bolts,
+    /// of the plates and covers given by hand, and of the ends, plates and
+    /// holding bolts the plan laid out before it — not of a member the
+    /// plan itself leaves for a hand detail (as a flat plate, and as the
+    /// run reads the clashes after writing). Its two holding bolts slide
+    /// along the leg until their heads, shanks and nuts and the flat round
+    /// them are clear; a bent plate whose flat on the other leg or whose
+    /// flat in its ends' plane would still run into something is tried
+    /// with its ends pulled back along themselves, [`BENT_BACK_STEP`] at
+    /// a time up to [`LayoutSettings::pull_back`] (said in the notes),
+    /// and where none is clear it is not planned, its ends left for a
+    /// hand detail with what it would run into. A flat plate's holding bolts keep their heads and nuts clear
+    /// of the steel of a member in line with the one they bolt the plate
+    /// onto (a leg's other piece nested in it or lapped onto it, behind
+    /// the flange) from the first search. Before, a bent plate was tested
+    /// against the holes in its leg and the ends on that leg's face only,
+    /// a member in line with the one a plate lies on was never in its
+    /// holding bolts' way, and the check after writing took the ends back.
+    /// The plan reads the joint's parts from the joint itself, as before:
+    /// no new input. Off: as before (the files the same byte for byte).
+    pub solids_clear: bool,
     /// L8, 2026-11-21 (L7's proposal 3): a member the run names what it
     /// bolts onto in its planning copy (so that its leg and turn are those
     /// on that member) but does not lay out is drawn without that name
@@ -1064,6 +1089,7 @@ impl Default for LayoutSettings {
             hold_class_legs: true,
             pull_refused_said: true,
             end_in_line: END_IN_LINE,
+            solids_clear: true,
             as_drawn: true,
             partner_bolts: true,
             reach_clear: true,
@@ -1149,6 +1175,7 @@ impl LayoutSettings {
             hold_class_legs: false,
             pull_refused_said: false,
             end_in_line: END_IN_LINE_BEFORE,
+            solids_clear: false,
             plate_free_ratio: 0.0,
             plate_least: 0.0,
             own_plane_welded: true,
@@ -1954,6 +1981,10 @@ struct BentOver {
     bent: PlatePlan,
     placed: Vec<Placed>,
     left: Vec<(usize, String)>,
+    /// (O44 L34, [`LayoutSettings::solids_clear`]) Its two flats and its
+    /// holding bolts as convex pieces (3D corners from the work point), in
+    /// words: what the bent plates after it keep clear of.
+    solids: Vec<(String, Vec<[f64; 3]>)>,
 }
 
 /// The bent plate for the ends `group` of one plane leaving over the heel
@@ -1994,6 +2025,9 @@ fn bent_over(
     plate_of: &BTreeMap<usize, usize>,
     plates: &[PlatePlan],
     ctx: &PlanCtx,
+    // (O44 L34, [`LayoutSettings::solids_clear`]) What the plate and its
+    // holding bolts keep clear of ([`bent_cands`]); empty: not tested.
+    avoid: &[BentCand],
 ) -> Result<BentOver, Vec<(usize, String)>> {
     let first = &strips[group[0].k];
     let o = first.over.as_ref().expect("an end over the heel");
@@ -2221,6 +2255,88 @@ fn bent_over(
     // other leg (into the angle) — the heel where the member it bolts onto
     // will be drawn.
     let (heel, x3, y3, down) = (add(first.heel3, moved3), first.x3, first.y3, o.down);
+    // (O44 L34, [`LayoutSettings::solids_clear`]) The joint's steel in the
+    // way of the flat on the other leg (its footprints in the plate's
+    // thickness over that leg's outer face) and of its holding bolts (in
+    // the slab each fills: its head inside the angle, its shank through
+    // leg and plate, its nut and the shank beyond it over the plate — as
+    // the joint details draw them, [`hold_slab`]); in that leg's axes
+    // (along the plane's x, down the leg). With the flat being the plate
+    // the ends on that leg's face lie on: not those ends, nor that plate.
+    let mine = |c: &&BentCand| {
+        !(c.laid
+            && into.is_some()
+            && (c.name == format!("a plate on {}", first.host)
+                || on_face.iter().any(|q| {
+                    let m = &strips[q.k].member;
+                    c.name == *m || c.name == format!("a bolt of {m}")
+                })))
+    };
+    let frame_b: Frame3 = (heel, scale(y3, -1.0), heel, x3, down);
+    let flat_feet: Vec<(&str, Vec<[f64; 2]>)> = avoid
+        .iter()
+        .filter(mine)
+        .filter(|c| c.plate)
+        .filter_map(|c| {
+            footprint_frame(
+                &frame_b,
+                &c.pts,
+                (FACE_TOUCH, (tp - FACE_TOUCH).max(2.0 * FACE_TOUCH)),
+            )
+            .map(|f| (c.name.as_str(), f))
+        })
+        .collect();
+    let (head_to, nut_to) = (
+        -(t_a + BOLT_DRAWN[1] * d),
+        tp + (BOLT_DRAWN[2] + BOLT_DRAWN[3]) * d,
+    );
+    let mut bolt_feet: Vec<(&str, Vec<[f64; 2]>)> = Vec::new();
+    for c in avoid.iter().filter(mine).filter(|c| c.bolt > 0) {
+        let slabs: &[(f64, f64)] = if c.bolt == 2 {
+            &[(head_to, nut_to)]
+        } else {
+            &[(head_to, -t_a - FACE_TOUCH), (tp + FACE_TOUCH, nut_to)]
+        };
+        for slab in slabs {
+            if let Some(f) = footprint_frame(&frame_b, &c.pts, *slab) {
+                bolt_feet.push((c.name.as_str(), f));
+            }
+        }
+    }
+    // What the flat from `a` to `b` along the leg, and the holding bolts
+    // at `bx`, would run into (none: clear): the bolts by their nut's
+    // corner circle's square and half the gap, as a flat plate's
+    // ([`plate_holds`]; *on the safe side*: the square holds the hexagon
+    // whichever way it is turned).
+    let flat_hit = |a: f64, b: f64| -> Option<&str> {
+        let rect = [[a, s_top], [b, s_top], [b, o.other_w], [a, o.other_w]];
+        flat_feet
+            .iter()
+            .find(|(_, f)| sat2(&rect, f) > crate::clash::CLASH_TOLERANCE)
+            .map(|(n, _)| *n)
+    };
+    let bolts_hit = |bx: [f64; 2]| -> Option<&str> {
+        let r = nut + s.gap / 2.0;
+        bx.iter().find_map(|&x| {
+            let sq = [
+                [x - r, gauge - r],
+                [x + r, gauge - r],
+                [x + r, gauge + r],
+                [x - r, gauge + r],
+            ];
+            bolt_feet
+                .iter()
+                .find(|(_, f)| sat2(&sq, f) > 0.0)
+                .map(|(n, _)| *n)
+        })
+    };
+    if let Some(by) = flat_hit(lo, hi) {
+        return Err(all(
+            &format!("its flat on {}'s other leg would run into {by}", first.host),
+            left,
+            &placed,
+        ));
+    }
     // (L2's follow-up, 2026-11-20) Clear of the holes already in that leg:
     // the member's own end there and the ends bolted onto it — as laid out
     // in this plan, else as they are —, the pair slid along it (the least
@@ -2239,6 +2355,8 @@ fn bent_over(
         let clear = |b: [f64; 2]| {
             need.is_none_or(|n| at(b[0]).min(at(b[1])) >= n - 1e-9)
                 && holds_clear(b, gauge, &holes, spacing_min)
+                && bolts_hit(b).is_none()
+                && flat_hit(lo.min(b[0] - end_min), hi.max(b[1] + end_min)).is_none()
         };
         match slide_holds(
             bx,
@@ -2251,9 +2369,14 @@ fn bent_over(
             None => {
                 return Err(all(
                     &format!(
-                        "no place for its own bolts on {}'s other leg clear of the holes there \
+                        "no place for its own bolts on {}'s other leg clear of the holes there{} \
                          within {:.0} mm",
                         first.host,
+                        if bolt_feet.is_empty() && flat_feet.is_empty() {
+                            ""
+                        } else {
+                            " and of the steel in their way"
+                        },
                         s.pull_back * 1000.0
                     ),
                     left,
@@ -2264,6 +2387,48 @@ fn bent_over(
     }
     let flo = lo.min(bx[0] - end_min);
     let fhi = hi.max(bx[1] + end_min);
+    // (O44 L34, [`LayoutSettings::solids_clear`]) Placed without the slide:
+    // tested as placed.
+    if let Some(by) = bolts_hit(bx) {
+        return Err(all(
+            &format!(
+                "its own bolts on {}'s other leg would run into {by}",
+                first.host
+            ),
+            left,
+            &placed,
+        ));
+    }
+    if let Some(by) = flat_hit(flo, fhi) {
+        return Err(all(
+            &format!("its flat on {}'s other leg would run into {by}", first.host),
+            left,
+            &placed,
+        ));
+    }
+    // Its flat in the ends' plane (round their bolts to the bend line; on
+    // the flange's inner face beyond the other leg, its thickness towards
+    // the flange's outer face) clear too.
+    {
+        let frame_a: Frame3 = (add(heel, scale(down, t_a)), scale(down, -1.0), heel, x3, y3);
+        let slab = (FACE_TOUCH, (tp - FACE_TOUCH).max(2.0 * FACE_TOUCH));
+        if let Some(by) = avoid
+            .iter()
+            .filter(mine)
+            .filter(|c| c.plate)
+            .find(|c| {
+                footprint_frame(&frame_a, &c.pts, slab)
+                    .is_some_and(|f| sat2(&poly2, &f) > crate::clash::CLASH_TOLERANCE)
+            })
+            .map(|c| c.name.as_str())
+        {
+            return Err(all(
+                &format!("its flat in their own plane would run into {by}"),
+                left,
+                &placed,
+            ));
+        }
+    }
     let on_b = |x: f64, sd: f64| add(add(heel, scale(x3, x)), scale(down, sd));
     // Clear of the ends laid out on that leg's outer face (by half the
     // gap): their leg from their cut to half their length.
@@ -2405,12 +2570,70 @@ fn bent_over(
         between: false,
         also: None,
     };
+    let mut solids: Vec<(String, Vec<[f64; 3]>)> = Vec::new();
+    if s.solids_clear {
+        let prism = |near: Vec<[f64; 3]>, through: [f64; 3], t: f64| -> Vec<[f64; 3]> {
+            let far: Vec<[f64; 3]> = near.iter().map(|q| add(*q, scale(through, t))).collect();
+            near.into_iter().chain(far).collect()
+        };
+        let out = scale(y3, -1.0);
+        let name = format!("a bent plate on {}", first.host);
+        solids.push((
+            name.clone(),
+            prism(
+                vec![
+                    on_b(flo, s_top),
+                    on_b(fhi, s_top),
+                    on_b(fhi, o.other_w),
+                    on_b(flo, o.other_w),
+                ],
+                out,
+                tp,
+            ),
+        ));
+        solids.push((
+            name,
+            prism(
+                poly2
+                    .iter()
+                    .map(|q| {
+                        add(
+                            add(add(heel, scale(x3, q[0])), scale(y3, q[1])),
+                            scale(down, t_a),
+                        )
+                    })
+                    .collect(),
+                scale(down, -1.0),
+                tp,
+            ),
+        ));
+        for x in bx {
+            let inside = scale(y3, t_a + BOLT_DRAWN[1] * d);
+            solids.push((
+                format!("a holding bolt of a bent plate on {}", first.host),
+                prism(
+                    [
+                        (x - nut, gauge - nut),
+                        (x + nut, gauge - nut),
+                        (x + nut, gauge + nut),
+                        (x - nut, gauge + nut),
+                    ]
+                    .iter()
+                    .map(|(a, sd)| add(on_b(*a, *sd), inside))
+                    .collect(),
+                    out,
+                    t_a + BOLT_DRAWN[1] * d + tp + (BOLT_DRAWN[2] + BOLT_DRAWN[3]) * d,
+                ),
+            ));
+        }
+    }
     Ok(BentOver {
         flat,
         into,
         bent,
         placed,
         left,
+        solids,
     })
 }
 
@@ -2535,6 +2758,13 @@ struct HoldRoom<'a> {
     /// bolts fill: [`hold_slab`]) of what [`HoldAt::avoid`] asks them to
     /// keep clear of.
     avoid: Vec<Vec<[f64; 2]>>,
+    /// (O44 L34, [`LayoutSettings::solids_clear`]) The footprints (in the
+    /// flange's plane, where the bolts' heads lie behind the flange and
+    /// their nuts over the plate) of the steel of a member in line with
+    /// the one the plate lies on — a leg's other piece nested in it or
+    /// lapped onto it: kept clear of from the first search, never placed
+    /// "as before" ([`HoldAt::in_line`]).
+    hard: Vec<Vec<[f64; 2]>>,
 }
 
 /// L5o (2026-11-20, the decision of that day): the places of a
@@ -2657,6 +2887,7 @@ fn plate_holds(
                 .all(|(_, p)| off_poly(q, p, head))
             && x0.fixed_far.iter().all(|(_, p)| off_poly(q, p, head))
             && room.avoid.iter().all(|p| off_poly(q, p, head))
+            && room.hard.iter().all(|p| off_poly(q, p, head))
     };
     let (x_lo, x_hi) = poly
         .iter()
@@ -2739,6 +2970,57 @@ struct HoldAt<'a> {
     /// (3D corners from the work point; [`hold_conflicts`] found them in
     /// the way of the places chosen without them); empty: none asked.
     avoid: &'a [Vec<[f64; 3]>],
+    /// (O44 L34, [`LayoutSettings::solids_clear`]) The steel of the
+    /// members in line with the one the plate lies on that the plan does
+    /// not move ([`in_line_steel`]; 3D corners from the work point): its
+    /// bolts' heads and nuts keep clear of it from the first search.
+    in_line: &'a [Vec<[f64; 3]>],
+}
+
+/// (O44 L34, [`LayoutSettings::solids_clear`]) The steel of the members in
+/// line with `host` (not `host` itself) that the plan does not move
+/// (`fixed`), as the clash check cuts it — what the heads and nuts of the
+/// holding bolts of a plate on `host` keep clear of: a leg's other piece
+/// nested in it or lapped onto it lies behind the flange where a head
+/// would. (The clash check after writing tests those heads and nuts
+/// against such a member and excuses only the shank.) None for a built-up
+/// `host`: the clash check excuses the whole bolt there.
+fn in_line_steel(
+    j: &JointDetail,
+    host: &str,
+    pieces: &[(crate::ClashPart, Vec<[f64; 3]>)],
+    fixed: &BTreeSet<String>,
+) -> Vec<Vec<[f64; 3]>> {
+    let find = |m: &str| j.arrivals.iter().find(|a| a.member == m);
+    let Some(h) = find(host) else {
+        return Vec::new();
+    };
+    if h.profile.as_ref().is_none_or(|q| !q.parts.is_empty()) {
+        return Vec::new();
+    }
+    pieces
+        .iter()
+        .filter_map(|(part, pts)| match part {
+            crate::ClashPart::Member(m)
+                if m != host
+                    && fixed.contains(m)
+                    && find(m).is_some_and(|b| angle_deg(h.direction, b.direction) > 160.0) =>
+            {
+                Some(pts.clone())
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+/// A footprint on `x`'s flange without what lies over the heel's leg and
+/// its root fillet (across the flange from the heel less than its
+/// thickness and root radius): a piece in line with the member `x` bolts
+/// onto, of the same section, has its outstanding leg there as that member
+/// has — no bolt comes there anyway (each keeps clear of the root by its
+/// nut).
+fn past_root(x: &Strip, foot: &[[f64; 2]]) -> Vec<[f64; 2]> {
+    clip(foot, |q| q[1] - (x.t + x.r))
 }
 
 /// L5o (2026-11-20): flat plate `flat` of the ends `placed` given its own
@@ -3045,6 +3327,23 @@ fn hold_flat_as(
                 .iter()
                 .filter_map(|p| footprint_in(x0, p, slab))
                 .collect()
+        },
+        hard: if flat.between {
+            Vec::new()
+        } else {
+            let (lo, hi) = hold_slab(x0, flat.thickness);
+            let slabs = [(lo, -x0.t - FACE_TOUCH), (flat.thickness + FACE_TOUCH, hi)];
+            let mut feet = Vec::new();
+            for p in at.in_line {
+                for slab in slabs {
+                    feet.extend(
+                        footprint_in(x0, p, slab)
+                            .map(|f| past_root(x0, &f))
+                            .filter(|f| f.len() >= 3),
+                    );
+                }
+            }
+            feet
         },
     };
     let mut room = room;
@@ -3893,6 +4192,18 @@ fn plan_once(
     }
     (plan, direct)
 }
+
+/// (O44 L34, [`LayoutSettings::solids_clear`]) The words of a bent plate
+/// not planned for the joint's other steel ([`bent_over`]'s rows): such
+/// a plate is tried with its ends pulled back ([`BENT_BACK_STEP`]).
+const BENT_INTO: [&str; 2] = ["would run into", "of the steel in their way"];
+
+/// (O44 L34, [`LayoutSettings::solids_clear`]) The step by which the ends
+/// of a bent plate that would run into the joint's other steel are pulled
+/// back along themselves until it is clear, m: **the program's value**
+/// (how finely the search looks; the longest pull-back is
+/// [`LayoutSettings::pull_back`]).
+pub const BENT_BACK_STEP: f64 = 0.01;
 
 /// The most times [`plan_once`] plans a joint again with its plates' own
 /// holding bolts kept clear of what was found in their way (L22): **the
@@ -6036,6 +6347,10 @@ fn plan_avoiding(
                     plate_hits(x0, &on, j, &pieces, &fixed, &excused, &laid3, poly, tp).map(|h| h.0)
                 };
                 let key = hold_key(&flat, x0);
+                let in_line = match x0 {
+                    Some(x) if s.solids_clear => in_line_steel(j, &x.host, &pieces, &fixed),
+                    _ => Vec::new(),
+                };
                 let rec = hold_flat(
                     &mut flat,
                     &mut plan.notes,
@@ -6056,6 +6371,7 @@ fn plan_avoiding(
                             .as_ref()
                             .and_then(|k| avoid.get(k))
                             .map_or(&[][..], Vec::as_slice),
+                        in_line: &in_line,
                     },
                 );
                 if let (Some(key), Some((k, pts))) = (key, rec) {
@@ -6166,8 +6482,33 @@ fn plan_avoiding(
     }
     // J2b: the bent plates of the ends leaving over the heel, the ends of
     // one plane sharing its flat.
+    // (O44 L34, [`LayoutSettings::solids_clear`]) The bent plates made so
+    // far and their holding bolts, for those after them.
+    let mut bent3: Vec<(String, Vec<[f64; 3]>)> = Vec::new();
     for (_, group) in bent_wait {
-        match bent_over(
+        let avoid = if s.solids_clear {
+            let host = strips[group[0].k].host.as_str();
+            let on: BTreeSet<&str> = group.iter().map(|p| strips[p.k].member.as_str()).collect();
+            let mut more = bent3.clone();
+            for r in &hold_recs {
+                let x = &strips[r.k];
+                if plan.plates.iter().any(|p| {
+                    p.hold
+                        .as_ref()
+                        .is_some_and(|h| h.points.len() == r.pts.len())
+                        && hold_key(p, Some(x)).as_deref() == Some(r.key.as_str())
+                }) {
+                    for q in hold_solids(x, &r.pts, r.tp) {
+                        more.push((format!("a holding bolt of a plate on {}", x.host), q));
+                    }
+                }
+            }
+            let excused: BTreeSet<String> = plan.hand_members.iter().cloned().collect();
+            bent_cands(j, host, &on, &pieces, &fixed, &excused, &laid3, &more)
+        } else {
+            Vec::new()
+        };
+        let mut got = bent_over(
             &strips,
             &group,
             j,
@@ -6177,8 +6518,66 @@ fn plan_avoiding(
             &plate_of,
             &plan.plates,
             ctx,
-        ) {
-            Ok(b) => {
+            &avoid,
+        );
+        // (O44 L34, [`LayoutSettings::solids_clear`]) Refused for the
+        // joint's other steel: its ends pulled back along themselves, a
+        // step at a time up to the longest pull-back, until the plate is
+        // clear — what the run did after writing, one clash at a time.
+        // None clear: the first refusal stands.
+        let into = |r: &Result<BentOver, Vec<(usize, String)>>| {
+            r.as_ref().is_err_and(|l| {
+                l.iter()
+                    .any(|(_, w)| BENT_INTO.iter().any(|x| w.contains(x)))
+            })
+        };
+        if into(&got) {
+            let mut back = BENT_BACK_STEP;
+            while back <= s.pull_back + 1e-9 {
+                let g2: Vec<Placed> = group
+                    .iter()
+                    .map(|p| Placed {
+                        cut: p.cut + back,
+                        ..p.clone()
+                    })
+                    .collect();
+                let r2 = bent_over(
+                    &strips,
+                    &g2,
+                    j,
+                    s,
+                    &placed_all,
+                    &laid_cut,
+                    &plate_of,
+                    &plan.plates,
+                    ctx,
+                    &avoid,
+                );
+                if let Ok(b) = &r2 {
+                    if b.left.is_empty() {
+                        plan.notes.push(format!(
+                            "{}: pulled back {:.0} mm more for the bent plate round {}'s leg to \
+                             keep clear of the joint's other steel",
+                            b.placed
+                                .iter()
+                                .map(|p| strips[p.k].member.as_str())
+                                .collect::<Vec<_>>()
+                                .join(", "),
+                            back * 1000.0,
+                            strips[group[0].k].host
+                        ));
+                        got = r2;
+                        break;
+                    }
+                } else if !into(&r2) {
+                    break;
+                }
+                back += BENT_BACK_STEP;
+            }
+        }
+        match got {
+            Ok(mut b) => {
+                bent3.append(&mut b.solids);
                 // (L34, decision 23) Thicker by the checks: said, marked as
                 // every plate thicker than its legs.
                 if let Some(c) = group
@@ -6692,6 +7091,7 @@ fn level_holds(
             // what the plan lays out after the plate — the check after
             // writing tests them.)
             avoid: Vec::new(),
+            hard: Vec::new(),
         };
         let n = hold.points.len().max(2);
         let got = match plate_holds(&sb, &xb, &room, s, from, (n, 2), 0.0) {
@@ -10444,7 +10844,18 @@ const FACE_TOUCH: f64 = crate::clash::CLASH_TOLERANCE / 2.0;
 /// to what `x` carries over it), m: convex, 2D in the plane's axes; none
 /// where it lies outside.
 fn footprint_in(x: &Strip, pts: &[[f64; 3]], slab: (f64, f64)) -> Option<Vec<[f64; 2]>> {
-    let h = |q: &[f64; 3]| dot(sub(*q, x.face3), x.n3);
+    footprint_frame(&(x.face3, x.n3, x.heel3, x.x3, x.y3), pts, slab)
+}
+
+/// A plane to take footprints on: a point of it, its normal (unit), and
+/// the origin and the two axes (unit) its 2D coordinates are read in.
+type Frame3 = ([f64; 3], [f64; 3], [f64; 3], [f64; 3], [f64; 3]);
+
+/// [`footprint_in`] on any plane: the footprint of a convex piece in the
+/// slab from `slab.0` to `slab.1` over the plane of `f`.
+fn footprint_frame(f: &Frame3, pts: &[[f64; 3]], slab: (f64, f64)) -> Option<Vec<[f64; 2]>> {
+    let (face, n, origin, e1, e2) = *f;
+    let h = |q: &[f64; 3]| dot(sub(*q, face), n);
     let (lo, hi) = slab;
     let hs: Vec<f64> = pts.iter().map(h).collect();
     if hs.iter().all(|v| *v < lo) || hs.iter().all(|v| *v > hi) {
@@ -10472,12 +10883,141 @@ fn footprint_in(x: &Strip, pts: &[[f64; 3]], slab: (f64, f64)) -> Option<Vec<[f6
     let flat: Vec<[f64; 2]> = inside
         .iter()
         .map(|q| {
-            let d = sub(*q, x.heel3);
-            [dot(d, x.x3), dot(d, x.y3)]
+            let d = sub(*q, origin);
+            [dot(d, e1), dot(d, e2)]
         })
         .collect();
     let poly = crate::joint_sheet::hull(flat);
     (poly.len() >= 3).then_some(poly)
+}
+
+/// (O44 L34, [`LayoutSettings::solids_clear`]) A convex piece of the joint
+/// a bent plate keeps clear of (3D corners from the work point), in words.
+#[derive(Debug, Clone)]
+struct BentCand {
+    name: String,
+    pts: Vec<[f64; 3]>,
+    /// Laid out by this plan (a member's name, or a plate's "a plate on
+    /// …"): not in the way of a bent plate whose flat is the plate those
+    /// ends lie on.
+    laid: bool,
+    /// The plate's two flats keep clear of it.
+    plate: bool,
+    /// The plate's holding bolts keep clear of it: 0 not (they bolt
+    /// through it, or may be the same bolts), 1 their heads and nuts (a
+    /// member in line with the one they bolt the plate onto: the shank may
+    /// pass through it, as the clash check excuses it), 2 the whole bolt.
+    bolt: u8,
+}
+
+/// (O44 L34, [`LayoutSettings::solids_clear`]) What a bent plate on member
+/// `host` for the ends `on` keeps clear of, as the clash check after
+/// writing tests it: the steel and bolts of the members the plan does not
+/// move (`fixed`: in line, running on, no single angle, given by hand,
+/// left for their own sake), the plates and covers given by hand, what the
+/// plan laid out (`laid3`), the other plates' holding bolts and the bent
+/// plates made before (`more`). Not in the way: a member this plan leaves
+/// for a hand detail (`excused`: as for a flat plate, [`plate_hits`], and
+/// as the run reads the clashes after writing — a plate may lie where such
+/// a member is drawn, its hand detail may bolt it there). Not in the way of the plate: the member it
+/// lies on and one in line with it, and their bolts (common bolts); of its
+/// holding bolts: the member they bolt it onto (one in line with it: their
+/// heads and nuts are tested, a built-up one not at all) and the bolts of
+/// the ends bolted onto that member (they may be the same).
+#[allow(clippy::too_many_arguments)]
+fn bent_cands(
+    j: &JointDetail,
+    host: &str,
+    on: &BTreeSet<&str>,
+    pieces: &[(crate::ClashPart, Vec<[f64; 3]>)],
+    fixed: &BTreeSet<String>,
+    excused: &BTreeSet<String>,
+    laid3: &[Laid3],
+    more: &[(String, Vec<[f64; 3]>)],
+) -> Vec<BentCand> {
+    use crate::ClashPart;
+    let find = |m: &str| j.arrivals.iter().find(|a| a.member == m);
+    let h = find(host);
+    let host_run = |m: &str| {
+        m == host
+            || h.zip(find(m))
+                .is_some_and(|(h, b)| angle_deg(h.direction, b.direction) > 160.0)
+    };
+    let built = h.is_some_and(|h| h.profile.as_ref().is_some_and(|q| !q.parts.is_empty()));
+    let onto_host = |m: &str| {
+        find(m)
+            .and_then(|a| a.onto.value.as_deref())
+            .is_some_and(host_run)
+    };
+    let mut out = Vec::new();
+    for (part, pts) in pieces {
+        let (plate, bolt) = match part {
+            ClashPart::Member(m) => {
+                if on.contains(m.as_str()) || !fixed.contains(m) || excused.contains(m) {
+                    continue;
+                }
+                let run = host_run(m);
+                (
+                    !run,
+                    if m == host || (run && built) {
+                        0
+                    } else if run {
+                        1
+                    } else {
+                        2
+                    },
+                )
+            }
+            ClashPart::Bolt { member: m, .. } => {
+                if on.contains(m.as_str()) || !fixed.contains(m) || excused.contains(m) {
+                    continue;
+                }
+                (!host_run(m), if onto_host(m) { 0 } else { 2 })
+            }
+            ClashPart::Plate(_) | ClashPart::Cover(..) => (true, 2),
+            // (As [`plate_hits`]: not steel to plan round.)
+            ClashPart::PlateBolt { .. } => continue,
+        };
+        out.push(BentCand {
+            name: part.words(),
+            pts: pts.clone(),
+            laid: false,
+            plate,
+            bolt,
+        });
+    }
+    for (m, is_bolt, pts) in laid3 {
+        if on.contains(m.as_str()) {
+            continue;
+        }
+        let run = host_run(m);
+        let (plate, bolt) = if *is_bolt {
+            (!run, if onto_host(m) { 0 } else { 2 })
+        } else {
+            (!run, if run { 0 } else { 2 })
+        };
+        out.push(BentCand {
+            name: if *is_bolt {
+                format!("a bolt of {m}")
+            } else {
+                m.clone()
+            },
+            pts: pts.clone(),
+            laid: true,
+            plate,
+            bolt,
+        });
+    }
+    for (name, pts) in more {
+        out.push(BentCand {
+            name: name.clone(),
+            pts: pts.clone(),
+            laid: false,
+            plate: true,
+            bolt: 2,
+        });
+    }
+    out
 }
 
 /// The least cut of `x` (its leg across `lat`) that keeps it `gap` clear

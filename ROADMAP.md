@@ -5285,7 +5285,9 @@ only where it helps):
   after writing and the checks' side of the legs' fallback traced,
   the rule that refused a pull-in said, and an end 10° to 20° off a
   run bolting onto it (3 829 whole of 6 365, 60.2 %), 2026-12-03
-  (open questions 46 to 48).
+  (open questions 46 to 48); bent plates and plates' holding bolts
+  placed clear of the joint's steel in the plan (open question 47:
+  3 883 whole of 6 365, 61.0 %), 2026-12-03.
   Still to build: the rest of step 2, decision 29's plate itself,
   decision 30 and the rest of decision 31 (list below).
 
@@ -5845,7 +5847,7 @@ only where it helps):
     *Clashes after writing* (157 joints): on two towers 37 of 61 rows
     run into a member the plan of the plane does not place at the
     joint (one running on, a leg's other piece, one left as it is) —
-    not built, open question 47. *The checks' side of the legs'
+    open question 47, built in the item below. *The checks' side of the legs'
     fallback*: traced only, no check changed — at 1 945 joints the
     checks take a steep bracing for the joint's leg; 753 such members
     ending at the joint get no riders' forces on their end bolts (1 715
@@ -5853,6 +5855,34 @@ only where it helps):
     end, 4 plates' free length stops at its bolt: not on the safe
     side, open question 48. No file format, check or plugin rule
     changed.
+  - [x] (2026-12-03) **Bent plates and plates' holding bolts placed
+    clear of the joint's steel in the plan (open question 47)** — in
+    active development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#bent-plates-and-holding-bolts-placed-clear-of-the-joints-steel-in-the-plan-open-question-47)).
+    Traced on two towers: a bent plate was tested only against the
+    holes in its leg and the ends on that leg's face, and a flat
+    plate's holding bolts never looked at a member in line with the one
+    they bolt the plate onto (a leg's other piece nested behind the
+    flange). Built (`LayoutSettings::solids_clear`, on;
+    `ohl-structure-layout run --no-solids-clear` gives the run of
+    before, byte for byte): a bent plate's two flats and its holding
+    bolts keep clear of the members the plan does not move, their
+    bolts, the hand's plates and what was laid out before; its holding
+    bolts slide clear; its ends are pulled back 10 mm at a time up to
+    the longest pull-back until it is clear, else it is not planned and
+    the row says what it would run into; a flat plate's holding bolts
+    keep their heads and nuts off the steel of a member in line.
+    Measured on the eight private towers: joints whole 3 829 → 3 883 (54 gained, none lost; 61.0 % of the 6 365 joints the layout can lay out, 60.2 % before); 125 joints better and 41 worse (fewer ends at 28, none of them whole before; as many ends on more plates at 13, the 6 of them whole before still whole); joints written 5 575 → 5 588; ends laid out 13 748 → 13 830; plates 5 557 → 5 647 (bent 661 → 709, with bolts of their own 5 093 → 5 128); a clash after writing the only cause at 171 → 111 joints, a cause at 428 → 322; the run's processor time 3 057 → 2 676 s (12 % less: fewer plans are written, found clashing and planned again). No joint whole before is
+    lost; the 28 joints with fewer ends were not whole before (16 are
+    four mirrored joints on four towers where the nuts of the
+    bracings' own bolts run into a leg's nested piece — said now
+    instead of the holding bolts' heads). Clashes left after writing
+    245 at 104 joints → 289 at 115 (11 joints not written before are
+    written in part, each with the clashes of the members left as they
+    are). Tried and not kept: the ends' own bolts kept clear of a
+    nested piece in the plan (two towers: 4 joints whole gained, 6
+    lost, 93 joints worse). Not reached: plate against plate of two
+    planes. No file format, check, core or plugin rule changed.
 
   **Decisions.** The review's ten points (approved 2026-11-28, see
   above): (1) lap first — a light end slid along its own line onto the
@@ -6205,38 +6235,41 @@ only where it helps):
     reach at most 150 to 200 joints.
   - (The plate's thickness by the checks and the bent plates' rule,
     decisions 15 and 23: built 2026-11-30, the item above.)
-  - **The joints not whole, counted again (2026-12-03, after an end 10°
-    to 20° off a run bolts onto it)** on the eight private towers as
-    written with the defaults of that day (6 852 joints; 3 829 whole of
-    the 6 365 the layout can lay out, 60.2 %; 3 023 not whole, of them
-    1 746 written in part and 1 277 not written), by what keeps them
+  - **The joints not whole, counted again (2026-12-03, after bent
+    plates and holding bolts are placed clear of the joint's steel in
+    the plan)** on the eight private towers as
+    written with the defaults of that day (6 852 joints; 3 883 whole of
+    the 6 365 the layout can lay out, 61.0 %; 2 969 not whole, of them
+    1 705 written in part and 1 264 not written), by what keeps them
     from whole — joints where it is the only cause / joints where it is
-    one of several: a bolted leg off its flange 853 / 712 (3 020 ends;
+    one of several: a bolted leg off its flange 852 / 711 (3 000 ends;
     where it is the only cause, the largest angle among the ends left
-    is at most 5° at 250 joints — at 157 of the 251 before, every end
-    left is refused by the line's limit of 2° alone, open question 46
-    —, 5° to 10° at 128, 10° to 20° at 59, more than 20° at 416 — 309
-    of those a member of a horizontal plan: decision 29's plate);
-    built-up members 320 / 75 (open question 44); an end on the inner
-    face 204 / 142; a clash after writing 171 / 257 (open question 47);
-    a plate that cannot get its holding bolts 90 / 283; a plate running
-    into a part 38 / 289; bolts joining nothing 68 / 142; nothing to
-    lay out 228; a clash left 104; the pull-back 34 / 79; an end too
-    short 0 / 90; a splice cover 20 / 14. Taken away one after the
-    other — a leg off its flange, built-up members, a clash after
-    writing, the inner face, a plate into a part, a plate not held,
-    nothing to lay out, bolts joining nothing, a clash left, the
-    pull-back, too short, a splice cover — they would make 853, 387,
-    254, 286, 246, 293, 228, 159, 104, 89, 90 and 34 joints whole.
-    Against the count before (2026-12-03, then 3 790 whole: a leg off
-    its flange 821 / 739, bolts joining nothing 116 / 147, a clash
-    after writing 157 / 262, the pull-back 22 / 79): the ends 10° to
-    20° off a run are laid out or left with a reason of their own (a
-    leg off its flange, the pull-back) instead of bolts joining
-    nothing. What a person checks is led by the ends a few degrees off
-    their flange (250 joints at most 5° off, most of them refused by
-    one practice value), the plans' members more than 20° off (309),
-    the built-up members (320) and the clashes after writing (171).
+    is at most 5° at 250 joints — most of them refused by the line's
+    limit of 2° alone, open question 46 —, 5° to 10° at 127, 10° to
+    20° at 54, more than 20° at 421 — 314 of those a member of a
+    horizontal plan: decision 29's plate); built-up members 320 / 73
+    (open question 44); an end on the inner face 207 / 162; a clash
+    after writing 111 / 211; a plate that cannot get its holding bolts
+    85 / 285; a plate running into a part 53 / 264; bolts joining
+    nothing 74 / 132; nothing to lay out 228; a clash left 115; the
+    pull-back 34 / 78; an end too short 0 / 90; a splice cover 20 /
+    14. Taken away one after the other — a leg off its flange,
+    built-up members, the inner face, nothing to lay out, a plate not
+    held, a clash after writing, a plate into a part, bolts joining
+    nothing, a clash left, the pull-back, too short, a splice cover —
+    they would make 852, 389, 275, 228, 216, 237, 288, 157, 115, 88, 90
+    and 34 joints whole. Against the count before (2026-12-03, then
+    3 829 whole: a clash after writing 171 / 257, a plate running into
+    a part 38 / 289, an end on the inner face 204 / 142): 60 joints
+    fewer have a clash after writing as their only cause; a bent plate
+    that finds no clear place is now a row of the inner face or of a
+    plate running into a part, said in the plan. What a person checks
+    is led by the ends a few degrees off their flange (250 joints at
+    most 5° off, most of them refused by one practice value), the
+    plans' members more than 20° off (314), the built-up members (320)
+    and the inner face (207); the clashes after writing (111) are
+    mostly an end's own bolt against a member the plan does not place
+    and plate against plate of two planes.
   - (Stacking as a practice option, 25: built 2026-12-02, above.) The shared
     bolt's limit a practice value (26). (The earlier layout taken out on
     a tick, 16: built 2026-11-29.) (One end flat, plates at the other, 20: read and
@@ -6451,21 +6484,25 @@ only where it helps):
       joints gained and 5 lost on the eight towers; beyond 3° almost
       nothing more is reached (16 joints at most up to 5°).
   47. **Clashes after writing: the holding bolts and the outline of a
-      plate placed clear of every member's solid from the start?** A
-      clash after writing is the only cause at 171 joints (a cause at
-      428). Traced on two towers, 37 of 61 such rows run into a member
-      the plan of the plane does not place at that joint — one running
-      on through it, a leg's other piece, a member left as it is — and
-      in none of the 12 rows of a holding bolt's head against a member
-      is that member on the plate itself; 151 of the 164 depths said
-      are more than 2 mm, so few are near misses. Recommended: build it as the next step — the
-      plan of a plane given the solids of the members it does not move
-      (the search for holding bolts already avoids what a first plan
-      ran into; it would take them from the start, and the outline
-      would be cut clear of them), measured for its time before it is
-      on by default. It reaches at most the joints whose clash is of
-      that kind (about three in five of the rows traced), not the
-      plate against plate of two planes (11 of 61).
+      plate placed clear of every member's solid from the start?**
+      **Built 2026-12-03 for the bent plates and the holding bolts**
+      (the item above; on by default: no joint whole before is lost
+      and the run is 12 % faster): joints whole 3 829 → 3 883, a clash
+      after writing the only cause at 171 → 111 joints. **Still open —
+      an end's own bolts in a leg's nested piece:** where a leg's
+      upper piece is nested in the lower one over the joint, the nuts
+      of the bolts of ends bolted onto the lower piece (directly or
+      through a plate) lie in the nested piece's steel: 79 rows at 31
+      joints of the eight towers. Keeping them clear in the plan was
+      tried and not kept (on two towers 4 joints whole gained, 6 lost,
+      93 worse: the plan moves ends onto plates that fit no better).
+      Recommended: leave it to the person — the row names the bolt
+      and the piece; what solves it is the splice's own detail (the
+      lap ended above the bracings' bolts, or the bracings moved),
+      which the layout must not choose by itself. A flat plate's
+      outline is already kept clear of the joint's steel (`plate_hits`);
+      a notch round a member is a new outline form, open question 41
+      (a).
   48. **The checks take a steep bracing for the joint's leg (the same
       fallback the hold rule left): by class there too?** Where a
       joint has no member of class leg, the checks take every member
