@@ -5751,6 +5751,31 @@ only where it helps):
     the same byte for byte); the turns chosen without the rule do.
     Measured against the rule weighed in the plan only: joints whole 3 432 → 3 455 (23 gained, none lost); 69 joints better (more ends at 41, as many ends on fewer plates at 28) and 33 worse (fewer ends at 22, as many on more plates at 11); ends laid out 12 932 → 12 963, plates 5 124 → 5 112, clashes left after writing 202 → 210 (at 81 → 89 joints); the run's processor time 3 375 → 3 322 s (within the scatter between two runs). Against the step before the rule: joints whole 3 392 → 3 455 (64 gained, 1 lost, where it was 64 gained and 24 lost), 205 joints better and 5 worse (it was 224 and 68), ends laid out 12 710 → 12 963.
     No file format, check or plugin rule changed.
+  - [x] (2026-12-03) **Built-up members arriving: counted before the
+    form (decision 31, second part; open question 44)**
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#built-up-members-arriving-counted-before-the-form-decision-31-second-part-open-question-44)).
+    Counted on the eight private towers by what lies in the plane of
+    the gap of each built-up end (584 built-up ends at 258 joints, every one two angles back to back (at the other 71 of the 329 joints no built-up member ends at all: two of them run on through the joint at 63, four at 8)): the gap of another built-up member running on
+    through the joint 118, of one ending there too 171, of one in line
+    16; a flange's face in the gap's face 2; a flange parallel but
+    beside the gap 157 (within 2° at 88); a flange in the gap itself 0;
+    nothing parallel within 5° 120. The sections' gaps are 0 to 6.2 mm
+    (0.4 to 0.8 of the angles' thickness: fitted to the section's
+    properties on imported sections), so a gusset as thick as the gap
+    would be thinner than the practice's least plate thickness (6 mm) at
+    576 of the 584 ends — with the default practice the form as
+    recommended reaches 4 ends and no joint (347 ends and 103 joints at
+    best were any gap above 0 taken as it is). **The form is not built**:
+    the gusset's thickness is a decision first (open question 44,
+    rewritten), and the joint details draw no bolts of a built-up end
+    yet. Built: an end left because it is no single angle says the gap
+    between its two angles and whether a gusset in it would be thinner
+    than the practice's least plate thickness
+    (`joint_layout::no_single_angle`), and a member running on through a
+    joint says so whatever its section (71 joints said "no single
+    angle" before). Words only: the written files and the joints' counts
+    of the eight towers the same byte for byte. No file format, check or
+    plugin rule changed.
   - [x] (2026-12-03) **A refused turn weighed once more as a sum over
     the member's joints (decision 30)**
     ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-refused-turn-weighed-once-more-as-a-sum-over-the-members-joints-decision-30);
@@ -6163,8 +6188,8 @@ only where it helps):
     question 45); built-up members (31, J6's
     rest: 576 — its first part built 2026-12-03, the item above: 42
     joints more whole; weighed by the run since 2026-12-03, the item
-    above; still to build: built-up members arriving at 329 joints,
-    open question 44; the packing plates found held by nothing as
+    above; built-up members arriving at 258 joints counted 2026-12-03,
+    the item above — the form awaits open question 44; the packing plates found held by nothing as
     written, open question 43), then a plate joining ends where nothing runs through
     (129).
 
@@ -6275,19 +6300,46 @@ only where it helps):
       the rule do — against the rule weighed in the plan only: joints whole 3 432 → 3 455 (23 gained, none lost); 69 joints better (more ends at 41, as many ends on fewer plates at 28) and 33 worse (fewer ends at 22, as many on more plates at 11); ends laid out 12 932 → 12 963, plates 5 124 → 5 112, clashes left after writing 202 → 210 (at 81 → 89 joints); the run's processor time 3 375 → 3 322 s (within the scatter between two runs). Against the step before the rule: joints whole 3 392 → 3 455 (64 gained, 1 lost, where it was 64 gained and 24 lost), 205 joints better and 5 worse (it was 224 and 68), ends laid out 12 710 → 12 963.
       Recommended: keep the rule and its weighing on by default; next
       trace the packing plates found held by nothing as written.
-  44. **Built-up members arriving (decision 31, second part).** 329
-      joints have only built-up members ending: 584 ends, every one
-      two angles back to back (bracing 440, redundants 144; one bolt
-      152, two 252, three 128, more 52; naming nothing 332, a built-up
-      member 180, a single angle 72). The layout plans single angles
-      only as ends. Recommended: build the arriving built-up end as
-      its own form — its two angles astride a gusset as thick as its
-      gap (the plate between of L15 with the built-up member as the
-      end, two shear planes), or astride the flange it bolts onto
-      where that flange is as thick as the gap, else a packing said;
-      count first which of the 584 ends have a flange or a plate in
-      the plane of their gap, and move the 63 joints where two
-      built-up members only run on to "nothing bolts there".
+  44. **Built-up members arriving (decision 31, second part): the
+      gusset's thickness where the section's gap is not one.** 329
+      joints have only built-up members ending or running on: 584 ends
+      at 258 of them, every one two angles back to back (bracing 440,
+      redundants 144; one bolt 152, two 252, three 128, more 52; naming
+      nothing 332, a built-up member 180, a single angle 72; two shear
+      planes given at 516), and 71 where built-up members only run on
+      (said so since 2026-12-03). Recommended was the end astride a
+      gusset as thick as its gap; counted first (2026-12-03, the item
+      above): another built-up member's gap lies in the plane of the
+      end's gap at 305 ends (that member running on at 118, ending
+      there too at 171, in line at 16), a flange parallel beside it at
+      157 (within 2° at 88), a flange's face in the gap's face at 2, a
+      flange in the gap at none, nothing parallel at 120 — but the
+      sections' gaps are 0 to 6.2 mm (fitted to the section's
+      properties on imported sections, 0.4 to 0.8 of the angles'
+      thickness), so a gusset as thick as the gap would be thinner than
+      the practice's least plate thickness (6 mm, decision 3) at 576 of
+      the 584 ends: the form as recommended reaches no joint. **Open —
+      Recommended:** (a) the gusset takes the practice's thickness as
+      every other plate does (the least, the stock list, the checks),
+      and the end's two angles are drawn astride it *at the joint* as
+      far apart as the gusset is thick, whatever the section's gap —
+      said in the notes, with a proposal to give the section its real
+      gap; the section's properties and the analysis are not touched
+      (the gap is the file's steel); (b) built in this order: the ends
+      whose gap lies in the plane of the gap of a built-up member
+      running on (118: one plate between that member's angles, L15,
+      carries both), then the ends with a flange parallel within 2° (88:
+      the gusset on that flange's face, held as review point 7 asks,
+      the end moved sideways onto it as a single angle is seated), then
+      the ends meeting other built-up ends (171: decision 31's third
+      part); (c) the form is new through the joint details (a built-up
+      end's bolts drawn on both angles, two shear planes, the grip
+      through both legs and the gusset), the clash check's solids and
+      the joint checks' input — the connection record's fields (`leg`,
+      `bolt_points`, the bolts' `shear_planes`) are expected to be
+      enough, no file format change; whether the code plugins' joint
+      checks need an additive field for a two-angle end is looked at
+      before building.
   45. **A refused turn weighed as a sum (decision 30), and the level
       names weighed the same way: on by default?** Measured on the
       eight private towers, the sum keeps a turn at 7 members (2 joints

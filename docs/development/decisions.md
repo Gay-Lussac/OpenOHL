@@ -8,6 +8,34 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-03 (joint layout: built-up members arriving counted before the form — decision 31's second part, L34, question 44)
+
+- **Decision (2026-11-29):** as recommended — built-up members
+  (decision 31, recorded
+  [below](#2026-12-03-joint-layout-a-plate-on-a-built-up-members-angle-held-by-its-own-bolts--decision-31s-first-part-l34));
+  no new decision here: this entry is what was counted and built within
+  it.
+- **Counted** on eight private towers
+  ([theory](../theory/joint-layout.md#built-up-members-arriving-counted-before-the-form-decision-31-second-part-open-question-44)):
+  584 built-up ends at 258 joints, every one two angles back to back (at the other 71 of the 329 joints no built-up member ends at all: two of them run on through the joint at 63, four at 8). In the plane of the end's gap lies the gap of another built-up
+  member at 305 ends (running on at 118, ending there too at 171, in
+  line at 16), a flange parallel beside it at 157, a flange's face at
+  2, nothing parallel at 120. The sections' gaps are 0 to 6.2 mm, so a
+  gusset as thick as the gap — the form recommended — would be thinner
+  than the practice's least plate thickness (6 mm) at 576 of the 584
+  ends: it reaches no joint with the default practice.
+- **Not built:** the arriving built-up end as its own form. The
+  gusset's thickness where the section's gap is not one is put as open
+  question 44 (roadmap O44 L34) with its recommendation.
+- **Built (in active development, not approved yet):** the words — an
+  end left because it is no single angle says the gap between its two
+  angles and whether a gusset in it would be thinner than the practice's
+  least plate thickness (`joint_layout::no_single_angle`, `back_gap`); a
+  member running on through a joint says so whatever its section. The
+  written files of the eight towers are the same byte for byte.
+- Interfaces: none changed. No file format, check or plugin rule
+  changed.
+
 ## 2026-12-03 (joint layout: why a plan with a name failed, said and counted; two first rules of decision 29's plate — L34, question 41)
 
 - **Decision (2026-11-29):** as recommended — a level plate for a

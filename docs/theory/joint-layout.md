@@ -7188,7 +7188,8 @@ from whole as the only cause, in two families:
   to back — 440 bracing, 144 redundants; one bolt at 152, two at 252,
   three at 128, more at 52; 332 name nothing they bolt onto, 180 a
   built-up member, 72 a single angle. At 63 of these joints two
-  built-up members only run on (nothing bolts there).
+  built-up members only run on (nothing bolts there; with 8 more where
+  four do: [counted again](#built-up-members-arriving-counted-before-the-form-decision-31-second-part-open-question-44)).
 
 The first family's largest reason is a missing form the layout already
 half makes, so that is built first; the second family needs the built-up
@@ -7261,8 +7262,9 @@ weighed in the plan only): joints whole 3 432 → 3 455 (23 gained, none lost); 
 ![The same joint after Lay out joint: both diagonals on plate G1 on the outer face of the leg's angle, the plate held by six bolts of its own through that angle's flange](../images/structure-tools/built-up-holds-after.png)
 
 **Still to build** (decision 31's rest): the plates that would run into another part (the second reason
-traced); built-up members arriving; a plate joining ends where nothing
-runs through.
+traced); built-up members arriving
+([counted, the form awaiting a decision](#built-up-members-arriving-counted-before-the-form-decision-31-second-part-open-question-44));
+a plate joining ends where nothing runs through.
 
 ### A refused turn weighed once more as a sum over the member's joints (decision 30)
 
@@ -7328,6 +7330,71 @@ layout without the rule; the others are never named so
 until the members kept agree (four rounds at most; none kept where they
 never agree). The run is then made with the members kept. **Measured**
 with 10°: 117 members weighed on the eight private towers, the names kept at 8 of them (all on one tower) and refused at 109 (the member's joints together lay out no more ends, or one of them is laid out worse); 8 joints better (more ends), none worse, joints whole 3 455 as before, ends laid out 12 963 → 12 971, plates 5 112 → 5 128, clashes left after writing 210 at 89 joints as before; the run's processor time 3 322 → 4 078 s (the tower is laid out twice more for the weighing).
+
+### Built-up members arriving: counted before the form (decision 31, second part; open question 44)
+
+(Counted 2026-12-03; the words built, in active development, not
+approved yet. **Decision (2026-11-29):** as recommended — "28 to 31 ok
+as recommended"; 31's second part is the built-up member as the
+*arriving* end. No new decision here: this section is what was counted
+within it, and why the form itself waits for
+[open question 44](https://github.com/Gay-Lussac/OpenOHL/blob/main/ROADMAP.md).)
+
+The layout lays out **single angles only** as ends. A built-up member
+ending at a joint is left as it is, and the joint details draw no bolts
+of such an end at all — its two angles, the two shear planes its design
+data give it and the grip through both legs are not placed. The form
+recommended for it is its two angles **astride a gusset as thick as the
+gap between them**, bolted through both angles and the gusset; before
+building it, the ends were counted on the eight private towers by what
+lies in the plane of their gap (the geometry of the joint details as
+drawn; "parallel" within 5°, "in the plane" within 2 mm).
+
+**The count.** 329 joints have only built-up members ending or running
+on: 584 built-up ends at 258 joints, every one two angles back to back (at the other 71 of the 329 joints no built-up member ends at all: two of them run on through the joint at 63, four at 8).
+Of the 584 ends:
+
+| what lies in the plane of the end's gap | ends |
+|---|---|
+| the gap of another built-up member, that member running on through the joint (the plate between its angles, L15, would carry both) | 118 (the two gaps equal at 12) |
+| the gap of another built-up member that ends there too (a plate joining ends where nothing runs through: decision 31's third part) | 171 (equal at 114) |
+| the gap of a built-up member in line with it (a splice) | 16 |
+| a flange's face in the gap's face (a gusset in the gap would lie on it) | 2 |
+| a flange parallel to the gap but beside it (the end would be moved sideways onto it, as a single angle is seated) | 157 (within 2° at 88, 2° to 5° at 69) |
+| a flange *in* the gap (the end astride the flange itself) | 0 |
+| nothing parallel to the gap within 5° | 120 |
+
+**The gaps.** The sections' gaps are 0 mm at 48 ends, 2.1 to 3.0 mm at
+212, 3.5 to 3.9 mm at 212, 4.5 to 5.8 mm at 104 and 6.2 mm at 8 — 0.4
+to 0.8 of the angles' own thickness (5 to 10 mm), mostly near 0.6: on
+imported sections the gap is fitted to the section's properties, it is
+not a gusset's thickness. A gusset as thick as the gap would therefore be
+**thinner than the practice's least plate thickness** (6 mm,
+[decision 3](#plates-that-are-real-step-3)) at **576 of the 584 ends**,
+and thinner than half the angles' own legs at 72 — the plate between a
+built-up member's angles (L15) is refused for both reasons already. With
+the default practice the form as recommended reaches 4 ends and **no
+joint**; were any gap above 0 taken as it is, 347 ends at best and 103
+joints where every built-up end has a plane to go to. So the form is
+**not built yet**: what thickness the gusset takes where the section's
+gap is not one is a decision first (open question 44), and the form
+itself is new through the joint details (a built-up end's bolts drawn),
+the clash check's solids and the joint checks' input.
+
+**Built: the words** (`joint_layout::no_single_angle`, `back_gap`,
+`NO_SINGLE_ANGLE`). An end left because it is no single angle now says,
+for two angles back to back, the gap between their backs and whether a
+gusset in that gap would be thinner than the practice's least plate
+thickness — *"no single angle (two angles back to back, 2.9 mm apart: a
+gusset in that gap would be thinner than the practice's least plate
+thickness, 6 mm — its end is not laid out, by hand)"* —, so a person
+detailing the end sees that the gap is to be looked at first. And a
+member **running on** through a joint as one part is said to run on
+whatever its section (before, a built-up member running on was said "no
+single angle", as if an end of it were left there: the 71 joints above).
+Words only: nothing is laid out differently — measured, the written
+files and the joints' counts of the eight private towers are the same
+byte for byte.
 
 ## The clash check
 

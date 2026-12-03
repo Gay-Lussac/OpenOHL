@@ -514,7 +514,14 @@ and `ohl-structure-layout` give the joints laid out whole as a share **of
 the joints the layout can lay out**: those whole and those left for a
 person to check. A joint with **nothing to lay out** — every member runs
 on through it, none bolts there, or only members the layout does not lay
-out (built-up members ending there) — is counted apart and said, neither
+out (built-up members ending there: such an end is said with the gap
+between its two angles, *"no single angle (two angles back to back, 2.9 mm
+apart: a gusset in that gap would be thinner than the practice's least
+plate thickness, 6 mm — its end is not laid out, by hand)"*, since
+2026-12-03; look at the section's gap first — on imported sections it is
+fitted to the section's properties and is often not a gusset's thickness
+— [theory](../theory/joint-layout.md#built-up-members-arriving-counted-before-the-form-decision-31-second-part-open-question-44))
+— is counted apart and said, neither
 whole nor left: *"312 of the 400 joint(s) the layout can lay out laid out
 whole (78.0 %), 88 left for a person to check; 25 more with nothing to lay
 out, counted apart"*. A count only: nothing of the layout changes, and a
