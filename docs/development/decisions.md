@@ -42,7 +42,11 @@ of Parts A, B and C).
   ends' own bolts kept clear of a leg's nested piece in the plan — on
   two towers 4 joints whole gained, 6 lost, 93 worse. That part of
   question 47 stays open (79 rows at 31 joints), recommended left to
-  the person.
+  the person. A plate with holding bolts known to the plan with its
+  outline grown round them (for the plate against plate of two
+  planes) — on two towers 1 joint whole gained, 7 lost: two plates
+  holding themselves on the same stretch of one member want the same
+  steel, open question 49.
 - Interfaces: `LayoutSettings::solids_clear` (new, on),
   `BENT_BACK_STEP` (new), `ohl-structure-layout run --no-solids-clear`
   (new). No file format, check, core or plugin rule changed; the
