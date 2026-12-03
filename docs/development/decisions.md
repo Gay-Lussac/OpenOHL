@@ -8,6 +8,44 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-03 (joint layout: a plate on a built-up member's angle held by its own bolts — decision 31's first part, L34)
+
+- **Decision (2026-11-29):** as recommended — built-up members: first
+  the end lapped or bolted onto the flange of the nearer angle, then
+  built-up members arriving, then a plate joining ends where nothing
+  runs through (roadmap O44 L34, decision 31). **Built, first part
+  (2026-12-03)**, in active development, not approved yet
+  ([theory](../theory/joint-layout.md#a-plate-on-a-built-up-members-angle-held-by-its-own-bolts-decision-31-first-part)).
+- **Counted first** (eight private towers): 485 ends left because the
+  member they bolt onto is built up, at 277 joints (the only cause at
+  138), every such member's angles known; 329 joints where only
+  built-up members end (584 ends, all two angles back to back). The
+  end on the flange of the nearer angle is what the layout already
+  tries (seated on the angle facing it, bolted, lapped, moved). Traced
+  on two towers (143 ends): 52 because the plate on that angle got no
+  holding bolts and a plate without them is not planned, 38 a plate
+  into another part, 33 laid out by the plan with the plate but that
+  plan not kept, 12 a partner's bolt, 8 others.
+- **The rule**: a flat plate on the outer face of an angle of a
+  built-up member whose angles are known gets its own holding bolts
+  through that angle's flange, as many as its members' bolts on the
+  larger side (`LayoutSettings::built_up_holds`, on;
+  `ohl-structure-layout run --no-built-up-holds`). Written as the
+  plate's bolts onto the member it lies on (`[plate.leg_bolts]`, no
+  `leg`), read on the angle the plate lies on: **how the file is read
+  changes, its format does not** (version 35 stays; before, such bolts
+  were read as "not an angle" and said).
+- **NOT ON THE SAFE SIDE, said in the notes**: the plate's force
+  enters one angle of the member; the stitch bolts and packing passing
+  it on to the other angles are not checked — unsafe where they are
+  few or far from the joint; safe where they are designed for that
+  force at the joint, or where the member passes its check as that one
+  angle alone.
+- **Measured**: joints whole 3 392 → 3 432 (64 gained, 24 lost); 224 joints better (more ends at 171, as many ends on fewer plates at 53; 75 written that were not) and 68 worse (fewer ends at 44, as many on more plates at 24; 7 no longer written); joints written 5 412 → 5 480; ends laid out 12 710 → 12 932 (282 gained, 60 lost); plates 4 966 → 5 124, of them with bolts of their own 4 472 → 4 697; clashes left after writing 182 → 202 (at 83 → 81 joints); the ends left because what they bolt onto is built up 485 → 263 (the only cause at 138 → 78 joints); the run's processor time 3 296 → 3 237 s (no more: within the scatter between two runs). **The 24 joints no longer whole**: at 16 an end laid out on such a plate runs into another part after writing and is taken back; at 7 a plate planned as a packing under bolts that pass through the flange is found held by nothing as written; at 1 a plate would run into another part.
+- No file format, no check and no code plugin's rule changed. Not
+  built: the rule weighed after writing (roadmap open question 43),
+  built-up members arriving (open question 44).
+
 ## 2026-12-03 (joint layout: a plan's level end onto a horizontal a few degrees out of its plane — decision 29's first part, L34)
 
 - **Decision (2026-11-29):** as recommended — a level plate for a

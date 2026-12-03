@@ -95,6 +95,9 @@
 //! leg = "long"            #   leg at the joint (running on through it:
 //! bolts = { count = 2, diameter = "16 mm", grade = "8.8" }   # either
 //! bolt_points = [["-40 mm", "35 mm"], ["40 mm", "35 mm"]]    # piece)
+//! #   On a built-up member of angles the plate names (`on`): through the
+//! #   flange of the angle the plate lies on, across it from that angle's
+//! #   heel, no `leg` (2026-12-03, no format change).
 //!
 //! [plate.also_bolts]      # its own bolts onto a second member (2026-11-24,
 //! member = "H2"           #   version 26): a level plate lying on the level

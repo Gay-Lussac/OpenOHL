@@ -5273,9 +5273,10 @@ only where it helps):
   approved yet; two light ends stacked on one face as a practice option
   (decision 25) built and measured 2026-12-02; the first part of
   decision 29 (a plan's level end onto a horizontal a few degrees out of
-  its plane) built and measured 2026-12-03. Still to build: the rest
-  of step 2, decision 29's plate itself and the decisions 30 and 31
-  (list below).
+  its plane) and the first part of decision 31 (a plate on a built-up
+  member's angle held by its own bolts) built and measured 2026-12-03.
+  Still to build: the rest of step 2, decision 29's plate itself,
+  decision 30 and the rest of decision 31 (list below).
 
   **What is built** (each measured on the eight private towers):
   - [x] Step 1, **honest counts** (review point 10): after every run each joint
@@ -5705,6 +5706,34 @@ only where it helps):
     yet (an invented corner the run lays out so is still to be found:
     on the simple corner of the tests the name is weighed and taken
     back).
+  - [x] (2026-12-03) **A plate on a built-up member's angle held by
+    its own bolts (decision 31, first part)**
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-plate-on-a-built-up-members-angle-held-by-its-own-bolts-decision-31-first-part)).
+    Counted first on the eight private towers: 485 ends are left
+    because the member they bolt onto is built up, at 277 joints (the
+    only cause at 138) — every such member's angles known, 306 ends
+    onto two angles back to back, 179 onto a built-up leg —, and 329
+    joints have only built-up members ending (584 ends, all two angles
+    back to back; at 63 of them two built-up members only run on).
+    Traced on two towers (143 ends, the plan with a plate on the angle
+    against the plan without): 52 because that plate got no holding
+    bolts (none were made onto a built-up member's angle, and a plate
+    without them is not planned), 38 a plate into another part, 33
+    laid out by the plan with the plate but that plan not kept, 12 a
+    partner's bolt, 8 others. Built: such a plate — on the outer face
+    of an angle of a built-up member whose angles are known — gets its
+    own holding bolts through that angle's flange, as many as its
+    members' bolts on the larger side, written as the plate's bolts
+    onto the member and read on that angle
+    (`LayoutSettings::built_up_holds`, on; `ohl-structure-layout run
+    --no-built-up-holds`); the notes say NOT ON THE SAFE SIDE with its
+    three parts (the force enters one angle; the stitch bolts and
+    packing passing it on are not checked). Measured: joints whole 3 392 → 3 432 (64 gained, 24 lost); 224 joints better (more ends at 171, as many ends on fewer plates at 53; 75 written that were not) and 68 worse (fewer ends at 44, as many on more plates at 24; 7 no longer written); joints written 5 412 → 5 480; ends laid out 12 710 → 12 932 (282 gained, 60 lost); plates 4 966 → 5 124, of them with bolts of their own 4 472 → 4 697; clashes left after writing 182 → 202 (at 83 → 81 joints); the ends left because what they bolt onto is built up 485 → 263 (the only cause at 138 → 78 joints); the run's processor time 3 296 → 3 237 s (no more: within the scatter between two runs). **The 24 joints no longer whole**: at 16 an end laid out on such a plate runs into another part after writing and is taken back; at 7 a plate planned as a packing under bolts that pass through the flange is found held by nothing as written; at 1 a plate would run into another part.
+    Off: the files of before byte for byte (two towers). No file
+    format (version 35 stays), check or plugin rule changed. Not
+    built: the rule weighed after writing (open question 43),
+    built-up members arriving (open question 44), a plate joining
+    ends where nothing runs through.
 
   **Decisions.** The review's ten points (approved 2026-11-28, see
   above): (1) lap first — a light end slid along its own line onto the
@@ -5999,7 +6028,11 @@ only where it helps):
       (2026-11-29):** as recommended — J6's rest after decision 29: first
       the end lapped or bolted onto the flange of the nearer angle, then
       built-up members arriving; a plate joining ends where nothing runs
-      through (129 joints) after that.
+      through (129 joints) after that. First part built 2026-12-03
+      (the item above: a plate on a built-up member's angle held by
+      its own bolts — the end on the nearer angle's flange was tried
+      already, the plate there had no holding bolts); the rest: open
+      questions 43 and 44.
   32. **The half turn weighed again changes nothing.** Built (decision
       24) but without effect on the eight towers. Recommended: keep it
       off; trace on the six joints why the run takes the turn back before
@@ -6074,7 +6107,10 @@ only where it helps):
     2026-12-03, the item above; the plate itself still to build, open
     question 41); a refused half turn weighed
     over the member's joints (30, about 300); built-up members (31, J6's
-    rest: 576), then a plate joining ends where nothing runs through
+    rest: 576 — its first part built 2026-12-03, the item above: 42
+    joints more whole; still to build: the rule weighed after writing,
+    built-up members arriving at 329 joints, open questions 43 and
+    44), then a plate joining ends where nothing runs through
     (129).
 
   **Open questions** (2026-11-29, each with its recommendation):
@@ -6147,6 +6183,33 @@ only where it helps):
   42. **The first part's default.** Measured with 10° on eight private towers the rule made no joint whole, 44 joints better and 38 worse, 5 ends more on 30 plates more, 8 clashes more left; with 5° the files were the same. It is therefore off by default (`--level-near 10` turns it on). Recommended: keep it off
       until the plate itself (question 41) is built, then measure both
       together; a practice value later with the other new values.
+  43. **The joints a plate on a built-up member's angle loses after
+      writing (decision 31, first part).** The rule makes 64 joints
+      whole and loses 24 that were whole (16: an end on such a plate
+      runs into another part after writing and is taken back; 7: a
+      plate planned as a packing under bolts through the flange is
+      found held by nothing as written; 1: a plate into another part),
+      and leaves 68 joints worse beside 224 better. It is weighed in
+      the plan only. Recommended: keep it on (40 joints more whole,
+      222 ends more); next give it the run's guard the plates between
+      a built-up member's angles have — a joint laid out worse after
+      writing than without the rule is planned again without it —,
+      then trace the packing plates found unheld as written (the same
+      happens at single angles: the only cause at 100 joints before
+      this step).
+  44. **Built-up members arriving (decision 31, second part).** 329
+      joints have only built-up members ending: 584 ends, every one
+      two angles back to back (bracing 440, redundants 144; one bolt
+      152, two 252, three 128, more 52; naming nothing 332, a built-up
+      member 180, a single angle 72). The layout plans single angles
+      only as ends. Recommended: build the arriving built-up end as
+      its own form — its two angles astride a gusset as thick as its
+      gap (the plate between of L15 with the built-up member as the
+      end, two shear planes), or astride the flange it bolts onto
+      where that flange is as thick as the gap, else a packing said;
+      count first which of the 584 ends have a flange or a plate in
+      the plane of their gap, and move the 63 joints where two
+      built-up members only run on to "nothing bolts there".
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not

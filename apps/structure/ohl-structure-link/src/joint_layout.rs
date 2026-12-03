@@ -243,6 +243,18 @@ pub struct LayoutSettings {
     /// between them: by hand, the packing there not known). On by default;
     /// off: as before.
     pub built_up_plates: bool,
+    /// O44 L34 (decision 31, 2026-12-03; J6's rest): a flat plate on the
+    /// outer face of an angle of a **built-up member** whose angles are
+    /// known gets its own holding bolts through that angle's flange, as a
+    /// plate on a single angle does (as many as its members' bolts on the
+    /// larger side, clear of the fillet, the toe and the bolts there; the
+    /// plate grown along the member for them where needed) — the force
+    /// reaches the member's other angles through its stitch bolts and
+    /// packing, as for an end bolted directly onto one angle. Before, such
+    /// a plate got none, and since L34's step 3 it was therefore not
+    /// planned: its ends were left for a hand detail. On by default; off:
+    /// as before.
+    pub built_up_holds: bool,
     /// L8, 2026-11-21 (L7's proposal 3): a member the run names what it
     /// bolts onto in its planning copy (so that its leg and turn are those
     /// on that member) but does not lay out is drawn without that name
@@ -930,6 +942,7 @@ impl Default for LayoutSettings {
             direct_moved: true,
             hold_plates: true,
             built_up_plates: true,
+            built_up_holds: true,
             as_drawn: true,
             partner_bolts: true,
             reach_clear: true,
@@ -2671,16 +2684,24 @@ fn hold_flat_as(
         ));
         return None;
     }
-    // (J6) A built-up member: its plate's own bolts onto one of its angles
-    // are not read yet (`[plate.leg_bolts]` names a single angle's leg) —
-    // but (L15) a plate between its angles: through the back it lies on
-    // (and the angle across the gap).
+    // (J6) A built-up member: (L15) a plate between its angles is held
+    // through the back it lies on (and the angle across the gap); (L34,
+    // decision 31, [`LayoutSettings::built_up_holds`]) a plate on the
+    // outer face of one of its angles by bolts through that angle's
+    // flange, where the member's angles are known and an end lies flat on
+    // the plate (the joint details read the angle from the first member
+    // on the plate: a flat carrying only plates bent from it or welded to
+    // it has none) — before, and elsewhere: none (`[plate.leg_bolts]`
+    // named a single angle's leg only).
     if !flat.between
         && j.arrivals
             .iter()
             .find(|a| a.member == x0.host)
             .and_then(|h| h.profile.as_ref())
-            .is_some_and(|q| q.angle.is_none())
+            .is_some_and(|q| {
+                q.angle.is_none()
+                    && !(s.built_up_holds && !q.part_angles.is_empty() && !flats.is_empty())
+            })
     {
         notes.push(format!(
             "a plate on built-up {}: no provisional bolts of its own onto it (bolts onto one of \
@@ -3032,6 +3053,24 @@ fn hold_flat_as(
             String::new()
         }
     ));
+    // (L34, decision 31) On the outer face of a built-up member's angle:
+    // the force enters that one angle; how it reaches the others is not
+    // checked — said.
+    if !flat.between
+        && host
+            .and_then(|h| h.profile.as_ref())
+            .is_some_and(|q| q.angle.is_none())
+    {
+        notes.push(format!(
+            "{}: {BUILT_UP_HOLD} — NOT ON THE SAFE SIDE: the stitch bolts and packing that pass \
+             the plate's force on to the member's other angles are not checked (left out: their \
+             shear between the angles next to the joint; it can be unsafe where they are few or \
+             far from the joint — the one angle then carries the plate's force alone that far; \
+             safe where stitch bolts or a packing plate at the joint are designed for that force, \
+             or the member passes its check as that one angle alone)",
+            x0.host
+        ));
+    }
     flat.hold = Some(HoldPlan {
         member: x0.host.clone(),
         leg,
@@ -8002,6 +8041,12 @@ fn between_key(n: [f64; 3], off: f64, gap: f64) -> PlaneKey {
 /// (L15) The words of a plan's note naming an end planned across a gap
 /// between a built-up member's angles.
 pub(crate) const BETWEEN_NOTE: &str = "planned onto a plate in the gap between";
+
+/// (O44 L34, decision 31) The words of a plan's note on a plate on the
+/// outer face of a built-up member's angle held by its own bolts through
+/// that angle's flange ([`LayoutSettings::built_up_holds`]).
+pub(crate) const BUILT_UP_HOLD: &str =
+    "built up, the plate's holding bolts pass through the one angle it lies on";
 
 /// The splice of joint `j` whose outer cover lies on the flange `f` of
 /// `host` that `a` bolts onto (`host` one of the splice's members, `a`

@@ -7009,6 +7009,109 @@ plan's plane across the horizontals' level legs clear of the leg, with
 its own outline; the run's notes should also say the reason the plan
 with the name failed, not only the leg's flange.
 
+### A plate on a built-up member's angle held by its own bolts (decision 31, first part)
+
+(Built 2026-12-03, in active development, not approved yet. **Decision
+(2026-11-29):** as recommended — built-up members next: first the end
+lapped or bolted onto the flange of the nearer angle, then built-up
+members arriving, then a plate joining ends where nothing runs through.
+No file format changes — the structure file version stays 35 —; no check
+and no code plugin's rule changes. `LayoutSettings::built_up_holds`, on;
+`ohl-structure-layout run --no-built-up-holds`.)
+
+**What was counted first** (the eight private towers as written before
+this step: 6 852 joints, 3 392 whole). Built-up members keep 467 joints
+from whole as the only cause, in two families:
+
+- **Ends bolting onto a built-up member**: 485 ends at 277 joints, the
+  only cause at 138. Every such member's angles are known: 306 ends bolt
+  onto a bracing member or redundant of two angles back to back, 179
+  onto a built-up leg; the member runs on through the joint at 385. The
+  ends are single angles — 295 bracing, 190 redundants; 216 with one
+  bolt, 159 with two, 110 with three or more — and lie flat on the angle
+  facing them (304 within 2°). So the first clause of the decision — the
+  end on the flange of the nearer angle — is what the layout already
+  tries: the end is seated on the angle facing it
+  ([J6](#plates-on-a-built-up-member-j6)), bolted where its bolts land,
+  slid along its line ([lap first](#lap-first-step-2-decision-1)), moved
+  sideways ([L5](#ends-moved-to-bolt-directly-one-bolt-through-the-leg-looked-into-l5)),
+  else its face goes onto a plate on that angle. The words these ends
+  are left with ("built up: a plate on it is drawn through the work
+  point") are those of the plan without that plate, which the joint's
+  guard falls back to. **Traced on two of the towers** (143 such ends,
+  the plan with the plate against the plan without): at **52** the plate
+  on the angle got **no holding bolts** — none were made onto a
+  built-up member's angle, and since [step 3](#plates-that-are-real-step-3)
+  a plate without them is not planned; at 38 the plate would run into
+  another part; at 33 the plan with the plate lays the end out but is
+  not kept (it lays out no more ends, or as many on more plates, than
+  the plan without); at 12 a member left as it is would lose a bolt off
+  the end; 8 others (no weld, the pull-back, holding bolts that do not
+  fit).
+- **Joints where only built-up members end**: 329 joints, counted apart
+  as "nothing to lay out". 584 built-up ends, every one two angles back
+  to back — 440 bracing, 144 redundants; one bolt at 152, two at 252,
+  three at 128, more at 52; 332 name nothing they bolt onto, 180 a
+  built-up member, 72 a single angle. At 63 of these joints two
+  built-up members only run on (nothing bolts there).
+
+The first family's largest reason is a missing form the layout already
+half makes, so that is built first; the second family needs the built-up
+member as the *arriving* end — a new form (open question 44).
+
+**The rule** (`joint_layout::hold_flat_as`, `joints::plate_leg_arrival`).
+A flat plate on the **outer face of an angle of a built-up member** whose
+angles are known (two back to back, two in a star, four in a cross) gets
+its own holding bolts **through that angle's flange**, exactly as a plate
+on a single angle does: as many as its members' bolts on the larger side
+(review point 7), each clear of the root fillet by the nut, of the toe by
+the edge distance and of the holes there, inside the plate — the plate
+grown along the member for them where needed, its grown outline clear of
+the member's other angles and of everything else. Written as the plate's
+bolts onto the member it lies on (`[plate.leg_bolts]`, no `leg`: the
+plate tells the flange); the joint details read them on the angle the
+plate lies on — the one facing the first member on the plate, as the
+plate itself is drawn —, each along the member from the work point and
+across that flange from that angle's heel, through that flange and the
+plate (one shear plane). The clash check, the joint checks (the holding
+bolts' group, the flange's bearing with that angle's thickness, the
+plate's own sections), the honest count and the close-up take them as
+any plate's holding bolts. A plate **between** the angles is held as
+before ([L15](#a-plate-between-a-built-up-members-angles-l15)); a
+built-up member whose angles are not known gets no such plate, as
+before. The rule holds a plate **an end lies flat on**: a plate on such
+an angle that carries only bent or welded plates gets no bolts of its
+own from it, as before (the joint details would not read them there).
+
+**NOT ON THE SAFE SIDE, said in the run's notes for each such plate**:
+the plate's force enters **one angle** of the built-up member. *What is
+left out*: the stitch bolts and packing that pass this force on to the
+member's other angles are not checked (their shear between the angles
+next to the joint; the member check takes the built-up section whole and
+marks its stitch bolts as not checked too). *Why it can be unsafe*:
+where they are few or far from the joint, the one angle carries the
+plate's force alone that far. *What makes it safe*: stitch bolts or a
+packing plate at the joint designed for that force, or the member
+passing its check as that one angle alone. Conservative in the checks
+that are made: the bearing under the holding bolts is taken on the one
+flange they pass through.
+
+**Measured** (the eight private towers, the load tables with one case a
+tower, against the step before): joints whole 3 392 → 3 432 (64 gained, 24 lost); 224 joints better (more ends at 171, as many ends on fewer plates at 53; 75 written that were not) and 68 worse (fewer ends at 44, as many on more plates at 24; 7 no longer written); joints written 5 412 → 5 480; ends laid out 12 710 → 12 932 (282 gained, 60 lost); plates 4 966 → 5 124, of them with bolts of their own 4 472 → 4 697; clashes left after writing 182 → 202 (at 83 → 81 joints); the ends left because what they bolt onto is built up 485 → 263 (the only cause at 138 → 78 joints); the run's processor time 3 296 → 3 237 s (no more: within the scatter between two runs). **The 24 joints no longer whole**: at 16 an end laid out on such a plate runs into another part after writing and is taken back; at 7 a plate planned as a packing under bolts that pass through the flange is found held by nothing as written; at 1 a plate would run into another part — the rule is weighed
+in the plan (the joint's guard keeps the plan with the plate only where it
+lays out more ends, or as many on fewer plates), not yet after writing
+(open question 43). Off (`--no-built-up-holds`, two of the towers): the
+files of before byte for byte.
+
+![Joint details on an invented K joint whose leg is two angles back to back, before Lay out joint: the two three-bolt diagonals drawn through the leg's angle, in red](../images/structure-tools/built-up-holds-before.png)
+
+![The same joint after Lay out joint: both diagonals on plate G1 on the outer face of the leg's angle, the plate held by six bolts of its own through that angle's flange](../images/structure-tools/built-up-holds-after.png)
+
+**Still to build** (decision 31's rest): the rule weighed after writing
+too; the plates that would run into another part (the second reason
+traced); built-up members arriving; a plate joining ends where nothing
+runs through.
+
 ## The clash check
 
 Every solid at a joint — each member's steel as placed from its cut to

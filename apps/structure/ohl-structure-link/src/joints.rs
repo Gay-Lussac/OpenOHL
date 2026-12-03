@@ -3851,9 +3851,26 @@ pub(crate) fn plate_leg_arrival(
     } else {
         None
     };
-    let g = match (prof.angle, &between) {
+    // (L34, decision 31) A plate on the outer face of an angle of the
+    // built-up member it is on (`on`), not between its angles: its bolts
+    // through the flange of the angle the plate lies on — the one facing
+    // the first member on the plate, as the plate itself is drawn.
+    let on_angle = if prof.angle.is_none()
+        && !d.between
+        && !prof.part_angles.is_empty()
+        && p.on.as_deref() == Some(lb.member.as_str())
+    {
+        all.iter()
+            .find(|x| x.onto.value.as_deref() == Some(p.id.as_str()))
+            .and_then(|x| host_flange(x, a))
+    } else {
+        None
+    };
+    // The flange of a built-up member's angle the bolts pass through.
+    let flange = between.as_ref().map(|b| &b.0).or(on_angle.as_ref());
+    let g = match (prof.angle, flange) {
         (Some(g), _) => g,
-        (None, Some((f, _, _))) => Angle {
+        (None, Some(f)) => Angle {
             heel: [0.0; 2],
             b: f.width,
             h: f.width,
@@ -3884,9 +3901,10 @@ pub(crate) fn plate_leg_arrival(
         .find(|x| x.onto.value.as_deref() == Some(p.id.as_str()) && !x.bolt_points.is_empty())
         .map(|x| x.bolt_axis)
         .or(d.through);
-    let along_y = match (&between, given, normal) {
-        // (L15) The back of the angle the plate lies on.
-        (Some((f, _, _)), _, _) => dot(f.across, ey).abs() > 0.5,
+    let along_y = match (flange, given, normal) {
+        // (L15) The back of the angle the plate lies on; (L34) the flange
+        // of the angle of a built-up member it lies on.
+        (Some(f), _, _) => dot(f.across, ey).abs() > 0.5,
         (None, Some(l), _) => along_y(g, Some(l)),
         // The flange whose normal is the plate's.
         (None, None, Some(n)) => dot(ez, n).abs() >= dot(ey, n).abs(),
@@ -3899,8 +3917,9 @@ pub(crate) fn plate_leg_arrival(
     };
     let base = add(joint, a.offset);
     let at = |s: f64, across: f64| {
-        if let Some((f, _, _)) = &between {
-            // (L15) Across the back from its heel, on that back.
+        if let Some(f) = flange {
+            // (L15) Across the back from its heel, on that back; (L34)
+            // across the flange of a built-up member's angle from its heel.
             return add(
                 add(joint, f.heel),
                 add(scale(a.direction, s), scale(f.across, across)),
@@ -3973,13 +3992,14 @@ pub(crate) fn plate_leg_arrival(
             (None, None) => (Valued::of(1, Source::Given), None),
         },
         bolt_points: flat.iter().map(|q| at(q[0], q[1])).collect(),
-        bolt_axis: match &between {
-            Some((f, _, _)) => scale(f.out, -1.0),
+        bolt_axis: match flange {
+            Some(f) => scale(f.out, -1.0),
             None if along_y => ez,
             None => ey,
         },
-        grip: match &between {
-            Some((f, _, true)) => [f.t, p.thickness.si() + f.t],
+        grip: match (&between, &on_angle) {
+            (Some((f, _, true)), _) => [f.t, p.thickness.si() + f.t],
+            (None, Some(f)) => [f.t, p.thickness.si()],
             _ => [g.t, p.thickness.si()],
         },
         leg_y: along_y,
