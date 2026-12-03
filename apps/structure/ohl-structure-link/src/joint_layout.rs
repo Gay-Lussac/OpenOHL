@@ -269,6 +269,16 @@ pub struct LayoutSettings {
     /// are made with it afterwards. On by default; off: the rule weighed
     /// in the plan only (as on 2026-12-03 before).
     pub built_up_weighed: bool,
+    /// O44 L34 (open question 43's second half; review point 10: "whole"
+    /// never with an unheld plate): the plates' hold rule takes as **the
+    /// joint's legs** — whose plate needs no bolts of its own — only
+    /// members their own class does not call bracing, redundant or crossing
+    /// (`joint_layout::hold_legs`). Before, at a joint none of the tower's
+    /// legs reaches, a bracing or redundant within 30° of vertical counted
+    /// as its leg: the plate it lay on was planned with no holding bolts,
+    /// found held by nothing as written, and its ends were taken back. On
+    /// by default; off: as before (the files the same byte for byte).
+    pub hold_class_legs: bool,
     /// L8, 2026-11-21 (L7's proposal 3): a member the run names what it
     /// bolts onto in its planning copy (so that its leg and turn are those
     /// on that member) but does not lay out is drawn without that name
@@ -1027,6 +1037,7 @@ impl Default for LayoutSettings {
             built_up_plates: true,
             built_up_holds: true,
             built_up_weighed: true,
+            hold_class_legs: true,
             as_drawn: true,
             partner_bolts: true,
             reach_clear: true,
@@ -1109,6 +1120,7 @@ impl LayoutSettings {
     pub fn plates_before_l34(self) -> Self {
         Self {
             holds_required: false,
+            hold_class_legs: false,
             plate_free_ratio: 0.0,
             plate_least: 0.0,
             own_plane_welded: true,
@@ -1186,7 +1198,7 @@ pub const RAISED_BY_CHECKS: &str = "raised by the checks";
 pub const BEND_BY_CHECKS: &str = "no listed plate thickness makes its bend pass";
 
 /// The words of an end the layout does not lay out because it is no
-/// single angle start with this ([`no_single_angle`]).
+/// single angle start with this (`no_single_angle`).
 pub const NO_SINGLE_ANGLE: &str = "no single angle";
 
 /// The gap between the backs of a section of **two angles back to back**
@@ -2744,6 +2756,31 @@ fn hold_flat(
     got
 }
 
+/// The members of joint `j` the plates' hold rule takes as **the joint's
+/// legs** — a plate carrying one is planned without bolts of its own onto
+/// the member it lies on ([`hold_flat`]; the leg's own bolts are the
+/// joint's): [`crate::welds::joint_legs`] — the members of class `leg`,
+/// else those within 30° of vertical —, and
+/// ([`LayoutSettings::hold_class_legs`], O44 L34, open question 43's second
+/// half) never a member whose own class says it is no leg (`bracing`,
+/// `redundant`, `crossing`). Traced on two private towers: every plate the
+/// plan made that was then found held by nothing as written (329 of 329)
+/// carried such a member — a steep hanger or post of an arm, at a joint
+/// none of the tower's legs reaches — taken for the joint's leg.
+fn hold_legs<'a>(j: &'a JointDetail, s: &LayoutSettings) -> Vec<&'a str> {
+    crate::welds::joint_legs(j)
+        .into_iter()
+        .filter(|a| {
+            !(s.hold_class_legs
+                && matches!(
+                    a.class.as_deref(),
+                    Some("bracing" | "redundant" | "crossing")
+                ))
+        })
+        .map(|a| a.member.as_str())
+        .collect()
+}
+
 /// How many bolts of its own a flat plate of the ends `placed` needs onto
 /// the member it lies on (O44 L34, decision 7): its members'
 /// bolts **on the larger side** — the ends leaving the joint towards the
@@ -2793,10 +2830,7 @@ fn hold_flat_as(
         .map(|p| p.k)
         .or_else(|| placed.first().filter(|_| s.holds_required).map(|p| p.k))?;
     let x0 = &strips[k0];
-    let legs: Vec<&str> = crate::welds::joint_legs(j)
-        .iter()
-        .map(|a| a.member.as_str())
-        .collect();
+    let legs = hold_legs(j, s);
     if flat.hold.is_some()
         || flat
             .members
@@ -5989,10 +6023,7 @@ fn plan_avoiding(
             // too (the plate a packing under bolts that join the two), a
             // plate between a built-up member's angles.
             if s.holds_required && s.hold_plates && flat.hold.is_none() && !flat.between {
-                let legs: Vec<&str> = crate::welds::joint_legs(j)
-                    .iter()
-                    .map(|a| a.member.as_str())
-                    .collect();
+                let legs = hold_legs(j, s);
                 let through = placed.iter().any(|p| {
                     let x = &strips[p.k];
                     let from = laid_cut.get(&x.host).copied().unwrap_or(x.host_cut);

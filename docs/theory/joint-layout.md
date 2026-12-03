@@ -7396,6 +7396,53 @@ Words only: nothing is laid out differently — measured, the written
 files and the joints' counts of the eight private towers are the same
 byte for byte.
 
+### The joint's legs for the plates' hold rule: a steep bracing is none (open question 43, second half)
+
+(Built 2026-12-03, in active development, not approved yet. Within
+decision 10 — a joint is never counted whole with a plate that nothing
+holds — and decision 7, the plates' holding bolts
+([plates that are real](#plates-that-are-real-step-3)); open question
+43's recommendation, its second half: the plates found held by nothing
+as written traced. `joint_layout::hold_legs`,
+`LayoutSettings::hold_class_legs`, on; `ohl-structure-layout run
+--hold-steep-as-legs` turns it off.)
+
+**What was found.** A flat plate is planned without bolts of its own
+onto the member it lies on in three cases: one of the **joint's legs**
+is on it, that member's own end is on it, or an end on it has its bolts
+through the flange under it (the plate a packing). After writing, the
+run looks at each plate as written ([honest counts](#honest-counts-step-1))
+and takes back the ends of a plate nothing holds — *"a plate on … for it
+would be held by nothing as written"*: 311 ends at 291 joints of the
+eight private towers, the only cause at 99. On two of the towers the
+run was made to say, for each such plate, why its plan had taken it as
+held: 329 such plates at 219 joints — and **every one** carried a member taken for a leg of the joint, none was a packing under bolts through the flange, none had the host's own end on it. The 331 "legs" on them: 255 bracing members, 70 redundants and 6 crossing members, each within 30° of vertical, with one bolt at 195 and two at 136; the plates lie on bracing members of an arm (291), the body (22) or the top (16), at joints none of the tower's legs reaches. The joint's legs are *the members of class `leg`, else those within
+30° of vertical* (`welds::joint_legs`) — the second half is meant for a
+file without member classes; at a joint of an arm it named a hanger or
+a post, whose own one or two bolts hold no plate. (These plates were
+called "packings" in open question 43; the trace says they are not.)
+
+**The rule.** For the hold rule a member whose **own class says it is
+no leg** — `bracing`, `redundant`, `crossing` — is never one of the
+joint's legs. The plate it lies on is held like any other: bolts of its
+own through the flange of the member it lies on, as many as its
+members' bolts on the larger side (at least two), the plate grown along
+that member for them where they do not fit inside it — and not planned
+where it cannot get them, its ends left for a hand detail with that
+reason. A member of class `leg` and a member without a class are taken
+as before. *On the safe side*: the rule only asks more plates to have
+bolts of their own, never fewer; what the checks ask of those bolts is
+unchanged.
+
+**Measured** (the eight private towers, the load tables with one case a
+tower, against the step before): joints whole 3 455 → 3 790 (335 gained, none lost; 59.5 % of the 6 365 joints the layout can lay out, 54.3 % before); 530 joints better (more ends at 485 — 92 of them written that were not —, as many ends on fewer plates at 45) and 28 worse (fewer ends at 17, as many on more plates at 11); joints written 5 483 → 5 570; ends laid out 12 963 → 13 633 (687 gained, 17 lost); plates 5 112 → 5 522, of them with bolts of their own 4 664 → 5 098; the ends taken back because their plate would be held by nothing as written 311 → 0 (at 291 joints, the only cause at 99); the ends whose plate cannot get its holding bolts 676 → 587; clashes left after writing 210 → 257 (at 89 → 116 joints: each of the 27 joints more lays out more ends than before and was not whole before); the run's processor time 3 353 → 3 302 s (within the scatter between two runs). The 28 joints laid out worse are neighbours' effects — an end
+there now left off its flange, on the inner face or with a plate into
+another part, where the joint's plates changed —; none was whole
+before. Off (`--hold-steep-as-legs`, two of the towers): the files of
+before byte for byte. No picture yet (an invented joint is in the
+tests: a K-brace on a chord of class bracing with one diagonal 22° off
+the vertical).
+
 ## The clash check
 
 Every solid at a joint — each member's steel as placed from its cut to
@@ -7480,6 +7527,7 @@ the same towers:
 | The earlier layout taken out at the joints the run leaves (L34, `LayoutSettings::take_out_left`) | off | decision 16: nothing of a file is taken out unasked; measured on the eight private towers run again: 579 joints left with an earlier layout (999 plates, 1 052 member ends) — off, the files of before; on, those gone, nothing else changed ([the earlier layout](#the-earlier-layout-at-the-joints-a-run-leaves-decision-16)) |
 | One bolt through two light ends and the flange (L34, `LayoutSettings::shared_bolt`; the grid of the common point 2 mm, at most 80 points worked out in full, the bolts within 1 mm to count as one: the program's values) | on | decision 2; measured on the eight private towers: 51 pairs share a bolt, 50 joints better, none worse, 42 plates fewer (5 041 to 4 999), 8 more joints whole (3 465 to 3 473); off: the files of before, byte for byte; the run 3 % longer (2 886 to 2 983 s of CPU) |
 | A plate on a built-up member's angle held by its own bolts weighed by the run (L34, decision 31, `LayoutSettings::built_up_weighed`: the run's guard, and the members' turns chosen on plans without the rule) | on | open question 43's recommendation, first half; measured on the eight private towers against the rule weighed in the plan only: joints whole 3 432 → 3 455 (23 gained, none lost); 69 joints better (more ends at 41, as many ends on fewer plates at 28) and 33 worse (fewer ends at 22, as many on more plates at 11); ends laid out 12 932 → 12 963, plates 5 124 → 5 112, clashes left after writing 202 → 210 (at 81 → 89 joints); the run's processor time 3 375 → 3 322 s (within the scatter between two runs). Against the step before the rule: joints whole 3 392 → 3 455 (64 gained, 1 lost, where it was 64 gained and 24 lost), 205 joints better and 5 worse (it was 224 and 68), ends laid out 12 710 → 12 963. Off: as on 2026-12-03 before |
+| The joint's legs for the plates' hold rule never a member of class bracing, redundant or crossing (L34, open question 43, `LayoutSettings::hold_class_legs`) | on | measured on the eight private towers: joints whole 3 455 → 3 790 (335 gained, none lost; 59.5 % of the 6 365 joints the layout can lay out, 54.3 % before); 530 joints better (more ends at 485 — 92 of them written that were not —, as many ends on fewer plates at 45) and 28 worse (fewer ends at 17, as many on more plates at 11); joints written 5 483 → 5 570; ends laid out 12 963 → 13 633 (687 gained, 17 lost); plates 5 112 → 5 522, of them with bolts of their own 4 664 → 5 098; the ends taken back because their plate would be held by nothing as written 311 → 0 (at 291 joints, the only cause at 99); the ends whose plate cannot get its holding bolts 676 → 587; clashes left after writing 210 → 257 (at 89 → 116 joints: each of the 27 joints more lays out more ends than before and was not whole before); the run's processor time 3 353 → 3 302 s (within the scatter between two runs); off: the files of before byte for byte (two towers) | none measured |
 | A refused turn weighed once more as a sum over the member's joints (L34, decision 30, `LayoutSettings::flange_sum`) | off | decision 30; measured on the eight private towers: a turn was kept as a sum at 7 members on 2 of the 8 towers (of the roughly 600 members the weighing left without a turn: with most of them a turn lays out no more ends at all, so the sum has nothing to weigh); joints whole 3 455 → 3 457 (2 gained, none lost); 31 joints better (more ends at 19, as many ends on fewer plates at 12) and 9 worse (fewer ends at 9); ends laid out 12 963 → 12 981 (27 gained, 9 lost), plates 5 112 → 5 120, clashes left after writing 210 at 89 joints as before; the run's processor time 3 322 → 4 156 s (a quarter more: every member left is laid out once more). |
 | A level end named by its plane only onto a horizontal on its own side of the work point (L34, decision 29's plate, `LayoutSettings::level_side`) | off | no joint whole more; 3 joints better, 2 worse (eight private towers, 6 852 joints) | none measured |
 | The ends on a plate pulled back until its outline stopping short of the work point is clear, a thicker stock thickness where the free length asks (L34, decision 29's plate, `LayoutSettings::plate_back`: off, level plates, every flat plate) | off | level plates: no joint whole more, 9 joints better, 3 worse; every flat plate: 2 joints whole more of 6 852, 28 better, 9 worse, 8 clashes more left after writing | none measured (within the scatter between two runs) |
