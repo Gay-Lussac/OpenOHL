@@ -5748,6 +5748,25 @@ only where it helps):
     the same byte for byte); the turns chosen without the rule do.
     Measured against the rule weighed in the plan only: joints whole 3 432 → 3 455 (23 gained, none lost); 69 joints better (more ends at 41, as many ends on fewer plates at 28) and 33 worse (fewer ends at 22, as many on more plates at 11); ends laid out 12 932 → 12 963, plates 5 124 → 5 112, clashes left after writing 202 → 210 (at 81 → 89 joints); the run's processor time 3 375 → 3 322 s (within the scatter between two runs). Against the step before the rule: joints whole 3 392 → 3 455 (64 gained, 1 lost, where it was 64 gained and 24 lost), 205 joints better and 5 worse (it was 224 and 68), ends laid out 12 710 → 12 963.
     No file format, check or plugin rule changed.
+  - [x] (2026-12-03) **A refused turn weighed once more as a sum over
+    the member's joints (decision 30)**
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-refused-turn-weighed-once-more-as-a-sum-over-the-members-joints-decision-30);
+    `LayoutSettings::flange_sum`, off; `ohl-structure-layout run
+    --flange-sum`). A member left with an end whose outstanding leg
+    points into the flange because no turn left each of its joints no
+    worse is weighed once more member-wide: a turn is kept where the
+    joints the member reaches lay out more member ends in all and no
+    joint that was whole (counted honestly) is lost, no joint
+    elsewhere is laid out worse where a member turned otherwise meets
+    them, and the turns so kept still pass laid out together; only
+    where the roll is the program's; each member once (its row says
+    so). Measured: a turn was kept as a sum at 7 members on 2 of the 8 towers (of the roughly 600 members the weighing left without a turn: with most of them a turn lays out no more ends at all, so the sum has nothing to weigh); joints whole 3 455 → 3 457 (2 gained, none lost); 31 joints better (more ends at 19, as many ends on fewer plates at 12) and 9 worse (fewer ends at 9); ends laid out 12 963 → 12 981 (27 gained, 9 lost), plates 5 112 → 5 120, clashes left after writing 210 at 89 joints as before; the run's processor time 3 322 → 4 156 s (a quarter more: every member left is laid out once more). The gain is small against the time, so the setting stays off by default (open question 45).
+    **The same weighing for decision 29's first part**
+    (`LayoutSettings::level_near_weighed`, on with `--level-near`;
+    `--level-near-unweighed`): the tower laid out without the rule and
+    with it before the run, a member so named kept only where its
+    joints pass the same guard. Measured with 10°: 117 members weighed on the eight private towers, the names kept at 8 of them (all on one tower) and refused at 109 (the member's joints together lay out no more ends, or one of them is laid out worse); 8 joints better (more ends), none worse, joints whole 3 455 as before, ends laid out 12 963 → 12 971, plates 5 112 → 5 128, clashes left after writing 210 at 89 joints as before; the run's processor time 3 322 → 4 078 s (the tower is laid out twice more for the weighing).
+    No file format, check or plugin rule changed.
 
   **Decisions.** The review's ten points (approved 2026-11-28, see
   above): (1) lap first — a light end slid along its own line onto the
@@ -6036,7 +6055,8 @@ only where it helps):
       turn would make another joint worse. **Decision (2026-11-29):** as
       recommended — a refused turn weighed once more as a sum over the
       member's joints (more ends laid out in all, no joint that was whole
-      lost), measured.
+      lost), measured. Built 2026-12-03 (the item above), off by
+      default: open question 45.
   31. **Built-up members.** Ends bolting onto a built-up member (247
       joints) and joints of only built-up members (329). **Decision
       (2026-11-29):** as recommended — J6's rest after decision 29: first
@@ -6133,8 +6153,10 @@ only where it helps):
     2026-11-29, the windows and the command line too.) A level plate
     for a plan's members (29, 233 joints: its first part built
     2026-12-03, the item above; the plate itself still to build, open
-    question 41); a refused half turn weighed
-    over the member's joints (30, about 300); built-up members (31, J6's
+    question 41); (a refused half turn weighed
+    over the member's joints, 30: built 2026-12-03, the item above —
+    the "about 300" was an upper bound it does not reach, open
+    question 45); built-up members (31, J6's
     rest: 576 — its first part built 2026-12-03, the item above: 42
     joints more whole; weighed by the run since 2026-12-03, the item
     above; still to build: built-up members arriving at 329 joints,
@@ -6243,6 +6265,19 @@ only where it helps):
       count first which of the 584 ends have a flange or a plate in
       the plane of their gap, and move the 63 joints where two
       built-up members only run on to "nothing bolts there".
+  45. **A refused turn weighed as a sum (decision 30), and the level
+      names weighed the same way: on by default?** Measured on the
+      eight private towers, the sum keeps a turn at 7 members (2 joints
+      more whole, none lost, 31 joints better and 9 worse, 18 ends
+      more) for a quarter more processor time; the level names within
+      10° weighed so are kept at 8 of 117 members (8 joints better,
+      none worse, none more whole) for about as much time again.
+      Recommended: both stay off by default — the gain is small
+      against the time, and the 9 joints laid out worse are each one
+      more for a person to detail; the sum stays as a setting
+      (`flange_sum`) for a tower where the time does not matter, and
+      the level names wait for decision 29's plate, which reaches the
+      ends more than a few degrees off that no name can.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not
