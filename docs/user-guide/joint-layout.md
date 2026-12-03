@@ -617,8 +617,10 @@ off by default; in active development, not approved yet).
    thickness — marked NOT ON THE SAFE SIDE with what is left out, why
    that can be unsafe and what makes it safe.
 4. The joint details draw the upper end on the lower leg and one bolt;
-   the bolts' panel says *Stacked on the leg of …* / *Under the leg of
-   …*. The joint checks check the bolt's plane next to the flange and
+   the joint's table names the lower end in the upper end's *Onto* cell
+   (*L2, on H1*: bolted onto L2, on the leg of H1; hover it for the
+   words), and the bolts' panel says *Stacked on the leg of …* / *Under
+   the leg of …*. The joint checks check the bolt's plane next to the flange and
    the flange's hole under the sum of both forces' sizes.
 
 The upper end's leg must lie on the flat of the lower leg, clear of its
@@ -626,9 +628,9 @@ outstanding leg and root fillet. Two small angles of the same size never
 fit that way about one bolt; a small end on a much wider one does.
 Measured on eight private towers: with the option on no pair is stacked on any of the eight towers (6 852 joints, 9 794 one-bolt ends) — the written files are those without it byte for byte: joints whole 3 392, plates 4 966, ends laid out 12 710, no joint better or worse, the run's time the same (3 227 and 3 158 s of CPU, within the noise); on invented joints a 45 × 5 end stacks on a 100 × 10 end, two 45 × 5 ends do not.
 
-![Joint details on an invented joint laid out without the option, seen from below: the light diagonal D1 and the wide light horizontal H1 on one plate G1 on a leg's flange, each with its own bolt](../images/structure-tools/stack-before.png)
+![Joint details on an invented joint laid out without the option, seen from the side the bolts' heads are on: the light diagonal D1 and the wide light horizontal H1 on one plate G1 on a leg's flange, each with its own bolt](../images/structure-tools/stack-before.png)
 
-![The same joint laid out with the practice's option, from the same side: H1 flat on the flange, D1 on H1's leg, one bolt through D1's leg, H1's leg and the flange — no plate](../images/structure-tools/stack-after.png)
+![The same joint laid out with the practice's option, from the same side: H1 flat on the flange, D1 on H1's leg, the head of the one bolt on D1's leg — through D1's leg, H1's leg and the flange — and no plate; the table's Onto cell of D1 says "L2, on H1"](../images/structure-tools/stack-after.png)
 
 The file is written at structure file version 33 where an end shares its
 bolt (each end's `shares_bolt` names the other; you may give it by hand
