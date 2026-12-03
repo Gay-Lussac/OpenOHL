@@ -326,3 +326,80 @@ fn ends_across_one_gap_from_either_side_share_its_plate() {
     let again = run(&r.text, &settings());
     assert_eq!(again.text, r.text);
 }
+
+/// O44 L34 (open question 44): a built-up member **ending** at a joint is
+/// said with the gap between its backs — and that a gusset as thick as
+/// that gap would be thinner than the practice's least plate thickness
+/// where it would —; one **running on** through a joint is said to run on
+/// (before: "no single angle", as if an end of it were left there).
+#[test]
+fn a_built_up_end_is_said_with_its_gap_and_one_running_on_runs_on() {
+    let text = diagonal([2.0, 0.0, 0.0], 0.0);
+    let d = joint_details(&text, &library(), &Default::default()).unwrap();
+    let b1 = d
+        .joint("N0")
+        .unwrap()
+        .arrivals
+        .iter()
+        .find(|a| a.member == "B1")
+        .unwrap();
+    // The invented section: two angles back to back, 9 mm apart.
+    let gap = crate::joint_layout::back_gap(b1.profile.as_ref().unwrap()).unwrap();
+    assert!((gap - 0.009).abs() < 1e-9, "{gap}");
+    let plan = |joint: &str, s: &LayoutSettings| {
+        crate::joint_layout::plan_joint(d.joint(joint).unwrap(), s, &|_, _| None)
+    };
+    // Ending at N0 (least plate thickness 6 mm: the gap is enough).
+    let s = settings();
+    assert!(s.plate_least <= 0.009);
+    let p = plan("N0", &s);
+    assert!(p.ends.is_empty() && p.hand_members.is_empty(), "{p:?}");
+    assert_eq!(
+        p.left,
+        [
+            "B1: no single angle (two angles back to back, 9 mm apart: its end astride a gusset is \
+          not laid out, by hand)"
+        ]
+    );
+    // A practice whose least plate thickness is more than the gap.
+    let thick = LayoutSettings {
+        plate_least: 0.010,
+        ..settings()
+    };
+    assert_eq!(
+        plan("N0", &thick).left,
+        [
+            "B1: no single angle (two angles back to back, 9 mm apart: a gusset in that gap would \
+          be thinner than the practice's least plate thickness, 10 mm — its end is not laid out, \
+          by hand)"
+        ]
+    );
+    // Running on through N: said so, whatever its section.
+    let p = plan("N", &s);
+    assert!(
+        p.left
+            .iter()
+            .any(|w| w == "B1: runs on into B2 as one part"),
+        "{:?}",
+        p.left
+    );
+    assert!(
+        !p.left
+            .iter()
+            .any(|w| w.contains(crate::joint_layout::NO_SINGLE_ANGLE)),
+        "{:?}",
+        p.left
+    );
+    // A single angle has no such gap.
+    let r = d
+        .joint("N")
+        .unwrap()
+        .arrivals
+        .iter()
+        .find(|a| a.member == "R")
+        .unwrap();
+    assert_eq!(
+        crate::joint_layout::back_gap(r.profile.as_ref().unwrap()),
+        None
+    );
+}

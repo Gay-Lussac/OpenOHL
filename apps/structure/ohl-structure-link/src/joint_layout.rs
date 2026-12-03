@@ -1185,6 +1185,54 @@ pub const RAISED_BY_CHECKS: &str = "raised by the checks";
 /// makes the bend pass with the load cases' forces (O44 L34, decision 23).
 pub const BEND_BY_CHECKS: &str = "no listed plate thickness makes its bend pass";
 
+/// The words of an end the layout does not lay out because it is no
+/// single angle start with this ([`no_single_angle`]).
+pub const NO_SINGLE_ANGLE: &str = "no single angle";
+
+/// The gap between the backs of a section of **two angles back to back**
+/// (`q`'s parts: two angles whose legs point apart across one of the
+/// section's axes and the same way along the other), m; none: another
+/// section.
+pub fn back_gap(q: &crate::joints::Profile) -> Option<f64> {
+    let [a, b] = q.part_angles.as_slice() else {
+        return None;
+    };
+    let across = (0..2).find(|&i| a.towards[i] != b.towards[i])?;
+    if a.towards[1 - across] != b.towards[1 - across] {
+        return None;
+    }
+    let gap = (a.heel[across] - b.heel[across]) * a.towards[across];
+    (gap > -1e-9).then_some(gap.max(0.0))
+}
+
+/// What is said of an end left as it is because it is **no single angle**
+/// (O44 L34, open question 44; the layout lays out single angles only as
+/// ends). Of two angles back to back the gap between their backs is said,
+/// and whether a gusset as thick as that gap — the form such an end would
+/// take, its angles astride the gusset — would be thinner than the
+/// practice's least plate thickness ([`LayoutSettings::plate_least`]): a
+/// section's gap is often not the gusset's thickness (fitted to the
+/// section's properties on imported sections), so a person detailing the
+/// end sees at once that the gap is to be looked at first. Words only:
+/// nothing is laid out.
+fn no_single_angle(p: Option<&crate::joints::Profile>, s: &LayoutSettings) -> String {
+    match p.and_then(back_gap) {
+        Some(gap) if gap + 1e-9 < s.plate_least => format!(
+            "{NO_SINGLE_ANGLE} (two angles back to back, {} apart: a gusset in that gap would be \
+             thinner than the practice's least plate thickness, {} — its end is not laid out, \
+             by hand)",
+            mm_text(gap),
+            mm_text(s.plate_least)
+        ),
+        Some(gap) => format!(
+            "{NO_SINGLE_ANGLE} (two angles back to back, {} apart: its end astride a gusset is \
+             not laid out, by hand)",
+            mm_text(gap)
+        ),
+        None => NO_SINGLE_ANGLE.to_owned(),
+    }
+}
+
 /// Said of an end left because the gap between a built-up member's angles
 /// is thinner than the least plate thickness (O44 L29; the words kept
 /// with the end where another plan of the joint is taken, L34).
@@ -4052,12 +4100,15 @@ fn plan_avoiding(
             continue;
         }
         let host: Result<&Arrival, String> = (|| {
-            let p = a.profile.as_ref();
-            if p.is_none_or(|p| p.angle.is_none()) {
-                return Err("no single angle".to_owned());
-            }
+            // (O44 L34, question 44: a member running on says so whatever
+            // its section — before, a built-up member running on was said
+            // "no single angle", as if an end of it were left.)
             if let Some(o) = &a.continuous {
                 return Err(format!("runs on into {o} as one part"));
+            }
+            let p = a.profile.as_ref();
+            if p.is_none_or(|p| p.angle.is_none()) {
+                return Err(no_single_angle(p, s));
             }
             let host = match a.onto.value.as_deref() {
                 Some(o) => {
