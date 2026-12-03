@@ -279,6 +279,30 @@ pub struct LayoutSettings {
     /// found held by nothing as written, and its ends were taken back. On
     /// by default; off: as before (the files the same byte for byte).
     pub hold_class_legs: bool,
+    /// O44 L34 (the ends at most 5° off their flange traced, 2026-12-03):
+    /// an end left for a hand detail with its bolted leg at most the
+    /// pull-in's angle off its flange ([`Self::pull_flat`]) says at the end
+    /// of its row **which of the pull-in's rules refused it** — its own
+    /// line out of the flange's face by more than the line's limit
+    /// (decision 19, [`Self::pull_flat_line`]: the detailing practice's
+    /// `limits.pull_in_line_deg`), more bolts than a light end's
+    /// ([`Self::pull_flat_bolts`]), or another end of the joint bolting
+    /// onto it ([`NOT_PULLED_WHY`]). Before, the row gave only why the
+    /// plate bent by as much did not fit. Words only: no end, plate or
+    /// count changes. On by default; off: the rows as before (the files
+    /// the same byte for byte).
+    pub pull_refused_said: bool,
+    /// O44 L34 (the ends whose bolts join nothing traced, 2026-12-03): how
+    /// near the line of the member it would bolt onto an end may run and
+    /// still be **an end bolting onto it** — nearer, it is taken as in line
+    /// with it (a splice, or one part) and not laid out —, degrees. Default
+    /// [`END_IN_LINE`] (10°: what the program calls in line everywhere
+    /// else, [`crate::joint_classes::IN_LINE_DEG`]); [`END_IN_LINE_BEFORE`]
+    /// (20°): as before — a redundant 18° off a member running through was
+    /// said to bolt onto nothing (the files the same byte for byte). Which
+    /// pieces make a run through the joint (within 20° of in line) is not
+    /// changed.
+    pub end_in_line: f64,
     /// L8, 2026-11-21 (L7's proposal 3): a member the run names what it
     /// bolts onto in its planning copy (so that its leg and turn are those
     /// on that member) but does not lay out is drawn without that name
@@ -1038,6 +1062,8 @@ impl Default for LayoutSettings {
             built_up_holds: true,
             built_up_weighed: true,
             hold_class_legs: true,
+            pull_refused_said: true,
+            end_in_line: END_IN_LINE,
             as_drawn: true,
             partner_bolts: true,
             reach_clear: true,
@@ -1121,6 +1147,8 @@ impl LayoutSettings {
         Self {
             holds_required: false,
             hold_class_legs: false,
+            pull_refused_said: false,
+            end_in_line: END_IN_LINE_BEFORE,
             plate_free_ratio: 0.0,
             plate_least: 0.0,
             own_plane_welded: true,
@@ -4086,7 +4114,7 @@ fn plan_avoiding(
     }
     let find = |m: &str| j.arrivals.iter().find(|a| a.member == m);
     let mut strips: Vec<Strip> = Vec::new();
-    let mutual = mutual_hosts(j);
+    let mutual = mutual_hosts(j, s.end_in_line);
     for (m, why) in &mutual {
         if !except.contains_key(m) {
             plan.left.push(format!("{m}: {why}"));
@@ -4095,24 +4123,24 @@ fn plan_avoiding(
     // The members not laid out here: those in line with what they bolt
     // onto, running on, no angle, onto a splice, the host of a pair
     // bolting onto each other (their bolts are kept clear of).
-    let others: Vec<&str> =
-        j.arrivals
-            .iter()
-            .filter(|a| {
-                a.continuous.is_some()
-                    || mutual.contains_key(&a.member)
-                    || a.profile.as_ref().is_none_or(|p| p.angle.is_none())
-                    || a.onto.value.as_deref().and_then(find).is_some_and(|h| {
-                        !(20.0..=160.0).contains(&angle_deg(a.direction, h.direction))
-                    })
-                    || a.onto
-                        .value
-                        .as_deref()
-                        .is_some_and(|o| j.splices.iter().any(|s| s.id == o))
-                    || except.contains_key(&a.member)
-            })
-            .map(|a| a.member.as_str())
-            .collect();
+    let others: Vec<&str> = j
+        .arrivals
+        .iter()
+        .filter(|a| {
+            a.continuous.is_some()
+                || mutual.contains_key(&a.member)
+                || a.profile.as_ref().is_none_or(|p| p.angle.is_none())
+                || a.onto.value.as_deref().and_then(find).is_some_and(|h| {
+                    !not_in_line(angle_deg(a.direction, h.direction), s.end_in_line)
+                })
+                || a.onto
+                    .value
+                    .as_deref()
+                    .is_some_and(|o| j.splices.iter().any(|s| s.id == o))
+                || except.contains_key(&a.member)
+        })
+        .map(|a| a.member.as_str())
+        .collect();
     // (L34, answer 5) The members another end of the joint bolts onto (as
     // named, else the member running through): never pulled in flat — what
     // bolts onto them is seated on them as they lie.
@@ -4121,10 +4149,14 @@ fn plan_avoiding(
         .iter()
         .filter_map(|b| match b.onto.value.as_deref() {
             Some(o) => Some(o),
-            None => through_member(j, b).map(|h| h.member.as_str()),
+            None => through_member_in(j, b, s.end_in_line).map(|h| h.member.as_str()),
         })
         .collect();
     let is_host = |m: &str| hosts_here.contains(m);
+    // (L34) The ends at most the pull-in's angle off their flange that a
+    // rule of the pull-in refused, each with that rule's words
+    // ([`not_pulled_words`]).
+    let mut not_pulled: BTreeMap<String, String> = BTreeMap::new();
     for a in &j.arrivals {
         if let Some(why) = except.get(&a.member) {
             plan.by_hand(&a.member, format!("{}: {why}", a.member));
@@ -4148,11 +4180,11 @@ fn plan_avoiding(
                 Some(o) => {
                     find(o).ok_or_else(|| format!("onto plate or splice {o}, given by hand"))?
                 }
-                None => through_member(j, a).ok_or("bolts onto nothing here")?,
+                None => through_member_in(j, a, s.end_in_line).ok_or("bolts onto nothing here")?,
             };
             let o = host.member.as_str();
             let angle = angle_deg(a.direction, host.direction);
-            if !(20.0..=160.0).contains(&angle) {
+            if !not_in_line(angle, s.end_in_line) {
                 return Err(format!("in line with {o} (a splice or one part)"));
             }
             if a.sits.value == Some(Face::Nested)
@@ -4201,11 +4233,16 @@ fn plan_avoiding(
         // again.
         let mut pulled: Option<Strip> = None;
         let was = a.pulled.filter(|_| off.is_none());
+        // (L34, the ends at most the pull-in's angle off that are left:
+        // which of the pull-in's own rules refused the end, for its row.)
+        let mut refused: Option<String> = None;
         if let Some(deg) = off.or(was)
             && s.pull_flat > s.flat_off
             && (deg <= s.pull_flat + 1e-9 || was.is_some())
-            && !is_host(a.member.as_str())
-            && let Ok(x) = strip_of(
+        {
+            if is_host(a.member.as_str()) {
+                refused = Some("another end of the joint bolts onto it".to_owned());
+            } else if let Ok(x) = strip_of(
                 j,
                 a,
                 host,
@@ -4216,33 +4253,50 @@ fn plan_avoiding(
                 false,
                 None,
                 s.pull_flat.max(FLAT_OFF),
-            )
-            && x.rank.0 != ClassRank::Leg as u8
-            && !x.bolts.is_empty()
-            && x.bolts.len() <= s.pull_flat_bolts
-        {
-            let axis = dot(a.direction, x.n3).abs().min(1.0).asin().to_degrees();
-            // (Decision 19, 2026-11-29) Only a twist is pulled
-            // in: an end whose own line runs out of the flange's face by
-            // more than the line's limit goes onto a plate bent by as
-            // much, as before the pull-in, or is left — said. (One the
-            // joint details already draw pulled in stays as it is drawn.)
-            if was.is_none() && axis > s.pull_flat_line + 1e-9 {
-                plan.notes.push(format!(
-                    "{}: {NOT_PULLED_LINE} {axis:.1}° out of the face of {}'s flange (its leg \
+            ) {
+                if x.rank.0 == ClassRank::Leg as u8 {
+                    refused = Some("it is a leg".to_owned());
+                } else if x.bolts.len() > s.pull_flat_bolts {
+                    refused = Some(format!(
+                        "its {} bolts are more than the {} an end pulled in may have",
+                        x.bolts.len(),
+                        s.pull_flat_bolts
+                    ));
+                } else if !x.bolts.is_empty() {
+                    let axis = dot(a.direction, x.n3).abs().min(1.0).asin().to_degrees();
+                    // (Decision 19, 2026-11-29) Only a twist is pulled
+                    // in: an end whose own line runs out of the flange's
+                    // face by more than the line's limit goes onto a plate
+                    // bent by as much, as before the pull-in, or is left
+                    // — said. (One the joint details already draw pulled
+                    // in stays as it is drawn.)
+                    if was.is_none() && axis > s.pull_flat_line + 1e-9 {
+                        plan.notes.push(format!(
+                            "{}: {NOT_PULLED_LINE} {axis:.1}° out of the face of {}'s flange (its leg \
                      {deg:.1}° off it) — more than the {:.1}° a light end's line may and the end \
                      still be pulled in by its bolts (only a twist is; L34, the program's \
                      default, a practice value): onto a plate bent by as much, or left for a \
                      hand detail",
-                    a.member, host.member, s.pull_flat_line
-                ));
-            } else {
-                off = None;
-                pulled = Some(Strip {
-                    pulled: Some(deg),
-                    pulled_axis: axis,
-                    ..x
-                });
+                            a.member, host.member, s.pull_flat_line
+                        ));
+                        refused = Some(format!(
+                            "its own line runs {axis:.1}° out of the flange's face, more than \
+                             the {:.1}° an end's line may (the detailing practice's \
+                             `limits.pull_in_line_deg`)",
+                            s.pull_flat_line
+                        ));
+                    } else {
+                        off = None;
+                        pulled = Some(Strip {
+                            pulled: Some(deg),
+                            pulled_axis: axis,
+                            ..x
+                        });
+                    }
+                }
+            }
+            if let Some(w) = refused.filter(|_| s.pull_refused_said && off.is_some()) {
+                not_pulled.insert(a.member.clone(), w);
             }
         }
         if let Some(x) = pulled {
@@ -6333,7 +6387,7 @@ fn plan_avoiding(
             let a = find(m.as_str())?;
             let host = match a.onto.value.as_deref() {
                 Some(o) => find(o)?,
-                None => through_member(j, a)?,
+                None => through_member_in(j, a, s.end_in_line)?,
             };
             Some((m.clone(), host.member.clone()))
         })
@@ -6343,7 +6397,45 @@ fn plan_avoiding(
     } else {
         (HoldAvoid::new(), 0)
     };
+    // (L34) An end left off its flange by at most the pull-in's angle
+    // says which of the pull-in's rules refused it.
+    for (m, w) in &not_pulled {
+        let head = format!("{m}: its bolted leg lies ");
+        for h in plan.hand.iter_mut().filter(|h| h.starts_with(&head)) {
+            h.push_str(&not_pulled_words(w, s));
+        }
+    }
     (plan, direct_planes, found, count)
+}
+
+/// How near the line of the member it would bolt onto an end may run and
+/// still be laid out as an end bolting onto it, degrees
+/// ([`LayoutSettings::end_in_line`], O44 L34): the angle within which the
+/// program calls two members in line ([`crate::joint_classes::IN_LINE_DEG`])
+/// — no value of its own.
+pub const END_IN_LINE: f64 = crate::joint_classes::IN_LINE_DEG;
+
+/// [`LayoutSettings::end_in_line`] as before 2026-12-03, degrees.
+pub const END_IN_LINE_BEFORE: f64 = 20.0;
+
+/// `angle` (degrees, between an end and the member it would bolt onto) is
+/// that of an end bolting onto it, not of a piece in line with it.
+fn not_in_line(angle: f64, within: f64) -> bool {
+    (within..=180.0 - within).contains(&angle)
+}
+
+/// Said at the end of the row of an end left for a hand detail with its
+/// bolted leg at most the pull-in's angle off its flange
+/// ([`LayoutSettings::pull_flat`]): which of the pull-in's own rules
+/// refused it — another end bolts onto it, more bolts than a light end's,
+/// or its own line out of the flange's face by more than the line's limit
+/// (decision 19, [`LayoutSettings::pull_flat_line`])
+/// ([`LayoutSettings::pull_refused_said`], O44 L34: the ends at most 5°
+/// off traced, 2026-12-03).
+pub const NOT_PULLED_WHY: &str = "not bolted flat, pulled in, though at most";
+
+fn not_pulled_words(why: &str, s: &LayoutSettings) -> String {
+    format!(" ({NOT_PULLED_WHY} {}° off: {why})", s.pull_flat)
 }
 
 /// What a plan laid out, for a pass after its planes ([`level_holds`]).
@@ -6726,7 +6818,7 @@ fn level_holds(
 /// such a pair the member running through the joint (in line with another
 /// of its members), else the one [`through_member`] ranks first (class,
 /// the wider), stays the host: its own end is left as it is, with why.
-fn mutual_hosts(j: &JointDetail) -> BTreeMap<String, String> {
+fn mutual_hosts(j: &JointDetail, in_line: f64) -> BTreeMap<String, String> {
     let find = |m: &str| j.arrivals.iter().find(|a| a.member == m);
     // What `a` would be laid onto (the plan's own choice below), if it is
     // an end the plan lays out at all.
@@ -6736,11 +6828,9 @@ fn mutual_hosts(j: &JointDetail) -> BTreeMap<String, String> {
         }
         let h = match a.onto.value.as_deref() {
             Some(o) => find(o)?,
-            None => through_member(j, a)?,
+            None => through_member_in(j, a, in_line)?,
         };
-        (20.0..=160.0)
-            .contains(&angle_deg(a.direction, h.direction))
-            .then_some(h)
+        not_in_line(angle_deg(a.direction, h.direction), in_line).then_some(h)
     };
     let in_line_with = |a: &Arrival| {
         j.arrivals
@@ -6801,6 +6891,12 @@ fn through_member<'a>(j: &'a JointDetail, a: &Arrival) -> Option<&'a Arrival> {
     through_of(&j.arrivals, a)
 }
 
+/// [`through_member`] with how near the member's line `a` may run and
+/// still bolt onto it ([`LayoutSettings::end_in_line`]).
+fn through_member_in<'a>(j: &'a JointDetail, a: &Arrival, in_line: f64) -> Option<&'a Arrival> {
+    through_within(&j.arrivals, a, in_line)
+}
+
 /// The member ends of `j` the run names a member to bolt onto (in its
 /// planning copy only, as the layout writes `onto`), each with that member,
 /// in the joint's member order:
@@ -6832,6 +6928,7 @@ pub fn hosts_to_name_by(j: &JointDetail, s: &LayoutSettings) -> Vec<(String, Str
         s.plane_hosts,
         s.level_plates,
         (s.level_near, &s.level_near_not, s.level_side),
+        s.end_in_line,
     )
     .into_iter()
     .map(|(m, h, _)| (m, h))
@@ -6847,8 +6944,9 @@ pub(crate) fn named_hosts(
     plane_hosts: bool,
     level: bool,
     near: (f64, &BTreeSet<String>, bool),
+    in_line: f64,
 ) -> Vec<(String, String, bool)> {
-    let first = named_hosts_except(j, plane_hosts, level, near, &BTreeSet::new());
+    let first = named_hosts_except(j, plane_hosts, level, near, in_line, &BTreeSet::new());
     // (No chain of such names: an end another is named onto by its plane
     // keeps today's choice — measured on the private real towers, renaming
     // both lost more joints than it gained.)
@@ -6856,7 +6954,7 @@ pub(crate) fn named_hosts(
     if !first.iter().any(|x| x.2 && hosts.contains(&x.0)) {
         return first;
     }
-    named_hosts_except(j, plane_hosts, level, near, &hosts)
+    named_hosts_except(j, plane_hosts, level, near, in_line, &hosts)
 }
 
 /// [`named_hosts`], the ends `keep` never named by their plane.
@@ -6865,6 +6963,7 @@ fn named_hosts_except(
     plane_hosts: bool,
     level_plates: bool,
     (near_off, near_not, side): (f64, &BTreeSet<String>, bool),
+    in_line: f64,
     keep: &BTreeSet<String>,
 ) -> Vec<(String, String, bool)> {
     let find = |m: &str| j.arrivals.iter().find(|a| a.member == m);
@@ -6877,11 +6976,11 @@ fn named_hosts_except(
         })
         .filter_map(|a| {
             let h0 = match a.onto.value.as_deref() {
-                None => through_member(j, a),
+                None => through_member_in(j, a, in_line),
                 Some(o) => find(o),
             };
             let fits = |h: &Arrival| {
-                angled(h) && (20.0..=160.0).contains(&angle_deg(a.direction, h.direction))
+                angled(h) && not_in_line(angle_deg(a.direction, h.direction), in_line)
             };
             let h0 = h0.filter(|h| fits(h));
             if let Some(h) = h0.filter(|h| in_flange_plane(a, h)) {
@@ -7670,6 +7769,12 @@ pub fn joins_of(j: &JointDetail) -> Vec<Join> {
 /// [`through_member`] among the member ends `all` of a joint (also where a
 /// plate lies when its members name no leg, [`crate::joints`]).
 pub(crate) fn through_of<'a>(all: &'a [Arrival], a: &Arrival) -> Option<&'a Arrival> {
+    through_within(all, a, END_IN_LINE_BEFORE)
+}
+
+/// [`through_of`] with how near a member's line `a` may run and still
+/// bolt onto it, degrees ([`LayoutSettings::end_in_line`]).
+fn through_within<'a>(all: &'a [Arrival], a: &Arrival, in_line: f64) -> Option<&'a Arrival> {
     let rank = |b: &Arrival| match b.class.as_deref() {
         Some("leg") => 0,
         Some("bracing") | Some("crossing") => 1,
@@ -7684,7 +7789,7 @@ pub(crate) fn through_of<'a>(all: &'a [Arrival], a: &Arrival) -> Option<&'a Arri
     };
     all.iter()
         .filter(|b| b.member != a.member && b.profile.is_some())
-        .filter(|b| (20.0..=160.0).contains(&angle_deg(a.direction, b.direction)))
+        .filter(|b| not_in_line(angle_deg(a.direction, b.direction), in_line))
         .filter(|b| {
             b.continuous.is_some()
                 || all

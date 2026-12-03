@@ -1284,3 +1284,57 @@ fn a_plate_is_raised_to_the_stock_thickness_its_first_bolt_asks() {
     );
     assert!(r.notes.iter().all(|n| !n.contains(RAISED_BY_BOUND)));
 }
+
+/// An end 18° off the line of the member running through the joint (O44
+/// L34, [`LayoutSettings::end_in_line`]): with the window of before (20°)
+/// it is taken as in line with the leg — "bolts onto nothing here", its
+/// bolts joining nothing —; with the default (10°, what the program calls
+/// in line everywhere else) it is an end bolting onto the leg like the
+/// diagonals. Which pieces make the run through the joint is the same.
+#[test]
+fn an_end_eighteen_degrees_off_the_run_bolts_onto_it() {
+    assert!((LayoutSettings::default().end_in_line - crate::END_IN_LINE).abs() < 1e-12);
+    assert!((crate::END_IN_LINE - crate::joint_classes::IN_LINE_DEG).abs() < 1e-12);
+    // (1 m out in 3 m up from N2: 18.4° off the legs' line.)
+    let text = format!(
+        "{K}\n[[node]]\nid = \"N7\"\npoint = [\"1 m\", \"0 m\", \"6 m\"]\nsupport = \"fixed\"\n\
+         \n[[member]]\nid = \"R1\"\nnodes = [\"N7\", \"N2\"]\nsection = \"EA-61x7\"\n\
+         orientation = \"z-y-\"\ndesign = {{ class = \"redundant\" }}\n"
+    );
+    let j = joint(&text, "N2");
+    let said = |p: &JointPlan| -> Vec<String> {
+        p.left
+            .iter()
+            .chain(&p.hand)
+            .filter(|w| w.starts_with("R1: "))
+            .cloned()
+            .collect()
+    };
+    let as_in_line =
+        |w: &String| w.contains("bolts onto nothing here") || w.contains("in line with");
+    let before = LayoutSettings {
+        end_in_line: crate::END_IN_LINE_BEFORE,
+        ..settings()
+    };
+    let p = plan_joint(&j, &before, &|_, _| None);
+    assert!(p.ends.iter().all(|e| e.member != "R1"), "{:?}", p.ends);
+    assert!(said(&p).iter().any(as_in_line), "{:?}", said(&p));
+    let now = LayoutSettings {
+        end_in_line: crate::END_IN_LINE,
+        ..settings()
+    };
+    let p = plan_joint(&j, &now, &|_, _| None);
+    assert!(!said(&p).iter().any(as_in_line), "{:?}", said(&p));
+    // (Laid out onto the leg, or left with a reason of its own — never as
+    // a piece in line.)
+    assert!(
+        p.ends.iter().any(|e| e.member == "R1") || !said(&p).is_empty(),
+        "{p:?}"
+    );
+    // The legs are the run through the joint either way.
+    assert!(
+        p.left
+            .iter()
+            .any(|l| l.starts_with("L1") || l.starts_with("L2"))
+    );
+}

@@ -1547,6 +1547,7 @@ fn lay_out_once(
                 &settings.level_near_not,
                 settings.level_side,
             ),
+            settings.end_in_line,
         ) {
             let in_line_here = js.iter().any(|x| x.member == m || x.onto == m);
             if in_line_here || joined.contains(m.as_str()) {
