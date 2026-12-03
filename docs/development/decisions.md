@@ -8,6 +8,39 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-04 (joint layout: a plate that cannot get its holding bolts says which test refuses; counted; two rules measured and left off; L34)
+
+- **Decision (2026-11-28):** "Go ahead with recommendations" — a plate
+  that carries members is held by bolts of its own, at least as many
+  as its members' bolts on the larger side (decision 7), and a plate
+  that cannot get them is not planned, its ends left for a hand detail
+  with why. No new decision here: this entry is what was said, counted
+  and measured within it (roadmap O44 L34;
+  [theory](../theory/joint-layout.md#a-plate-that-cannot-get-its-holding-bolts-the-test-that-refuses-said-and-counted)).
+- **Built (in active development, not approved yet):** the row of such
+  an end names the fewest of the eight tests that refuse a row of
+  places, for the plate as planned or for the plate grown along the
+  member; a plate shorter than the row says both lengths. Words only:
+  the files are otherwise the same byte for byte; the run's processor
+  time on the eight private towers 2 773 → 2 800 s.
+- **Counted** (eight private towers, 577 ends, the only cause at 86
+  joints): the plate's outline alone 173, with one more test 143,
+  three or more tests 113, the plate shorter than the row 80; the
+  grown plate not tried 280 (a plate stopping short of the work
+  point), no gauge line keeping the bolts' distance from the plate's
+  edge along the member 235 (the plate on the inner face of a flange
+  45 to 60 mm wide, or bounded by a seam: no fault of the search).
+- **Measured and left off:** `LayoutSettings::hold_grown_wide` (the
+  grown plate wider than the plate as planned where its bolts are) and
+  `LayoutSettings::short_grown` (a plate stopping short of the work
+  point grown too, open question 41 (b)); together: joints whole 3 930 → 3 889 (60 gained, 101 lost); 358 joints better and 323 worse; joints written 5 608 → 5 649; ends laid out 13 980 → 14 197; plates 5 795 → 6 144 (with bolts of their own 5 198 → 5 580); the ends left because their plate cannot get its holding bolts 577 → 373; clashes left after writing 320 at 126 joints → 308 at 122; the run's processor time 2 773 → 3 150 s. The joints
+  lost are question 49's kind (two plates on one stretch of a member)
+  and the pieces of one part turned differently.
+- Interfaces: `LayoutSettings::hold_grown_wide`, `short_grown` (new,
+  off), `ohl-structure-layout run --hold-grown-wide`, `--short-grown`
+  (new). No file format, check, core or plugin rule changed; the
+  planner got no new input.
+
 ## 2026-12-03 (joint layout: a bent plate's flat held by as many bolts as its members have; the ends left on an inner face counted; question 48 measured; L34)
 
 - **Decision (2026-11-28):** "Go ahead with recommendations" — a plate
