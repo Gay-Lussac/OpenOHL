@@ -339,6 +339,27 @@ pub struct LayoutSettings {
     /// inner face for a hand detail. Off: as before (the files the same
     /// byte for byte).
     pub bent_holds: bool,
+    /// O44 L34: a plate grown along the member it lies on for its holding
+    /// bolts ([`LayoutSettings::holds_required`]) may be **wider than the
+    /// plate as planned** where the bolts are: past the flange's heel on
+    /// an outer face and past its toe, by what the bolts' distances in
+    /// the plate ask (the gauge lines stay on the flange; an inner face:
+    /// from the root as before). Before, the room its bolts were looked
+    /// for in was as wide as the plate as planned and ended at the toe.
+    /// The grown outline is tested clear of the joint's steel as before.
+    /// **Off by default**: measured with [`LayoutSettings::short_grown`],
+    /// more ends are laid out but more joints lose than gain their being
+    /// whole (theory page). Off: the files the same byte for byte.
+    pub hold_grown_wide: bool,
+    /// O44 L34 (open question 41 (b)): a plate **stopping short of the
+    /// work point** that cannot get its holding bolts inside its outline
+    /// is grown along the member it lies on for them too — within its
+    /// straight cuts and the seams' sides, its outline round them tested
+    /// clear as a short plate's with holding bolts always was. Before: not
+    /// grown (its ends left for a hand detail). **Off by default** (as
+    /// [`LayoutSettings::hold_grown_wide`], measured together). Off: the
+    /// files the same byte for byte.
+    pub short_grown: bool,
     /// L8, 2026-11-21 (L7's proposal 3): a member the run names what it
     /// bolts onto in its planning copy (so that its leg and turn are those
     /// on that member) but does not lay out is drawn without that name
@@ -1102,6 +1123,8 @@ impl Default for LayoutSettings {
             end_in_line: END_IN_LINE,
             solids_clear: true,
             bent_holds: true,
+            hold_grown_wide: false,
+            short_grown: false,
             as_drawn: true,
             partner_bolts: true,
             reach_clear: true,
@@ -1189,6 +1212,8 @@ impl LayoutSettings {
             end_in_line: END_IN_LINE_BEFORE,
             solids_clear: false,
             bent_holds: false,
+            hold_grown_wide: false,
+            short_grown: false,
             plate_free_ratio: 0.0,
             plate_least: 0.0,
             own_plane_welded: true,
@@ -2827,7 +2852,10 @@ fn plate_holds(
     // As many as asked, and the fewest accepted (L34: all of them where
     // [`LayoutSettings::holds_required`]; before: two).
     (n, least): (usize, usize),
-    ring_min: f64,
+    // The plate's ring, and (O44 L34) whether the words of no place say
+    // which test refuses ([`hold_refused`]; a second look at the places:
+    // asked only of the try whose words are kept).
+    (ring_min, why): (f64, HoldWhy),
 ) -> Result<Vec<[f64; 2]>, String> {
     let nut = x0.nut;
     let [_, spacing, _] = s.defaults.of(x0.d);
@@ -2921,6 +2949,70 @@ fn plate_holds(
             && room.avoid.iter().all(|p| off_poly(q, p, head))
             && room.hard.iter().all(|p| off_poly(q, p, head))
     };
+    // (O44 L34) The tests of `ok` one by one, as bits in the order of
+    // [`HOLD_TESTS`] — which of them refuse a place, for the words where
+    // none is found; `seen`: what refused so far (three of them: no more
+    // looked for).
+    let why_not = |q: [f64; 2], seen: u32| -> u32 {
+        let mut w = seen;
+        if !inside(q) {
+            w |= 1;
+        }
+        if from.is_some_and(|f| (q[0] - x0.w[0]) * x0.host_along < f + x0.host_end - 1e-9) {
+            w |= 2;
+        }
+        if room
+            .holes
+            .iter()
+            .any(|h| (h[0] - q[0]).hypot(h[1] - q[1]) < spacing - 1e-9)
+            || x0
+                .obstacles
+                .iter()
+                .any(|(c, r)| (c[0] - q[0]).hypot(c[1] - q[1]) < spacing.max(r + head) - 1e-9)
+        {
+            w |= 4;
+        }
+        if w.count_ones() >= 3 {
+            return w;
+        }
+        if room.ends.iter().any(|p| {
+            let x = &strips[p.k];
+            let rel = sub2(q, x.w);
+            let (al, ac) = (dot2(rel, x.u), dot2(rel, x.v));
+            al > p.cut - head && ac > x.lat[0] + p.moved - head && ac < x.lat[1] + p.moved + head
+        }) {
+            w |= 8;
+        }
+        if !room
+            .seams
+            .iter()
+            .all(|(at, side)| dot2(sub2(q, *at), *side) >= seam_keep)
+        {
+            w |= 16;
+        }
+        if w.count_ones() >= 3 {
+            return w;
+        }
+        if w & 32 == 0
+            && !x0
+                .fixed
+                .iter()
+                .filter(|(m, _)| !room.through.contains(m))
+                .all(|(_, p)| off_poly(q, p, head))
+        {
+            w |= 32;
+        }
+        if w & 64 == 0
+            && !(x0.fixed_far.iter().all(|(_, p)| off_poly(q, p, head))
+                && room.hard.iter().all(|p| off_poly(q, p, head)))
+        {
+            w |= 64;
+        }
+        if w.count_ones() < 3 && w & 128 == 0 && !room.avoid.iter().all(|p| off_poly(q, p, head)) {
+            w |= 128;
+        }
+        w
+    };
     let (x_lo, x_hi) = poly
         .iter()
         .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), q| {
@@ -2941,9 +3033,21 @@ fn plate_holds(
         .filter(|g| (lo_y - 1e-9..=hi_y + 1e-9).contains(g))
         .collect();
     let mut last = format!("no place for two on {}'s flange", x0.host);
-    for m in (least.clamp(2, n.max(2))..=n.max(2)).rev() {
+    let fewest = least.clamp(2, n.max(2));
+    for m in (fewest..=n.max(2)).rev() {
         let span = (m - 1) as f64 * spacing;
         if span > x_hi - x_lo {
+            // (O44 L34: said with the lengths; before "no place for two"
+            // whatever was asked.)
+            if m == fewest {
+                last = format!(
+                    "no place for {m} on {}'s flange: the plate is {:.0} mm long along it, their \
+                     row {:.0} mm",
+                    x0.host,
+                    (x_hi - x_lo) * 1000.0,
+                    span * 1000.0
+                );
+            }
             continue;
         }
         // (The group's middle a whole number of steps from the work point:
@@ -2976,8 +3080,124 @@ fn plate_holds(
              members' legs and the steel in the way",
             x0.host
         );
+        // (O44 L34) Which of them refuses: the fewest tests a row of
+        // places fails, named (the smallest number of bolts tried only —
+        // the words kept are its). The first row one test alone refuses
+        // ends the look (nearest the work point); else every pair two
+        // tests refuse together. (Speed only: each place's tests kept
+        // while the rows share their places — the spacing a whole number
+        // of search steps.)
+        if why != HoldWhy::No && m == fewest {
+            let whole = (spacing / STEP).round();
+            let shared = (spacing - whole * STEP).abs() < 1e-9;
+            let per = (k_hi - k_lo).max(0) as usize + (m - 1) * whole as usize + 1;
+            let mut ks: Vec<i64> = (k_lo..=k_hi).collect();
+            ks.sort_by_key(|k| key(&(x0.w[0] + *k as f64 * STEP - span / 2.0)));
+            let mut fewest_bits = u32::MAX;
+            let mut sets: BTreeSet<u32> = BTreeSet::new();
+            'rows: for &g in &gauges {
+                let mut kept: Vec<u32> = if shared {
+                    vec![u32::MAX; per]
+                } else {
+                    Vec::new()
+                };
+                for &k in &ks {
+                    let x = x0.w[0] + k as f64 * STEP - span / 2.0;
+                    let mut w = 0;
+                    for i in 0..m {
+                        let q = [x + i as f64 * spacing, g];
+                        if shared {
+                            let at = (k - k_lo) as usize + i * whole as usize;
+                            if kept[at] == u32::MAX {
+                                kept[at] = why_not(q, 0);
+                            }
+                            w |= kept[at];
+                        } else {
+                            w = why_not(q, w);
+                        }
+                        if w.count_ones() >= 3 {
+                            break;
+                        }
+                    }
+                    // (A plate grown for them: a row past its end is no
+                    // finding — what refuses the rows inside it is.)
+                    if why == HoldWhy::Inside && w & 1 != 0 {
+                        continue;
+                    }
+                    let c = w.count_ones();
+                    if c < fewest_bits {
+                        fewest_bits = c;
+                        sets.clear();
+                    }
+                    if c == fewest_bits && c < 3 {
+                        sets.insert(w);
+                        if c == 1 {
+                            break 'rows;
+                        }
+                    }
+                }
+            }
+            last.push_str(&hold_refused(&sets, fewest_bits == u32::MAX));
+        }
     }
     Err(last)
+}
+
+/// (O44 L34) What a place of a plate's holding bolts is tested for
+/// ([`plate_holds`]), as the words of a plate that cannot get them name it.
+const HOLD_TESTS: [&str; 8] = [
+    "the plate's outline",
+    "the start of the member's steel",
+    "the holes and bolts there",
+    "the members' legs on the plate",
+    "the seams of the plates bent or welded from it",
+    "the steel standing over the face",
+    "the steel behind the flange",
+    "what is laid out after it",
+];
+
+/// (O44 L34) Whether the words of [`plate_holds`] say which test refuses
+/// its places, and of which rows: every row tried, or only the rows inside
+/// the plate's outline (a plate grown for its bolts: a row past its end
+/// is no finding).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum HoldWhy {
+    No,
+    Every,
+    Inside,
+}
+
+/// (O44 L34) The words of [`plate_holds`] for the tests that refuse every
+/// row of places: `sets` the smallest sets of tests (bits in the order of
+/// [`HOLD_TESTS`]) a row fails — one test each: a place is there but for
+/// that one; two each: but for that pair; none (every row fails three or
+/// more): said so; `none`: no row was looked at (a plate grown for them
+/// with no row inside it).
+pub(crate) fn hold_refused(sets: &BTreeSet<u32>, none: bool) -> String {
+    let names = |w: u32| -> String {
+        HOLD_TESTS
+            .iter()
+            .enumerate()
+            .filter(|(b, _)| w & (1 << b) != 0)
+            .map(|(_, n)| *n)
+            .collect::<Vec<_>>()
+            .join(" with ")
+    };
+    if none {
+        return " — no row of them keeps its distances from the plate's edges along the member \
+                (the flange's root, a seam or a cut)"
+            .to_owned();
+    }
+    if sets.is_empty() {
+        return " — three or more of these refuse every place".to_owned();
+    }
+    format!(
+        " — a place is there but for {}",
+        sets.iter()
+            .map(|w| names(*w))
+            .collect::<Vec<_>>()
+            .join(", or but for ")
+    )
 }
 
 /// Where a flat plate's holding bolts go (L5o): its outline stopping short
@@ -3078,13 +3298,39 @@ fn hold_flat(
     at: HoldAt<'_>,
 ) -> Option<(usize, Vec<[f64; 2]>)> {
     let mut said = Vec::new();
-    let as_planned = hold_flat_as(flat, &mut said, strips, placed, placed_all, j, s, at, false);
-    if as_planned.is_some() || !s.holds_required || flat.short || flat.between {
+    // (The plate as planned says which test refuses its bolts only where
+    // it is not grown after: the grown plate's words say it then.)
+    let grows = s.holds_required && !(flat.short && !s.short_grown) && !flat.between;
+    let as_planned = hold_flat_as(
+        flat,
+        &mut said,
+        strips,
+        placed,
+        placed_all,
+        j,
+        s,
+        at,
+        (0, !grows),
+    );
+    if as_planned.is_some() || !grows {
         notes.extend(said);
         return as_planned;
     }
+    // (Grown by more than one reach — the row of its bolts and their
+    // distances, each way —: measured on a private tower, fewer joints
+    // whole at a longer run; not kept.)
     let mut grown = Vec::new();
-    let got = hold_flat_as(flat, &mut grown, strips, placed, placed_all, j, s, at, true);
+    let got = hold_flat_as(
+        flat,
+        &mut grown,
+        strips,
+        placed,
+        placed_all,
+        j,
+        s,
+        at,
+        (1, true),
+    );
     if got.is_some() {
         grown.push(format!(
             "a plate on {}: grown along it for its holding bolts (as many as its members' \
@@ -3093,6 +3339,29 @@ fn hold_flat(
         ));
         notes.extend(grown);
     } else {
+        // (O44 L34) Why the plate grown along the member got none either,
+        // said after why the plate as planned got none.
+        const TAIL: &str = "; how it is held not checked (lay them out by hand)";
+        let why = grown
+            .iter()
+            .rev()
+            .find(|n| n.contains("no provisional bolts"))
+            .map(|n| {
+                let n = n.strip_suffix(TAIL).unwrap_or(n);
+                n.split_once(" — ").map_or(n, |(_, w)| w).to_owned()
+            });
+        if let (Some(why), Some(n)) = (
+            why,
+            said.iter_mut()
+                .rev()
+                .find(|n| n.contains("no provisional bolts") && n.ends_with(TAIL)),
+        ) {
+            n.truncate(n.len() - TAIL.len());
+            n.push_str(&format!(
+                "; the plate grown along {} for them: {why}{TAIL}",
+                flat.on
+            ));
+        }
         notes.extend(said);
     }
     got
@@ -3157,8 +3426,11 @@ fn hold_flat_as(
     j: &JointDetail,
     s: &LayoutSettings,
     at: HoldAt<'_>,
-    grow: bool,
+    (reaches, why): (u8, bool),
 ) -> Option<(usize, Vec<[f64; 2]>)> {
+    // (Grown along the member: by `reaches` times its reach; 0: as
+    // planned.)
+    let grow = reaches > 0;
     let flats: Vec<&Placed> = placed
         .iter()
         .filter(|p| strips[p.k].tilted.is_none())
@@ -3284,19 +3556,62 @@ fn hold_flat_as(
         } else {
             4.0
         };
-        let reach = rows * spacing + 2.0 * keep_ring;
+        let reach = (rows * spacing + 2.0 * keep_ring) * f64::from(reaches.max(1));
         let (lo, hi) = poly
             .iter()
             .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), q| {
                 (lo.min(q[0]), hi.max(q[0]))
             });
         let ylo = poly.iter().map(|q| q[1]).fold(f64::INFINITY, f64::min);
+        // (O44 L34, [`LayoutSettings::hold_grown_wide`]) Grown for its
+        // holding bolts: no bound past the heel on an outer face (an
+        // inner face: from the root).
+        let ylo = if grow && s.hold_grown_wide {
+            ylo.min(if x0.inside { x0.t + x0.r } else { -reach })
+        } else {
+            ylo
+        };
+        // (And past the flange's toe by what the bolts' distances in the
+        // plate ask beyond their edge distance in the flange: the room
+        // no bound there — the gauge lines stay on the flange, the plate
+        // drawn round the bolts.)
+        let yhi = if grow && s.hold_grown_wide {
+            x0.width + reach
+        } else {
+            x0.width
+        };
         let mut pts = poly.to_vec();
         for xq in [lo - reach, hi + reach] {
             pts.push([xq, ylo]);
-            pts.push([xq, x0.width]);
+            pts.push([xq, yhi]);
         }
-        grown_room = crate::joint_sheet::hull(pts);
+        let mut room = crate::joint_sheet::hull(pts);
+        // (O44 L34, [`LayoutSettings::short_grown`]) A plate stopping
+        // short of the work point: grown within its straight cuts and
+        // the seams' sides only.
+        if grow && flat.short {
+            let to2 = |q: [f64; 3]| {
+                let d = sub(sub(q, j.position), x0.heel3);
+                [dot(d, x0.x3), dot(d, x0.y3)]
+            };
+            if let Some(rc) = &flat.reach {
+                for (at, side) in &rc.keep_to {
+                    let a2 = to2(*at);
+                    let s2 = [dot(*side, x0.x3), dot(*side, x0.y3)];
+                    room = clip(&room, |q| dot2(sub2(q, a2), s2) + 1e-9);
+                }
+            }
+            for (at, n) in &flat.cuts {
+                room = clip(&room, |q| {
+                    let q3 = add(
+                        add(add(j.position, x0.heel3), scale(x0.x3, q[0])),
+                        scale(x0.y3, q[1]),
+                    );
+                    -dot(sub(q3, *at), *n)
+                });
+            }
+        }
+        grown_room = room;
         &grown_room
     } else {
         poly
@@ -3414,7 +3729,15 @@ fn hold_flat_as(
     let first = if room.avoid.is_empty() {
         None
     } else {
-        match plate_holds(strips, x0, &room, s, from, (n, least), ring_min) {
+        match plate_holds(
+            strips,
+            x0,
+            &room,
+            s,
+            from,
+            (n, least),
+            (ring_min, HoldWhy::No),
+        ) {
             Ok(p) => {
                 clear_words = "; placed clear of the plates, ends and bolts laid out after it \
                                at this joint"
@@ -3431,9 +3754,14 @@ fn hold_flat_as(
             }
         }
     };
-    let pts = match first
-        .unwrap_or_else(|| plate_holds(strips, x0, &room, s, from, (n, least), ring_min))
-    {
+    let pts = match first.unwrap_or_else(|| {
+        let why = match (why, grow) {
+            (false, _) => HoldWhy::No,
+            (true, false) => HoldWhy::Every,
+            (true, true) => HoldWhy::Inside,
+        };
+        plate_holds(strips, x0, &room, s, from, (n, least), (ring_min, why))
+    }) {
         Ok(p) => p,
         Err(e) => {
             notes.push(format!(
@@ -3447,7 +3775,9 @@ fn hold_flat_as(
     // (L15) Between the angles, grown along the member round them: its
     // outline (each bolt with its distances in it) clear of what it could
     // run into; else none (as before), said. (L20: a level plate alike.)
-    if grows {
+    // (A plate stopping short of the work point grown for them: its own
+    // outline round them tested below, within its cuts.)
+    if grows && !(grow && flat.short) {
         const N: usize = 16;
         let grow = 1.0 / (std::f64::consts::PI / N as f64).cos();
         let mut all = planned.to_vec();
@@ -7126,7 +7456,7 @@ fn level_holds(
             hard: Vec::new(),
         };
         let n = hold.points.len().max(2);
-        let got = match plate_holds(&sb, &xb, &room, s, from, (n, 2), 0.0) {
+        let got = match plate_holds(&sb, &xb, &room, s, from, (n, 2), (0.0, HoldWhy::No)) {
             Ok(q) => q,
             Err(e) => {
                 plan.notes.push(why(e));

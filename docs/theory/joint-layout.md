@@ -7822,6 +7822,104 @@ on the plate (`[plate.leg_bolts]` names a member and its leg, not an
 angle of a built-up member): a change of the structure file and the
 joint details, open question 50.
 
+### A plate that cannot get its holding bolts: the test that refuses, said and counted
+
+(Counted, built and measured on the eight private towers 2026-12-04; in
+active development, not approved yet. The rows' words are new; the two
+rules tried, `LayoutSettings::hold_grown_wide` and
+`LayoutSettings::short_grown`, are off — `ohl-structure-layout run
+--hold-grown-wide --short-grown` turns them on. No file format, check,
+core or plugin rule changed; the plan got no new input.)
+
+**The words.** A plate that carries members needs bolts of its own
+onto the member it lies on, as many as its members' bolts on the
+larger side (decision 7). They are looked for inside the plate as
+planned, then inside the plate grown along that member; where neither
+finds a place the plate is not planned and its ends are left for a
+hand detail. The row said only that there was no place "inside the
+plate, clear of the holes there, the members' legs and the steel in
+the way", and why the grown plate was refused was not said at all. The
+row now names **what refuses**. A row of places is tested for eight
+things — the plate's outline, the start of the member's steel (where
+the member ends at the joint), the holes and bolts there, the members'
+legs on the plate, the seams of the plates bent or welded from it, the
+steel standing over the face, the steel behind the flange, what is
+laid out after it — and the words give the fewest of them that refuse
+a row: "a place is there but for X" (the row nearest the work point
+that one test alone refuses), "but for X with Y" (each pair, where two
+together are the fewest), or "three or more of these refuse every
+place". A plate shorter than the row says its length and the row's.
+Only the last try's tests are worked out — the plate as planned where
+it is not grown after, else the grown plate, said after "the plate
+grown along M for them:". At a grown plate only the rows inside it
+count (a row past its end is no finding), and where no row lies inside
+it the words say that no row keeps its distances from the plate's
+edges along the member (the flange's root, a seam or a cut). The files
+are the same byte for byte but for these words. The second look at the
+places is made only where a plate is refused; measured on the eight
+towers the run's processor time is 2 773 → 2 800 s (within the scatter between
+two runs).
+
+**Counted** (eight private towers, the 577 ends left because their
+plate cannot get its holding bolts, at 369 joints, the only cause at
+86) — the plate as planned:
+
+| What refuses the bolts inside the plate as planned | Ends | Joints |
+|---|---|---|
+| a place is there but for the plate's outline | 173 | 133 |
+| three or more of the tests refuse every place | 113 | 84 |
+| the plate is shorter than the row of bolts | 80 | 48 |
+| the outline with the steel behind the flange | 56 | 44 |
+| the outline with the holes and bolts there | 26 | 23 |
+| the outline with the start of the member's steel | 22 | 22 |
+| the outline with the steel standing over the face (open question 41 (a)'s kind) | 21 | 13 |
+| the outline with the seams | 18 | 18 |
+| the seams alone | 15 | 15 |
+| a built-up member with no member flat on the plate | 14 | 14 |
+| the holes and bolts alone | 8 | 8 |
+| the flange too narrow for a bolt | 3 | 3 |
+| other pairs | 28 | |
+
+The grown plate: not tried at 280 ends (a plate stopping short of the
+work point was never grown); at 235 ends no row keeps its distances
+from the plate's edges along the member; at 22 the bolts find a place
+but the outline round them would run into a member (20) or a plate
+(2); the others are the built-up member (14), the start of the
+member's steel or a seam (16), the narrow flange (3) and a few more.
+
+**What the 235 are** (traced on one tower with the room, the distances
+and the gauge lines printed): the grown plate is 1.5 m long and still
+no row lies inside it, because across the flange no gauge line keeps
+the bolts' distance in the plate (29 mm for a 16 mm bolt: the larger
+of its edge and end distances, *on the safe side*) from the plate's
+edge along the member. The plate lies on the flange's **inner face**,
+its edge at the angle's root, on an angle 45 to 60 mm wide — the gauge
+lines a bolt may take there lie 18 to 34 mm from the heel —, or it is
+bounded by the **seam** of a plate bent from it, 17 to 22 mm from the
+heel, from which the bolts keep the same distance. This is no fault of
+the search: such a plate cannot be held by bolts of this size on this
+face, and the end needs another form (the plate on the outer face, a
+smaller holding bolt — the same question as a bent plate's narrow leg,
+open question 50 (b)).
+
+**Two rules tried, both off.** (1) `hold_grown_wide`: the grown plate
+may be wider than the plate as planned where its bolts are — past the
+flange's heel on an outer face and past its toe by what the bolts'
+distances ask, the gauge lines staying on the flange. (2)
+`short_grown` (open question 41 (b)): a plate stopping short of the
+work point is grown along the member too, within its straight cuts and
+the seams' sides, its outline round the bolts tested clear as a short
+plate's always was. Measured together on the eight towers against the
+step before: joints whole 3 930 → 3 889 (60 gained, 101 lost); 358 joints better and 323 worse; joints written 5 608 → 5 649; ends laid out 13 980 → 14 197; plates 5 795 → 6 144 (with bolts of their own 5 198 → 5 580); the ends left because their plate cannot get its holding bolts 577 → 373; clashes left after writing 320 at 126 joints → 308 at 122; the run's processor time 2 773 → 3 150 s. More ends are laid out, but 101 joints that were
+whole are lost for 60 gained: the holding bolts placed farther along
+the member run into a second plate on the same stretch of it (open
+question 49) or lie under the leg of the member's other piece where
+the two pieces of one part are turned differently (the next section),
+found by the clash check after writing. Both stay off until those two
+are settled; growing the plate by more than one reach each way was
+tried on one tower and made fewer joints whole at a longer run (not
+kept).
+
 ## The clash check
 
 Every solid at a joint — each member's steel as placed from its cut to
@@ -7910,6 +8008,7 @@ the same towers:
 | An end left at most 5° off its flange says which rule of the pull-in refused it (L34, `LayoutSettings::pull_refused_said`) | on | words only: the files written are the same; on the eight private towers 344 of the 636 such ends name the line's limit (`limits.pull_in_line_deg`), 117 another end bolting onto them, 22 their bolts | none |
 | An end is in line with the member it would bolt onto within (L34, `LayoutSettings::end_in_line`; `ohl-structure-layout run --end-in-line DEG`) | 10° (20°: the run of before) | an end 10° to 20° off a member running through bolts onto it instead of being left as a piece in line. Measured on the eight private towers: joints whole 3 790 → 3 829 (48 gained, 9 lost — 6 of them counted whole before with an end nothing joined); 128 joints better, 23 worse; ends 13 633 → 13 748 on 5 522 → 5 557 plates; bolts joining nothing the only cause at 116 → 68 joints; clashes left 257 → 245 | none measured (3 248 → 2 937 s of processor time, within the scatter) |
 | Bent plates and plates' holding bolts placed clear of the joint's steel in the plan (L34, open question 47, `LayoutSettings::solids_clear`; `ohl-structure-layout run --no-solids-clear` turns it off) | on | a bent plate, its holding bolts and a flat plate's holding bolts keep clear of the members the plan does not move, in the plan instead of after writing; a bent plate's ends pulled back 10 mm at a time (`BENT_BACK_STEP`) until it is clear. Measured on the eight private towers: joints whole 3 829 → 3 883 (54 gained, none lost); 125 joints better, 41 worse (none whole before); ends 13 748 → 13 830 on 5 557 → 5 647 plates; a clash after writing the only cause at 171 → 111 joints | faster: 3 057 → 2 676 s of processor time (12 % less) |
+| A plate grown for its holding bolts wider than the plate as planned (L34, `LayoutSettings::hold_grown_wide`; `ohl-structure-layout run --hold-grown-wide` turns it on) and a plate stopping short of the work point grown too (L34, open question 41 (b), `LayoutSettings::short_grown`; `--short-grown`) | off | more ends laid out, fewer joints whole. Measured together on the eight private towers: joints whole 3 930 → 3 889 (60 gained, 101 lost); 358 joints better and 323 worse; joints written 5 608 → 5 649; ends laid out 13 980 → 14 197; plates 5 795 → 6 144 (with bolts of their own 5 198 → 5 580); the ends left because their plate cannot get its holding bolts 577 → 373; clashes left after writing 320 at 126 joints → 308 at 122; the run's processor time 2 773 → 3 150 s | 14 % more with both on |
 | A bent plate's flat held by as many bolts as its members have (L34, `LayoutSettings::bent_holds`; `ohl-structure-layout run --no-bent-holds` turns it off) | on | one row of holding bolts along the angle's other leg instead of two bolts and a refusal where the members have more (decision 7). Measured on the eight private towers: joints whole 3 883 → 3 930 (48 gained, 1 lost; 61.7 % of the 6 365 joints the layout can lay out, 61.0 % before); 81 joints better and 4 worse (none of the 4 whole before); joints written 5 588 → 5 608; ends laid out 13 830 → 13 980; plates 5 647 → 5 795 (bent 709 → 779: 3 of the 70 more with three holding bolts, 20 with four, 47 with six); an end on the inner face the only cause at 207 → 151 joints, a cause at 369 → 303 | 3 % more: 2 733 → 2 815 s of processor time on the eight towers |
 | A refused turn weighed once more as a sum over the member's joints (L34, decision 30, `LayoutSettings::flange_sum`) | off | decision 30; measured on the eight private towers: a turn was kept as a sum at 7 members on 2 of the 8 towers (of the roughly 600 members the weighing left without a turn: with most of them a turn lays out no more ends at all, so the sum has nothing to weigh); joints whole 3 455 → 3 457 (2 gained, none lost); 31 joints better (more ends at 19, as many ends on fewer plates at 12) and 9 worse (fewer ends at 9); ends laid out 12 963 → 12 981 (27 gained, 9 lost), plates 5 112 → 5 120, clashes left after writing 210 at 89 joints as before; the run's processor time 3 322 → 4 156 s (a quarter more: every member left is laid out once more). |
 | A level end named by its plane only onto a horizontal on its own side of the work point (L34, decision 29's plate, `LayoutSettings::level_side`) | off | no joint whole more; 3 joints better, 2 worse (eight private towers, 6 852 joints) | none measured |

@@ -1169,6 +1169,35 @@ fn a_plate_that_cannot_get_its_holding_bolts_is_not_planned() {
     assert!(before.plates[0].hold.is_none());
 }
 
+/// (O44 L34) A plate that cannot get its holding bolts says which test
+/// refuses them: the one test but for which a place is there, the pair, or
+/// that three or more refuse every place.
+#[test]
+fn a_plate_without_room_for_its_holding_bolts_says_what_refuses_them() {
+    use std::collections::BTreeSet;
+    let words = |sets: &[u32]| {
+        crate::joint_layout::hold_refused(&sets.iter().copied().collect::<BTreeSet<u32>>(), false)
+    };
+    assert_eq!(
+        words(&[1]),
+        " — a place is there but for the plate's outline"
+    );
+    assert_eq!(
+        words(&[1, 64]),
+        " — a place is there but for the plate's outline, or but for the steel behind the flange"
+    );
+    assert_eq!(
+        words(&[1 | 32]),
+        " — a place is there but for the plate's outline with the steel standing over the face"
+    );
+    assert_eq!(words(&[]), " — three or more of these refuse every place");
+    assert_eq!(
+        crate::joint_layout::hold_refused(&BTreeSet::new(), true),
+        " — no row of them keeps its distances from the plate's edges along the member (the \
+         flange's root, a seam or a cut)"
+    );
+}
+
 /// The first bolt of an end on a plate no farther from the work point than
 /// the plate's thickness allows (answer 8: 200 / (2 √12) ≈ 28.9
 /// thicknesses — ASCE 10-97 3.4's KL/r < 200 with the plate buckling

@@ -5926,6 +5926,38 @@ only where it helps):
     What is left on an inner face needs a decision or a hand detail:
     open question 50. No file format, check, core or plugin rule
     changed.
+  - [x] (2026-12-04) **A plate that cannot get its holding bolts: the
+    test that refuses, said and counted** — in active development, not
+    approved yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-plate-that-cannot-get-its-holding-bolts-the-test-that-refuses-said-and-counted)).
+    The row of an end left because its plate cannot get its holding
+    bolts now names what refuses them — of the plate's outline, the
+    start of the member's steel, the holes and bolts there, the
+    members' legs, the seams, the steel standing over the face, the
+    steel behind the flange and what is laid out after it, the fewest
+    that refuse a row of places — for the plate as planned or, where
+    it was grown along the member, for the grown plate (words only:
+    the files otherwise the same byte for byte; the run's processor
+    time 2 773 → 2 800 s). Counted on the eight private towers (577 ends, the
+    only cause at 86 joints): inside the plate as planned a place is
+    there but for the plate's outline at 173 ends, with one more test
+    at 143 (the steel behind the flange 56, the holes 26, the member's
+    start 22, the steel standing over the face 21, the seams 18), the
+    plate shorter than the row at 80, three or more tests at 113; the
+    grown plate was not tried at 280 (a plate stopping short of the
+    work point) and at 235 no gauge line keeps the bolts' distance
+    from the plate's edge along the member — traced: the plate lies on
+    the inner face of a flange 45 to 60 mm wide, or is bounded by the
+    seam of a plate bent from it; no fault of the search (open
+    question 50 (b)). Two rules built and measured, **both off by
+    default** (`LayoutSettings::hold_grown_wide`, `short_grown`;
+    `ohl-structure-layout run --hold-grown-wide --short-grown`): the
+    grown plate wider than the plate as planned where its bolts are,
+    and a plate stopping short of the work point grown too (open
+    question 41 (b)) — together: joints whole 3 930 → 3 889 (60 gained, 101 lost); 358 joints better and 323 worse; joints written 5 608 → 5 649; ends laid out 13 980 → 14 197; plates 5 795 → 6 144 (with bolts of their own 5 198 → 5 580); the ends left because their plate cannot get its holding bolts 577 → 373; clashes left after writing 320 at 126 joints → 308 at 122; the run's processor time 2 773 → 3 150 s. The joints lost have a
+    holding bolt in a second plate on the same stretch of the member
+    (open question 49) or under the leg of the member's other piece
+    turned differently (the next item). No file format, check, core
+    or plugin rule changed.
 
   **Decisions.** The review's ten points (approved 2026-11-28, see
   above): (1) lap first — a light end slid along its own line onto the
@@ -6429,10 +6461,13 @@ only where it helps):
       the members' legs and the steel in the way, 480 ends at 319
       joints; no place for two 80 at 48; a plate on a built-up member
       with no member flat on it 14; the flange too narrow for a bolt
-      3. Which of the tests refuses the 480 (the outline, the holes,
-      a member standing over the face) is not counted yet: the rows do
-      not say it, and the grown plate's refusal has no words of its
-      own — recommended next: say it in the row, then count.
+      3. **Which test refuses, said and counted (2026-12-04, the
+      item above):** a member standing over the face ((a)'s kind) is
+      what refuses the bolts, with the plate's outline, at 21 ends at
+      13 joints (and in 10 more ends' pairs); (b) is built and
+      measured with a wider grown plate — more ends laid out, 101
+      joints lost for 60 gained — and is off by default until question
+      49 and the pieces of one part turned differently are settled.
   42. **The first part's default.** Measured with 10° on eight private towers the rule made no joint whole, 44 joints better and 38 worse, 5 ends more on 30 plates more, 8 clashes more left; with 5° the files were the same. It is therefore off by default (`--level-near 10` turns it on). Recommended: keep it off
       until the plate itself (question 41) is built, then measure both
       together; a practice value later with the other new values.

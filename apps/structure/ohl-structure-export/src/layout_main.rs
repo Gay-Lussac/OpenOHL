@@ -179,6 +179,17 @@ struct RunArgs {
     /// the angle's other leg.
     #[arg(long)]
     no_bent_holds: bool,
+    /// O44 L34 (measured, off by default): a plate grown along the member
+    /// it lies on for its holding bolts may be wider than the plate as
+    /// planned where the bolts are — past the flange's heel on an outer
+    /// face and past its toe, by what the bolts' distances ask.
+    #[arg(long)]
+    hold_grown_wide: bool,
+    /// O44 L34 (open question 41 (b); measured, off by default): a plate
+    /// stopping short of the work point that cannot get its holding bolts
+    /// is grown along the member it lies on for them too.
+    #[arg(long)]
+    short_grown: bool,
     /// O44 L34 (decision 29): a level end of a horizontal plan whose axis
     /// runs more than 20° out of the flanges of what it would bolt onto (a
     /// plan diagonal at a leg) is named onto a level member ending at the
@@ -315,6 +326,8 @@ fn run(a: &RunArgs) -> Result<(), String> {
         end_in_line: a.end_in_line,
         solids_clear: !a.no_solids_clear,
         bent_holds: !a.no_bent_holds,
+        hold_grown_wide: a.hold_grown_wide,
+        short_grown: a.short_grown,
         level_near: a.level_near,
         level_near_weighed: !a.level_near_unweighed,
         level_side: a.level_side,
