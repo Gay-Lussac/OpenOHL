@@ -8,6 +8,43 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-03 (joint layout: a bent plate's flat held by as many bolts as its members have; the ends left on an inner face counted; question 48 measured; L34)
+
+- **Decision (2026-11-28):** "Go ahead with recommendations" — a plate
+  that carries members is held by bolts of its own, at least as many
+  as its members' bolts on the larger side (decision 7). No new
+  decision here: this entry is what was counted and built within it
+  (roadmap O44 L34;
+  [theory](../theory/joint-layout.md#a-bent-plates-flat-held-by-as-many-bolts-as-its-members-have-the-ends-left-on-an-inner-face-counted)).
+- **Counted** (eight private towers): 576 ends at 369 joints left on
+  the inner face of the flange they bolt onto, the only cause at 207
+  joints — a built-up member, no bent plate tried, 270 ends; the bent
+  plate's flat, held by two bolts, would carry more member bolts 155;
+  the other leg too narrow for the holding bolts 85; other reasons 66.
+- **Built (in active development, not approved yet):**
+  `LayoutSettings::bent_holds` (on; `ohl-structure-layout run
+  --no-bent-holds` gives the run of before, byte for byte on two
+  towers). A bent plate's flat on the angle's other leg gets as many
+  holding bolts as its members have bolts, in one row along the leg,
+  the default minimum spacing apart, slid clear together; before it
+  had two and the plate was refused where its members had more. On the
+  safe side: the ends on the other leg's face whose plate the flat is
+  are counted with the bent plate's own.
+- **Measured** (eight private towers, against the step before): joints whole 3 883 → 3 930 (48 gained, 1 lost; 61.7 % of the 6 365 joints the layout can lay out, 61.0 % before); 81 joints better and 4 worse (none of the 4 whole before); joints written 5 588 → 5 608; ends laid out 13 830 → 13 980; plates 5 647 → 5 795 (bent 709 → 779: 3 of the 70 more with three holding bolts, 20 with four, 47 with six); an end on the inner face the only cause at 207 → 151 joints, a cause at 369 → 303; the run's processor time 2 733 → 2 815 s (3 % more). The one joint lost is a neighbour's effect (a member's half turn kept at another joint puts its leg under a holding bolt's head at the joint in its middle).
+- **Open question 48 measured on a copy** (nothing of it in the
+  program): with the checks' legs taken by class in the link crate,
+  1 524 joint rows are new and 1 061 no longer made, 488 rows change
+  (481 up) and 96 go above 1.0 that were not; with the core's
+  `joint_leg` by class, 1 480 bearing rows of the bolts onto a member
+  are no longer made. The numbers are under question 48 in the
+  roadmap; the core's part is not recommended as it stands.
+- **Asked:** open question 50 (a bent plate round a built-up member's
+  angle needs `[plate.leg_bolts]` to name the angle — a file version
+  and a core change; smaller holding bolts on a narrow leg).
+- Interfaces: `LayoutSettings::bent_holds` (new, on),
+  `ohl-structure-layout run --no-bent-holds` (new). No file format,
+  check, core or plugin rule changed; the planner got no new input.
+
 ## 2026-12-03 (joint layout: bent plates and plates' holding bolts placed clear of the joint's steel in the plan; L34, question 47)
 
 - **Decision (2026-11-28):** "Go ahead with recommendations" — the

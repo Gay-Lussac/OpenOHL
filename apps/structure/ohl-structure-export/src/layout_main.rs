@@ -173,6 +173,12 @@ struct RunArgs {
     /// something back.
     #[arg(long)]
     no_solids_clear: bool,
+    /// O44 L34: a bent plate's flat held by two bolts as before, the plate
+    /// refused where its members have more than two bolts together —
+    /// instead of by as many bolts as its members have, in one row along
+    /// the angle's other leg.
+    #[arg(long)]
+    no_bent_holds: bool,
     /// O44 L34 (decision 29): a level end of a horizontal plan whose axis
     /// runs more than 20° out of the flanges of what it would bolt onto (a
     /// plan diagonal at a leg) is named onto a level member ending at the
@@ -308,6 +314,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         pull_flat_line: a.pull_flat_line,
         end_in_line: a.end_in_line,
         solids_clear: !a.no_solids_clear,
+        bent_holds: !a.no_bent_holds,
         level_near: a.level_near,
         level_near_weighed: !a.level_near_unweighed,
         level_side: a.level_side,

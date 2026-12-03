@@ -328,6 +328,17 @@ pub struct LayoutSettings {
     /// The plan reads the joint's parts from the joint itself, as before:
     /// no new input. Off: as before (the files the same byte for byte).
     pub solids_clear: bool,
+    /// O44 L34 (2026-12-03): **a bent plate's flat held by as many bolts
+    /// as its members have** — one row along the angle's other leg, the
+    /// default minimum spacing apart, slid clear together as the two were;
+    /// the flat as long as they ask. Before, the flat had two holding
+    /// bolts and a bent plate was refused where its members have more
+    /// than two bolts together ([`LayoutSettings::holds_required`]: a
+    /// plate's holding bolts at least as many as its members' bolts on
+    /// the larger side, decision 7): the ends were left on the flange's
+    /// inner face for a hand detail. Off: as before (the files the same
+    /// byte for byte).
+    pub bent_holds: bool,
     /// L8, 2026-11-21 (L7's proposal 3): a member the run names what it
     /// bolts onto in its planning copy (so that its leg and turn are those
     /// on that member) but does not lay out is drawn without that name
@@ -1090,6 +1101,7 @@ impl Default for LayoutSettings {
             pull_refused_said: true,
             end_in_line: END_IN_LINE,
             solids_clear: true,
+            bent_holds: true,
             as_drawn: true,
             partner_bolts: true,
             reach_clear: true,
@@ -1176,6 +1188,7 @@ impl LayoutSettings {
             pull_refused_said: false,
             end_in_line: END_IN_LINE_BEFORE,
             solids_clear: false,
+            bent_holds: false,
             plate_free_ratio: 0.0,
             plate_least: 0.0,
             own_plane_welded: true,
@@ -2091,8 +2104,13 @@ fn bent_over(
         .filter_map(|p| ctx.thick.get(&strips[p.k].member))
         .map(|c| c.0)
         .fold(tp, f64::max);
-    // (L34, [`LayoutSettings::holds_required`]) Its flat is held by two
-    // bolts: no more member bolts on it than that.
+    // (L34, [`LayoutSettings::holds_required`]) Its flat is held by as
+    // many bolts as its members have ([`LayoutSettings::bent_holds`]: in
+    // one row along the leg; before, by two bolts, and no more member
+    // bolts on it than that). *On the safe side*: its ends all leave over
+    // the heel — one side —, and the ends on the leg's face whose plate
+    // the flat is are counted with them.
+    let mut n_hold = 2;
     if s.holds_required {
         let need: usize = group.iter().map(|p| strips[p.k].bolts.len()).sum::<usize>()
             + if into.is_some() {
@@ -2100,7 +2118,9 @@ fn bent_over(
             } else {
                 0
             };
-        if need > 2 {
+        if s.bent_holds {
+            n_hold = need.max(2);
+        } else if need > 2 {
             let e = format!(
                 "its flat on {}'s other leg is held by two bolts and would carry {need} member \
                  bolts (a plate's holding bolts at least as many as its members' bolts on the \
@@ -2234,7 +2254,9 @@ fn bent_over(
         ));
     }
     let xc = (lo + hi) / 2.0;
-    let mut bx = [xc - spacing_min / 2.0, xc + spacing_min / 2.0];
+    let mut bx: Vec<f64> = (0..n_hold)
+        .map(|i| xc + (i as f64 - (n_hold as f64 - 1.0) / 2.0) * spacing_min)
+        .collect();
     // (J2b fix) On that member's steel where it ends at the joint: past
     // where it starts by the end distance (its cut as laid out here, else
     // as given or worked out, else the work point), the pair moved out
@@ -2245,10 +2267,10 @@ fn bent_over(
         let from = laid_cut.get(&first.host).copied().unwrap_or(first.host_cut);
         let need = from + first.host_end;
         let at = |x: f64| (x - wp_x) * o.along_host;
-        let least = at(bx[0]).min(at(bx[1]));
+        let least = bx.iter().map(|x| at(*x)).fold(f64::INFINITY, f64::min);
         if least < need - 1e-9 {
             let d = (need - least) * o.along_host.signum();
-            bx = [bx[0] + d, bx[1] + d];
+            bx.iter_mut().for_each(|x| *x += d);
         }
     }
     // 3D from the work point: the plane's heel, along, across, down the
@@ -2315,7 +2337,7 @@ fn bent_over(
             .find(|(_, f)| sat2(&rect, f) > crate::clash::CLASH_TOLERANCE)
             .map(|(n, _)| *n)
     };
-    let bolts_hit = |bx: [f64; 2]| -> Option<&str> {
+    let bolts_hit = |bx: &[f64]| -> Option<&str> {
         let r = nut + s.gap / 2.0;
         bx.iter().find_map(|&x| {
             let sq = [
@@ -2352,14 +2374,15 @@ fn bent_over(
         let need = first
             .host_ends
             .then(|| laid_cut.get(&first.host).copied().unwrap_or(first.host_cut) + first.host_end);
-        let clear = |b: [f64; 2]| {
-            need.is_none_or(|n| at(b[0]).min(at(b[1])) >= n - 1e-9)
+        let clear = |b: &[f64]| {
+            let (first, last) = (b[0], b[b.len() - 1]);
+            need.is_none_or(|n| at(first).min(at(last)) >= n - 1e-9)
                 && holds_clear(b, gauge, &holes, spacing_min)
                 && bolts_hit(b).is_none()
-                && flat_hit(lo.min(b[0] - end_min), hi.max(b[1] + end_min)).is_none()
+                && flat_hit(lo.min(first - end_min), hi.max(last + end_min)).is_none()
         };
         match slide_holds(
-            bx,
+            &bx,
             o.along_host.signum(),
             s.pull_back,
             s.range_search,
@@ -2386,10 +2409,10 @@ fn bent_over(
         }
     }
     let flo = lo.min(bx[0] - end_min);
-    let fhi = hi.max(bx[1] + end_min);
+    let fhi = hi.max(bx[bx.len() - 1] + end_min);
     // (O44 L34, [`LayoutSettings::solids_clear`]) Placed without the slide:
     // tested as placed.
-    if let Some(by) = bolts_hit(bx) {
+    if let Some(by) = bolts_hit(&bx) {
         return Err(all(
             &format!(
                 "its own bolts on {}'s other leg would run into {by}",
@@ -2509,11 +2532,20 @@ fn bent_over(
             .filter(|b| (b.diameter - d).abs() < 1e-9)
             .unwrap_or_else(|| BoltArea::picked(None, d, None)),
     };
+    // Two: its count and words as before.
+    let bolt = if bx.len() == 2 {
+        bolt
+    } else {
+        BoltArea {
+            count: bx.len() as u32,
+            ..bolt
+        }
+    };
     let hold = HoldPlan {
         member: first.host.clone(),
         leg: o.leg,
         bolt: BoltArea {
-            from: format!("{} bolt(s) of {:.0} mm", 2, d * 1000.0),
+            from: format!("{} bolt(s) of {:.0} mm", bx.len(), d * 1000.0),
             ..bolt
         },
         provisional: true,
@@ -2607,7 +2639,7 @@ fn bent_over(
                 tp,
             ),
         ));
-        for x in bx {
+        for &x in &bx {
             let inside = scale(y3, t_a + BOLT_DRAWN[1] * d);
             solids.push((
                 format!("a holding bolt of a bent plate on {}", first.host),
@@ -2642,7 +2674,7 @@ fn bent_over(
 /// default minimum, m) from each of `holes` (along, down; [`leg_holes`])
 /// — L2's follow-up (b), 2026-11-20 (*on the safe side*: the joint checks'
 /// rule is only that holes do not overlap).
-fn holds_clear(b: [f64; 2], gauge: f64, holes: &[[f64; 2]], spacing: f64) -> bool {
+fn holds_clear(b: &[f64], gauge: f64, holes: &[[f64; 2]], spacing: f64) -> bool {
     b.iter().all(|x| {
         holes
             .iter()
@@ -2650,7 +2682,7 @@ fn holds_clear(b: [f64; 2], gauge: f64, holes: &[[f64; 2]], spacing: f64) -> boo
     })
 }
 
-/// A bent plate's two holding bolts at `bx` (along the leg, m) slid along
+/// A bent plate's holding bolts at `bx` (along the leg, m) slid along
 /// it until `clear` holds — L2's follow-up (b), 2026-11-20: as they are
 /// where it holds already; else the least slide, in whole millimetres up to
 /// `reach` (the longest pull-back), either way — `out` (the sign of away
@@ -2658,21 +2690,21 @@ fn holds_clear(b: [f64; 2], gauge: f64, holes: &[[f64; 2]], spacing: f64) -> boo
 /// says (O44 L32, [`RangeSearch`]). None: no place within `reach` found.
 /// Deterministic.
 fn slide_holds(
-    bx: [f64; 2],
+    bx: &[f64],
     out: f64,
     reach: f64,
     form: RangeSearch,
-    clear: impl Fn([f64; 2]) -> bool,
-) -> Option<[f64; 2]> {
+    clear: impl Fn(&[f64]) -> bool,
+) -> Option<Vec<f64>> {
     if clear(bx) {
-        return Some(bx);
+        return Some(bx.to_vec());
     }
     let steps = (reach * 1000.0).round() as i64;
     least_step(steps, form, |k| {
         [out, -out].into_iter().find_map(|w| {
             let d = w * k as f64 * 0.001;
-            let b = [bx[0] + d, bx[1] + d];
-            clear(b).then_some(b)
+            let b: Vec<f64> = bx.iter().map(|x| x + d).collect();
+            clear(&b).then_some(b)
         })
     })
 }
@@ -11752,37 +11784,37 @@ mod slide_tests {
         let (gauge, spacing) = (0.045, 0.048);
         let bx = [0.10, 0.148];
         let near =
-            |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).abs() < 1e-9 && (a[1] - b[1]).abs() < 1e-9;
+            |a: &[f64], b: [f64; 2]| (a[0] - b[0]).abs() < 1e-9 && (a[1] - b[1]).abs() < 1e-9;
         // A hole under the first bolt: out by the spacing (back would put
         // the second bolt on it).
         let holes = [[0.10, gauge]];
-        let clear = |b: [f64; 2]| holds_clear(b, gauge, &holes, spacing);
+        let clear = |b: &[f64]| holds_clear(b, gauge, &holes, spacing);
         let mm = RangeSearch::Millimetre;
-        let b = slide_holds(bx, 1.0, 0.3, mm, clear).unwrap();
-        assert!(near(b, [0.148, 0.196]), "{b:?}");
+        let b = slide_holds(&bx, 1.0, 0.3, mm, clear).unwrap();
+        assert!(near(&b, [0.148, 0.196]), "{b:?}");
         // A hole midway between them: 72 mm either way, a tie — away from
         // the work point first, whichever way the leg runs (`out`).
         let holes = [[0.124, gauge]];
-        let clear = |b: [f64; 2]| holds_clear(b, gauge, &holes, spacing);
-        let b = slide_holds(bx, 1.0, 0.3, mm, clear).unwrap();
-        assert!(near(b, [0.172, 0.220]), "{b:?}");
-        let b = slide_holds(bx, -1.0, 0.3, mm, clear).unwrap();
-        assert!(near(b, [0.028, 0.076]), "{b:?}");
+        let clear = |b: &[f64]| holds_clear(b, gauge, &holes, spacing);
+        let b = slide_holds(&bx, 1.0, 0.3, mm, clear).unwrap();
+        assert!(near(&b, [0.172, 0.220]), "{b:?}");
+        let b = slide_holds(&bx, -1.0, 0.3, mm, clear).unwrap();
+        assert!(near(&b, [0.028, 0.076]), "{b:?}");
         // A hole just ahead of the second bolt: back towards the work
         // point by the least that clears it (6 mm), not out past it.
         let holes = [[0.19, gauge]];
-        let clear = |b: [f64; 2]| holds_clear(b, gauge, &holes, spacing);
-        let b = slide_holds(bx, 1.0, 0.3, mm, clear).unwrap();
-        assert!(near(b, [0.094, 0.142]), "{b:?}");
+        let clear = |b: &[f64]| holds_clear(b, gauge, &holes, spacing);
+        let b = slide_holds(&bx, 1.0, 0.3, mm, clear).unwrap();
+        assert!(near(&b, [0.094, 0.142]), "{b:?}");
         // A hole off the gauge line by the spacing: they stay.
         let holes = [[0.10, gauge + spacing]];
-        let clear = |b: [f64; 2]| holds_clear(b, gauge, &holes, spacing);
-        assert_eq!(slide_holds(bx, 1.0, 0.3, mm, clear), Some(bx));
+        let clear = |b: &[f64]| holds_clear(b, gauge, &holes, spacing);
+        assert_eq!(slide_holds(&bx, 1.0, 0.3, mm, clear), Some(bx.to_vec()));
         // Holes every 40 mm along the gauge line: no place within the reach
         // (the layout then leaves the plate, said).
         let holes: Vec<[f64; 2]> = (-20..40).map(|k| [f64::from(k) * 0.04, gauge]).collect();
-        let clear = |b: [f64; 2]| holds_clear(b, gauge, &holes, spacing);
-        assert_eq!(slide_holds(bx, 1.0, 0.3, mm, clear), None);
+        let clear = |b: &[f64]| holds_clear(b, gauge, &holes, spacing);
+        assert_eq!(slide_holds(&bx, 1.0, 0.3, mm, clear), None);
     }
 
     /// O44 L32: the coarser searches over the pull-back or shift range
@@ -11837,11 +11869,11 @@ mod slide_tests {
         let (gauge, spacing) = (0.045, 0.048);
         let bx = [0.10, 0.148];
         let holes = [[0.10, gauge]];
-        let clear = |b: [f64; 2]| holds_clear(b, gauge, &holes, spacing);
-        let exact = slide_holds(bx, 1.0, 0.3, RangeSearch::Millimetre, clear).unwrap();
+        let clear = |b: &[f64]| holds_clear(b, gauge, &holes, spacing);
+        let exact = slide_holds(&bx, 1.0, 0.3, RangeSearch::Millimetre, clear).unwrap();
         for f in forms {
-            let b = slide_holds(bx, 1.0, 0.3, f, clear).unwrap();
-            assert!(clear(b), "{f:?}");
+            let b = slide_holds(&bx, 1.0, 0.3, f, clear).unwrap();
+            assert!(clear(&b), "{f:?}");
             assert!(
                 b[0] >= exact[0] - 1e-9 && b[0] < exact[0] + RANGE_PRECISION,
                 "{f:?}: {b:?} {exact:?}"

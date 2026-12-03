@@ -7752,6 +7752,76 @@ pull-back on a plate raised to 10 mm for it, or an end left for a
 person — so nothing is changed: it is one of the plans' members more
 than 20° off their flange (decision 29's plate).
 
+### A bent plate's flat held by as many bolts as its members have; the ends left on an inner face counted
+
+(Counted, built and measured on the eight private towers 2026-12-03; in
+active development, not approved yet. `LayoutSettings::bent_holds`, on;
+`ohl-structure-layout run --no-bent-holds` gives the run of before,
+byte for byte. No file format, check, core or plugin rule changed; the
+plan got no new input.)
+
+**Counted first.** 576 ends at 369 joints were left on the inner face
+of the flange they bolt onto, running towards the angle's other leg
+(the only cause at 207 joints) — by what kept them from a bent plate
+round that leg:
+
+| What refused the bent plate | Ends | Joints | Joints where it is the only cause |
+|---|---|---|---|
+| the member the end bolts onto is built up: no bent plate is tried | 270 | 156 | 98 |
+| its flat, held by two bolts, would carry more member bolts than two (decision 7) | 155 | 81 | 64 |
+| the other leg is too narrow for the holding bolts | 85 | 82 | 29 |
+| the other leg's face carries a plate of other ends | 24 | 15 | 4 |
+| the flat would run into another part | 20 | 20 | 0 |
+| the member it bolts onto is itself laid out on a welded plate in its own plane | 14 | 14 | 12 |
+| the holding bolts find no clear place along the leg | 6 | 3 | 0 |
+| no listed plate thickness makes the bend pass (decision 23) | 2 | 2 | 0 |
+
+**The rule.** The second row was the layout's own limit: a bent
+plate's flat on the other leg always had two holding bolts, and since
+a plate's holding bolts must be at least as many as its members' bolts
+on the larger side (decision 7), a bent plate carrying one end with
+three bolts, or two ends with two each, was refused. The flat now gets
+**as many holding bolts as its members have bolts** (its ends all
+leave over the heel, one side; the ends on the other leg's face whose
+plate the flat is are counted with them — *on the safe side*): in one
+row along the other leg on the gauge line the two had, the default
+minimum spacing apart, centred on the ends' bolts, slid along the leg
+together as the two were (clear of the holes there, of the joint's
+steel and, where the member ends at the joint, on its steel), the flat
+as long as the row and its end distances. Nothing else of the bent
+plate changes: its thickness, its bend and the checks of each flat and
+of the bend are as before, and the joint checks check the holding
+bolts as they do a flat plate's.
+
+**Measured** (eight private towers, against the step before): joints whole 3 883 → 3 930 (48 gained, 1 lost; 61.7 % of the 6 365 joints the layout can lay out, 61.0 % before); 81 joints better and 4 worse (none of the 4 whole before); joints written 5 588 → 5 608; ends laid out 13 830 → 13 980; plates 5 647 → 5 795 (bent 709 → 779: 3 of the 70 more with three holding bolts, 20 with four, 47 with six); an end on the inner face the only cause at 207 → 151 joints, a cause at 369 → 303; the run's processor time 2 733 → 2 815 s (3 % more).
+*The one joint lost* is a neighbour's effect: with the rule the joint
+at one end of a member is laid out with one more end and that member
+turned half a turn; its turned leg then lies under the head of a
+plate's holding bolt at the joint in the middle of the same member
+(the member's other half is not turned; the clash is said there). The
+4 joints laid out worse are on one tower, none whole before. Clashes
+left after writing 289 at 115 joints → 320 at 126: 10 joints not
+written before are written in part (2 ends each), each with the 3
+clashes of the members left as they are; the eleventh is the joint
+lost.
+
+**What is left on an inner face** (447 ends at 303 joints, the only
+cause at 151): a built-up member 270 ends at 156 joints (the only
+cause at 98); the other leg too narrow for the holding bolts 91 at 88
+(29); the flat into another part 34 at 28 (6); a plate of other ends
+on the other leg's face 25 at 16 (4); the member bolted onto on a
+welded plate 14 at 14 (12); no clear place for the holding bolts 10 at
+5 (2); the bend 3 at 3. *The built-up members*, traced on two towers
+(48 ends): each is two angles back to back, the end lies on the inner
+face of the back-to-back leg of the angle facing it and runs towards
+that angle's outstanding leg, whose outer face is free on the far
+side — the place a bent plate's flat takes at a single angle. It is
+not tried because that flat carries no member, and the joint details
+read the angle a plate's own bolts pass through from the first member
+on the plate (`[plate.leg_bolts]` names a member and its leg, not an
+angle of a built-up member): a change of the structure file and the
+joint details, open question 50.
+
 ## The clash check
 
 Every solid at a joint — each member's steel as placed from its cut to
@@ -7840,6 +7910,7 @@ the same towers:
 | An end left at most 5° off its flange says which rule of the pull-in refused it (L34, `LayoutSettings::pull_refused_said`) | on | words only: the files written are the same; on the eight private towers 344 of the 636 such ends name the line's limit (`limits.pull_in_line_deg`), 117 another end bolting onto them, 22 their bolts | none |
 | An end is in line with the member it would bolt onto within (L34, `LayoutSettings::end_in_line`; `ohl-structure-layout run --end-in-line DEG`) | 10° (20°: the run of before) | an end 10° to 20° off a member running through bolts onto it instead of being left as a piece in line. Measured on the eight private towers: joints whole 3 790 → 3 829 (48 gained, 9 lost — 6 of them counted whole before with an end nothing joined); 128 joints better, 23 worse; ends 13 633 → 13 748 on 5 522 → 5 557 plates; bolts joining nothing the only cause at 116 → 68 joints; clashes left 257 → 245 | none measured (3 248 → 2 937 s of processor time, within the scatter) |
 | Bent plates and plates' holding bolts placed clear of the joint's steel in the plan (L34, open question 47, `LayoutSettings::solids_clear`; `ohl-structure-layout run --no-solids-clear` turns it off) | on | a bent plate, its holding bolts and a flat plate's holding bolts keep clear of the members the plan does not move, in the plan instead of after writing; a bent plate's ends pulled back 10 mm at a time (`BENT_BACK_STEP`) until it is clear. Measured on the eight private towers: joints whole 3 829 → 3 883 (54 gained, none lost); 125 joints better, 41 worse (none whole before); ends 13 748 → 13 830 on 5 557 → 5 647 plates; a clash after writing the only cause at 171 → 111 joints | faster: 3 057 → 2 676 s of processor time (12 % less) |
+| A bent plate's flat held by as many bolts as its members have (L34, `LayoutSettings::bent_holds`; `ohl-structure-layout run --no-bent-holds` turns it off) | on | one row of holding bolts along the angle's other leg instead of two bolts and a refusal where the members have more (decision 7). Measured on the eight private towers: joints whole 3 883 → 3 930 (48 gained, 1 lost; 61.7 % of the 6 365 joints the layout can lay out, 61.0 % before); 81 joints better and 4 worse (none of the 4 whole before); joints written 5 588 → 5 608; ends laid out 13 830 → 13 980; plates 5 647 → 5 795 (bent 709 → 779: 3 of the 70 more with three holding bolts, 20 with four, 47 with six); an end on the inner face the only cause at 207 → 151 joints, a cause at 369 → 303 | 3 % more: 2 733 → 2 815 s of processor time on the eight towers |
 | A refused turn weighed once more as a sum over the member's joints (L34, decision 30, `LayoutSettings::flange_sum`) | off | decision 30; measured on the eight private towers: a turn was kept as a sum at 7 members on 2 of the 8 towers (of the roughly 600 members the weighing left without a turn: with most of them a turn lays out no more ends at all, so the sum has nothing to weigh); joints whole 3 455 → 3 457 (2 gained, none lost); 31 joints better (more ends at 19, as many ends on fewer plates at 12) and 9 worse (fewer ends at 9); ends laid out 12 963 → 12 981 (27 gained, 9 lost), plates 5 112 → 5 120, clashes left after writing 210 at 89 joints as before; the run's processor time 3 322 → 4 156 s (a quarter more: every member left is laid out once more). |
 | A level end named by its plane only onto a horizontal on its own side of the work point (L34, decision 29's plate, `LayoutSettings::level_side`) | off | no joint whole more; 3 joints better, 2 worse (eight private towers, 6 852 joints) | none measured |
 | The ends on a plate pulled back until its outline stopping short of the work point is clear, a thicker stock thickness where the free length asks (L34, decision 29's plate, `LayoutSettings::plate_back`: off, level plates, every flat plate) | off | level plates: no joint whole more, 9 joints better, 3 worse; every flat plate: 2 joints whole more of 6 852, 28 better, 9 worse, 8 clashes more left after writing | none measured (within the scatter between two runs) |
