@@ -157,6 +157,13 @@ struct RunArgs {
     /// line's own, as before 2026-11-29.
     #[arg(long, default_value_t = ohl_structure_link::PULL_FLAT_LINE)]
     pull_flat_line: f64,
+    /// O44 L34: how near the line of the member it would bolt onto an end
+    /// may run, degrees, and still be laid out as an end bolting onto it
+    /// (nearer: in line with it, a splice or one part, not laid out). The
+    /// program's default is 10, what it calls in line everywhere else; 20:
+    /// as before 2026-12-03.
+    #[arg(long, default_value_t = ohl_structure_link::END_IN_LINE)]
+    end_in_line: f64,
     /// O44 L34 (decision 29): a level end of a horizontal plan whose axis
     /// runs more than 20° out of the flanges of what it would bolt onto (a
     /// plan diagonal at a leg) is named onto a level member ending at the
@@ -290,6 +297,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         whole_honest: !a.whole_as_before,
         pull_flat: a.pull_flat,
         pull_flat_line: a.pull_flat_line,
+        end_in_line: a.end_in_line,
         level_near: a.level_near,
         level_near_weighed: !a.level_near_unweighed,
         level_side: a.level_side,

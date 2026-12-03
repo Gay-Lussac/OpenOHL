@@ -16,7 +16,7 @@
 //! before). A file laid out under a wider limit and run again under the
 //! default is decided anew: its mark does not keep the end pulled in.
 
-use crate::joint_layout::{LayoutSettings, NOT_PULLED_LINE, PULLED_FLAT};
+use crate::joint_layout::{LayoutSettings, NOT_PULLED_LINE, NOT_PULLED_WHY, PULLED_FLAT};
 use crate::joints::joint_details;
 use crate::joints_tests::library;
 use crate::layout_run::{LayoutRecord, PULLED};
@@ -313,4 +313,62 @@ fn a_stale_mark_draws_the_end_as_it_lies() {
             a.notes
         );
     }
+}
+
+/// An end left with its leg at most the pull-in's angle off its flange
+/// says at the end of its row which of the pull-in's rules refused it
+/// ([`LayoutSettings::pull_refused_said`], on by default): here its own
+/// line, 2.6° out of the flange's face against the 2° of decision 19 —
+/// and with a light end taken as one of at most one bolt, its bolts. Off:
+/// the row as before. Words only: the same ends laid out either way.
+#[test]
+fn an_end_left_a_few_degrees_off_says_which_rule_refused_the_pull_in() {
+    let text = d1_spoiled(4.0);
+    // (No bent plates and none welded: the end refused the pull-in is left
+    // for a hand detail.)
+    assert!(LayoutSettings::default().pull_refused_said, "on by default");
+    let on = LayoutSettings {
+        bent_plates: false,
+        small_bends: false,
+        own_plane_welded: false,
+        pull_refused_said: true,
+        ..crate::layout_run_tests::settings()
+    };
+    let row = |s: &LayoutSettings| {
+        let r = run(&text, s, Some(&["N2"]), false);
+        let o = r.joints.iter().find(|j| j.joint == "N2").unwrap();
+        let h = o
+            .hand
+            .iter()
+            .chain(&o.plan.hand)
+            .find(|h| h.starts_with("D1: its bolted leg lies"))
+            .unwrap_or_else(|| panic!("no row: {:?} {:?}", o.hand, o.plan.hand))
+            .clone();
+        (h, o.plan.ends.len())
+    };
+    let (h, n) = row(&on);
+    assert!(
+        h.ends_with(
+            " (not bolted flat, pulled in, though at most 5° off: its own line runs 2.6° out \
+             of the flange's face, more than the 2.0° an end's line may (the detailing \
+             practice's `limits.pull_in_line_deg`))"
+        ),
+        "{h}"
+    );
+    assert!(h.contains(NOT_PULLED_WHY));
+    let (h1, n1) = row(&LayoutSettings {
+        pull_flat_bolts: 1,
+        ..on.clone()
+    });
+    assert!(
+        h1.ends_with(": its 2 bolts are more than the 1 an end pulled in may have)"),
+        "{h1}"
+    );
+    let (h0, n0) = row(&LayoutSettings {
+        pull_refused_said: false,
+        ..on.clone()
+    });
+    assert!(!h0.contains(NOT_PULLED_WHY), "{h0}");
+    assert_eq!(format!("{h0}{}", &h[h0.len()..]), h);
+    assert_eq!((n, n1), (n0, n0));
 }
