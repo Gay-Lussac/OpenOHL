@@ -227,3 +227,81 @@ fn a_plate_so_held_written_clear_is_kept_by_the_runs_guard() {
     assert_eq!(without, plan(false, &settings(false)));
     assert_eq!(without, plan(true, &settings(false)));
 }
+
+/// The K-brace of [`built_up_leg`] as a joint **none of the tower's legs
+/// reaches**: its chord (the two pieces through the joint) of class
+/// `bracing`, and the lower diagonal steep — 22° off the vertical.
+fn steep_diagonal() -> String {
+    let text = built_up_leg()
+        .replace(
+            "design = { class = \"leg\" }",
+            "design = { class = \"bracing\" }",
+        )
+        .replace(
+            "point = [\"2.5 m\", \"0 m\", \"0 m\"]",
+            "point = [\"1.2 m\", \"0 m\", \"0 m\"]",
+        );
+    assert!(!text.contains("class = \"leg\"") && text.contains("\"1.2 m\""));
+    text
+}
+
+/// O44 L34 (open question 43's second half): a bracing member within 30°
+/// of vertical at a joint without a member of class `leg` is **not** the
+/// joint's leg for the plates' hold rule
+/// ([`LayoutSettings::hold_class_legs`], on by default): the plate it
+/// lies on gets its holding bolts like any other, and the joint is whole.
+/// Before (off): that plate was planned without bolts of its own — "a leg
+/// of the joint is on it" —, found held by nothing as written, and its
+/// ends taken back.
+#[test]
+fn a_steep_bracing_is_no_leg_of_the_joint_for_the_hold_rule() {
+    let text = steep_diagonal();
+    assert!(settings(true).hold_class_legs, "on by default");
+    let before = run(
+        &text,
+        &LayoutSettings {
+            hold_class_legs: false,
+            ..settings(true)
+        },
+    );
+    let o = before.joints.iter().find(|j| j.joint == "N2").unwrap();
+    assert!(!o.whole(), "{:?} {:?}", o.plan.plates, o.plan.notes);
+    assert!(
+        o.hand
+            .iter()
+            .any(|h| h.contains("held by nothing as written")),
+        "{:?}",
+        o.hand
+    );
+
+    let r = run(&text, &settings(true));
+    let n2 = r.joints.iter().find(|j| j.joint == "N2").unwrap();
+    assert!(n2.written && n2.hand.is_empty(), "{:?}", n2.hand);
+    assert!(n2.whole(), "{:?}", r.notes);
+    let plate = n2
+        .plan
+        .plates
+        .iter()
+        .find(|q| q.members.iter().any(|m| m == "D1"))
+        .expect("the steep diagonal on a plate");
+    assert!(plate.hold.is_some(), "{plate:?}");
+    // As written: no plate that nothing holds, and the same file again.
+    let d = joint_details(&r.text, &library(), &Default::default()).unwrap();
+    assert!(crate::not_whole::unheld(d.joint("N2").unwrap()).is_empty());
+    let again = run(&r.text, &settings(true));
+    assert_eq!(again.text, r.text);
+
+    // A member of class `leg` stays the joint's leg: the K-brace on its
+    // leg is planned the same with the rule and without.
+    let leg = built_up_leg();
+    let dl = joint_details(&leg, &library(), &Default::default()).unwrap();
+    let j = dl.joint("N2").unwrap();
+    let plan = |s: &LayoutSettings| crate::joint_layout::plan_joint(j, s, &|_, _| None);
+    assert_eq!(
+        plan(&settings(true)),
+        plan(&LayoutSettings {
+            hold_class_legs: false,
+            ..settings(true)
+        })
+    );
+}

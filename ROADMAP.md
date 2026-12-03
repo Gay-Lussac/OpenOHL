@@ -5776,6 +5776,22 @@ only where it helps):
     angle" before). Words only: the written files and the joints' counts
     of the eight towers the same byte for byte. No file format, check or
     plugin rule changed.
+  - [x] (2026-12-03) **The joint's legs for the plates' hold rule: a
+    steep bracing is none (open question 43, second half)**
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-joints-legs-for-the-plates-hold-rule-a-steep-bracing-is-none-open-question-43-second-half);
+    `LayoutSettings::hold_class_legs`, on; `ohl-structure-layout run
+    --hold-steep-as-legs`). Traced on two of the private towers, each
+    plate the plan made that was then found held by nothing as written:
+    329 such plates at 219 joints — and **every one** carried a member taken for a leg of the joint, none was a packing under bolts through the flange, none had the host's own end on it. The 331 "legs" on them: 255 bracing members, 70 redundants and 6 crossing members, each within 30° of vertical, with one bolt at 195 and two at 136; the plates lie on bracing members of an arm (291), the body (22) or the top (16), at joints none of the tower's legs reaches. The plan holds a plate
+    without bolts of its own where a leg of the joint is on it, and the
+    joint's legs are the members of class `leg`, else those within 30°
+    of vertical: at an arm's joint a hanger or post. Built: for the hold
+    rule a member whose own class is bracing, redundant or crossing is
+    never the joint's leg — its plate gets its holding bolts like any
+    other, or is not planned where it cannot. Measured on the eight
+    private towers: joints whole 3 455 → 3 790 (335 gained, none lost; 59.5 % of the 6 365 joints the layout can lay out, 54.3 % before); 530 joints better (more ends at 485 — 92 of them written that were not —, as many ends on fewer plates at 45) and 28 worse (fewer ends at 17, as many on more plates at 11); joints written 5 483 → 5 570; ends laid out 12 963 → 13 633 (687 gained, 17 lost); plates 5 112 → 5 522, of them with bolts of their own 4 664 → 5 098; the ends taken back because their plate would be held by nothing as written 311 → 0 (at 291 joints, the only cause at 99); the ends whose plate cannot get its holding bolts 676 → 587; clashes left after writing 210 → 257 (at 89 → 116 joints: each of the 27 joints more lays out more ends than before and was not whole before); the run's processor time 3 353 → 3 302 s (within the scatter between two runs).
+    Off: the files of before byte for byte (two towers). No file
+    format, check or plugin rule changed.
   - [x] (2026-12-03) **A refused turn weighed once more as a sum over
     the member's joints (decision 30)**
     ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-refused-turn-weighed-once-more-as-a-sum-over-the-members-joints-decision-30);
@@ -6189,8 +6205,8 @@ only where it helps):
     rest: 576 — its first part built 2026-12-03, the item above: 42
     joints more whole; weighed by the run since 2026-12-03, the item
     above; built-up members arriving at 258 joints counted 2026-12-03,
-    the item above — the form awaits open question 44; the packing plates found held by nothing as
-    written, open question 43), then a plate joining ends where nothing runs through
+    the item above — the form awaits open question 44; the plates found held by nothing as written:
+    built 2026-12-03, the item above — 335 joints more whole), then a plate joining ends where nothing runs through
     (129).
 
   **Open questions** (2026-11-29, each with its recommendation):
@@ -6298,8 +6314,18 @@ only where it helps):
       have no such plate, or are laid out better than their own plan
       without the rule); the members' turns chosen on plans without
       the rule do — against the rule weighed in the plan only: joints whole 3 432 → 3 455 (23 gained, none lost); 69 joints better (more ends at 41, as many ends on fewer plates at 28) and 33 worse (fewer ends at 22, as many on more plates at 11); ends laid out 12 932 → 12 963, plates 5 124 → 5 112, clashes left after writing 202 → 210 (at 81 → 89 joints); the run's processor time 3 375 → 3 322 s (within the scatter between two runs). Against the step before the rule: joints whole 3 392 → 3 455 (64 gained, 1 lost, where it was 64 gained and 24 lost), 205 joints better and 5 worse (it was 224 and 68), ends laid out 12 710 → 12 963.
-      Recommended: keep the rule and its weighing on by default; next
-      trace the packing plates found held by nothing as written.
+      **The second half is built too (2026-12-03, the item above)**:
+      the plates found held by nothing as written were no packings —
+      every one traced carried a steep bracing, redundant or crossing
+      member taken for a leg of the joint, so it was planned without
+      holding bolts; such a member is no leg for the hold rule now
+      (`hold_class_legs`): joints whole 3 455 → 3 790 (335 gained, none lost; 59.5 % of the 6 365 joints the layout can lay out, 54.3 % before); 530 joints better (more ends at 485 — 92 of them written that were not —, as many ends on fewer plates at 45) and 28 worse (fewer ends at 17, as many on more plates at 11); joints written 5 483 → 5 570; ends laid out 12 963 → 13 633 (687 gained, 17 lost); plates 5 112 → 5 522, of them with bolts of their own 4 664 → 5 098; the ends taken back because their plate would be held by nothing as written 311 → 0 (at 291 joints, the only cause at 99); the ends whose plate cannot get its holding bolts 676 → 587; clashes left after writing 210 → 257 (at 89 → 116 joints: each of the 27 joints more lays out more ends than before and was not whole before); the run's processor time 3 353 → 3 302 s (within the scatter between two runs).
+      **Open — Recommended:** keep the three rules on by default (the
+      plate on a built-up member's angle, its weighing by the run, the
+      hold rule's legs by class); the 28 joints the last one lays out
+      worse are neighbours' effects and none was whole — a guard of the
+      run for them (a joint written worse planned again as before) only
+      if they matter on other towers.
   44. **Built-up members arriving (decision 31, second part): the
       gusset's thickness where the section's gap is not one.** 329
       joints have only built-up members ending or running on: 584 ends

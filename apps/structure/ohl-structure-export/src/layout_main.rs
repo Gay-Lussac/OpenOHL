@@ -111,6 +111,13 @@ struct RunArgs {
     /// the rule, or as many on more plates, is planned again without it).
     #[arg(long)]
     built_up_unweighed: bool,
+    /// O44 L34 (open question 43's second half): the plates' hold rule as
+    /// before — at a joint none of the tower's legs reaches, a bracing or
+    /// redundant within 30° of vertical counts as the joint's leg, and the
+    /// plate it lies on is planned without bolts of its own (found held by
+    /// nothing as written, its ends taken back).
+    #[arg(long)]
+    hold_steep_as_legs: bool,
     /// O44 L34 (decision 30): a member left with an end whose outstanding
     /// leg points into the flange because neither turn left each of its
     /// joints no worse is weighed once more as a sum over its joints — a
@@ -278,6 +285,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         thickness_by_checks: !a.no_thickness_by_checks,
         built_up_holds: !a.no_built_up_holds,
         built_up_weighed: !a.built_up_unweighed,
+        hold_class_legs: !a.hold_steep_as_legs,
         flange_sum: a.flange_sum,
         whole_honest: !a.whole_as_before,
         pull_flat: a.pull_flat,

@@ -8,6 +8,31 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-03 (joint layout: the joint's legs for the plates' hold rule — a steep bracing is none; L34, question 43's second half)
+
+- **Decision (2026-11-28):** "Go ahead with recommendations" — a joint
+  is never counted whole with a plate that nothing holds (decision 10),
+  and a plate's holding bolts are as many as its members' bolts on the
+  larger side (decision 7). No new decision here: this entry is what was
+  traced and built within them (roadmap O44 L34, open question 43's
+  recommendation, second half;
+  [theory](../theory/joint-layout.md#the-joints-legs-for-the-plates-hold-rule-a-steep-bracing-is-none-open-question-43-second-half)).
+- **Traced** on two private towers, each plate the plan made that was
+  then found held by nothing as written: 329 such plates at 219 joints — and **every one** carried a member taken for a leg of the joint, none was a packing under bolts through the flange, none had the host's own end on it. The 331 "legs" on them: 255 bracing members, 70 redundants and 6 crossing members, each within 30° of vertical, with one bolt at 195 and two at 136; the plates lie on bracing members of an arm (291), the body (22) or the top (16), at joints none of the tower's legs reaches. The plan holds a plate without
+  bolts of its own where a leg of the joint is on it; the joint's legs
+  are the members of class `leg`, else those within 30° of vertical.
+- **Built (in active development, not approved yet):** for the hold
+  rule a member whose own class is bracing, redundant or crossing is
+  never the joint's leg (`joint_layout::hold_legs`,
+  `LayoutSettings::hold_class_legs`, on; `ohl-structure-layout run
+  --hold-steep-as-legs` turns it off). On the safe side: more plates
+  are asked to have bolts of their own, never fewer.
+- **Measured** (eight private towers, against the step before): joints whole 3 455 → 3 790 (335 gained, none lost; 59.5 % of the 6 365 joints the layout can lay out, 54.3 % before); 530 joints better (more ends at 485 — 92 of them written that were not —, as many ends on fewer plates at 45) and 28 worse (fewer ends at 17, as many on more plates at 11); joints written 5 483 → 5 570; ends laid out 12 963 → 13 633 (687 gained, 17 lost); plates 5 112 → 5 522, of them with bolts of their own 4 664 → 5 098; the ends taken back because their plate would be held by nothing as written 311 → 0 (at 291 joints, the only cause at 99); the ends whose plate cannot get its holding bolts 676 → 587; clashes left after writing 210 → 257 (at 89 → 116 joints: each of the 27 joints more lays out more ends than before and was not whole before); the run's processor time 3 353 → 3 302 s (within the scatter between two runs). Off: the files of before byte for
+  byte (two towers).
+- Interfaces: `LayoutSettings::hold_class_legs` (new, on),
+  `ohl-structure-layout run --hold-steep-as-legs` (new). No file
+  format, check or plugin rule changed.
+
 ## 2026-12-03 (joint layout: built-up members arriving counted before the form — decision 31's second part, L34, question 44)
 
 - **Decision (2026-11-29):** as recommended — built-up members
