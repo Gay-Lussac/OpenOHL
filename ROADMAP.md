@@ -5271,8 +5271,11 @@ only where it helps):
   the plate's thickness by the checks where load cases exist (decision
   23) built and measured 2026-11-30 — all in active development, not
   approved yet; two light ends stacked on one face as a practice option
-  (decision 25) built and measured 2026-12-02. Still to build: the rest
-  of step 2 and the decisions 29 to 31 (list below).
+  (decision 25) built and measured 2026-12-02; the first part of
+  decision 29 (a plan's level end onto a horizontal a few degrees out of
+  its plane) built and measured 2026-12-03. Still to build: the rest
+  of step 2, decision 29's plate itself and the decisions 30 and 31
+  (list below).
 
   **What is built** (each measured on the eight private towers):
   - [x] Step 1, **honest counts** (review point 10): after every run each joint
@@ -5676,6 +5679,33 @@ only where it helps):
     over a member's joints (about 300), ends where nothing runs through
     (129): decisions 28 to 31.
 
+  - [x] (2026-12-03) **A plan's level end onto a horizontal a few
+    degrees out of its plane (decision 29, first part)**
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-plans-level-end-onto-a-horizontal-a-few-degrees-out-of-its-plane-decision-29-first-part)).
+    Counted first on the eight private towers: 635 level ends are left
+    more than 20° off the flange they would bolt onto, at 461 joints (the
+    only cause at 214); a member with a level flange meets nearly all of
+    them — at 242 ends two or more within 2° of the end's axis, at 175
+    one within 2° and another within 10°, at 128 the nearest 2° to 5°
+    out, at 88 5° to 10° out. Traced on two towers (99 ends): 44 never
+    got a name by their plane (32 of them: a horizontal ending there 2°
+    to 5° out — the slope of a tapered face), 55 were named and the plan
+    with the name failed (a plate that would run into another part 29,
+    the inner face 8, no welds 8, a clash after writing 5, others 5).
+    Built: such an end is named onto a level single angle ending at the
+    joint whose flange lies at most 10° out of its axis
+    (`LayoutSettings::level_near`, `--level-near 10`; **off by
+    default** for what was measured), its member's roll
+    decided by its other ends; the plan lays it flat or onto a plate
+    bent by as much, held by its own bolts, no weld; weighed joint by
+    joint. Measured with 10°: joints whole 3 392 → 3 392 (none gained, none lost); 44 joints better (more ends at 24, as many ends on fewer plates at 20) and 38 worse (fewer ends at 19, as many on more plates at 19) — the weighing is joint by joint, and a member's roll decided anew moves its ends at its other joints; ends laid out 12 710 → 12 715, plates 4 966 → 4 996 (bent 527 → 554), clashes left after writing 182 → 190, the level ends left more than 20° off 635 → 616 (at 461 → 446 joints); the run's time unchanged (3 220 → 3 223 s of processor time). With 5°: the same files.
+    No file format, check or plugin rule
+    changed. Not built: the plate in the plan's plane itself for the
+    ends whose plan with a name fails (open question 41); no picture
+    yet (an invented corner the run lays out so is still to be found:
+    on the simple corner of the tests the name is weighed and taken
+    back).
+
   **Decisions.** The review's ten points (approved 2026-11-28, see
   above): (1) lap first — a light end slid along its own line onto the
   flange (first half, built), the gauge-line move with the shared bolt
@@ -5954,7 +5984,9 @@ only where it helps):
       recommended — a level plate next after the approved items: a plate
       in the plan's plane bolted onto the horizontal flanges of the
       members meeting there, held as review point 7 asks, no weld; where
-      only a leg is there, by hand.
+      only a leg is there, by hand. First part built 2026-12-03 (the
+      item above: an end onto a horizontal a few degrees out of the
+      plan's plane); the plate itself: open question 41.
   30. **A refused half turn weighed over the member's joints.** A half
       turn is kept only where no joint of the member gets worse; 631 ends
       are left with their outstanding leg towards the flange because the
@@ -6038,7 +6070,9 @@ only where it helps):
     measured 2026-11-29, the item above — open question 34.)
   - (The joints with nothing to lay out counted apart, 28: built
     2026-11-29, the windows and the command line too.) A level plate
-    for a plan's members (29, 233 joints); a refused half turn weighed
+    for a plan's members (29, 233 joints: its first part built
+    2026-12-03, the item above; the plate itself still to build, open
+    question 41); a refused half turn weighed
     over the member's joints (30, about 300); built-up members (31, J6's
     rest: 576), then a plate joining ends where nothing runs through
     (129).
@@ -6094,6 +6128,25 @@ only where it helps):
       ends" form with its own net-section rule asked of the plugins —
       and count first, from the towers' sizes, how many of the 430
       joints a cope would reach.
+  41. **Decision 29's plate itself.** The first part (2026-12-03) names
+      a plan's level end onto a horizontal a few degrees out of its
+      plane; it reaches the ends that never got a name. The larger part
+      of the 635 ends is named already and fails in the plan: the plate
+      on the horizontal would run into another part (about half of
+      those traced), the end lies on the inner face towards the
+      horizontal's other leg, no roll lays it flat and no weld is made.
+      Recommended: build the plate as its own form next — flat, in the
+      plan's plane, on the free face of the horizontals' level legs,
+      its outline cut clear of the leg and of the face diagonals, held
+      on each horizontal by as many bolts as its member bolts on the
+      larger side, a plate bent along the horizontal where its leg is
+      not level; before it, make the run's notes say the reason the
+      plan with a name failed (today the joint is planned again where
+      the file draws it and only the leg's flange is said) and count
+      the 635 ends by that reason on all eight towers.
+  42. **The first part's default.** Measured with 10° on eight private towers the rule made no joint whole, 44 joints better and 38 worse, 5 ends more on 30 plates more, 8 clashes more left; with 5° the files were the same. It is therefore off by default (`--level-near 10` turns it on). Recommended: keep it off
+      until the plate itself (question 41) is built, then measure both
+      together; a practice value later with the other new values.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not

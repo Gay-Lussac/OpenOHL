@@ -6914,6 +6914,101 @@ then count their own bolt and the clash check shows the two in one place.
 off): with the option on no pair is stacked on any of the eight towers (6 852 joints, 9 794 one-bolt ends) — the written files are those without it byte for byte: joints whole 3 392, plates 4 966, ends laid out 12 710, no joint better or worse, the run's time the same (3 227 and 3 158 s of CPU, within the noise); on invented joints a 45 × 5 end stacks on a 100 × 10 end, two 45 × 5 ends do not. Off (the default), the files are those of before byte for
 byte.
 
+### A plan's level end onto a horizontal a few degrees out of its plane (decision 29, first part)
+
+(Built 2026-12-03, in active development, not approved yet. **Decision
+(2026-11-29):** as recommended — "a plate in the plan's plane bolted onto
+the horizontal flanges of the members meeting there, held as review point
+7 asks, no weld; where only a leg is there, by hand". No file format
+changes; no check and no code plugin's rule changes.)
+
+**What was counted first** (the eight private towers as written before
+this step: 6 852 joints, 3 392 whole). 635 level ends are left with their
+leg more than 20° off the flange they would bolt onto — the diagonals and
+struts of a horizontal plan arriving at a leg —, at 461 joints, the only
+cause at 214. A member with a level flange meets nearly all of them: at
+242 ends two or more such flanges lie within 2° of the end's axis, at 175
+one within 2° and another within 10°, at 128 the nearest lies 2° to 5°
+out, at 88 5° to 10° out, at 2 farther. So the forms that should reach
+them exist — a member ending at the joint named by the plane the end's
+axis lies in
+([L13](#an-ends-host-chosen-by-the-plane-its-axis-lies-in-l13)), the
+level plate across two horizontals
+([L20](#a-level-plate-across-two-horizontals-l20)) — but both ask for a
+flange within 2° of the end's axis. Traced on two of the towers (99 such
+ends): **44 never get a name by their plane** — at 32 a horizontal of a
+class and width that may carry the end ends at the joint with its
+outstanding leg 2° to 5° out of the plan's plane (the slope of a tapered
+face: Orient angles turns a face member's other leg out of the tower,
+square to the face), at 8 the horizontal is lighter than the end, at 4
+there is none; **55 are named and the plan with the name fails**: the
+plate on the horizontal would run into another part (29), the end lies
+on the inner face of the horizontal's flange towards its other leg and a
+bent plate round that leg finds no room for its own bolts (8), no roll
+lays the end flat there and the practice makes no welds (8), a clash
+after writing (5), others (5). The run then plans the joint with the end
+where the file draws it and says the leg's flange, which hides those
+reasons.
+
+**The rule** (`joint_layout::named_hosts`, `host_ending_within`,
+`LayoutSettings::level_near`, **off by default** for what was measured
+below; tried with 10° — `LEVEL_NEAR_OFF`, the program's value, not a
+code's). For a level end (within 5°, a
+single angle) whose axis runs **more than 20°** (`LEVEL_PLATE_FROM`, the
+decision's limit) out of the flanges of what today's rule names for it,
+not in line with a member at the joint, for which neither L13 nor L20
+names a member: a **level** single angle **ending** at the joint whose
+flange's plane the end's axis runs out of by at most the setting is named
+what it bolts onto — under L13's other conditions (not one part with a
+member there, not running through, not in line with the end, not bolting
+onto it, of a class at least the end's and as wide where of its class),
+the flange nearest the end's axis first (to half a degree), then the
+class, the wider, the id.
+
+**The member's roll** (`layout_run`, with the turns). L13 takes a name
+back where no one roll lays every end of the member flat within 2°; an
+end named by this rule cannot lie flat on its flange (its axis runs out
+of it), so it asks nothing of the roll beyond the setting: the member's
+other ends decide the roll (all its ends so named: the middle of their
+turns — its leg level, in the plan's plane); where that roll leaves the
+named end farther off than the setting, the name is taken back as L13's.
+
+**What the plan then does** is what it does for any end a few degrees
+off its flange: bolted flat where only a twist of at most 5° with its own
+line within 2° of the face
+([decision 5 and 19](#ends-a-few-degrees-off-their-flange-bolted-flat-decision-5)),
+else onto a **plate bent by as much**
+([L3](#a-plate-bent-by-a-few-degrees-l3)) — the flat on the horizontal's
+flange, bolted to it by its own holding bolts, as many as its member
+bolts on the larger side (review point 7), its thickness from the stock
+list; no weld. The bend's own check, the plate's checks and the end's
+eccentricity are those of every bent plate (nothing new is assumed; the
+bent plate's NOT ON THE SAFE SIDE notes apply as they stand). The
+horizontal **ends** at the joint, so its own end bolts carry the plan
+member's force too (L14's path, checked). **Weighed joint by joint** as
+L13's names: the run's as-drawn pass plans the joint once more without
+the name and keeps that plan where it lays out as many ends or more on no
+more plates.
+
+**Where only a leg is there** (no level member ends at the joint within
+the setting), the end is left for a hand detail with its reason, as
+before.
+
+**Measured** (the eight private towers with the rule at 10°, against
+the step before; the load tables with one case a tower): joints whole 3 392 → 3 392 (none gained, none lost); 44 joints better (more ends at 24, as many ends on fewer plates at 20) and 38 worse (fewer ends at 19, as many on more plates at 19) — the weighing is joint by joint, and a member's roll decided anew moves its ends at its other joints; ends laid out 12 710 → 12 715, plates 4 966 → 4 996 (bent 527 → 554), clashes left after writing 182 → 190, the level ends left more than 20° off 635 → 616 (at 461 → 446 joints); the run's time unchanged (3 220 → 3 223 s of processor time).
+With 5° instead of 10°: the same files byte for byte on all eight towers (no end 5° to 10° out keeps its name). **So the rule is off by default**: it
+makes no joint whole, and it leaves nearly as many joints worse as
+better. `ohl-structure-layout run --level-near 10` turns it on; without
+it the files are those of before byte for byte (run on two of the
+towers).
+
+**Still to build** (decision 29's plate itself, open question 41): the
+ends whose plan with a name fails — most of all a plate on the
+horizontal that would run into another part — need the plate laid in the
+plan's plane across the horizontals' level legs clear of the leg, with
+its own outline; the run's notes should also say the reason the plan
+with the name failed, not only the leg's flange.
+
 ## The clash check
 
 Every solid at a joint — each member's steel as placed from its cut to

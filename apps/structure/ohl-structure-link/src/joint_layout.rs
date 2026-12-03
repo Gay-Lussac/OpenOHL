@@ -671,6 +671,29 @@ pub struct LayoutSettings {
     /// ([`crate::practice::DetailingPractice::stack_light_ends`]) turns it
     /// on; needs [`LayoutSettings::lap_first`].
     pub stack_light: bool,
+    /// O44 L34 (decision 29, 2026-11-29: "a plate in the plan's plane
+    /// bolted onto the horizontal flanges of the members meeting there"):
+    /// a **level end of a horizontal plan** whose axis runs more than
+    /// [`LEVEL_PLATE_FROM`] out of the flanges of what today's rule names
+    /// for it (a plan diagonal at a leg) and that no member is named for
+    /// by its plane (L13, L20 — both ask for a flange within
+    /// [`FLAT_OFF`]) is named onto a **level single angle ending at the
+    /// joint** whose flange's plane its axis runs out of by at most this
+    /// many degrees — the outstanding leg of a tapered face's horizontal,
+    /// tilted by the face's slope. The plan then lays it out on that
+    /// flange as any end a few degrees off: bolted flat where only a
+    /// twist ([`LayoutSettings::pull_flat`]), else on a plate bent by as
+    /// much, bolted to the flange and held as every plate (no weld).
+    /// Weighed joint by joint as L13's names (the run's as-drawn pass
+    /// keeps the plan without the name where it is not better; a name
+    /// whose turn no one roll gives with the member's other ends is taken
+    /// back). Where only a leg is there: by hand, as before. At most
+    /// [`FLAT_OFF`]: off (as before) — **the default, 0**: measured on
+    /// eight private towers with [`LEVEL_NEAR_OFF`] (and with 5°), it
+    /// makes no joint whole and leaves as many joints worse as better
+    /// (a member's roll decided anew moves its other ends), so it is an
+    /// option to try, not the program's rule.
+    pub level_near: f64,
     /// O44 L34 step 3 (decision 7 of 2026-11-28: a plate's
     /// holding bolts *"at least the members' bolts on the larger side"*; a
     /// plate that cannot get them is not planned). On by default since it
@@ -955,6 +978,7 @@ impl Default for LayoutSettings {
             lap_turn_again: true,
             shared_bolt: true,
             stack_light: false,
+            level_near: 0.0,
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,
             pull_flat: PULL_FLAT_START,
@@ -6453,7 +6477,7 @@ pub fn hosts_to_name(j: &JointDetail) -> Vec<(String, String)> {
 /// of which its axis lies (`host_ending_in_plane`), before today's
 /// choice.
 pub fn hosts_to_name_by(j: &JointDetail, s: &LayoutSettings) -> Vec<(String, String)> {
-    named_hosts(j, s.plane_hosts, s.level_plates)
+    named_hosts(j, s.plane_hosts, s.level_plates, s.level_near)
         .into_iter()
         .map(|(m, h, _)| (m, h))
         .collect()
@@ -6467,8 +6491,9 @@ pub(crate) fn named_hosts(
     j: &JointDetail,
     plane_hosts: bool,
     level: bool,
+    near: f64,
 ) -> Vec<(String, String, bool)> {
-    let first = named_hosts_except(j, plane_hosts, level, &BTreeSet::new());
+    let first = named_hosts_except(j, plane_hosts, level, near, &BTreeSet::new());
     // (No chain of such names: an end another is named onto by its plane
     // keeps today's choice — measured on the private real towers, renaming
     // both lost more joints than it gained.)
@@ -6476,7 +6501,7 @@ pub(crate) fn named_hosts(
     if !first.iter().any(|x| x.2 && hosts.contains(&x.0)) {
         return first;
     }
-    named_hosts_except(j, plane_hosts, level, &hosts)
+    named_hosts_except(j, plane_hosts, level, near, &hosts)
 }
 
 /// [`named_hosts`], the ends `keep` never named by their plane.
@@ -6484,6 +6509,7 @@ fn named_hosts_except(
     j: &JointDetail,
     plane_hosts: bool,
     level_plates: bool,
+    near_off: f64,
     keep: &BTreeSet<String>,
 ) -> Vec<(String, String, bool)> {
     let find = |m: &str| j.arrivals.iter().find(|a| a.member == m);
@@ -6559,6 +6585,24 @@ fn named_hosts_except(
                         && !near
                         && !keep.contains(&a.member)
                         && let Some((h, _)) = level_pair(&j.arrivals, a)
+                    {
+                        return Some((a.member.clone(), h.member.clone(), true));
+                    }
+                    // (L34, decision 29) A level end whose axis runs more
+                    // than [`LEVEL_PLATE_FROM`] out of today's choice's
+                    // flanges, no member named for it by its plane: a
+                    // level single angle ending here whose flange's plane
+                    // its axis runs out of by at most `near_off` (the
+                    // outstanding leg of a tapered face's horizontal) —
+                    // onto that flange, bolted flat or on a plate bent by
+                    // as much, instead of a hand detail at the leg.
+                    if near_off > FLAT_OFF
+                        && plane_hosts
+                        && level
+                        && !in_line
+                        && !keep.contains(&a.member)
+                        && h0.is_none_or(|h| plane_off(a, h) > LEVEL_PLATE_FROM)
+                        && let Some(h) = host_ending_within(&j.arrivals, a, near_off)
                     {
                         return Some((a.member.clone(), h.member.clone(), true));
                     }
@@ -6766,6 +6810,49 @@ fn plane_off(a: &Arrival, h: &Arrival) -> f64 {
 /// plan or hip member at a leg finds a face horizontal ending there whose
 /// outstanding leg it lies on; none: today's choice stays.
 fn host_ending_in_plane<'a>(all: &'a [Arrival], a: &Arrival) -> Option<&'a Arrival> {
+    host_ending_within(all, a, FLAT_OFF)
+}
+
+/// O44 L34 (decision 29): a level end of a horizontal plan is named onto a
+/// level member's flange a few degrees out of the plan's plane only where
+/// its axis runs more than this out of the flanges of what today's rule
+/// names for it (degrees; the decision's own limit: "more than 20° off").
+pub const LEVEL_PLATE_FROM: f64 = 20.0;
+
+/// O44 L34 (decision 29): the value [`LayoutSettings::level_near`] is
+/// tried with, degrees (the setting itself is off by default) — the
+/// program's value, measured on eight private towers (the horizontals of
+/// their tapered faces lie 1° to 7° out of the plans' planes); not a
+/// code's.
+pub const LEVEL_NEAR_OFF: f64 = 10.0;
+
+/// How far the axis of member `m` runs out of the nearer flange's plane of
+/// `host` at joint `j`, degrees (decision 29: a name by the plane more
+/// than [`FLAT_OFF`] out is one onto a level flange a few degrees out of
+/// the plan's plane); 90 where either is not at the joint.
+pub(crate) fn axis_out_of(j: &JointDetail, m: &str, host: &str) -> f64 {
+    let find = |x: &str| j.arrivals.iter().find(|a| a.member == x);
+    match (find(m), find(host)) {
+        (Some(a), Some(h)) => plane_off(a, h),
+        _ => 90.0,
+    }
+}
+
+/// [`host_ending_in_plane`] with the plane's tolerance `tol` (degrees):
+/// [`FLAT_OFF`] is L13's rule; wider (decision 29,
+/// [`LayoutSettings::level_near`]) only **level** members (within
+/// [`crate::joints::HORIZONTAL_OFF`]) count, the one whose flange's plane
+/// `a`'s axis runs least out of first (to half a degree), then as L13.
+fn host_ending_within<'a>(all: &'a [Arrival], a: &Arrival, tol: f64) -> Option<&'a Arrival> {
+    let wide = tol > FLAT_OFF;
+    let level_sin = crate::joints::HORIZONTAL_OFF.to_radians().sin();
+    let out_of = |b: &Arrival| -> i64 {
+        if wide {
+            (plane_off(a, b) * 2.0).round() as i64
+        } else {
+            0
+        }
+    };
     let rank = |b: &Arrival| match b.class.as_deref() {
         Some("leg") => 0,
         Some("bracing") | Some("crossing") => 1,
@@ -6825,8 +6912,14 @@ fn host_ending_in_plane<'a>(all: &'a [Arrival], a: &Arrival) -> Option<&'a Arriv
                 && b.continuous.as_deref() != Some(a.member.as_str())
         })
         .filter(|b| key(b) < own)
-        .filter(|b| in_flange_plane(a, b))
-        .min_by(|x, y| (!flat_now(x), key(x)).cmp(&(!flat_now(y), key(y))))
+        .filter(|b| {
+            if wide {
+                b.direction[2].abs() <= level_sin && plane_off(a, b) <= tol
+            } else {
+                in_flange_plane(a, b)
+            }
+        })
+        .min_by(|x, y| (!flat_now(x), out_of(x), key(x)).cmp(&(!flat_now(y), out_of(y), key(y))))
 }
 
 /// The members end `a` at joint `j` could bolt onto (L1 d, decided
