@@ -5280,7 +5280,12 @@ only where it helps):
   and measured 2026-12-03; the plates found held by nothing as written
   traced and the hold rule's legs taken by class (335 joints more
   whole: 3 790 of 6 365, 59.5 %), and built-up members arriving counted
-  (the form awaits open question 44), 2026-12-03.
+  (the form awaits open question 44), 2026-12-03; the ends left at
+  most 5° off their flange, the bolts joining nothing, the clashes
+  after writing and the checks' side of the legs' fallback traced,
+  the rule that refused a pull-in said, and an end 10° to 20° off a
+  run bolting onto it (3 829 whole of 6 365, 60.2 %), 2026-12-03
+  (open questions 46 to 48).
   Still to build: the rest of step 2, decision 29's plate itself,
   decision 30 and the rest of decision 31 (list below).
 
@@ -5815,6 +5820,40 @@ only where it helps):
     joints pass the same guard. Measured with 10°: 117 members weighed on the eight private towers, the names kept at 8 of them (all on one tower) and refused at 109 (the member's joints together lay out no more ends, or one of them is laid out worse); 8 joints better (more ends), none worse, joints whole 3 455 as before, ends laid out 12 963 → 12 971, plates 5 112 → 5 128, clashes left after writing 210 at 89 joints as before; the run's processor time 3 322 → 4 078 s (the tower is laid out twice more for the weighing).
     No file format, check or plugin rule changed.
 
+  - [x] (2026-12-03) **The largest causes left traced: ends at most 5°
+    off their flange, bolts joining nothing, clashes after writing, and
+    the checks' side of the legs' fallback**
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#an-end-left-a-few-degrees-off-its-flange-which-rule-of-the-pull-in-refused-it)).
+    *Ends at most 5° off* (251 joints where it is the only cause): none
+    is refused by a clearance, a slot or a pack — the pull-in's own
+    rules refuse them, most of all the decided limit of the end's own
+    line (2°, `limits.pull_in_line_deg`: 344 of 636 such ends; every end
+    left at 157 of the 251 joints), then forms not made (a built-up
+    member's inner face), another end bolting onto the end, more than
+    two bolts. Built: the row says the rule
+    (`LayoutSettings::pull_refused_said`, on; words only). A wider
+    limit is a practice value: open question 46. *Bolts joining
+    nothing* (116 joints): 48 ends were 18° off a member running
+    through and taken as pieces in line with it; the rest are hangers
+    and posts the joint details take for the joint's leg (the core's
+    fallback), pieces in line not confirmed one part, and legs' ends
+    with no splice given. Built: an end is in line with the member it
+    would bolt onto within 10°, the program's own angle
+    (`LayoutSettings::end_in_line`; `ohl-structure-layout run
+    --end-in-line 20` gives the run of before). Measured on the eight
+    private towers: joints whole 3 790 → 3 829 (48 gained, 9 lost — 6 of them had been counted whole with an end that nothing joined, 3 are laid out worse; 60.2 % of the 6 365 joints the layout can lay out); 128 joints better, 23 worse; ends laid out 13 633 → 13 748; plates 5 522 → 5 557; bolts joining nothing the only cause at 116 → 68 joints; clashes left after writing 257 at 116 joints → 245 at 104; processor time 3 248 → 2 937 s (within the scatter).
+    *Clashes after writing* (157 joints): on two towers 37 of 61 rows
+    run into a member the plan of the plane does not place at the
+    joint (one running on, a leg's other piece, one left as it is) —
+    not built, open question 47. *The checks' side of the legs'
+    fallback*: traced only, no check changed — at 1 945 joints the
+    checks take a steep bracing for the joint's leg; 753 such members
+    ending at the joint get no riders' forces on their end bolts (1 715
+    ends bolted onto them), 120 plates count as held by such a member's
+    end, 4 plates' free length stops at its bolt: not on the safe
+    side, open question 48. No file format, check or plugin rule
+    changed.
+
   **Decisions.** The review's ten points (approved 2026-11-28, see
   above): (1) lap first — a light end slid along its own line onto the
   flange (first half, built), the gauge-line move with the shared bolt
@@ -6166,39 +6205,38 @@ only where it helps):
     reach at most 150 to 200 joints.
   - (The plate's thickness by the checks and the bent plates' rule,
     decisions 15 and 23: built 2026-11-30, the item above.)
-  - **The joints not whole, counted again (2026-12-03, after the hold
-    rule's legs by class)** on the eight
-    private towers as written with the defaults of that day (6 852
-    joints; 3 790 whole of the 6 365 the layout can lay out, 59.5 %;
-    3 062 not whole, of them 1 780 written in part and 1 282 not
-    written), by what keeps them from whole — joints where it is the
-    only cause / joints where it is one of several: a bolted leg off
-    its flange 821 / 739 (2 975 ends; where it is the only cause, the
-    largest angle among the ends left is at most 5° at 251 joints, 5°
-    to 10° at 117, 10° to 20° at 55, more than 20° at 398 — 295 of
-    those a member of a horizontal plan: decision 29's plate); built-up
-    members 328 / 75 (258 where built-up members end — open question
-    44 —, an end bolting onto one 70 / 75); an end on the inner face
-    204 / 136; a clash after writing 157 / 262; a plate that cannot get
-    its holding bolts 90 / 286 (none found held by nothing as written
-    any more: 99 / 192 before); a plate running into a part 38 / 311;
-    bolts joining nothing 116 / 147; nothing to lay out 229 (158, and
-    the 71 joints where built-up members only run on, said so now); a
-    clash left 116; the pull-back 22 / 79; an end too short 0 / 90; a
-    splice cover 20 / 14. Taken away one after the other — a leg off
-    its flange, built-up members, the inner face, a clash after
-    writing, a plate into a part, a plate not held, nothing to lay out,
-    bolts joining nothing, a clash left, the pull-back, too short, a
-    splice cover — they would make 821, 395, 251, 284, 260, 293, 229,
-    212, 116, 77, 90 and 34 joints whole. Against the count before the
-    hold rule's legs (2026-12-03, then 3 455 whole: a leg off its
-    flange 777 / 791, built-up members 407 / 75, a plate not held 255 /
-    455, the inner face 224 / 231, a clash after writing 175 / 306):
-    the plates not held fell by two thirds as an only cause, and what
-    a person checks is now led even more clearly by ends a few degrees
-    off their flange (251 joints at most 5° off) and by the plans'
-    members more than 20° off (295), then by the built-up members
-    ending (258 joints, open question 44).
+  - **The joints not whole, counted again (2026-12-03, after an end 10°
+    to 20° off a run bolts onto it)** on the eight private towers as
+    written with the defaults of that day (6 852 joints; 3 829 whole of
+    the 6 365 the layout can lay out, 60.2 %; 3 023 not whole, of them
+    1 746 written in part and 1 277 not written), by what keeps them
+    from whole — joints where it is the only cause / joints where it is
+    one of several: a bolted leg off its flange 853 / 712 (3 020 ends;
+    where it is the only cause, the largest angle among the ends left
+    is at most 5° at 250 joints — at 157 of the 251 before, every end
+    left is refused by the line's limit of 2° alone, open question 46
+    —, 5° to 10° at 128, 10° to 20° at 59, more than 20° at 416 — 309
+    of those a member of a horizontal plan: decision 29's plate);
+    built-up members 320 / 75 (open question 44); an end on the inner
+    face 204 / 142; a clash after writing 171 / 257 (open question 47);
+    a plate that cannot get its holding bolts 90 / 283; a plate running
+    into a part 38 / 289; bolts joining nothing 68 / 142; nothing to
+    lay out 228; a clash left 104; the pull-back 34 / 79; an end too
+    short 0 / 90; a splice cover 20 / 14. Taken away one after the
+    other — a leg off its flange, built-up members, a clash after
+    writing, the inner face, a plate into a part, a plate not held,
+    nothing to lay out, bolts joining nothing, a clash left, the
+    pull-back, too short, a splice cover — they would make 853, 387,
+    254, 286, 246, 293, 228, 159, 104, 89, 90 and 34 joints whole.
+    Against the count before (2026-12-03, then 3 790 whole: a leg off
+    its flange 821 / 739, bolts joining nothing 116 / 147, a clash
+    after writing 157 / 262, the pull-back 22 / 79): the ends 10° to
+    20° off a run are laid out or left with a reason of their own (a
+    leg off its flange, the pull-back) instead of bolts joining
+    nothing. What a person checks is led by the ends a few degrees off
+    their flange (250 joints at most 5° off, most of them refused by
+    one practice value), the plans' members more than 20° off (309),
+    the built-up members (320) and the clashes after writing (171).
   - (Stacking as a practice option, 25: built 2026-12-02, above.) The shared
     bolt's limit a practice value (26). (The earlier layout taken out on
     a tick, 16: built 2026-11-29.) (One end flat, plates at the other, 20: read and
@@ -6390,6 +6428,70 @@ only where it helps):
       the level names wait for decision 29's plate, which reaches the
       ends more than a few degrees off that no name can. **Measured
       again with question 41's two rules (2026-12-03):** With 10° weighed member-wide on top of them no joint more whole (3 457 as without it), 8 joints better and none worse, 8 ends more on 16 plates more, the run about a quarter longer; 12 of the 280 ends never named are laid out. The level names stay off.
+  46. **Ends at most 5° off their flange refused for their own line:
+      a wider practice value?** At 157 of the 251 joints whose only
+      cause is a leg at most 5° off its flange, every end left is
+      refused by one rule: its own line runs more than 2° out of the
+      flange's face (decision 19; the detailing practice's
+      `limits.pull_in_line_deg`, which a practice may set from 0° to
+      5°). By the largest line among a joint's ends, a limit of 2.5°
+      could reach at most 55 of these joints, 3° at most 141, 4° 145,
+      5° 157 (344 ends in all name the limit: 146 up to 2.5°, 283 up
+      to 3°). **Measured as a whole run with 3°** against
+      the default: joints whole 3 829 → 3 942 (118 gained, 5 lost;
+      61.9 % of the 6 365 the layout can lay out), 216 joints better
+      and 25 worse, 149 bent plates fewer, no clash more left, no more
+      time. Recommended: the default stays 2° until decided — decision
+      19 says only a twist is pulled in, and how far an end's line may
+      be pulled into the face by its bolts (at 3° about 5 mm in 100 mm
+      of its length) is fabrication practice, not something the
+      program can settle. A practice that accepts it sets
+      `limits.pull_in_line_deg` to 3 today, with the result measured
+      above. If 3° is wanted as the default, it is one value: 118
+      joints gained and 5 lost on the eight towers; beyond 3° almost
+      nothing more is reached (16 joints at most up to 5°).
+  47. **Clashes after writing: the holding bolts and the outline of a
+      plate placed clear of every member's solid from the start?** A
+      clash after writing is the only cause at 171 joints (a cause at
+      428). Traced on two towers, 37 of 61 such rows run into a member
+      the plan of the plane does not place at that joint — one running
+      on through it, a leg's other piece, a member left as it is — and
+      in none of the 12 rows of a holding bolt's head against a member
+      is that member on the plate itself; 151 of the 164 depths said
+      are more than 2 mm, so few are near misses. Recommended: build it as the next step — the
+      plan of a plane given the solids of the members it does not move
+      (the search for holding bolts already avoids what a first plan
+      ran into; it would take them from the start, and the outline
+      would be cut clear of them), measured for its time before it is
+      on by default. It reaches at most the joints whose clash is of
+      that kind (about three in five of the rows traced), not the
+      plate against plate of two planes (11 of 61).
+  48. **The checks take a steep bracing for the joint's leg (the same
+      fallback the hold rule left): by class there too?** Where a
+      joint has no member of class leg, the checks take every member
+      within 30° of vertical for the joint's leg. At 1 945 joints of
+      the eight towers that is a member of class bracing, redundant or
+      crossing, and in three places the answer is **not on the safe
+      side**: (a) no riders' forces are added to the end bolts of such
+      a member although it ends at the joint (753 members at 734
+      joints, 1 715 ends bolted onto them; the riders together have
+      more bolts than the member's own end at 495); (b) a plate
+      carrying such a member's end counts as held by it (120 plates
+      with no bolts of their own; nothing is said for them); (c) plate
+      buckling's free length stops at its bolt (4 plates, length over
+      thickness 38 → 43). No check was changed. Recommended: the checks
+      take the joint's legs as the hold rule does — never a member of
+      class bracing, redundant or crossing — so that (a) the riders
+      are added (the end bolts' rows of those 753 members rise; the
+      code plugins read the same groups and adapt, no plugin rule
+      changes), (b) the 120 plates get the note of a plate held by
+      nothing, (c) the free length runs on; all three stricter. The
+      **core** has the same fallback where it works out what an end
+      bolts onto (`member_ends::joint_leg`: 2 320 ends bolt onto such
+      a member by it alone; 138 of the ends whose bolts join nothing
+      are hangers or posts other ends are laid onto): changing it
+      changes what the layout plans at those joints — a core change,
+      asked here, recommended only after it is measured on a copy.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not

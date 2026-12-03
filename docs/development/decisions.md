@@ -8,6 +8,47 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-03 (joint layout: the largest causes left traced — the rule that refused a pull-in said, an end 10° to 20° off a run bolts onto it; L34)
+
+- **Decision (2026-11-28):** "Go ahead with recommendations" — an end
+  up to 5° off its flange is bolted flat, pulled in (decision 5), and
+  only a twist is pulled in (decision 19, 2026-11-29: the end's own
+  line at most 2° out of the face, a practice value). No new decision
+  here: this entry is what was traced and built within them (roadmap
+  O44 L34;
+  [theory](../theory/joint-layout.md#an-end-left-a-few-degrees-off-its-flange-which-rule-of-the-pull-in-refused-it)).
+- **Traced** on the eight private towers: (1) the 251 joints whose only
+  cause is a leg at most 5° off its flange — no end is refused by a
+  clearance, a slot or a pack; the line's limit refuses every end left
+  at 157 of them, then come a built-up member's inner face, another end
+  bolting onto the end and more than two bolts; (2) the bolts joining
+  nothing — 48 ends 18° off a member running through, taken as in line
+  with it within 20° where the program calls members in line within
+  10° everywhere else; the rest hangers and posts taken for the
+  joint's leg, pieces in line not confirmed one part, legs' ends with
+  no splice; (3) the clashes after writing — mostly a part of the
+  layout against a member the plan of the plane does not place; (4)
+  the checks' side of the legs' fallback — not on the safe side in
+  three places (riders left out at 753 members, 120 plates counted as
+  held, 4 free lengths).
+- **Built (in active development, not approved yet):** the row of an
+  end left at most 5° off says which rule of the pull-in refused it
+  (`LayoutSettings::pull_refused_said`, on; words only); an end is in
+  line with the member it would bolt onto within 10°
+  (`LayoutSettings::end_in_line`, `END_IN_LINE` =
+  `joint_classes::IN_LINE_DEG`; `ohl-structure-layout run --end-in-line
+  20` gives the run of before) — no new value: the program's own angle
+  for "in line". On the safe side: ends that were left are laid out,
+  each checked as every end bolted directly. Nothing built for (3) and
+  (4): open questions 47 and 48; the line's limit is open question 46.
+- **Measured** (eight private towers, against the step before): joints whole 3 790 → 3 829 (48 gained, 9 lost: 6 had been counted whole with an end that nothing joined, 3 are laid out worse; 60.2 % of the 6 365 joints the layout can lay out, 59.5 % before); 128 joints better, 23 worse; ends laid out 13 633 → 13 748; plates 5 522 → 5 557; bolts joining nothing the only cause at 116 → 68 joints; clashes left after writing 257 at 116 joints → 245 at 104; processor time 3 248 → 2 937 s (within the scatter). Both settings as before: the files of before byte for
+  byte (two towers).
+- Interfaces: `LayoutSettings::pull_refused_said` (new, on),
+  `LayoutSettings::end_in_line` (new, 10°), `NOT_PULLED_WHY`,
+  `END_IN_LINE`, `END_IN_LINE_BEFORE` (new), `ohl-structure-layout run
+  --end-in-line` (new). No file format, check, core or plugin rule
+  changed.
+
 ## 2026-12-03 (joint layout: the joint's legs for the plates' hold rule — a steep bracing is none; L34, question 43's second half)
 
 - **Decision (2026-11-28):** "Go ahead with recommendations" — a joint
