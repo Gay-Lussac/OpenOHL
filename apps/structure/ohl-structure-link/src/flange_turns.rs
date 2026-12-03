@@ -55,8 +55,8 @@ use toml_edit::DocumentMut;
 
 use crate::layout_run::{LayoutRecord, LayoutRun, RunAsk, lay_out_plain, put_roll};
 use crate::weighed_turns::{
-    Counts, TurnCandidate, TurnRoll, WEIGH_ROUNDS, WeighedTurn, counts_of, helps, knock_on,
-    roll_radians, roll_text, roll_written,
+    Counts, TurnCandidate, TurnRoll, WEIGH_ROUNDS, WeighedTurn, counts_of, helps, helps_sum,
+    honest_counts, knock_on, knock_on_sum, roll_radians, roll_text, roll_written, rolls_in,
 };
 
 /// The reason the plan gives for an end whose outstanding leg points into
@@ -71,6 +71,13 @@ pub const QUARTER: &str = "quarter";
 pub const OFFERED: &str = "offered";
 /// A row's kind: weighed, neither turn helps (left).
 pub const NONE: &str = "none";
+
+/// (O44 L34, decision 30) In the words of a row of kind [`NONE`]: the
+/// member's turns were weighed as a sum over its joints too
+/// ([`crate::LayoutSettings::flange_sum`]) — it is not weighed again. A
+/// row without these words, written before the rule or with it off, is
+/// weighed once more by a run with the rule on.
+pub const SUM_TRIED: &str = "as a sum over its joints";
 
 /// A member weighed for its outstanding leg pointing into the flange (the
 /// layout record's `flange_turns`).
@@ -225,12 +232,16 @@ fn candidates(
         if !x.nodes.iter().all(|n| targets.contains(n)) {
             continue;
         }
-        if rec
+        // (O44 L34, decision 30: a member left before — neither turn
+        // helped, each joint no worse — weighed once more, as a sum.)
+        match rec
             .flange_turns
             .get(&m)
-            .is_some_and(|r| r.current(&t, &rec.rolled, &m))
+            .filter(|r| r.current(&t, &rec.rolled, &m))
         {
-            continue;
+            Some(r) if s.flange_sum && r.kind == NONE && !r.words.contains(SUM_TRIED) => {}
+            Some(_) => continue,
+            None => {}
         }
         // Not a leg or chord.
         let class = x
@@ -533,6 +544,23 @@ fn weigh_flange_pass(
     // a joint elsewhere was worse where a member turned otherwise meets.)
     type Tried = (Way, (usize, usize), Vec<String>, bool);
     let mut tried_with: BTreeMap<usize, Vec<Tried>> = BTreeMap::new();
+    // (O44 L34, decision 30, [`crate::LayoutSettings::flange_sum`]) The
+    // weighing as a sum: the joints counted honestly, and each member's
+    // ways that lay out more ends in all over its joints with no joint
+    // that was whole lost: (ends, plates).
+    let at_h = |by: &BTreeMap<String, Counts>, k: usize| -> Vec<Counts> {
+        reach[k]
+            .iter()
+            .map(|j| by.get(j).copied().unwrap_or_default())
+            .collect()
+    };
+    let honest0 = if s.flange_sum {
+        Some(honest_counts(&r0, ask)?)
+    } else {
+        None
+    };
+    type PassingSum = (Way, (usize, usize));
+    let mut passing_sum: BTreeMap<usize, Vec<PassingSum>> = BTreeMap::new();
     for way in [Way::Half, Way::QuarterPlus, Way::QuarterMinus] {
         let turned: BTreeMap<usize, Way> = cands
             .iter()
@@ -556,6 +584,15 @@ fn weigh_flange_pass(
             &at_joint,
             &nodes_of,
         )?;
+        if let Some(h0) = &honest0 {
+            let h = honest_counts(&r, ask)?;
+            for &k in &tried {
+                let (b, a) = (at_h(h0, k), at_h(&h, k));
+                if cands[k].auto && helps_sum(&b, &a) {
+                    passing_sum.entry(k).or_default().push((way, sum(&a)));
+                }
+            }
+        }
         for &k in &tried {
             let (b, a) = (at(&r0, k), at(&r, k));
             tried_with.entry(k).or_default().push((
@@ -639,7 +676,109 @@ fn weigh_flange_pass(
         }
         tried = keep;
     }
+    // 3b. (O44 L34, decision 30) The turns refused weighed once more as a
+    // sum over the member's joints: on the layout with the turns kept
+    // above, each such member's best way (the most ends, then the half
+    // turn, then the fewer plates) laid out together, each kept while its
+    // joints lay out more ends in all and none that was whole is lost, and
+    // no joint elsewhere is laid out worse where a member the layout
+    // turned otherwise meets its joints — weighed again with those still
+    // kept until they agree. None kept where a joint that was whole is
+    // lost elsewhere and no turn accounts for it, or where the joints of
+    // the turns kept do not lay out more ends together.
+    let mut kept_sum: BTreeMap<usize, Way> = BTreeMap::new();
+    let mut after_sum: BTreeMap<usize, (Vec<Counts>, Vec<Counts>)> = BTreeMap::new();
+    let mut sum_words: BTreeMap<usize, String> = BTreeMap::new();
+    if s.flange_sum {
+        if kept.is_empty() {
+            last = None;
+        }
+        let mut tried: BTreeMap<usize, Way> = passing_sum
+            .iter()
+            .filter(|(k, _)| !kept.contains_key(k))
+            .filter_map(|(&k, v)| {
+                v.iter()
+                    .min_by_key(|(w, (e, p))| (std::cmp::Reverse(*e), *w != Way::Half, *p, *w))
+                    .map(|(w, _)| (k, *w))
+            })
+            .collect();
+        let was: BTreeSet<usize> = tried.keys().copied().collect();
+        let (base_counts, base_rolls) = match &last {
+            Some(r) => (honest_counts(r, ask)?, rolls_in(&r.text)?),
+            None => (honest0.clone().unwrap_or_default(), rolls_in(&r0.text)?),
+        };
+        for round in 0..=WEIGH_ROUNDS {
+            if tried.is_empty() {
+                break;
+            }
+            let mut all = kept.clone();
+            all.extend(tried.iter().map(|(k, w)| (*k, *w)));
+            let r = lay_out_plain(&text_with(text, &cands, &all, &none_rows)?, ask)?;
+            seconds += r.seconds;
+            layouts += 1;
+            let h = honest_counts(&r, ask)?;
+            let set: BTreeSet<usize> = tried.keys().copied().collect();
+            let (blamed, lost) = knock_on_sum(
+                (&base_counts, &h),
+                (&base_rolls, &rolls_in(&r.text)?),
+                &set,
+                &reach,
+                &at_joint,
+                &nodes_of,
+            );
+            let keep: BTreeMap<usize, Way> = tried
+                .iter()
+                .filter(|(k, _)| {
+                    !blamed.contains(k) && helps_sum(&at_h(&base_counts, **k), &at_h(&h, **k))
+                })
+                .map(|(k, w)| (*k, *w))
+                .collect();
+            if keep == tried {
+                // Their joints together (each counted once): more ends.
+                let joints: BTreeSet<&String> = set.iter().flat_map(|&k| reach[k].iter()).collect();
+                let ends = |by: &BTreeMap<String, Counts>| -> usize {
+                    joints
+                        .iter()
+                        .map(|j| by.get(*j).map_or(0, |c| c.ends))
+                        .sum()
+                };
+                if lost.is_empty() && ends(&h) > ends(&base_counts) {
+                    for &k in &set {
+                        after_sum.insert(k, (at_h(&base_counts, k), at_h(&h, k)));
+                    }
+                    kept_sum = keep;
+                    last = Some(r);
+                } else {
+                    let why = if lost.is_empty() {
+                        "the joints of the turns that pass do not lay out more ends together"
+                            .to_owned()
+                    } else {
+                        format!(
+                            "joint(s) {} that were whole are lost elsewhere with them",
+                            lost.join(", ")
+                        )
+                    };
+                    for &k in &set {
+                        sum_words.insert(k, why.clone());
+                    }
+                }
+                break;
+            }
+            if round == WEIGH_ROUNDS {
+                break;
+            }
+            tried = keep;
+        }
+        for k in was {
+            if !kept_sum.contains_key(&k) {
+                sum_words.entry(k).or_insert_with(|| {
+                    "the turns that pass so did not all still help laid out together".to_owned()
+                });
+            }
+        }
+    }
     // 4. The rows: each member weighed, in words.
+    let mut n_sum = 0;
     let mut rows: BTreeMap<String, FlangeTurnRow> = BTreeMap::new();
     let mut weighed: Vec<WeighedTurn> = Vec::new();
     let mut notes: Vec<String> = Vec::new();
@@ -648,7 +787,51 @@ fn weigh_flange_pass(
         let b = sum(&at(&r0, k));
         let joints = c.reach.join(", ");
         let into = c.at.join(", ");
-        let (row, words, w_after, worse, kept_way) = if let Some(w) = kept.get(&k) {
+        let (row, words, w_after, worse, kept_way) = if let Some(w) = kept_sum.get(&k) {
+            // (Decision 30) Kept as a sum: its joints before and with it.
+            let (hb, ha) = after_sum.get(&k).cloned().unwrap_or_default();
+            let (b, a) = (sum(&hb), sum(&ha));
+            let worse: Vec<String> = hb
+                .iter()
+                .zip(&ha)
+                .zip(&c.reach)
+                .filter(|((b, a), _)| a.worse_than(b))
+                .map(|(_, j)| j.clone())
+                .collect();
+            let words = format!(
+                "{}: its outstanding leg pointed into the flange at {into}: turned {} — kept as \
+                 a sum over its joints (no turn left each joint no worse): its joints {joints} \
+                 lay out {} member end(s) on {} plate(s) (before {} on {}){}, none that was \
+                 whole lost; written in the layout record",
+                c.member,
+                c.turn_words(*w),
+                a.0,
+                a.1,
+                b.0,
+                b.1,
+                if worse.is_empty() {
+                    String::new()
+                } else {
+                    format!(
+                        "; laid out with fewer ends or more plates: {}",
+                        worse.join(", ")
+                    )
+                }
+            );
+            n_sum += 1;
+            (
+                FlangeTurnRow {
+                    before: c.before.clone(),
+                    with: c.with(*w),
+                    kind: w.kind().to_owned(),
+                    words: words.clone(),
+                },
+                words,
+                a,
+                worse,
+                Some(*w),
+            )
+        } else if let Some(w) = kept.get(&k) {
             let (a, worse) = after.get(&k).cloned().unwrap_or_default();
             let a = sum(&a);
             let words = format!(
@@ -731,10 +914,24 @@ fn weigh_flange_pass(
                     }
                 })
                 .collect();
+            // (Decision 30) Weighed as a sum too, said: the row is then
+            // not weighed again.
+            let as_sum = if !s.flange_sum {
+                String::new()
+            } else if !c.auto {
+                format!("; {SUM_TRIED}: not weighed (its roll the designer's)")
+            } else if let Some(why) = sum_words.get(&k) {
+                format!("; {SUM_TRIED}: {why}")
+            } else {
+                format!(
+                    "; {SUM_TRIED}: no turn lays out more ends in all without losing a joint \
+                     that was whole"
+                )
+            };
             let words = format!(
                 "{}: its outstanding leg points into the flange at {into}: neither turn helps \
-                 over its joints {joints} ({} end(s) on {} plate(s) as it is; {}){}; left (a \
-                 stand-off, a welded assembly, later)",
+                 over its joints {joints} ({} end(s) on {} plate(s) as it is; {}){}{as_sum}; \
+                 left (a stand-off, a welded assembly, later)",
                 c.member,
                 b.0,
                 b.1,
@@ -786,6 +983,7 @@ fn weigh_flange_pass(
         .filter(|(_, r)| !r.applied())
         .map(|(m, r)| (m.clone(), r.clone()))
         .collect();
+    kept.extend(kept_sum.iter().map(|(k, w)| (*k, *w)));
     let settled = text_with(text, &cands, &kept, &rows)?;
     let mut out = match last {
         Some(r) if !kept.is_empty() => {
@@ -813,9 +1011,17 @@ fn weigh_flange_pass(
     let mut head = vec![format!(
         "an outstanding leg pointing into the flange (L25): {} member(s) weighed over every \
          joint they reach — half a turn kept at {n_half}, a quarter turn at {n_quarter}, offered \
-         (the roll the designer's) at {n_offered}, neither helps at {n_none}; the weighing laid \
+         (the roll the designer's) at {n_offered}, neither helps at {n_none}{}; the weighing laid \
          the tower out {layouts} more time(s) ({seconds:.1} s, measured)",
-        cands.len()
+        cands.len(),
+        if s.flange_sum {
+            format!(
+                "; a turn kept as a sum over the member's joints (more ends in all, no joint \
+                 that was whole lost) at {n_sum}"
+            )
+        } else {
+            String::new()
+        }
     )];
     head.append(&mut notes);
     out.notes.extend(head.iter().cloned());

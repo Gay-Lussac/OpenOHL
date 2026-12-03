@@ -215,3 +215,118 @@ fn an_unequal_angle_is_turned_a_quarter_only_where_no_leg_is_given() {
     assert!(weighed > 0, "members weighed");
     assert_eq!(quarter, 0, "no quarter turn where the leg is given");
 }
+
+/// Decision 30 (2026-11-29), the member-wide weighing as a sum
+/// ([`LayoutSettings::flange_sum`]): the guard itself — more ends in all
+/// over the member's joints and no joint that was whole lost; one joint
+/// may lose an end where the others gain more.
+#[test]
+fn the_sum_over_a_members_joints_passes_where_one_joint_loses_and_the_others_gain_more() {
+    use crate::weighed_turns::{Counts, helps, helps_sum};
+    let c = |whole, ends, plates| Counts {
+        whole,
+        ends,
+        plates,
+    };
+    // One joint an end fewer, the other two more: refused joint by joint,
+    // kept as a sum.
+    let before = [c(false, 3, 1), c(false, 1, 0)];
+    let after = [c(false, 2, 1), c(false, 3, 0)];
+    assert!(!helps(&before, &after));
+    assert!(helps_sum(&before, &after));
+    // As many ends in all: not kept.
+    assert!(!helps_sum(&before, &[c(false, 2, 1), c(false, 2, 0)]));
+    // A joint that was whole lost: never, whatever the others gain.
+    let before = [c(true, 3, 1), c(false, 1, 0)];
+    assert!(!helps_sum(&before, &[c(false, 2, 1), c(false, 4, 0)]));
+    assert!(helps_sum(&before, &[c(true, 3, 2), c(false, 2, 0)]));
+}
+
+/// Decision 30 on the invented body: off by default (the run as before);
+/// on, the members left ("neither turn helps") are weighed once more as a
+/// sum — also those a run before left —, each row then says so and a run
+/// again weighs none of them again; no joint that was whole is lost and
+/// no fewer member ends are laid out in all than without the rule.
+#[test]
+fn members_left_are_weighed_once_more_as_a_sum_and_not_again() {
+    let text = body();
+    assert!(!settings(true, true).flange_sum, "off by default");
+    let off = run(&text, &settings(true, true), false);
+    let s = LayoutSettings {
+        flange_sum: true,
+        ..settings(true, true)
+    };
+    let none = |t: &str| -> BTreeMap<String, FlangeTurnRow> {
+        LayoutRecord::of(&parse(t))
+            .flange_turns
+            .into_iter()
+            .filter(|(_, r)| r.kind == NONE)
+            .collect()
+    };
+    let left = none(&off.text);
+    assert!(!left.is_empty(), "the invented body leaves members");
+    assert!(
+        left.values()
+            .all(|r| !r.words.contains(crate::flange_turns::SUM_TRIED))
+    );
+    // On the file a run before left: weighed once more.
+    let on = run(&off.text, &s, false);
+    assert!(
+        on.notes
+            .iter()
+            .any(|n| n.contains("a turn kept as a sum over the member's joints")),
+        "{:?}",
+        on.notes
+    );
+    let rec = LayoutRecord::of(&parse(&on.text));
+    for m in left.keys() {
+        let r = &rec.flange_turns[m];
+        assert!(
+            r.applied() || r.words.contains(crate::flange_turns::SUM_TRIED),
+            "{m}: {r:?}"
+        );
+        if r.applied() {
+            assert_eq!(roll(&on.text, m), r.with, "{m}");
+        }
+    }
+    let ask_counts = |r: &crate::LayoutRun| -> (usize, BTreeSet<String>) {
+        (
+            r.joints
+                .iter()
+                .filter(|o| o.written)
+                .map(|o| o.plan.ends.len())
+                .sum(),
+            r.joints
+                .iter()
+                .filter(|o| o.whole())
+                .map(|o| o.joint.clone())
+                .collect(),
+        )
+    };
+    let (e0, w0) = ask_counts(&off);
+    let (e1, w1) = ask_counts(&on);
+    assert!(e1 >= e0, "{e1} ends against {e0}");
+    assert!(w0.is_subset(&w1), "{:?}", w0.difference(&w1));
+    // A run again: none weighed again, nothing changed.
+    let again = run(&on.text, &s, false);
+    assert!(
+        again
+            .weighed
+            .iter()
+            .all(|w| !crate::weighed_turns::is_flange(&w.kind)),
+        "{:?}",
+        again.notes
+    );
+    assert_eq!(again.text, on.text);
+    // From the file as drawn with the rule on: the same guard holds.
+    let direct = run(&text, &s, false);
+    let (e2, w2) = ask_counts(&direct);
+    assert!(e2 >= e0 && w0.is_subset(&w2), "{e2} {e0}");
+    eprintln!(
+        "sum: ends {e0} -> {e1} (again) / {e2} (direct); kept as a sum: {}",
+        on.weighed
+            .iter()
+            .filter(|w| w.kept && !w.worse.is_empty())
+            .count()
+    );
+}

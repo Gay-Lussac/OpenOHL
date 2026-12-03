@@ -179,3 +179,51 @@ fn the_setting_is_an_input_of_the_plan() {
     assert_ne!(on.plates, off.plates, "{:?}", on.notes);
     assert!(on.ends.len() > off.ends.len(), "{on:?} {off:?}");
 }
+
+/// The run's guard on the rule (O44 L34, decision 31,
+/// [`LayoutSettings::built_up_weighed`]): the plan it falls back to —
+/// `PlanCtx::no_built` — is the plan with the rule off, and a joint the
+/// rule writes clear is kept: the run with the guard is the run without
+/// it (the joint with its plate held by its own bolts lays out more ends
+/// than its plan without them, so it is not planned again).
+#[test]
+fn a_plate_so_held_written_clear_is_kept_by_the_runs_guard() {
+    let text = built_up_leg();
+    assert!(settings(true).built_up_weighed, "on by default");
+    let on = run(&text, &settings(true));
+    let off = run(
+        &text,
+        &LayoutSettings {
+            built_up_weighed: false,
+            ..settings(true)
+        },
+    );
+    assert_eq!(on.text, off.text);
+    assert!(on.joints.iter().find(|o| o.joint == "N2").unwrap().whole());
+    // What the guard weighs it against.
+    let d = joint_details(&text, &library(), &Default::default()).unwrap();
+    let j = d.joint("N2").unwrap();
+    let plan = |no_built: bool, s: &LayoutSettings| {
+        crate::joint_layout::plan_joint_ctx(
+            j,
+            s,
+            &|_, _| None,
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+            crate::joint_layout::NODE_LIMIT,
+            &crate::joint_layout::PlanCtx {
+                no_built,
+                ..Default::default()
+            },
+        )
+    };
+    let (with, without) = (plan(false, &settings(true)), plan(true, &settings(true)));
+    assert!(with.ends.len() > without.ends.len(), "{:?}", without.hand);
+    assert!(
+        with.notes
+            .iter()
+            .any(|n| n.contains(crate::joint_layout::BUILT_UP_HOLD))
+    );
+    assert_eq!(without, plan(false, &settings(false)));
+    assert_eq!(without, plan(true, &settings(false)));
+}

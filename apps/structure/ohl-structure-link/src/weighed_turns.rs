@@ -136,7 +136,15 @@ impl WeighedTurn {
                 self.kind,
                 self.turn
             );
-            return if self.kept {
+            return if self.kept && !self.worse.is_empty() {
+                format!(
+                    "{what}: kept as a sum over its joints — its {} joint(s) lay out {e1} member \
+                     end(s) on {p1} plate(s) (before {e0} on {p0}); joint(s) {} laid out with \
+                     fewer ends or more plates, none that was whole lost",
+                    self.joints.len(),
+                    list(&self.worse)
+                )
+            } else if self.kept {
                 format!(
                     "{what}: kept — its {} joint(s) lay out {e1} member end(s) on {p1} plate(s) \
                      (before {e0} on {p0}), none worse",
@@ -735,6 +743,83 @@ pub(crate) fn helps(before: &[Counts], after: &[Counts]) -> bool {
         return false;
     }
     before.iter().zip(after).any(|(b, a)| a.better_than(b))
+}
+
+/// **The member-wide weighing as a sum** (O44 L34, decision 30 of
+/// 2026-11-29: a refused turn *"weighed once more as a sum over the
+/// member's joints (more ends laid out in all, no joint that was whole
+/// lost)"*): over the joints a member reaches (before, after) more member
+/// ends are laid out in all, and no joint that was whole is no longer so —
+/// a joint of the member may lose an end where its others gain more. The
+/// counts are the honest ones ([`honest_counts`]).
+pub(crate) fn helps_sum(before: &[Counts], after: &[Counts]) -> bool {
+    let ends = |v: &[Counts]| v.iter().map(|c| c.ends).sum::<usize>();
+    !before.iter().zip(after).any(|(b, a)| b.whole && !a.whole) && ends(after) > ends(before)
+}
+
+/// Each joint of run `r` laid out ([`Counts`]), **whole counted honestly**
+/// (O44 L34 step 1, [`crate::not_whole::after_run`]: a joint with a plate
+/// that nothing holds or a clash left as written is not whole) — a copy of
+/// the run looked at as written; the run itself stays as it is.
+pub(crate) fn honest_counts(
+    r: &LayoutRun,
+    ask: &RunAsk<'_>,
+) -> Result<BTreeMap<String, Counts>, String> {
+    let looked = crate::not_whole::after_run(r.clone(), ask)?;
+    Ok(counts_of(&looked)
+        .into_iter()
+        .map(|(j, c)| (j.to_owned(), c))
+        .collect())
+}
+
+/// [`knock_on`] for the weighing as a sum ([`helps_sum`]): the turns of
+/// `tried` (each with the joints it reaches, `reach`) to blame for a joint
+/// **elsewhere** laid out worse in `a` than in `b` — a joint none of the
+/// turn's own (those are in its sum) where a member meets whose roll the
+/// layout wrote otherwise (`rolls` before and after) and that reaches one
+/// of the turn's joints. And the joints that were whole and are no longer
+/// which no turn of `tried` reaches nor is blamed for.
+pub(crate) fn knock_on_sum(
+    (b, a): (&BTreeMap<String, Counts>, &BTreeMap<String, Counts>),
+    (rolls_b, rolls_a): (&BTreeMap<String, String>, &BTreeMap<String, String>),
+    tried: &BTreeSet<usize>,
+    reach: &[Vec<String>],
+    at_joint: &BTreeMap<&str, Vec<&str>>,
+    nodes_of: &BTreeMap<&str, &[String; 2]>,
+) -> (BTreeSet<usize>, Vec<String>) {
+    let mut blamed = BTreeSet::new();
+    let mut lost = Vec::new();
+    for (j, x) in a {
+        let before = b.get(j).copied().unwrap_or_default();
+        if !x.worse_than(&before) {
+            continue;
+        }
+        let mut any = tried.iter().any(|&k| reach[k].iter().any(|n| n == j));
+        let turned = at_joint
+            .get(j.as_str())
+            .into_iter()
+            .flatten()
+            .copied()
+            .filter(|m| rolls_b.get(*m) != rolls_a.get(*m));
+        for m in turned {
+            let Some(ends) = nodes_of.get(m).copied() else {
+                continue;
+            };
+            for &k in tried {
+                if reach[k].iter().any(|n| n == j) {
+                    continue;
+                }
+                if reach[k].iter().any(|n| ends.contains(n)) {
+                    blamed.insert(k);
+                    any = true;
+                }
+            }
+        }
+        if !any && before.whole && !x.whole {
+            lost.push(j.clone());
+        }
+    }
+    (blamed, lost)
 }
 
 /// Each member's roll in the structure file `text`, as written.

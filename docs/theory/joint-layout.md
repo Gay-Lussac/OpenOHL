@@ -7097,18 +7097,35 @@ that are made: the bearing under the holding bolts is taken on the one
 flange they pass through.
 
 **Measured** (the eight private towers, the load tables with one case a
-tower, against the step before): joints whole 3 392 → 3 432 (64 gained, 24 lost); 224 joints better (more ends at 171, as many ends on fewer plates at 53; 75 written that were not) and 68 worse (fewer ends at 44, as many on more plates at 24; 7 no longer written); joints written 5 412 → 5 480; ends laid out 12 710 → 12 932 (282 gained, 60 lost); plates 4 966 → 5 124, of them with bolts of their own 4 472 → 4 697; clashes left after writing 182 → 202 (at 83 → 81 joints); the ends left because what they bolt onto is built up 485 → 263 (the only cause at 138 → 78 joints); the run's processor time 3 296 → 3 237 s (no more: within the scatter between two runs). **The 24 joints no longer whole**: at 16 an end laid out on such a plate runs into another part after writing and is taken back; at 7 a plate planned as a packing under bolts that pass through the flange is found held by nothing as written; at 1 a plate would run into another part — the rule is weighed
-in the plan (the joint's guard keeps the plan with the plate only where it
-lays out more ends, or as many on fewer plates), not yet after writing
-(open question 43). Off (`--no-built-up-holds`, two of the towers): the
-files of before byte for byte.
+tower, against the step before): joints whole 3 392 → 3 432 (64 gained, 24 lost); 224 joints better (more ends at 171, as many ends on fewer plates at 53; 75 written that were not) and 68 worse (fewer ends at 44, as many on more plates at 24; 7 no longer written); joints written 5 412 → 5 480; ends laid out 12 710 → 12 932 (282 gained, 60 lost); plates 4 966 → 5 124, of them with bolts of their own 4 472 → 4 697; clashes left after writing 182 → 202 (at 83 → 81 joints); the ends left because what they bolt onto is built up 485 → 263 (the only cause at 138 → 78 joints); the run's processor time 3 296 → 3 237 s (no more: within the scatter between two runs). **The 24 joints no longer whole**: at 16 an end laid out on such a plate runs into another part after writing and is taken back; at 7 a plate planned as a packing under bolts that pass through the flange is found held by nothing as written; at 1 a plate would run into another part — at that step the rule was
+weighed in the plan only (the joint's guard keeps the plan with the plate
+only where it lays out more ends, or as many on fewer plates). Off
+(`--no-built-up-holds`, two of the towers): the files of before byte for
+byte.
+
+**Weighed by the run too** (2026-12-03, open question 43's
+recommendation, its first half; `LayoutSettings::built_up_weighed`, on;
+`ohl-structure-layout run --built-up-unweighed` turns it off), as the
+plates between a built-up member's angles are (L15, L16), in two ways.
+(1) *The run's guard*: a joint written with such a plate that lays out
+fewer member ends after the checks after writing than its plan without
+the rule lays out, or as many on more plates, is planned again without
+the rule (`PlanCtx::no_built`), and with it again, kept so, where that
+then lays out less (never a third try) — also at a joint L1's guard
+plans as today. (2) *The turns chosen without the rule*: the run weighs
+the members' turns (the half turn of step 2b, the quarter turn, the
+other face of L10) on plans without the rule and makes the plans with it
+afterwards — the newest step never changes a member's roll. Traced first on two of the towers (the 40 joints laid out worse than before the rule, 13 of them no longer whole): 16 have no such plate in their plan at all — 12 of the 13 no longer whole among them: a member meeting them was turned otherwise, on plans that counted an end on such a plate as laid out —; 21 are laid out better than their own plan without the rule (what they lost against the step before lies in those turns too); 2 are laid out worse than their plan without the rule, at joints L1's guard had planned as today; 1 other.
+So the guard alone changes nothing (measured: the written files the same
+byte for byte on all eight towers), and the turns are where the joints
+were lost. **Measured** (the eight private towers, against the rule
+weighed in the plan only): joints whole 3 432 → 3 455 (23 gained, none lost); 69 joints better (more ends at 41, as many ends on fewer plates at 28) and 33 worse (fewer ends at 22, as many on more plates at 11); ends laid out 12 932 → 12 963, plates 5 124 → 5 112, clashes left after writing 202 → 210 (at 81 → 89 joints); the run's processor time 3 375 → 3 322 s (within the scatter between two runs). Against the step before the rule: joints whole 3 392 → 3 455 (64 gained, 1 lost, where it was 64 gained and 24 lost), 205 joints better and 5 worse (it was 224 and 68), ends laid out 12 710 → 12 963.
 
 ![Joint details on an invented K joint whose leg is two angles back to back, before Lay out joint: the two three-bolt diagonals drawn through the leg's angle, in red](../images/structure-tools/built-up-holds-before.png)
 
 ![The same joint after Lay out joint: both diagonals on plate G1 on the outer face of the leg's angle, the plate held by six bolts of its own through that angle's flange](../images/structure-tools/built-up-holds-after.png)
 
-**Still to build** (decision 31's rest): the rule weighed after writing
-too; the plates that would run into another part (the second reason
+**Still to build** (decision 31's rest): the plates that would run into another part (the second reason
 traced); built-up members arriving; a plate joining ends where nothing
 runs through.
 
@@ -7195,6 +7212,7 @@ the same towers:
 | A plate's thickness chosen by the checks where load cases exist (L34, `LayoutSettings::thickness_by_checks`; at most 4 rounds, `plate_by_checks::ROUNDS`) | on | decision 23; without load cases nothing changes but a note; measured on the eight private towers with a load table of one case: 458 ends on a plate made thicker (to 8, 10, 12, 15 or 20 mm), 19 ends refused a bent plate, 160 of 2 285 plates still failing as written, said; joints whole 3 420 to 3 392, plates 5 072 to 4 966; the plate buckling rows failing at a tenth of bolt capacity 117 to 66, the bends 272 to 196 |
 | The earlier layout taken out at the joints the run leaves (L34, `LayoutSettings::take_out_left`) | off | decision 16: nothing of a file is taken out unasked; measured on the eight private towers run again: 579 joints left with an earlier layout (999 plates, 1 052 member ends) — off, the files of before; on, those gone, nothing else changed ([the earlier layout](#the-earlier-layout-at-the-joints-a-run-leaves-decision-16)) |
 | One bolt through two light ends and the flange (L34, `LayoutSettings::shared_bolt`; the grid of the common point 2 mm, at most 80 points worked out in full, the bolts within 1 mm to count as one: the program's values) | on | decision 2; measured on the eight private towers: 51 pairs share a bolt, 50 joints better, none worse, 42 plates fewer (5 041 to 4 999), 8 more joints whole (3 465 to 3 473); off: the files of before, byte for byte; the run 3 % longer (2 886 to 2 983 s of CPU) |
+| A plate on a built-up member's angle held by its own bolts weighed by the run (L34, decision 31, `LayoutSettings::built_up_weighed`: the run's guard, and the members' turns chosen on plans without the rule) | on | open question 43's recommendation, first half; measured on the eight private towers against the rule weighed in the plan only: joints whole 3 432 → 3 455 (23 gained, none lost); 69 joints better (more ends at 41, as many ends on fewer plates at 28) and 33 worse (fewer ends at 22, as many on more plates at 11); ends laid out 12 932 → 12 963, plates 5 124 → 5 112, clashes left after writing 202 → 210 (at 81 → 89 joints); the run's processor time 3 375 → 3 322 s (within the scatter between two runs). Against the step before the rule: joints whole 3 392 → 3 455 (64 gained, 1 lost, where it was 64 gained and 24 lost), 205 joints better and 5 worse (it was 224 and 68), ends laid out 12 710 → 12 963. Off: as on 2026-12-03 before |
 | L1's guard's fallback taken back where it writes the joint worse (L32, `LayoutSettings::guard_taken_back`) | on | measured on the eight private towers (a run without L28 item 1): 65 joints better, 2 worse, the run 11 % longer ([item 2's joints traced](#item-2s-joints-laid-out-worse-traced-l32)); off: as before |
 
 ## The detailing practice (L24)
