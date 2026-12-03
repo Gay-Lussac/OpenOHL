@@ -99,9 +99,11 @@ fn two_light_ends_are_stacked_on_one_bolt_instead_of_a_plate() {
         }
         h.state_mut().open_in_detail(Handle::Joint("N2".into()));
         h.state_mut().focus(crate::layout::Panel::JointView);
-        h.state_mut().joints.yaw = 3.84;
-        h.state_mut().joints.pitch = -0.55;
-        h.state_mut().joints.zoom = 0.55;
+        // (From the side the bolt's head is on: the upper end's leg, the
+        // lower end's leg under it and the flange behind both.)
+        h.state_mut().joints.yaw = 2.6;
+        h.state_mut().joints.pitch = -0.7;
+        h.state_mut().joints.zoom = 0.45;
         h.run_steps(4);
         crate::tool_window_tests::panel_shot(h, name);
     };
@@ -155,6 +157,11 @@ fn two_light_ends_are_stacked_on_one_bolt_instead_of_a_plate() {
             "one bolt drawn at the joint"
         );
     }
+    // The joint's table says the stack in the Onto column.
+    assert!(
+        h.query_all_by_value("L2, on H1").next().is_some(),
+        "the Onto cell of the upper end names the lower end"
+    );
     shot(&mut h, "stack-after");
     h.state_mut().selected = vec![Handle::Member("D1".into())];
     h.run_steps(3);

@@ -1717,6 +1717,7 @@ fn row(
     // Held (continuous: into a member in line of the same section only).
     acts.extend(held_cell(ui, t, j, a));
     // Onto: the members meeting here, the plates and splices here.
+    let stacked_on = t.connection(m, jid).and_then(|c| c.stacked_on.as_deref());
     let ontos: Vec<String> = j
         .arrivals
         .iter()
@@ -1728,9 +1729,24 @@ fn row(
     if let Some(v) = choice(
         ui,
         ("onto", m, jid),
-        tinted(ui, &a.onto, shown(&a.onto, |o| o.clone())),
+        tinted(
+            ui,
+            &a.onto,
+            shown(&a.onto, |o| match stacked_on {
+                // (L34, decision 25) Stacked on another end's leg: said
+                // here, with the member the common bolt goes into.
+                Some(lower) => format!("{o}, on {lower}"),
+                None => o.clone(),
+            }),
+        ),
         &ontos,
-        a.onto.source.words(),
+        &match stacked_on {
+            Some(lower) => format!(
+                "{} — stacked on the leg of {lower}: one bolt through both legs and the flange",
+                a.onto.source.words()
+            ),
+            None => a.onto.source.words().to_owned(),
+        },
     ) {
         acts.push(field("onto", v.map(FieldValue::Word)));
     }
