@@ -97,6 +97,13 @@ struct RunArgs {
     /// laid out again; a bent plate none makes pass is not planned).
     #[arg(long)]
     no_thickness_by_checks: bool,
+    /// O44 L34 (decision 31): no holding bolts for a plate on the outer
+    /// face of a built-up member's angle, as before (by default such a
+    /// plate is bolted through that angle's flange, as many bolts as its
+    /// members' bolts on the larger side; without them it is not planned
+    /// and its ends are left for a hand detail).
+    #[arg(long)]
+    no_built_up_holds: bool,
     /// O44 L34: count a joint written with no end left as whole whatever
     /// its plates and clashes, as before (by default a joint with a plate
     /// that nothing holds or with a clash left is not counted whole).
@@ -230,6 +237,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         solve_left: a.solve_left,
         two_plates: !a.no_two_plates,
         thickness_by_checks: !a.no_thickness_by_checks,
+        built_up_holds: !a.no_built_up_holds,
         whole_honest: !a.whole_as_before,
         pull_flat: a.pull_flat,
         pull_flat_line: a.pull_flat_line,

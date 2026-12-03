@@ -103,6 +103,8 @@ mod body_ui_tests;
 #[cfg(test)]
 mod bolt_grade_ui_tests;
 #[cfg(test)]
+mod built_up_holds_ui_tests;
+#[cfg(test)]
 mod case_editor_tests;
 #[cfg(test)]
 mod glyph_tests;
