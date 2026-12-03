@@ -5734,6 +5734,20 @@ only where it helps):
     built: the rule weighed after writing (open question 43),
     built-up members arriving (open question 44), a plate joining
     ends where nothing runs through.
+  - [x] (2026-12-03) **A plate on a built-up member's angle weighed
+    by the run (decision 31; open question 43's recommendation, first
+    half)**
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-plate-on-a-built-up-members-angle-held-by-its-own-bolts-decision-31-first-part);
+    `LayoutSettings::built_up_weighed`, on; `ohl-structure-layout run
+    --built-up-unweighed`). The run's guard the plates between a
+    built-up member's angles have — a joint written worse with such a
+    plate than its plan without the rule lays out is planned again
+    without it, and with it again where that lays out less — and, as
+    for those plates, the members' turns chosen on plans without the
+    rule. Traced first on two of the towers (the 40 joints laid out worse than before the rule, 13 of them no longer whole): 16 have no such plate in their plan at all — 12 of the 13 no longer whole among them: a member meeting them was turned otherwise, on plans that counted an end on such a plate as laid out —; 21 are laid out better than their own plan without the rule (what they lost against the step before lies in those turns too); 2 are laid out worse than their plan without the rule, at joints L1's guard had planned as today; 1 other. The guard alone changes nothing (the files
+    the same byte for byte); the turns chosen without the rule do.
+    Measured against the rule weighed in the plan only: joints whole 3 432 → 3 455 (23 gained, none lost); 69 joints better (more ends at 41, as many ends on fewer plates at 28) and 33 worse (fewer ends at 22, as many on more plates at 11); ends laid out 12 932 → 12 963, plates 5 124 → 5 112, clashes left after writing 202 → 210 (at 81 → 89 joints); the run's processor time 3 375 → 3 322 s (within the scatter between two runs). Against the step before the rule: joints whole 3 392 → 3 455 (64 gained, 1 lost, where it was 64 gained and 24 lost), 205 joints better and 5 worse (it was 224 and 68), ends laid out 12 710 → 12 963.
+    No file format, check or plugin rule changed.
 
   **Decisions.** The review's ten points (approved 2026-11-28, see
   above): (1) lap first — a light end slid along its own line onto the
@@ -6108,9 +6122,10 @@ only where it helps):
     question 41); a refused half turn weighed
     over the member's joints (30, about 300); built-up members (31, J6's
     rest: 576 — its first part built 2026-12-03, the item above: 42
-    joints more whole; still to build: the rule weighed after writing,
-    built-up members arriving at 329 joints, open questions 43 and
-    44), then a plate joining ends where nothing runs through
+    joints more whole; weighed by the run since 2026-12-03, the item
+    above; still to build: built-up members arriving at 329 joints,
+    open question 44; the packing plates found held by nothing as
+    written, open question 43), then a plate joining ends where nothing runs through
     (129).
 
   **Open questions** (2026-11-29, each with its recommendation):
@@ -6189,14 +6204,18 @@ only where it helps):
       runs into another part after writing and is taken back; 7: a
       plate planned as a packing under bolts through the flange is
       found held by nothing as written; 1: a plate into another part),
-      and leaves 68 joints worse beside 224 better. It is weighed in
-      the plan only. Recommended: keep it on (40 joints more whole,
-      222 ends more); next give it the run's guard the plates between
-      a built-up member's angles have — a joint laid out worse after
-      writing than without the rule is planned again without it —,
+      and leaves 68 joints worse beside 224 better. It was weighed in
+      the plan only. Recommended was: keep it on; next give it the
+      run's guard the plates between a built-up member's angles have,
       then trace the packing plates found unheld as written (the same
       happens at single angles: the only cause at 100 joints before
-      this step).
+      that step). **The first half is built (2026-12-03, the item
+      above)**: the guard alone brings nothing back (the joints lost
+      have no such plate, or are laid out better than their own plan
+      without the rule); the members' turns chosen on plans without
+      the rule do — against the rule weighed in the plan only: joints whole 3 432 → 3 455 (23 gained, none lost); 69 joints better (more ends at 41, as many ends on fewer plates at 28) and 33 worse (fewer ends at 22, as many on more plates at 11); ends laid out 12 932 → 12 963, plates 5 124 → 5 112, clashes left after writing 202 → 210 (at 81 → 89 joints); the run's processor time 3 375 → 3 322 s (within the scatter between two runs). Against the step before the rule: joints whole 3 392 → 3 455 (64 gained, 1 lost, where it was 64 gained and 24 lost), 205 joints better and 5 worse (it was 224 and 68), ends laid out 12 710 → 12 963.
+      Recommended: keep the rule and its weighing on by default; next
+      trace the packing plates found held by nothing as written.
   44. **Built-up members arriving (decision 31, second part).** 329
       joints have only built-up members ending: 584 ends, every one
       two angles back to back (bracing 440, redundants 144; one bolt

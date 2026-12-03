@@ -255,6 +255,20 @@ pub struct LayoutSettings {
     /// planned: its ends were left for a hand detail. On by default; off:
     /// as before.
     pub built_up_holds: bool,
+    /// O44 L34 (decision 31, question 43's recommendation, 2026-12-03): a
+    /// joint written with a plate on a built-up member's angle held by its
+    /// own bolts ([`LayoutSettings::built_up_holds`]) is weighed, after
+    /// the checks after writing, against its plan without that rule — laid
+    /// out with fewer ends, or as many on more plates, it is planned again
+    /// without the rule (`PlanCtx::no_built`), and should that then lay
+    /// out less than the rule did, with it again and kept so (never a
+    /// third try). As the run's guards weigh the plates between a built-up
+    /// member's angles (L15, L16) and the lap first. And, as for those
+    /// plates (L16), the run chooses the members' turns on plans without
+    /// the rule: the newest step never changes a member's roll; the plans
+    /// are made with it afterwards. On by default; off: the rule weighed
+    /// in the plan only (as on 2026-12-03 before).
+    pub built_up_weighed: bool,
     /// L8, 2026-11-21 (L7's proposal 3): a member the run names what it
     /// bolts onto in its planning copy (so that its leg and turn are those
     /// on that member) but does not lay out is drawn without that name
@@ -461,6 +475,24 @@ pub struct LayoutSettings {
     /// where no leg is given), the one laying out more member ends kept,
     /// on a tie the half turn. On by default; off: not tried.
     pub flange_quarter: bool,
+    /// O44 L34 (decision 30 of 2026-11-29: a refused turn *"weighed once
+    /// more as a sum over the member's joints (more ends laid out in all,
+    /// no joint that was whole lost)"*): a member left with an end whose
+    /// outstanding leg points into the flange because neither turn left
+    /// each of its joints no worse ([`LayoutSettings::flange_half`],
+    /// [`LayoutSettings::flange_quarter`]) is weighed once more
+    /// **member-wide**: a turn is kept where the joints the member reaches
+    /// lay out more member ends in all with it and no joint that was whole
+    /// (counted honestly) is lost — one of its joints may lose an end
+    /// where the others gain more —, no joint elsewhere is laid out worse
+    /// where a member the layout turned otherwise meets its joints, and
+    /// the turns so kept still pass laid out together. Where the roll is
+    /// the program's; a roll given by hand is never turned so. A member
+    /// weighed so is not weighed again (its row says so). Each weighing is
+    /// whole layouts more (measured and said in the run's notes). Off by
+    /// default; on: also the members a run before left are weighed once
+    /// more.
+    pub flange_sum: bool,
     /// O44 L24 (the detailing practice's fabrication order without
     /// `welded`): an end no roll lays flat may go onto a plate in its own
     /// plane welded to the flat plate (step 4). **Off by default** since
@@ -706,6 +738,21 @@ pub struct LayoutSettings {
     /// (a member's roll decided anew moves its other ends), so it is an
     /// option to try, not the program's rule.
     pub level_near: f64,
+    /// O44 L34 (decisions 29 and 30): the names of
+    /// [`LayoutSettings::level_near`] **weighed member-wide** before the
+    /// run (`level_weighed.rs`): the tower laid out without the rule
+    /// and with it, and a member so named kept only where the joints it
+    /// reaches lay out more member ends in all with the rule and none that
+    /// was whole is lost (decision 30's sum, as for a refused half turn);
+    /// the others are not named so ([`LayoutSettings::level_near_not`]),
+    /// weighed again until those kept agree. Whole layouts more (said in
+    /// the run's notes). On by default (it does nothing while
+    /// [`LayoutSettings::level_near`] is off); off: the names weighed
+    /// joint by joint only, as first built.
+    pub level_near_weighed: bool,
+    /// O44 L34: the members never named by [`LayoutSettings::level_near`]
+    /// (the member-wide weighing's refusals; empty: none).
+    pub level_near_not: BTreeSet<String>,
     /// O44 L34 step 3 (decision 7 of 2026-11-28: a plate's
     /// holding bolts *"at least the members' bolts on the larger side"*; a
     /// plate that cannot get them is not planned). On by default since it
@@ -943,6 +990,7 @@ impl Default for LayoutSettings {
             hold_plates: true,
             built_up_plates: true,
             built_up_holds: true,
+            built_up_weighed: true,
             as_drawn: true,
             partner_bolts: true,
             reach_clear: true,
@@ -965,6 +1013,7 @@ impl Default for LayoutSettings {
             holds_clear: true,
             flange_half: true,
             flange_quarter: true,
+            flange_sum: false,
             own_plane_welded: false,
             solve_left: false,
             host_flat: true,
@@ -992,6 +1041,8 @@ impl Default for LayoutSettings {
             shared_bolt: true,
             stack_light: false,
             level_near: 0.0,
+            level_near_weighed: true,
+            level_near_not: BTreeSet::new(),
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,
             pull_flat: PULL_FLAT_START,
@@ -3348,6 +3399,13 @@ pub(crate) struct PlanCtx {
     /// plate) — a lap is kept only where the joint is written no worse
     /// with it.
     pub no_lap: bool,
+    /// Planned without the holding bolts of a plate on a built-up member's
+    /// angle (O44 L34, decision 31, [`LayoutSettings::built_up_weighed`]):
+    /// the run's guard found the joint laid out with fewer ends after
+    /// writing with them than without, or as many on more plates (an end
+    /// on such a plate running into another part after writing, a plate
+    /// found held by nothing as written).
+    pub no_built: bool,
     /// (O44 L34, decision 23) Member → (thickness, m; why): the plate that
     /// member's end lies on is at least that thick — asked by the checks
     /// with the load cases' forces after a run
@@ -3441,9 +3499,13 @@ fn plan_joint_ctx_work(
     let level_off = ctx.no_level && (s.level_plates || s.own_offset_analysed);
     // (L34) Without the lap first.
     let lap_off = ctx.no_lap && s.lap_first;
-    let s = if l11_off || between_off || level_off || lap_off {
+    // (L34, decision 31) Without the holding bolts of a plate on a
+    // built-up member's angle.
+    let built_off = ctx.no_built && s.built_up_holds;
+    let s = if l11_off || between_off || level_off || lap_off || built_off {
         plain = LayoutSettings {
             lap_first: s.lap_first && !lap_off,
+            built_up_holds: s.built_up_holds && !built_off,
             plate_shift: s.plate_shift && !l11_off,
             both_faces: s.both_faces && !l11_off,
             between_plates: s.between_plates && !between_off,
@@ -6516,10 +6578,15 @@ pub fn hosts_to_name(j: &JointDetail) -> Vec<(String, String)> {
 /// of which its axis lies (`host_ending_in_plane`), before today's
 /// choice.
 pub fn hosts_to_name_by(j: &JointDetail, s: &LayoutSettings) -> Vec<(String, String)> {
-    named_hosts(j, s.plane_hosts, s.level_plates, s.level_near)
-        .into_iter()
-        .map(|(m, h, _)| (m, h))
-        .collect()
+    named_hosts(
+        j,
+        s.plane_hosts,
+        s.level_plates,
+        (s.level_near, &s.level_near_not),
+    )
+    .into_iter()
+    .map(|(m, h, _)| (m, h))
+    .collect()
 }
 
 /// [`hosts_to_name_by`]'s names, each with whether it is L13's (a member
@@ -6530,7 +6597,7 @@ pub(crate) fn named_hosts(
     j: &JointDetail,
     plane_hosts: bool,
     level: bool,
-    near: f64,
+    near: (f64, &BTreeSet<String>),
 ) -> Vec<(String, String, bool)> {
     let first = named_hosts_except(j, plane_hosts, level, near, &BTreeSet::new());
     // (No chain of such names: an end another is named onto by its plane
@@ -6548,7 +6615,7 @@ fn named_hosts_except(
     j: &JointDetail,
     plane_hosts: bool,
     level_plates: bool,
-    near_off: f64,
+    (near_off, near_not): (f64, &BTreeSet<String>),
     keep: &BTreeSet<String>,
 ) -> Vec<(String, String, bool)> {
     let find = |m: &str| j.arrivals.iter().find(|a| a.member == m);
@@ -6640,6 +6707,7 @@ fn named_hosts_except(
                         && level
                         && !in_line
                         && !keep.contains(&a.member)
+                        && !near_not.contains(&a.member)
                         && h0.is_none_or(|h| plane_off(a, h) > LEVEL_PLATE_FROM)
                         && let Some(h) = host_ending_within(&j.arrivals, a, near_off)
                     {

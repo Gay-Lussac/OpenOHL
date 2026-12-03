@@ -8,6 +8,32 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-03 (joint layout: a plate on a built-up member's angle weighed by the run — decision 31, L34)
+
+- **Built (2026-12-03)**, in active development, not approved yet,
+  within decision 31 (roadmap O44 L34, open question 43's
+  recommendation, first half;
+  [theory](../theory/joint-layout.md#a-plate-on-a-built-up-members-angle-held-by-its-own-bolts-decision-31-first-part)):
+  the rule of the entry below is weighed by the run too
+  (`LayoutSettings::built_up_weighed`, on; `ohl-structure-layout run
+  --built-up-unweighed`) — (1) the run's guard: a joint written with
+  such a plate that lays out fewer ends after the checks after writing
+  than its plan without the rule, or as many on more plates, is planned
+  again without it (`PlanCtx::no_built`), and with it again where that
+  lays out less; (2) the members' turns are chosen on plans without
+  the rule, the plans made with it afterwards (as for the plates
+  between a built-up member's angles, L16).
+- **Traced first**: traced first on two of the towers (the 40 joints laid out worse than before the rule, 13 of them no longer whole): 16 have no such plate in their plan at all — 12 of the 13 no longer whole among them: a member meeting them was turned otherwise, on plans that counted an end on such a plate as laid out —; 21 are laid out better than their own plan without the rule (what they lost against the step before lies in those turns too); 2 are laid out worse than their plan without the rule, at joints L1's guard had planned as today; 1 other. The guard alone changes
+  nothing (the written files the same byte for byte on eight private
+  towers); the turns do.
+- **Measured** (eight private towers, against the rule weighed in the
+  plan only): joints whole 3 432 → 3 455 (23 gained, none lost); 69 joints better (more ends at 41, as many ends on fewer plates at 28) and 33 worse (fewer ends at 22, as many on more plates at 11); ends laid out 12 932 → 12 963, plates 5 124 → 5 112, clashes left after writing 202 → 210 (at 81 → 89 joints); the run's processor time 3 375 → 3 322 s (within the scatter between two runs). Against the step before the rule: joints whole 3 392 → 3 455 (64 gained, 1 lost, where it was 64 gained and 24 lost), 205 joints better and 5 worse (it was 224 and 68), ends laid out 12 710 → 12 963.
+- Interfaces: `LayoutSettings::built_up_weighed` (new, on),
+  `PlanCtx::no_built` (new), `ohl-structure-layout run
+  --built-up-unweighed` (new). No file format, check or plugin rule
+  changed. Open question 43 stays open for the packing plates found
+  held by nothing as written.
+
 ## 2026-12-03 (joint layout: a plate on a built-up member's angle held by its own bolts — decision 31's first part, L34)
 
 - **Decision (2026-11-29):** as recommended — built-up members: first

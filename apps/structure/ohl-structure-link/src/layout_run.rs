@@ -1027,9 +1027,25 @@ pub fn lay_out_loads(
 ) -> Result<LayoutRun, String> {
     // (The run's repeated work kept while it lasts: [`crate::memo`].)
     let _kept = crate::memo::Scope::enter();
+    // (L34, decisions 29 and 30) The names onto a level flange a few
+    // degrees out of the plan's plane weighed member-wide first: the run
+    // then made with those kept only.
+    let weighed_near = crate::level_weighed::settle(text, ask)?;
+    let near_ask;
+    let (ask, near_note) = match &weighed_near {
+        Some((s, note)) => {
+            near_ask = RunAsk {
+                settings: s,
+                ..ask.clone()
+            };
+            (&near_ask, Some(note.clone()))
+        }
+        None => (ask, None),
+    };
     // (L24) A detailing practice refused: said in the run's notes (the
     // default used).
     let mut run = lay_out_turns(text, ask)?;
+    run.notes.extend(near_note);
     // (L34, decision 23) A plate's thickness by the checks where load
     // cases exist: the joints concerned laid out again.
     run = crate::plate_by_checks::after_run(run, ask, loads, &lay_out_turns)?;
@@ -1526,7 +1542,7 @@ fn lay_out_once(
             j,
             settings.plane_hosts,
             settings.level_plates,
-            settings.level_near,
+            (settings.level_near, &settings.level_near_not),
         ) {
             let in_line_here = js.iter().any(|x| x.member == m || x.onto == m);
             if in_line_here || joined.contains(m.as_str()) {
@@ -1993,8 +2009,14 @@ fn lay_out_once(
     // (L28: L20 item 2's far-out welded plates left out too where the
     // run is asked to choose the turns without them — the second layout of
     // [`crate::own_turns`].)
+    // (L34, decision 31, [`LayoutSettings::built_up_weighed`]: nor with
+    // the holding bolts of a plate on a built-up member's angle — measured
+    // on private towers, most joints the rule lost had no such plate: a
+    // member meeting them was turned otherwise, on plans that counted an
+    // end on such a plate as laid out.)
     let turn_s = LayoutSettings {
         between_plates: false,
+        built_up_holds: settings.built_up_holds && !settings.built_up_weighed,
         own_offset_analysed: settings.own_offset_analysed && !settings.turns_without_own,
         ..settings.clone()
     };
@@ -2299,6 +2321,10 @@ fn lay_out_once(
                         no_lap: guard.borrow().no_lap.clone(),
                         lap_tried: BTreeMap::new(),
                         lap_kept: guard.borrow().lap_kept.clone(),
+                        built: BTreeMap::new(),
+                        no_built: guard.borrow().no_built.clone(),
+                        built_tried: BTreeMap::new(),
+                        built_kept: guard.borrow().built_kept.clone(),
                     });
                     let turns: BTreeMap<&String, f64> = t.iter().map(|(m, x)| (m, *x)).collect();
                     let p = planned_in(&turns, &turn_s, &scratch)?;
@@ -2774,6 +2800,7 @@ fn lay_out_once(
                         guard.borrow().no_between.contains(joint),
                         guard.borrow().no_level.contains(joint),
                         guard.borrow().no_lap.contains(joint),
+                        guard.borrow().no_built.contains(joint),
                     ],
                 ),
             );
@@ -2986,6 +3013,25 @@ fn lay_out_once(
                         kept34.push(o.joint.clone());
                     }
                 }
+                // O44 L34 (decision 31, the guard's way back): a joint the
+                // guard planned without the holding bolts of a plate on a
+                // built-up member's angle that lays out less after writing
+                // than it did with them — planned with them again, and
+                // kept so (never a third try).
+                let mut kept31: Vec<String> = Vec::new();
+                for o in &outcomes {
+                    let Some(&with) = g.built_tried.get(&o.joint) else {
+                        continue;
+                    };
+                    if g.no_built.contains(&o.joint)
+                        && !back15.contains(&o.joint)
+                        && !kept15.contains(&o.joint)
+                        && !kept34.contains(&o.joint)
+                        && worse(outcome(o), with)
+                    {
+                        kept31.push(o.joint.clone());
+                    }
+                }
                 let mut back: Vec<String> = Vec::new();
                 for o in &outcomes {
                     let Some(&n) = g.changed.get(&o.joint) else {
@@ -2998,6 +3044,7 @@ fn lay_out_once(
                         && !back15.contains(&o.joint)
                         && !kept15.contains(&o.joint)
                         && !kept34.contains(&o.joint)
+                        && !kept31.contains(&o.joint)
                     {
                         back.push(o.joint.clone());
                     }
@@ -3059,6 +3106,7 @@ fn lay_out_once(
                         && !back15.contains(&o.joint)
                         && !kept15.contains(&o.joint)
                         && !kept34.contains(&o.joint)
+                        && !kept31.contains(&o.joint)
                     {
                         back11.push(o.joint.clone());
                     }
@@ -3090,6 +3138,7 @@ fn lay_out_once(
                         && !back15.contains(&o.joint)
                         && !kept15.contains(&o.joint)
                         && !kept34.contains(&o.joint)
+                        && !kept31.contains(&o.joint)
                     {
                         back20.push(o.joint.clone());
                     }
@@ -3115,6 +3164,7 @@ fn lay_out_once(
                         || kept15.contains(j)
                         || back20.contains(j)
                         || kept34.contains(j)
+                        || kept31.contains(j)
                 };
                 let mut back34: Vec<String> = Vec::new();
                 for o in &outcomes {
@@ -3139,6 +3189,41 @@ fn lay_out_once(
                 for j in &kept34 {
                     g.no_lap.remove(j);
                     g.lap_kept.insert(j.clone());
+                    touched.insert(j.clone());
+                }
+                // O44 L34's guard on decision 31
+                // ([`LayoutSettings::built_up_weighed`]): a joint the
+                // holding bolts of a plate on a built-up member's angle
+                // changed laid out with fewer ends than its plan without
+                // them lays out, or as many on more plates (an end on such
+                // a plate running into another part after writing, a plate
+                // found held by nothing as written) — planned again
+                // without them; what it laid out with them kept, to come
+                // back to. After the lap's guard: a joint that one plans
+                // again in this pass is weighed after that.
+                let mut back31: Vec<String> = Vec::new();
+                for o in &outcomes {
+                    let Some(&alt) = g.built.get(&o.joint) else {
+                        continue;
+                    };
+                    let now = outcome(o);
+                    if worse(now, alt)
+                        && !g.no_built.contains(&o.joint)
+                        && !g.built_kept.contains(&o.joint)
+                        && !guarded(&o.joint)
+                        && !back34.contains(&o.joint)
+                    {
+                        back31.push(o.joint.clone());
+                        g.built_tried.insert(o.joint.clone(), now);
+                    }
+                }
+                for j in &back31 {
+                    g.no_built.insert(j.clone());
+                    touched.insert(j.clone());
+                }
+                for j in &kept31 {
+                    g.no_built.remove(j);
+                    g.built_kept.insert(j.clone());
                     touched.insert(j.clone());
                 }
                 for j in &back {
@@ -3168,6 +3253,8 @@ fn lay_out_once(
                     || !back20.is_empty()
                     || !back34.is_empty()
                     || !kept34.is_empty()
+                    || !back31.is_empty()
+                    || !kept31.is_empty()
                 {
                     drop(g);
                     if settings.onto_search {
@@ -3974,17 +4061,17 @@ fn plans_of(
     let mut g = guard.borrow_mut();
     let in_plan = settings.more_plates;
     let ctx_with =
-        |j: &str, f: [bool; 5]| ctx_of(settings, order, j, (&BTreeSet::new(), &BTreeSet::new()), f);
+        |j: &str, f: [bool; 6]| ctx_of(settings, order, j, (&BTreeSet::new(), &BTreeSet::new()), f);
     // (Speed only, 2026-11-28: the plans the pass below asks for at every
     // joint — its own, and today's for the guard — worked out side by side
     // on the machine's cores first and kept ([`crate::memo::warm`]); the
     // pass itself in its order, as before, finds them. Which joints take a
     // plan of their kind is known without planning: the first of a kind in
     // the order plans.)
-    let warmed: BTreeMap<(&str, [bool; 5]), crate::memo::Key> = {
+    let warmed: BTreeMap<(&str, [bool; 6]), crate::memo::Key> = {
         let mut will_plan: BTreeSet<&str> = BTreeSet::new();
         let mut items: Vec<(&crate::JointDetail, Vec<crate::joint_layout::PlanCtx>)> = Vec::new();
-        let mut flags: Vec<Vec<[bool; 5]>> = Vec::new();
+        let mut flags: Vec<Vec<[bool; 6]>> = Vec::new();
         for j in &joints {
             let f = [
                 g.plain.contains(&j.id),
@@ -3992,6 +4079,7 @@ fn plans_of(
                 g.no_between.contains(&j.id),
                 g.no_level.contains(&j.id),
                 g.no_lap.contains(&j.id),
+                g.no_built.contains(&j.id),
             ];
             let any = f.iter().any(|x| *x) || settings.by_checks.asks_at(&j.id);
             let mapped = !any
@@ -4006,7 +4094,7 @@ fn plans_of(
                 }
             }
             if in_plan && !f[0] {
-                fs.push([true, f[1], f[2], f[3], f[4]]);
+                fs.push([true, f[1], f[2], f[3], f[4], f[5]]);
             }
             if !fs.is_empty() {
                 items.push((*j, fs.iter().map(|f| ctx_with(&j.id, *f)).collect()));
@@ -4037,9 +4125,15 @@ fn plans_of(
         let no_between = g.no_between.contains(&j.id);
         let no_level = g.no_level.contains(&j.id);
         let no_lap = g.no_lap.contains(&j.id);
-        let own_with5 =
-            |plain: bool, no_l11: bool, no_between: bool, no_level: bool, no_lap: bool| {
-                let f = [plain, no_l11, no_between, no_level, no_lap];
+        let no_built = g.no_built.contains(&j.id);
+        let own_with6 = |plain: bool,
+                         no_l11: bool,
+                         no_between: bool,
+                         no_level: bool,
+                         no_lap: bool,
+                         no_built: bool| {
+            let f = [plain, no_l11, no_between, no_level, no_lap, no_built];
+            {
                 crate::joint_layout::plan_joint_ctx_keyed(
                     warmed.get(&(j.id.as_str(), f)).copied(),
                     j,
@@ -4050,6 +4144,11 @@ fn plans_of(
                     crate::joint_layout::NODE_LIMIT,
                     &ctx_with(&j.id, f),
                 )
+            }
+        };
+        let own_with5 =
+            |plain: bool, no_l11: bool, no_between: bool, no_level: bool, no_lap: bool| {
+                own_with6(plain, no_l11, no_between, no_level, no_lap, no_built)
             };
         let own_with4 = |plain: bool, no_l11: bool, no_between: bool, no_level: bool| {
             own_with5(plain, no_l11, no_between, no_level, no_lap)
@@ -4064,7 +4163,9 @@ fn plans_of(
         let asked = settings.by_checks.asks_at(&j.id);
         let mut p = match kinds
             .get(&j.id)
-            .filter(|_| !plain && !no_l11 && !no_between && !no_level && !no_lap && !asked)
+            .filter(|_| {
+                !plain && !no_l11 && !no_between && !no_level && !no_lap && !no_built && !asked
+            })
             .and_then(|l| planned.get(&l.of).map(|p| (l, p)))
         {
             Some((l, rep)) => {
@@ -4076,7 +4177,7 @@ fn plans_of(
             }
             None => {
                 let p = own(plain);
-                if !plain && !no_l11 && !no_between && !no_level && !no_lap && !asked {
+                if !plain && !no_l11 && !no_between && !no_level && !no_lap && !no_built && !asked {
                     planned.insert(j.id.clone(), p.clone());
                 }
                 p
@@ -4184,6 +4285,28 @@ fn plans_of(
                     .insert(j.id.clone(), (pre.ends.len(), pre.plates.len()));
             }
         }
+        // O44 L34 (decision 31, [`LayoutSettings::built_up_weighed`]): the
+        // plan without the holding bolts of a plate on a built-up member's
+        // angle, for the guard (only where a plate has them).
+        // (The entry of a pass before, planned otherwise, out first.)
+        // (Also at a joint planned as today, L1's guard: its plan keeps
+        // the rule.)
+        if !no_built {
+            g.built.remove(&j.id);
+        }
+        if !no_built
+            && settings.built_up_holds
+            && settings.built_up_weighed
+            && p.notes
+                .iter()
+                .any(|n| n.contains(crate::joint_layout::BUILT_UP_HOLD))
+        {
+            let pre = own_with6(plain, no_l11, no_between, no_level, no_lap, true);
+            if pre.ends != p.ends || pre.plates != p.plates {
+                g.built
+                    .insert(j.id.clone(), (pre.ends.len(), pre.plates.len()));
+            }
+        }
         // L1 (b, c in the plan): today's plan of the joint, for the guard.
         if in_plan && !plain {
             let today = own(true);
@@ -4209,7 +4332,7 @@ fn ctx_of(
     order: &JointOrder,
     j: &str,
     (plated, direct): (&BTreeSet<String>, &BTreeSet<String>),
-    [plain, no_l11, no_between, no_level, no_lap]: [bool; 5],
+    [plain, no_l11, no_between, no_level, no_lap, no_built]: [bool; 6],
 ) -> crate::joint_layout::PlanCtx {
     crate::joint_layout::PlanCtx {
         plated: plated.clone(),
@@ -4220,6 +4343,7 @@ fn ctx_of(
         no_between,
         no_level,
         no_lap,
+        no_built,
         // (L34, decision 23) What the checks asked at this joint.
         thick: settings.by_checks.thick_at(j),
         no_bend: settings.by_checks.no_bend_at(j),
@@ -4293,6 +4417,21 @@ struct Guard {
     /// O44 L34: the joints planned with their laps again (without them
     /// they laid out less), no longer guarded so.
     lap_kept: BTreeSet<String>,
+    /// O44 L34 (decision 31, [`LayoutSettings::built_up_weighed`]): the
+    /// joints whose plan the holding bolts of a plate on a built-up
+    /// member's angle changed, with the ends and plates their plan without
+    /// them lays out; a joint laid out with fewer ends after the clash
+    /// rounds, or as many on more plates, is planned again without them
+    /// ([`Guard::no_built`]).
+    built: BTreeMap<String, (usize, usize)>,
+    /// O44 L34: the joints planned without those holding bolts.
+    no_built: BTreeSet<String>,
+    /// O44 L34: the joints planned without them by the guard, with the
+    /// ends and plates they laid out with them after writing.
+    built_tried: BTreeMap<String, (usize, usize)>,
+    /// O44 L34: the joints planned with them again (without them they
+    /// laid out less), no longer guarded so.
+    built_kept: BTreeSet<String>,
 }
 
 /// Join `x` at joint `j` written into `doc` (its end's `kind` and `onto`,

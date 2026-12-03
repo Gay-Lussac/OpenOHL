@@ -118,6 +118,7 @@ mod leg_splices_tests;
 mod level_near_tests;
 #[cfg(test)]
 mod level_plate_tests;
+mod level_weighed;
 mod memo;
 #[cfg(test)]
 mod memo_tests;

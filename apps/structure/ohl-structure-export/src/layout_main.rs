@@ -104,6 +104,21 @@ struct RunArgs {
     /// and its ends are left for a hand detail).
     #[arg(long)]
     no_built_up_holds: bool,
+    /// O44 L34 (decision 31): the plates on a built-up member's angle
+    /// held by their own bolts weighed in the plan only, as on 2026-12-03
+    /// before (by default a joint written with such a plate that lays out
+    /// fewer ends after the checks after writing than its plan without
+    /// the rule, or as many on more plates, is planned again without it).
+    #[arg(long)]
+    built_up_unweighed: bool,
+    /// O44 L34 (decision 30): a member left with an end whose outstanding
+    /// leg points into the flange because neither turn left each of its
+    /// joints no worse is weighed once more as a sum over its joints — a
+    /// turn kept where they lay out more member ends in all and no joint
+    /// that was whole is lost (whole layouts more: the run takes several
+    /// times as long where members are weighed so).
+    #[arg(long)]
+    flange_sum: bool,
     /// O44 L34: count a joint written with no end left as whole whatever
     /// its plates and clashes, as before (by default a joint with a plate
     /// that nothing holds or with a clash left is not counted whole).
@@ -146,6 +161,13 @@ struct RunArgs {
     /// files are then those of before 2026-12-03.
     #[arg(long, default_value_t = 0.0)]
     level_near: f64,
+    /// O44 L34 (decisions 29 and 30): the names of `--level-near` weighed
+    /// joint by joint only, as first built (by default they are weighed
+    /// member-wide before the run: a member so named is kept only where
+    /// the joints it reaches lay out more member ends in all and no joint
+    /// that was whole is lost — two or more whole layouts more).
+    #[arg(long)]
+    level_near_unweighed: bool,
     /// O44 L34 (decision 20): a member no one roll lays flat at
     /// all its ends that lies flat at an end which is not its first bottom
     /// up, then out, is turned to lie flat at that first end (said in the
@@ -238,10 +260,13 @@ fn run(a: &RunArgs) -> Result<(), String> {
         two_plates: !a.no_two_plates,
         thickness_by_checks: !a.no_thickness_by_checks,
         built_up_holds: !a.no_built_up_holds,
+        built_up_weighed: !a.built_up_unweighed,
+        flange_sum: a.flange_sum,
         whole_honest: !a.whole_as_before,
         pull_flat: a.pull_flat,
         pull_flat_line: a.pull_flat_line,
         level_near: a.level_near,
+        level_near_weighed: !a.level_near_unweighed,
         first_end_flat: a.first_end_flat,
         take_out_left: a.take_out_left,
         lap_weighed: !a.laps_unweighed,

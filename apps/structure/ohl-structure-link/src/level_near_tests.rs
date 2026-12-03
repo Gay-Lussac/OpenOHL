@@ -162,3 +162,69 @@ fn the_run_lays_the_diagonal_onto_the_tilted_horizontal_or_says_why_and_again_ch
         }
     }
 }
+
+/// Decisions 29 and 30: the names weighed member-wide before the run
+/// ([`crate::level_weighed`], on with the rule): the run says how many
+/// members were weighed and kept, lays out no fewer member ends than
+/// without the rule and loses no joint that was whole; a member refused
+/// is never named so (`level_near_not`), and a member in that list is not
+/// named by [`hosts_to_name_by`]. With the weighing off: the rule as
+/// first built, no such note.
+#[test]
+fn the_names_are_weighed_over_every_joint_the_member_reaches_as_a_sum() {
+    let lib = library();
+    let bolts = Default::default();
+    let text = corner(4.0);
+    let run = |s: &LayoutSettings| {
+        let ask = RunAsk {
+            library: &lib,
+            bolts: &bolts,
+            settings: s,
+            preset_fields: BTreeMap::new(),
+            joints: None,
+            replace_hand: false,
+        };
+        lay_out(&text, &ask).unwrap()
+    };
+    assert!(settings(LEVEL_NEAR_OFF).level_near_weighed, "on by default");
+    let off = run(&settings(0.0));
+    let on = run(&settings(LEVEL_NEAR_OFF));
+    let said = |r: &crate::LayoutRun| {
+        r.notes
+            .iter()
+            .any(|n| n.contains("weighed over every joint its member reaches as a sum"))
+    };
+    assert!(said(&on), "{:?}", on.notes);
+    assert!(!said(&off));
+    let ends = |r: &crate::LayoutRun| -> usize {
+        r.joints
+            .iter()
+            .filter(|o| o.written)
+            .map(|o| o.plan.ends.len())
+            .sum()
+    };
+    assert!(ends(&on) >= ends(&off), "{} {}", ends(&on), ends(&off));
+    for o in off.joints.iter().filter(|o| o.whole()) {
+        assert!(
+            on.joints.iter().any(|x| x.joint == o.joint && x.whole()),
+            "{} lost",
+            o.joint
+        );
+    }
+    let unweighed = run(&LayoutSettings {
+        level_near_weighed: false,
+        ..settings(LEVEL_NEAR_OFF)
+    });
+    assert!(!said(&unweighed));
+    // A member refused is not named.
+    let d = joint_details(&text, &lib, &bolts).unwrap();
+    let not = LayoutSettings {
+        level_near_not: ["G".to_owned()].into_iter().collect(),
+        ..settings(LEVEL_NEAR_OFF)
+    };
+    let names = hosts_to_name_by(d.joint("P").unwrap(), &not);
+    assert!(
+        !names.iter().any(|(m, h)| m == "G" && h == "H"),
+        "{names:?}"
+    );
+}
