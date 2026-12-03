@@ -6412,7 +6412,27 @@ only where it helps):
       the plate (53 ends with the outstanding leg towards the flange);
       (d) for the 280 ends never named, the name a few degrees out
       (question 42) after (a) to (c), since its plans fail as the named
-      ones do.
+      ones do. **Counted again for every plate (2026-12-03, the eight
+      private towers as written, by the rows' own words):** 422 ends
+      are left because their plate would run into a part (the only
+      cause at 53 joints, a cause at 310). At 368 of them the part is
+      a **member of the joint standing in the plate's outline** — (a)'s
+      kind: a built-up member at 233, a single angle at 135 (a bracing
+      123, a leg 9, a crossing member 3); at 81 of the 368 the plate
+      cut short of the work point would be clear but would then lie on
+      less than half a square of the flange's width. The others: a
+      splice's cover or a part not of the joint 29, another plate 24
+      (question 49), a bolt 1. A
+      plate that cannot get its holding bolts leaves 577 ends (the
+      only cause at 86 joints, a cause at 369): no place for the bolts
+      asked inside the plate as planned or grown, clear of the holes,
+      the members' legs and the steel in the way, 480 ends at 319
+      joints; no place for two 80 at 48; a plate on a built-up member
+      with no member flat on it 14; the flange too narrow for a bolt
+      3. Which of the tests refuses the 480 (the outline, the holes,
+      a member standing over the face) is not counted yet: the rows do
+      not say it, and the grown plate's refusal has no words of its
+      own — recommended next: say it in the row, then count.
   42. **The first part's default.** Measured with 10° on eight private towers the rule made no joint whole, 44 joints better and 38 worse, 5 ends more on 30 plates more, 8 clashes more left; with 5° the files were the same. It is therefore off by default (`--level-near 10` turns it on). Recommended: keep it off
       until the plate itself (question 41) is built, then measure both
       together; a practice value later with the other new values.
@@ -6616,6 +6636,8 @@ only where it helps):
       each bolt checked in double shear with both plates' forces, as
       the shared bolt of two light ends, decision 2); (b) where they
       lie side by side on one face, one plate for both planes' ends.
+      Counted in the plan too (2026-12-03): 24 ends are left because
+      their plate would run into another plate already planned.
   50. **The ends left on a flange's inner face: a bent plate round a
       built-up member's angle; smaller holding bolts on a narrow
       leg?** With a bent plate's flat held by as many bolts as its
