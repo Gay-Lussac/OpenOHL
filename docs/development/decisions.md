@@ -8,6 +8,38 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-03 (joint layout: a refused turn weighed once more as a sum over the member's joints — decision 30, L34)
+
+- **Decision (2026-11-29):** as recommended — a refused turn weighed
+  once more as a sum over the member's joints (more ends laid out in
+  all, no joint that was whole lost), measured (roadmap O44 L34,
+  decision 30). **Built (2026-12-03)**, in active development, not
+  approved yet
+  ([theory](../theory/joint-layout.md#a-refused-turn-weighed-once-more-as-a-sum-over-the-members-joints-decision-30)).
+- **The rule** (`LayoutSettings::flange_sum`; `ohl-structure-layout run
+  --flange-sum`): a member left with an end whose outstanding leg
+  points into the flange, no turn leaving each of its joints no worse,
+  is weighed once more member-wide — a turn kept where its joints lay
+  out more member ends in all, no joint that was whole (counted
+  honestly) is lost, no joint elsewhere is laid out worse where a
+  member the layout turned otherwise meets them, and the turns so kept
+  still pass laid out together; only where the roll is the program's;
+  each member once (the row's words say so; a row written before is
+  weighed once more).
+- **Measured** (eight private towers): a turn was kept as a sum at 7 members on 2 of the 8 towers (of the roughly 600 members the weighing left without a turn: with most of them a turn lays out no more ends at all, so the sum has nothing to weigh); joints whole 3 455 → 3 457 (2 gained, none lost); 31 joints better (more ends at 19, as many ends on fewer plates at 12) and 9 worse (fewer ends at 9); ends laid out 12 963 → 12 981 (27 gained, 9 lost), plates 5 112 → 5 120, clashes left after writing 210 at 89 joints as before; the run's processor time 3 322 → 4 156 s (a quarter more: every member left is laid out once more). The gain is small against the time, so the setting stays off by default (open question 45).
+- **The same weighing for decision 29's first part**
+  (`LayoutSettings::level_near_weighed`, on with the rule;
+  `LayoutSettings::level_near_not`; `ohl-structure-layout run
+  --level-near-unweighed`): a member named onto a horizontal a few
+  degrees out of the plan's plane is kept only where its joints pass
+  the same guard against the layout without the rule. Measured with
+  10°: 117 members weighed on the eight private towers, the names kept at 8 of them (all on one tower) and refused at 109 (the member's joints together lay out no more ends, or one of them is laid out worse); 8 joints better (more ends), none worse, joints whole 3 455 as before, ends laid out 12 963 → 12 971, plates 5 112 → 5 128, clashes left after writing 210 at 89 joints as before; the run's processor time 3 322 → 4 078 s (the tower is laid out twice more for the weighing).
+- Interfaces: `LayoutSettings::flange_sum` (new, off),
+  `LayoutSettings::level_near_weighed` (new, on) and `level_near_not`
+  (new, empty), `flange_turns::SUM_TRIED` (the words in a row),
+  `ohl-structure-layout run --flange-sum` and `--level-near-unweighed`
+  (new). No file format, check or plugin rule changed.
+
 ## 2026-12-03 (joint layout: a plate on a built-up member's angle weighed by the run — decision 31, L34)
 
 - **Built (2026-12-03)**, in active development, not approved yet,

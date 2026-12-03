@@ -7002,6 +7002,10 @@ better. `ohl-structure-layout run --level-near 10` turns it on; without
 it the files are those of before byte for byte (run on two of the
 towers).
 
+**Weighed member-wide since 2026-12-03** (decision 30's sum over the
+member's joints, [below](#a-refused-turn-weighed-once-more-as-a-sum-over-the-members-joints-decision-30)):
+with 10°, 117 members weighed on the eight private towers, the names kept at 8 of them (all on one tower) and refused at 109 (the member's joints together lay out no more ends, or one of them is laid out worse); 8 joints better (more ends), none worse, joints whole 3 455 as before, ends laid out 12 963 → 12 971, plates 5 112 → 5 128, clashes left after writing 210 at 89 joints as before; the run's processor time 3 322 → 4 078 s (the tower is laid out twice more for the weighing).
+
 **Still to build** (decision 29's plate itself, open question 41): the
 ends whose plan with a name fails — most of all a plate on the
 horizontal that would run into another part — need the plate laid in the
@@ -7129,6 +7133,71 @@ weighed in the plan only): joints whole 3 432 → 3 455 (23 gained, none lost); 
 traced); built-up members arriving; a plate joining ends where nothing
 runs through.
 
+### A refused turn weighed once more as a sum over the member's joints (decision 30)
+
+(Built 2026-12-03, in active development, not approved yet. **Decision
+(2026-11-29):** as recommended — a refused turn "weighed once more as a
+sum over the member's joints (more ends laid out in all, no joint that
+was whole lost), measured". No file format changes — a row of the layout
+record's `flange_turns` only says more in its words —; no check and no
+code plugin's rule changes.)
+
+A member left with an end whose outstanding leg points into the flange
+is laid out turned by half a turn and by a quarter turn either way, and
+a turn is kept only where **each** joint the member reaches is laid out
+no worse and one better (L25). Decision 30 weighs the members so left
+once more, **member-wide** (`LayoutSettings::flange_sum`;
+`ohl-structure-layout run --flange-sum`):
+
+- **The guard** (`weighed_turns::helps_sum`): over the joints the member
+  reaches, more member ends are laid out in all with the turn, and no
+  joint that was whole is no longer so — one of its joints may lose an
+  end where the others gain more. The joints are counted honestly here
+  (a joint with a plate that nothing holds or a clash left as written is
+  not whole).
+- **Elsewhere** (`weighed_turns::knock_on_sum`): no joint that is none
+  of the member's own is laid out worse where a member the layout turned
+  otherwise meets the member's joints.
+- **Together**: on the layout with the turns kept joint by joint, each
+  member's best way that passes (the most ends, then the half turn, then
+  the fewer plates) is laid out with the others' and weighed again with
+  those still passing until they agree (four rounds at most); none is
+  kept where a joint that was whole is lost elsewhere that no turn
+  accounts for, or where the joints of the turns kept do not lay out
+  more ends together (each joint counted once).
+- **Whose roll**: only where the roll is the program's; a roll given by
+  hand is never turned so (the joint-by-joint turn is still offered).
+- **Once**: the row of a member weighed so says "as a sum over its
+  joints" with the outcome; it is not weighed again. A row written
+  before the rule, or with it off, is weighed once more by a run with
+  the rule on. A turn kept is written as any turn kept (the member's
+  roll, the row with the roll before), its words naming the joints laid
+  out with fewer ends.
+
+This is a count of member ends, not a judgment of the joints' worth: a
+joint that loses an end is one more for a person to detail, the others
+gain; the rule never gives up a joint that was whole. Conservative
+choices: the turn must lay out strictly more ends, and a joint elsewhere
+laid out worse refuses it.
+
+**Measured** (the eight private towers, the load tables with one case a
+tower, against the step before): a turn was kept as a sum at 7 members on 2 of the 8 towers (of the roughly 600 members the weighing left without a turn: with most of them a turn lays out no more ends at all, so the sum has nothing to weigh); joints whole 3 455 → 3 457 (2 gained, none lost); 31 joints better (more ends at 19, as many ends on fewer plates at 12) and 9 worse (fewer ends at 9); ends laid out 12 963 → 12 981 (27 gained, 9 lost), plates 5 112 → 5 120, clashes left after writing 210 at 89 joints as before; the run's processor time 3 322 → 4 156 s (a quarter more: every member left is laid out once more). The gain is small against the time, so the setting stays off by default (open question 45).
+
+**The same weighing for a plan's level ends named onto a horizontal a few
+degrees out of its plane** (decision 29's first part,
+`LayoutSettings::level_near`; `level_weighed.rs`,
+`LayoutSettings::level_near_weighed`, on with the rule;
+`ohl-structure-layout run --level-near-unweighed` turns it off): that
+rule weighed its names joint by joint, while the member's roll decided
+anew moves its ends at its other joints. Now, before the run, the tower
+is laid out without the rule and with it, and a member the rule would
+name is kept only where its joints pass the guard above against the
+layout without the rule; the others are never named so
+(`LayoutSettings::level_near_not`), and the tower is laid out again
+until the members kept agree (four rounds at most; none kept where they
+never agree). The run is then made with the members kept. **Measured**
+with 10°: 117 members weighed on the eight private towers, the names kept at 8 of them (all on one tower) and refused at 109 (the member's joints together lay out no more ends, or one of them is laid out worse); 8 joints better (more ends), none worse, joints whole 3 455 as before, ends laid out 12 963 → 12 971, plates 5 112 → 5 128, clashes left after writing 210 at 89 joints as before; the run's processor time 3 322 → 4 078 s (the tower is laid out twice more for the weighing).
+
 ## The clash check
 
 Every solid at a joint — each member's steel as placed from its cut to
@@ -7213,6 +7282,8 @@ the same towers:
 | The earlier layout taken out at the joints the run leaves (L34, `LayoutSettings::take_out_left`) | off | decision 16: nothing of a file is taken out unasked; measured on the eight private towers run again: 579 joints left with an earlier layout (999 plates, 1 052 member ends) — off, the files of before; on, those gone, nothing else changed ([the earlier layout](#the-earlier-layout-at-the-joints-a-run-leaves-decision-16)) |
 | One bolt through two light ends and the flange (L34, `LayoutSettings::shared_bolt`; the grid of the common point 2 mm, at most 80 points worked out in full, the bolts within 1 mm to count as one: the program's values) | on | decision 2; measured on the eight private towers: 51 pairs share a bolt, 50 joints better, none worse, 42 plates fewer (5 041 to 4 999), 8 more joints whole (3 465 to 3 473); off: the files of before, byte for byte; the run 3 % longer (2 886 to 2 983 s of CPU) |
 | A plate on a built-up member's angle held by its own bolts weighed by the run (L34, decision 31, `LayoutSettings::built_up_weighed`: the run's guard, and the members' turns chosen on plans without the rule) | on | open question 43's recommendation, first half; measured on the eight private towers against the rule weighed in the plan only: joints whole 3 432 → 3 455 (23 gained, none lost); 69 joints better (more ends at 41, as many ends on fewer plates at 28) and 33 worse (fewer ends at 22, as many on more plates at 11); ends laid out 12 932 → 12 963, plates 5 124 → 5 112, clashes left after writing 202 → 210 (at 81 → 89 joints); the run's processor time 3 375 → 3 322 s (within the scatter between two runs). Against the step before the rule: joints whole 3 392 → 3 455 (64 gained, 1 lost, where it was 64 gained and 24 lost), 205 joints better and 5 worse (it was 224 and 68), ends laid out 12 710 → 12 963. Off: as on 2026-12-03 before |
+| A refused turn weighed once more as a sum over the member's joints (L34, decision 30, `LayoutSettings::flange_sum`) | off | decision 30; measured on the eight private towers: a turn was kept as a sum at 7 members on 2 of the 8 towers (of the roughly 600 members the weighing left without a turn: with most of them a turn lays out no more ends at all, so the sum has nothing to weigh); joints whole 3 455 → 3 457 (2 gained, none lost); 31 joints better (more ends at 19, as many ends on fewer plates at 12) and 9 worse (fewer ends at 9); ends laid out 12 963 → 12 981 (27 gained, 9 lost), plates 5 112 → 5 120, clashes left after writing 210 at 89 joints as before; the run's processor time 3 322 → 4 156 s (a quarter more: every member left is laid out once more). |
+| A plan's level ends named onto a horizontal a few degrees out of its plane weighed member-wide (L34, decisions 29 and 30, `LayoutSettings::level_near_weighed`; it does nothing while `level_near` is off) | on | measured with 10° on the eight private towers: 117 members weighed on the eight private towers, the names kept at 8 of them (all on one tower) and refused at 109 (the member's joints together lay out no more ends, or one of them is laid out worse); 8 joints better (more ends), none worse, joints whole 3 455 as before, ends laid out 12 963 → 12 971, plates 5 112 → 5 128, clashes left after writing 210 at 89 joints as before; the run's processor time 3 322 → 4 078 s (the tower is laid out twice more for the weighing). |
 | L1's guard's fallback taken back where it writes the joint worse (L32, `LayoutSettings::guard_taken_back`) | on | measured on the eight private towers (a run without L28 item 1): 65 joints better, 2 worse, the run 11 % longer ([item 2's joints traced](#item-2s-joints-laid-out-worse-traced-l32)); off: as before |
 
 ## The detailing practice (L24)
