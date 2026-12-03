@@ -155,6 +155,8 @@ mod shared_ui_tests;
 #[cfg(test)]
 mod snap_marker_tests;
 #[cfg(test)]
+mod solids_clear_ui_tests;
+#[cfg(test)]
 mod solids_tests;
 #[cfg(test)]
 mod stack_ui_tests;

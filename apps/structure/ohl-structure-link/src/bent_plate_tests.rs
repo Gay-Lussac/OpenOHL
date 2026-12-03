@@ -527,3 +527,60 @@ fn a_plate_bent_twice_reads_draws_weighs_and_is_checked_bend_by_bend() {
         "{bends:?}"
     );
 }
+
+/// [`OVER`] with a post V1–V2 running on through N2 against the outer face
+/// of H's other leg — where the bent plate's flat would lie.
+fn over_with_post(orientation: &str) -> String {
+    format!(
+        "{OVER}\n[[node]]\nid = \"N5\"\npoint = [\"3 m\", \"0 m\", \"1 m\"]\nsupport = \"fixed\"\n\n\
+         [[node]]\nid = \"N6\"\npoint = [\"3 m\", \"0 m\", \"5 m\"]\nsupport = \"fixed\"\n\n\
+         [[member]]\nid = \"V1\"\nnodes = [\"N5\", \"N2\"]\nsection = \"EA-61x7\"\n\
+         orientation = \"{orientation}\"\ndesign = {{ class = \"redundant\" }}\n\n\
+         [[member]]\nid = \"V2\"\nnodes = [\"N2\", \"N6\"]\nsection = \"EA-61x7\"\n\
+         orientation = \"{orientation}\"\ndesign = {{ class = \"redundant\" }}\n\n\
+         [[connection]]\nmember = \"V1\"\njoint = \"N2\"\nkind = \"continuous\"\nonto = \"V2\"\n"
+    )
+    .replace("face = \"inside\"", "face = \"inside\"\nonto = \"H1\"")
+}
+
+/// (O44 L34, open question 47, [`LayoutSettings::solids_clear`]) A bent
+/// plate is placed clear of the joint's steel in the plan: with a post
+/// running on through the joint against the outer face of the other leg,
+/// the plate's flat there would lie in the post's steel — the plate is not
+/// planned and the end says what it would run into. Off, as before: the
+/// plate is planned and written, the check after writing finds it in the
+/// post and takes the end back. (Without the post the plate is planned as
+/// before: the tests above run with the rule on.)
+#[test]
+fn a_bent_plate_keeps_clear_of_a_member_running_on_through_the_joint() {
+    let text = over_with_post("y-x+");
+    let r = run(&text, &settings());
+    let n2 = r.joints.iter().find(|j| j.joint == "N2").unwrap();
+    let row = n2
+        .hand
+        .iter()
+        .find(|h| h.starts_with("P1:"))
+        .unwrap_or_else(|| panic!("{:?} {:?}", n2.hand, n2.plan));
+    assert!(
+        row.contains("a bent plate round that leg does not fit") && row.contains("would run into "),
+        "{row}"
+    );
+    let bent = |p: &crate::joint_layout::JointPlan| {
+        p.plates
+            .iter()
+            .any(|q| q.own.as_ref().is_some_and(|w| w.bend.is_some()))
+    };
+    assert!(!bent(&n2.plan), "{:?}", n2.plan.plates);
+
+    let before = LayoutSettings {
+        solids_clear: false,
+        ..settings()
+    };
+    let r = run(&text, &before);
+    let n2 = r.joints.iter().find(|j| j.joint == "N2").unwrap();
+    let row = n2.hand.iter().find(|h| h.starts_with("P1:")).unwrap();
+    assert!(
+        row.contains("laid out, ") && row.contains("a plate on H"),
+        "{row}"
+    );
+}

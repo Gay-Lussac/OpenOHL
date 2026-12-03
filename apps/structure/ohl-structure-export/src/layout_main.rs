@@ -164,6 +164,15 @@ struct RunArgs {
     /// as before 2026-12-03.
     #[arg(long, default_value_t = ohl_structure_link::END_IN_LINE)]
     end_in_line: f64,
+    /// O44 L34 (open question 47): bent plates and plates' holding bolts
+    /// as before 2026-12-03 — a bent plate tested against the holes in
+    /// its leg and the ends on that leg's face only, a flat plate's
+    /// holding bolts not kept clear of a member in line with the one they
+    /// bolt the plate onto (a leg's other piece behind the flange); the
+    /// check after writing then takes the ends of one that runs into
+    /// something back.
+    #[arg(long)]
+    no_solids_clear: bool,
     /// O44 L34 (decision 29): a level end of a horizontal plan whose axis
     /// runs more than 20° out of the flanges of what it would bolt onto (a
     /// plan diagonal at a leg) is named onto a level member ending at the
@@ -298,6 +307,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         pull_flat: a.pull_flat,
         pull_flat_line: a.pull_flat_line,
         end_in_line: a.end_in_line,
+        solids_clear: !a.no_solids_clear,
         level_near: a.level_near,
         level_near_weighed: !a.level_near_unweighed,
         level_side: a.level_side,

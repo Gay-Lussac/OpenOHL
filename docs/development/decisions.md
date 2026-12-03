@@ -8,6 +8,47 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-03 (joint layout: bent plates and plates' holding bolts placed clear of the joint's steel in the plan; L34, question 47)
+
+- **Decision (2026-11-28):** "Go ahead with recommendations" — the
+  joint layout made physically sound: nothing the layout makes may run
+  into the joint's steel (the clash check after writing has the last
+  word). No new decision here: this entry is what was traced and built
+  within it (roadmap O44 L34, open question 47's recommendation;
+  [theory](../theory/joint-layout.md#bent-plates-and-holding-bolts-placed-clear-of-the-joints-steel-in-the-plan-open-question-47)).
+- **Traced** (two towers, the plan said at each clash after writing):
+  a bent plate was tested only against the holes in the leg it goes
+  round and the ends on that leg's face; a flat plate's holding bolts
+  never looked at a member in line with the one they bolt the plate
+  onto, whose steel lies behind the flange where a leg's piece is
+  nested.
+- **Built (in active development, not approved yet):**
+  `LayoutSettings::solids_clear` (on; `ohl-structure-layout run
+  --no-solids-clear` gives the run of before, byte for byte on two
+  towers). A bent plate's two flats and its holding bolts are tested
+  in the plan against the clash check's own pieces — the members the
+  plan does not move, their bolts, the hand's plates and covers, what
+  was laid out before —; its holding bolts slide clear; its ends are
+  pulled back 10 mm at a time (`BENT_BACK_STEP`, the program's value)
+  up to the longest pull-back until it is clear, said in the notes;
+  none clear: not planned, the row says what it would run into. A flat
+  plate's holding bolts keep heads and nuts off the steel of a member
+  in line with the one the plate lies on. On the safe side: the rules
+  only refuse or move parts that would run into steel; the clash check
+  after writing is unchanged.
+- **Measured** (eight private towers, against the step before): joints whole 3 829 → 3 883 (54 gained, none lost; 61.0 % of the 6 365 joints the layout can lay out, 60.2 % before); 125 joints better and 41 worse (fewer ends at 28, none of them whole before; as many ends on more plates at 13, the 6 of them whole before still whole); joints written 5 575 → 5 588; ends laid out 13 748 → 13 830; plates 5 557 → 5 647 (bent 661 → 709, with bolts of their own 5 093 → 5 128); a clash after writing the only cause at 171 → 111 joints, a cause at 428 → 322; the run's processor time 3 057 → 2 676 s (12 % less: fewer plans are written, found clashing and planned again). No joint whole before is lost. Clashes left after writing 245 at 104 joints → 289 at 115: 11 joints not written before are written in part, each with the clashes of the members left as they are.
+- **Tried, not kept:** the pull-back left out — 12 joints whole before
+  lost (the run had pulled those plates clear round by round); the
+  ends' own bolts kept clear of a leg's nested piece in the plan — on
+  two towers 4 joints whole gained, 6 lost, 93 worse. That part of
+  question 47 stays open (79 rows at 31 joints), recommended left to
+  the person.
+- Interfaces: `LayoutSettings::solids_clear` (new, on),
+  `BENT_BACK_STEP` (new), `ohl-structure-layout run --no-solids-clear`
+  (new). No file format, check, core or plugin rule changed; the
+  planner got no new input (it reads the joint's pieces as the clash
+  check does).
+
 ## 2026-12-03 (joint layout: the largest causes left traced — the rule that refused a pull-in said, an end 10° to 20° off a run bolts onto it; L34)
 
 - **Decision (2026-11-28):** "Go ahead with recommendations" — an end

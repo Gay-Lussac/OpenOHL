@@ -383,3 +383,131 @@ fn a_lap_written_clear_is_kept_by_the_joints_comparison() {
         without.hand
     );
 }
+
+/// [`tower`] with the leg in two pieces at N2: the upper piece L2 (a 61 mm
+/// angle) nested in the lower one L1 and lapped 400 mm down into it, two
+/// bolts.
+fn nested_tower() -> String {
+    nested(400, "-4 m")
+}
+
+/// The same with the lap `lap` mm long and the diagonal's far node at x =
+/// `from`.
+fn nested(lap: u32, from: &str) -> String {
+    format!(
+        "format = \"ohl-structure\"\nversion = 32\n{}\n[[connection]]\nmember = \"L2\"\n\
+         joint = \"N2\"\nonto = \"L1\"\nface = \"nested\"\nleg = \"long\"\ncut = \"-{lap} mm\"\n\
+         bolts = {{ count = 2, diameter = \"16 mm\", grade = \"8.8\" }}\ngauges = [\"30 mm\"]\n\
+         gauge_lines = 1\npitch = \"60 mm\"\nend_distance = \"40 mm\"\n",
+        TOWER
+            .replace(
+                "id = \"L1\"\nnodes = [\"N1\", \"N2\"]\nsection = \"EA-61x7\"",
+                "id = \"L1\"\nnodes = [\"N1\", \"N2\"]\nsection = \"EA-100x10\""
+            )
+            .replace("section = \"UA-83x52x6\"", "section = \"EA-45x5\"")
+            .replace(
+                "point = [\"4 m\", \"1 m\", \"0 m\"]",
+                &format!("point = [\"{from}\", \"1 m\", \"0 m\"]")
+            )
+    )
+}
+
+/// (O44 L34, open question 47, [`LayoutSettings::solids_clear`]) A plate's
+/// holding bolts keep clear of a leg's other piece nested in the piece
+/// they bolt the plate onto: behind the flange, over the lap, a head would
+/// lie in that piece's steel — the bolts are placed past the lap from the
+/// first search (the plate grown along the leg for them), or the plate is
+/// not planned. Off, as before: placed over the lap, and the check after
+/// writing finds a head in the nested piece.
+#[test]
+fn a_plates_holding_bolts_keep_clear_of_a_legs_other_piece_nested_behind_the_flange() {
+    let text = nested_tower();
+    let s = LayoutSettings {
+        lap_first: false,
+        ..settings()
+    };
+    let lap = 0.4;
+    let holds = |r: &crate::LayoutRun| -> Vec<[f64; 2]> {
+        let n = r.joints.iter().find(|o| o.joint == "N2").unwrap();
+        n.plan
+            .plates
+            .iter()
+            .filter_map(|p| p.hold.as_ref())
+            .filter(|h| h.member == "L1")
+            .flat_map(|h| h.points.clone())
+            .collect()
+    };
+    let on = run(&text, &s);
+    let pts = holds(&on);
+    let n = on.joints.iter().find(|o| o.joint == "N2").unwrap();
+    assert!(pts.iter().all(|q| q[0] > lap), "{pts:?}");
+    assert!(
+        !pts.is_empty()
+            || n.hand
+                .iter()
+                .any(|h| h.starts_with("D1:") && h.contains("the steel in the way")),
+        "{:?}",
+        n.hand
+    );
+    let d = joint_details(&on.text, &lib(), &Default::default()).unwrap();
+    let j = d.joint("N2").unwrap();
+    assert!(
+        j.clashes
+            .iter()
+            .all(|c| !c.words().contains("holding bolt")),
+        "{:?}",
+        j.clashes.iter().map(|c| c.words()).collect::<Vec<_>>()
+    );
+
+    let off = run(
+        &text,
+        &LayoutSettings {
+            solids_clear: false,
+            ..s.clone()
+        },
+    );
+    let n = off.joints.iter().find(|o| o.joint == "N2").unwrap();
+    assert!(holds(&off).iter().any(|q| q[0] < lap), "{:?}", holds(&off));
+    assert!(
+        n.hand
+            .iter()
+            .any(|h| h.contains("holding bolt") && h.contains("L2")),
+        "{:?}",
+        n.hand
+    );
+}
+
+/// The same with a shorter lap (150 mm) and the diagonal from the flange's
+/// toe side: the plate's holding bolts find room past the lap, the joint
+/// is whole and nothing of it runs into the nested piece. Off, as before:
+/// a holding bolt's head in the nested piece, found after writing.
+#[test]
+fn past_a_short_lap_the_plates_holding_bolts_find_room() {
+    let text = nested(150, "4 m");
+    let at = |r: &crate::LayoutRun| {
+        let n = r.joints.iter().find(|o| o.joint == "N2").unwrap();
+        let pts: Vec<[f64; 2]> = n
+            .plan
+            .plates
+            .iter()
+            .filter_map(|p| p.hold.as_ref())
+            .flat_map(|h| h.points.clone())
+            .collect();
+        (n.hand.clone(), pts)
+    };
+    let (hand, pts) = at(&run(&text, &settings()));
+    assert!(hand.is_empty(), "{hand:?}");
+    assert!(pts.len() == 2 && pts.iter().all(|q| q[0] > 0.15), "{pts:?}");
+    let (hand, _) = at(&run(
+        &text,
+        &LayoutSettings {
+            solids_clear: false,
+            ..settings()
+        },
+    ));
+    assert!(
+        hand.iter()
+            .any(|h| h.contains("L2 and the head of a holding bolt of a plate on L1")),
+        "{hand:?}"
+    );
+}
