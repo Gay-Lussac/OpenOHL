@@ -69,7 +69,7 @@ pub(crate) fn settle(
             j,
             s.plane_hosts,
             s.level_plates,
-            (s.level_near, &s.level_near_not),
+            (s.level_near, &s.level_near_not, s.level_side),
         ) {
             if by_plane && crate::joint_layout::axis_out_of(j, &m, &host) > crate::joints::FLAT_OFF
             {

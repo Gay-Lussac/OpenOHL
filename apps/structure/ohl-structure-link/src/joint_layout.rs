@@ -753,6 +753,28 @@ pub struct LayoutSettings {
     /// O44 L34: the members never named by [`LayoutSettings::level_near`]
     /// (the member-wide weighing's refusals; empty: none).
     pub level_near_not: BTreeSet<String>,
+    /// O44 L34 (decision 29's plate, question 41): a **level** end is
+    /// named by its plane only onto a level member ending at the joint
+    /// that lies **on the end's side** of the work point — the two at most
+    /// [`LEVEL_SIDE_MAX`] apart: the plate on a horizontal running off on
+    /// the far side would have to cross the work point, where the leg
+    /// stands (traced on the private towers: it runs into the leg, and
+    /// takes the plate of an end on the horizontal's own side with it).
+    /// Of a level plate's two holders (L20) the one on the end's side is
+    /// the one the plate lies on. Off: as before.
+    pub level_side: bool,
+    /// O44 L34 (decision 29's plate, question 41: "its outline cut clear
+    /// of the leg and of the face diagonals"): where a plate's outline
+    /// stopping short of the work point still runs into something that no
+    /// straight cut clears — a face diagonal or the leg's flange standing
+    /// in the plate's thickness under the ends on it —, the ends on it are
+    /// **pulled back** along their own lines, [`RANGE_PRECISION`] at a
+    /// time, until the outline round them is clear (within the longest
+    /// pull-back, their length and the plate's free length), said in the
+    /// notes. [`PlateBack::Level`]: for a plate in a horizontal plan's
+    /// plane only (level ends on a level leg); [`PlateBack::All`]: for
+    /// every flat plate; [`PlateBack::Off`]: as before.
+    pub plate_back: PlateBack,
     /// O44 L34 step 3 (decision 7 of 2026-11-28: a plate's
     /// holding bolts *"at least the members' bolts on the larger side"*; a
     /// plate that cannot get them is not planned). On by default since it
@@ -888,6 +910,20 @@ pub struct LayoutSettings {
 /// than needed: a coarser form can only take a longer slide or a larger
 /// shift than the least (by less than [`RANGE_PRECISION`], where fitting
 /// once means fitting further out), never a place not checked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum PlateBack {
+    /// No end pulled back for its plate's outline (as before).
+    #[default]
+    Off,
+    /// The ends on a plate in a horizontal plan's plane (level ends on a
+    /// level leg).
+    Level,
+    /// The ends on any flat plate stopping short of the work point.
+    All,
+}
+
+/// Which slide or shift a search takes among those that fit: the least, or
+/// one found with fewer tries (see [`LayoutSettings::range_search`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum RangeSearch {
     /// A millimetre at a time from the nearest (before L32): the least
@@ -1043,6 +1079,8 @@ impl Default for LayoutSettings {
             level_near: 0.0,
             level_near_weighed: true,
             level_near_not: BTreeSet::new(),
+            level_side: false,
+            plate_back: PlateBack::Off,
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,
             pull_flat: PULL_FLAT_START,
@@ -5330,6 +5368,8 @@ fn plan_avoiding(
             // the work point, where the one round it would run into
             // something (below).
             let mut short = false;
+            // (L34, decision 29's plate) The ends as pulled back for it.
+            let mut pulled_back: Option<(Vec<Placed>, f64)> = None;
             let mut cuts: Vec<([f64; 3], [f64; 3])> = Vec::new();
             let mut short_poly: Option<Vec<[f64; 2]>> = None;
             // L2 (b), 2026-11-20: the plate as it will be drawn (round the
@@ -5364,32 +5404,133 @@ fn plan_avoiding(
                 // from the work point).
                 let mut also = None;
                 if hit.is_some() && s.short_plates && owns.is_empty() {
-                    let mut poly = plate_outline2(&strips, &placed, s.gap, Outline::Short);
-                    let core = plate_outline2(&strips, &placed, s.gap, Outline::Core);
-                    let mut lines: Vec<([f64; 2], f64)> = Vec::new();
-                    let mut clear = false;
-                    for _ in 0..=CUT_TRIES {
-                        match plate_hits(
-                            x0, &on, j, &pieces, &fixed, &excused, &laid3, &poly, thickness,
-                        ) {
-                            None => {
-                                clear = true;
-                                break;
-                            }
-                            Some((by, foot)) => {
-                                also.get_or_insert(by);
-                                if lines.len() == CUT_TRIES {
+                    // The short outline of the ends as `q` places them, cut
+                    // straight short of what it would run into: the outline
+                    // and its cuts, or none (what it runs into in `also`).
+                    type Cut2 = ([f64; 2], f64);
+                    let try_short = |q: &[Placed],
+                                     tp: f64,
+                                     also: &mut Option<String>|
+                     -> Option<(Vec<[f64; 2]>, Vec<Cut2>)> {
+                        let mut poly = plate_outline2(&strips, q, s.gap, Outline::Short);
+                        let core = plate_outline2(&strips, q, s.gap, Outline::Core);
+                        let mut lines: Vec<Cut2> = Vec::new();
+                        let mut clear = false;
+                        for _ in 0..=CUT_TRIES {
+                            match plate_hits(
+                                x0, &on, j, &pieces, &fixed, &excused, &laid3, &poly, tp,
+                            ) {
+                                None => {
+                                    clear = true;
                                     break;
                                 }
-                                let Some((ax, lim)) = separate(&core, &foot, s.gap) else {
-                                    break;
-                                };
-                                poly = clip(&poly, |q| lim - dot2(q, ax));
-                                lines.push((ax, lim));
+                                Some((by, foot)) => {
+                                    also.get_or_insert(by);
+                                    if lines.len() == CUT_TRIES {
+                                        break;
+                                    }
+                                    let Some((ax, lim)) = separate(&core, &foot, s.gap) else {
+                                        break;
+                                    };
+                                    poly = clip(&poly, |q| lim - dot2(q, ax));
+                                    lines.push((ax, lim));
+                                }
+                            }
+                        }
+                        if clear && on_flange(&poly, x0) {
+                            return Some((poly, lines));
+                        }
+                        if clear {
+                            *also = Some(format!(
+                                "nothing, but it would then lie on {}'s flange over less than \
+                                 half a square of its width",
+                                x0.host
+                            ));
+                        }
+                        None
+                    };
+                    let mut got = try_short(&placed, thickness, &mut also);
+                    // (O44 L34, decision 29's plate) Still not clear: the
+                    // ends on it pulled back along their own lines until
+                    // the outline round them is ([`LayoutSettings::plate_back`]) —
+                    // each within the longest pull-back and its length, no
+                    // end with a cut given by hand, no bolt of a member
+                    // left as it is off its steel; the plate's free length
+                    // kept by the thinnest stock thickness that reaches
+                    // their first bolts (as decision 8's bound asks of any
+                    // plate), none that thick: not pulled back.
+                    let mut back: Option<(Vec<Placed>, f64, f64)> = None;
+                    let level_plate = x0.n3[2].abs() >= PLATE_LEVEL_OFF.to_radians().cos();
+                    let wanted = match s.plate_back {
+                        PlateBack::Off => false,
+                        PlateBack::Level => level_plate,
+                        PlateBack::All => true,
+                    };
+                    if got.is_none() && wanted {
+                        let fits = |p: &Placed, by: f64| -> bool {
+                            let x = &strips[p.k];
+                            if x.tilted.is_some() {
+                                return true;
+                            }
+                            let cut = p.cut + by;
+                            x.hand_cut.is_none()
+                                && cut <= s.pull_back.min(x.half - bolt_run(x)) + 1e-9
+                                && partner_misfit(x, cut, p.moved, s).is_none()
+                        };
+                        // The farthest first bolt of the ends on it, from
+                        // the work point as placed.
+                        let reach = placed
+                            .iter()
+                            .filter(|p| {
+                                strips[p.k].tilted.is_none() && strips[p.k].between.is_none()
+                            })
+                            .filter_map(|p| {
+                                let first = strips[p.k]
+                                    .bolts
+                                    .iter()
+                                    .map(|b| b.0)
+                                    .fold(f64::INFINITY, f64::min);
+                                first.is_finite().then_some(p.cut + first)
+                            })
+                            .fold(0.0, f64::max);
+                        let steps = (s.pull_back / RANGE_PRECISION).ceil() as usize;
+                        for step in 1..=steps {
+                            let by = step as f64 * RANGE_PRECISION;
+                            if !placed.iter().all(|p| fits(p, by)) {
+                                break;
+                            }
+                            let need = reach + by;
+                            let tp = if s.plate_free_ratio <= 0.0
+                                || need <= s.plate_free_ratio * thickness + 1e-9
+                            {
+                                thickness
+                            } else if let Some(t) = s.stock().iter().copied().find(|t| {
+                                *t > thickness + 1e-9 && need <= s.plate_free_ratio * t + 1e-9
+                            }) {
+                                t
+                            } else {
+                                break;
+                            };
+                            let q: Vec<Placed> = placed
+                                .iter()
+                                .map(|p| Placed {
+                                    k: p.k,
+                                    cut: if strips[p.k].tilted.is_none() {
+                                        p.cut + by
+                                    } else {
+                                        p.cut
+                                    },
+                                    moved: p.moved,
+                                })
+                                .collect();
+                            if let Some(g) = try_short(&q, tp, &mut None) {
+                                got = Some(g);
+                                back = Some((q, by, tp));
+                                break;
                             }
                         }
                     }
-                    if clear && on_flange(&poly, x0) {
+                    if let Some((poly, lines)) = got {
                         short = true;
                         hit = None;
                         cuts = lines
@@ -5407,13 +5548,39 @@ fn plan_avoiding(
                             })
                             .collect();
                         short_poly = Some(poly);
-                    } else if clear {
-                        also = Some(format!(
-                            "nothing, but it would then lie on {}'s flange over less than half \
-                             a square of its width",
-                            x0.host
-                        ));
+                        if let Some((q, by, tp)) = back {
+                            let thicker = if tp > thickness + 1e-9 {
+                                format!(
+                                    "; the plate {} {} — {RAISED_BY_BOUND} their first bolts \
+                                     within {:.0} plate thicknesses of the work point (the \
+                                     plate's free length in compression)",
+                                    mm_text(tp),
+                                    crate::practice::THICKER_MARK,
+                                    s.plate_free_ratio
+                                )
+                            } else {
+                                String::new()
+                            };
+                            plan.notes.push(format!(
+                                "a plate on {} for {}: {PLATE_BACK} {} more, so that the plate \
+                                 under them stops clear of {} (its outline short of the work \
+                                 point; L34, decision 29){thicker}",
+                                x0.host,
+                                q.iter()
+                                    .filter(|p| strips[p.k].tilted.is_none())
+                                    .map(|p| strips[p.k].member.as_str())
+                                    .collect::<Vec<_>>()
+                                    .join(", "),
+                                mm_text(by),
+                                also.as_deref().unwrap_or("the parts in its way"),
+                            ));
+                            pulled_back = Some((q, tp));
+                        }
                     }
+                }
+                if let Some((q, tp)) = pulled_back.take() {
+                    placed = q;
+                    thickness = tp;
                 }
                 if let Some(by) = hit {
                     let by = match also {
@@ -6582,7 +6749,7 @@ pub fn hosts_to_name_by(j: &JointDetail, s: &LayoutSettings) -> Vec<(String, Str
         j,
         s.plane_hosts,
         s.level_plates,
-        (s.level_near, &s.level_near_not),
+        (s.level_near, &s.level_near_not, s.level_side),
     )
     .into_iter()
     .map(|(m, h, _)| (m, h))
@@ -6597,7 +6764,7 @@ pub(crate) fn named_hosts(
     j: &JointDetail,
     plane_hosts: bool,
     level: bool,
-    near: (f64, &BTreeSet<String>),
+    near: (f64, &BTreeSet<String>, bool),
 ) -> Vec<(String, String, bool)> {
     let first = named_hosts_except(j, plane_hosts, level, near, &BTreeSet::new());
     // (No chain of such names: an end another is named onto by its plane
@@ -6615,7 +6782,7 @@ fn named_hosts_except(
     j: &JointDetail,
     plane_hosts: bool,
     level_plates: bool,
-    (near_off, near_not): (f64, &BTreeSet<String>),
+    (near_off, near_not, side): (f64, &BTreeSet<String>, bool),
     keep: &BTreeSet<String>,
 ) -> Vec<(String, String, bool)> {
     let find = |m: &str| j.arrivals.iter().find(|a| a.member == m);
@@ -6673,7 +6840,7 @@ fn named_hosts_except(
                         && !near
                         && (through_here || level)
                         && !keep.contains(&a.member)
-                        && let Some(h) = host_ending_in_plane(&j.arrivals, a)
+                        && let Some(h) = host_ending_in_plane(&j.arrivals, a, side)
                     {
                         return Some((a.member.clone(), h.member.clone(), true));
                     }
@@ -6690,7 +6857,7 @@ fn named_hosts_except(
                         && !in_line
                         && !near
                         && !keep.contains(&a.member)
-                        && let Some((h, _)) = level_pair(&j.arrivals, a)
+                        && let Some((h, _)) = level_pair(&j.arrivals, a, side)
                     {
                         return Some((a.member.clone(), h.member.clone(), true));
                     }
@@ -6709,7 +6876,7 @@ fn named_hosts_except(
                         && !keep.contains(&a.member)
                         && !near_not.contains(&a.member)
                         && h0.is_none_or(|h| plane_off(a, h) > LEVEL_PLATE_FROM)
-                        && let Some(h) = host_ending_within(&j.arrivals, a, near_off)
+                        && let Some(h) = host_ending_within(&j.arrivals, a, near_off, side)
                     {
                         return Some((a.member.clone(), h.member.clone(), true));
                     }
@@ -6814,9 +6981,15 @@ pub(crate) fn level_partner<'a>(
 /// wider, the id (the first holder first, the plate is `on` it); none: no
 /// such pair. Where the plan moves either member, its plate checks that
 /// plane again as drawn.
+///
+/// With `side` ([`LayoutSettings::level_side`], O44 L34) the first holder
+/// — the one the plate lies on — is one on `a`'s side of the work point
+/// ([`far_side`]: those first, then by class, the wider, the id); none on
+/// its side: no pair.
 pub(crate) fn level_pair<'a>(
     all: &'a [Arrival],
     a: &Arrival,
+    side: bool,
 ) -> Option<(&'a Arrival, &'a Arrival)> {
     let level_sin = crate::joints::HORIZONTAL_OFF.to_radians().sin();
     let single = |b: &Arrival| {
@@ -6859,11 +7032,20 @@ pub(crate) fn level_pair<'a>(
             (dot(a.direction, f.out).abs() <= sin_flat).then_some((b, f))
         })
         .collect();
+    let far = |b: &Arrival| side && far_side(a, b);
     cands.sort_by(|x, y| {
-        (rank(x.0), width(x.0), &x.0.member).cmp(&(rank(y.0), width(y.0), &y.0.member))
+        (far(x.0), rank(x.0), width(x.0), &x.0.member).cmp(&(
+            far(y.0),
+            rank(y.0),
+            width(y.0),
+            &y.0.member,
+        ))
     });
     let cos_flat = FLAT_OFF.to_radians().cos();
     for (i, (x, fx)) in cands.iter().enumerate() {
+        if far(x) {
+            break;
+        }
         for (y, fy) in &cands[i + 1..] {
             if !(20.0..=160.0).contains(&angle_deg(x.direction, y.direction))
                 || x.onto.value.as_deref() == Some(y.member.as_str())
@@ -6916,8 +7098,26 @@ fn plane_off(a: &Arrival, h: &Arrival) -> f64 {
 /// named onto each other) — the class first, then the wider, the id. A
 /// plan or hip member at a leg finds a face horizontal ending there whose
 /// outstanding leg it lies on; none: today's choice stays.
-fn host_ending_in_plane<'a>(all: &'a [Arrival], a: &Arrival) -> Option<&'a Arrival> {
-    host_ending_within(all, a, FLAT_OFF)
+/// `side`: [`LayoutSettings::level_side`].
+fn host_ending_in_plane<'a>(all: &'a [Arrival], a: &Arrival, side: bool) -> Option<&'a Arrival> {
+    host_ending_within(all, a, FLAT_OFF, side)
+}
+
+/// O44 L34 (decision 29's plate, [`LayoutSettings::level_side`]): a level
+/// member ending at the joint lies on a level end's side of the work point
+/// where the two run at most this far apart, degrees (beyond: the plate on
+/// it would cross the work point). The program's value — an end square to
+/// the horizontal, and one leaning 20° past square, still lie on the
+/// flange beside the work point —, not a code's.
+pub const LEVEL_SIDE_MAX: f64 = 110.0;
+
+/// Whether `b` lies on the far side of the work point from the level end
+/// `a` ([`LEVEL_SIDE_MAX`]): both level, more than that apart.
+fn far_side(a: &Arrival, b: &Arrival) -> bool {
+    let level_sin = crate::joints::HORIZONTAL_OFF.to_radians().sin();
+    a.direction[2].abs() <= level_sin
+        && b.direction[2].abs() <= level_sin
+        && angle_deg(a.direction, b.direction) > LEVEL_SIDE_MAX
 }
 
 /// O44 L34 (decision 29): a level end of a horizontal plan is named onto a
@@ -6950,7 +7150,14 @@ pub(crate) fn axis_out_of(j: &JointDetail, m: &str, host: &str) -> f64 {
 /// [`LayoutSettings::level_near`]) only **level** members (within
 /// [`crate::joints::HORIZONTAL_OFF`]) count, the one whose flange's plane
 /// `a`'s axis runs least out of first (to half a degree), then as L13.
-fn host_ending_within<'a>(all: &'a [Arrival], a: &Arrival, tol: f64) -> Option<&'a Arrival> {
+/// `side` ([`LayoutSettings::level_side`]): never a level member on the
+/// far side of the work point from a level `a` ([`far_side`]).
+fn host_ending_within<'a>(
+    all: &'a [Arrival],
+    a: &Arrival,
+    tol: f64,
+    side: bool,
+) -> Option<&'a Arrival> {
     let wide = tol > FLAT_OFF;
     let level_sin = crate::joints::HORIZONTAL_OFF.to_radians().sin();
     let out_of = |b: &Arrival| -> i64 {
@@ -7019,6 +7226,7 @@ fn host_ending_within<'a>(all: &'a [Arrival], a: &Arrival, tol: f64) -> Option<&
                 && b.continuous.as_deref() != Some(a.member.as_str())
         })
         .filter(|b| key(b) < own)
+        .filter(|b| !(side && far_side(a, b)))
         .filter(|b| {
             if wide {
                 b.direction[2].abs() <= level_sin && plane_off(a, b) <= tol
@@ -10505,6 +10713,16 @@ fn plate_outline2(strips: &[Strip], placed: &[Placed], gap: f64, form: Outline) 
         hull
     }
 }
+
+/// The words of the note of ends pulled back for their plate's outline
+/// (O44 L34, [`LayoutSettings::plate_back`]).
+pub const PLATE_BACK: &str = "its ends pulled back";
+
+/// O44 L34 ([`PlateBack::Level`]): a plate lies in a horizontal plan's
+/// plane where its normal stands within this of the vertical, degrees (the
+/// level legs of a tapered face's horizontals lie a few degrees out of
+/// level; the program's value, as [`LEVEL_NEAR_OFF`]).
+pub const PLATE_LEVEL_OFF: f64 = 10.0;
 
 /// Which outline [`plate_outline2`] works out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

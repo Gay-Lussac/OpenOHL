@@ -5274,7 +5274,10 @@ only where it helps):
   (decision 25) built and measured 2026-12-02; the first part of
   decision 29 (a plan's level end onto a horizontal a few degrees out of
   its plane) and the first part of decision 31 (a plate on a built-up
-  member's angle held by its own bolts) built and measured 2026-12-03.
+  member's angle held by its own bolts) built and measured 2026-12-03;
+  why a plan with a name failed said in the run's notes and counted,
+  and two first rules of decision 29's plate (off by default) built
+  and measured 2026-12-03.
   Still to build: the rest of step 2, decision 29's plate itself,
   decision 30 and the rest of decision 31 (list below).
 
@@ -6152,8 +6155,9 @@ only where it helps):
   - (The joints with nothing to lay out counted apart, 28: built
     2026-11-29, the windows and the command line too.) A level plate
     for a plan's members (29, 233 joints: its first part built
-    2026-12-03, the item above; the plate itself still to build, open
-    question 41); (a refused half turn weighed
+    2026-12-03, the item above; the reasons said and counted and two
+    first rules of the plate built 2026-12-03, off by default — the
+    plate itself still to build, open question 41); (a refused half turn weighed
     over the member's joints, 30: built 2026-12-03, the item above —
     the "about 300" was an upper bound it does not reach, open
     question 45); built-up members (31, J6's
@@ -6217,23 +6221,42 @@ only where it helps):
       joints a cope would reach.
   41. **Decision 29's plate itself.** The first part (2026-12-03) names
       a plan's level end onto a horizontal a few degrees out of its
-      plane; it reaches the ends that never got a name. The larger part
-      of the 635 ends is named already and fails in the plan: the plate
-      on the horizontal would run into another part (about half of
-      those traced), the end lies on the inner face towards the
-      horizontal's other leg, no roll lays it flat and no weld is made.
-      Recommended: build the plate as its own form next — flat, in the
-      plan's plane, on the free face of the horizontals' level legs,
-      its outline cut clear of the leg and of the face diagonals, held
-      on each horizontal by as many bolts as its member bolts on the
-      larger side, a plate bent along the horizontal where its leg is
-      not level; before it, make the run's notes say the reason the
-      plan with a name failed (today the joint is planned again where
-      the file draws it and only the leg's flange is said) and count
-      the 635 ends by that reason on all eight towers.
+      plane. **Built 2026-12-03** ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#why-a-plan-with-a-name-failed-said-and-counted-the-plates-first-two-rules-decision-29-question-41)):
+      the run's notes say why the plan with a name failed, and the 635
+      level ends left more than 20° off (461 joints, the only cause at
+      231) are counted by it on the eight private towers — never named
+      280 ends (240 joints), named and the plate would run into another
+      part 158 (115), the outstanding leg towards the flange 53, no
+      roll and no weld 35, the plate cannot get its holding bolts 34, a
+      clash after writing 27, the inner face 19, the joint not written
+      15, bolts off the steel after writing 13. Traced: one plate takes
+      every end named onto a horizontal, also one leaving on the far
+      side of the work point (36 ends); and a face diagonal or the
+      leg's flange passes through the plate's thickness under the end's
+      own leg, where no straight cut clears it. Two rules built for
+      those and measured, **both off by default**: a level end named
+      only onto a horizontal on its own side of the work point
+      (`level_side`), and the ends on a plate pulled back until its
+      outline is clear, a thicker stock thickness where the free length
+      asks (`plate_back`: level plates, or every flat plate). Measured
+      on the eight towers: the naming rule alone makes no joint whole (3 joints better, 2 worse); with the pull-back on level plates none either (9 better, 3 worse); with it on every flat plate 2 joints of 6 852 become whole and none is lost (28 better, 9 worse; 12 963 → 12 979 ends laid out), 218 clashes left after writing instead of 210, the run's time unchanged. Of the 158 ends whose plate ran into another part 16 get clear, and 20 more ends then stop at a plate that cannot get its holding bolts. So the plate
+      as recommended is **not reached** by cutting it clear alone.
+      Recommended next, in this order: (a) the plate's outline passing
+      a face diagonal that stands in its thickness — a notch, or the
+      plate on the other face of the level leg (the outline is convex
+      today: a core change, small but in the plate's drawing and its
+      checks' outline); (b) the plate allowed to grow along the
+      horizontal for its holding bolts when it stops short of the work
+      point (34 ends); (c) the end's half turn weighed together with
+      the plate (53 ends with the outstanding leg towards the flange);
+      (d) for the 280 ends never named, the name a few degrees out
+      (question 42) after (a) to (c), since its plans fail as the named
+      ones do.
   42. **The first part's default.** Measured with 10° on eight private towers the rule made no joint whole, 44 joints better and 38 worse, 5 ends more on 30 plates more, 8 clashes more left; with 5° the files were the same. It is therefore off by default (`--level-near 10` turns it on). Recommended: keep it off
       until the plate itself (question 41) is built, then measure both
       together; a practice value later with the other new values.
+      **Measured together with question 41's two rules (2026-12-03):**
+      with 10° weighed member-wide on top of them no joint more whole (3 457 as without it), 8 joints better and none worse, 8 ends more on 16 plates more, the run about a quarter longer; 12 of the 280 ends never named are laid out. It stays off.
   43. **The joints a plate on a built-up member's angle loses after
       writing (decision 31, first part).** The rule makes 64 joints
       whole and loses 24 that were whole (16: an end on such a plate
@@ -6277,7 +6300,8 @@ only where it helps):
       more for a person to detail; the sum stays as a setting
       (`flange_sum`) for a tower where the time does not matter, and
       the level names wait for decision 29's plate, which reaches the
-      ends more than a few degrees off that no name can.
+      ends more than a few degrees off that no name can. **Measured
+      again with question 41's two rules (2026-12-03):** With 10° weighed member-wide on top of them no joint more whole (3 457 as without it), 8 joints better and none worse, 8 ends more on 16 plates more, the run about a quarter longer; 12 of the 280 ends never named are laid out. The level names stay off.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not
