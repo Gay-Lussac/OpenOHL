@@ -236,6 +236,80 @@ fn an_end_over_the_heel_goes_onto_a_bent_plate_round_the_other_leg() {
     assert_eq!(again.text, r.text);
 }
 
+/// (O44 L34, [`LayoutSettings::bent_holds`]) A bent plate's flat is held
+/// by as many bolts as its members have: P1 with three bolts of its own
+/// goes onto a bent plate whose flat on H's other leg has three holding
+/// bolts in one row, the default minimum spacing apart, the flat long
+/// enough for them — written, nothing running into anything. Off, as
+/// before: the flat's two bolts would carry three member bolts, P1 is left
+/// on the flange's inner face.
+#[test]
+fn a_bent_plates_flat_is_held_by_as_many_bolts_as_its_members_have() {
+    let text = OVER.replace(
+        "design = { class = \"redundant\" }",
+        "design = { class = \"redundant\", bolts = { diameter = \"16 mm\", count = 3 } }",
+    );
+    let r = run(&text, &settings());
+    let n2 = r.joints.iter().find(|j| j.joint == "N2").unwrap();
+    assert!(n2.written && n2.hand.is_empty(), "{:?}", n2.hand);
+    let flat = &n2.plan.plates[0];
+    let hold = flat.hold.as_ref().expect("its own bolts onto H");
+    assert_eq!(hold.points.len(), 3, "{hold:?}");
+    assert_eq!(hold.bolt.count, 3);
+    // One row along H: one gauge line, the default minimum spacing apart.
+    let [_, spacing, _] = settings().defaults.of(0.016);
+    let mut along: Vec<f64> = hold.points.iter().map(|q| q[0]).collect();
+    along.sort_by(f64::total_cmp);
+    assert!(
+        hold.points
+            .iter()
+            .all(|q| (q[1] - hold.points[0][1]).abs() < 1e-9)
+            && along
+                .windows(2)
+                .all(|w| (w[1] - w[0] - spacing).abs() < 2e-4),
+        "{:?}",
+        hold.points
+    );
+    assert!(
+        n2.plan
+            .notes
+            .iter()
+            .any(|n| n.contains("3 provisional bolt(s) holding a bent plate's flat")),
+        "{:?}",
+        n2.plan.notes
+    );
+    // As written: three holding bolts, the joint's own steel clear.
+    let d = joint_details(&r.text, &library(), &Default::default()).unwrap();
+    let j = d.joint("N2").unwrap();
+    let ours: Vec<String> = j
+        .clashes
+        .iter()
+        .filter(|c| {
+            [&c.a, &c.b].iter().any(|x| match x {
+                crate::ClashPart::Plate(_) => true,
+                other => other.member() == Some("P1"),
+            })
+        })
+        .map(|c| c.words())
+        .collect();
+    assert!(ours.is_empty(), "{ours:?}");
+    let again = run(&r.text, &settings());
+    assert_eq!(again.text, r.text);
+
+    let before = LayoutSettings {
+        bent_holds: false,
+        ..settings()
+    };
+    let r = run(&text, &before);
+    let n2 = r.joints.iter().find(|j| j.joint == "N2").unwrap();
+    assert!(
+        n2.hand.iter().any(|h| h.starts_with("P1:")
+            && h.contains("is held by two bolts and would carry 3 member bolts")),
+        "{:?}",
+        n2.hand
+    );
+}
+
 #[test]
 fn a_narrow_other_leg_leaves_no_room_for_the_bolts_holding_the_plate() {
     // H as narrow as P1: no room for two bolts on its other leg beyond the

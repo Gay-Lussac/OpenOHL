@@ -5287,7 +5287,10 @@ only where it helps):
   run bolting onto it (3 829 whole of 6 365, 60.2 %), 2026-12-03
   (open questions 46 to 48); bent plates and plates' holding bolts
   placed clear of the joint's steel in the plan (open question 47:
-  3 883 whole of 6 365, 61.0 %), 2026-12-03.
+  3 883 whole of 6 365, 61.0 %), 2026-12-03; a bent plate's flat
+  held by as many bolts as its members have (3 930 whole of 6 365,
+  61.7 %), the ends left on an inner face counted (open question
+  50) and open question 48 measured on a copy, 2026-12-03.
   Still to build: the rest of step 2, decision 29's plate itself,
   decision 30 and the rest of decision 31 (list below).
 
@@ -5895,6 +5898,34 @@ only where it helps):
     bracing 26° off its flange and left; neither is clearly right,
     nothing changed. No file format, check, core or plugin rule
     changed.
+  - [x] (2026-12-03) **A bent plate's flat held by as many bolts as its
+    members have; the ends left on an inner face counted** — in active
+    development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-bent-plates-flat-held-by-as-many-bolts-as-its-members-have-the-ends-left-on-an-inner-face-counted)).
+    Counted: 576 ends at 369 joints left on the inner face of the
+    flange they bolt onto (the only cause at 207) — the member bolted
+    onto built up, no bent plate tried, 270 ends at 156 joints (the
+    only cause at 98); the plate's flat, held by two bolts, would
+    carry more member bolts 155 at 81 (64); the other leg too narrow
+    for the holding bolts 85 at 82 (29); a plate of other ends on the
+    other leg's face 24 at 15 (4); the flat into another part 20; the
+    member bolted onto on a welded plate 14 (12); no clear place for
+    the holding bolts 6; the bend 2. Built for the second, the
+    layout's own limit (`LayoutSettings::bent_holds`, on;
+    `ohl-structure-layout run --no-bent-holds` gives the run of
+    before, byte for byte): the flat gets as many holding bolts as its
+    members have bolts (decision 7), in one row along the angle's
+    other leg, slid clear together. Measured on the eight private
+    towers: joints whole 3 883 → 3 930 (48 gained, 1 lost; 61.7 % of the 6 365 joints the layout can lay out, 61.0 % before); 81 joints better and 4 worse (none of the 4 whole before); joints written 5 588 → 5 608; ends laid out 13 830 → 13 980; plates 5 647 → 5 795 (bent 709 → 779: 3 of the 70 more with three holding bolts, 20 with four, 47 with six); an end on the inner face the only cause at 207 → 151 joints, a cause at 369 → 303; the run's processor time 2 733 → 2 815 s (3 % more).
+    The one joint lost is a neighbour's effect (a member's half turn
+    kept at the joint at its end, laid out there with one more end,
+    puts its leg under a holding bolt's head at the joint in the
+    middle of the same member); clashes left after writing 289 at 115
+    joints → 320 at 126 (10 joints not written before are written in
+    part, each with the clashes of the members left as they are).
+    What is left on an inner face needs a decision or a hand detail:
+    open question 50. No file format, check, core or plugin rule
+    changed.
 
   **Decisions.** The review's ten points (approved 2026-11-28, see
   above): (1) lap first — a light end slid along its own line onto the
@@ -6247,41 +6278,37 @@ only where it helps):
     reach at most 150 to 200 joints.
   - (The plate's thickness by the checks and the bent plates' rule,
     decisions 15 and 23: built 2026-11-30, the item above.)
-  - **The joints not whole, counted again (2026-12-03, after bent
-    plates and holding bolts are placed clear of the joint's steel in
-    the plan)** on the eight private towers as
-    written with the defaults of that day (6 852 joints; 3 883 whole of
-    the 6 365 the layout can lay out, 61.0 %; 2 969 not whole, of them
-    1 705 written in part and 1 264 not written), by what keeps them
-    from whole — joints where it is the only cause / joints where it is
-    one of several: a bolted leg off its flange 852 / 711 (3 000 ends;
-    where it is the only cause, the largest angle among the ends left
-    is at most 5° at 250 joints — most of them refused by the line's
-    limit of 2° alone, open question 46 —, 5° to 10° at 127, 10° to
-    20° at 54, more than 20° at 421 — 314 of those a member of a
-    horizontal plan: decision 29's plate); built-up members 320 / 73
-    (open question 44); an end on the inner face 207 / 162; a clash
-    after writing 111 / 211; a plate that cannot get its holding bolts
-    85 / 285; a plate running into a part 53 / 264; bolts joining
-    nothing 74 / 132; nothing to lay out 228; a clash left 115; the
-    pull-back 34 / 78; an end too short 0 / 90; a splice cover 20 /
-    14. Taken away one after the other — a leg off its flange,
-    built-up members, the inner face, nothing to lay out, a plate not
-    held, a clash after writing, a plate into a part, bolts joining
-    nothing, a clash left, the pull-back, too short, a splice cover —
-    they would make 852, 389, 275, 228, 216, 237, 288, 157, 115, 88, 90
-    and 34 joints whole. Against the count before (2026-12-03, then
-    3 829 whole: a clash after writing 171 / 257, a plate running into
-    a part 38 / 289, an end on the inner face 204 / 142): 60 joints
-    fewer have a clash after writing as their only cause; a bent plate
-    that finds no clear place is now a row of the inner face or of a
-    plate running into a part, said in the plan. What a person checks
-    is led by the ends a few degrees off their flange (250 joints at
-    most 5° off, most of them refused by one practice value), the
-    plans' members more than 20° off (314), the built-up members (320)
-    and the inner face (207); the clashes after writing (111) are
-    mostly an end's own bolt against a member the plan does not place
-    and plate against plate of two planes.
+  - **The joints not whole, counted again (2026-12-03, after a bent
+    plate's flat is held by as many bolts as its members have)** on
+    the eight private towers as written with the defaults of that day
+    (6 852 joints; 3 930 whole of the 6 365 the layout can lay out,
+    61.7 %; 2 922 not whole, of them 1 678 written in part and 1 244
+    not written), by what keeps them from whole — joints where it is
+    the only cause / joints where it is one of several: a bolted leg
+    off its flange 860 / 701 (2 996 ends; where it is the only cause,
+    the largest angle among the ends left is at most 5° at 250 joints
+    — most of them refused by the line's limit of 2° alone, open
+    question 46 —, 5° to 10° at 127, 10° to 20° at 56, more than 20°
+    at 427 — 320 of those a member of a horizontal plan: decision 29's
+    plate); built-up members 320 / 73 (open question 44); an end on
+    the inner face 151 / 152 (open question 50); a clash after writing
+    111 / 209; a plate that cannot get its holding bolts 86 / 283; a
+    plate running into a part 53 / 257; bolts joining nothing 75 /
+    131; nothing to lay out 228; a clash left 126; the pull-back 34 /
+    78; an end too short 0 / 90; a splice cover 20 / 14. Taken away
+    one after the other — a leg off its flange, built-up members,
+    nothing to lay out, the inner face, a clash after writing, a plate
+    not held, a plate into a part, bolts joining nothing, a clash
+    left, the pull-back, too short, a splice cover — they would make
+    860, 389, 228, 210, 220, 239, 281, 157, 126, 88, 90 and 34 joints
+    whole. Against the count before (2026-12-03, then 3 883 whole: an
+    end on the inner face 207 / 162): 56 joints fewer have the inner
+    face as their only cause and 47 more joints are whole. What a person checks is led by the ends a few degrees off
+    their flange (250 joints at most 5° off, most of them refused by
+    one practice value), the plans' members more than 20° off (320),
+    the built-up members (320, and 98 more where an end on a built-up
+    member's inner face is the only cause) and the clashes after
+    writing (111).
   - (Stacking as a practice option, 25: built 2026-12-02, above.) The shared
     bolt's limit a practice value (26). (The earlier layout taken out on
     a tick, 16: built 2026-11-29.) (One end flat, plates at the other, 20: read and
@@ -6541,6 +6568,37 @@ only where it helps):
       are hangers or posts other ends are laid onto): changing it
       changes what the layout plans at those joints — a core change,
       asked here, recommended only after it is measured on a copy.
+      **Measured on a copy (2026-12-03; nothing of it is in the
+      program):** the structure checks of the eight private towers as
+      laid out, with the one-case load tables — 17 285 member rows and
+      26 927 joint rows (the plates' parts and the bolts onto a
+      member). *The link crate's legs by class alone:* no member row
+      changes; 1 524 joint rows are new (854 a member's end bolts, and
+      its plate's steel there, with the ends laid onto it — the
+      riders; 201 holding bolts; 141 bolts onto a member; 328 said not
+      checked) and 1 061 are no longer made (496 holding bolts and 488
+      bolts onto a member that were counted through the fallback's
+      leg, 77 not checked); of the 1 192 new rows with a usage 238 are
+      above 1.0 (the largest 16.2). Of the rows in both, 488 change
+      (481 up, 7 down) and 96 go above 1.0 that were not (53 bolts
+      onto a member, 36 holding bolts, 7 a member's bolts in a plate);
+      the largest increase is 0.04 → 40.2 (a plate's holding
+      bolts). *The core's `joint_leg` by class
+      alone:* no member row changes; 1 548 joint rows are no longer
+      made — 1 480 of them the bearing rows of the bolts onto a
+      member: an end that names nothing then bolts onto nothing at a
+      joint without a leg and is checked onto nothing —, 38 are new
+      (not checked); 525 rows change (325 up, 200 down), 142 go above
+      1.0 that were not and 5 no longer are. *Both together:* 2 602
+      rows no longer made, 421 new, 570 changed (354 up, 216 down),
+      113 above 1.0 that were not. **Recommended after the
+      measurement:** the link crate's part as above — stricter almost
+      everywhere, and it shows where riders overload a hanger's end
+      bolts; the core's part **not as it stands**: it takes 1 480
+      checks away. There an end naming nothing at a joint without a
+      leg first needs a second fallback (the largest member running on
+      through the joint, as the layout plans it), then the measurement
+      again.
   49. **Two plates holding themselves on the same stretch of one
       member: one row of bolts through both?** After bent plates and
       holding bolts are placed clear of the joint's steel, 63 rows of
@@ -6558,6 +6616,36 @@ only where it helps):
       each bolt checked in double shear with both plates' forces, as
       the shared bolt of two light ends, decision 2); (b) where they
       lie side by side on one face, one plate for both planes' ends.
+  50. **The ends left on a flange's inner face: a bent plate round a
+      built-up member's angle; smaller holding bolts on a narrow
+      leg?** With a bent plate's flat held by as many bolts as its
+      members have, 447 ends at 303 joints of the eight towers are
+      still left on an inner face (the only cause at 151 joints).
+      (a) 270 ends at 156 joints (the only cause at 98) bolt onto a
+      **built-up member**: traced on two towers (48 ends), each is two
+      angles back to back, the end on the inner face of the
+      back-to-back leg of the angle facing it, running towards that
+      angle's outstanding leg, whose outer face is free — where a bent
+      plate's flat lies at a single angle. It is not tried: the flat
+      carries no member, and the joint details read the angle a
+      plate's own bolts pass through from the first member on the
+      plate. Recommended: `[plate.leg_bolts]` may name the angle of a
+      built-up member (an additive field of the structure file — a new
+      file version —, read by the joint details and the clash check: a
+      core change, asked here), then the bent plate there, with the
+      note a plate on a built-up member's angle already carries (the
+      stitch bolts not checked); decided together with question 44.
+      (b) 91 ends at 88 joints (the only cause at 29): the other leg
+      is too narrow for holding bolts of the ends' own size.
+      Recommended: left to the person — a smaller holding bolt would
+      mix bolt sizes within the joint (the joint keeps one size, O49
+      stage 1c); if a size smaller is wanted there, count first how
+      many of the 88 joints it reaches. (c) 14 ends at 14 joints (the
+      only cause at 12): the member bolted onto is itself laid out on
+      a welded plate in its own plane, whose place the bent plate does
+      not follow; and the flat into another part (34 ends), a plate of
+      other ends on the other leg's face (25), no clear place for the
+      holding bolts (10), the bend (3). Recommended: by hand.
       Both are new forms the joint checks and the code plugins would
       read (the plugins adapt; no plugin rule changes): a decision
       first. Until then the rows stay, each naming the two plates.
