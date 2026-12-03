@@ -7716,8 +7716,41 @@ writing then finds no better. Taken out again. What solves those
 joints is the splice's own detail (a nested lap shorter than the
 bracings' bolts reach, or the bracings above it): a person's choice.
 
-**Not reached**: the plate against plate of two planes and a plate
-against another plate's holding bolt (55 rows after), next.
+**Plate against plate, and a plate against another plate's holding
+bolt** (after the rules above, eight towers: a plate against a plate 27
+rows, the head of a holding bolt against a plate 21, its shank 7, two
+holding bolts 8 — 63 rows; traced on two towers, 18 rows with the plan
+said). 13 of the 18 are **two flat plates that each hold themselves by
+bolts of their own on the same stretch of one member** — on one
+member, or on the two pieces of a member in line —: the holding bolts of one pass through the part of
+the other that is grown round its own holding bolts. 3 are two bent
+plates round the two legs of one member, 2 a flat plate and a bent
+one. The plan saw the first plate with the outline round its members'
+bolts only, not grown round its holding bolts. **Tried, not kept**:
+the plate put among the solids laid out with its outline grown round
+its holding bolts — measured on two towers, 1 joint whole gained and 7
+lost, 5 joints better and 13 worse, and the rows hardly change (a
+holding bolt's shank against a plate 7 → 6, its head 3 → 4): the
+plates after it are refused, and the holding bolts planned again find
+no other place — each plate asks as many holding bolts as its members
+have bolts (decision 7) on a flange too short for both rows. Not a
+fault of one search: the two plates want the same steel. What would
+solve it is a new form — one row of bolts through both plates and the
+flange between them, as two light ends share a bolt (decision 2) — or
+one plate for both planes: open question 49.
+
+**The three joints an end 10° to 20° off a run lays out worse**
+([above](#bolts-joining-nothing-and-clashes-after-writing-traced-an-end-10-to-20-off-a-run-bolts-onto-it)),
+traced: one joint of one family of towers, on three of them. A
+one-bolt member of a horizontal plan lies 16.7° off another end of the
+same section. While two members counted as in line within 20°, the two
+went together onto the plate on the member running through, the plan's
+member pulled back 227 mm; within 10° they are no pair, and the plan's
+member is planned onto a bracing it lies 26° off the flange of, where
+no plate fits (the inner face). Neither is clearly right — a 227 mm
+pull-back on a plate raised to 10 mm for it, or an end left for a
+person — so nothing is changed: it is one of the plans' members more
+than 20° off their flange (decision 29's plate).
 
 ## The clash check
 

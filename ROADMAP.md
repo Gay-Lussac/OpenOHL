@@ -5881,8 +5881,20 @@ only where it helps):
     written in part, each with the clashes of the members left as they
     are). Tried and not kept: the ends' own bolts kept clear of a
     nested piece in the plan (two towers: 4 joints whole gained, 6
-    lost, 93 joints worse). Not reached: plate against plate of two
-    planes. No file format, check, core or plugin rule changed.
+    lost, 93 joints worse). *Plate against plate, and a plate against
+    another plate's holding bolt* (63 rows on the eight towers after
+    this step), traced on two towers: 13 of 18 rows are two flat
+    plates that each hold themselves by bolts of their own on the same
+    stretch of one member; the plate known to the plan with its
+    outline grown round its holding bolts was tried and not kept (two
+    towers: 1 joint whole gained, 7 lost, the rows hardly fewer) —
+    the two plates want the same steel: open question 49. *The three
+    joints an end 10° to 20° off a run lays out worse*, traced: a
+    plan's one-bolt member 16.7° off another end no longer goes with
+    it onto the run's plate (pulled back 227 mm) but is planned onto a
+    bracing 26° off its flange and left; neither is clearly right,
+    nothing changed. No file format, check, core or plugin rule
+    changed.
 
   **Decisions.** The review's ten points (approved 2026-11-28, see
   above): (1) lap first — a light end slid along its own line onto the
@@ -6529,6 +6541,26 @@ only where it helps):
       are hangers or posts other ends are laid onto): changing it
       changes what the layout plans at those joints — a core change,
       asked here, recommended only after it is measured on a copy.
+  49. **Two plates holding themselves on the same stretch of one
+      member: one row of bolts through both?** After bent plates and
+      holding bolts are placed clear of the joint's steel, 63 rows of
+      the eight towers are a plate against a plate or against another
+      plate's holding bolt. Traced on two towers, 13 of 18 are two
+      flat plates on one member, or on the two pieces of a member in
+      line, each asking as many holding bolts of its own as its members have
+      bolts (decision 7), on a flange too short for both rows.
+      Telling the plan the first plate's outline as grown round its
+      holding bolts was tried: 1 joint whole gained, 7 lost on two
+      towers — the second plate is then refused, no place is found.
+      Recommended: (a) where the two plates lie on the two faces of
+      one flange, one row of holding bolts through plate, flange and
+      plate, counted for both (as many as the larger of the two asks;
+      each bolt checked in double shear with both plates' forces, as
+      the shared bolt of two light ends, decision 2); (b) where they
+      lie side by side on one face, one plate for both planes' ends.
+      Both are new forms the joint checks and the code plugins would
+      read (the plugins adapt; no plugin rule changes): a decision
+      first. Until then the rows stay, each naming the two plates.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not
