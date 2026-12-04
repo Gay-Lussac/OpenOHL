@@ -15,7 +15,9 @@
 //!   plate, a splice's covers), the member it runs on into as one part;
 //! - a plate and the member it lies on (its `on`, else the joint's leg;
 //!   and a member running on in line
-//!   through the joint, within 20°), the plates of one welded plate;
+//!   through the joint, within 20° — not one that laps it, nested in it
+//!   or lapped onto it, [`laps`]: a plate under that member's steel is
+//!   tested, O44 L34, question 54), the plates of one welded plate;
 //! - a bolt and its own member (it passes through it, its head on it); a
 //!   bolt's shank and what its member bolts onto (it passes through: the
 //!   head and the nut are still tested, they lie on its faces);
@@ -660,6 +662,15 @@ fn parts_of(
     (p, bolt_of)
 }
 
+/// Whether two members in line through a joint lie side by side over a
+/// stretch of their length (O44 L34, question 54): one nested in the other
+/// or lapped onto it — their steel, each from where it starts
+/// ([`steel_start`], below 0 past the work point), overlaps along the line
+/// by more than `tol`. Pieces that only meet at the work point do not.
+pub(crate) fn laps(a: &Arrival, b: &Arrival, tol: f64) -> bool {
+    steel_start(a) + steel_start(b) < -tol
+}
+
 /// [`clashes`] of the parts built.
 fn clashes_of(
     p: &Parts,
@@ -737,10 +748,17 @@ fn clashes_of(
                 // joint in line with it — (L15) not a built-up member it
                 // lies between the angles of: tested against them (it must
                 // lie in the gap, touching them only).
+                // (O44 L34, question 54) Not a member in line that laps
+                // the leg — nested in it or lapped onto it, the two side
+                // by side over the lap: a plate on the leg's face under
+                // that member's steel runs into it, tested (on the leg's
+                // free face it only touches).
                 let leg = pl
                     .filter(|q| !q.between)
                     .and_then(|q| q.leg.as_deref())
-                    .is_some_and(|l| l == m || arrival(l).is_some_and(|el| in_line(el, e)));
+                    .is_some_and(|l| {
+                        l == m || arrival(l).is_some_and(|el| in_line(el, e) && !laps(el, e, tol))
+                    });
                 if on || leg {
                     Together::Yes
                 } else {

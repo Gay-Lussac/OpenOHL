@@ -184,6 +184,13 @@ struct RunArgs {
     /// instead of kept as the pieces the run itself joins are.
     #[arg(long)]
     no_one_part_kept: bool,
+    /// O44 L34 (question 54): a plate's outline is not kept clear of a
+    /// member that laps the one the plate lies on (a leg's other piece
+    /// nested in it or lapped onto it) in the plan, as before; the clash
+    /// check after writing finds such a plate and its ends are taken
+    /// back.
+    #[arg(long)]
+    no_lapped_clear: bool,
     /// O44 L34 (question 41 (a); measured, off by default): a plate's
     /// outline that still runs into a member of the joint standing in its
     /// thickness is notched round that member.
@@ -357,6 +364,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         solids_clear: !a.no_solids_clear,
         bent_holds: !a.no_bent_holds,
         one_part_kept: !a.no_one_part_kept,
+        lapped_clear: !a.no_lapped_clear,
         notch_plates: a.notch_plates,
         hold_shared: !a.no_hold_shared,
         hold_shared_more: !a.no_hold_shared_more,
