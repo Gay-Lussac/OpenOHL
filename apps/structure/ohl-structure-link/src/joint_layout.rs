@@ -352,6 +352,20 @@ pub struct LayoutSettings {
     /// two rolls, 96 of their joints counted whole). Off: as before (the
     /// files the same byte for byte).
     pub one_part_kept: bool,
+    /// O44 L34 (question 54, 2026-12-04): **a plate's outline is kept
+    /// clear of a member that laps the one the plate lies on** — a leg's
+    /// other piece nested in it or lapped onto it, the two side by side
+    /// over the lap ([`crate::clash::laps`]). A plate on the face that
+    /// piece covers would lie in its steel: the plan tests the outline
+    /// against it as against any other fixed steel of the joint (cut
+    /// clear, pulled back, the flange's other face, or left for a hand
+    /// detail with the piece named). Before, a member in line with the
+    /// one a plate lies on was never in the plate's way — neither in the
+    /// plan nor in the clash check after writing, which now finds it
+    /// whatever this setting. No new input: the plan reads the pieces
+    /// from the joint. Off: the plan as before; the check after writing
+    /// then takes the ends of such a plate back.
+    pub lapped_clear: bool,
     /// O44 L34: a plate grown along the member it lies on for its holding
     /// bolts ([`LayoutSettings::holds_required`]) may be **wider than the
     /// plate as planned** where the bolts are: past the flange's heel on
@@ -1208,6 +1222,7 @@ impl Default for LayoutSettings {
             solids_clear: true,
             bent_holds: true,
             one_part_kept: true,
+            lapped_clear: true,
             hold_grown_wide: false,
             short_grown: false,
             as_drawn: true,
@@ -1302,6 +1317,7 @@ impl LayoutSettings {
             solids_clear: false,
             bent_holds: false,
             one_part_kept: false,
+            lapped_clear: false,
             hold_grown_wide: false,
             short_grown: false,
             gusset_practice: false,
@@ -2042,6 +2058,11 @@ struct Strip {
     /// onto a plate only — never directly onto a member, lapped, sharing a
     /// bolt, stacked or pulled in.
     astride: bool,
+    /// (O44 L34, question 54, [`LayoutSettings::lapped_clear`]) The
+    /// members in line with `host` that lap it (nested in it or lapped
+    /// onto it): a plate on `host` is tested against their steel. Empty:
+    /// none, or not asked.
+    host_laps: Vec<String>,
 }
 
 /// An end on a flange's inner face that leaves the joint over the heel —
@@ -9633,6 +9654,19 @@ fn strip_of(
         through: through.map(|c| c.0),
         between: between.map(|b| (b.1, b.2)),
         astride: crate::astride::astride_end(a),
+        host_laps: if s.lapped_clear {
+            j.arrivals
+                .iter()
+                .filter(|b| {
+                    b.member != host.member
+                        && angle_deg(host.direction, b.direction) > 160.0
+                        && crate::clash::laps(host, b, crate::clash::CLASH_TOLERANCE)
+                })
+                .map(|b| b.member.clone())
+                .collect()
+        } else {
+            Vec::new()
+        },
     })
 }
 
@@ -12485,8 +12519,12 @@ fn plate_hits_each(
         let (name, member) = match part {
             ClashPart::Member(m) | ClashPart::Bolt { member: m, .. } => {
                 let own_steel = built && matches!(part, ClashPart::Member(_)) && host_run(m);
+                // (O44 L34, question 54: a member in line that laps the
+                // host — its steel, not its bolts — is tested.)
+                let lapping =
+                    matches!(part, ClashPart::Member(_)) && x0.host_laps.iter().any(|l| l == m);
                 if on.contains(m.as_str())
-                    || (host_run(m) && !own_steel)
+                    || (host_run(m) && !own_steel && !lapping)
                     || (!fixed.contains(m) && !own_steel)
                     || excused.contains(m)
                 {

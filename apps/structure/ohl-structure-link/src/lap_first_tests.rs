@@ -479,11 +479,19 @@ fn a_plates_holding_bolts_keep_clear_of_a_legs_other_piece_nested_behind_the_fla
 
 /// The same with a shorter lap (150 mm) and the diagonal from the flange's
 /// toe side: the plate's holding bolts find room past the lap, the joint
-/// is whole and nothing of it runs into the nested piece. Off: the same
-/// here — the plate lies on the flange's inner face, its bolts' heads on
-/// the outer face where the nested piece is not (2026-12-04: drawn where
-/// the plate lies; drawn from the outer face before, a head lay in the
-/// nested piece and was found after writing).
+/// is whole and nothing of it runs into the nested piece.
+///
+/// (O44 L34, question 54, [`LayoutSettings::lapped_clear`]) The nested
+/// piece's flange lies on the lower piece's inner face over the lap, so a
+/// plate on that face would lie in its steel: counted by hand on this
+/// joint, plate and flange share 44 mm across the flange, 150 mm along
+/// the leg and the plate's whole thickness. The plan keeps the plate's
+/// outline clear of the nested piece — here the plate goes onto the
+/// flange's outer face, which the nested piece does not cover — and the
+/// clash check finds nothing. Off, the plan as before: the plate on the
+/// inner face, and the check after writing (which tests a plate against a
+/// member lapping the one it lies on whatever the setting) names the
+/// nested piece and the plate; the diagonal is taken back.
 #[test]
 fn past_a_short_lap_the_plates_holding_bolts_find_room() {
     let text = nested(150, "4 m");
@@ -498,25 +506,43 @@ fn past_a_short_lap_the_plates_holding_bolts_find_room() {
             .collect();
         (n.hand.clone(), pts)
     };
-    let (hand, pts) = at(&run(&text, &settings()));
+    assert!(LayoutSettings::default().lapped_clear);
+    let on = run(&text, &settings());
+    let (hand, pts) = at(&on);
     assert!(hand.is_empty(), "{hand:?}");
     assert!(pts.len() == 2 && pts.iter().all(|q| q[0] > 0.15), "{pts:?}");
+    let d = joint_details(&on.text, &lib(), &Default::default()).unwrap();
+    let j = d.joint("N2").unwrap();
+    assert!(j.clashes.is_empty(), "{:?}", j.clashes);
+    // The plate on the lower piece's outer face: its own bolts' heads are
+    // not behind the flange.
+    let l = j.plates[0].leg_bolts.as_deref().unwrap();
+    assert!(!crate::joints::held_inner(l));
+    // The two pieces lap; a piece that only meets the other at the work
+    // point does not.
+    let arr = |m: &str| j.arrivals.iter().find(|a| a.member == m).unwrap();
+    assert!(crate::clash::laps(
+        arr("L1"),
+        arr("L2"),
+        crate::CLASH_TOLERANCE
+    ));
+    assert!(!crate::clash::laps(
+        arr("L1"),
+        arr("D1"),
+        crate::CLASH_TOLERANCE
+    ));
+
     let off = run(
         &text,
         &LayoutSettings {
-            solids_clear: false,
+            lapped_clear: false,
             ..settings()
         },
     );
     let (hand, _) = at(&off);
-    assert!(hand.is_empty(), "{hand:?}");
-    let d = joint_details(&off.text, &lib(), &Default::default()).unwrap();
-    let j = d.joint("N2").unwrap();
-    let l = j.plates[0].leg_bolts.as_deref().unwrap();
-    assert!(crate::joints::held_inner(l));
     assert!(
-        j.clashes
-            .iter()
-            .all(|c| !c.words().contains("holding bolt"))
+        hand.iter()
+            .any(|h| h.contains("L2") && h.contains("a plate on L1")),
+        "{hand:?}"
     );
 }
