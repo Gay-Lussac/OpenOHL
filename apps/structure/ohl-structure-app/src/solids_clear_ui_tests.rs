@@ -105,8 +105,7 @@ fn a_plates_holding_bolts_are_placed_past_a_legs_nested_piece() {
     );
     std::fs::create_dir_all(dir.join("Sections")).unwrap();
     std::fs::write(dir.join("Sections/example-sections.ohlsec"), &sections).unwrap();
-    // As a run before the rule left it: the diagonal left for a hand
-    // detail, a holding bolt's head in the nested piece said.
+    // A run without the rule first (the tower the window opens on).
     let lib = ohl_structure_link::SectionLibrary::parse(&sections).unwrap();
     let bolts = Default::default();
     let off = ohl_structure_link::LayoutSettings {
@@ -127,13 +126,11 @@ fn a_plates_holding_bolts_are_placed_past_a_legs_nested_piece() {
     )
     .unwrap();
     let n2 = before_run.joints.iter().find(|o| o.joint == "N2").unwrap();
-    assert!(
-        n2.hand
-            .iter()
-            .any(|h| h.contains("L2 and the head of a holding bolt of a plate on L1")),
-        "{:?}",
-        n2.hand
-    );
+    // (2026-12-04: the plate lies on the flange's inner face and its
+    // bolts are drawn there — heads on the outer face, where the nested
+    // piece is not. Drawn from the outer face before, a head lay in the
+    // nested piece and the run left the diagonal for a hand detail.)
+    assert!(n2.hand.is_empty(), "{:?}", n2.hand);
     let tower = dir.join("solids-clear.ohls");
     std::fs::write(&tower, &before_run.text).unwrap();
     let mut h = harness(&tower);
@@ -161,7 +158,6 @@ fn a_plates_holding_bolts_are_placed_past_a_legs_nested_piece() {
         h.run_steps(4);
         crate::tool_window_tests::panel_shot(h, name);
     };
-    shot(&mut h, "solids-clear-before");
     let before = h.state().file.as_ref().unwrap().text();
     menu(&mut h, "Design", "Joint details");
     h.state_mut().selected = vec![Handle::Joint("N2".into())];
