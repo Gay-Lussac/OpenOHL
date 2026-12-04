@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-04 (joint layout: the shared row of holding bolts made longer where the second plate asks more — built, measured, on by default; L34)
+
+- **Decision (2026-12-04):** "Go ahead with recommendations but keep in
+  mind the speed of the calculations" — question 49's recommendation,
+  form (a): one row through plate, flange and plate, counted for both,
+  as many bolts as the larger of the two asks
+  (roadmap O44 L34;
+  [theory](../theory/joint-layout.md#two-plates-on-the-two-faces-of-one-flange-share-one-row-of-holding-bolts-question-49-a)).
+- **Built (in active development, not approved yet):**
+  `LayoutSettings::hold_shared_more` (on; `ohl-structure-layout run --no-hold-shared-more` gives the run before): where the
+  second plate asks more bolts than the first plate's row has and
+  finds no row of its own, the joint is planned once more with the
+  first plate's row asked as long; kept only where more member ends
+  are laid out and no more members are left for a hand detail.
+- **Measured:** On the eight private towers, against the step before: joints whole 3 927 as before (none gained, none lost); three joints better (as many member ends or more on fewer plates), none worse; member ends laid out 13 890 → 13 891; plates 5 710 → 5 705; clashes left 272 at 115 joints as before; the layout run's processor time 3 130 → 3 100 s (both with other work on the machine): no cost beyond the scatter. **No pair of plates more shares a row.** Traced on one tower: in about two thirds of the plans made again the first plate's row comes as long as asked (2 → 4 bolts), but the second plate is one stopping short of the work point, shorter along the member than that row, and such a plate is not grown for holding bolts (`short_grown`, off by default: question 41 (b)); in most of the others the first plate finds no place for the longer row (8 or 9 bolts asked) and the first plan stands. Tried and not kept: a short plate grown along the member for the other face's row only — six joints with as many ends on fewer plates, none whole, no pair more written, the effect not traced to the row itself.
+- **Not built:** form (b); the before/after picture (no invented joint
+  takes a shared row).
+- Interfaces: `LayoutSettings::hold_shared_more`. No file format, core,
+  plugin interface or plugin rule changed.
+
 ## 2026-12-04 (joint layout: the own bolts of a plate on a flange's inner face drawn where the plate lies — a correction of the joint details, measured; L34)
 
 - **What it is:** open question 53 of the entry below — a correction
@@ -66,8 +86,9 @@ of Parts A, B and C).
 - **Speed:** the layout run 2.3 % more (within the rule of about 10 %).
   The structure checks of the eight towers (ASCE 10-97, one case each): on the layout of the step before every row is the same (eight of eight towers, compared row by row: no check changed where no row is shared); on the new layout 34 bearing rows say that two plates share their holding bolts; the checks' processor time 11.9 s before and after.
 - **Not built:** form (b); a first row made longer for a second plate
-  that asks more (25 joints of three towers); the before/after picture
-  (no invented joint takes a shared row yet).
+  that asks more (25 joints of three towers; built the same day, see
+  the entries above); the before/after picture (no invented joint
+  takes a shared row yet).
 - **Found on the way:** the own bolts of a plate on a flange's inner
   face were drawn from the outer face — open question 53 then,
   corrected the same day (the entry above).

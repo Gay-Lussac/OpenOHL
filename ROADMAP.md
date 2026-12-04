@@ -6030,9 +6030,9 @@ only where it helps):
     under both plates' forces as a vector sum — checked by hand on an
     invented joint. Measured on the eight private towers (6 852 joints, one-case load tables) against the step before: joints whole 3 897 → 3 927 (30 gained, none lost; 61.7 % of the 6 365 joints the layout can lay out, 61.2 % before); 35 joints better and 3 worse (none of the 3 whole before); joints written 5 595 as before; ends laid out 13 857 → 13 889; plates 5 634 → 5 711 (bent 739 → 766, with bolts of their own 5 087 → 5 137); 36 pairs of plates are written on one row (34 rows of two bolts, 2 of four); a clash after writing the only cause at 109 → 85 joints (a cause at 188 → 189), a plate that cannot get its holding bolts the only cause at 82 joints as before (a cause at 288 → 285); clashes left after writing 272 at 115 joints as before; the run's processor time 2 474 → 2 530 s (2.3 % more). The structure checks of the eight towers (ASCE 10-97, one case each): on the layout of the step before every row is the same (eight of eight towers, compared row by row: no check changed where no row is shared); on the new layout 34 bearing rows say that two plates share their holding bolts; the checks' processor time 11.9 s before and after. Not built: form (b) (one plate for two planes
     side by side — fewer, and across pieces that are not one part it
-    would act as a splice), a first row made longer for a second
-    plate that asks more, and the before/after picture (no invented
-    joint takes a shared row yet). Found on the way: the own bolts
+    would act as a splice) and the before/after picture (no invented
+    joint takes a shared row yet); a first row made longer for a
+    second plate that asks more: built since (the item after next). Found on the way: the own bolts
     of a plate on an inner face were drawn from the outer face
     (open question 53 then; corrected in the next item). No file
     format, core, plugin interface or plugin rule changed.
@@ -6056,6 +6056,26 @@ only where it helps):
     bent plate's lever to its hold, the plate's free length). Checked
     by hand on an invented joint. On the eight private towers, against the run before (the same code with the bolts drawn as before): joints whole 3 927 → 3 927 (none gained, none lost); two joints better and one worse, none of them whole (the worse one: a holding bolt's head is now found in a plate where two shanks were found before); member ends laid out 13 889 → 13 890; plates 5 711 → 5 710 (bent 766 as before, with their own bolts 5 137 → 5 136); clashes left 272 at 115 joints as before; the families of the joints not whole as before (leg off the flange 896 as only cause and 707 shared); the layout run's processor time 3 210 → 3 130 s, both measured with other work on the machine (about 2 530 s alone): no change beyond the scatter. The structure checks (ASCE 10-97, one-case tables, on the same laid-out files with the old and the new reading): members' rows 17 285, the same; joint rows 27 621 and 27 621, none only in one; the bearing rows the same; the usage differs in 58 rows — 30 rows of a member's bolts in a plate (the plate's free length; 12 up by at most 0.4 %, 18 down), 2 rows of holding bolts down, 26 rows of a bent plate's bend down (about 7.5 %: the lever to the hold) — none crosses 1.0; the words differ in 94 rows and 31 free-length notes (the free length to the nearest holding bolt, a millimetre either way); processor time 15.6 s both.
     No file format, core, plugin interface or plugin rule changed.
+  - [x] (2026-12-04) **The shared row made longer where the second
+    plate asks more bolts** (the decision on question 49, form (a):
+    "as many as the larger of the two asks") — in active development,
+    not approved yet, on by default
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#two-plates-on-the-two-faces-of-one-flange-share-one-row-of-holding-bolts-question-49-a)).
+    Where the second plate of two on the faces of one flange asks more
+    bolts than the first plate's row has and finds no row of its own,
+    the joint is planned once more with the first plate asked for as
+    many as the second needs (`LayoutSettings::hold_shared_more`;
+    `ohl-structure-layout run --no-hold-shared-more` gives the run before); the second then takes that row. The plan again is kept
+    only where it lays out more member ends and leaves no more members
+    for a hand detail. Checked on an invented joint (a row asked
+    longer has as many bolts as asked, one line, the same spacing).
+    On the eight private towers, against the step before: joints whole 3 927 as before (none gained, none lost); three joints better (as many member ends or more on fewer plates), none worse; member ends laid out 13 890 → 13 891; plates 5 710 → 5 705; clashes left 272 at 115 joints as before; the layout run's processor time 3 130 → 3 100 s (both with other work on the machine): no cost beyond the scatter. **No pair of plates more shares a row.** Traced on one tower: in about two thirds of the plans made again the first plate's row comes as long as asked (2 → 4 bolts), but the second plate is one stopping short of the work point, shorter along the member than that row, and such a plate is not grown for holding bolts (`short_grown`, off by default: question 41 (b)); in most of the others the first plate finds no place for the longer row (8 or 9 bolts asked) and the first plan stands. Tried and not kept: a short plate grown along the member for the other face's row only — six joints with as many ends on fewer plates, none whole, no pair more written, the effect not traced to the row itself.
+    Still no before/after picture: no invented joint takes a shared
+    row (tried again: two diagonals on the two faces of a 100 mm leg's
+    flange go onto one plate with both faces used, or each finds its
+    own row on its side of the work point). Form (b) (one plate for
+    two planes side by side) stays not built. No file format, core,
+    plugin interface or plugin rule changed.
 
   **Decisions.** The review's ten points (approved 2026-11-28, see
   above): (1) lap first — a light end slid along its own line onto the

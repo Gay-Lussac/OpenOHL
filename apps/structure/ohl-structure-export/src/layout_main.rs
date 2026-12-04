@@ -195,6 +195,12 @@ struct RunArgs {
     /// plate, flange and plate.
     #[arg(long)]
     no_hold_shared: bool,
+    /// O44 L34 (the decision on open question 49, "as many as the larger
+    /// of the two asks"): the first plate's row is not made longer where
+    /// the plate on the flange's other face asks more bolts than it has —
+    /// as before, that plate is left where it finds no row of its own.
+    #[arg(long)]
+    no_hold_shared_more: bool,
     /// O44 L34 (measured, off by default): a plate grown along the member
     /// it lies on for its holding bolts may be wider than the plate as
     /// planned where the bolts are — past the flange's heel on an outer
@@ -345,6 +351,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         one_part_kept: !a.no_one_part_kept,
         notch_plates: a.notch_plates,
         hold_shared: !a.no_hold_shared,
+        hold_shared_more: !a.no_hold_shared_more,
         hold_grown_wide: a.hold_grown_wide,
         short_grown: a.short_grown,
         level_near: a.level_near,
