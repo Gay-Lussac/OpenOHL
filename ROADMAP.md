@@ -6379,8 +6379,26 @@ only where it helps):
     the item above — the form awaits open question 44; the plates found held by nothing as written:
     built 2026-12-03, the item above — 335 joints more whole), then a plate joining ends where nothing runs through
     (129).
+  - **Decided 2026-12-04 (questions 37 to 50, each as recommended),
+    still to build**, each measured with the run's and the checks'
+    processor time — a rule that adds more than about a tenth is made
+    faster first or built off by default, never by coarser results:
+    the checks' joint legs by class in the link crate, then the
+    core's second fallback measured on a copy (48); one row of holding
+    bolts through two plates on one flange, one plate for two planes'
+    ends side by side (49), then the grown plate on (41 (b)); a
+    plate's outline passing a member that stands in its thickness
+    (41 (a)), the half turn weighed with the plate (41 (c)), the names
+    a few degrees out after them (41 (d), 42); the gusset of a
+    built-up end at the practice's thickness, with the bent plate
+    round a built-up member's angle (44, 50 (a): a new file version);
+    the plate buckling row that does not change with the thickness
+    traced, then a flat plate no listed thickness makes pass left for
+    a hand detail (39); the copes counted (40).
 
-  **Open questions** (2026-11-29, each with its recommendation):
+  **Open questions** (2026-11-29, each with its recommendation;
+  37 to 50 decided 2026-12-04, each as recommended — the line under
+  each says what follows; 51 is open):
   37. **Decision 21's reading: a bend that yields under the lap's
       eccentricity shows 100 % and passes.** Bounding P·e by the plate's
       plastic moment and adding it to the other stresses would still fail
@@ -6396,6 +6414,11 @@ only where it helps):
       eccentricity, and take a plate at yield only where none does, said.
       **Taken as recommended (2026-11-29)** until decided: decision 23 is
       built so (2026-11-30).
+      > **Decision (2026-12-04):** *"Go ahead with recommendations but
+      > keep in mind the speed of the calculations"* — as recommended:
+      > kept as built (a bend at yield shows 100 %, passes and is marked
+      > NOT ON THE SAFE SIDE; the thinnest listed thickness whose bend
+      > stays below yield is preferred).
   38. **Decision 23 costs joints whole where the checks ask for thicker
       plates.** With one load case a tower, 28 of 3 420 whole joints are
       no longer whole (a thicker plate moves its members out; an end
@@ -6404,6 +6427,9 @@ only where it helps):
       a joint counted whole with a plate that fails its check is not a
       joint a person can pass quickly; the tick and the command line's
       flag turn it off.
+      > **Decision (2026-12-04):** *"Go ahead with recommendations but
+      > keep in mind the speed of the calculations"* — as recommended:
+      > the plate's thickness by the checks stays on by default.
   39. **Plates still failing as written (160 of 2 285 with such a row).**
       Some fail at 20 mm too; at others the plate buckling row does not
       change with the plate's thickness, which is not traced yet.
@@ -6411,6 +6437,11 @@ only where it helps):
       another ply); then, for a flat plate no listed thickness makes
       pass, leave the end for a hand detail as a bent plate's is, said —
       today it is only said.
+      > **Decision (2026-12-04):** *"Go ahead with recommendations but
+      > keep in mind the speed of the calculations"* — as recommended:
+      > the plate buckling row that does not change with the thickness
+      > is traced first; then a flat plate no listed thickness makes
+      > pass is left for a hand detail, said (still to build).
   40. **Stacking reaches no joint of the eight towers as built (decision
       25).** Two angles of the same small size cannot lie leg on leg
       about one bolt: the lower end's outstanding leg and root fillet
@@ -6431,6 +6462,10 @@ only where it helps):
       ends" form with its own net-section rule asked of the plugins —
       and count first, from the towers' sizes, how many of the 430
       joints a cope would reach.
+      > **Decision (2026-12-04):** *"Go ahead with recommendations but
+      > keep in mind the speed of the calculations"* — as recommended:
+      > stacking is kept as built (off by default); (b) is not built; a
+      > cope (a) is counted only, and decided with the clipped corners.
   41. **Decision 29's plate itself.** The first part (2026-12-03) names
       a plan's level end onto a horizontal a few degrees out of its
       plane. **Built 2026-12-03** ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#why-a-plan-with-a-name-failed-said-and-counted-the-plates-first-two-rules-decision-29-question-41)):
@@ -6491,11 +6526,24 @@ only where it helps):
       after it), measured again: 56 joints lost for 51 gained, 343
       joints better and 234 worse — nearly even; still off until
       question 49 is settled.
+      > **Decision (2026-12-04):** *"Go ahead with recommendations but
+      > keep in mind the speed of the calculations"* — as recommended,
+      > in the order (a), (b), (c), then (d): (a) the plate's outline
+      > passing a member that stands in its thickness (a notch, or the
+      > plate on the level leg's other face — the small core change in
+      > the plate's drawing and its checks' outline is decided with it);
+      > (b) the grown plate, built, stays off until question 49's form
+      > is built; (c) the end's half turn weighed together with the
+      > plate (still to build).
   42. **The first part's default.** Measured with 10° on eight private towers the rule made no joint whole, 44 joints better and 38 worse, 5 ends more on 30 plates more, 8 clashes more left; with 5° the files were the same. It is therefore off by default (`--level-near 10` turns it on). Recommended: keep it off
       until the plate itself (question 41) is built, then measure both
       together; a practice value later with the other new values.
       **Measured together with question 41's two rules (2026-12-03):**
       with 10° weighed member-wide on top of them no joint more whole (3 457 as without it), 8 joints better and none worse, 8 ends more on 16 plates more, the run about a quarter longer; 12 of the 280 ends never named are laid out. It stays off.
+      > **Decision (2026-12-04):** *"Go ahead with recommendations but
+      > keep in mind the speed of the calculations"* — as recommended:
+      > off by default until the plate itself (question 41) is built,
+      > then measured together.
   43. **The joints a plate on a built-up member's angle loses after
       writing (decision 31, first part).** The rule makes 64 joints
       whole and loses 24 that were whole (16: an end on such a plate
@@ -6524,6 +6572,10 @@ only where it helps):
       worse are neighbours' effects and none was whole — a guard of the
       run for them (a joint written worse planned again as before) only
       if they matter on other towers.
+      > **Decision (2026-12-04):** *"Go ahead with recommendations but
+      > keep in mind the speed of the calculations"* — as recommended:
+      > the three rules stay on by default; a guard of the run only if
+      > the joints laid out worse matter on other towers.
   44. **Built-up members arriving (decision 31, second part): the
       gusset's thickness where the section's gap is not one.** 329
       joints have only built-up members ending or running on: 584 ends
@@ -6564,6 +6616,13 @@ only where it helps):
       enough, no file format change; whether the code plugins' joint
       checks need an additive field for a two-angle end is looked at
       before building.
+      > **Decision (2026-12-04):** *"Go ahead with recommendations but
+      > keep in mind the speed of the calculations"* — as recommended,
+      > with question 50 (a): (a) the gusset takes the practice's
+      > thickness and the end's two angles are drawn astride it at the
+      > joint, said, the section untouched; (b) in the order given; (c)
+      > through the connection record's fields, the plugins' need of an
+      > additive field looked at before building (still to build).
   45. **A refused turn weighed as a sum (decision 30), and the level
       names weighed the same way: on by default?** Measured on the
       eight private towers, the sum keeps a turn at 7 members (2 joints
@@ -6578,6 +6637,10 @@ only where it helps):
       the level names wait for decision 29's plate, which reaches the
       ends more than a few degrees off that no name can. **Measured
       again with question 41's two rules (2026-12-03):** With 10° weighed member-wide on top of them no joint more whole (3 457 as without it), 8 joints better and none worse, 8 ends more on 16 plates more, the run about a quarter longer; 12 of the 280 ends never named are laid out. The level names stay off.
+      > **Decision (2026-12-04):** *"Go ahead with recommendations but
+      > keep in mind the speed of the calculations"* — as recommended:
+      > the sum and the level names stay off by default; the sum stays a
+      > setting.
   46. **Ends at most 5° off their flange refused for their own line:
       a wider practice value?** At 157 of the 251 joints whose only
       cause is a leg at most 5° off its flange, every end left is
@@ -6600,6 +6663,10 @@ only where it helps):
       above. If 3° is wanted as the default, it is one value: 118
       joints gained and 5 lost on the eight towers; beyond 3° almost
       nothing more is reached (16 joints at most up to 5°).
+      > **Decision (2026-12-04):** *"Go ahead with recommendations but
+      > keep in mind the speed of the calculations"* — as recommended:
+      > the default stays 2°; a practice that accepts more sets
+      > `limits.pull_in_line_deg`.
   47. **Clashes after writing: the holding bolts and the outline of a
       plate placed clear of every member's solid from the start?**
       **Built 2026-12-03 for the bent plates and the holding bolts**
@@ -6620,6 +6687,10 @@ only where it helps):
       outline is already kept clear of the joint's steel (`plate_hits`);
       a notch round a member is a new outline form, open question 41
       (a).
+      > **Decision (2026-12-04):** *"Go ahead with recommendations but
+      > keep in mind the speed of the calculations"* — as recommended:
+      > the nuts in a leg's nested piece are left to the person; the row
+      > names the bolt and the piece.
   48. **The checks take a steep bracing for the joint's leg (the same
       fallback the hold rule left): by class there too?** Where a
       joint has no member of class leg, the checks take every member
@@ -6677,6 +6748,15 @@ only where it helps):
       leg first needs a second fallback (the largest member running on
       through the joint, as the layout plans it), then the measurement
       again.
+      > **Decision (2026-12-04):** *"Go ahead with recommendations but
+      > keep in mind the speed of the calculations"* — as recommended,
+      > in this order and on this condition: first the link crate's
+      > checks take the joint's legs by class (never a member of class
+      > bracing, redundant or crossing); the core's
+      > `member_ends::joint_leg` only after a second fallback — the
+      > largest member running on through the joint, as the layout plans
+      > it — is built and measured on a copy, and only if it keeps the
+      > bearing rows.
   49. **Two plates holding themselves on the same stretch of one
       member: one row of bolts through both?** After bent plates and
       holding bolts are placed clear of the joint's steel, 63 rows of
@@ -6696,6 +6776,12 @@ only where it helps):
       lie side by side on one face, one plate for both planes' ends.
       Counted in the plan too (2026-12-03): 24 ends are left because
       their plate would run into another plate already planned.
+      > **Decision (2026-12-04):** *"Go ahead with recommendations but
+      > keep in mind the speed of the calculations"* — as recommended:
+      > (a) one row of holding bolts through plate, flange and plate
+      > where the two plates lie on the two faces of one flange; (b) one
+      > plate for both planes' ends where they lie side by side (still
+      > to build).
   50. **The ends left on a flange's inner face: a bent plate round a
       built-up member's angle; smaller holding bolts on a narrow
       leg?** With a bent plate's flat held by as many bolts as its
@@ -6729,6 +6815,12 @@ only where it helps):
       Both are new forms the joint checks and the code plugins would
       read (the plugins adapt; no plugin rule changes): a decision
       first. Until then the rows stay, each naming the two plates.
+      > **Decision (2026-12-04):** *"Go ahead with recommendations but
+      > keep in mind the speed of the calculations"* — as recommended:
+      > (a) `[plate.leg_bolts]` may name the angle of a built-up member
+      > (an additive field, a new file version), then the bent plate
+      > there, built together with question 44; (b) left to the person;
+      > (c) by hand.
   51. **A part of several pieces turned as a whole?** The pieces of
       a member given one part through a joint are no longer turned
       alone (2026-12-04): 39 joints of the eight private towers that

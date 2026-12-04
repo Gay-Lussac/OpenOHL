@@ -8,6 +8,81 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-04 (decided: the joint layout's open questions 37 to 50, each as recommended; L34)
+
+- **Decision (2026-12-04):** "Go ahead with recommendations but keep in
+  mind the speed of the calculations" — given on the list of the joint
+  layout's open questions 37 to 50, each with its recommendation as
+  written in the roadmap (O44 L34). Each question's recommendation is
+  decided as written; question 51 (a part of several pieces turned as a
+  whole) came after and is open.
+- **Speed:** every step measures the processor time of the layout run
+  and, where checks change, of the structure checks, on the eight
+  private towers. A rule that adds more than about a tenth is made
+  faster first or built off by default, said with its numbers. Speed
+  is never bought with coarser results: the computed precision does
+  not change.
+- What it decides, question by question:
+  - **37** (a bend that yields under the lap's eccentricity): kept as
+    built — the row passes where its equilibrium parts pass, shows
+    100 % and is marked NOT ON THE SAFE SIDE; the thinnest listed
+    thickness whose bend stays below yield is preferred.
+  - **38** (the plate's thickness by the checks costs joints whole):
+    it stays on by default.
+  - **39** (plates still failing as written): the plate buckling row
+    that does not change with the thickness is traced first; then a
+    flat plate no listed thickness makes pass is left for a hand
+    detail, said. Still to build.
+  - **40** (stacking reaches no joint): kept as built, off by default;
+    the pack-plate form is not built; a cope is counted only, and
+    decided with the clipped corners.
+  - **41** (the level plate itself): (a) the plate's outline passing a
+    member that stands in its thickness — a notch, or the plate on the
+    level leg's other face; the small core change in the plate's
+    drawing and its checks' outline is decided with it; (b) the plate
+    grown along the horizontal for its holding bolts — built, off
+    until question 49's form is built; (c) the end's half turn weighed
+    together with the plate; (d) the names a few degrees out after
+    them. (a), (c) and (d) still to build.
+  - **42** (a level end named a few degrees out of the plane): off by
+    default until the plate itself is built, then measured together.
+  - **43** (a plate on a built-up member's angle, its weighing by the
+    run, the hold rule's legs by class): the three stay on by default.
+  - **44 with 50 (a)** (built-up members arriving; an end on the inner
+    face of a built-up member): the gusset takes the practice's
+    thickness and the end's two angles are drawn astride it at the
+    joint, said, the section and the analysis untouched; built in the
+    order the question gives; `[plate.leg_bolts]` may name the angle
+    of a built-up member (an additive field of the structure file, a
+    new file version), then the bent plate there. Still to build.
+  - **45** (a refused turn weighed as a sum; the level names weighed
+    so): both stay off by default; the sum stays a setting.
+  - **46** (ends at most 5° off their flange refused for their own
+    line): the default stays 2°; a practice that accepts more sets
+    `limits.pull_in_line_deg`.
+  - **47** (nuts in a leg's nested piece): left to the person; the row
+    names the bolt and the piece.
+  - **48** (the checks take a steep bracing for the joint's leg): in
+    this order and on this condition — first the link crate's checks
+    take the joint's legs by class (never a member of class bracing,
+    redundant or crossing: the riders are added, a plate carried only
+    by such an end is said held by nothing, the free length runs on);
+    the core's `member_ends::joint_leg` only after a second fallback —
+    the largest member running on through the joint, as the layout
+    plans it — is built and measured on a copy, and only if it keeps
+    the bearing rows and its answers are stricter or equal.
+  - **49** (two plates holding themselves on one stretch of a member):
+    (a) one row of holding bolts through plate, flange and plate where
+    the plates lie on the two faces of one flange, as many as the
+    larger asks, each bolt checked in double shear with both plates'
+    forces; (b) one plate for both planes' ends where they lie side by
+    side. Still to build.
+  - **50 (b), (c)** (a leg too narrow for the holding bolts; the other
+    kinds on an inner face): left to the person, by hand.
+- Nothing is built by this entry; what is built for each question has
+  its own entry. Roadmap: O44 L34, the line under each question and
+  "still to build".
+
 ## 2026-12-04 (joint layout: the pieces of one part are not turned alone; L34)
 
 - **Decision (2026-11-28):** "Go ahead with recommendations" — the
