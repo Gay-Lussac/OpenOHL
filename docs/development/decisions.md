@@ -8,6 +8,17 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-04 (joint layout: question 41 (b)'s two rules and the notch measured again on top of the shared row — all three stay off; L34)
+
+- **Decision (2026-12-04):** "Go ahead with recommendations but keep in
+  mind the speed of the calculations" — question 41 (roadmap O44 L34;
+  [theory](../theory/joint-layout.md#question-41-bs-two-rules-and-the-notch-measured-again-2026-12-04)).
+- **Measured:** On the eight private towers (6 852 joints, one-case load tables), each against the defaults of the step before (joints whole 3 927, member ends 13 891, plates 5 705, clashes left 272 at 115 joints, processor time 3 100 s; all runs with other work on the machine): **the notch alone** — joints whole 3 923 (none gained, 4 lost), 31 joints better and 8 worse, ends 13 911, plates 5 700, clashes left as before, processor time 3 084 s (no cost); **question 41 (b)'s two rules alone** (`hold_grown_wide`, `short_grown`) — joints whole 3 914 (49 gained, 62 lost), 331 joints better and 239 worse, joints written 5 595 → 5 631, ends 14 138, plates 6 001, clashes left 240 at 99 joints, processor time 3 247 s (+5 %); **all three together** — joints whole 3 913 (71 gained, 85 lost), 463 joints better and 278 worse, joints written 5 657, ends 14 198, plates 5 978, clashes left 272 at 115 joints, processor time 3 946 s (+27 %, above the speed rule's 10 %). When measured before the shared row and the bolts' corrected place, the two rules together gave 60 gained and 101 lost: the balance is better (−14 in place of −41) and still a loss of whole joints, and together with the notch the run is too slow.
+- **Kept:** `notch_plates`, `hold_grown_wide` and `short_grown` off by
+  default: more whole joints lost than gained, and all three together
+  above the speed rule. Nothing new built; no interface, file format,
+  core or plugin change.
+
 ## 2026-12-04 (joint layout: the shared row of holding bolts made longer where the second plate asks more — built, measured, on by default; L34)
 
 - **Decision (2026-12-04):** "Go ahead with recommendations but keep in
