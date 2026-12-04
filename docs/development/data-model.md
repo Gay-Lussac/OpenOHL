@@ -2166,7 +2166,11 @@ as the lines (one leg bolted only) as before. `welds::welded_plan(joint) ->
 plate needs, one per plane of the members arriving with the joint's leg
 (`welds::joint_legs`: class leg, else within 30° of vertical; within 10°;
 modelling members, members held otherwise than bolted and splices left
-out). OHL-Structure's close-up (`close_up::CloseUpCache` in
+out). `welds::check_legs(joint)` (2026-12-04, no format change): the
+joint's legs as the checks take them — `joint_legs` without the members
+of class bracing, redundant or crossing; the bolt groups' riders and
+holders and the plate buckling row's free length ask it, so the groups
+the code plugins read are gathered by it. OHL-Structure's close-up (`close_up::CloseUpCache` in
 `JointPanel::close_up`): the pieces cut once per (file revision,
 libraries stamp, joint, theme), finely within `NEAR` (20 mm) of a bolt and
 growing by `GROWTH` (0.5) of the distance beyond, at most `MAX_PIECES`

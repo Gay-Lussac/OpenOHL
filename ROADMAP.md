@@ -5290,7 +5290,10 @@ only where it helps):
   3 883 whole of 6 365, 61.0 %), 2026-12-03; a bent plate's flat
   held by as many bolts as its members have (3 930 whole of 6 365,
   61.7 %), the ends left on an inner face counted (open question
-  50) and open question 48 measured on a copy, 2026-12-03.
+  50) and open question 48 measured on a copy, 2026-12-03; the
+  checks take the joint's legs by class (question 48's first part,
+  decided and built 2026-12-04; the core's part measured on a copy
+  with a second fallback and not built: open question 52).
   Still to build: the rest of step 2, decision 29's plate itself,
   decision 30 and the rest of decision 31 (list below).
 
@@ -5974,6 +5977,19 @@ only where it helps):
     piece of steel turned two ways. Step 1's two rules on top: joints whole 3 897 → 3 892 (51 gained, 56 lost; without this rule 60 gained, 101 lost), 343 joints better and 234 worse, ends laid out 13 853 → 14 108, plates 5 631 → 5 934, the ends left because their plate cannot get its holding bolts 586 → 379, clashes left after writing 268 at 111 joints → 236 at 95 — nearly even now; they stay off, the joints still lost having a grown plate that runs into a plate on the next member (open question 49's kind).
     Turning both pieces together is not built (open question 51). No
     file format, check, core or plugin rule changed.
+  - [x] (2026-12-04) **The checks take the joint's legs by class**
+    (the decision on question 48, its first part) — in active
+    development, not approved yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-checks-take-the-joints-legs-by-class-the-decision-on-question-48)).
+    Where a joint has no member of class leg, the checks no longer
+    take a steep member of class bracing, redundant or crossing for
+    its leg (`welds::check_legs`): the ends bolted onto such a member
+    are added to its own end bolts (riders), a plate only its end
+    would hold reads NOT CHECKED, NOT ON THE SAFE SIDE: held by
+    nothing, and plate buckling's free length runs on past its bolts.
+    Each checked by hand on an invented joint. Measured — the structure checks of the eight private towers as laid out by the step before, each with its one-case load table (ASCE 10-97): no member row of 17 285 changes; joint rows 26 898 → 27 491 — 1 557 new (a member's end bolts with the ends laid onto it 419 and its own steel there 419, holding bolts 189, bolts onto a member 131, said not checked 399), 964 no longer made (holding bolts counted through the steep member 486 and the bearing under them 478); of the 1 154 new rows with a usage 232 are above 1.0 (the largest 16.2); of the rows in both 482 change (477 up; 5 down, each a bolt whose force rises and turns to another edge) and 95 go above 1.0 that were not (the largest increase 0.04 → 40.2, a plate's holding bolts); 155 plates read held by nothing (71 of them counted as held by a steep member's end before, nothing said) and no row said not checked is lost; the checks' processor time 11.91 → 11.89 s. With SIA 263 the same rows are made and lost, 461 change (456 up), 108 go above 1.0 that were not; 12.81 → 12.98 s; the layout run: joints whole 3 897 → 3 897 (none gained, none lost), 1 joint better and none worse (plates 5 631 → 5 630), ends laid out 13 853 and clashes left after writing 268 at 111 joints as before, the run's processor time 2 471 → 2 473 s.
+    The code plugins read the same groups and needed no change. No
+    file format, core, interface or plugin rule changed. The core's
+    part is not built (open question 52).
 
   **Decisions.** The review's ten points (approved 2026-11-28, see
   above): (1) lap first — a light end slid along its own line onto the
@@ -6359,7 +6375,9 @@ only where it helps):
     the ends a few degrees off their flange (274 joints at most 5°
     off, most of them refused by one practice value), the plans'
     members more than 20° off (329), the built-up members (320) and
-    the clashes after writing (109).
+    the clashes after writing (109). Read again after the checks
+    take the joint's legs by class (2026-12-04, the item above): the
+    same counts, family by family.
   - (Stacking as a practice option, 25: built 2026-12-02, above.) The shared
     bolt's limit a practice value (26). (The earlier layout taken out on
     a tick, 16: built 2026-11-29.) (One end flat, plates at the other, 20: read and
@@ -6383,8 +6401,9 @@ only where it helps):
     still to build**, each measured with the run's and the checks'
     processor time — a rule that adds more than about a tenth is made
     faster first or built off by default, never by coarser results:
-    the checks' joint legs by class in the link crate, then the
-    core's second fallback measured on a copy (48); one row of holding
+    (the checks' joint legs by class in the link crate: built
+    2026-12-04, the item above; the core's second fallback measured
+    on a copy and not built: open question 52); one row of holding
     bolts through two plates on one flange, one plate for two planes'
     ends side by side (49), then the grown plate on (41 (b)); a
     plate's outline passing a member that stands in its thickness
@@ -6398,7 +6417,7 @@ only where it helps):
 
   **Open questions** (2026-11-29, each with its recommendation;
   37 to 50 decided 2026-12-04, each as recommended — the line under
-  each says what follows; 51 is open):
+  each says what follows; 51 and 52 are open):
   37. **Decision 21's reading: a bend that yields under the lap's
       eccentricity shows 100 % and passes.** Bounding P·e by the plate's
       plastic moment and adding it to the other stresses would still fail
@@ -6757,6 +6776,13 @@ only where it helps):
       > largest member running on through the joint, as the layout plans
       > it — is built and measured on a copy, and only if it keeps the
       > bearing rows.
+
+      **Built 2026-12-04 (the link crate's part, the item above):**
+      the checks take the joint's legs by class; measured as above.
+      **The core's part measured on a copy with the second fallback
+      (2026-12-04; nothing of it is in the program):** no member row changes; the joints with a bearing row of the bolts onto a member 5 928 → 6 209 and those rows 10 444 → 10 765, but 33 joints lose every bearing row (79 rows) and 441 have fewer; of the rows in both 1 502 change (545 up, 957 down), 491 lose their usage, 186 are no longer above 1.0 and 116 are that were not; the layout run with it: joints whole 3 897 → 3 936 (119 gained, 80 lost), 788 joints better and 499 worse, joints written 5 595 → 5 467, ends laid out 13 853 → 13 854, plates 5 630 → 5 237, clashes left after writing 268 at 111 joints → 186 at 71, the run's processor time 2 473 → 2 214 s.
+      The condition is not met, so the core is unchanged: open
+      question 52.
   49. **Two plates holding themselves on the same stretch of one
       member: one row of bolts through both?** After bent plates and
       holding bolts are placed clear of the joint's steel, 63 rows of
@@ -6832,6 +6858,32 @@ only where it helps):
       now, and made only where no joint is laid out worse; measured
       against this step. A layout rule only: no check, core, plugin
       or file format change.
+  52. **The core's joint leg where a joint has no leg (question
+      48's second part): judged by which condition?** Decided
+      2026-12-04: the core's `member_ends::joint_leg` changes only
+      after a second fallback — the largest member running on
+      through the joint — is measured on a copy, and only if no
+      bearing row is lost and the answers are stricter or equal.
+      Measured (2026-12-04, the numbers under question 48): more
+      joints get a bearing row (5 928 → 6 209) and the layout lays
+      out 39 joints more whole in less time, but 33 joints lose
+      every bearing row (no member runs on through them), 957 rows
+      fall where 545 rise, and the layout loses 80 joints that were
+      whole. The condition is not met and, as written, no change of
+      what an end bolts onto can meet it: the riders' forces move
+      from the hanger's end bolts to the chord's flange, so rows
+      fall on one member where they rise on the other.
+      **Recommended:** (a) keep the core as it is until decided —
+      the link crate's checks already take the legs by class, which
+      was the unsafe part; (b) if the core is to follow, judge it
+      by another condition: no end that bolts onto a member today
+      bolts onto nothing afterwards (a third fallback — the steep
+      member as today where no member runs on through the joint —
+      keeps the 33 joints' rows), and every force is still followed
+      to a member running on; (c) trace the 80 joints the layout
+      loses first, and build it with its own entry in the data
+      model, since the member ends' conditions, the rigid offsets
+      and the layout all read it.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not

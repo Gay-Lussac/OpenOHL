@@ -119,7 +119,10 @@ the holding bolts' axis. By the plate's equilibrium the holding bolts carry
 \\( -\mathbf F \\) on the plate, \\( +\mathbf F \\) on the leg.
 
 - **The holding leg** is the joint's leg (the members of class `leg`,
-  else the steep ones, the member a plate's own bolts onto the leg name,
+  else the steep ones — since 2026-12-04 never a member of class
+  bracing, redundant or crossing: a steep hanger or post is no leg,
+  [joint layout](joint-layout.md#the-checks-take-the-joints-legs-by-class-the-decision-on-question-48) —,
+  the member a plate's own bolts onto the leg name,
   and since 2026-11-22 the member the plate is **held by** — `held_by`,
   structure file version 24: where nothing runs through the joint, the
   base member whose own end bolts onto the plate hold it, L14) bolted onto
@@ -173,7 +176,10 @@ the force through:
 - **Which ends**: every end bolted onto a member (`onto`) that ends at
   the joint — not a leg (the joint's leg, or a member a plate's own bolts
   onto the leg name: its force goes on through its splice or the plate
-  it holds), not running on as one part (`continuous`); pieces in line
+  it holds; since 2026-12-04 a steep member of class bracing, redundant
+  or crossing is no leg and carries its riders — before, none were
+  added to its end bolts where the joint had no member of class leg:
+  not on the safe side), not running on as one part (`continuous`); pieces in line
   not said continuous each end at the joint (as everywhere here, on the
   safe side). A chain is followed (an end laid onto an end laid onto the
   member), each member once. Left out: an end said one part with
@@ -679,6 +685,10 @@ Never silently skipped — each a row of the joint without a usage,
   are checked. A leg running on through the joint (`kind =
   "continuous"`) has no bolts at that end: give the plate's own bolts onto
   it (`[plate.leg_bolts]`, structure file version 20, 2026-11-19);
+- (2026-12-04) **a plate held by nothing**: a plate without bolts of its
+  own and without a member said to hold it, at a joint whose only steep
+  members are of class bracing, redundant or crossing — such a member's
+  end bolts on the plate no longer count as holding it;
 - a holding leg whose bolts on the plate are not placed or not known;
 - a member others bolt onto whose thickness is not known;
 - (2026-11-22, L14) ends laid onto a member that ends at the joint and

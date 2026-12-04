@@ -267,7 +267,7 @@ pub use solve::{
     TurnSource, solve_joint, solve_joint_with,
 };
 pub use volumes::{VolumeMesh, string_volumes};
-pub use welds::{Flat, PlannedPlate, Weld, flat_roll, joint_legs, seam, welded_plan};
+pub use welds::{Flat, PlannedPlate, Weld, check_legs, flat_roll, joint_legs, seam, welded_plan};
 
 use std::collections::HashMap;
 use std::path::Path;

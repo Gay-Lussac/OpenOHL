@@ -1154,7 +1154,9 @@ fn paired_groups(
 /// **ends** at the joint; its force enters that member near its end and
 /// leaves through that member's own end bolts — with the forces of the
 /// ends laid onto those ends in turn (a chain, each member once). None
-/// for a leg ([`crate::welds::joint_legs`], a member a plate's own bolts
+/// for a leg ([`crate::welds::check_legs`]: never a member of class
+/// bracing, redundant or crossing — a steep hanger or post that ends at
+/// the joint carries its riders, decision of 2026-12-04; a member a plate's own bolts
 /// onto the leg name, or one whose end bolts hold a plate, `held_by`: its
 /// force goes on through its splice or the plate it holds) or a
 /// member running on through the joint as one part (`continuous`). An end
@@ -1184,7 +1186,7 @@ fn riders_into<'a>(
         p.also_bolts.is_some() && p.holding_ends().any(|l| l.member == host)
     };
     if h.modelling
-        || crate::welds::joint_legs(j).iter().any(|l| l.member == host)
+        || crate::welds::check_legs(j).iter().any(|l| l.member == host)
         || j.plates.iter().any(|p| {
             !level(&p)
                 && (p.leg_bolts.as_deref().is_some_and(|l| l.member == host)
@@ -1930,7 +1932,7 @@ fn onto_plate<'a>(j: &'a JointDetail, q: &str) -> Vec<Cow<'a, Arrival>> {
 /// bolts hold it (`held_by`) — as [`holding_groups`] finds them (O49 stage
 /// 1c: the bolts a second plate may share, L33's room).
 pub(crate) fn plate_holders<'a>(j: &'a JointDetail, plate: &str) -> Vec<Cow<'a, Arrival>> {
-    let mut legs: Vec<String> = crate::welds::joint_legs(j)
+    let mut legs: Vec<String> = crate::welds::check_legs(j)
         .iter()
         .map(|a| a.member.clone())
         .collect();
@@ -1960,7 +1962,7 @@ fn holding_groups(
     bolt_lib: &BoltLibrary,
     out: &mut GroupPlans,
 ) {
-    let mut legs: Vec<String> = crate::welds::joint_legs(j)
+    let mut legs: Vec<String> = crate::welds::check_legs(j)
         .iter()
         .map(|a| a.member.clone())
         .collect();
@@ -2022,7 +2024,29 @@ fn holding_groups(
             continue;
         }
         if !on.iter().any(|(_, a)| held(a)) {
-            if !legs.is_empty() {
+            // (L34, decision of 2026-12-04 on open question 48) A joint
+            // whose only "legs" were steep members whose class says they
+            // are none: the plate is held by nothing, said.
+            let steep: Vec<String> = crate::welds::joint_legs(j)
+                .iter()
+                .filter(|l| crate::welds::no_leg_class(l))
+                .map(|l| l.member.clone())
+                .collect();
+            if !steep.is_empty() && crate::welds::check_legs(j).is_empty() {
+                out.not_checked.push((
+                    j.id.clone(),
+                    words.clone(),
+                    format!(
+                        "NOT CHECKED, NOT ON THE SAFE SIDE: plate {words} is held by nothing — \
+                         the joint has no leg ({}: steep, but no leg by its class), and the \
+                         plate has no bolts of its own onto a member ([plate.leg_bolts]) nor a \
+                         member said to hold it: the bolts holding it and the bearing under \
+                         them are not checked, so a failure there would not be found; give the \
+                         plate's own bolts onto the member it lies on",
+                        steep.join(", ")
+                    ),
+                ));
+            } else if !legs.is_empty() {
                 out.not_checked.push((
                     j.id.clone(),
                     words.clone(),

@@ -210,6 +210,35 @@ pub fn joint_legs(j: &JointDetail) -> Vec<&Arrival> {
         .collect()
 }
 
+/// The joint's legs **as the checks take them** (O44 L34, decision of
+/// 2026-12-04 on open question 48): [`joint_legs`], but never a member
+/// whose own class says it is no leg (`bracing`, `redundant`,
+/// `crossing`). Where a joint has no member of class `leg`, the
+/// fallback "within 30° of vertical" named a steep hanger or post of an
+/// arm for the joint's leg, and three answers were then not on the safe
+/// side: no riders' forces were added to that member's own end bolts
+/// although it ends at the joint (`joint_groups::riders`), a plate
+/// carrying only its end counted as held by it, and a plate's free
+/// length in compression stopped at its bolts
+/// (`plate_checks::free_length_how`). The layout's hold rule takes the legs the
+/// same way (`LayoutSettings::hold_class_legs`). A member without a
+/// class within 30° of vertical is still taken for a leg.
+pub fn check_legs(j: &JointDetail) -> Vec<&Arrival> {
+    joint_legs(j)
+        .into_iter()
+        .filter(|a| !no_leg_class(a))
+        .collect()
+}
+
+/// `a`'s own class says it is no leg of a joint: `bracing`, `redundant`
+/// or `crossing` ([`check_legs`]).
+pub(crate) fn no_leg_class(a: &Arrival) -> bool {
+    matches!(
+        a.class.as_deref(),
+        Some("bracing" | "redundant" | "crossing")
+    )
+}
+
 /// The plates a welded plate at joint `j` needs so that every member
 /// bolting there reaches one (decided 2026-11-04): the members arriving
 /// that are not the joint's legs ([`joint_legs`]), not modelling members

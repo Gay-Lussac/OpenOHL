@@ -1072,7 +1072,13 @@ out. Each change is one undo step.
   (*Joints — usage per joint*). A plate the joint's leg does not bolt
   onto reads NOT CHECKED, NOT ON THE SAFE SIDE (how it is held is not
   given, so a failure of the bolts holding it would not be found; give its
-  own bolts onto the leg, `[plate.leg_bolts]`). How the forces are gathered and each code's rules:
+  own bolts onto the leg, `[plate.leg_bolts]`). Since 2026-12-04 a
+  steep hanger or post of class bracing, redundant or crossing is not
+  taken for the joint's leg by these checks: the ends bolted onto it are
+  added to its own end bolts (*its end bolts with … laid onto it*), and
+  a plate that only such a member's end would hold reads NOT CHECKED,
+  NOT ON THE SAFE SIDE: *plate … is held by nothing* — give the plate
+  bolts of its own onto the member it lies on. How the forces are gathered and each code's rules:
   [Joint bolt groups and the leg's bearing](../theory/joint-groups.md).
 - **Since 2026-11-22** (in active development, not approved yet): where
   an end is bolted onto a member that **ends** at the joint (the joint
