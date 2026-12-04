@@ -8254,12 +8254,73 @@ with both faces used, or find rows apart), and an invented K-brace
 with one diagonal turned does the same; the rule's test on the
 invented tower holds it to what is written (the same bolts on both
 plates, one row drawn, no clash of the row with either plate, a run
-again the same). **Found on the way, not changed:** the joint details
-draw the own bolts of a plate on a flange's **inner** face from the
-flange's outer face as if the plate lay there (the head in the plate,
-the nut clear of the outer face by the plate's thickness); the bolt's
-length and place across its axis are right, and the shared row —
-drawn by the outer plate — is drawn right. Open question 53.
+again the same). **Found on the way:** the joint details drew the own
+bolts of a plate on a flange's **inner** face from the flange's outer
+face as if the plate lay there — corrected in the next section.
+
+### A plate on a flange's inner face: its own bolts drawn where it lies
+
+(O44 L34, 2026-12-04; built, in active development, not approved yet.
+A correction of the joint details' geometry, not a design choice: open
+question 53 of the step before.)
+
+**What was wrong.** A plate's own bolts onto the member it lies on
+(`[plate.leg_bolts]`, `[plate.also_bolts]`) were drawn from the
+flange's **outer** face with the plate's thickness beyond it, whichever
+face the plate lay on. For a plate on the **inner** face each bolt was
+drawn shifted by the plate's thickness — its head inside the plate, its
+nut clear of the outer face by the plate's thickness — and the clash
+check after writing tested it there.
+
+**What is drawn now** (`joints::plate_leg_arrival`, `held_inner`). The
+face is read from the plate's plane at its first bolt (beyond the
+flange from its outer face: the inner face). There the bolts' places
+lie on the face between flange and plate and their axis points out
+through the flange: the **head on the flange's outer face**, the shank
+through flange and plate, the **nut and the shank's end over the
+plate**. That is the slab the layout always kept clear for these bolts
+(behind the flange the head, over the plate the nut): plan and drawing
+now agree. A plate on the outer face, on an angle of a built-up member
+or between its angles is drawn as before; so is a row shared by two
+plates (the outer plate draws it through the three plies). A bolt's
+length, its place across its axis and the bill of materials do not
+change.
+
+**What reads the place.** Three readers are held to what they read
+before, because they compare in one plane what lies in one flange:
+
+- the holes of one flange are compared **on its outer face**
+  (`held_hole`): the bearing group of the member in the joint checks
+  (bolts in one hole, holes overlapping) and the run's test after
+  writing for holes overlapping in the member the plate is held onto;
+- the groups' planes take the bolts' axis **into the flange** on both
+  faces (`joint_groups`): the places said in the checks' rows are those
+  of before;
+- a plate with no member's bolts on it (its members on plates bent from
+  it or welded to it) has its thickness laid from its outline **back to
+  the flange**, as a plate with members on it.
+
+What does change in the checks are the distances measured in space
+from a point of the plate to one of its holding bolts: they now run to
+the bolt on the plate's face; before, to its place on the far face of
+the flange, one flange thickness off the plate. These are the lever of
+a bent plate's force about its bend to the hold's farthest bolt
+(shorter; the earlier value was longer than the plate itself allows)
+and the plate's free length in compression to its nearest holding bolt
+(a millimetre either way).
+
+**Checked by hand** on an invented joint (a leg, a 10 mm plate on the
+inner face of its 7 mm flange with two M16 of its own, a second plate
+on the outer face with its row 20 mm farther along the leg as the
+reference): the inner plate's bolts lie 7 mm on from the outer face,
+their axis against the outer plate's; each bolt's steel reaches from
+10.4 mm beyond the outer face (the head, 0.65 d) to 34.6 mm inside it
+(flange 7, plate 10, nut and shank end 1.1 d = 17.6); its hole is
+compared on the outer face; with the diagonal on the plate nothing of
+the bolts runs into plate, leg or diagonal; the same plate with only
+its own bolts is the same solid.
+
+**Measured.** On the eight private towers, against the run before (the same code with the bolts drawn as before): joints whole 3 927 → 3 927 (none gained, none lost); two joints better and one worse, none of them whole (the worse one: a holding bolt's head is now found in a plate where two shanks were found before); member ends laid out 13 889 → 13 890; plates 5 711 → 5 710 (bent 766 as before, with their own bolts 5 137 → 5 136); clashes left 272 at 115 joints as before; the families of the joints not whole as before (leg off the flange 896 as only cause and 707 shared); the layout run's processor time 3 210 → 3 130 s, both measured with other work on the machine (about 2 530 s alone): no change beyond the scatter. The structure checks (ASCE 10-97, one-case tables, on the same laid-out files with the old and the new reading): members' rows 17 285, the same; joint rows 27 621 and 27 621, none only in one; the bearing rows the same; the usage differs in 58 rows — 30 rows of a member's bolts in a plate (the plate's free length; 12 up by at most 0.4 %, 18 down), 2 rows of holding bolts down, 26 rows of a bent plate's bend down (about 7.5 %: the lever to the hold) — none crosses 1.0; the words differ in 94 rows and 31 free-length notes (the free length to the nearest holding bolt, a millimetre either way); processor time 15.6 s both.
 
 ## The clash check
 

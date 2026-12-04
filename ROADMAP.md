@@ -6032,10 +6032,30 @@ only where it helps):
     side by side — fewer, and across pieces that are not one part it
     would act as a splice), a first row made longer for a second
     plate that asks more, and the before/after picture (no invented
-    joint takes a shared row yet). Found and not changed: the own
-    bolts of a plate on an inner face are drawn from the outer face
-    (open question 53). No file format, core, plugin interface or
-    plugin rule changed.
+    joint takes a shared row yet). Found on the way: the own bolts
+    of a plate on an inner face were drawn from the outer face
+    (open question 53 then; corrected in the next item). No file
+    format, core, plugin interface or plugin rule changed.
+  - [x] (2026-12-04) **The own bolts of a plate on a flange's inner
+    face are drawn where the plate lies** (open question 53 of the
+    item before: a correction of the joint details' geometry, not a
+    design choice) — in active development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-plate-on-a-flanges-inner-face-its-own-bolts-drawn-where-it-lies)).
+    Before, such a bolt was drawn from the flange's outer face as if
+    the plate lay there: its head inside the plate, its nut clear of
+    the outer face by the plate's thickness, and the clash check after
+    writing tested it there. Now (`joints::plate_leg_arrival`,
+    `held_inner`) its place lies on the face between flange and plate
+    and its axis points out through the flange: the head on the outer
+    face, the nut over the plate — the slab the layout always kept
+    clear for it. Held to what they read before: the holes of one
+    flange compared on its outer face (`held_hole`: the checks'
+    bearing group, the run's test for overlapping holes), the groups'
+    planes, a plate with only its own bolts on it. The checks read the
+    new place where they measure from the plate to a holding bolt (a
+    bent plate's lever to its hold, the plate's free length). Checked
+    by hand on an invented joint. On the eight private towers, against the run before (the same code with the bolts drawn as before): joints whole 3 927 → 3 927 (none gained, none lost); two joints better and one worse, none of them whole (the worse one: a holding bolt's head is now found in a plate where two shanks were found before); member ends laid out 13 889 → 13 890; plates 5 711 → 5 710 (bent 766 as before, with their own bolts 5 137 → 5 136); clashes left 272 at 115 joints as before; the families of the joints not whole as before (leg off the flange 896 as only cause and 707 shared); the layout run's processor time 3 210 → 3 130 s, both measured with other work on the machine (about 2 530 s alone): no change beyond the scatter. The structure checks (ASCE 10-97, one-case tables, on the same laid-out files with the old and the new reading): members' rows 17 285, the same; joint rows 27 621 and 27 621, none only in one; the bearing rows the same; the usage differs in 58 rows — 30 rows of a member's bolts in a plate (the plate's free length; 12 up by at most 0.4 %, 18 down), 2 rows of holding bolts down, 26 rows of a bent plate's bend down (about 7.5 %: the lever to the hold) — none crosses 1.0; the words differ in 94 rows and 31 free-length notes (the free length to the nearest holding bolt, a millimetre either way); processor time 15.6 s both.
+    No file format, core, plugin interface or plugin rule changed.
 
   **Decisions.** The review's ten points (approved 2026-11-28, see
   above): (1) lap first — a light end slid along its own line onto the

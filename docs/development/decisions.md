@@ -8,6 +8,35 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-04 (joint layout: the own bolts of a plate on a flange's inner face drawn where the plate lies — a correction of the joint details, measured; L34)
+
+- **What it is:** open question 53 of the entry below — a correction
+  of the joint details' geometry, not a design choice, so no decision
+  is quoted (roadmap O44 L34;
+  [theory](../theory/joint-layout.md#a-plate-on-a-flanges-inner-face-its-own-bolts-drawn-where-it-lies)).
+- **Before:** a plate's own bolts (`[plate.leg_bolts]`,
+  `[plate.also_bolts]`) were drawn from the flange's outer face with
+  the plate's thickness beyond it, whichever face the plate lay on: on
+  the inner face the head lay inside the plate and the nut clear of
+  the outer face by the plate's thickness; the clash check after
+  writing tested them there.
+- **Built (in active development, not approved yet):**
+  `joints::plate_leg_arrival` reads the face from the plate's plane;
+  on the inner face the bolts' places lie between flange and plate,
+  their axis out through the flange — the head on the outer face, the
+  nut over the plate, as the layout plans them (`held_inner`).
+  `held_hole`: the holes of one flange compared on its outer face (the
+  checks' bearing group, the run's test for overlapping holes); the
+  groups' planes and a plate with only its own bolts as before.
+- **The checks:** read the bolt's new place where they measure from
+  the plate to a holding bolt — a bent plate's lever about its bend to
+  its hold, the plate's free length in compression. No code plugin
+  rule changed.
+- **Measured:** On the eight private towers, against the run before (the same code with the bolts drawn as before): joints whole 3 927 → 3 927 (none gained, none lost); two joints better and one worse, none of them whole (the worse one: a holding bolt's head is now found in a plate where two shanks were found before); member ends laid out 13 889 → 13 890; plates 5 711 → 5 710 (bent 766 as before, with their own bolts 5 137 → 5 136); clashes left 272 at 115 joints as before; the families of the joints not whole as before (leg off the flange 896 as only cause and 707 shared); the layout run's processor time 3 210 → 3 130 s, both measured with other work on the machine (about 2 530 s alone): no change beyond the scatter. The structure checks (ASCE 10-97, one-case tables, on the same laid-out files with the old and the new reading): members' rows 17 285, the same; joint rows 27 621 and 27 621, none only in one; the bearing rows the same; the usage differs in 58 rows — 30 rows of a member's bolts in a plate (the plate's free length; 12 up by at most 0.4 %, 18 down), 2 rows of holding bolts down, 26 rows of a bent plate's bend down (about 7.5 %: the lever to the hold) — none crosses 1.0; the words differ in 94 rows and 31 free-length notes (the free length to the nearest holding bolt, a millimetre either way); processor time 15.6 s both.
+- Interfaces: `joints::held_inner`, `joints::held_hole` (crate
+  internal). No file format, core, plugin interface or plugin rule
+  changed.
+
 ## 2026-12-04 (joint layout: two plates on the two faces of one flange share one row of holding bolts — counted, built, the checks read the shared row, measured, on by default; L34)
 
 - **Decision (2026-12-04):** "Go ahead with recommendations but keep in
@@ -39,8 +68,9 @@ of Parts A, B and C).
 - **Not built:** form (b); a first row made longer for a second plate
   that asks more (25 joints of three towers); the before/after picture
   (no invented joint takes a shared row yet).
-- **Found, not changed:** the own bolts of a plate on a flange's inner
-  face are drawn from the outer face — open question 53.
+- **Found on the way:** the own bolts of a plate on a flange's inner
+  face were drawn from the outer face — open question 53 then,
+  corrected the same day (the entry above).
 - Interfaces: `LayoutSettings::hold_shared`, the module `shared_hold`
   (new); `SharedBolt::with` also names a plate. No file format, core,
   plugin interface or plugin rule changed.

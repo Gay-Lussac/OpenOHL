@@ -43,16 +43,8 @@
 
 use ohl_core::geometry::vec3::{dot, norm, scale, sub};
 
-use crate::joints::{Arrival, JointDetail, PlateDetail};
+use crate::joints::{Arrival, JointDetail, PlateDetail, held_inner};
 use crate::shared_bolt::{SHARED_SLACK, SharedBolt};
-
-/// Whether plate `p`, with its own bolts `l` onto a member, lies on the
-/// inner face of that member's flange (beyond the flange from the bolts'
-/// places on its outer face, towards their heads); none: no outline.
-fn inner(p: &PlateDetail, l: &Arrival) -> Option<bool> {
-    let (q, at) = (p.outline.first()?, l.bolt_points.first()?);
-    Some(dot(sub(*q, *at), l.bolt_axis) > l.grip[0] / 2.0)
-}
 
 /// Whether plates `a` and `b` share their holding bolts (module docs):
 /// `Some(true)` where `a` is the one on the outer face (it draws them).
@@ -78,7 +70,7 @@ fn pair(a: &PlateDetail, b: &PlateDetail) -> Option<bool> {
     if !la.bolt_points.iter().all(same) {
         return None;
     }
-    match (inner(a, la)?, inner(b, lb)?) {
+    match (held_inner(la), held_inner(lb)) {
         (false, true) => Some(true),
         (true, false) => Some(false),
         _ => None,

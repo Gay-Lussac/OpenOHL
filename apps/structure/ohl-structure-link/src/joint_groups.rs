@@ -63,6 +63,30 @@ use crate::joints::{Arrival, JointDetail, JointDetails};
 use crate::plate_checks::{EndForces, PlateCase, PlatePart, PlateUsage};
 use ohl_core::geometry::vec3::{add, cross, dot, norm, scale, sub};
 
+/// The axis of the bolts of `a` as the groups' planes take it: a
+/// plate's own bolts onto a member (`a` one of the joint's plates'
+/// [`crate::joints::PlateDetail::holding_ends`]) always **into the
+/// flange from its outer face** — also where the plate lies on the
+/// inner face and the bolts are drawn with their axis out through the
+/// flange (O44 L34, 2026-12-04, [`crate::joints::held_inner`]): the
+/// planes, and with them the places said in the rows, as for a plate on
+/// the outer face.
+fn group_axis(j: &JointDetail, a: &Arrival) -> V3 {
+    if own_bolts(j, a) && crate::joints::held_inner(a) {
+        scale(a.bolt_axis, -1.0)
+    } else {
+        a.bolt_axis
+    }
+}
+
+/// Whether `a` is one of the joint's plates' own bolts onto a member
+/// (the very entry of [`crate::joints::PlateDetail::holding_ends`]).
+fn own_bolts(j: &JointDetail, a: &Arrival) -> bool {
+    j.plates
+        .iter()
+        .any(|p| p.holding_ends().any(|h| std::ptr::eq(h, a)))
+}
+
 /// Bolts of different parts nearer than this share one hole: a quarter of
 /// the smaller diameter, at least 2 mm.
 fn same_hole(d: f64) -> f64 {
@@ -2203,7 +2227,8 @@ fn holding_groups(
                     continue;
                 }
                 let c = centroid3(&bolts.iter().map(|b| b.at).collect::<Vec<_>>(), j.position);
-                let Some(plane) = Plane::new(c, holders[0].bolt_axis, Some(holders[0].direction))
+                let Some(plane) =
+                    Plane::new(c, group_axis(j, holders[0]), Some(holders[0].direction))
                 else {
                     continue;
                 };
@@ -2487,7 +2512,7 @@ fn bearing_groups(
             let axis = if e.holding.is_some() && e.a.other_onto.is_some() {
                 e.a.other_axis
             } else {
-                e.a.bolt_axis
+                group_axis(j, e.a)
             };
             match flanges
                 .iter_mut()
@@ -2558,6 +2583,13 @@ fn bearing_groups(
                                     .zip(width)
                                     .zip(across)
                                     .map(|((f, w), c)| (f[1], w, toward_toe(c, e.a)));
+                            // (L34, 2026-12-04) The own bolt of a plate on
+                            // the flange's inner face: its hole in this
+                            // member taken on the flange's outer face, the
+                            // plane its other holes are compared in.
+                            if own_bolts(j, e.a) {
+                                b.at = crate::joints::held_hole(e.a, b.at);
+                            }
                             // (L34, the decision on open question 49) A
                             // holding bolt that is also the holding bolt
                             // of the plate on the flange's other face: one
