@@ -6326,37 +6326,40 @@ only where it helps):
     reach at most 150 to 200 joints.
   - (The plate's thickness by the checks and the bent plates' rule,
     decisions 15 and 23: built 2026-11-30, the item above.)
-  - **The joints not whole, counted again (2026-12-03, after a bent
-    plate's flat is held by as many bolts as its members have)** on
-    the eight private towers as written with the defaults of that day
-    (6 852 joints; 3 930 whole of the 6 365 the layout can lay out,
-    61.7 %; 2 922 not whole, of them 1 678 written in part and 1 244
-    not written), by what keeps them from whole — joints where it is
-    the only cause / joints where it is one of several: a bolted leg
-    off its flange 860 / 701 (2 996 ends; where it is the only cause,
-    the largest angle among the ends left is at most 5° at 250 joints
-    — most of them refused by the line's limit of 2° alone, open
-    question 46 —, 5° to 10° at 127, 10° to 20° at 56, more than 20°
-    at 427 — 320 of those a member of a horizontal plan: decision 29's
-    plate); built-up members 320 / 73 (open question 44); an end on
-    the inner face 151 / 152 (open question 50); a clash after writing
-    111 / 209; a plate that cannot get its holding bolts 86 / 283; a
-    plate running into a part 53 / 257; bolts joining nothing 75 /
-    131; nothing to lay out 228; a clash left 126; the pull-back 34 /
-    78; an end too short 0 / 90; a splice cover 20 / 14. Taken away
-    one after the other — a leg off its flange, built-up members,
-    nothing to lay out, the inner face, a clash after writing, a plate
-    not held, a plate into a part, bolts joining nothing, a clash
-    left, the pull-back, too short, a splice cover — they would make
-    860, 389, 228, 210, 220, 239, 281, 157, 126, 88, 90 and 34 joints
-    whole. Against the count before (2026-12-03, then 3 883 whole: an
-    end on the inner face 207 / 162): 56 joints fewer have the inner
-    face as their only cause and 47 more joints are whole. What a person checks is led by the ends a few degrees off
-    their flange (250 joints at most 5° off, most of them refused by
-    one practice value), the plans' members more than 20° off (320),
-    the built-up members (320, and 98 more where an end on a built-up
-    member's inner face is the only cause) and the clashes after
-    writing (111).
+  - **The joints not whole, counted again (2026-12-04, after the
+    pieces of one part are no longer turned alone)** on the eight
+    private towers as written with the defaults of that day (6 852
+    joints; 3 897 whole; 2 955 not whole, of them 1 698 written in
+    part and 1 257 not written), by what keeps them from whole —
+    joints where it is the only cause / joints where it is one of
+    several: a bolted leg off its flange 901 / 708 (3 095 ends; where
+    it is the only cause, the largest angle among the ends left is at
+    most 5° at 274 joints — most of them refused by the line's limit
+    of 2° alone, open question 46 —, 5° to 10° at 130, 10° to 20° at
+    61, more than 20° at 436 — 329 of those a member of a horizontal
+    plan: decision 29's plate); built-up members 320 / 73 (open
+    question 44); an end on the inner face 166 / 160 (open question
+    50); a clash after writing 109 / 188; a plate that cannot get its
+    holding bolts 82 / 288 (which test refuses them is said in the
+    rows and counted, the item above); a plate running into a part
+    51 / 256; bolts joining nothing 74 / 133; nothing to lay out 228;
+    a clash left 111; the pull-back 34 / 78; an end too short 0 / 90;
+    a splice cover 20 / 14. Taken away one after the other — a leg off
+    its flange, built-up members, the inner face, nothing to lay out,
+    a plate not held, a clash after writing, a plate into a part,
+    bolts joining nothing, a clash left, the pull-back, too short, a
+    splice cover — they would make 901, 389, 231, 228, 217, 230, 278,
+    158, 111, 88, 90 and 34 joints whole. Against the count before
+    (2026-12-03, then 3 930 whole: a leg off its flange 860 / 701, an
+    end on the inner face 151 / 152, a clash left 126): 33 joints
+    fewer are whole, 41 more have a leg off its flange as their only
+    cause and 15 more the inner face — the ends that a turn of one
+    piece of a part alone had laid flat (open question 51) —, and 15
+    joints fewer have a clash left. What a person checks is led by
+    the ends a few degrees off their flange (274 joints at most 5°
+    off, most of them refused by one practice value), the plans'
+    members more than 20° off (329), the built-up members (320) and
+    the clashes after writing (109).
   - (Stacking as a practice option, 25: built 2026-12-02, above.) The shared
     bolt's limit a practice value (26). (The earlier layout taken out on
     a tick, 16: built 2026-11-29.) (One end flat, plates at the other, 20: read and
