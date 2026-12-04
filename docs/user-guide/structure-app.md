@@ -1478,7 +1478,11 @@ placed (from where it stops out to half its length — the other half is
 the other joint's), the plates and a splice's covers, and every bolt
 with its head, shank and nut — since 2026-11-24 (L21) also a plate's own
 bolts onto the member holding it (`[plate.leg_bolts]`, `[plate.also_bolts]`:
-"the nut of plate G1's bolt 2 onto L1", in the plate's notes). Two that run into each other by more than
+"the nut of plate G1's bolt 2 onto L1", in the plate's notes; since
+2026-12-04 the own bolts of a plate on a flange's inner face are drawn
+where the plate lies — the head on the flange's outer face, the nut
+over the plate — and no longer from the outer face as if the plate lay
+there). Two that run into each other by more than
 1 mm (faces lying on each other only touch; the 1 mm is the program's
 own tolerance for the drawings' rounding, not a standard's value) are a
 **clash**: a problem of each member end in it under **Problems (n)**

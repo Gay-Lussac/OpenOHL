@@ -5497,10 +5497,13 @@ fn write_rounds(
                             x.member == h.member || x.onto.value.as_deref().is_some_and(run)
                         })
                         .find(|x| {
+                            // (L34) Its holes taken on the flange's outer
+                            // face, also where the plate lies on the inner.
                             x.bolt_points.iter().any(|q| {
-                                h.bolt_points
-                                    .iter()
-                                    .any(|p| holes_overlap(*p, hole_of(h), *q, hole_of(x)))
+                                h.bolt_points.iter().any(|p| {
+                                    let p = crate::joints::held_hole(h, *p);
+                                    holes_overlap(p, hole_of(h), *q, hole_of(x))
+                                })
                             })
                         })
                         .map(|x| x.member.clone());

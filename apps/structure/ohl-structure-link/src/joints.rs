@@ -1188,6 +1188,19 @@ fn joint_details_and_model_work(
                         return d;
                     }
                     let mut d2 = plate(p, at, &with, seats.get(&p.id), &rules, short);
+                    // (O44 L34, 2026-12-04) A plate with no member's bolts
+                    // on it (its members on plates bent from it or welded
+                    // to it) has its thickness laid from its outline by
+                    // its own bolts' axis: on a flange's inner face that
+                    // axis points out through the flange ([`held_inner`]),
+                    // and the plate's steel lies the other way — from its
+                    // outline back to the flange, as with members on it.
+                    let by_own = !bolted_onto(&arrivals, &p.id)
+                        .iter()
+                        .any(|a| !a.bolt_points.is_empty());
+                    if by_own && own.iter().flatten().next().is_some_and(|l| held_inner(l)) {
+                        d2.through = d2.through.map(|t| scale(t, -1.0));
+                    }
                     let [legs, also] = own;
                     d2.leg_bolts = legs;
                     d2.also_bolts = also;
@@ -3967,6 +3980,23 @@ pub(crate) fn plate_leg_arrival(
         .iter()
         .map(|q| [q[0].si(), q[1].si()])
         .collect();
+    // (O44 L34, 2026-12-04) The plate on the flange's **inner** face
+    // (its plane, at the first bolt, beyond the flange from its outer
+    // face): its bolts are drawn where it lies — on the face between
+    // flange and plate, their axis out through the flange, so the head
+    // on the flange's outer face and the nut over the plate
+    // ([`held_inner`]). On the outer face (and on a built-up member's
+    // angle): from the outer face, the head inside the angle.
+    let out_in = if along_y { ez } else { ey };
+    let inner = flange.is_none()
+        && flat
+            .first()
+            .zip(d.outline.first())
+            .zip(crate::welds::polygon_normal(&d.outline))
+            .is_some_and(|((b, q), n)| {
+                let across = dot(n, out_in);
+                across.abs() > 0.5 && dot(sub(*q, at(b[0], b[1])), n) / across > g.t / 2.0
+            });
     let b = &lb.bolts;
     let lib = b.bolt.as_deref().and_then(|id| bolts.get(id));
     let mut notes = Vec::new();
@@ -4017,11 +4047,21 @@ pub(crate) fn plate_leg_arrival(
             }
             (None, None) => (Valued::of(1, Source::Given), None),
         },
-        bolt_points: flat.iter().map(|q| at(q[0], q[1])).collect(),
+        bolt_points: flat
+            .iter()
+            .map(|q| {
+                let on_outer = at(q[0], q[1]);
+                if inner {
+                    add(on_outer, scale(out_in, g.t))
+                } else {
+                    on_outer
+                }
+            })
+            .collect(),
         bolt_axis: match flange {
             Some(f) => scale(f.out, -1.0),
-            None if along_y => ez,
-            None => ey,
+            None if inner => scale(out_in, -1.0),
+            None => out_in,
         },
         grip: match (&between, &on_angle) {
             (Some((f, _, true)), _) => [f.t, p.thickness.si() + f.t],
@@ -4039,6 +4079,32 @@ pub(crate) fn plate_leg_arrival(
         problems: Vec::new(),
         ..a.clone()
     })
+}
+
+/// Whether `l`, a plate's own bolts onto a member
+/// ([`PlateDetail::holding_ends`]), are those of a plate on the **inner
+/// face** of that member's flange (O44 L34, 2026-12-04): their axis then
+/// points out through the flange — their places lie on the inner face,
+/// between flange and plate (`plate_leg_arrival`). False on the outer
+/// face, on a built-up member, or where the member is no angle.
+pub(crate) fn held_inner(l: &Arrival) -> bool {
+    l.profile
+        .as_ref()
+        .filter(|p| p.angle.is_some())
+        .is_some_and(|p| dot(l.bolt_axis, p.axes[if l.leg_y { 2 } else { 1 }]) < 0.0)
+}
+
+/// Where the hole of the bolt at `q` of a plate's own bolts `l` onto a
+/// member meets that member's flange's **outer face** — the plane every
+/// hole of the flange is compared in (holes overlapping, bolts sharing
+/// one hole): `q` itself unless the plate lies on the inner face
+/// ([`held_inner`]), then one flange thickness on along the bolts' axis.
+pub(crate) fn held_hole(l: &Arrival, q: [f64; 3]) -> [f64; 3] {
+    if held_inner(l) {
+        add(q, scale(l.bolt_axis, l.grip[0]))
+    } else {
+        q
+    }
 }
 
 /// The leg of an angle `a` bolts by, as a splice's covers name it (none:

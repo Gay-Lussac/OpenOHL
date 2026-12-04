@@ -234,3 +234,131 @@ fn the_flange_bears_both_plates_forces_at_the_shared_row() {
     // force (what two rows in one place would have read).
     assert!(b.force > holding(&both, "G1").force.max(holding(&both, "G2").force) + 1.0);
 }
+
+/// (2026-12-04) The own bolts of a plate on the flange's **inner** face
+/// are drawn where the plate lies. By hand, with G2's row (outer face,
+/// 20 mm farther along the leg) as the reference: G1's bolts lie on the
+/// inner face — one flange thickness (7 mm) on from the outer face —,
+/// their axis out through the flange; each bolt's steel reaches from its
+/// head on the outer face (0.65 × 16 = 10.4 mm beyond it) to the end of
+/// its shank over the plate (7 + 10 mm of flange and plate, then nut and
+/// shank end (0.8 + 0.3) × 16 = 17.6 mm: 34.6 mm from the outer face);
+/// its hole in the flange is compared on the outer face. The plate's
+/// outline lies on its face away from the flange (10 mm on from the
+/// bolts' plane, where its member lies), its solid from there back to
+/// the flange.
+#[test]
+fn the_own_bolts_of_a_plate_on_the_inner_face_are_drawn_where_it_lies() {
+    let d = joint_details(&two_plates([-40.0, 80.0]), &library(), &Default::default()).unwrap();
+    let j = d.joint("N2").unwrap();
+    let (g1, g2) = (
+        j.plates.iter().find(|p| p.id == "G1").unwrap(),
+        j.plates.iter().find(|p| p.id == "G2").unwrap(),
+    );
+    let (l1, l2) = (
+        g1.leg_bolts.as_deref().unwrap(),
+        g2.leg_bolts.as_deref().unwrap(),
+    );
+    assert!(crate::joints::held_inner(l1) && !crate::joints::held_inner(l2));
+    // Into the flange from its outer face: G2's bolts' axis.
+    let into = l2.bolt_axis;
+    assert!((dot(l1.bolt_axis, into) + 1.0).abs() < 1e-9);
+    assert!((l1.grip[0] - 0.007).abs() < 1e-9 && (l1.grip[1] - 0.010).abs() < 1e-9);
+    assert!((l2.grip[0] - 0.007).abs() < 1e-9 && (l2.grip[1] - 0.008).abs() < 1e-9);
+    for (a, b) in l1.bolt_points.iter().zip(&l2.bolt_points) {
+        let v = sub(*a, *b);
+        assert!((dot(v, into) - 0.007).abs() < 1e-9, "{v:?}");
+        // 20 mm apart along the leg, nothing across it.
+        let in_plane = sub(v, scale(into, dot(v, into)));
+        assert!((norm(in_plane) - 0.020).abs() < 1e-9, "{v:?}");
+        let hole = crate::joints::held_hole(l1, *a);
+        assert!(dot(sub(hole, *b), into).abs() < 1e-9);
+        assert_eq!(crate::joints::held_hole(l2, *b), *b);
+    }
+    // G1 between the bolts' plane (the inner face) and its outline.
+    let q = g1.outline[0];
+    assert!((dot(sub(q, l1.bolt_points[0]), into) - 0.010).abs() < 1e-9);
+    assert!(dot(g1.through.unwrap(), into) < -0.999);
+    // Each bolt's steel, measured from the outer face inwards.
+    let outer = crate::joints::held_hole(l1, l1.bolt_points[0]);
+    let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+    for (at, axis, grip) in l1.bolts_with_axes() {
+        for (face, _) in crate::bolt_faces(at, axis, 0.016, grip, [None; 3]) {
+            for v in face {
+                let h = dot(sub(v, outer), into);
+                lo = lo.min(h);
+                hi = hi.max(h);
+            }
+        }
+    }
+    assert!((lo + 0.0104).abs() < 1e-9, "{lo}");
+    assert!((hi - 0.0346).abs() < 1e-9, "{hi}");
+}
+
+/// (2026-12-04) The plate on the inner face alone: none of its own bolts
+/// clashes with its plate, with the leg they pass through or with the
+/// diagonal on the plate.
+#[test]
+fn the_own_bolts_of_a_plate_on_the_inner_face_clash_with_nothing() {
+    let text = format!(
+        "{TOWER}{LEG}{}{}",
+        onto("D1", "G1"),
+        plate("G1", 10.0, [-60.0, 60.0])
+    );
+    let d = joint_details(&text, &library(), &Default::default()).unwrap();
+    let j = d.joint("N2").unwrap();
+    let l = j.plates[0].leg_bolts.as_deref().unwrap();
+    assert!(crate::joints::held_inner(l));
+    assert_eq!(l.bolts_with_axes().count(), 2);
+    for c in &j.clashes {
+        let bolt = |p: &ClashPart| matches!(p, ClashPart::PlateBolt { .. });
+        assert!(!bolt(&c.a) && !bolt(&c.b), "{}", c.words());
+    }
+}
+
+/// (2026-12-04) A plate on the inner face with **no member's bolts on
+/// it** (its members on plates bent from it or welded to it): its steel
+/// lies from its outline back to the flange, as with a member on it —
+/// its own bolts' axis points out through the flange, the plate's
+/// thickness the other way. By hand: the plate of the test above with
+/// its outline given as drawn there and the diagonal taken off it is
+/// the same solid, its bolts the same.
+#[test]
+fn a_plate_on_the_inner_face_with_only_its_own_bolts_lies_as_with_a_member_on_it() {
+    let with = format!(
+        "{TOWER}{LEG}{}{}",
+        onto("D1", "G1"),
+        plate("G1", 10.0, [-60.0, 60.0])
+    );
+    let d = joint_details(&with, &library(), &Default::default()).unwrap();
+    let g = &d.joint("N2").unwrap().plates[0];
+    let l = g.leg_bolts.as_deref().unwrap();
+    let outline: Vec<String> = g
+        .outline
+        .iter()
+        .map(|q| format!("[\"{} m\", \"{} m\", \"{} m\"]", q[0], q[1], q[2]))
+        .collect();
+    let alone = format!(
+        "{TOWER}{LEG}{}",
+        plate("G1", 10.0, [-60.0, 60.0]).replace(
+            "thickness = \"10 mm\"\n",
+            &format!(
+                "thickness = \"10 mm\"\noutline = [{}]\n",
+                outline.join(", ")
+            )
+        )
+    );
+    let d2 = joint_details(&alone, &library(), &Default::default()).unwrap();
+    let g2 = &d2.joint("N2").unwrap().plates[0];
+    let l2 = g2.leg_bolts.as_deref().unwrap();
+    // (Only the leg its own bolts name is on it.)
+    assert_eq!(g2.members, ["L1"]);
+    assert!(crate::joints::held_inner(l2));
+    assert_eq!(l2.bolt_points, l.bolt_points);
+    assert_eq!(l2.bolt_axis, l.bolt_axis);
+    let (t, t2) = (g.through.unwrap(), g2.through.unwrap());
+    assert!(dot(t, t2) > 0.999, "{t:?} {t2:?}");
+    // Back to the flange: against the way from the bolts' plane to the
+    // outline.
+    assert!(dot(sub(g2.outline[0], l2.bolt_points[0]), t2) < -0.009);
+}
