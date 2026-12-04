@@ -244,6 +244,44 @@ fn a_built_up_end_goes_astride_the_plate_between_a_built_up_members_angles() {
     }
 }
 
+/// (2026-12-04, the first form traced) The member running on may be two
+/// angles in a star: the gusset lies in the star's gap, as thick as that
+/// gap (11 mm here), and the end's two angles — 4 mm apart by their
+/// section — are taken that far apart at the joint, said. Off: left, as
+/// every built-up end was.
+#[test]
+fn a_built_up_end_goes_astride_the_gusset_in_a_stars_gap() {
+    for text in joints("2S-61x7", "2L-thin", 1) {
+        let r = run(&text, &off());
+        let o = r.joints.iter().find(|o| o.joint == "N").unwrap();
+        assert!(o.plan.plates.is_empty() && !o.written, "{:?}", o.plan);
+        let r = run(&text, &settings());
+        let o = r.joints.iter().find(|o| o.joint == "N").unwrap();
+        assert!(o.written && o.hand.is_empty(), "{:?} {:?}", o.hand, o.plan);
+        let [pl] = o.plan.plates.as_slice() else {
+            panic!("{:?}", o.plan.plates)
+        };
+        assert!(pl.between && pl.members == ["R"] && pl.hold.is_some());
+        assert!((pl.thickness - 0.011).abs() < 1e-9, "{}", pl.thickness);
+        let d = joint_details(&r.text, &library(), &Default::default()).unwrap();
+        let j = d.joint("N").unwrap();
+        assert!(j.clashes.is_empty(), "{:?}", j.clashes);
+        let a = j.arrivals.iter().find(|a| a.member == "R").unwrap();
+        assert!(crate::astride::astride_end(a));
+        assert_eq!(a.planes.0.value, Some(2));
+        // The grip: its leg, the gusset, its other leg.
+        assert!((a.grip[0] - 0.006).abs() < 1e-9 && (a.grip[1] - 0.017).abs() < 1e-9);
+        assert!(
+            a.notes
+                .iter()
+                .any(|n| n.contains("11 mm apart at this joint") && n.contains("a gap of 4 mm")),
+            "{:?}",
+            a.notes
+        );
+        assert_eq!(run(&r.text, &settings()).text, r.text);
+    }
+}
+
 #[test]
 fn a_gap_thinner_than_the_practices_plate_takes_the_practices_gusset() {
     for text in joints("2L-thin", "2L-thin", 1) {
