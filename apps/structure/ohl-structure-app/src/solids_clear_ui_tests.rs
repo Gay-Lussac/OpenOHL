@@ -6,11 +6,12 @@
 //! (O44 L34, open question 47; built, in active development, not approved
 //! yet) in the application: an invented leg in two pieces, the upper one
 //! nested 150 mm down into the lower one, and a light diagonal onto a
-//! plate on the lower piece. As a run before left it — the plate's holding
-//! bolts over the lap, a head in the nested piece, found after writing,
-//! the diagonal left for a hand detail —, then Lay out joint: the holding
+//! plate on the lower piece. A run without the rule leaves the diagonal
+//! for a hand detail (a plate on the inner face would lie in the nested
+//! piece; on the outer face its holding bolts are not placed past the
+//! lap); then Lay out joint: the plate on the outer face, its holding
 //! bolts past the lap, the joint whole; Apply writes it in one undo step.
-//! With `OHL_RENDER_PNG`, the user guide's pictures (before and after).
+//! With `OHL_RENDER_PNG`, the user guide's picture (after).
 
 use std::collections::BTreeMap;
 
@@ -126,11 +127,16 @@ fn a_plates_holding_bolts_are_placed_past_a_legs_nested_piece() {
     )
     .unwrap();
     let n2 = before_run.joints.iter().find(|o| o.joint == "N2").unwrap();
-    // (2026-12-04: the plate lies on the flange's inner face and its
-    // bolts are drawn there — heads on the outer face, where the nested
-    // piece is not. Drawn from the outer face before, a head lay in the
-    // nested piece and the run left the diagonal for a hand detail.)
-    assert!(n2.hand.is_empty(), "{:?}", n2.hand);
+    // (2026-12-04: a plate on the flange's inner face would lie in the
+    // nested piece's flange along the lap — the plan keeps a plate's
+    // outline clear of a member lapping the one it lies on —, and without
+    // the rule its holding bolts on the outer face are not placed past
+    // the lap: the diagonal is left for a hand detail, with the piece.)
+    assert!(
+        n2.hand.len() == 1 && n2.hand[0].contains("would run into L2"),
+        "{:?}",
+        n2.hand
+    );
     let tower = dir.join("solids-clear.ohls");
     std::fs::write(&tower, &before_run.text).unwrap();
     let mut h = harness(&tower);

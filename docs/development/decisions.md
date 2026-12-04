@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-04 (joint layout: a plate tested against a member lapping the one it lies on — question 54 traced, the gap closed, measured; L34)
+
+- **Decision (2026-12-04):** "Go ahead with recommendations" — for
+  question 54: traced first; a real gap of the clash check is closed
+  next. **Built** (in active development, not approved yet;
+  [theory](../theory/joint-layout.md#a-plate-against-a-member-lapping-the-one-it-lies-on-question-54)):
+  the clash check excused a plate against every member in line with
+  the one it lies on, a nested or lapped piece of a leg too; it now
+  tests the pair where the two members lap, and the plan keeps a
+  plate's outline clear of such a member (`lapped_clear`, on).
+  Measured on the eight private towers: 16 plates at 10 joints lay in
+  a lapped piece, none of the joints counted whole; joints whole 4 053 → 4 053 (none gained, none lost); 9 joints better and 14 worse, none of them whole (13 with fewer ends, 1 with as many ends on more plates); joints written 5 778 → 5 785; ends laid out 14 244 → 14 235; plates 5 908 → 5 912 (bent 751 → 749, with bolts of their own 5 223 → 5 228); clashes left after writing 290 at 124 joints, as before; the run's processor time 3 177 → 3 293 s (3 216 s with the check's correction alone): within the scatter of runs beside other work.
+
 ## 2026-12-04 (decided: the joint layout's open questions 51 to 54 and the rest of 41 and 49, each as recommended; L34)
 
 - **Decision (2026-12-04):** "Go ahead with recommendations" — given

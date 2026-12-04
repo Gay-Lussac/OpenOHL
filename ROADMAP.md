@@ -6067,16 +6067,11 @@ only where it helps):
     joint out too. Its "before" picture in the user guide is taken
     out, the "after" picture made again; the rule and its measurement
     stand as they are.
-    **Open question 54:** in that invented joint the plate lies on the
-    inner face of the lower piece from below the nested piece's end up
-    to the work point, the stretch where the nested piece's flange
-    lies on the same face, and the clash check says nothing between
-    plate and nested piece. Either the plate's solid or the nested
-    piece's is not where the numbers put it, or this pair is not
-    tested. **Recommended:** trace it on this joint first (a hand
-    count of the two solids against the clash check's pieces), then
-    count on the eight towers how many plates lie on a face a nested
-    piece covers; nothing changed until then.
+    Found with it (question 54, traced and corrected in an item
+    below): in that invented joint the plate lay on the inner face of
+    the lower piece over the stretch where the nested piece's flange
+    lies on the same face, and the clash check said nothing between
+    plate and nested piece.
     No file format, core, plugin interface or plugin rule changed.
   - [x] (2026-12-04) **The shared row made longer where the second
     plate asks more bolts** (the decision on question 49, form (a):
@@ -6143,6 +6138,28 @@ only where it helps):
     bent plate round a built-up member's angle with `[plate.leg_bolts]`
     naming the angle (structure file version 36, not taken yet); open
     question 55.
+
+  - [x] (2026-12-04) **A plate against a member lapping the one it
+    lies on (question 54)** — in active development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-plate-against-a-member-lapping-the-one-it-lies-on-question-54)).
+    Traced by hand on the invented nested leg joint: plate and nested
+    piece's flange share 44 mm across the flange, the 150 mm of the lap
+    and the plate's whole thickness; the clash check's pieces are these
+    solids, but the pair was never tested — a plate was excused against
+    every member in line with the one it lies on. **A real gap, closed:**
+    the excuse holds only where the two members meet end to end, not
+    where they lap (`clash::laps`); the plan keeps a plate's outline
+    clear of a member lapping its own (`LayoutSettings::lapped_clear`,
+    on; `ohl-structure-layout run --no-lapped-clear` plans as before).
+    The invented joint is laid out with the plate on the outer face,
+    whole; its picture in the user guide is made again. Measured on the
+    eight private towers: in the files of the step before 16 plates lay
+    in a lapped piece, at 10 joints of five towers (1.9 to 8.0 mm deep),
+    none of the joints counted whole; with the check alone the run takes
+    the leg's lapped end back at those 10 joints, every total as before;
+    with the plan's rule, against the step before: joints whole 4 053 → 4 053 (none gained, none lost); 9 joints better and 14 worse, none of them whole (13 with fewer ends, 1 with as many ends on more plates); joints written 5 778 → 5 785; ends laid out 14 244 → 14 235; plates 5 908 → 5 912 (bent 751 → 749, with bolts of their own 5 223 → 5 228); clashes left after writing 290 at 124 joints, as before; the run's processor time 3 177 → 3 293 s (3 216 s with the check's correction alone): within the scatter of runs beside other work.
+    No file format, structure check, core, interface or plugin rule
+    changed; the structure checks were not run again.
 
   **Decisions.** The review's ten points (approved 2026-11-28, see
   above): (1) lap first — a light end slid along its own line onto the
@@ -7161,6 +7178,12 @@ only where it helps):
       > recommended: traced first, nothing changed until traced; if
       > the clash check has a real gap, it is closed next, before any
       > new rule.
+
+      **Built 2026-12-04** (the item "A plate against a member lapping
+      the one it lies on"): the pair was never tested — a real gap,
+      closed in the check and in the plan; 16 plates at 10 joints of
+      the eight private towers lay in a lapped piece, none of those
+      joints counted whole; no joint whole gained or lost.
   55. **The member's own check and a gusset thicker than the
       section's gap.** A built-up end astride a gusset the layout made
       thicker than its section's gap (question 44) has two shear

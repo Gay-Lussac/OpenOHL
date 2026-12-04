@@ -8464,11 +8464,61 @@ the joint out too. The rule itself (the slab kept clear: the head
 behind the flange, the nut over the plate) is unchanged; of the rows
 it took away when measured — "the head of a plate's holding bolt
 against a member 47 → 3" — those at plates on an inner face were rows
-of the wrong drawing (how many of the 47 was not counted). **Open question 54** (roadmap): in this joint the
+of the wrong drawing (how many of the 47 was not counted). In this joint the
 plate lies on the same face as the nested piece's flange along the
-lap, and the clash check says nothing between the two; to trace.
+lap, and the clash check said nothing between the two (question 54:
+traced and corrected, [below](#a-plate-against-a-member-lapping-the-one-it-lies-on-question-54);
+the plate lies on the outer face since).
 
 **Measured.** On the eight private towers, against the run before (the same code with the bolts drawn as before): joints whole 3 927 → 3 927 (none gained, none lost); two joints better and one worse, none of them whole (the worse one: a holding bolt's head is now found in a plate where two shanks were found before); member ends laid out 13 889 → 13 890; plates 5 711 → 5 710 (bent 766 as before, with their own bolts 5 137 → 5 136); clashes left 272 at 115 joints as before; the families of the joints not whole as before (leg off the flange 896 as only cause and 707 shared); the layout run's processor time 3 210 → 3 130 s, both measured with other work on the machine (about 2 530 s alone): no change beyond the scatter. The structure checks (ASCE 10-97, one-case tables, on the same laid-out files with the old and the new reading): members' rows 17 285, the same; joint rows 27 621 and 27 621, none only in one; the bearing rows the same; the usage differs in 58 rows — 30 rows of a member's bolts in a plate (the plate's free length; 12 up by at most 0.4 %, 18 down), 2 rows of holding bolts down, 26 rows of a bent plate's bend down (about 7.5 %: the lever to the hold) — none crosses 1.0; the words differ in 94 rows and 31 free-length notes (the free length to the nearest holding bolt, a millimetre either way); processor time 15.6 s both.
+
+### A plate against a member lapping the one it lies on (question 54)
+
+(Traced, corrected and measured on the eight private towers 2026-12-04;
+in active development, not approved yet. The clash check's correction
+is always on; the plan's rule is `LayoutSettings::lapped_clear`, on —
+`ohl-structure-layout run --no-lapped-clear` plans as before. No file
+format, structure check, core, interface or plugin rule changed.)
+
+**Traced by hand** on the invented joint above (a leg in two pieces,
+the upper nested 150 mm into the lower, a diagonal on a 6 mm plate on
+the lower piece's inner face): the plate's solid and the nested piece's
+flange share 44 mm across the flange, the 150 mm of the lap along the
+leg and the plate's whole thickness — two pieces of steel in one place.
+The clash check's pieces are exactly these solids; the pair was **never
+tested**. A plate was excused against every member *in line* with the
+member it lies on (a plate on one piece of a leg lies against the next
+piece end to end, and touching there is no clash), and a nested piece
+is in line with the piece it is nested in. The plan had the same gap: a
+plate's outline was not held against the other piece of the leg.
+
+**The correction.** The excuse holds only for two members in line that
+do **not lap** (`clash::laps`: measured from the work point along each
+member's own line, the two members' steel overlaps by more than the
+check's 1 mm — one of them has a cut below 0 that the other's cut does
+not make room for). Against a member lapping the one it lies on — a
+leg's other piece nested in it or lapped onto it — a plate is tested
+like against any other member. In the plan (`lapped_clear`), a plate's
+outline is kept clear of such a member's steel as it is of the members
+running through the joint: the plate goes on the other face, stops
+short, or its end is left for a hand detail with the member it would
+run into. In the invented joint the plate now lies on the lower piece's
+outer face, its two holding bolts past the lap, the joint whole and
+nothing running into anything; with the plan's rule off, the check
+after writing names the nested piece and the plate, and the end is
+left.
+
+**Measured.** In the files of the step before, read with the corrected
+check: 16 plates lie in a member lapping the one they lie on, at 10
+joints of five towers, 1.9 to 8.0 mm deep (median 5.9 mm) — none of
+the 10 joints was counted whole. A run with the correction alone finds
+them after writing and takes the leg's lapped end back at those 10
+joints; every total stays (joints whole 4 053). With the plan's rule,
+against the step before: joints whole 4 053 → 4 053 (none gained, none lost); 9 joints better and 14 worse, none of them whole (13 with fewer ends, 1 with as many ends on more plates); joints written 5 778 → 5 785; ends laid out 14 244 → 14 235; plates 5 908 → 5 912 (bent 751 → 749, with bolts of their own 5 223 → 5 228); clashes left after writing 290 at 124 joints, as before; the run's processor time 3 177 → 3 293 s (3 216 s with the check's correction alone): within the scatter of runs beside other work. The 10 leg joints are laid out
+again, their plates clear of the lap; the joints laid out worse are
+ends whose plate no longer fits beside the lap (left with their row)
+and their neighbours' turns. The structure checks were not run again
+(no check changed).
 
 ### Question 41 (b)'s two rules and the notch measured again (2026-12-04)
 
@@ -8499,7 +8549,11 @@ each other is tested by separating axes (the faces' normals and the
 edges' cross products: exact for convex polyhedra). A pair overlapping
 by more than 1 mm along every axis is a clash, the depth the least of
 those overlaps (the 1 mm: the drawings' rounding and touching faces; the
-program's own tolerance, not a standard's).
+program's own tolerance, not a standard's). A plate is not tested
+against a member in line with the one it lies on where the two meet end
+to end; where they lap — a leg's other piece nested in it or lapped
+onto it — it is tested (since 2026-12-04,
+[question 54](#a-plate-against-a-member-lapping-the-one-it-lies-on-question-54)).
 
 ## Deterministic, and following edits
 
@@ -8577,6 +8631,7 @@ the same towers:
 | An end left at most 5° off its flange says which rule of the pull-in refused it (L34, `LayoutSettings::pull_refused_said`) | on | words only: the files written are the same; on the eight private towers 344 of the 636 such ends name the line's limit (`limits.pull_in_line_deg`), 117 another end bolting onto them, 22 their bolts | none |
 | An end is in line with the member it would bolt onto within (L34, `LayoutSettings::end_in_line`; `ohl-structure-layout run --end-in-line DEG`) | 10° (20°: the run of before) | an end 10° to 20° off a member running through bolts onto it instead of being left as a piece in line. Measured on the eight private towers: joints whole 3 790 → 3 829 (48 gained, 9 lost — 6 of them counted whole before with an end nothing joined); 128 joints better, 23 worse; ends 13 633 → 13 748 on 5 522 → 5 557 plates; bolts joining nothing the only cause at 116 → 68 joints; clashes left 257 → 245 | none measured (3 248 → 2 937 s of processor time, within the scatter) |
 | Bent plates and plates' holding bolts placed clear of the joint's steel in the plan (L34, open question 47, `LayoutSettings::solids_clear`; `ohl-structure-layout run --no-solids-clear` turns it off) | on | a bent plate, its holding bolts and a flat plate's holding bolts keep clear of the members the plan does not move, in the plan instead of after writing; a bent plate's ends pulled back 10 mm at a time (`BENT_BACK_STEP`) until it is clear. Measured on the eight private towers: joints whole 3 829 → 3 883 (54 gained, none lost); 125 joints better, 41 worse (none whole before); ends 13 748 → 13 830 on 5 557 → 5 647 plates; a clash after writing the only cause at 171 → 111 joints | faster: 3 057 → 2 676 s of processor time (12 % less) |
+| A plate's outline kept clear of a member lapping the one it lies on — a leg's other piece nested in it or lapped onto it (L34, question 54, `LayoutSettings::lapped_clear`; `ohl-structure-layout run --no-lapped-clear` plans as before; the clash check tests the pair either way) | on | measured on the eight private towers: 16 plates lay in a lapped piece at 10 joints, none counted whole; joints whole 4 053 → 4 053 (none gained, none lost); 9 joints better and 14 worse, none of them whole (13 with fewer ends, 1 with as many ends on more plates); joints written 5 778 → 5 785; ends laid out 14 244 → 14 235; plates 5 908 → 5 912 (bent 751 → 749, with bolts of their own 5 223 → 5 228); clashes left after writing 290 at 124 joints, as before; the run's processor time 3 177 → 3 293 s (3 216 s with the check's correction alone): within the scatter of runs beside other work | none beyond the scatter |
 | The pieces of a member given one part through a joint are not turned alone by the run's own turns (L34, `LayoutSettings::one_part_kept`; `ohl-structure-layout run --no-one-part-kept` gives the run before) | on | no member written as one piece with two rolls (before: 120 of 6 043 pairs on the eight private towers, 96 of their joints counted whole). Measured: joints whole 3 930 → 3 897 (6 gained, 39 lost); 122 joints better and 150 worse; joints written 5 608 → 5 595; ends laid out 13 980 → 13 853; plates 5 795 → 5 631 (bent 779 → 739, with bolts of their own 5 198 → 5 084); clashes left after writing 320 at 126 joints → 268 at 111; the run's processor time 2 800 → 2 471 s — an honest loss | 12 % less (fewer turns weighed) |
 | A plate grown for its holding bolts wider than the plate as planned (L34, `LayoutSettings::hold_grown_wide`; `ohl-structure-layout run --hold-grown-wide` turns it on) and a plate stopping short of the work point grown too (L34, open question 41 (b), `LayoutSettings::short_grown`; `--short-grown`) | off | more ends laid out, fewer joints whole. Measured together on the eight private towers: joints whole 3 930 → 3 889 (60 gained, 101 lost); 358 joints better and 323 worse; joints written 5 608 → 5 649; ends laid out 13 980 → 14 197; plates 5 795 → 6 144 (with bolts of their own 5 198 → 5 580); the ends left because their plate cannot get its holding bolts 577 → 373; clashes left after writing 320 at 126 joints → 308 at 122; the run's processor time 2 773 → 3 150 s | 14 % more with both on |
 | Two plates on the two faces of one flange share one row of holding bolts — the second takes the first's where they fit, before a row of its own (L34, question 49 (a), `LayoutSettings::hold_shared`; `ohl-structure-layout run --no-hold-shared` turns it off) | on | Measured on the eight private towers (6 852 joints, one-case load tables) against the step before: joints whole 3 897 → 3 927 (30 gained, none lost; 61.7 % of the 6 365 joints the layout can lay out, 61.2 % before); 35 joints better and 3 worse (none of the 3 whole before); joints written 5 595 as before; ends laid out 13 857 → 13 889; plates 5 634 → 5 711 (bent 739 → 766, with bolts of their own 5 087 → 5 137); 36 pairs of plates are written on one row (34 rows of two bolts, 2 of four); a clash after writing the only cause at 109 → 85 joints (a cause at 188 → 189), a plate that cannot get its holding bolts the only cause at 82 joints as before (a cause at 288 → 285); clashes left after writing 272 at 115 joints as before; the run's processor time 2 474 → 2 530 s (2.3 % more). The structure checks of the eight towers (ASCE 10-97, one case each): on the layout of the step before every row is the same (eight of eight towers, compared row by row: no check changed where no row is shared); on the new layout 34 bearing rows say that two plates share their holding bolts; the checks' processor time 11.9 s before and after |
