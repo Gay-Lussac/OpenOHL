@@ -6076,6 +6076,18 @@ only where it helps):
     own row on its side of the work point). Form (b) (one plate for
     two planes side by side) stays not built. No file format, core,
     plugin interface or plugin rule changed.
+  - [x] (2026-12-04) **Question 41 (b)'s two rules and the notch
+    measured again on top of the shared row** — nothing new built;
+    all three stay **off by default**
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#question-41-bs-two-rules-and-the-notch-measured-again-2026-12-04)).
+    On the eight private towers (6 852 joints, one-case load tables), each against the defaults of the step before (joints whole 3 927, member ends 13 891, plates 5 705, clashes left 272 at 115 joints, processor time 3 100 s; all runs with other work on the machine): **the notch alone** — joints whole 3 923 (none gained, 4 lost), 31 joints better and 8 worse, ends 13 911, plates 5 700, clashes left as before, processor time 3 084 s (no cost); **question 41 (b)'s two rules alone** (`hold_grown_wide`, `short_grown`) — joints whole 3 914 (49 gained, 62 lost), 331 joints better and 239 worse, joints written 5 595 → 5 631, ends 14 138, plates 6 001, clashes left 240 at 99 joints, processor time 3 247 s (+5 %); **all three together** — joints whole 3 913 (71 gained, 85 lost), 463 joints better and 278 worse, joints written 5 657, ends 14 198, plates 5 978, clashes left 272 at 115 joints, processor time 3 946 s (+27 %, above the speed rule's 10 %). When measured before the shared row and the bolts' corrected place, the two rules together gave 60 gained and 101 lost: the balance is better (−14 in place of −41) and still a loss of whole joints, and together with the notch the run is too slow.
+    The rule to turn them on (a gain together without losing a whole
+    joint, or each loss honest and said, within the speed rule) is not
+    met. Next for question 41: the lost joints read one by one (which
+    grown plate's bolts or outline clash after writing), before the
+    rules are measured again. No before/after picture of a notch: no
+    joint of the invented tower asks for one (tried again with a face
+    diagonal passing a horizontal's level leg).
 
   **Decisions.** The review's ten points (approved 2026-11-28, see
   above): (1) lap first — a light end slid along its own line onto the
@@ -6465,6 +6477,36 @@ only where it helps):
     take the joint's legs by class (2026-12-04, the item above): the
     same counts, family by family. Read again after the plates' notch
     (2026-12-04, off by default): the families read as before but for four joints of two towers whose ends on a plate with a corner turning inwards keep their place: built-up the only cause at 320 → 316 joints, a clash left that is said at 111 → 115.
+  - **The joints not whole, counted again in full (2026-12-04, after
+    the shared row of holding bolts, its longer form and the corrected
+    place of a plate's own bolts on an inner face)** on the eight
+    private towers as written with the defaults of that day (6 852
+    joints; 3 927 whole; 2 925 not whole, of them 1 668 written in
+    part and 1 257 not written), by what keeps them from whole —
+    joints where it is the only cause / joints where it is one of
+    several: a bolted leg off its flange 896 / 707 (3 083 ends; where
+    it is the only cause, the largest angle among the ends left is at
+    most 5° at 274 joints, 5° to 10° at 130, 10° to 20° at 54, more
+    than 20° at 438 — 329 of those a member of a horizontal plan);
+    built-up members 316 / 73; an end on the inner face 166 / 159; a
+    plate that cannot get its holding bolts 82 / 285; a clash after
+    writing 85 / 189; a plate running into a part 51 / 257; bolts
+    joining nothing 74 / 133; nothing to lay out 228; a clash left
+    115; the pull-back 34 / 78; an end too short 0 / 90; a splice
+    cover 20 / 14. Taken away one after the other — a leg off its
+    flange, built-up members, the inner face, nothing to lay out, a
+    plate not held, a plate into a part, a clash after writing, bolts
+    joining nothing, a clash left, the pull-back, too short, a splice
+    cover — they would make 896, 385, 231, 228, 214, 229, 257, 158,
+    115, 88, 90 and 34 joints whole. Against the count before (then
+    3 897 whole): 30 joints more are whole — the shared row —, a clash
+    after writing is the only cause at 24 joints fewer (109 → 85), a
+    leg off its flange at 5 fewer, built-up members at 4 fewer; the
+    order of the families is the same. What a person checks is still
+    led by the ends a few degrees off their flange (274 joints at most
+    5° off), the plans' members more than 20° off (329), the built-up
+    members (316) and the clashes (85 after writing, 115 left and
+    said).
   - (Stacking as a practice option, 25: built 2026-12-02, above.) The shared
     bolt's limit a practice value (26). (The earlier layout taken out on
     a tick, 16: built 2026-11-29.) (One end flat, plates at the other, 20: read and

@@ -8342,6 +8342,25 @@ its own bolts is the same solid.
 
 **Measured.** On the eight private towers, against the run before (the same code with the bolts drawn as before): joints whole 3 927 → 3 927 (none gained, none lost); two joints better and one worse, none of them whole (the worse one: a holding bolt's head is now found in a plate where two shanks were found before); member ends laid out 13 889 → 13 890; plates 5 711 → 5 710 (bent 766 as before, with their own bolts 5 137 → 5 136); clashes left 272 at 115 joints as before; the families of the joints not whole as before (leg off the flange 896 as only cause and 707 shared); the layout run's processor time 3 210 → 3 130 s, both measured with other work on the machine (about 2 530 s alone): no change beyond the scatter. The structure checks (ASCE 10-97, one-case tables, on the same laid-out files with the old and the new reading): members' rows 17 285, the same; joint rows 27 621 and 27 621, none only in one; the bearing rows the same; the usage differs in 58 rows — 30 rows of a member's bolts in a plate (the plate's free length; 12 up by at most 0.4 %, 18 down), 2 rows of holding bolts down, 26 rows of a bent plate's bend down (about 7.5 %: the lever to the hold) — none crosses 1.0; the words differ in 94 rows and 31 free-length notes (the free length to the nearest holding bolt, a millimetre either way); processor time 15.6 s both.
 
+### Question 41 (b)'s two rules and the notch measured again (2026-12-04)
+
+(O44 L34; the three settings built before — `notch_plates`,
+`hold_grown_wide`, `short_grown` — measured on top of the shared row,
+its longer form and the corrected place of a plate's own bolts on an
+inner face. Nothing new built.)
+
+On the eight private towers (6 852 joints, one-case load tables), each against the defaults of the step before (joints whole 3 927, member ends 13 891, plates 5 705, clashes left 272 at 115 joints, processor time 3 100 s; all runs with other work on the machine): **the notch alone** — joints whole 3 923 (none gained, 4 lost), 31 joints better and 8 worse, ends 13 911, plates 5 700, clashes left as before, processor time 3 084 s (no cost); **question 41 (b)'s two rules alone** (`hold_grown_wide`, `short_grown`) — joints whole 3 914 (49 gained, 62 lost), 331 joints better and 239 worse, joints written 5 595 → 5 631, ends 14 138, plates 6 001, clashes left 240 at 99 joints, processor time 3 247 s (+5 %); **all three together** — joints whole 3 913 (71 gained, 85 lost), 463 joints better and 278 worse, joints written 5 657, ends 14 198, plates 5 978, clashes left 272 at 115 joints, processor time 3 946 s (+27 %, above the speed rule's 10 %). When measured before the shared row and the bolts' corrected place, the two rules together gave 60 gained and 101 lost: the balance is better (−14 in place of −41) and still a loss of whole joints, and together with the notch the run is too slow.
+
+**All three stay off by default.** The rule to turn them on — a gain
+together without losing a whole joint, or each loss honest and said,
+within the speed rule — is not met: more member ends are laid out
+(+307 with all three) and more joints written, but more whole joints
+are lost than gained, and the losses are not yet read one by one
+(with the earlier measurement: grown plates whose holding bolts or
+outline then clash after writing). The pairs of plates sharing one row
+are the same in all three runs: the row made longer does not gain from
+`short_grown` either.
+
 ## The clash check
 
 Every solid at a joint — each member's steel as placed from its cut to
