@@ -1601,6 +1601,70 @@ fn lay_out_once(
             }
         }
     }
+    // (O44 L34, question 51, [`LayoutSettings::one_part_together`]) The
+    // parts of several pieces — given one part in the file or joined so by
+    // this run —, each turned as a whole or not at all: each part's pieces,
+    // each piece's part, and each piece's sense along its part (1: drawn
+    // the way the part's first piece is; -1: the other way, so that the
+    // same turn of the steel is the opposite turn of its roll).
+    let mut parts: Vec<Vec<String>> = Vec::new();
+    let mut part_of: BTreeMap<String, usize> = BTreeMap::new();
+    let mut part_signs: BTreeMap<String, f64> = BTreeMap::new();
+    if settings.one_part_kept && settings.one_part_together {
+        let mut pairs: Vec<(String, String)> = joins
+            .values()
+            .flatten()
+            .filter(|x| x.how == JoinKind::Continuous)
+            .map(|x| (x.member.clone(), x.onto.clone()))
+            .collect();
+        for j in &around_details.joints {
+            for a in &j.arrivals {
+                if let Some(o) = &a.continuous {
+                    pairs.push((a.member.clone(), o.clone()));
+                }
+            }
+        }
+        for (a, b) in pairs {
+            match (part_of.get(&a).copied(), part_of.get(&b).copied()) {
+                (Some(x), Some(y)) if x != y => {
+                    let moved = std::mem::take(&mut parts[y]);
+                    for m in &moved {
+                        part_of.insert(m.clone(), x);
+                    }
+                    parts[x].extend(moved);
+                }
+                (Some(_), Some(_)) => {}
+                (Some(x), None) => {
+                    parts[x].push(b.clone());
+                    part_of.insert(b, x);
+                }
+                (None, Some(y)) => {
+                    parts[y].push(a.clone());
+                    part_of.insert(a, y);
+                }
+                (None, None) => {
+                    part_of.insert(a.clone(), parts.len());
+                    part_of.insert(b.clone(), parts.len());
+                    parts.push(vec![a, b]);
+                }
+            }
+        }
+        let axis = |m: &str| -> Option<[f64; 3]> {
+            let n = members_here.get(m)?;
+            Some(sub3(
+                around_details.joint(&n[1])?.position,
+                around_details.joint(&n[0])?.position,
+            ))
+        };
+        for p in &mut parts {
+            p.sort();
+            let first = p.first().and_then(|m| axis(m));
+            for m in p.iter() {
+                let against = first.zip(axis(m)).is_some_and(|(a, b)| dot3(a, b) < 0.0);
+                part_signs.insert(m.clone(), if against { -1.0 } else { 1.0 });
+            }
+        }
+    }
     if named {
         (around_details, around_model) = crate::joints::joint_details_and_model(
             &text_of(&planning, &keep_around),
@@ -1672,6 +1736,33 @@ fn lay_out_once(
         let dir = dir_of.get(m).copied().unwrap_or([0.0, 0.0, 1.0]);
         crate::joint_layout::class_rank(class, dir) as u8
     };
+    // (O44 L34, question 51) Whether part `g` may be turned as a whole:
+    // every piece of it a member the run may turn — met at a joint asked,
+    // not held, no end laid out at a joint not asked, not a leg or chord,
+    // its roll not given by hand unless those are replaced — and drawn
+    // the same way along the part (the file reads pieces as one part
+    // where their rolls are the same: a piece drawn the other way would
+    // need the opposite turn of its roll, and the part is left as it is).
+    let part_free = |g: usize| -> bool {
+        parts[g].iter().all(|p| {
+            let automatic = record.rolled.contains_key(p) || record.oriented.contains_key(p);
+            let by_hand = member(p).is_some_and(|x| x.roll.is_some()) && !automatic;
+            members_here.contains_key(p.as_str())
+                && part_signs.get(p).is_some_and(|s| *s > 0.0)
+                && !held.contains(p)
+                && laid_elsewhere(p).is_none()
+                && class_of(p) != crate::joint_layout::ClassRank::Leg as u8
+                && !record
+                    .oriented
+                    .get(p)
+                    .is_some_and(|(_, k)| *k == crate::OrientKind::Chord)
+                && (!by_hand || ask.replace_hand)
+        })
+    };
+    // The parts looked at (each once, at the stage of the piece first
+    // asked), and those turned.
+    let mut part_seen: BTreeSet<usize> = BTreeSet::new();
+    let mut part_turned: BTreeSet<usize> = BTreeSet::new();
     let mut turned: BTreeMap<String, f64> = BTreeMap::new();
     let mut unknown_class: BTreeSet<String> = BTreeSet::new();
     // (L13: a name by the plane taken back below.)
@@ -1707,8 +1798,20 @@ fn lay_out_once(
         }
         let details = stage_details.as_ref().unwrap_or(&around_details);
         let mut asked: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        let mut part_asked: BTreeMap<usize, Vec<(String, String)>> = BTreeMap::new();
         for j in details.joints.iter().filter(|j| targets.contains(&j.id)) {
             for (m, _) in flat_turns(j) {
+                // (O44 L34, question 51) A piece of a part: the part asked
+                // as a whole, at the stage of this piece's class.
+                if let Some(&g) = part_of.get(&m) {
+                    if class_of(&m) == stage && !part_seen.contains(&g) {
+                        let e = part_asked.entry(g).or_default();
+                        if !e.iter().any(|(x, y)| x == &m && y == &j.id) {
+                            e.push((m.clone(), j.id.clone()));
+                        }
+                    }
+                    continue;
+                }
                 // (O44 L34) One part with another in the file: not turned
                 // alone, said (once).
                 if let Some((with, at)) = given_one.get(&m)
@@ -1778,6 +1881,102 @@ fn lay_out_once(
                 }
                 asked.entry(m).or_default().push(j.id.clone());
             }
+        }
+        // (O44 L34, question 51) Each part asked: one turn for all its
+        // pieces, weighed over every end of every piece as a member's is
+        // over its two — every end within the flatness allowed, else not
+        // turned (the ends asked first: the reference of a half turn).
+        for (g, at) in std::mem::take(&mut part_asked) {
+            part_seen.insert(g);
+            let pieces = &parts[g];
+            if !part_free(g) {
+                if pieces
+                    .iter()
+                    .any(|p| part_signs.get(p).is_some_and(|s| *s < 0.0))
+                {
+                    notes.push(format!(
+                        "{}: one part; its pieces are drawn in opposite senses along it: \
+                         {PART_NOT_TURNED} (draw them the same way, first joint to second)",
+                        pieces.join(" and ")
+                    ));
+                }
+                for (m, j) in &at {
+                    if let Some((with, through)) = given_one.get(m) {
+                        let note = format!(
+                            "{m}: lies off what it bolts onto at {j}; one part with {with} through \
+                             {through}: not turned alone (one piece of steel has one roll)"
+                        );
+                        if !notes.contains(&note) {
+                            notes.push(note);
+                        }
+                    }
+                }
+                continue;
+            }
+            let names = pieces.join(" and ");
+            let mut all: Vec<(String, EndTurn)> = Vec::new();
+            let mut seen: BTreeSet<&String> = BTreeSet::new();
+            for j in at
+                .iter()
+                .map(|(_, j)| j)
+                .chain(details.joints.iter().map(|j| &j.id))
+            {
+                if !seen.insert(j) {
+                    continue;
+                }
+                let Some(d) = details.joint(j) else { continue };
+                for a in &d.arrivals {
+                    if a.continuous.is_some() || !pieces.contains(&a.member) {
+                        continue;
+                    }
+                    if let Some(f) = a.flat {
+                        let sign = part_signs.get(&a.member).copied().unwrap_or(1.0);
+                        all.push((
+                            format!("{} at {j}", a.member),
+                            EndTurn {
+                                turn: sign * f.turn,
+                                either_leg: either_leg(a),
+                            },
+                        ));
+                    }
+                }
+            }
+            if all.is_empty() {
+                continue;
+            }
+            let turns: Vec<EndTurn> = all.iter().map(|(_, e)| *e).collect();
+            let list = all
+                .iter()
+                .map(|(w, x)| format!("{w} {:.1}°", x.turn.to_degrees()))
+                .collect::<Vec<_>>()
+                .join(", ");
+            let Some((mid, way)) = whole_roll(&turns, settings.flat_off) else {
+                notes.push(format!(
+                    "{names}: one part; lies off what it bolts onto by different turns ({list}): \
+                     {PART_NOT_TURNED} (one roll for the whole part: the turn would spoil another \
+                     end)"
+                ));
+                continue;
+            };
+            let deg = mid.to_degrees();
+            if deg.abs() < 0.005 {
+                continue;
+            }
+            notes.push(format!(
+                "{names}: one part, {PART_TURNED} by {deg:.2}° (one roll for the whole part lays \
+                 its ends flat{}: {list})",
+                if way == RollWay::LegChanges {
+                    ", the leg bolted changing between them"
+                } else {
+                    ""
+                }
+            ));
+            for p in pieces {
+                let sign = part_signs.get(p).copied().unwrap_or(1.0);
+                turned.insert(p.clone(), sign * deg.to_radians());
+            }
+            part_turned.insert(g);
+            changed = true;
         }
         for (m, ends) in &asked {
             // Its turns at all its ends (those flat already too: the turn
@@ -2094,6 +2293,7 @@ fn lay_out_once(
         let turns: BTreeMap<&String, f64> = turned.iter().map(|(m, x)| (m, *x)).collect();
         let base = planned_with(&turns, &flat_only)?;
         let mut flips: BTreeSet<String> = BTreeSet::new();
+        let mut part_flips: BTreeSet<usize> = BTreeSet::new();
         for (_, p) in &base.2 {
             for h in &p.hand {
                 let Some((m, why)) = h.split_once(": ") else {
@@ -2109,11 +2309,17 @@ fn lay_out_once(
                     && settings.exact_plan
                     && (why.contains("the plate would run into")
                         || why.contains("mm pulled back to clear"));
-                if !(inner || clash)
-                    || held.contains(m)
-                    || one_part.contains(m)
-                    || !members_here.contains_key(m)
-                {
+                if !(inner || clash) || held.contains(m) || !members_here.contains_key(m) {
+                    continue;
+                }
+                // (O44 L34, question 51) A piece of a part: the part's
+                // half turn weighed as a whole, below.
+                if one_part.contains(m) {
+                    if let Some(&g) = part_of.get(m)
+                        && part_free(g)
+                    {
+                        part_flips.insert(g);
+                    }
                     continue;
                 }
                 if record
@@ -2155,9 +2361,13 @@ fn lay_out_once(
                 })
         };
         let mut flipped: Option<Planned> = None;
-        if !flips.is_empty() {
+        let mut chosen_parts: BTreeSet<usize> = BTreeSet::new();
+        if !flips.is_empty() || !part_flips.is_empty() {
             let mut with = turned.clone();
-            for m in &flips {
+            for m in flips
+                .iter()
+                .chain(part_flips.iter().flat_map(|g| parts[*g].iter()))
+            {
                 let x = with.get(m).copied().unwrap_or(0.0);
                 with.insert(m.clone(), half(x));
             }
@@ -2170,9 +2380,42 @@ fn lay_out_once(
                     chosen.insert(m.clone());
                 }
             }
+            // (O44 L34, question 51) A part's half turn: kept where more
+            // of its pieces' ends are planned laid out and no joint of any
+            // piece lays out fewer ends.
+            let ends_at = |plans: &[(String, JointPlan)], j: &String| {
+                plans
+                    .iter()
+                    .find(|(x, _)| x == j)
+                    .map_or(0, |(_, q)| q.ends.len())
+            };
+            for g in &part_flips {
+                let (own0, own1) = parts[*g].iter().fold((0, 0), |(a, b), m| {
+                    (a + count(&base.2, m).0, b + count(&p.2, m).0)
+                });
+                let js: BTreeSet<&String> = parts[*g]
+                    .iter()
+                    .flat_map(|m| members_here[m.as_str()].iter())
+                    .collect();
+                if own1 > own0 && js.iter().all(|j| ends_at(&p.2, j) >= ends_at(&base.2, j)) {
+                    chosen_parts.insert(*g);
+                }
+            }
             for m in &chosen {
                 let x = turned.get(m).copied().unwrap_or(0.0);
                 turned.insert(m.clone(), half(x));
+            }
+            for g in &chosen_parts {
+                for m in &parts[*g] {
+                    let x = turned.get(m).copied().unwrap_or(0.0);
+                    turned.insert(m.clone(), half(x));
+                }
+                part_turned.insert(*g);
+                notes.push(format!(
+                    "{}: one part, {PART_TURNED} half a turn (more of its ends laid out on the \
+                     flange's other face, no joint of it with fewer)",
+                    parts[*g].join(" and ")
+                ));
             }
             flipped = Some(p);
         }
@@ -2261,9 +2504,9 @@ fn lay_out_once(
         // The plan with the turns as now chosen, where one made has them.
         first = if !mirrored.is_empty() {
             mirror_plan.map(with_bent)
-        } else if chosen.is_empty() {
+        } else if chosen.is_empty() && chosen_parts.is_empty() {
             Some(with_bent(base))
-        } else if chosen == flips {
+        } else if chosen == flips && chosen_parts == part_flips {
             flipped.map(with_bent)
         } else {
             None
@@ -2875,8 +3118,16 @@ fn lay_out_once(
             turns
                 .keys()
                 .filter(|m| {
+                    // (O44 L34, question 51: a part's turn helps where an
+                    // end of any of its pieces is laid out; taken back
+                    // for all its pieces together.)
+                    let pieces: &[String] = part_of
+                        .get(**m)
+                        .filter(|g| part_turned.contains(*g))
+                        .map_or(std::slice::from_ref(**m), |g| &parts[*g]);
                     !outcomes.iter().any(|o| {
-                        (o.written || !written) && o.plan.ends.iter().any(|e| e.member == ***m)
+                        (o.written || !written)
+                            && o.plan.ends.iter().any(|e| pieces.contains(&e.member))
                     })
                 })
                 .map(|m| (*m).clone())
@@ -4626,6 +4877,14 @@ fn ids_in(doc: &DocumentMut) -> std::collections::HashSet<String> {
     }
     out
 }
+
+/// (O44 L34, question 51, [`crate::LayoutSettings::one_part_together`])
+/// The words of the run's note where a part of several pieces is turned as
+/// a whole.
+pub const PART_TURNED: &str = "turned together";
+/// The words of the run's note where no one roll lays every end of a
+/// part's pieces flat.
+pub const PART_NOT_TURNED: &str = "not turned together";
 
 /// The run's note of a member turned half a turn after its lapped end was
 /// refused (O44 L34, question 24; [`crate::LayoutSettings::lap_turn_again`])

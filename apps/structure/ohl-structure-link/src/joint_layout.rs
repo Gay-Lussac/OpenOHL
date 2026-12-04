@@ -352,6 +352,21 @@ pub struct LayoutSettings {
     /// two rolls, 96 of their joints counted whole). Off: as before (the
     /// files the same byte for byte).
     pub one_part_kept: bool,
+    /// O44 L34 (question 51, decided 2026-12-04): **a part of several
+    /// pieces is turned as a whole** — the pieces of a member that are one
+    /// part through a joint (given so in the file, or joined so by the
+    /// run), which [`LayoutSettings::one_part_kept`] keeps from being
+    /// turned alone, are turned together by one angle. The turn that lays
+    /// an end flat is weighed over every end of every piece as a member's
+    /// is over its two ends (one roll for the whole part, every end
+    /// within the flatness allowed, else not turned); a half turn (an end
+    /// on a flange's inner face that cannot be laid out there) is kept
+    /// for the part only where more of its pieces' ends are planned laid
+    /// out and no joint of any piece lays out fewer ends. A turn that
+    /// helps no joint of any piece is taken back for the whole part.
+    /// Each said in the run's notes. Needs `one_part_kept`. Off: no piece
+    /// of a part is turned (the files the same byte for byte).
+    pub one_part_together: bool,
     /// O44 L34 (question 54, 2026-12-04): **a plate's outline is kept
     /// clear of a member that laps the one the plate lies on** — a leg's
     /// other piece nested in it or lapped onto it, the two side by side
@@ -1222,6 +1237,7 @@ impl Default for LayoutSettings {
             solids_clear: true,
             bent_holds: true,
             one_part_kept: true,
+            one_part_together: true,
             lapped_clear: true,
             hold_grown_wide: false,
             short_grown: false,
@@ -1317,6 +1333,7 @@ impl LayoutSettings {
             solids_clear: false,
             bent_holds: false,
             one_part_kept: false,
+            one_part_together: false,
             lapped_clear: false,
             hold_grown_wide: false,
             short_grown: false,
