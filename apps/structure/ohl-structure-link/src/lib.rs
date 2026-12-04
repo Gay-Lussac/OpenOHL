@@ -167,6 +167,9 @@ mod run;
 pub mod shared_bolt;
 #[cfg(test)]
 mod shared_bolt_tests;
+pub mod shared_hold;
+#[cfg(test)]
+mod shared_hold_tests;
 pub mod sizing;
 pub mod sizing_bolts;
 #[cfg(test)]

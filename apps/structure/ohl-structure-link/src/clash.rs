@@ -804,6 +804,12 @@ fn clashes_of(
                     .is_some_and(|p| !p.parts.is_empty());
                 match other {
                     Plate(q) if q == pid => Together::Yes,
+                    // (L34, the decision on open question 49) One row
+                    // through this plate, the flange and the plate on its
+                    // other face.
+                    Plate(q) if crate::shared_hold::partner(plates, pid) == Some(q.as_str()) => {
+                        Together::Yes
+                    }
                     Member(m) if same_run(holder, m) && built_up => Together::Yes,
                     Member(m) if same_run(holder, m) => Together::ShankOnly,
                     // A member end's bolt onto the member it bolts the

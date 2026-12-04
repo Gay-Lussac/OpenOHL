@@ -6010,6 +6010,32 @@ only where it helps):
     49). No before/after picture yet (no joint of the invented tower
     asks for a notch). No file format, core, interface or plugin rule
     changed.
+  - [x] (2026-12-04) **Two plates on the two faces of one flange share
+    one row of holding bolts** (the decision on question 49, form (a))
+    — in active development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#two-plates-on-the-two-faces-of-one-flange-share-one-row-of-holding-bolts-question-49-a)).
+    Counted first: where two plates hold themselves on one member or
+    its piece in line and are parallel, they lie on the two faces of
+    one flange (outer and inner); side by side on one face is the
+    smaller part. Built (`LayoutSettings::hold_shared`, on;
+    `ohl-structure-layout run --no-hold-shared` gives the run before):
+    a plate that needs bolts of its own takes the holding bolts of the
+    plate on the flange's other face — at least as many as it asks —
+    where each passes this plate's own tests, before a row of its own;
+    both plates written with the same `[plate.leg_bolts]`, said. The
+    joint details find the pair (`shared_hold`): one row drawn and
+    counted, its grip through the three plies; the clash check takes
+    it through both plates. The checks: each plate's holding group
+    with its own force on its own shear plane, the flange's bearing
+    under both plates' forces as a vector sum — checked by hand on an
+    invented joint. Measured on the eight private towers (6 852 joints, one-case load tables) against the step before: joints whole 3 897 → 3 927 (30 gained, none lost; 61.7 % of the 6 365 joints the layout can lay out, 61.2 % before); 35 joints better and 3 worse (none of the 3 whole before); joints written 5 595 as before; ends laid out 13 857 → 13 889; plates 5 634 → 5 711 (bent 739 → 766, with bolts of their own 5 087 → 5 137); 36 pairs of plates are written on one row (34 rows of two bolts, 2 of four); a clash after writing the only cause at 109 → 85 joints (a cause at 188 → 189), a plate that cannot get its holding bolts the only cause at 82 joints as before (a cause at 288 → 285); clashes left after writing 272 at 115 joints as before; the run's processor time 2 474 → 2 530 s (2.3 % more). The structure checks of the eight towers (ASCE 10-97, one case each): on the layout of the step before every row is the same (eight of eight towers, compared row by row: no check changed where no row is shared); on the new layout 34 bearing rows say that two plates share their holding bolts; the checks' processor time 11.9 s before and after. Not built: form (b) (one plate for two planes
+    side by side — fewer, and across pieces that are not one part it
+    would act as a splice), a first row made longer for a second
+    plate that asks more, and the before/after picture (no invented
+    joint takes a shared row yet). Found and not changed: the own
+    bolts of a plate on an inner face are drawn from the outer face
+    (open question 53). No file format, core, plugin interface or
+    plugin rule changed.
 
   **Decisions.** The review's ten points (approved 2026-11-28, see
   above): (1) lap first — a light end slid along its own line onto the
@@ -6832,8 +6858,11 @@ only where it helps):
       > keep in mind the speed of the calculations"* — as recommended:
       > (a) one row of holding bolts through plate, flange and plate
       > where the two plates lie on the two faces of one flange; (b) one
-      > plate for both planes' ends where they lie side by side (still
-      > to build).
+      > plate for both planes' ends where they lie side by side.
+      > **Built 2026-12-04 (the item above):** (a), on by default —
+      > 30 joints more whole on the eight towers, none lost, 2.3 % more
+      > time. (b) still to build: counted the smaller part, and only
+      > where the two pieces in line are one part.
   50. **The ends left on a flange's inner face: a bent plate round a
       built-up member's angle; smaller holding bolts on a narrow
       leg?** With a bent plate's flat held by as many bolts as its
@@ -6910,6 +6939,22 @@ only where it helps):
       loses first, and build it with its own entry in the data
       model, since the member ends' conditions, the rigid offsets
       and the layout all read it.
+  53. **The own bolts of a plate on a flange's inner face are drawn
+      from the outer face.** Found 2026-12-04 while the shared row was
+      built: the joint details place a plate's own bolts onto a member
+      (`[plate.leg_bolts]`) on the flange's outer face with the plate's
+      thickness beyond it, whichever face the plate lies on. For a
+      plate on the inner face the bolt's length and its place across
+      its axis are right, but it is drawn shifted along its axis by
+      the plate's thickness — the head inside the plate, the nut clear
+      of the outer face — and the clash check after writing tests it
+      there (the plan places such a bolt with its head behind the
+      flange and its nut over the plate). The checks' rows do not read
+      that offset. **Open — Recommended:** draw it where it is (the
+      head on the flange's outer face, the nut over the inner plate),
+      then measure the layout and the checks' rows on the eight towers
+      before and after: the clashes found after writing at the plates
+      on an inner face change with it.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not

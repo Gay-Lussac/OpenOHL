@@ -8154,6 +8154,113 @@ grown along the member for them (question 41 (b), waiting for question
 No before/after picture yet: no joint of the invented tower asks for a
 notch.
 
+### Two plates on the two faces of one flange share one row of holding bolts (question 49 (a))
+
+**Decision (2026-12-04):** "Go ahead with recommendations but keep in
+mind the speed of the calculations" — question 49's recommendation:
+(a) where two plates lie on the two faces of one flange, one row of
+holding bolts through plate, flange and plate, counted for both — as
+many as the larger of the two asks, each bolt checked in double shear
+with both plates' forces, as the shared bolt of two light ends
+(decision 2); (b) where they lie side by side on one face, one plate
+for both planes' ends. Form (a) is built, in active development (not
+approved yet); form (b) is not built (below).
+
+**Counted first.** On three of the eight private towers, every time a
+plate was given its holding bolts while another plate already held
+itself on the same member or on a piece in line with it (over the plans tried): where the two
+are parallel they lie almost always on **the two faces of one flange**
+— one on the outer face, one on the inner face, the faces exactly one
+flange thickness apart — and the second plate gets no bolts at 48
+joints of the same member (and at about as many of two pieces in line)
+although the first plate's row has at least as many bolts as it asks.
+Two plates **side by side on one face** of two pieces in line are far
+fewer (a plate without bolts at 12 joints), and a flat plate and a
+bent plate's flat on the same face are already one plate.
+
+**The rule** (`LayoutSettings::hold_shared`, on by default;
+`ohl-structure-layout run --no-hold-shared` gives the run of before).
+A flat plate that needs bolts of its own onto the member it lies on
+looks first at a plate planned before it on the **other face of the
+same flange** — of the same member, or of a piece in line with it that
+is one part with it through the joint and has the same flange. Where
+that plate holds itself by at least as many bolts as this plate asks
+(decision 7: as many as its members' bolts on the larger side), this
+plate takes **those bolts**, where each of them passes every test a
+bolt of its own would: inside this plate's outline by its edge and end
+distances (as planned; else as grown along the member), on the
+member's steel, the default spacing from the holes there and from the
+bolts on this plate, clear of this plate's ends' legs, of the seams
+and of the steel on its side. Only where they do not fit is a row of
+its own looked for, as before. A plate that asks more bolts than the
+first has does not take them (it looks for its own row; said by the
+rule that refuses, as before). The two plates are written with the
+same `[plate.leg_bolts]` — the same member, leg, bolts and places —
+and the run's notes say it: *"held by the n holding bolt(s) of the
+plate on the other face of …'s flange — one row through plate, flange
+and plate"*. One bolt size per joint is kept: the row is the first
+plate's.
+
+**What the joint details make of it** (`shared_hold`; no mark in the
+file: two plates of a joint whose own bolts onto the same member lie
+at the same places within a millimetre, of the same size and number,
+one plate on the outer and one on the inner face). One row is **drawn
+and counted**: the outer plate's — the heads beyond the inner plate,
+the nuts beyond the outer one, the grip through the three plies —; the
+inner plate keeps the places (its outline round them, its distances)
+and draws none. The clash check takes each bolt as passing through
+both plates. Bolts at other places, of other sizes or numbers, or two
+plates on the same face stay two rows (two bolts in one place: the
+clash check shows it).
+
+**What the checks read.** Each plate keeps its own holding group: its
+bolts under its own members' forces on **one shear plane** — its own
+face of the flange. A bolt through plate, flange and plate is sheared
+at each face by the force of the plate lying there, not by both: the
+two planes of the double shear are checked each with its own force
+(as the two ends of decision 2's shared bolt). The **flange** between
+them bears both at the one hole: the group of the bolts onto the
+member sums, case by case and as vectors, what the bolts in one hole
+carry — its bearing, its distances and its net section under the two
+plates' forces together (said in the row's notes). *Conservative:*
+each plate's bolts are checked as if that plate alone loaded them on
+its plane (no relief by the other plate), and the flange with the
+vector sum. Checked by hand on an invented joint (a leg, a plate on
+each face of its flange, a diagonal on each, two M16 through all
+three): each plate's holding row is the row of that diagonal loaded
+alone; with one diagonal loaded the flange's bearing force is that
+plate's; with both, the most loaded bolt bears the vector sum of the
+two plates' shares — each diagonal's force shared equally by the two
+bolts plus its moment about their middle by their lever arms — to
+within a newton of the hand calculation. The code plugins read the
+same groups; no plugin rule, plugin interface, core or file format
+changed.
+
+**Measured.** Measured on the eight private towers (6 852 joints, one-case load tables) against the step before: joints whole 3 897 → 3 927 (30 gained, none lost; 61.7 % of the 6 365 joints the layout can lay out, 61.2 % before); 35 joints better and 3 worse (none of the 3 whole before); joints written 5 595 as before; ends laid out 13 857 → 13 889; plates 5 634 → 5 711 (bent 739 → 766, with bolts of their own 5 087 → 5 137); 36 pairs of plates are written on one row (34 rows of two bolts, 2 of four); a clash after writing the only cause at 109 → 85 joints (a cause at 188 → 189), a plate that cannot get its holding bolts the only cause at 82 joints as before (a cause at 288 → 285); clashes left after writing 272 at 115 joints as before; the run's processor time 2 474 → 2 530 s (2.3 % more). The structure checks of the eight towers (ASCE 10-97, one case each): on the layout of the step before every row is the same (eight of eight towers, compared row by row: no check changed where no row is shared); on the new layout 34 bearing rows say that two plates share their holding bolts; the checks' processor time 11.9 s before and after. The three joints laid out worse are
+neighbours' effects (a plate now laid out takes the place an end had
+at the next joint of the same member); none was whole before.
+
+**Not built, and why.** *Form (b)*, one plate for two planes side by
+side on one face: counted, it is the smaller part (12 joints of three
+towers where the second plate gets no bolts), and one plate across
+two pieces in line that are not one part would join them as a splice
+does — a load path the layout must not make by itself; where the
+pieces are one part the planes can be joined, still to build. *A
+first plate with fewer bolts than the second asks* (the row made
+longer for both) is not built either: 25 joints of three towers.
+*No before/after picture yet:* no joint of the invented tower takes a
+shared row (its ends on the two faces of a flange go onto one plate
+with both faces used, or find rows apart), and an invented K-brace
+with one diagonal turned does the same; the rule's test on the
+invented tower holds it to what is written (the same bolts on both
+plates, one row drawn, no clash of the row with either plate, a run
+again the same). **Found on the way, not changed:** the joint details
+draw the own bolts of a plate on a flange's **inner** face from the
+flange's outer face as if the plate lay there (the head in the plate,
+the nut clear of the outer face by the plate's thickness); the bolt's
+length and place across its axis are right, and the shared row —
+drawn by the outer plate — is drawn right. Open question 53.
+
 ## The clash check
 
 Every solid at a joint — each member's steel as placed from its cut to
@@ -8244,6 +8351,7 @@ the same towers:
 | Bent plates and plates' holding bolts placed clear of the joint's steel in the plan (L34, open question 47, `LayoutSettings::solids_clear`; `ohl-structure-layout run --no-solids-clear` turns it off) | on | a bent plate, its holding bolts and a flat plate's holding bolts keep clear of the members the plan does not move, in the plan instead of after writing; a bent plate's ends pulled back 10 mm at a time (`BENT_BACK_STEP`) until it is clear. Measured on the eight private towers: joints whole 3 829 → 3 883 (54 gained, none lost); 125 joints better, 41 worse (none whole before); ends 13 748 → 13 830 on 5 557 → 5 647 plates; a clash after writing the only cause at 171 → 111 joints | faster: 3 057 → 2 676 s of processor time (12 % less) |
 | The pieces of a member given one part through a joint are not turned alone by the run's own turns (L34, `LayoutSettings::one_part_kept`; `ohl-structure-layout run --no-one-part-kept` gives the run before) | on | no member written as one piece with two rolls (before: 120 of 6 043 pairs on the eight private towers, 96 of their joints counted whole). Measured: joints whole 3 930 → 3 897 (6 gained, 39 lost); 122 joints better and 150 worse; joints written 5 608 → 5 595; ends laid out 13 980 → 13 853; plates 5 795 → 5 631 (bent 779 → 739, with bolts of their own 5 198 → 5 084); clashes left after writing 320 at 126 joints → 268 at 111; the run's processor time 2 800 → 2 471 s — an honest loss | 12 % less (fewer turns weighed) |
 | A plate grown for its holding bolts wider than the plate as planned (L34, `LayoutSettings::hold_grown_wide`; `ohl-structure-layout run --hold-grown-wide` turns it on) and a plate stopping short of the work point grown too (L34, open question 41 (b), `LayoutSettings::short_grown`; `--short-grown`) | off | more ends laid out, fewer joints whole. Measured together on the eight private towers: joints whole 3 930 → 3 889 (60 gained, 101 lost); 358 joints better and 323 worse; joints written 5 608 → 5 649; ends laid out 13 980 → 14 197; plates 5 795 → 6 144 (with bolts of their own 5 198 → 5 580); the ends left because their plate cannot get its holding bolts 577 → 373; clashes left after writing 320 at 126 joints → 308 at 122; the run's processor time 2 773 → 3 150 s | 14 % more with both on |
+| Two plates on the two faces of one flange share one row of holding bolts — the second takes the first's where they fit, before a row of its own (L34, question 49 (a), `LayoutSettings::hold_shared`; `ohl-structure-layout run --no-hold-shared` turns it off) | on | Measured on the eight private towers (6 852 joints, one-case load tables) against the step before: joints whole 3 897 → 3 927 (30 gained, none lost; 61.7 % of the 6 365 joints the layout can lay out, 61.2 % before); 35 joints better and 3 worse (none of the 3 whole before); joints written 5 595 as before; ends laid out 13 857 → 13 889; plates 5 634 → 5 711 (bent 739 → 766, with bolts of their own 5 087 → 5 137); 36 pairs of plates are written on one row (34 rows of two bolts, 2 of four); a clash after writing the only cause at 109 → 85 joints (a cause at 188 → 189), a plate that cannot get its holding bolts the only cause at 82 joints as before (a cause at 288 → 285); clashes left after writing 272 at 115 joints as before; the run's processor time 2 474 → 2 530 s (2.3 % more). The structure checks of the eight towers (ASCE 10-97, one case each): on the layout of the step before every row is the same (eight of eight towers, compared row by row: no check changed where no row is shared); on the new layout 34 bearing rows say that two plates share their holding bolts; the checks' processor time 11.9 s before and after |
 | A plate's outline notched round a member of the joint standing in its thickness (L34, question 41 (a), `LayoutSettings::notch_plates`; `ohl-structure-layout run --notch-plates` turns it on) | off | Measured on the eight private towers (6 852 joints, one-case load tables) against the step before: with the notch on, joints whole 3 897 → 3 893 (none gained, 4 lost); 35 joints better and 8 worse; ends laid out 13 853 → 13 877; plates 5 630 → 5 629; the ends left because their plate would run into a part 415 → 314 (the only cause at 51 → 32 joints, a cause at 256 → 219), those left because their plate cannot get its holding bolts 586 → 683 (the only cause at 82 → 105 joints, a cause at 288 → 324); clashes left after writing 268 → 272; the run's processor time 2 508 → 2 473 s. A notched plate clears its member but mostly cannot then get its holding bolts: the member standing in it takes their place on the flange. | 2 508 → 2 473 s with the notch on, 2 527 s with it off (the runs scatter by about 1 %): no cost measured |
 | A bent plate's flat held by as many bolts as its members have (L34, `LayoutSettings::bent_holds`; `ohl-structure-layout run --no-bent-holds` turns it off) | on | one row of holding bolts along the angle's other leg instead of two bolts and a refusal where the members have more (decision 7). Measured on the eight private towers: joints whole 3 883 → 3 930 (48 gained, 1 lost; 61.7 % of the 6 365 joints the layout can lay out, 61.0 % before); 81 joints better and 4 worse (none of the 4 whole before); joints written 5 588 → 5 608; ends laid out 13 830 → 13 980; plates 5 647 → 5 795 (bent 709 → 779: 3 of the 70 more with three holding bolts, 20 with four, 47 with six); an end on the inner face the only cause at 207 → 151 joints, a cause at 369 → 303 | 3 % more: 2 733 → 2 815 s of processor time on the eight towers |
 | A refused turn weighed once more as a sum over the member's joints (L34, decision 30, `LayoutSettings::flange_sum`) | off | decision 30; measured on the eight private towers: a turn was kept as a sum at 7 members on 2 of the 8 towers (of the roughly 600 members the weighing left without a turn: with most of them a turn lays out no more ends at all, so the sum has nothing to weigh); joints whole 3 455 → 3 457 (2 gained, none lost); 31 joints better (more ends at 19, as many ends on fewer plates at 12) and 9 worse (fewer ends at 9); ends laid out 12 963 → 12 981 (27 gained, 9 lost), plates 5 112 → 5 120, clashes left after writing 210 at 89 joints as before; the run's processor time 3 322 → 4 156 s (a quarter more: every member left is laid out once more). |

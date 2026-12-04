@@ -2558,6 +2558,28 @@ fn bearing_groups(
                                     .zip(width)
                                     .zip(across)
                                     .map(|((f, w), c)| (f[1], w, toward_toe(c, e.a)));
+                            // (L34, the decision on open question 49) A
+                            // holding bolt that is also the holding bolt
+                            // of the plate on the flange's other face: one
+                            // hole of this member, taken where the plate
+                            // that draws the row has it — the two plates'
+                            // forces summed at it.
+                            if let Some(s) = e.a.shares.as_ref().filter(|s| !s.stacked) {
+                                if let Some(at) = crate::shared_hold::drawn_at(j, e.a, b.at) {
+                                    b.at = at;
+                                }
+                                let mut two = [s.with.as_str(), g.part.as_str()];
+                                two.sort_unstable();
+                                push_once(
+                                    &mut notes,
+                                    format!(
+                                        "plates {} and {} share their holding bolts through \
+                                         {part}'s flange (one plate on each face): its bearing \
+                                         there under both their forces together",
+                                        two[0], two[1]
+                                    ),
+                                );
+                            }
                             if let Some((gg, w, _)) = b.flange
                                 && off_flange(gg, w, hole_of(&b))
                             {

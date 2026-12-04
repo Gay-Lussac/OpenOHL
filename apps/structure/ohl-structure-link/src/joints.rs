@@ -1210,6 +1210,10 @@ fn joint_details_and_model_work(
                 .collect();
             weld_plates(&mut plates, &t.welded_assemblies(&n.id), &plates_here);
             bend_plates(&mut plates, &t.bent_pairs(&n.id), &plates_here);
+            // (L34, the decision on open question 49) Two plates on the two
+            // faces of one flange with their own bolts at the same places:
+            // one row through both.
+            crate::shared_hold::detail_shared_holds(&mut plates);
             // (L33) The second plates of the ends lying between two plates.
             crate::two_plates::detail_pairs(&t, &n.id, &mut arrivals, &mut plates, bolts);
             // (L34) The ends sharing one bolt through the flange between

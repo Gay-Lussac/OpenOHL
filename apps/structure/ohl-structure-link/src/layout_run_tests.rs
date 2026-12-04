@@ -2417,3 +2417,109 @@ fn a_piece_given_one_part_with_another_is_not_turned_alone() {
         assert!(c.written, "{deg}°: {:?} {:?}", c.hand, r.notes);
     }
 }
+
+/// O44 L34 (the decision on open question 49, `hold_shared`): a plate
+/// that needs bolts of its own takes the holding bolts of the plate on
+/// the other face of the same flange where they fit — one row through
+/// plate, flange and plate. On by default. On the invented tower: every
+/// plate said to take such a row is planned with the same holding bolts
+/// as the plate on the other face; as written the joint details find the
+/// pair — one plate draws the row, the other none —, and no holding bolt
+/// of the row is left clashing with either plate; a run again changes
+/// nothing; off, no plate is said to share. (How many joints of the
+/// invented tower take such a row is printed.)
+#[test]
+fn two_plates_on_one_flange_share_their_holding_bolts() {
+    use crate::joint_layout::HOLD_SHARED;
+    let text = tall();
+    assert!(LayoutSettings::default().hold_shared);
+    let off = LayoutSettings {
+        hold_shared: false,
+        ..settings()
+    };
+    let r0 = run(&text, &off, None, false);
+    assert!(
+        !r0.joints
+            .iter()
+            .any(|o| o.plan.notes.iter().any(|n| n.contains(HOLD_SHARED)))
+    );
+    let r = run(&text, &settings(), None, false);
+    let d = joint_details(&r.text, &library(), &Default::default()).unwrap();
+    let (mut said, mut seen) = (0, 0);
+    for o in &r.joints {
+        let n = o
+            .plan
+            .notes
+            .iter()
+            .filter(|n| n.contains(HOLD_SHARED))
+            .count();
+        if n == 0 {
+            continue;
+        }
+        said += n;
+        // In the plan: two plates with the same holding bolts.
+        let same = o
+            .plan
+            .plates
+            .iter()
+            .enumerate()
+            .filter(|(i, p)| {
+                p.hold.is_some()
+                    && o.plan
+                        .plates
+                        .iter()
+                        .enumerate()
+                        .any(|(k, q)| k != *i && q.hold == p.hold)
+            })
+            .count();
+        assert!(same >= 2 * n, "{}: {:?}", o.joint, o.plan.notes);
+        if !o.written {
+            continue;
+        }
+        let j = d.joint(&o.joint).unwrap();
+        let shared: Vec<&crate::joints::PlateDetail> = j
+            .plates
+            .iter()
+            .filter(|p| p.leg_bolts.as_deref().is_some_and(|l| l.shares.is_some()))
+            .collect();
+        if shared.is_empty() {
+            continue;
+        }
+        seen += 1;
+        assert_eq!(shared.len() % 2, 0, "{}", o.joint);
+        let draws = shared
+            .iter()
+            .filter(|p| {
+                p.leg_bolts
+                    .as_deref()
+                    .and_then(|l| l.shares.as_ref())
+                    .is_some_and(|s| s.draws)
+            })
+            .count();
+        assert_eq!(draws * 2, shared.len(), "{}", o.joint);
+        for c in &j.clashes {
+            let bolt_of = |x: &crate::ClashPart| match x {
+                crate::ClashPart::PlateBolt { plate, .. } => Some(plate.clone()),
+                _ => None,
+            };
+            let plate_of = |x: &crate::ClashPart| match x {
+                crate::ClashPart::Plate(id) => Some(id.clone()),
+                _ => None,
+            };
+            for (b, p) in [(&c.a, &c.b), (&c.b, &c.a)] {
+                if let (Some(b), Some(p)) = (bolt_of(b), plate_of(p)) {
+                    assert!(
+                        !(shared.iter().any(|x| x.id == b) && shared.iter().any(|x| x.id == p)),
+                        "{}: {}",
+                        o.joint,
+                        c.words()
+                    );
+                }
+            }
+        }
+    }
+    eprintln!(
+        "hold_shared on the invented tower: {said} plates said, {seen} joints written with a shared row"
+    );
+    assert_eq!(run(&r.text, &settings(), None, false).text, r.text);
+}
