@@ -2290,8 +2290,59 @@ fn lay_out_once(
     // real towers, 2026-11-18).
     let mut first: Option<Planned>;
     {
-        let turns: BTreeMap<&String, f64> = turned.iter().map(|(m, x)| (m, *x)).collect();
-        let base = planned_with(&turns, &flat_only)?;
+        let plan_flat = |turned: &BTreeMap<String, f64>| {
+            let turns: BTreeMap<&String, f64> = turned.iter().map(|(m, x)| (m, *x)).collect();
+            planned_with(&turns, &flat_only)
+        };
+        let mut base = plan_flat(&turned)?;
+        // (O44 L34, question 51) A part turned as a whole keeps its turn
+        // only where no joint of any of its pieces is planned with fewer
+        // ends laid out than without the parts' turns; else every piece
+        // keeps its roll, said.
+        if !part_turned.is_empty() {
+            let mut without = turned.clone();
+            for g in &part_turned {
+                for m in &parts[*g] {
+                    without.remove(m);
+                }
+            }
+            let base0 = plan_flat(&without)?;
+            let ends_at = |plans: &[(String, JointPlan)], j: &String| {
+                plans
+                    .iter()
+                    .find(|(x, _)| x == j)
+                    .map_or(0, |(_, q)| q.ends.len())
+            };
+            let mut refused: Vec<(usize, String)> = Vec::new();
+            for g in &part_turned {
+                let js: BTreeSet<&String> = parts[*g]
+                    .iter()
+                    .flat_map(|m| members_here[m.as_str()].iter())
+                    .collect();
+                if let Some(j) = js
+                    .iter()
+                    .find(|j| ends_at(&base.2, j) < ends_at(&base0.2, j))
+                {
+                    refused.push((*g, (*j).clone()));
+                }
+            }
+            for (g, j) in &refused {
+                let names = parts[*g].join(" and ");
+                let said = format!("{names}: one part, {PART_TURNED} by");
+                notes.retain(|n| !n.starts_with(&said));
+                notes.push(format!(
+                    "{names}: one part, {PART_NOT_TURNED}: {j} would be laid out with fewer \
+                     ends with the turn; its roll as before"
+                ));
+                for m in &parts[*g] {
+                    turned.remove(m);
+                }
+                part_turned.remove(g);
+            }
+            if !refused.is_empty() {
+                base = plan_flat(&turned)?;
+            }
+        }
         let mut flips: BTreeSet<String> = BTreeSet::new();
         let mut part_flips: BTreeSet<usize> = BTreeSet::new();
         for (_, p) in &base.2 {
