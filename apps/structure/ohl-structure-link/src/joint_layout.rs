@@ -935,6 +935,21 @@ pub struct LayoutSettings {
     /// else the first plan, as before. Off: the first plate's row as its
     /// own members ask, the second left where it finds none.
     pub hold_shared_more: bool,
+    /// O44 L34, question 44 (decided 2026-12-04: *"Go ahead with
+    /// recommendations but keep in mind the speed of the calculations"*):
+    /// **the gusset between a built-up member's angles takes the
+    /// practice's thickness**. A member of two angles back to back whose
+    /// section's gap is thinner than the plate the practice gives its
+    /// legs ([`LayoutSettings::plate_thickness`]) is planned with its
+    /// angles that far apart at the joint (`crate::astride`) — a plate
+    /// between its angles (L15) is then that thick, never refused for a
+    /// thin gap —, and such a member **ending** at the joint is laid out
+    /// astride a gusset: one angle on each face, the bolts through both,
+    /// two shear planes; onto a plate only, never directly. Each said in
+    /// the notes with the proposal to give the section its real gap. Off:
+    /// as before (a plate between as thick as the section's gap, where the
+    /// practice allows that; a built-up end left, "no single angle").
+    pub gusset_practice: bool,
     /// O44 L34 step 3 (decision 7 of 2026-11-28: a plate's
     /// holding bolts *"at least the members' bolts on the larger side"*; a
     /// plate that cannot get them is not planned). On by default since it
@@ -1252,6 +1267,7 @@ impl Default for LayoutSettings {
             notch_plates: false,
             hold_shared: true,
             hold_shared_more: true,
+            gusset_practice: true,
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,
             pull_flat: PULL_FLAT_START,
@@ -1288,6 +1304,7 @@ impl LayoutSettings {
             one_part_kept: false,
             hold_grown_wide: false,
             short_grown: false,
+            gusset_practice: false,
             plate_free_ratio: 0.0,
             plate_least: 0.0,
             own_plane_welded: true,
@@ -2020,6 +2037,11 @@ struct Strip {
     /// straight across it, so that a bolt through the plate passes through
     /// both).
     between: Option<(f64, bool)>,
+    /// (O44 L34, question 44) The end of two angles back to back read as
+    /// one of them, astride a gusset ([`crate::astride::single_view`]):
+    /// onto a plate only — never directly onto a member, lapped, sharing a
+    /// bolt, stacked or pulled in.
+    astride: bool,
 }
 
 /// An end on a flange's inner face that leaves the joint over the heel —
@@ -4443,6 +4465,22 @@ fn plan_joint_ctx_work(
     } else {
         s
     };
+    // (O44 L34, question 44, [`LayoutSettings::gusset_practice`]) The
+    // built-up members of the joint as the plan takes them: their angles
+    // as far apart as the practice's gusset, an end read as one of its
+    // angles astride it.
+    let viewed;
+    let j = match s
+        .gusset_practice
+        .then(|| crate::astride::planner_view(j, |legs| s.plate_thickness(legs).ok()))
+        .flatten()
+    {
+        Some(v) => {
+            viewed = v;
+            &viewed
+        }
+        None => j,
+    };
     let mut plan = plan_joint_searched(j, s, edge, except, floors, limit, ctx);
     // L11: both faces of one plate (as many ends, fewer plates).
     if s.both_faces {
@@ -5067,6 +5105,14 @@ fn plan_avoiding(
         let host = match host {
             Ok(h) => h,
             Err(w) => {
+                // (O44 L34, question 44: an end of two angles the plan
+                // read as one of them is left with the words of every
+                // built-up end.)
+                let w = if crate::astride::astride_end(a) && a.continuous.is_none() {
+                    no_single_angle(a.profile.as_ref(), s)
+                } else {
+                    w
+                };
                 plan.left.push(format!("{}: {w}", a.member));
                 continue;
             }
@@ -5104,6 +5150,8 @@ fn plan_avoiding(
         {
             if is_host(a.member.as_str()) {
                 refused = Some("another end of the joint bolts onto it".to_owned());
+            } else if crate::astride::astride_end(a) {
+                refused = Some("it is two angles astride a gusset".to_owned());
             } else if let Ok(x) = strip_of(
                 j,
                 a,
@@ -5180,6 +5228,17 @@ fn plan_avoiding(
                 .is_some_and(|q| q.angle.is_none() && q.part_angles.len() >= 2))
         .then(|| crate::joints::host_flange_between(a, host))
         .flatten();
+        // (O44 L34, question 44) An end of two angles astride a gusset:
+        // onto the plate between the angles of a member running on only
+        // (the first form built); else left as every built-up end was.
+        if crate::astride::astride_end(a) && between.is_none() {
+            plan.left.push(format!(
+                "{}: {}",
+                a.member,
+                no_single_angle(a.profile.as_ref(), s)
+            ));
+            continue;
+        }
         if between.is_some() {
             plan.notes.push(format!(
                 "{}: {BETWEEN_NOTE} {}'s angles",
@@ -5498,6 +5557,7 @@ fn plan_avoiding(
             let from = laid_cut.get(&x.host).copied().unwrap_or(x.host_cut);
             x.tilted.is_none()
                 && x.between.is_none()
+                && !x.astride
                 && bolt_ys(x, p)
                     .iter()
                     .all(|&y| y >= x.t + x.r + x.nut - 1e-9 && y <= x.width - x.edge + 1e-9)
@@ -5856,6 +5916,7 @@ fn plan_avoiding(
                     || x.tilted.is_some()
                     || x.over.is_some()
                     || x.between.is_some()
+                    || x.astride
                 {
                     continue;
                 }
@@ -9571,6 +9632,7 @@ fn strip_of(
         host_end: edge_end(f.t).1,
         through: through.map(|c| c.0),
         between: between.map(|b| (b.1, b.2)),
+        astride: crate::astride::astride_end(a),
     })
 }
 
@@ -10667,6 +10729,7 @@ fn may_share(z: &Strip) -> bool {
     z.tilted.is_none()
         && z.over.is_none()
         && z.between.is_none()
+        && !z.astride
         && z.through.is_none()
         && z.pulled.is_none()
         && z.rank.0 != ClassRank::Leg as u8

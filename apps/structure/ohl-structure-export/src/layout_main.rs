@@ -201,6 +201,14 @@ struct RunArgs {
     /// as before, that plate is left where it finds no row of its own.
     #[arg(long)]
     no_hold_shared_more: bool,
+    /// O44 L34 (question 44, decided 2026-12-04): the gusset between a
+    /// built-up member's angles is not taken at the practice's thickness
+    /// — as before, a plate between two angles back to back is as thick
+    /// as the section's gap (refused where that is thinner than the
+    /// practice's least plate), and a built-up member ending at a joint
+    /// is left for a hand detail.
+    #[arg(long)]
+    no_gusset_practice: bool,
     /// O44 L34 (measured, off by default): a plate grown along the member
     /// it lies on for its holding bolts may be wider than the plate as
     /// planned where the bolts are — past the flange's heel on an outer
@@ -352,6 +360,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         notch_plates: a.notch_plates,
         hold_shared: !a.no_hold_shared,
         hold_shared_more: !a.no_hold_shared_more,
+        gusset_practice: !a.no_gusset_practice,
         hold_grown_wide: a.hold_grown_wide,
         short_grown: a.short_grown,
         level_near: a.level_near,

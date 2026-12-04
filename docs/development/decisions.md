@@ -8,6 +8,42 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-04 (joint layout: the gusset between a built-up member's angles at the practice's thickness, a built-up end astride it — question 44's first form built, measured, on by default; L34)
+
+- **Decision (2026-12-04):** "Go ahead with recommendations but keep in
+  mind the speed of the calculations" — question 44 (roadmap O44 L34;
+  [theory](../theory/joint-layout.md#the-gusset-between-a-built-up-members-angles-at-the-practices-thickness-a-built-up-end-astride-it-question-44-first-form)):
+  the gusset takes the practice's thickness and the end's two angles
+  are drawn astride it at the joint, said, the section untouched;
+  built in the order the question gives.
+- **Built:** `LayoutSettings::gusset_practice` (on;
+  `ohl-structure-layout run --no-gusset-practice`), the link crate's
+  module `astride`. A member of two angles back to back running on
+  through a joint is planned, and drawn where a plate `between` its
+  angles is thicker than its section's gap, with its angles as far
+  apart as the gusset — the practice's plate thickness for its legs —,
+  each moved by half the difference; a built-up member ending across
+  such a gap is laid out as one of its angles astride the gusset, the
+  bolts through angle, gusset and angle (two shear planes worked out
+  from the plies, the grip through all three, bearing on one leg with
+  the whole force — conservative), onto a plate only. Each member so
+  drawn says it in its notes with the proposal to give the section its
+  real gap; the section's properties, the member's check and the
+  analysis are not touched.
+- **Read first:** what the code plugins take of a joint — bolt groups
+  as plies with their shear planes and forces; no plugin, public or
+  private, reads `[plate.leg_bolts]` or names an angle of a built-up
+  member. No plugin needs a new field for this form.
+- **Measured** on the eight private towers (6 852 joints, one-case
+  load tables) against the step before: joints whole 3 927 → 4 053 (126 gained, none lost; 63.7 % of the 6 365 joints the layout can lay out, 61.7 % before); 223 joints better and 17 worse (as many ends on more plates at 14, fewer ends at 3; none of the 17 was whole; at 12 of them a member of the joint is turned otherwise by the run's weighing — a neighbour's effect); joints written 5 595 → 5 778; ends laid out 13 891 → 14 244; plates 5 705 → 5 908 (bent 763 → 751, with bolts of their own 5 134 → 5 223); plates between a built-up member's angles 278 → 431, of them thicker than their member's section gap 0 → 299, at 291 joints (by thickness now: 6 mm 139, 7 mm 34, 8 mm 84, 9 mm 28, 10 mm 54, 14 to 14.6 mm 92); built-up ends astride a gusset 0 → 26, at 22 joints; clashes left after writing 272 at 115 joints → 290 at 124 (183 joints more are written, each with the clashes of the members left as they are); the run's processor time 3 236 → 3 126 s (no more: within the scatter between two runs, both with other work on the machine); the structure checks of the eight towers as laid out 15.6 → 15.5 s (their rows 44 960 → 45 184; the rows of the files of before are the same with this code, 8 of 8 files). With the rule off the
+  files of before byte for byte (two towers).
+- **Not built yet:** the second form (a gusset on a flange beside the
+  gap), the third (built-up ends meeting where nothing runs on), the
+  bent plate round a built-up member's angle and `[plate.leg_bolts]`
+  naming the angle (question 50 (a); structure file version 36 is not
+  taken). No file format, check, core, interface or plugin rule
+  changed. Open question 55 (the core's shear planes of such an end).
+
 ## 2026-12-04 (joint layout: question 41 (b)'s two rules and the notch measured again on top of the shared row — all three stay off; L34)
 
 - **Decision (2026-12-04):** "Go ahead with recommendations but keep in
@@ -220,7 +256,11 @@ of Parts A, B and C).
     joint, said, the section and the analysis untouched; built in the
     order the question gives; `[plate.leg_bolts]` may name the angle
     of a built-up member (an additive field of the structure file, a
-    new file version), then the bent plate there. Still to build.
+    new file version), then the bent plate there. Built 2026-12-04:
+    the gusset at the practice's thickness and the first form of 44
+    (an end astride the plate between the angles of a member running
+    on; the entry above). Still to build: the second and third forms,
+    the file field and the bent plate.
   - **45** (a refused turn weighed as a sum; the level names weighed
     so): both stay off by default; the sum stays a setting.
   - **46** (ends at most 5° off their flange refused for their own

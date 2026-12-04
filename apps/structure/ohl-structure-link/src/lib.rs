@@ -162,6 +162,9 @@ mod reduce;
 /// The member check by a plugin: the core crate `ohl-member-check`
 /// (shared with `ohl structures fe` and the line's structure check).
 pub use ohl_member_check as plugin_check;
+pub(crate) mod astride;
+#[cfg(test)]
+mod astride_tests;
 mod quantities;
 mod run;
 pub mod shared_bolt;
