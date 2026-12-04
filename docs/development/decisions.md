@@ -8,6 +8,42 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-04 (joint checks: the joint's legs by class — riders on a steep hanger, a plate held by nothing, the free length; the core's part measured and not built; L34)
+
+- **Decision (2026-12-04):** "Go ahead with recommendations but keep in
+  mind the speed of the calculations" — question 48's recommendation:
+  first the link crate's checks take the joint's legs by class; the
+  core's `member_ends::joint_leg` only after a second fallback is
+  measured on a copy, and only if no bearing row is lost and the
+  answers are stricter or equal
+  ([the decision's entry](#2026-12-04-decided-the-joint-layouts-open-questions-37-to-50-each-as-recommended-l34);
+  roadmap O44 L34; [theory](../theory/joint-layout.md#the-checks-take-the-joints-legs-by-class-the-decision-on-question-48)).
+- **Built (in active development, not approved yet):**
+  `welds::check_legs` — the members of class leg, else those within
+  30° of vertical whose own class does not say they are no leg
+  (bracing, redundant, crossing). The bolt groups' riders and holders
+  (`joint_groups::riders`, `holding_groups`, `plate_holders`) and the
+  plate buckling row's free length (`plate_checks::free_length_how`)
+  ask it. A steep hanger or post ending at a joint carries the ends
+  bolted onto it through its own end bolts; a plate only its end would
+  hold reads NOT CHECKED, NOT ON THE SAFE SIDE: held by nothing (left
+  out: the bolts holding it and the bearing under them; unsafe: a
+  failure there would not be found; safe: the plate's own bolts onto
+  the member it lies on); the free length runs on past its bolts.
+  Three tests, each by hand on an invented arm joint.
+- **Measured:** the structure checks of the eight private towers as laid out by the step before, each with its one-case load table (ASCE 10-97): no member row of 17 285 changes; joint rows 26 898 → 27 491 — 1 557 new (a member's end bolts with the ends laid onto it 419 and its own steel there 419, holding bolts 189, bolts onto a member 131, said not checked 399), 964 no longer made (holding bolts counted through the steep member 486 and the bearing under them 478); of the 1 154 new rows with a usage 232 are above 1.0 (the largest 16.2); of the rows in both 482 change (477 up; 5 down, each a bolt whose force rises and turns to another edge) and 95 go above 1.0 that were not (the largest increase 0.04 → 40.2, a plate's holding bolts); 155 plates read held by nothing (71 of them counted as held by a steep member's end before, nothing said) and no row said not checked is lost; the checks' processor time 11.91 → 11.89 s. With SIA 263 the same rows are made and lost, 461 change (456 up), 108 go above 1.0 that were not; 12.81 → 12.98 s. And the layout run: joints whole 3 897 → 3 897 (none gained, none lost), 1 joint better and none worse (plates 5 631 → 5 630), ends laid out 13 853 and clashes left after writing 268 at 111 joints as before, the run's processor time 2 471 → 2 473 s.
+- **Speed:** neither the checks nor the run take measurably longer.
+- **The code plugins** (`asce10`, `sia263`) read the same groups: no
+  plugin rule or interface changed, their tests pass unchanged.
+- **The core's part, measured on a copy and not built:** the fallback
+  by class and, where no leg is found so, the largest member running
+  on through the joint that the end is not in line with — no member row changes; the joints with a bearing row of the bolts onto a member 5 928 → 6 209 and those rows 10 444 → 10 765, but 33 joints lose every bearing row (79 rows) and 441 have fewer; of the rows in both 1 502 change (545 up, 957 down), 491 lose their usage, 186 are no longer above 1.0 and 116 are that were not; the layout run with it: joints whole 3 897 → 3 936 (119 gained, 80 lost), 788 joints better and 499 worse, joints written 5 595 → 5 467, ends laid out 13 853 → 13 854, plates 5 630 → 5 237, clashes left after writing 268 at 111 joints → 186 at 71, the run's processor time 2 473 → 2 214 s.
+  The condition is not met (bearing rows are lost, rows fall): the
+  core is unchanged, and how to judge such a change is open question
+  52 in the roadmap.
+- Interfaces: `ohl_structure_link::check_legs` (new). No file format,
+  core, plugin interface or plugin rule changed.
+
 ## 2026-12-04 (decided: the joint layout's open questions 37 to 50, each as recommended; L34)
 
 - **Decision (2026-12-04):** "Go ahead with recommendations but keep in

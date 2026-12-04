@@ -469,7 +469,9 @@ result names it so.
   towards the joint, to the nearest bolt that **holds the plate** within
   the bolt group's spread, else to the plate's edge that way. What holds
   the plate: a bolt of one of the joint's legs bolted onto the same
-  plate, and — since 2026-11-29 (O44 L34, decision 22) — **the plate's own
+  plate (since 2026-12-04 never a steep member of class bracing,
+  redundant or crossing taken for a leg: past its bolts the length runs
+  on — longer, on the safe side), and — since 2026-11-29 (O44 L34, decision 22) — **the plate's own
   holding bolts**: its bolts onto the member it lies on (`leg_bolts`,
   `also_bolts`) and the end bolts of the member that holds it
   (`held_by`). A holding bolt clamps the plate onto the flange under it:

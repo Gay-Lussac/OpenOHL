@@ -669,3 +669,175 @@ fn a_plate_under_a_members_end_bolts_takes_the_force_followed_through() {
     assert!((r3.force - 20_000.0).abs() < 1.0, "{r3:?}");
     assert!(r3.governs.contains("turns 45°"), "{}", r3.governs);
 }
+
+/// The invented tower as an arm's joint without a leg (O44 L34, the
+/// decision of 2026-12-04 on open question 48): L1 a level chord ending
+/// at N2 (along −x), L2 a vertical hanger ending there, both of class
+/// `bracing` (the hanger of class `hanger_class`); D1 the diagonal.
+fn arm_joint(hanger_class: &str) -> String {
+    let tower = TOWER
+        .replace(
+            "id = \"N1\"\npoint = [\"0 m\", \"1 m\", \"0 m\"]",
+            "id = \"N1\"\npoint = [\"-4 m\", \"1 m\", \"5 m\"]",
+        )
+        .replace(
+            "id = \"L1\"\nnodes = [\"N1\", \"N2\"]\nsection = \"EA-61x7\"\ndesign = { class = \"leg\" }",
+            "id = \"L1\"\nnodes = [\"N1\", \"N2\"]\nsection = \"EA-61x7\"\ndesign = { class = \"bracing\" }",
+        )
+        .replace(
+            "id = \"L2\"\nnodes = [\"N2\", \"N3\"]\nsection = \"EA-61x7\"\ndesign = { class = \"leg\" }",
+            &format!(
+                "id = \"L2\"\nnodes = [\"N2\", \"N3\"]\nsection = \"EA-61x7\"\n\
+                 design = {{ class = \"{hanger_class}\" }}"
+            ),
+        );
+    assert!(tower.contains("-4 m"));
+    assert_eq!(
+        tower.matches("class = \"leg\"").count(),
+        usize::from(hanger_class == "leg")
+    );
+    tower
+}
+
+const TWO_M16: &str = "bolts = { count = 2, diameter = \"16 mm\", grade = \"8.8\" }\n\
+                       gauges = [\"30 mm\"]\ngauge_lines = 1\npitch = \"50 mm\"\nend_distance = \"30 mm\"\n";
+
+fn arm_forces(d1: f64) -> BTreeMap<String, f64> {
+    [("D1", d1), ("L1", 10e3), ("L2", 30e3)]
+        .into_iter()
+        .map(|(k, v)| (k.to_owned(), v))
+        .collect()
+}
+
+/// Open question 48 (a), decided 2026-12-04: a steep hanger of class
+/// bracing that **ends** at a joint without a leg is no leg for the
+/// checks — the end laid onto it is a rider, and the hanger's own end
+/// bolts carry both forces. L2 (vertical, bracing) bolts onto the chord L1
+/// by two M16, D1 is laid onto L2 by two M16. By hand: L2 pulls along +z
+/// with 30 kN, D1 pushes with 20 kN along (4, 0, −5)/√41 from the joint:
+/// 30·(0, 0, 1) − 20·(0.6247, 0, −0.7809) = (−12.494, 0, 45.617) kN,
+/// 47.297 kN through L2's two bolts — more than L2's own 30 kN, which was
+/// all they were checked for while the hanger was taken for the joint's
+/// leg (the same joint with L2 of class leg: no riders, no such row).
+#[test]
+fn a_steep_bracing_ending_at_a_joint_carries_its_riders() {
+    if !built("asce10") {
+        return;
+    }
+    let text = |class: &str| {
+        format!(
+            "{}\n[[connection]]\nmember = \"L2\"\njoint = \"N2\"\nonto = \"L1\"\n{TWO_M16}\
+             \n[[connection]]\nmember = \"D1\"\njoint = \"N2\"\nonto = \"L2\"\nleg = \"long\"\n{TWO_M16}",
+            arm_joint(class)
+        )
+    };
+    let det = crate::joint_details(&text("bracing"), &library(), &Default::default()).unwrap();
+    let j = det.joint("N2").unwrap();
+    assert!(
+        crate::welds::joint_legs(j).iter().any(|a| a.member == "L2"),
+        "the fallback names the steep hanger"
+    );
+    assert!(crate::welds::check_legs(j).is_empty(), "the checks do not");
+    assert_eq!(
+        crate::joint_groups::riders(j, "L2")
+            .iter()
+            .map(|a| a.member.as_str())
+            .collect::<Vec<_>>(),
+        ["D1"]
+    );
+    let r = rows(&text("bracing"), &arm_forces(-20e3));
+    let steel = r
+        .iter()
+        .find(|x| x.part == PlatePart::EndSteel("D1".into()))
+        .unwrap_or_else(|| panic!("{r:?}"));
+    assert_eq!(steel.plate, "L2");
+    assert!((steel.force - 47_297.0).abs() < 1.0, "{steel:?}");
+    let own = r
+        .iter()
+        .find(|x| x.part == PlatePart::EndBolts("D1".into()))
+        .unwrap_or_else(|| panic!("{r:?}"));
+    assert_eq!(own.plate, "L2");
+    // More than L2's own 15 kN a bolt.
+    assert!(own.force > 23_648.0 - 1.0, "{own:?}");
+    // The same joint, the hanger of class leg: a leg carries no riders.
+    let det = crate::joint_details(&text("leg"), &library(), &Default::default()).unwrap();
+    assert!(crate::joint_groups::riders(det.joint("N2").unwrap(), "L2").is_empty());
+    let r = rows(&text("leg"), &arm_forces(-20e3));
+    assert!(
+        !r.iter()
+            .any(|x| matches!(&x.part, PlatePart::EndBolts(_) | PlatePart::EndSteel(_))),
+        "{r:?}"
+    );
+}
+
+/// Open question 48 (b), decided 2026-12-04: a plate carrying the end of
+/// a steep hanger of class bracing, with no bolts of its own, is **held
+/// by nothing** — said, never passed. Before, the hanger counted as the
+/// joint's leg and its bolts as the plate's holding bolts. With the
+/// hanger of class leg the holding bolts are checked as they were.
+#[test]
+fn a_plate_carried_only_by_a_steep_bracing_is_held_by_nothing() {
+    if !built("asce10") {
+        return;
+    }
+    let text = |class: &str| {
+        format!(
+            "{}\n[[plate]]\nid = \"G1\"\njoint = \"N2\"\nthickness = \"10 mm\"\n\
+             \n[[connection]]\nmember = \"D1\"\njoint = \"N2\"\nonto = \"G1\"\nleg = \"long\"\n{TWO_M16}\
+             \n[[connection]]\nmember = \"L2\"\njoint = \"N2\"\nonto = \"G1\"\n{TWO_M16}",
+            arm_joint(class)
+        )
+    };
+    let r = rows(&text("bracing"), &arm_forces(40e3));
+    assert!(
+        !r.iter().any(|x| matches!(&x.part, PlatePart::Holding(_))),
+        "{r:?}"
+    );
+    let said = r
+        .iter()
+        .find(|x| matches!(&x.part, PlatePart::NotChecked(_)) && x.plate == "G1")
+        .unwrap_or_else(|| panic!("{r:?}"));
+    assert!(said.usage.is_none());
+    assert!(
+        said.governs
+            .starts_with("NOT CHECKED, NOT ON THE SAFE SIDE")
+            && said.governs.contains("plate G1 is held by nothing")
+            && said.governs.contains("L2"),
+        "{}",
+        said.governs
+    );
+    let r = rows(&text("leg"), &arm_forces(40e3));
+    assert!(
+        r.iter()
+            .any(|x| x.part == PlatePart::Holding("L2".into()) && x.usage.is_some()),
+        "{r:?}"
+    );
+}
+
+/// Open question 48 (c), decided 2026-12-04: a plate's free length in
+/// compression does not stop at the bolts of a steep hanger of class
+/// bracing — they do not hold the plate. The hanger's bolts lie ahead of
+/// D1's on the plate: with the hanger of class leg the free length runs to
+/// them, with class bracing on to the plate's edge (longer: stricter).
+#[test]
+fn a_plates_free_length_runs_on_past_a_steep_bracings_bolts() {
+    let text = |class: &str| {
+        format!(
+            "{}\n[[plate]]\nid = \"G1\"\njoint = \"N2\"\nthickness = \"10 mm\"\n\
+             \n[[connection]]\nmember = \"D1\"\njoint = \"N2\"\nonto = \"G1\"\nleg = \"long\"\n\
+             bolts = {{ count = 2, diameter = \"16 mm\", grade = \"8.8\" }}\n\
+             gauges = [\"30 mm\"]\ngauge_lines = 1\npitch = \"50 mm\"\nend_distance = \"30 mm\"\n\
+             cut = \"250 mm\"\n\
+             \n[[connection]]\nmember = \"L2\"\njoint = \"N2\"\nonto = \"G1\"\n{TWO_M16}",
+            arm_joint(class)
+        )
+    };
+    let free = |class: &str| {
+        let plans = plate_plans(&text(class), &library(), &Default::default()).unwrap();
+        plans
+            .free_of("D1")
+            .unwrap_or_else(|| panic!("no free length for D1 ({class})"))
+    };
+    let (leg, bracing) = (free("leg"), free("bracing"));
+    assert!(bracing > leg + 0.01, "{leg} {bracing}");
+}

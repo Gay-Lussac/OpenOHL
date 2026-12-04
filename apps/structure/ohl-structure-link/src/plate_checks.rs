@@ -311,6 +311,20 @@ pub struct PlatePlans {
     pub notes: Vec<String>,
 }
 
+#[cfg(test)]
+impl PlatePlans {
+    /// The free length in compression planned where `member` bolts onto
+    /// a plate (tests).
+    pub(crate) fn free_of(&self, member: &str) -> Option<f64> {
+        self.parts.iter().find_map(|p| match &p.plan {
+            Plan::Bolted {
+                member: m, free, ..
+            } if m == member => *free,
+            _ => None,
+        })
+    }
+}
+
 impl PlatePlans {
     /// No plate and no joint bolt group to check.
     pub fn is_empty(&self) -> bool {
@@ -799,7 +813,9 @@ fn cover_plans(j: &JointDetail, model: &Model, library: &SectionLibrary, out: &m
 /// spread (Whitmore's width at 30°, about its gauge lines' middle), else
 /// to the plate's edge that way (`g.end[1]`). What holds the plate:
 ///
-/// - a bolt of one of the joint's legs ([`crate::welds::joint_legs`])
+/// - a bolt of one of the joint's legs ([`crate::welds::check_legs`]:
+///   never a member of class bracing, redundant or crossing, decision of
+///   2026-12-04 — past a steep hanger's bolts the free length runs on)
 ///   bolted onto the same plate;
 /// - (O44 L34, decision 22 of 2026-11-29) **the plate's own holding
 ///   bolts** — its bolts onto the member it lies on
@@ -852,7 +868,7 @@ pub(crate) fn free_length_how(
         0.0
     };
     let half = g.span / 2.0 + rows * 30f64.to_radians().tan();
-    let legs = crate::welds::joint_legs(j);
+    let legs = crate::welds::check_legs(j);
     let mut best = (to_edge, FreeTo::Edge);
     let mut take = |q: &[f64; 3], to: FreeTo| {
         let ahead = inner - dot(rel(q), along);
