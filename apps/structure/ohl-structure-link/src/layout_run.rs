@@ -5070,7 +5070,10 @@ fn write_rounds(
                     .zip(&o.plan.plates)
                     .enumerate()
                     .filter(|(_, (_, p))| {
-                        p.heel.is_some() || p.reach.is_some() || !p.cuts.is_empty()
+                        p.heel.is_some()
+                            || p.reach.is_some()
+                            || !p.cuts.is_empty()
+                            || !p.notches.is_empty()
                     })
                     .map(|(k, (id, p))| {
                         (
@@ -5079,6 +5082,7 @@ fn write_rounds(
                             p.heel,
                             p.reach.clone(),
                             p.cuts.clone(),
+                            p.notches.clone(),
                         )
                     })
                     .collect::<Vec<_>>()
@@ -5086,14 +5090,14 @@ fn write_rounds(
             .collect();
         let new: BTreeSet<String> = heels
             .iter()
-            .filter(|(key, _, _, _, _)| !outlines.contains_key(key))
-            .map(|(key, _, _, _, _)| key.0.clone())
+            .filter(|(key, _, _, _, _, _)| !outlines.contains_key(key))
+            .map(|(key, _, _, _, _, _)| key.0.clone())
             .collect();
         if !new.is_empty() {
             // The record first: the drawing reads its marks.
             rec.write(&mut doc);
             let mid = (r.at)(&doc, Some(&new))?;
-            for (key, id, heel, reach, cuts) in &heels {
+            for (key, id, heel, reach, cuts, notches) in &heels {
                 if outlines.contains_key(key) {
                     continue;
                 }
@@ -5129,10 +5133,21 @@ fn write_rounds(
                 for (at, n) in cuts {
                     cut = clip3(&cut, |q| 1e-9 - dot3(sub3(q, *at), *n));
                 }
+                // (O44 L34, question 41 (a)) Notched round the members
+                // standing in its thickness, as planned; a notch the
+                // outline as drawn cannot take (it would be a hole or cut
+                // it in two) is left out — the clash check after writing
+                // then finds the member in the plate and takes the ends
+                // back.
+                for n in notches {
+                    if let Some(q) = crate::notch::bite3(&cut, n) {
+                        cut = q;
+                    }
+                }
                 outlines.insert(key.clone(), cut);
             }
         }
-        for (key, id, _, _, _) in &heels {
+        for (key, id, _, _, _, _) in &heels {
             if let Some(cut) = outlines.get(key)
                 && cut.len() >= 3
                 && connection_edits::set_plate_outline(&mut doc, id, cut).is_ok()
@@ -5973,6 +5988,8 @@ type OutlinePass = (
     Option<HeelLine>,
     Option<Reach>,
     Vec<([f64; 3], [f64; 3])>,
+    // (O44 L34, question 41 (a)) Its notches.
+    Vec<Vec<[f64; 3]>>,
 );
 
 /// `poly` (planar, 3D) cut to where `f` ≥ 0 (`f` linear).

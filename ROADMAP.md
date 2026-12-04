@@ -5991,6 +5991,26 @@ only where it helps):
     file format, core, interface or plugin rule changed. The core's
     part is not built (open question 52).
 
+  - [x] (2026-12-04) **A plate's outline notched round a member
+    standing in its thickness** (the decision on question 41, its part
+    (a)) — in active development, not approved yet, **off by default**
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-plates-outline-notched-round-a-member-standing-in-it-question-41-a)).
+    Counted first on the eight private towers, at every plate the plan refuses because it would run into a part (380 ends left for it by the rows' classes; an upper bound — the holding bolts, the ends' own steel on the other face and the checks not tried): a notch round the parts, never under an end's own leg, would clear the outline of 122 ends; the plate on the flange's other face 24 as it is and 144 with a notch there too; either form 162; neither 214. Of the 48 level or named ends among them a notch reaches 26 and the other face as it is 5. At the 51 joints where it is the only cause a notch reaches every such end at 4, either form at 6. So the notch is built and the other face is not
+    (`LayoutSettings::notch_plates`, `ohl-structure-layout run
+    --notch-plates`): the member's footprint grown by half the gap
+    taken out of the short outline — never under an end's own leg, no
+    hole, the plate in one piece and on the flange, at most three, not
+    where an end can be bolted directly; the outline written as a
+    polygon that is no longer convex (no file change), read as such by
+    the plate's solid, its clash pieces, its area and the checks (the
+    section symmetric about the member's line at a notch, the free
+    length past it: both conservative). Measured on the eight private towers (6 852 joints, one-case load tables) against the step before: with the notch on, joints whole 3 897 → 3 893 (none gained, 4 lost); 35 joints better and 8 worse; ends laid out 13 853 → 13 877; plates 5 630 → 5 629; the ends left because their plate would run into a part 415 → 314 (the only cause at 51 → 32 joints, a cause at 256 → 219), those left because their plate cannot get its holding bolts 586 → 683 (the only cause at 82 → 105 joints, a cause at 288 → 324); clashes left after writing 268 → 272; the run's processor time 2 508 → 2 473 s. A notched plate clears its member but mostly cannot then get its holding bolts: the member standing in it takes their place on the flange. A first form let the notch pass under an end's own leg (clear of its bolts' distances only): 227 ends fewer left for the plate's outline, 241 more for its holding bolts, 12 ends fewer laid out in all, 4 whole joints lost for 2 gained, and its plates' sections read 0 where a member's line passes through the notch — not kept. Without the rule "not where an end can be bolted directly": 4 whole joints lost, none gained, 41 joints better and 17 worse. Four ends at four joints of two towers lie on plates whose outline already had a corner turning inwards: their bolts were measured to the *line* of an edge beyond its end and said too near it; measured to the edge itself they keep their place (4 joints better, none worse, none whole more or fewer; each keeps a clash that is said). The structure checks of the eight towers as laid out before (ASCE 10-97, one case each): the same rows at seven towers (the eighth's earlier rows were of another layout and are not compared); no row reads a notched section; their processor time 11.89 → 11.94 s. On the towers laid out with the notch on, 19 check rows read a notched section.
+    Off by default: no joint more is whole; next for these ends are
+    the notched plate's holding bolts (question 41 (b) after question
+    49). No before/after picture yet (no joint of the invented tower
+    asks for a notch). No file format, core, interface or plugin rule
+    changed.
+
   **Decisions.** The review's ten points (approved 2026-11-28, see
   above): (1) lap first — a light end slid along its own line onto the
   flange (first half, built), the gauge-line move with the shared bolt
@@ -6377,7 +6397,8 @@ only where it helps):
     members more than 20° off (329), the built-up members (320) and
     the clashes after writing (109). Read again after the checks
     take the joint's legs by class (2026-12-04, the item above): the
-    same counts, family by family.
+    same counts, family by family. Read again after the plates' notch
+    (2026-12-04, off by default): the families read as before but for four joints of two towers whose ends on a plate with a corner turning inwards keep their place: built-up the only cause at 320 → 316 joints, a clash left that is said at 111 → 115.
   - (Stacking as a practice option, 25: built 2026-12-02, above.) The shared
     bolt's limit a practice value (26). (The earlier layout taken out on
     a tick, 16: built 2026-11-29.) (One end flat, plates at the other, 20: read and
@@ -6405,9 +6426,10 @@ only where it helps):
     2026-12-04, the item above; the core's second fallback measured
     on a copy and not built: open question 52); one row of holding
     bolts through two plates on one flange, one plate for two planes'
-    ends side by side (49), then the grown plate on (41 (b)); a
-    plate's outline passing a member that stands in its thickness
-    (41 (a)), the half turn weighed with the plate (41 (c)), the names
+    ends side by side (49), then the grown plate on (41 (b)); (a
+    plate's outline passing a member that stands in its thickness,
+    41 (a): built 2026-12-04, the item above — a notch, off by
+    default); the half turn weighed with the plate (41 (c)), the names
     a few degrees out after them (41 (d), 42); the gusset of a
     built-up end at the practice's thickness, with the bent plate
     round a built-up member's angle (44, 50 (a): a new file version);
@@ -6554,6 +6576,10 @@ only where it helps):
       > (b) the grown plate, built, stays off until question 49's form
       > is built; (c) the end's half turn weighed together with the
       > plate (still to build).
+      > **Built 2026-12-04 (the item above):** (a) as a notch, off by
+      > default — it clears the outline of about a hundred ends, most
+      > of which then stop at the plate's holding bolts; the other
+      > face counted (24 ends as it is) and not built.
   42. **The first part's default.** Measured with 10° on eight private towers the rule made no joint whole, 44 joints better and 38 worse, 5 ends more on 30 plates more, 8 clashes more left; with 5° the files were the same. It is therefore off by default (`--level-near 10` turns it on). Recommended: keep it off
       until the plate itself (question 41) is built, then measure both
       together; a practice value later with the other new values.

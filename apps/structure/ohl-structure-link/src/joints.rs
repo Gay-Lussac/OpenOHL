@@ -3502,6 +3502,7 @@ fn bolts_near_edge(outline: &[[f64; 3]], onto: &[(&Arrival, Keep)], id: &str) ->
         })
         .sum();
     let sign = if area >= 0.0 { 1.0 } else { -1.0 };
+    let notched = crate::notch::notched(&poly);
     let mut out = Vec::new();
     for (a, k) in onto {
         let (ax, cx) = keep_axes(a);
@@ -3518,10 +3519,31 @@ fn bolts_near_edge(outline: &[[f64; 3]], onto: &[(&Arrival, Keep)], id: &str) ->
                 }
                 // The inward normal; the distance inside along it.
                 let inward = [-d[1] / l * sign, d[0] / l * sign];
-                let dist = (q[0] - s[0]) * inward[0] + (q[1] - s[1]) * inward[1];
+                let mut dist = (q[0] - s[0]) * inward[0] + (q[1] - s[1]) * inward[1];
                 // The ellipse's reach towards the edge.
-                let need = (k.along * (ax[0] * inward[0] + ax[1] * inward[1]))
+                let mut need = (k.along * (ax[0] * inward[0] + ax[1] * inward[1]))
                     .hypot(k.across * (cx[0] * inward[0] + cx[1] * inward[1]));
+                // (O44 L34, question 41 (a)) A notched outline: to the
+                // edge itself, not to its line (a notch's short edge
+                // would else be taken to run on past the bolts) — its
+                // nearest point, the ellipse's reach towards that point.
+                if notched {
+                    let along =
+                        (((q[0] - s[0]) * d[0] + (q[1] - s[1]) * d[1]) / (l * l)).clamp(0.0, 1.0);
+                    let near = [s[0] + d[0] * along, s[1] + d[1] * along];
+                    let w = [near[0] - q[0], near[1] - q[1]];
+                    let far = w[0].hypot(w[1]);
+                    if far > 1e-9 {
+                        let w = [w[0] / far, w[1] / far];
+                        need = (k.along * (ax[0] * w[0] + ax[1] * w[1]))
+                            .hypot(k.across * (cx[0] * w[0] + cx[1] * w[1]));
+                    }
+                    dist = if crate::notch::inside(&poly, q) {
+                        far
+                    } else {
+                        -far
+                    };
+                }
                 if worst.is_none_or(|w| dist - need < w.0 - w.1) {
                     worst = Some((dist, need));
                 }

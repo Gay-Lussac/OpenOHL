@@ -2256,6 +2256,101 @@ fn ends_are_pulled_back_until_their_plates_outline_is_clear() {
     assert_eq!(run(&r.text, &with, None, false).text, r.text);
 }
 
+/// O44 L34 (question 41 (a), `notch_plates`): where a plate's outline
+/// stopping short of the work point still runs into a member of the joint
+/// that no straight cut clears, the outline is notched round it. Off by
+/// default (measured). On, on the invented tower: every plate said notched is marked
+/// short and carries its notches, its outline is written no longer convex
+/// and smaller than without them, and the joint is left with no clash of
+/// that plate; no joint is laid out with fewer ends than with the rule
+/// off; a run again changes nothing. (Whether a joint of the invented
+/// tower needs the rule is printed, not asked: it was measured on the
+/// private towers.)
+#[test]
+fn a_plates_outline_is_notched_round_a_member_standing_in_it() {
+    use crate::joint_layout::{Onto, PLATE_NOTCHED};
+    let text = tall();
+    assert!(!LayoutSettings::default().notch_plates);
+    let with = LayoutSettings {
+        notch_plates: true,
+        ..settings()
+    };
+    let r0 = run(&text, &settings(), None, false);
+    let r = run(&text, &with, None, false);
+    let mut seen = 0;
+    for o in &r.joints {
+        for n in o.plan.notes.iter().filter(|n| n.contains(PLATE_NOTCHED)) {
+            let ms = n
+                .split_once(" for ")
+                .and_then(|x| x.1.split_once(": "))
+                .map(|x| x.0)
+                .unwrap_or_else(|| panic!("{n}"));
+            for m in ms.split(", ") {
+                let Some(e) = o.plan.ends.iter().find(|e| e.member == m) else {
+                    continue;
+                };
+                let Onto::Plate(k) = e.onto else {
+                    panic!("{m} not on a plate: {n}");
+                };
+                let p = &o.plan.plates[k];
+                assert!(p.short && !p.notches.is_empty(), "{n}");
+                if !o.written {
+                    continue;
+                }
+                seen += 1;
+                // As written: no longer convex, and no clash of it left.
+                let d = joint_details(&r.text, &library(), &Default::default()).unwrap();
+                let j = d.joint(&o.joint).unwrap();
+                let pd = j.plates.iter().find(|pd| pd.id == o.plates[k]).unwrap();
+                let flat: Vec<[f64; 2]> = {
+                    let u0 = ohl_core::geometry::vec3::sub(pd.outline[1], pd.outline[0]);
+                    let l = ohl_core::geometry::vec3::norm(u0);
+                    let u = ohl_core::geometry::vec3::scale(u0, 1.0 / l);
+                    let nn = crate::welds::polygon_normal(&pd.outline).unwrap();
+                    let v = ohl_core::geometry::cross(nn, u);
+                    pd.outline
+                        .iter()
+                        .map(|q| {
+                            let w = ohl_core::geometry::vec3::sub(*q, pd.outline[0]);
+                            [
+                                ohl_core::geometry::vec3::dot(w, u),
+                                ohl_core::geometry::vec3::dot(w, v),
+                            ]
+                        })
+                        .collect()
+                };
+                assert!(crate::notch::notched(&flat), "{n}: {flat:?}");
+                assert!(
+                    !j.clashes.iter().any(|c| {
+                        let it = |x: &crate::ClashPart| matches!(x, crate::ClashPart::Plate(id) if *id == pd.id);
+                        it(&c.a) || it(&c.b)
+                    }),
+                    "{n}: {:?}",
+                    j.clashes
+                );
+            }
+        }
+    }
+    eprintln!("plates notched on the invented tower: {seen}");
+    assert!(
+        !r0.joints
+            .iter()
+            .any(|o| o.plan.notes.iter().any(|n| n.contains(PLATE_NOTCHED)))
+    );
+    for (o, o0) in r.joints.iter().zip(&r0.joints) {
+        assert_eq!(o.joint, o0.joint);
+        if o0.written {
+            assert!(
+                o.written && o.plan.ends.len() >= o0.plan.ends.len(),
+                "{}: {:?}",
+                o.joint,
+                o.hand
+            );
+        }
+    }
+    assert_eq!(run(&r.text, &with, None, false).text, r.text);
+}
+
 /// The X-brace with its crossing diagonal's upper piece given in two,
 /// X2b and X2c, one part through the joint G between them; the three
 /// pieces' rolls `deg`, automatic.

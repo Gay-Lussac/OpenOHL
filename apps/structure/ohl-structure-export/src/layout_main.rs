@@ -184,6 +184,11 @@ struct RunArgs {
     /// instead of kept as the pieces the run itself joins are.
     #[arg(long)]
     no_one_part_kept: bool,
+    /// O44 L34 (question 41 (a); measured, off by default): a plate's
+    /// outline that still runs into a member of the joint standing in its
+    /// thickness is notched round that member.
+    #[arg(long)]
+    notch_plates: bool,
     /// O44 L34 (measured, off by default): a plate grown along the member
     /// it lies on for its holding bolts may be wider than the plate as
     /// planned where the bolts are — past the flange's heel on an outer
@@ -332,6 +337,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         solids_clear: !a.no_solids_clear,
         bent_holds: !a.no_bent_holds,
         one_part_kept: !a.no_one_part_kept,
+        notch_plates: a.notch_plates,
         hold_grown_wide: a.hold_grown_wide,
         short_grown: a.short_grown,
         level_near: a.level_near,
