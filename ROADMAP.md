@@ -5293,7 +5293,10 @@ only where it helps):
   50) and open question 48 measured on a copy, 2026-12-03; the
   checks take the joint's legs by class (question 48's first part,
   decided and built 2026-12-04; the core's part measured on a copy
-  with a second fallback and not built: open question 52).
+  with a second fallback and not built: open question 52); the
+  gusset between a built-up member's angles at the practice's
+  thickness and a built-up end astride it (question 44's first form:
+  4 053 whole of 6 365, 63.7 %), 2026-12-04.
   Still to build: the rest of step 2, decision 29's plate itself,
   decision 30 and the rest of decision 31 (list below).
 
@@ -6108,6 +6111,39 @@ only where it helps):
     joint of the invented tower asks for one (tried again with a face
     diagonal passing a horizontal's level leg).
 
+  - [x] (2026-12-04) **The gusset between a built-up member's angles
+    at the practice's thickness; a built-up end astride it (question
+    44, first form)** — in active development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-gusset-between-a-built-up-members-angles-at-the-practices-thickness-a-built-up-end-astride-it-question-44-first-form);
+    `LayoutSettings::gusset_practice`, on; `ohl-structure-layout run
+    --no-gusset-practice` gives the run of before, byte for byte on two
+    towers). A member of two angles back to back running on through a
+    joint is planned with its angles as far apart as the plate the
+    practice gives its legs where its section's gap is thinner: the
+    plate between its angles (L15) is that thick, no longer refused
+    for a thin gap. A built-up member ending across such a gap, its
+    backs in the planes of that member's backs, is laid out as one of
+    its angles astride the gusset — the other its mirror image on the
+    other face, the bolts through angle, gusset and angle (the grip
+    through all three, two shear planes worked out, bearing on one leg
+    with the whole force: conservative), onto a plate only. The joint
+    details read both from the file as written (a plate `between`
+    thicker than the gap; a built-up end `onto` a plate) and say at
+    each member that its angles are taken that far apart at the joint,
+    proposing the section's real gap; the section, the member's check
+    and the analysis are not touched. Measured on the eight private
+    towers against the step before: joints whole 3 927 → 4 053 (126 gained, none lost; 63.7 % of the 6 365 joints the layout can lay out, 61.7 % before); 223 joints better and 17 worse (as many ends on more plates at 14, fewer ends at 3; none of the 17 was whole; at 12 of them a member of the joint is turned otherwise by the run's weighing — a neighbour's effect); joints written 5 595 → 5 778; ends laid out 13 891 → 14 244; plates 5 705 → 5 908 (bent 763 → 751, with bolts of their own 5 134 → 5 223); plates between a built-up member's angles 278 → 431, of them thicker than their member's section gap 0 → 299, at 291 joints (by thickness now: 6 mm 139, 7 mm 34, 8 mm 84, 9 mm 28, 10 mm 54, 14 to 14.6 mm 92); built-up ends astride a gusset 0 → 26, at 22 joints; clashes left after writing 272 at 115 joints → 290 at 124 (183 joints more are written, each with the clashes of the members left as they are); the run's processor time 3 236 → 3 126 s (no more: within the scatter between two runs, both with other work on the machine); the structure checks of the eight towers as laid out 15.6 → 15.5 s (their rows 44 960 → 45 184; the rows of the files of before are the same with this code, 8 of 8 files).
+    Most of the gain is single angles across a thin gap, which the plate between now takes: an end on a flange's inner face is the only cause at 166 → 84 joints (a cause at 325 → 195; 495 → 270 ends), built-up members at 316 → 267 (a cause at 389 → 331; 504 → 407 ends). Of the 118 built-up ends counted for the first form, 26 are laid out astride; why the others are not (the member they name, their leg more than 2° off the backs, the gusset's holding bolts, a clash after writing) is **not traced yet**. A plate running into a part is the only cause at 51 → 83 joints and a plate not held at 82 → 94: joints that had other causes before. **Found, not traced:** in the run before, 130 of the 278 plates between were written thinner than 6 mm (2.9 to 5.8 mm) although the practice's least thickness is said to hold there; with the rule none is.
+    No file format (version 35 stays), check, core, interface or plugin
+    rule changed: the code plugins get the end's bolt group as plies
+    and shear planes from the joint checks, no field of theirs names
+    an angle. **Still to build of questions 44 and 50 (a):** the
+    second form (the gusset on a flange beside the gap, 88 ends), the
+    third (built-up ends meeting where nothing runs on, 171), the
+    bent plate round a built-up member's angle with `[plate.leg_bolts]`
+    naming the angle (structure file version 36, not taken yet); open
+    question 55.
+
   **Decisions.** The review's ten points (approved 2026-11-28, see
   above): (1) lap first — a light end slid along its own line onto the
   flange (first half, built), the gauge-line move with the shared bolt
@@ -6526,6 +6562,26 @@ only where it helps):
     5° off), the plans' members more than 20° off (329), the built-up
     members (316) and the clashes (85 after writing, 115 left and
     said).
+  - **The joints not whole, counted again (2026-12-04, after the
+    gusset between a built-up member's angles at the practice's
+    thickness)** on the eight private towers as written with the
+    defaults (6 852 joints; 4 053 whole; 2 799 not whole), only
+    cause / one of several: a bolted leg off its flange 906 / 676
+    (3 043 ends); built-up members 267 / 64 (407 ends); nothing to
+    lay out 228; a clash left and said 124; a plate not held 94 /
+    285; an end on the inner face 84 / 111 (270 ends); a plate into
+    a part 83 / 226; a clash after writing 82 / 189; bolts joining
+    nothing 74 / 133; the pull-back 34 / 83; a splice cover 20 / 14;
+    too short 0 / 90. Against the count before (3 927 whole): 126
+    joints more are whole; the inner face is the only cause at 82
+    joints fewer (166 → 84) and built-up members at 49 fewer (316 →
+    267) — the plate between at the practice's thickness and the
+    ends astride it —; a plate into a part is the only cause at 32
+    more (51 → 83), a plate not held at 12 more, a leg off its flange
+    at 10 more, a clash left at 9 more: joints that had a second
+    cause before. What a person checks is led as before by the ends
+    off their flange; the built-up family is now mostly the second
+    and third forms of question 44 (still to build).
   - (Stacking as a practice option, 25: built 2026-12-02, above.) The shared
     bolt's limit a practice value (26). (The earlier layout taken out on
     a tick, 16: built 2026-11-29.) (One end flat, plates at the other, 20: read and
@@ -6558,8 +6614,10 @@ only where it helps):
     41 (a): built 2026-12-04, the item above — a notch, off by
     default); the half turn weighed with the plate (41 (c)), the names
     a few degrees out after them (41 (d), 42); the gusset of a
-    built-up end at the practice's thickness, with the bent plate
-    round a built-up member's angle (44, 50 (a): a new file version);
+    built-up end at the practice's thickness (44: its first form
+    built 2026-12-04, the item above), its second and third forms,
+    and the bent plate round a built-up member's angle (50 (a): a new
+    file version, 36, not taken yet);
     the plate buckling row that does not change with the thickness
     traced, then a flat plate no listed thickness makes pass left for
     a hand detail (39); the copes counted (40).
@@ -6794,7 +6852,12 @@ only where it helps):
       > thickness and the end's two angles are drawn astride it at the
       > joint, said, the section untouched; (b) in the order given; (c)
       > through the connection record's fields, the plugins' need of an
-      > additive field looked at before building (still to build).
+      > additive field looked at before building.
+      > **Built 2026-12-04 (the item above):** (a) and the first form
+      > of (b) — 126 joints more whole on the eight towers, none lost,
+      > no more time; the code plugins need no new field (they get
+      > plies and shear planes). The second and third forms still to
+      > build.
   45. **A refused turn weighed as a sum (decision 30), and the level
       names weighed the same way: on by default?** Measured on the
       eight private towers, the sum keeps a turn at 7 members (2 joints
@@ -7056,6 +7119,22 @@ only where it helps):
       then measure the layout and the checks' rows on the eight towers
       before and after: the clashes found after writing at the plates
       on an inner face change with it.
+  55. **The member's own check and a gusset thicker than the
+      section's gap.** A built-up end astride a gusset the layout made
+      thicker than its section's gap (question 44) has two shear
+      planes by its plies, and the joint checks take them. The core's
+      member ends (`member_ends::worked_planes`) count two planes only
+      where the plate *fills* the section's gap (`fills_gap`: no more
+      than the gap, at most 2 mm less): for such an end they work out
+      one, which is not proved, so the member's design data count —
+      two planes where the data give them, else one. On the safe side
+      today (never more planes than before). **Open — Recommended:**
+      the core takes a plate the end's two angles are astride as
+      filling the gap whatever the section's gap (the same rule as the
+      joint details: the angles are as far apart as the gusset at the
+      joint) — a core change, so asked first; measured on the eight
+      towers before and after (the members' rows of the ends astride),
+      no interface or plugin change.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not

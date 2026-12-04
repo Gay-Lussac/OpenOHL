@@ -971,6 +971,11 @@ fn joint_details_and_model_work(
             }
             let plates_here: Vec<&ohl_structures::connections::TypePlate> =
                 t.plates.iter().filter(|p| p.joint == n.id).collect();
+            // (O44 L34, question 44) The members of two angles back to
+            // back holding a gusset at the joint: their angles as far
+            // apart as it is thick, an end bolted onto it read as one of
+            // its angles astride it.
+            crate::astride::as_written(&mut arrivals, &plates_here, |m| t.connection(m, &n.id));
             let level3 = model.is_some();
             let areas: BTreeMap<String, f64> = arrivals
                 .iter()
@@ -1442,6 +1447,21 @@ fn condition(
                 ));
             }
             (Valued::of(n, Given), None)
+        }
+        // (O44 L34, question 44) An end astride a gusset the layout made
+        // thicker than its section's gap: an angle on each face of it.
+        (None, _)
+            if crate::astride::astride_end(a)
+                && a.onto
+                    .value
+                    .as_ref()
+                    .is_some_and(|o| plates.iter().any(|p| &p.id == o)) =>
+        {
+            let (n, why) = member_ends::planes_between_angles(true);
+            (
+                Valued::of(n, WorkedOut),
+                Some(format!("its two angles astride the gusset: {why}")),
+            )
         }
         (None, Some((n, why))) => (Valued::of(n, WorkedOut), Some(why)),
         (None, None) => match design.and_then(|d| d.bolts) {
@@ -4926,6 +4946,17 @@ fn grip(
         .as_ref()
         .and_then(|p| p.angle)
         .map_or(0.008, |g| g.t);
+    // (O44 L34, question 44) An end astride a gusset: its bolts through
+    // its angle, the gusset and its other angle beyond.
+    if crate::astride::astride_end(a)
+        && let Some(p) = a
+            .onto
+            .value
+            .as_ref()
+            .and_then(|o| plates.iter().find(|p| &p.id == o))
+    {
+        return [own, p.thickness.si() + own];
+    }
     if let Some(s) = a
         .onto
         .value

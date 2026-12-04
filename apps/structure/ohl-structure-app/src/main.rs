@@ -99,6 +99,8 @@ use eframe::egui;
 #[cfg(test)]
 mod apply_ui_tests;
 #[cfg(test)]
+mod astride_ui_tests;
+#[cfg(test)]
 mod body_ui_tests;
 #[cfg(test)]
 mod bolt_grade_ui_tests;

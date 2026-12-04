@@ -7396,6 +7396,119 @@ Words only: nothing is laid out differently — measured, the written
 files and the joints' counts of the eight private towers are the same
 byte for byte.
 
+### The gusset between a built-up member's angles at the practice's thickness; a built-up end astride it (question 44, first form)
+
+(Built 2026-12-04, in active development, not approved yet.
+**Decision (2026-12-04):** *"Go ahead with recommendations but keep in
+mind the speed of the calculations"* — question 44 as recommended: (a)
+the gusset takes the practice's thickness and the end's two angles are
+drawn astride it at the joint, said, the section untouched; (b) built in
+the order given; (c) through the connection record's fields.
+`LayoutSettings::gusset_practice`, on; `ohl-structure-layout run
+--no-gusset-practice` gives the run of before, byte for byte. The module
+`astride` of the link crate. **The first of the three forms is built**:
+an end whose gap lies in the plane of the gap of a built-up member
+running on. The second and third forms, the bent plate round a built-up
+member's angle (question 50 (a)) and its file field are still to
+build.)
+
+**What a gusset in a gap is.** A member of two angles back to back holds
+a gusset in the gap between its angles: the plate between the angles of
+a member running on through the joint
+([L15](#a-plate-between-a-built-up-members-angles-l15)), or the plate
+its own end is bolted onto, one angle on each face — the end **astride**
+the gusset. Until now such a plate was as thick as the section's gap and
+refused where that is thinner than the practice's least plate (6 mm) or
+than half the thickest leg on it — on the eight private towers at nearly
+every built-up member, since an imported section's gap is fitted to the
+section's properties
+([the count](#built-up-members-arriving-counted-before-the-form-decision-31-second-part-open-question-44)).
+
+**The gusset's thickness.** The gusset takes the practice's plate
+thickness for the member's own leg thickness
+(`LayoutSettings::plate_thickness`: never thinner than the leg, at
+least the practice's least thickness, from its stock list) — or the
+section's gap where that is larger. *The program's rule, a practice
+value, not a code's.* The rule that a plate between is at least half
+the thickest leg on it stays.
+
+**The angles astride it, at the joint only** (`astride::spread`). Where
+the gusset is thicker than the section's gap, the member's two angles
+are taken **as far apart as the gusset is thick at that joint**: each
+moved by half the difference away from the middle of the gap. The same
+in the plan and in the joint details as written — the details read it
+from the file alone: a member with a plate `between` its angles (every
+piece that is one part with the member the plate is `on`), and a member
+whose own end is bolted `onto` a plate, each where the plate is thicker
+than the section's gap by more than 0.1 mm. The clash check, the
+drawings and the bolts' grips follow the angles as moved. **The
+section's properties, the member's check and the analysis are not
+touched** — the gap is the file's steel: each member so drawn says it
+in its notes, with the proposal — *"its two angles are taken 6 mm apart
+at this joint, astride the gusset G1 (6 mm thick, the detailing
+practice's), though its section gives a gap of 4 mm — proposed: give
+the section its real gap (the section's properties and the analysis are
+not touched)"*.
+
+- **Conservative, marked:** the member's capacity is worked out with
+  the section's own gap, the smaller one: its radius of gyration about
+  the axis parallel to the backs is then the smaller, its buckling
+  capacity about that axis no larger than with the real gap. The gusset
+  fills the gap as drawn at the joint; between joints the stitch bolts
+  and packings are the member's own design (not checked, as before).
+
+**An end astride the gusset** (`astride::single_view`). A member of two
+angles back to back **ending** at a joint, across the gap of a built-up
+member running on — its own backs in the planes of that member's backs,
+its leg at the gap within 2° of them (the rule of every plate between) —
+is laid out as **one of its angles**: the one whose legs run along the
+section's own axes. Everything a single angle's end has is worked out
+for that angle — its seat on the gusset's far face, its bolts on its
+gauge line, its cut clear of the member running on, its end, edge and
+pitch distances, the plate's outline round its bolts —, and the other
+angle is its mirror image on the gusset's other face: two angles back
+to back are symmetric about the middle of their gap, and so is the
+member running on. The bolts pass through angle, gusset and angle:
+
+- **the grip** is the angle's leg, the gusset and the other angle's leg
+  (the bolt's length and its nut drawn so, the clash check with them);
+- **two shear planes**, worked out from the plies (*"its two angles
+  astride the gusset: an angle on each face of the plate: angle, plate,
+  angle"*), unless the end's record gives them;
+- **bearing on one leg with the end's whole force**: the joint checks
+  take the end's bolt group as on one leg's thickness — *conservative,
+  marked*: two legs share the force;
+- **onto a plate only**: such an end is never bolted directly onto a
+  member, lapped, sharing a bolt, stacked or pulled in flat (one angle
+  of two alone would carry it);
+- the gusset is held by its own bolts through both angles of the member
+  running on (L15, two shear planes), counted and placed as every
+  plate's holding bolts.
+
+An end of two angles that lies in no such gap — its gap parallel to a
+flange beside it, another built-up member ending there too, more than
+2° off — is left as before, with the words of before (*"no single
+angle (two angles back to back, … apart …)"*): the second and third
+forms. An end another end of the joint names as what it bolts onto is
+left too (that end is seated on it as it is).
+
+**The member's own check.** The core's member ends read a built-up
+end's shear planes from the plate *filling* its section's gap
+(`member_ends::fills_gap`: no more than the gap, at most 2 mm less).
+A gusset thicker than the section's gap does not fill it by that rule,
+so the member's own check takes one plane worked out — not proved, so
+the member's design data count as before. **On the safe side** (never
+more planes than before); that the core reads the gusset as laid out is
+an open question (55).
+
+**Measured** on the eight private towers (6 852 joints, one-case load
+tables; against the defaults of the step before, the same files byte
+for byte with the rule off): joints whole 3 927 → 4 053 (126 gained, none lost; 63.7 % of the 6 365 joints the layout can lay out, 61.7 % before); 223 joints better and 17 worse (as many ends on more plates at 14, fewer ends at 3; none of the 17 was whole; at 12 of them a member of the joint is turned otherwise by the run's weighing — a neighbour's effect); joints written 5 595 → 5 778; ends laid out 13 891 → 14 244; plates 5 705 → 5 908 (bent 763 → 751, with bolts of their own 5 134 → 5 223); plates between a built-up member's angles 278 → 431, of them thicker than their member's section gap 0 → 299, at 291 joints (by thickness now: 6 mm 139, 7 mm 34, 8 mm 84, 9 mm 28, 10 mm 54, 14 to 14.6 mm 92); built-up ends astride a gusset 0 → 26, at 22 joints; clashes left after writing 272 at 115 joints → 290 at 124 (183 joints more are written, each with the clashes of the members left as they are).
+
+**What is left of the built-up family.** Most of the gain is single angles across a thin gap, which the plate between now takes: an end on a flange's inner face is the only cause at 166 → 84 joints (a cause at 325 → 195; 495 → 270 ends), built-up members at 316 → 267 (a cause at 389 → 331; 504 → 407 ends). Of the 118 built-up ends counted for the first form, 26 are laid out astride; why the others are not (the member they name, their leg more than 2° off the backs, the gusset's holding bolts, a clash after writing) is **not traced yet**. A plate running into a part is the only cause at 51 → 83 joints and a plate not held at 82 → 94: joints that had other causes before. **Found, not traced:** in the run before, 130 of the 278 plates between were written thinner than 6 mm (2.9 to 5.8 mm) although the practice's least thickness is said to hold there; with the rule none is.
+
+**Speed.** The run's processor time 3 236 → 3 126 s (no more: within the scatter between two runs, both with other work on the machine); the structure checks of the eight towers as laid out 15.6 → 15.5 s (their rows 44 960 → 45 184; the rows of the files of before are the same with this code, 8 of 8 files).
+
 ### The joint's legs for the plates' hold rule: a steep bracing is none (open question 43, second half)
 
 (Built 2026-12-03, in active development, not approved yet. Within
