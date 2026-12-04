@@ -8,6 +8,46 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-04 (decided: the joint layout's open questions 51 to 54 and the rest of 41 and 49, each as recommended; L34)
+
+- **Decision (2026-12-04):** "Go ahead with recommendations" — given
+  after the questions still open were listed with their
+  recommendations (roadmap O44 L34, **Open questions**). It decides,
+  each as its recommendation says:
+  - **51** — the layout run turns a part's pieces together by one
+    angle, the turn weighed at every joint of every piece and made
+    only where no joint is laid out worse. A layout rule only. Still
+    to build.
+  - **52** — the core's `member_ends::joint_leg` stays as it is. If it
+    is ever to follow the checks' legs by class, it is judged by "no
+    end that bolts onto a member today bolts onto nothing afterwards"
+    (a third fallback: the steep member as today where no member runs
+    on through the joint), and the 80 joints the layout loses with it
+    are traced first.
+  - **53** — the own bolts of a plate on a flange's inner face drawn
+    where the plate lies: accepted as built (2026-12-04), the
+    correction of the joint details' geometry it is.
+  - **54** — the plate on a face a leg's nested piece covers is traced
+    first (a hand count of the solids against the clash check's
+    pieces, then a count on the eight private towers); nothing is
+    changed until it is traced. If the clash check has a real gap, it
+    is closed next, before any new rule.
+  - **41 (b), the notch and `short_grown`** — all three stay off by
+    default. The 62 joints the two rules of 41 (b) lose are read one
+    by one before the rules are measured again. A short plate growing
+    for a shared row of holding bolts is decided together with
+    `short_grown`. The notch stays off until the holding bolts of a
+    notched plate find a place; no plate on the other face of the
+    level leg is built; a bolt's edge distance stays measured to the
+    edge itself; a notched section a member's line runs through stays
+    counted with zero width (on the safe side).
+  - **49 (b)** — one plate for two planes' ends side by side is left
+    as it is unless one diagnostic run on all eight towers shows
+    clearly more than 12 joints it would reach.
+- **Not decided:** question 55 (the core's shear planes of a built-up
+  end astride a gusset thicker than its section's gap — a core
+  change) stays open.
+
 ## 2026-12-04 (joint layout: the gusset between a built-up member's angles at the practice's thickness, a built-up end astride it — question 44's first form built, measured, on by default; L34)
 
 - **Decision (2026-12-04):** "Go ahead with recommendations but keep in
