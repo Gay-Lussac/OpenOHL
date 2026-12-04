@@ -7920,6 +7920,58 @@ are settled; growing the plate by more than one reach each way was
 tried on one tower and made fewer joints whole at a longer run (not
 kept).
 
+### The pieces of one part are not turned alone
+
+(Traced, built and measured on the eight private towers 2026-12-04; in
+active development, not approved yet. `LayoutSettings::one_part_kept`,
+on; `ohl-structure-layout run --no-one-part-kept` gives the run
+before. No file format, check, core or plugin rule changed; the plan
+got no new input.)
+
+**What was traced.** A member that runs through a joint — a diagonal
+through the crossing, a bracing member through a redundant member's
+end — is given in the file as two pieces with a connection of the kind
+`continuous` between them: one piece of steel. The core reads two
+pieces as one part only where they are in line and have the same
+section, roll, reference and orientation; where the rolls differ it
+reads them apart and says so. The run's own turns — the turn that lays
+an end's bolted leg flat onto what it bolts onto, the half turn for an
+end on the inner face or for what its plate would run into, the half
+turns of step 2b — never turned a piece **the run itself had joined**
+as one part. But a piece **given** one part in the file (confirmed by
+a person, or joined by a run before) was not kept: the run turned the
+piece at the joint it looked at and left the other. Counted in the
+files of the step before: of the 6 043 pairs of pieces said one part through a joint, 120 were written with two rolls (61 a half turn apart, 30 more within a degree of a half turn, 26 less than 1° apart, 2 between 1° and 5°, 1 a quarter turn; 90 bracing members, 30 redundant members); of the joints between the two pieces 96 were counted whole, 10 written but not whole, 14 not written. A joint counted whole there was not
+whole in steel: one angle cannot have two rolls, and the plates and
+bolts on each side were laid out for a different lie of the same leg.
+
+**The rule.** The pieces given one part through a joint are kept from
+the run's own turns exactly as the pieces the run joins are — neither
+is turned. Where a turn would have laid such a piece flat, a note says
+it: "M: lies off what it bolts onto at J; one part with N through K:
+not turned alone (one piece of steel has one roll)". The end then
+stays off its flange or on the inner face and is laid out by what
+those cases have (a plate welded in the member's plane, a bent plate)
+or left for a hand detail with its row.
+
+**Measured** on the eight private towers against the step before (the
+rows' words, the two rules off): joints whole 3 930 → 3 897 (6 gained, 39 lost); 122 joints better and 150 worse; joints written 5 608 → 5 595; ends laid out 13 980 → 13 853; plates 5 795 → 5 631 (bent 779 → 739, with bolts of their own 5 198 → 5 084); clashes left after writing 320 at 126 joints → 268 at 111; the run's processor time 2 800 → 2 471 s; no pair of pieces said one
+part is written with two rolls any more (0 of 6 043); 975 notes. This
+is **an honest loss**: 33 joints fewer are counted whole, because 96
+joints were counted whole with a member drawn as one piece and turned
+two ways. The joints lost are ends a few degrees off their flange or
+on an inner face that a turn of one piece alone had laid flat; the run
+is shorter because fewer turns are weighed. Step 1's two rules (the
+grown plate wider, a short plate grown) on top of this rule: joints whole 3 897 → 3 892 (51 gained, 56 lost; without this rule 60 gained, 101 lost), 343 joints better and 234 worse, ends laid out 13 853 → 14 108, plates 5 631 → 5 934, the ends left because their plate cannot get its holding bolts 586 → 379, clashes left after writing 268 at 111 joints → 236 at 95 — nearly even now; they stay off, the joints still lost having a grown plate that runs into a plate on the next member (open question 49's kind).
+
+**Not built: both pieces turned together.** The other physically
+sound answer is to turn the whole part — every piece of it — and to
+weigh that turn at all the joints of all its pieces, as a member's
+turn is weighed at its two ends now. That would win back joints this
+rule gives up; it is a wider change of the run's turn passes (a part
+of three or more pieces, each with ends of its own) and is asked as
+open question 51.
+
 ## The clash check
 
 Every solid at a joint — each member's steel as placed from its cut to
@@ -8008,6 +8060,7 @@ the same towers:
 | An end left at most 5° off its flange says which rule of the pull-in refused it (L34, `LayoutSettings::pull_refused_said`) | on | words only: the files written are the same; on the eight private towers 344 of the 636 such ends name the line's limit (`limits.pull_in_line_deg`), 117 another end bolting onto them, 22 their bolts | none |
 | An end is in line with the member it would bolt onto within (L34, `LayoutSettings::end_in_line`; `ohl-structure-layout run --end-in-line DEG`) | 10° (20°: the run of before) | an end 10° to 20° off a member running through bolts onto it instead of being left as a piece in line. Measured on the eight private towers: joints whole 3 790 → 3 829 (48 gained, 9 lost — 6 of them counted whole before with an end nothing joined); 128 joints better, 23 worse; ends 13 633 → 13 748 on 5 522 → 5 557 plates; bolts joining nothing the only cause at 116 → 68 joints; clashes left 257 → 245 | none measured (3 248 → 2 937 s of processor time, within the scatter) |
 | Bent plates and plates' holding bolts placed clear of the joint's steel in the plan (L34, open question 47, `LayoutSettings::solids_clear`; `ohl-structure-layout run --no-solids-clear` turns it off) | on | a bent plate, its holding bolts and a flat plate's holding bolts keep clear of the members the plan does not move, in the plan instead of after writing; a bent plate's ends pulled back 10 mm at a time (`BENT_BACK_STEP`) until it is clear. Measured on the eight private towers: joints whole 3 829 → 3 883 (54 gained, none lost); 125 joints better, 41 worse (none whole before); ends 13 748 → 13 830 on 5 557 → 5 647 plates; a clash after writing the only cause at 171 → 111 joints | faster: 3 057 → 2 676 s of processor time (12 % less) |
+| The pieces of a member given one part through a joint are not turned alone by the run's own turns (L34, `LayoutSettings::one_part_kept`; `ohl-structure-layout run --no-one-part-kept` gives the run before) | on | no member written as one piece with two rolls (before: 120 of 6 043 pairs on the eight private towers, 96 of their joints counted whole). Measured: joints whole 3 930 → 3 897 (6 gained, 39 lost); 122 joints better and 150 worse; joints written 5 608 → 5 595; ends laid out 13 980 → 13 853; plates 5 795 → 5 631 (bent 779 → 739, with bolts of their own 5 198 → 5 084); clashes left after writing 320 at 126 joints → 268 at 111; the run's processor time 2 800 → 2 471 s — an honest loss | 12 % less (fewer turns weighed) |
 | A plate grown for its holding bolts wider than the plate as planned (L34, `LayoutSettings::hold_grown_wide`; `ohl-structure-layout run --hold-grown-wide` turns it on) and a plate stopping short of the work point grown too (L34, open question 41 (b), `LayoutSettings::short_grown`; `--short-grown`) | off | more ends laid out, fewer joints whole. Measured together on the eight private towers: joints whole 3 930 → 3 889 (60 gained, 101 lost); 358 joints better and 323 worse; joints written 5 608 → 5 649; ends laid out 13 980 → 14 197; plates 5 795 → 6 144 (with bolts of their own 5 198 → 5 580); the ends left because their plate cannot get its holding bolts 577 → 373; clashes left after writing 320 at 126 joints → 308 at 122; the run's processor time 2 773 → 3 150 s | 14 % more with both on |
 | A bent plate's flat held by as many bolts as its members have (L34, `LayoutSettings::bent_holds`; `ohl-structure-layout run --no-bent-holds` turns it off) | on | one row of holding bolts along the angle's other leg instead of two bolts and a refusal where the members have more (decision 7). Measured on the eight private towers: joints whole 3 883 → 3 930 (48 gained, 1 lost; 61.7 % of the 6 365 joints the layout can lay out, 61.0 % before); 81 joints better and 4 worse (none of the 4 whole before); joints written 5 588 → 5 608; ends laid out 13 830 → 13 980; plates 5 647 → 5 795 (bent 709 → 779: 3 of the 70 more with three holding bolts, 20 with four, 47 with six); an end on the inner face the only cause at 207 → 151 joints, a cause at 369 → 303 | 3 % more: 2 733 → 2 815 s of processor time on the eight towers |
 | A refused turn weighed once more as a sum over the member's joints (L34, decision 30, `LayoutSettings::flange_sum`) | off | decision 30; measured on the eight private towers: a turn was kept as a sum at 7 members on 2 of the 8 towers (of the roughly 600 members the weighing left without a turn: with most of them a turn lays out no more ends at all, so the sum has nothing to weigh); joints whole 3 455 → 3 457 (2 gained, none lost); 31 joints better (more ends at 19, as many ends on fewer plates at 12) and 9 worse (fewer ends at 9); ends laid out 12 963 → 12 981 (27 gained, 9 lost), plates 5 112 → 5 120, clashes left after writing 210 at 89 joints as before; the run's processor time 3 322 → 4 156 s (a quarter more: every member left is laid out once more). |

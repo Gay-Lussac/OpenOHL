@@ -2255,3 +2255,70 @@ fn ends_are_pulled_back_until_their_plates_outline_is_clear() {
     }
     assert_eq!(run(&r.text, &with, None, false).text, r.text);
 }
+
+/// The X-brace with its crossing diagonal's upper piece given in two,
+/// X2b and X2c, one part through the joint G between them; the three
+/// pieces' rolls `deg`, automatic.
+fn x_with_a_part_in_two(deg: f64) -> String {
+    let x = crate::joint_layout_tests::X
+        .replacen(
+            "id = \"X2b\"\nnodes = [\"C\", \"F\"]",
+            "id = \"X2b\"\nnodes = [\"C\", \"G\"]",
+            1,
+        )
+        .replacen(
+            "[[node]]\nid = \"E\"",
+            "[[node]]\nid = \"G\"\npoint = [\"1 m\", \"0 m\", \"3 m\"]\n\n[[node]]\nid = \"E\"",
+            1,
+        );
+    assert!(x.contains("id = \"G\"") && x.contains("[\"C\", \"G\"]"));
+    let x = format!(
+        "{x}\n[[member]]\nid = \"X2c\"\nnodes = [\"G\", \"F\"]\nsection = \"EA-61x7\"\norientation \
+         = \"y-z+\"\ndesign = {{ class = \"crossing\" }}\n"
+    );
+    format!(
+        "{}\n[[connection]]\nmember = \"X2b\"\njoint = \"G\"\nkind = \"continuous\"\nonto = \
+         \"X2c\"\n\n[[connection]]\nmember = \"X2c\"\njoint = \"G\"\nkind = \"continuous\"\nonto = \
+         \"X2b\"\n\n[[generator]]\nid = \"joint-layout\"\nkind = \"joint_layout\"\noriented = \
+         [[\"X2a\", \"\", \"face\"], [\"X2b\", \"\", \"face\"], [\"X2c\", \"\", \"face\"]]\n",
+        rolled(&rolled(&rolled(&x, "X2a", deg), "X2b", deg), "X2c", deg)
+    )
+}
+
+/// (O44 L34, [`LayoutSettings::one_part_kept`]) A piece given one part
+/// with another through a joint is not turned alone by the run: one piece
+/// of steel cannot be turned on one side of a joint only — whatever the
+/// rolls the pieces start with, the run leaves them turned alike and the
+/// file reads them as one part. (Before, only the pieces the run itself
+/// joins were kept; pieces turned alone were measured on private towers,
+/// this invented brace does not show one.)
+#[test]
+fn a_piece_given_one_part_with_another_is_not_turned_alone() {
+    let kept = LayoutSettings {
+        one_part_kept: true,
+        ..settings()
+    };
+    for deg in [0.0, 45.0, 90.0, 180.0, 270.0] {
+        let text = x_with_a_part_in_two(deg);
+        assert_eq!(
+            parse(&text).continuous_with("X2b", "G"),
+            Some("X2c"),
+            "{deg}°"
+        );
+        let r = run(&text, &kept, None, false);
+        assert_eq!(
+            roll_of(&r.text, "X2b"),
+            roll_of(&r.text, "X2c"),
+            "{deg}°: {:?}",
+            r.notes
+        );
+        assert_eq!(
+            parse(&r.text).continuous_with("X2b", "G"),
+            Some("X2c"),
+            "{deg}°"
+        );
+        // The crossing is laid out as it is with the piece in one.
+        let c = r.joints.iter().find(|j| j.joint == "C").unwrap();
+        assert!(c.written, "{deg}°: {:?} {:?}", c.hand, r.notes);
+    }
+}
