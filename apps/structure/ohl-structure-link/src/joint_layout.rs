@@ -919,9 +919,22 @@ pub struct LayoutSettings {
     /// take each plane with its own plate's force and the flange's
     /// bearing under both ([`crate::shared_hold`]). Said in the notes
     /// (`HOLD_SHARED`). Not where the plate asks more bolts than the
-    /// first has (it then looks for a row of its own, as before). Off:
-    /// as before (each plate its own row).
+    /// first has (it then looks for a row of its own, as before; see
+    /// [`LayoutSettings::hold_shared_more`]). Off: as before (each plate
+    /// its own row).
     pub hold_shared: bool,
+    /// O44 L34 (decision of 2026-12-04 on open question 49, form (a):
+    /// *"as many as the larger of the two asks"*): with
+    /// [`LayoutSettings::hold_shared`], where the second plate asks
+    /// **more** bolts than the first plate's row has and finds no row of
+    /// its own, the joint is planned once more with the first plate asked
+    /// for as many as the second needs — its row made longer (its outline
+    /// as planned, else grown along the member, as any row) —, and the
+    /// second then takes that row. The plan again is kept only where it
+    /// lays out more ends and leaves no more members for a hand detail;
+    /// else the first plan, as before. Off: the first plate's row as its
+    /// own members ask, the second left where it finds none.
+    pub hold_shared_more: bool,
     /// O44 L34 step 3 (decision 7 of 2026-11-28: a plate's
     /// holding bolts *"at least the members' bolts on the larger side"*; a
     /// plate that cannot get them is not planned). On by default since it
@@ -1238,6 +1251,7 @@ impl Default for LayoutSettings {
             plate_back: PlateBack::Off,
             notch_plates: false,
             hold_shared: true,
+            hold_shared_more: true,
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,
             pull_flat: PULL_FLAT_START,
@@ -3323,6 +3337,10 @@ struct HoldAt<'a> {
     /// plate on the flange's other face, in this plate's plane's axes
     /// (none: no such plate): taken where they fit ([`plate_holds`]).
     share: Option<&'a [[f64; 2]]>,
+    /// (O44 L34, [`LayoutSettings::hold_shared_more`]) At least this many
+    /// bolts: what the plate on the flange's other face asks of this
+    /// plate's row (0: nothing asked).
+    more: usize,
 }
 
 /// (O44 L34, [`LayoutSettings::solids_clear`]) The steel of the members in
@@ -3796,7 +3814,7 @@ fn hold_flat_as(
         .host_ends
         .then(|| at.laid_cut.get(&x0.host).copied().unwrap_or(x0.host_cut));
     let (n, least) = if s.holds_required {
-        let n = hold_need(strips, placed);
+        let n = hold_need(strips, placed).max(at.more);
         (n, n)
     } else {
         (
@@ -3805,7 +3823,8 @@ fn hold_flat_as(
                 .map(|p| strips[p.k].bolts.len())
                 .max()
                 .unwrap_or(2)
-                .max(2),
+                .max(2)
+                .max(at.more),
             2,
         )
     };
@@ -4602,6 +4621,13 @@ fn plan_joint_searched(
 /// the way gathered); the plan again kept only where fewer of those bolts
 /// meet something, with as many ends, no more members left and as many
 /// plates held by their own bolts — else the first, as before.
+///
+/// O44 L34 ([`LayoutSettings::hold_shared_more`]): before that, where a
+/// plate found no row of its own and the plate on its flange's other face
+/// holds itself by fewer bolts than it asks, the joint is planned once
+/// more with that plate's row asked as long as the larger of the two
+/// needs; kept only where more ends are laid out and no more members are
+/// left for a hand detail.
 #[allow(clippy::too_many_arguments)]
 fn plan_once(
     j: &JointDetail,
@@ -4614,16 +4640,32 @@ fn plan_once(
     force: &BTreeSet<PlaneKey>,
 ) -> (JointPlan, Vec<PlaneKey>) {
     let none = HoldAvoid::new();
-    let (mut plan, mut direct, found, mut count) =
-        plan_avoiding(j, s, edge, except, floors, limit, ctx, force, &none);
+    let mut more = HoldMore::new();
+    let (mut plan, mut direct, mut found, mut count, asks) =
+        plan_avoiding(j, s, edge, except, floors, limit, ctx, force, &none, &more);
+    // (O44 L34, [`LayoutSettings::hold_shared_more`]) A plate found no
+    // row and the plate on its flange's other face has fewer bolts than
+    // it asks: planned once more with that plate's row asked as long;
+    // kept only where more ends are laid out and no more members left.
+    if !asks.is_empty() {
+        let (p2, d2, f2, n2, _) =
+            plan_avoiding(j, s, edge, except, floors, limit, ctx, force, &none, &asks);
+        if p2.ends.len() > plan.ends.len() && p2.hand_members.len() <= plan.hand_members.len() {
+            plan = p2;
+            direct = d2;
+            found = f2;
+            count = n2;
+            more = asks;
+        }
+    }
     if !s.holds_clear || ctx.plain || count == 0 {
         return (plan, direct);
     }
     let held = |p: &JointPlan| p.plates.iter().filter(|q| q.hold.is_some()).count();
     let mut asked = found;
     for _ in 0..HOLD_TRIES {
-        let (p2, d2, found2, n2) =
-            plan_avoiding(j, s, edge, except, floors, limit, ctx, force, &asked);
+        let (p2, d2, found2, n2, _) =
+            plan_avoiding(j, s, edge, except, floors, limit, ctx, force, &asked, &more);
         if n2 < count
             && p2.ends.len() >= plan.ends.len()
             && p2.hand_members.len() <= plan.hand_members.len()
@@ -4673,6 +4715,11 @@ pub const HOLD_TRIES: usize = 2;
 /// (L22) Per plate holding itself ([`hold_key`]): what its own bolts keep
 /// clear of (3D corners from the work point).
 type HoldAvoid = BTreeMap<String, Vec<Vec<[f64; 3]>>>;
+
+/// (O44 L34, [`LayoutSettings::hold_shared_more`]) Per plate holding
+/// itself ([`hold_key`]): how many bolts the plate on the other face of
+/// its flange asks of its row.
+type HoldMore = BTreeMap<String, usize>;
 
 /// (L22) A plate's own holding bolts as [`hold_flat`] placed them: the
 /// plate ([`hold_key`]), the strip of the flange it lies on, the bolts'
@@ -4914,8 +4961,12 @@ fn plan_avoiding(
     ctx: &PlanCtx,
     force: &BTreeSet<PlaneKey>,
     avoid: &HoldAvoid,
-) -> (JointPlan, Vec<PlaneKey>, HoldAvoid, usize) {
+    more: &HoldMore,
+) -> (JointPlan, Vec<PlaneKey>, HoldAvoid, usize, HoldMore) {
     let mut direct_planes: Vec<PlaneKey> = Vec::new();
+    // (O44 L34, [`LayoutSettings::hold_shared_more`]) The rows asked
+    // longer by the plates on their flanges' other faces.
+    let mut asks = HoldMore::new();
     let mut plan = JointPlan {
         joint: j.id.clone(),
         ..Default::default()
@@ -6976,8 +7027,27 @@ fn plan_avoiding(
                             .map_or(&[][..], Vec::as_slice),
                         in_line: &in_line,
                         share: other.as_ref().map(|o| o.2.as_slice()),
+                        more: key.as_ref().and_then(|k| more.get(k)).copied().unwrap_or(0),
                     },
                 );
+                // (O44 L34, [`LayoutSettings::hold_shared_more`]) No row
+                // for this plate, and the plate on the flange's other
+                // face has fewer bolts than this one asks: that plate's
+                // row asked longer, for the plan again.
+                if s.hold_shared_more
+                    && rec.is_none()
+                    && flat.hold.is_none()
+                    && plan.notes[notes_before..]
+                        .iter()
+                        .any(|n| n.contains("no provisional bolts"))
+                    && let Some((i, _, pts)) = &other
+                {
+                    let need = hold_need(&strips, &placed);
+                    if pts.len() < need {
+                        let e = asks.entry(hold_recs[*i].key.clone()).or_insert(0);
+                        *e = (*e).max(need);
+                    }
+                }
                 if let (Some(key), Some((k, pts))) = (key, rec) {
                     // The other face's bolts taken: written as that
                     // plate's own are (the same places on the same
@@ -7426,7 +7496,7 @@ fn plan_avoiding(
             h.push_str(&not_pulled_words(w, s));
         }
     }
-    (plan, direct_planes, found, count)
+    (plan, direct_planes, found, count, asks)
 }
 
 /// How near the line of the member it would bolt onto an end may run and
@@ -12706,7 +12776,15 @@ mod hold_clear_tests {
     }
 
     fn plan(j: &JointDetail, avoid: &HoldAvoid) -> (JointPlan, HoldAvoid, usize) {
-        let (p, _, found, n) = plan_avoiding(
+        plan_more(j, avoid, &HoldMore::new())
+    }
+
+    fn plan_more(
+        j: &JointDetail,
+        avoid: &HoldAvoid,
+        more: &HoldMore,
+    ) -> (JointPlan, HoldAvoid, usize) {
+        let (p, _, found, n, _) = plan_avoiding(
             j,
             &settings(),
             &|_, _| None,
@@ -12716,8 +12794,41 @@ mod hold_clear_tests {
             &PlanCtx::default(),
             &BTreeSet::new(),
             avoid,
+            more,
         );
         (p, found, n)
+    }
+
+    /// (O44 L34, [`LayoutSettings::hold_shared_more`]) A plate's row asked
+    /// longer — by the plate on the flange's other face, which needs more
+    /// bolts than the row has — has as many bolts as asked, one line, the
+    /// same spacing; asked for no more than it has, it is the row of
+    /// before.
+    #[test]
+    fn a_row_asked_longer_has_as_many_bolts_as_asked() {
+        let j = joint_n2();
+        let (p0, _, _) = plan(&j, &HoldAvoid::new());
+        let g = p0.plates.iter().find(|p| p.hold.is_some()).unwrap();
+        let h0 = g.hold.clone().unwrap();
+        let mut m: Vec<&str> = g.members.iter().map(String::as_str).collect();
+        m.sort_unstable();
+        let key = format!("{}|{}", g.on, m.join(","));
+        let n0 = h0.points.len();
+        let ask = |n: usize| -> Vec<[f64; 2]> {
+            let more: HoldMore = [(key.clone(), n)].into();
+            let (p, _, _) = plan_more(&j, &HoldAvoid::new(), &more);
+            let g = p.plates.iter().find(|p| p.hold.is_some()).unwrap();
+            g.hold.clone().unwrap().points
+        };
+        assert_eq!(ask(n0), h0.points);
+        assert_eq!(ask(1), h0.points);
+        let longer = ask(n0 + 1);
+        assert_eq!(longer.len(), n0 + 1, "{longer:?}");
+        let step = h0.points[1][0] - h0.points[0][0];
+        for w in longer.windows(2) {
+            assert!((w[1][0] - w[0][0] - step).abs() < 1e-9, "{longer:?}");
+            assert!((w[1][1] - w[0][1]).abs() < 1e-9, "{longer:?}");
+        }
     }
 
     /// A thin box square to `dir` at `c` (from the work point), reaching

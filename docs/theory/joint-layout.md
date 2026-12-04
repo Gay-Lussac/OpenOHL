@@ -8201,6 +8201,26 @@ plate on the other face of …'s flange — one row through plate, flange
 and plate"*. One bolt size per joint is kept: the row is the first
 plate's.
 
+**The row made longer where the second plate asks more**
+(`LayoutSettings::hold_shared_more`, on by default; `ohl-structure-layout run --no-hold-shared-more` gives the run before; the decision's
+words: *"as many as the larger of the two asks"*; built 2026-12-04, in
+active development, not approved yet). Where the second plate asks
+more bolts than the first plate's row has and finds no row of its own,
+the joint is planned **once more** with the first plate asked for as
+many bolts as the second needs: its row is looked for anew with that
+number — inside its outline as planned, else with the plate grown
+along the member, by every test of a row of its own — and the second
+plate then takes that row, as above. The plan again is kept only where
+it lays out more member ends and leaves no more members for a hand
+detail; else the first plan stands. One bolt size per joint is kept
+(the row stays the first plate's); the checks read the longer row as
+any shared row (each plate's plane with its own force — the first
+plate's bolts are then more than its own members ask, on the safe
+side — and the flange's bearing under both). Checked on an invented
+joint: a gusset's row asked longer has as many bolts as asked, on one
+line at the same spacing; asked for no more than it has, it is the row
+of before. **Measured.** On the eight private towers, against the step before: joints whole 3 927 as before (none gained, none lost); three joints better (as many member ends or more on fewer plates), none worse; member ends laid out 13 890 → 13 891; plates 5 710 → 5 705; clashes left 272 at 115 joints as before; the layout run's processor time 3 130 → 3 100 s (both with other work on the machine): no cost beyond the scatter. **No pair of plates more shares a row.** Traced on one tower: in about two thirds of the plans made again the first plate's row comes as long as asked (2 → 4 bolts), but the second plate is one stopping short of the work point, shorter along the member than that row, and such a plate is not grown for holding bolts (`short_grown`, off by default: question 41 (b)); in most of the others the first plate finds no place for the longer row (8 or 9 bolts asked) and the first plan stands. Tried and not kept: a short plate grown along the member for the other face's row only — six joints with as many ends on fewer plates, none whole, no pair more written, the effect not traced to the row itself.
+
 **What the joint details make of it** (`shared_hold`; no mark in the
 file: two plates of a joint whose own bolts onto the same member lie
 at the same places within a millimetre, of the same size and number,
@@ -8246,8 +8266,8 @@ towers where the second plate gets no bolts), and one plate across
 two pieces in line that are not one part would join them as a splice
 does — a load path the layout must not make by itself; where the
 pieces are one part the planes can be joined, still to build. *A
-first plate with fewer bolts than the second asks* (the row made
-longer for both) is not built either: 25 joints of three towers.
+first plate with fewer bolts than the second asks* (25 joints of three
+towers when counted): built since, see "The row made longer" above.
 *No before/after picture yet:* no joint of the invented tower takes a
 shared row (its ends on the two faces of a flange go onto one plate
 with both faces used, or find rows apart), and an invented K-brace
