@@ -901,6 +901,27 @@ pub struct LayoutSettings {
     /// most cannot then get their holding bolts, and no joint more is
     /// whole — see the theory page).
     pub notch_plates: bool,
+    /// O44 L34 (decision of 2026-12-04 on open question 49, form (a)):
+    /// **two plates on the two faces of one flange share one row of
+    /// holding bolts**. A flat plate that needs bolts of its own onto the
+    /// member it lies on, where a plate planned before it on the other
+    /// face of the same flange (of that member, or of a piece in line
+    /// that is one part with it through the joint and has the same
+    /// flange) already holds itself by at least as many bolts as this
+    /// plate asks (`hold_need`): the plate takes **those bolts** — one
+    /// row through plate, flange and plate — where each of them keeps
+    /// this plate's own distances too (inside its outline as planned,
+    /// else as grown along the member; clear of its ends' legs, its
+    /// bolts, its seams and the steel on its side), tried before a row
+    /// of its own. Both plates are written with the same
+    /// `[plate.leg_bolts]`; the joint details draw and count the bolts
+    /// once, their grip through the three plies, and the joint checks
+    /// take each plane with its own plate's force and the flange's
+    /// bearing under both ([`crate::shared_hold`]). Said in the notes
+    /// (`HOLD_SHARED`). Not where the plate asks more bolts than the
+    /// first has (it then looks for a row of its own, as before). Off:
+    /// as before (each plate its own row).
+    pub hold_shared: bool,
     /// O44 L34 step 3 (decision 7 of 2026-11-28: a plate's
     /// holding bolts *"at least the members' bolts on the larger side"*; a
     /// plate that cannot get them is not planned). On by default since it
@@ -1216,6 +1237,7 @@ impl Default for LayoutSettings {
             level_side: false,
             plate_back: PlateBack::Off,
             notch_plates: false,
+            hold_shared: true,
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,
             pull_flat: PULL_FLAT_START,
@@ -2872,6 +2894,10 @@ struct HoldRoom<'a> {
     /// lapped onto it: kept clear of from the first search, never placed
     /// "as before" ([`HoldAt::in_line`]).
     hard: Vec<Vec<[f64; 2]>>,
+    /// (O44 L34, [`LayoutSettings::hold_shared`]) The holding bolts of the
+    /// plate on the flange's other face (in this plane's axes; none: no
+    /// such plate, or not asked).
+    share: Option<&'a [[f64; 2]]>,
 }
 
 /// L5o (2026-11-20, the decision of that day): the places of a
@@ -3073,6 +3099,15 @@ fn plate_holds(
         });
     if !x_lo.is_finite() {
         return Err("the plate has no outline to place them in".to_owned());
+    }
+    // (O44 L34, [`LayoutSettings::hold_shared`]) The holding bolts of the
+    // plate on the flange's other face, at least as many as asked: taken
+    // where each passes every test here, before a row of its own.
+    if let Some(pts) = room.share
+        && pts.len() >= n.max(2)
+        && pts.iter().all(|q| ok(*q))
+    {
+        return Ok(pts.to_vec());
     }
     // Millimetre pairs: the program's search step.
     const STEP: f64 = 0.002;
@@ -3284,6 +3319,10 @@ struct HoldAt<'a> {
     /// not move ([`in_line_steel`]; 3D corners from the work point): its
     /// bolts' heads and nuts keep clear of it from the first search.
     in_line: &'a [Vec<[f64; 3]>],
+    /// (O44 L34, [`LayoutSettings::hold_shared`]) The holding bolts of a
+    /// plate on the flange's other face, in this plate's plane's axes
+    /// (none: no such plate): taken where they fit ([`plate_holds`]).
+    share: Option<&'a [[f64; 2]]>,
 }
 
 /// (O44 L34, [`LayoutSettings::solids_clear`]) The steel of the members in
@@ -3750,6 +3789,7 @@ fn hold_flat_as(
             }
             feet
         },
+        share: at.share,
     };
     let mut room = room;
     let from = x0
@@ -4645,6 +4685,39 @@ struct HoldRec {
     pts: Vec<[f64; 2]>,
     tp: f64,
     own: std::ops::Range<usize>,
+    /// (O44 L34, [`LayoutSettings::hold_shared`]) Its bolts are also those
+    /// of this plate on the flange's other face ([`hold_key`]): neither is
+    /// in the other's way.
+    with: Option<String>,
+}
+
+/// Said in the notes of a plate that takes the holding bolts of the plate
+/// on the flange's other face (O44 L34, [`LayoutSettings::hold_shared`]).
+pub const HOLD_SHARED: &str = "one row through plate, flange and plate";
+
+/// (O44 L34, [`LayoutSettings::hold_shared`]) Whether the plate of strip
+/// `x` and the plate of strip `y`, which holds itself, lie on **the two
+/// faces of one flange**: the same member — or two pieces in line that
+/// neither end at the joint (one part through it) with the same flange —,
+/// their faces' normals opposite, one flange's thickness apart.
+fn two_faces(j: &JointDetail, x: &Strip, y: &Strip) -> bool {
+    let one_part = || {
+        let find = |m: &str| j.arrivals.iter().find(|a| a.member == m);
+        !x.host_ends
+            && !y.host_ends
+            && (x.t - y.t).abs() < 1e-6
+            && (x.width - y.width).abs() < 1e-6
+            && find(&x.host)
+                .zip(find(&y.host))
+                .is_some_and(|(a, b)| angle_deg(a.direction, b.direction) > 175.0)
+    };
+    x.between.is_none()
+        && y.between.is_none()
+        && x.through.is_none()
+        && y.through.is_none()
+        && dot(x.n3, y.n3) < -0.999
+        && (dot(sub(y.face3, x.face3), x.n3) + x.t).abs() < 5e-4
+        && (x.host == y.host || one_part())
 }
 
 /// (L22) A plate holding itself by name, the same in each plan of a joint:
@@ -4742,11 +4815,18 @@ fn hold_conflicts(
                     .is_some_and(|(h, b)| angle_deg(h.direction, b.direction) > 160.0)
         };
         let slab = hold_slab(x, r.tp);
+        // (O44 L34, [`LayoutSettings::hold_shared`]) The plate on the
+        // flange's other face whose bolts these are too.
+        let pair = r
+            .with
+            .as_ref()
+            .and_then(|w| recs.iter().position(|r2| &r2.key == w));
         let mut pieces_in: Vec<Vec<[f64; 3]>> = laid3
             .iter()
             .enumerate()
             .filter(|(n, (m, bolt, _))| {
                 !r.own.contains(n)
+                    && pair.is_none_or(|k| !recs[k].own.contains(n))
                     && if *bolt {
                         // (As the clash check: an end's bolt onto the
                         // member the plate is held onto may be the same.)
@@ -4786,7 +4866,7 @@ fn hold_conflicts(
             }
         }
         for (i2, r2) in recs.iter().enumerate() {
-            if i2 != i && kept[i2] {
+            if i2 != i && kept[i2] && pair != Some(i2) {
                 pieces_in.extend(hold_solids(&strips[r2.k], &r2.pts, r2.tp));
             }
         }
@@ -6840,6 +6920,39 @@ fn plan_avoiding(
                     Some(x) if s.solids_clear => in_line_steel(j, &x.host, &pieces, &fixed),
                     _ => Vec::new(),
                 };
+                // (O44 L34, [`LayoutSettings::hold_shared`]) A plate that
+                // holds itself on the other face of this flange: its
+                // bolts in this plane's axes, with its record and plate.
+                let other: Option<(usize, usize, Vec<[f64; 2]>)> = match x0 {
+                    Some(x) if s.hold_shared && !flat.between => {
+                        hold_recs.iter().enumerate().find_map(|(i, r)| {
+                            let y = &strips[r.k];
+                            if r.with.is_some() || !two_faces(j, x, y) {
+                                return None;
+                            }
+                            let at = plan.plates.iter().position(|p| {
+                                !p.between
+                                    && p.hold
+                                        .as_ref()
+                                        .is_some_and(|h| h.points.len() == r.pts.len())
+                                    && hold_key(p, Some(y)).as_deref() == Some(r.key.as_str())
+                            })?;
+                            let pts = r
+                                .pts
+                                .iter()
+                                .map(|q| {
+                                    let d = sub(
+                                        add(add(y.heel3, scale(y.x3, q[0])), scale(y.y3, q[1])),
+                                        x.heel3,
+                                    );
+                                    [dot(d, x.x3), dot(d, x.y3)]
+                                })
+                                .collect();
+                            Some((i, at, pts))
+                        })
+                    }
+                    _ => None,
+                };
                 let rec = hold_flat(
                     &mut flat,
                     &mut plan.notes,
@@ -6862,15 +6975,34 @@ fn plan_avoiding(
                             .and_then(|k| avoid.get(k))
                             .map_or(&[][..], Vec::as_slice),
                         in_line: &in_line,
+                        share: other.as_ref().map(|o| o.2.as_slice()),
                     },
                 );
                 if let (Some(key), Some((k, pts))) = (key, rec) {
+                    // The other face's bolts taken: written as that
+                    // plate's own are (the same places on the same
+                    // member's leg), said.
+                    let with = other.filter(|o| o.2 == pts).map(|(i, at, _)| {
+                        if let (Some(h), Some(mine)) = (plan.plates[at].hold.clone(), &mut flat.hold)
+                        {
+                            plan.notes.push(format!(
+                                "a plate on {}: held by the {} holding bolt(s) of the plate on                                  the other face of {}'s flange — {HOLD_SHARED}, the bolts drawn                                  and counted once, each plate's plane checked with its own force",
+                                flat.on,
+                                h.points.len(),
+                                h.member
+                            ));
+                            *mine = h;
+                        }
+                        hold_recs[i].with = Some(key.clone());
+                        hold_recs[i].key.clone()
+                    });
                     hold_recs.push(HoldRec {
                         key,
                         k,
                         pts,
                         tp,
                         own: laid3.len()..laid3.len(),
+                        with,
                     });
                 }
             }
@@ -7584,6 +7716,7 @@ fn level_holds(
             // writing tests them.)
             avoid: Vec::new(),
             hard: Vec::new(),
+            share: None,
         };
         let n = hold.points.len().max(2);
         let got = match plate_holds(&sb, &xb, &room, s, from, (n, 2), (0.0, HoldWhy::No)) {

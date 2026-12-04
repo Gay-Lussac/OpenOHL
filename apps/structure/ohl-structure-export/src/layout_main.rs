@@ -189,6 +189,12 @@ struct RunArgs {
     /// thickness is notched round that member.
     #[arg(long)]
     notch_plates: bool,
+    /// O44 L34 (the decision on open question 49): each plate holds
+    /// itself by a row of bolts of its own, as before — instead of two
+    /// plates on the two faces of one flange sharing one row through
+    /// plate, flange and plate.
+    #[arg(long)]
+    no_hold_shared: bool,
     /// O44 L34 (measured, off by default): a plate grown along the member
     /// it lies on for its holding bolts may be wider than the plate as
     /// planned where the bolts are — past the flange's heel on an outer
@@ -338,6 +344,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         bent_holds: !a.no_bent_holds,
         one_part_kept: !a.no_one_part_kept,
         notch_plates: a.notch_plates,
+        hold_shared: !a.no_hold_shared,
         hold_grown_wide: a.hold_grown_wide,
         short_grown: a.short_grown,
         level_near: a.level_near,

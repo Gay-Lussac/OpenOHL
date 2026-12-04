@@ -67,7 +67,9 @@ use crate::joints::Arrival;
 /// joint details; `shares_bolt`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct SharedBolt {
-    /// The member whose end at this joint shares the bolt.
+    /// The member whose end at this joint shares the bolt. (On a plate's
+    /// own bolts onto a member, [`crate::shared_hold`]: the other plate
+    /// whose own bolts they are too.)
     pub with: String,
     /// This end's bolt is the one drawn and counted (its grip through the
     /// three plies); false: the other end's is, this end draws none.

@@ -8,6 +8,43 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-04 (joint layout: two plates on the two faces of one flange share one row of holding bolts — counted, built, the checks read the shared row, measured, on by default; L34)
+
+- **Decision (2026-12-04):** "Go ahead with recommendations but keep in
+  mind the speed of the calculations" — question 49's recommendation:
+  (a) one row of holding bolts through plate, flange and plate where
+  two plates lie on the two faces of one flange, counted for both;
+  (b) one plate for both planes' ends where they lie side by side
+  ([the decision's entry](#2026-12-04-decided-the-joint-layouts-open-questions-37-to-50-each-as-recommended-l34);
+  roadmap O44 L34; [theory](../theory/joint-layout.md#two-plates-on-the-two-faces-of-one-flange-share-one-row-of-holding-bolts-question-49-a)).
+- **Counted first:** where two plates hold themselves on one member or
+  its piece in line and are parallel, they lie on the outer and the
+  inner face of one flange; the second gets no bolts at 48 joints of
+  three towers although the first has enough. Side by side on one face
+  is the smaller part (12 joints).
+- **Built (in active development, not approved yet):** form (a) —
+  `LayoutSettings::hold_shared` (on; `ohl-structure-layout run
+  --no-hold-shared`): the second plate takes the first's holding bolts
+  where each passes its own tests, before a row of its own; both
+  written with the same `[plate.leg_bolts]`. The module `shared_hold`:
+  the joint details find the pair, one row drawn and counted with its
+  grip through the three plies, the clash check takes it through both
+  plates. The checks read the shared row: each plate's holding group
+  with its own force on its own shear plane, the flange's bearing
+  under both plates' forces summed as vectors at the one hole
+  (conservative; checked by hand on an invented joint).
+- **Measured:** Measured on the eight private towers (6 852 joints, one-case load tables) against the step before: joints whole 3 897 → 3 927 (30 gained, none lost; 61.7 % of the 6 365 joints the layout can lay out, 61.2 % before); 35 joints better and 3 worse (none of the 3 whole before); joints written 5 595 as before; ends laid out 13 857 → 13 889; plates 5 634 → 5 711 (bent 739 → 766, with bolts of their own 5 087 → 5 137); 36 pairs of plates are written on one row (34 rows of two bolts, 2 of four); a clash after writing the only cause at 109 → 85 joints (a cause at 188 → 189), a plate that cannot get its holding bolts the only cause at 82 joints as before (a cause at 288 → 285); clashes left after writing 272 at 115 joints as before; the run's processor time 2 474 → 2 530 s (2.3 % more).
+- **Speed:** the layout run 2.3 % more (within the rule of about 10 %).
+  The structure checks of the eight towers (ASCE 10-97, one case each): on the layout of the step before every row is the same (eight of eight towers, compared row by row: no check changed where no row is shared); on the new layout 34 bearing rows say that two plates share their holding bolts; the checks' processor time 11.9 s before and after.
+- **Not built:** form (b); a first row made longer for a second plate
+  that asks more (25 joints of three towers); the before/after picture
+  (no invented joint takes a shared row yet).
+- **Found, not changed:** the own bolts of a plate on a flange's inner
+  face are drawn from the outer face — open question 53.
+- Interfaces: `LayoutSettings::hold_shared`, the module `shared_hold`
+  (new); `SharedBolt::with` also names a plate. No file format, core,
+  plugin interface or plugin rule changed.
+
 ## 2026-12-04 (joint layout: a plate's outline notched round a member standing in it — counted against the other face, built, measured, off by default; L34)
 
 - **Decision (2026-12-04):** "Go ahead with recommendations but keep in
