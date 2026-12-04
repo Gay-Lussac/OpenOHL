@@ -127,7 +127,8 @@ pub(crate) fn astride_end(a: &Arrival) -> bool {
 pub(crate) fn spread_note(plate: &str, t: f64, gap: f64) -> String {
     format!(
         "its two angles are taken {} apart at this joint, astride the gusset {plate} \
-         ({} thick, the detailing practice's), though its section gives a gap of {} — proposed: \
+         ({} thick: the detailing practice's plate, or the gap it lies in where that is wider), \
+         though its section gives a gap of {} — proposed: \
          give the section its real gap (the section's properties and the analysis are not touched)",
         crate::joint_layout::mm_text(t),
         crate::joint_layout::mm_text(t),
@@ -144,10 +145,12 @@ pub(crate) fn spread_note(plate: &str, t: f64, gap: f64) -> String {
 ///   thickness, none: no listed thickness) with its angles that far apart
 ///   ([`spread`]) — a plate between its angles (L15) is then that thick;
 /// - every member of two angles back to back **ending** at the joint
-///   that lies across the gap of such a member, its own backs in the
-///   planes of that member's backs (`crate::joints::host_flange_between`),
-///   read as one of its angles ([`single_view`]) — unless another end
-///   names it as what it bolts onto (that end is seated on it as it is).
+///   that lies across the gap of a built-up member running on — two
+///   angles back to back as above, or two angles in a star, whose gap is
+///   the gusset's thickness already —, its own backs in the planes of
+///   that member's backs (`crate::joints::host_flange_between`), read as
+///   one of its angles ([`single_view`]) — unless another end names it as
+///   what it bolts onto (that end is seated on it as it is).
 ///
 /// None: nothing changes (no such member).
 pub(crate) fn planner_view(
@@ -176,10 +179,13 @@ pub(crate) fn planner_view(
         .arrivals
         .iter()
         .filter(|h| {
+            // (Two angles back to back, or a star: any built-up member
+            // with a gap between its angles' backs —
+            // `host_flange_between` finds it.)
             h.continuous.is_some()
                 && h.profile
                     .as_ref()
-                    .is_some_and(|q| q.angle.is_none() && backs(q).is_some())
+                    .is_some_and(|q| q.angle.is_none() && q.parts.len() >= 2)
         })
         .cloned()
         .collect();
