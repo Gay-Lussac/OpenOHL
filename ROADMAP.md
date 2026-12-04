@@ -5958,6 +5958,22 @@ only where it helps):
     (open question 49) or under the leg of the member's other piece
     turned differently (the next item). No file format, check, core
     or plugin rule changed.
+  - [x] (2026-12-04) **The pieces of one part are not turned alone** —
+    in active development, not approved yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-pieces-of-one-part-are-not-turned-alone)).
+    Traced: a member given as two pieces that are one part through a
+    joint (`kind = "continuous"`: one piece of steel) was turned by
+    the run at one piece only — the run kept the pieces it joins
+    itself from its turns, not the pieces given one part in the file.
+    Counted in the files of the step before on the eight private
+    towers: of the 6 043 pairs of pieces said one part through a joint, 120 were written with two rolls (61 a half turn apart, 30 more within a degree of a half turn, 26 less than 1° apart, 2 between 1° and 5°, 1 a quarter turn; 90 bracing members, 30 redundant members); of the joints between the two pieces 96 were counted whole, 10 written but not whole, 14 not written. Built (`LayoutSettings::one_part_kept`, on;
+    `ohl-structure-layout run --no-one-part-kept` gives the run
+    before): neither piece is turned, with a note where a turn would
+    have laid one flat. Measured against the step before: joints whole 3 930 → 3 897 (6 gained, 39 lost); 122 joints better and 150 worse; joints written 5 608 → 5 595; ends laid out 13 980 → 13 853; plates 5 795 → 5 631 (bent 779 → 739, with bolts of their own 5 198 → 5 084); clashes left after writing 320 at 126 joints → 268 at 111; the run's processor time 2 800 → 2 471 s; no
+    such pair is written with two rolls any more. An honest loss: 33
+    joints fewer counted whole, where 96 were counted whole with one
+    piece of steel turned two ways. Step 1's two rules on top: joints whole 3 897 → 3 892 (51 gained, 56 lost; without this rule 60 gained, 101 lost), 343 joints better and 234 worse, ends laid out 13 853 → 14 108, plates 5 631 → 5 934, the ends left because their plate cannot get its holding bolts 586 → 379, clashes left after writing 268 at 111 joints → 236 at 95 — nearly even now; they stay off, the joints still lost having a grown plate that runs into a plate on the next member (open question 49's kind).
+    Turning both pieces together is not built (open question 51). No
+    file format, check, core or plugin rule changed.
 
   **Decisions.** The review's ten points (approved 2026-11-28, see
   above): (1) lap first — a light end slid along its own line onto the
@@ -6468,6 +6484,10 @@ only where it helps):
       measured with a wider grown plate — more ends laid out, 101
       joints lost for 60 gained — and is off by default until question
       49 and the pieces of one part turned differently are settled.
+      With the pieces of one part no longer turned alone (the item
+      after it), measured again: 56 joints lost for 51 gained, 343
+      joints better and 234 worse — nearly even; still off until
+      question 49 is settled.
   42. **The first part's default.** Measured with 10° on eight private towers the rule made no joint whole, 44 joints better and 38 worse, 5 ends more on 30 plates more, 8 clashes more left; with 5° the files were the same. It is therefore off by default (`--level-near 10` turns it on). Recommended: keep it off
       until the plate itself (question 41) is built, then measure both
       together; a practice value later with the other new values.
@@ -6706,6 +6726,17 @@ only where it helps):
       Both are new forms the joint checks and the code plugins would
       read (the plugins adapt; no plugin rule changes): a decision
       first. Until then the rows stay, each naming the two plates.
+  51. **A part of several pieces turned as a whole?** The pieces of
+      a member given one part through a joint are no longer turned
+      alone (2026-12-04): 39 joints of the eight private towers that
+      a turn of one piece had laid flat are no longer whole (6 are
+      gained), and 975 notes say where a turn was not made.
+      Recommended: build next — the run turns a part as a whole (all
+      its pieces by the same angle), the turn weighed at every joint
+      of every piece as a member's turn is weighed at its two ends
+      now, and made only where no joint is laid out worse; measured
+      against this step. A layout rule only: no check, core, plugin
+      or file format change.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not

@@ -8,6 +8,29 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-04 (joint layout: the pieces of one part are not turned alone; L34)
+
+- **Decision (2026-11-28):** "Go ahead with recommendations" — the
+  joint layout made physically sound. No new decision here: this entry
+  is what was traced, built and measured within it (roadmap O44 L34;
+  [theory](../theory/joint-layout.md#the-pieces-of-one-part-are-not-turned-alone)).
+- **Traced:** the two pieces of a member at a joint in its length are
+  one part in the file (`kind = "continuous"`); the run kept only the
+  pieces it joins itself from its own turns and turned a piece given
+  one part alone. Counted in the files of the step before on the
+  eight private towers: of the 6 043 pairs of pieces said one part through a joint, 120 were written with two rolls (61 a half turn apart, 30 more within a degree of a half turn, 26 less than 1° apart, 2 between 1° and 5°, 1 a quarter turn; 90 bracing members, 30 redundant members); of the joints between the two pieces 96 were counted whole, 10 written but not whole, 14 not written.
+- **Built (in active development, not approved yet):**
+  `LayoutSettings::one_part_kept` (on): neither piece is turned, a
+  note says where a turn would have laid one flat. Measured against
+  the step before: joints whole 3 930 → 3 897 (6 gained, 39 lost); 122 joints better and 150 worse; joints written 5 608 → 5 595; ends laid out 13 980 → 13 853; plates 5 795 → 5 631 (bent 779 → 739, with bolts of their own 5 198 → 5 084); clashes left after writing 320 at 126 joints → 268 at 111; the run's processor time 2 800 → 2 471 s; no pair said one part is written with two
+  rolls any more. An honest loss: 33 joints fewer counted whole, where
+  96 were counted whole with one piece of steel turned two ways.
+- **Not built:** the whole part turned together (open question 51,
+  recommended next).
+- Interfaces: `LayoutSettings::one_part_kept` (new, on),
+  `ohl-structure-layout run --no-one-part-kept` (new). No file format,
+  check, core or plugin rule changed; the planner got no new input.
+
 ## 2026-12-04 (joint layout: a plate that cannot get its holding bolts says which test refuses; counted; two rules measured and left off; L34)
 
 - **Decision (2026-11-28):** "Go ahead with recommendations" — a plate

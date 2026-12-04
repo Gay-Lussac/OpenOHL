@@ -1577,12 +1577,30 @@ fn lay_out_once(
     }
     // The members joined as one part are not turned (their rolls stay
     // alike).
-    let one_part: BTreeSet<String> = joins
+    let mut one_part: BTreeSet<String> = joins
         .values()
         .flatten()
         .filter(|x| x.how == JoinKind::Continuous)
         .flat_map(|x| [x.member.clone(), x.onto.clone()])
         .collect();
+    // (O44 L34, [`LayoutSettings::one_part_kept`]) And the pieces given
+    // one part in the file, as the joints in detail read them (the rolls
+    // of the run before taken back above): one piece of steel is not
+    // turned on one side of a joint alone.
+    let mut given_one: BTreeMap<String, (String, String)> = BTreeMap::new();
+    if settings.one_part_kept {
+        for j in &around_details.joints {
+            for a in &j.arrivals {
+                if let Some(o) = &a.continuous {
+                    for (m, with) in [(&a.member, o), (o, &a.member)] {
+                        if one_part.insert(m.clone()) {
+                            given_one.insert(m.clone(), (with.clone(), j.id.clone()));
+                        }
+                    }
+                }
+            }
+        }
+    }
     if named {
         (around_details, around_model) = crate::joints::joint_details_and_model(
             &text_of(&planning, &keep_around),
@@ -1691,6 +1709,22 @@ fn lay_out_once(
         let mut asked: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for j in details.joints.iter().filter(|j| targets.contains(&j.id)) {
             for (m, _) in flat_turns(j) {
+                // (O44 L34) One part with another in the file: not turned
+                // alone, said (once).
+                if let Some((with, at)) = given_one.get(&m)
+                    && !held.contains(&m)
+                    && !turned.contains_key(&m)
+                    && class_of(&m) == stage
+                {
+                    let note = format!(
+                        "{m}: lies off what it bolts onto at {}; one part with {with} through \
+                         {at}: not turned alone (one piece of steel has one roll)",
+                        j.id
+                    );
+                    if !notes.contains(&note) {
+                        notes.push(note);
+                    }
+                }
                 if held.contains(&m)
                     || one_part.contains(&m)
                     || turned.contains_key(&m)

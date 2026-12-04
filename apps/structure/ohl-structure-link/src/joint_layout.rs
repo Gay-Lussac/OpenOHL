@@ -339,6 +339,19 @@ pub struct LayoutSettings {
     /// inner face for a hand detail. Off: as before (the files the same
     /// byte for byte).
     pub bent_holds: bool,
+    /// O44 L34: the pieces of a member **given one part** through a joint
+    /// in the file (`kind = "continuous"`, as the core reads it: in line,
+    /// one section, one roll) are not turned by the run's own turns — the
+    /// turn flat onto what an end bolts onto, the half turn for an end on
+    /// the inner face or for what its plate would run into, the half
+    /// turns of step 2b —, as the pieces the run itself joins never were:
+    /// one piece of steel cannot be turned on one side of a joint alone.
+    /// Before, only the pieces joined by the run were kept; a run on a
+    /// file with pieces confirmed one part turned one of them alone
+    /// (measured on eight private towers: 120 such pairs written with
+    /// two rolls, 96 of their joints counted whole). Off: as before (the
+    /// files the same byte for byte).
+    pub one_part_kept: bool,
     /// O44 L34: a plate grown along the member it lies on for its holding
     /// bolts ([`LayoutSettings::holds_required`]) may be **wider than the
     /// plate as planned** where the bolts are: past the flange's heel on
@@ -1123,6 +1136,7 @@ impl Default for LayoutSettings {
             end_in_line: END_IN_LINE,
             solids_clear: true,
             bent_holds: true,
+            one_part_kept: true,
             hold_grown_wide: false,
             short_grown: false,
             as_drawn: true,
@@ -1212,6 +1226,7 @@ impl LayoutSettings {
             end_in_line: END_IN_LINE_BEFORE,
             solids_clear: false,
             bent_holds: false,
+            one_part_kept: false,
             hold_grown_wide: false,
             short_grown: false,
             plate_free_ratio: 0.0,
