@@ -6055,6 +6055,25 @@ only where it helps):
     new place where they measure from the plate to a holding bolt (a
     bent plate's lever to its hold, the plate's free length). Checked
     by hand on an invented joint. On the eight private towers, against the run before (the same code with the bolts drawn as before): joints whole 3 927 → 3 927 (none gained, none lost); two joints better and one worse, none of them whole (the worse one: a holding bolt's head is now found in a plate where two shanks were found before); member ends laid out 13 889 → 13 890; plates 5 711 → 5 710 (bent 766 as before, with their own bolts 5 137 → 5 136); clashes left 272 at 115 joints as before; the families of the joints not whole as before (leg off the flange 896 as only cause and 707 shared); the layout run's processor time 3 210 → 3 130 s, both measured with other work on the machine (about 2 530 s alone): no change beyond the scatter. The structure checks (ASCE 10-97, one-case tables, on the same laid-out files with the old and the new reading): members' rows 17 285, the same; joint rows 27 621 and 27 621, none only in one; the bearing rows the same; the usage differs in 58 rows — 30 rows of a member's bolts in a plate (the plate's free length; 12 up by at most 0.4 %, 18 down), 2 rows of holding bolts down, 26 rows of a bent plate's bend down (about 7.5 %: the lever to the hold) — none crosses 1.0; the words differ in 94 rows and 31 free-length notes (the free length to the nearest holding bolt, a millimetre either way); processor time 15.6 s both.
+    One invented joint read differently with it (a leg in two pieces,
+    the upper nested 150 mm into the lower, a diagonal on a plate on
+    the lower piece's inner face): a run without the rule that keeps
+    holding bolts clear of the joint's steel (`solids_clear`) found a
+    holding bolt's head in the nested piece — a head drawn on the
+    wrong side of the flange; drawn where it is, that run lays the
+    joint out too. Its "before" picture in the user guide is taken
+    out, the "after" picture made again; the rule and its measurement
+    stand as they are.
+    **Open question 54:** in that invented joint the plate lies on the
+    inner face of the lower piece from below the nested piece's end up
+    to the work point, the stretch where the nested piece's flange
+    lies on the same face, and the clash check says nothing between
+    plate and nested piece. Either the plate's solid or the nested
+    piece's is not where the numbers put it, or this pair is not
+    tested. **Recommended:** trace it on this joint first (a hand
+    count of the two solids against the clash check's pieces), then
+    count on the eight towers how many plates lie on a face a nested
+    piece covers; nothing changed until then.
     No file format, core, plugin interface or plugin rule changed.
   - [x] (2026-12-04) **The shared row made longer where the second
     plate asks more bolts** (the decision on question 49, form (a):
