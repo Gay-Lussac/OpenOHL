@@ -6623,8 +6623,8 @@ only where it helps):
     a hand detail (39); the copes counted (40).
 
   **Open questions** (2026-11-29, each with its recommendation;
-  37 to 50 decided 2026-12-04, each as recommended — the line under
-  each says what follows; 51 and 52 are open):
+  37 to 54 decided 2026-12-04, each as recommended — the line under
+  each says what follows; 55 is open):
   37. **Decision 21's reading: a bend that yields under the lap's
       eccentricity shows 100 % and passes.** Bounding P·e by the plate's
       plastic moment and adding it to the other stresses would still fail
@@ -6765,6 +6765,17 @@ only where it helps):
       > default — it clears the outline of about a hundred ends, most
       > of which then stop at the plate's holding bolts; the other
       > face counted (24 ends as it is) and not built.
+      > **Decision (2026-12-04):** *"Go ahead with recommendations"* — on (b), the
+      > notch and `short_grown` as measured again (2026-12-04): all
+      > three stay off by default; the 62 joints the two rules of (b)
+      > lose are read one by one before they are measured again; a
+      > short plate growing for a shared row of holding bolts is
+      > decided together with `short_grown`. On the notch: it stays
+      > off until the holding bolts of a notched plate find a place;
+      > no plate on the other face of the level leg is built; a
+      > bolt's edge distance stays measured to the edge itself; a
+      > notched section a member's line runs through stays counted
+      > with zero width (on the safe side).
   42. **The first part's default.** Measured with 10° on eight private towers the rule made no joint whole, 44 joints better and 38 worse, 5 ends more on 30 plates more, 8 clashes more left; with 5° the files were the same. It is therefore off by default (`--level-near 10` turns it on). Recommended: keep it off
       until the plate itself (question 41) is built, then measure both
       together; a practice value later with the other new values.
@@ -7027,6 +7038,9 @@ only where it helps):
       > 30 joints more whole on the eight towers, none lost, 2.3 % more
       > time. (b) still to build: counted the smaller part, and only
       > where the two pieces in line are one part.
+      > **Decision (2026-12-04):** *"Go ahead with recommendations"* — (b) is left
+      > as it is unless one diagnostic run on all eight towers shows
+      > clearly more than 12 joints it would reach.
   50. **The ends left on a flange's inner face: a bent plate round a
       built-up member's angle; smaller holding bolts on a narrow
       leg?** With a bent plate's flat held by as many bolts as its
@@ -7077,6 +7091,10 @@ only where it helps):
       now, and made only where no joint is laid out worse; measured
       against this step. A layout rule only: no check, core, plugin
       or file format change.
+      > **Decision (2026-12-04):** *"Go ahead with recommendations"* — as
+      > recommended: the run turns a part's pieces together by one
+      > angle, weighed at every joint of every piece, made only where
+      > no joint is laid out worse (still to build).
   52. **The core's joint leg where a joint has no leg (question
       48's second part): judged by which condition?** Decided
       2026-12-04: the core's `member_ends::joint_leg` changes only
@@ -7103,6 +7121,12 @@ only where it helps):
       loses first, and build it with its own entry in the data
       model, since the member ends' conditions, the rigid offsets
       and the layout all read it.
+      > **Decision (2026-12-04):** *"Go ahead with recommendations"* — as
+      > recommended: (a) the core's `member_ends::joint_leg` stays as
+      > it is; (b) if it is ever to follow, it is judged by "no end
+      > that bolts onto a member today bolts onto nothing afterwards",
+      > with the third fallback; (c) the 80 joints the layout loses
+      > are traced first.
   53. **The own bolts of a plate on a flange's inner face are drawn
       from the outer face.** Found 2026-12-04 while the shared row was
       built: the joint details place a plate's own bolts onto a member
@@ -7114,11 +7138,29 @@ only where it helps):
       of the outer face — and the clash check after writing tests it
       there (the plan places such a bolt with its head behind the
       flange and its nut over the plate). The checks' rows do not read
-      that offset. **Open — Recommended:** draw it where it is (the
+      that offset. Recommended was: draw it where it is (the
       head on the flange's outer face, the nut over the inner plate),
       then measure the layout and the checks' rows on the eight towers
       before and after: the clashes found after writing at the plates
-      on an inner face change with it.
+      on an inner face change with it. **Built 2026-12-04** (the item
+      above: a correction of the joint details' geometry; no joint
+      whole gained or lost, no check row across 1.0).
+      > **Decision (2026-12-04):** *"Go ahead with recommendations"* — accepted as
+      > built: the geometry correction it is.
+  54. **A plate on a face a leg's nested piece covers: does the clash
+      check miss it?** Found 2026-12-04 on an invented joint (the item
+      above that draws a plate's own bolts where the plate lies): the
+      plate lies on the inner face of a leg's lower piece over the
+      stretch where the nested upper piece's flange lies on the same
+      face, and the clash check says nothing between the two.
+      Recommended: trace it on that joint first (a hand count of the
+      two solids against the clash check's pieces), then count on the
+      eight towers how many plates lie on a face a nested piece
+      covers; nothing changed until then.
+      > **Decision (2026-12-04):** *"Go ahead with recommendations"* — as
+      > recommended: traced first, nothing changed until traced; if
+      > the clash check has a real gap, it is closed next, before any
+      > new rule.
   55. **The member's own check and a gusset thicker than the
       section's gap.** A built-up end astride a gusset the layout made
       thicker than its section's gap (question 44) has two shear
