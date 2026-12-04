@@ -7445,8 +7445,9 @@ drawings and the bolts' grips follow the angles as moved. **The
 section's properties, the member's check and the analysis are not
 touched** — the gap is the file's steel: each member so drawn says it
 in its notes, with the proposal — *"its two angles are taken 6 mm apart
-at this joint, astride the gusset G1 (6 mm thick, the detailing
-practice's), though its section gives a gap of 4 mm — proposed: give
+at this joint, astride the gusset G1 (6 mm thick: the detailing
+practice's plate, or the gap it lies in where that is wider), though
+its section gives a gap of 4 mm — proposed: give
 the section its real gap (the section's properties and the analysis are
 not touched)"*.
 
@@ -7505,7 +7506,35 @@ an open question (55).
 tables; against the defaults of the step before, the same files byte
 for byte with the rule off): joints whole 3 927 → 4 053 (126 gained, none lost; 63.7 % of the 6 365 joints the layout can lay out, 61.7 % before); 223 joints better and 17 worse (as many ends on more plates at 14, fewer ends at 3; none of the 17 was whole; at 12 of them a member of the joint is turned otherwise by the run's weighing — a neighbour's effect); joints written 5 595 → 5 778; ends laid out 13 891 → 14 244; plates 5 705 → 5 908 (bent 763 → 751, with bolts of their own 5 134 → 5 223); plates between a built-up member's angles 278 → 431, of them thicker than their member's section gap 0 → 299, at 291 joints (by thickness now: 6 mm 139, 7 mm 34, 8 mm 84, 9 mm 28, 10 mm 54, 14 to 14.6 mm 92); built-up ends astride a gusset 0 → 26, at 22 joints; clashes left after writing 272 at 115 joints → 290 at 124 (183 joints more are written, each with the clashes of the members left as they are).
 
-**What is left of the built-up family.** Most of the gain is single angles across a thin gap, which the plate between now takes: an end on a flange's inner face is the only cause at 166 → 84 joints (a cause at 325 → 195; 495 → 270 ends), built-up members at 316 → 267 (a cause at 389 → 331; 504 → 407 ends). Of the 118 built-up ends counted for the first form, 26 are laid out astride; why the others are not (the member they name, their leg more than 2° off the backs, the gusset's holding bolts, a clash after writing) is **not traced yet**. A plate running into a part is the only cause at 51 → 83 joints and a plate not held at 82 → 94: joints that had other causes before. **Found, not traced:** in the run before, 130 of the 278 plates between were written thinner than 6 mm (2.9 to 5.8 mm) although the practice's least thickness is said to hold there; with the rule none is.
+**What is left of the built-up family.** Most of the gain is single angles across a thin gap, which the plate between now takes: an end on a flange's inner face is the only cause at 166 → 84 joints (a cause at 325 → 195; 495 → 270 ends), built-up members at 316 → 267 (a cause at 389 → 331; 504 → 407 ends). Of the 118 built-up ends counted for the first form, 18 were on a plate after that step; why the others were not is traced below (a member of two angles in a cross running on). A plate running into a part is the only cause at 51 → 83 joints and a plate not held at 82 → 94: joints that had other causes before. In the run before, 130 of the 278 plates between were thinner than 6 mm (2.9 to 5.8 mm) although the practice's least thickness holds there. **Traced (2026-12-04):** none of them was made by that run — all 130 stand at joints the run did not write, the layout of an earlier run kept as it was (each exactly as thick as its section's gap, on members of two angles back to back with legs 5 to 8 mm thick; the same plates with the same thickness are in the run's input files). With the rule those joints are laid out again and none is left.
+
+**Traced: why most of the 118 ends were not astride — a member of two
+angles in a cross running on** (2026-12-04; built, in active
+development, not approved yet). Of the 118 built-up ends counted for
+the first form, 18 were on a plate after the step above, 12 were astride
+in the plan's view but left (8 as they are, 4 with a row for a hand
+detail), and **88 lie across the gap of a member of two angles in a
+cross** (a star) running on: the plan took a gusset's host only from
+members of two angles back to back (`astride::backs`), so those ends
+kept "no single angle". The plan's view (`astride::planner_view`) now
+takes **any built-up member running on** as a host: the gusset lies in
+the gap between the cross's two angles, as thick as the practice's plate
+or as that gap where the gap is wider, held by bolts through the host,
+and the end is laid out astride it exactly as above. The joint details
+say at the end, as before, how far apart its angles are taken at the
+joint — *"… astride the gusset G1 (11 mm thick: the detailing
+practice's plate, or the gap it lies in where that is wider), though
+its section gives a gap of 4 mm — proposed: …"*. Checked by hand on an
+invented joint (two angles 61 × 7 in a cross running on, a bracing of
+two thin angles back to back ending across its 11 mm gap: the plate
+between 11 mm thick and held, two shear planes, the grip from 6 to
+17 mm; a second run writes the same). Measured on the eight private
+towers against the step before: joints whole 4 022 → 4 046 (24 gained, none lost); 52 joints better, none worse; joints written 5 806 → 5 852; ends laid out 14 254 → 14 342; plates 5 929 → 6 007 (bent 754 as before, with bolts of their own 5 235 → 5 311); clashes left after writing 324 at 145 joints → 316 at 137; the run's processor time 3 465 → 3 494 s (within the scatter). Of the 118 ends now: 50
+on a plate, 40 left with a row for a hand detail (the plate would run
+into a member or another plate, a clash after writing, the longest
+pull-back), 24 left as they are, 4 planned at a joint that is not
+written. No file format, check, core, interface or plugin rule changed;
+no new setting (part of `gusset_practice`).
 
 **Speed.** The run's processor time 3 236 → 3 126 s (no more: within the scatter between two runs, both with other work on the machine); the structure checks of the eight towers as laid out 15.6 → 15.5 s (their rows 44 960 → 45 184; the rows of the files of before are the same with this code, 8 of 8 files).
 

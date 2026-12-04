@@ -21,6 +21,18 @@ of Parts A, B and C).
   Measured on the eight private towers: 16 plates at 10 joints lay in
   a lapped piece, none of the joints counted whole; joints whole 4 053 → 4 053 (none gained, none lost); 9 joints better and 14 worse, none of them whole (13 with fewer ends, 1 with as many ends on more plates); joints written 5 778 → 5 785; ends laid out 14 244 → 14 235; plates 5 908 → 5 912 (bent 751 → 749, with bolts of their own 5 223 → 5 228); clashes left after writing 290 at 124 joints, as before; the run's processor time 3 177 → 3 293 s (3 216 s with the check's correction alone): within the scatter of runs beside other work.
 
+## 2026-12-04 (joint layout: question 44's first form traced — a built-up end astride the gusset in the gap of a member of two angles in a cross; L34)
+
+- **Decision (2026-12-04):** "Go ahead with recommendations but keep in
+  mind the speed of the calculations" — question 44, first form.
+  **Built further** (in active development, not approved yet): traced
+  why most of the 118 ends of the first form were not astride — 88 lie
+  across the gap of a member of two angles in a cross running on,
+  which the plan did not take as a gusset's host; it now takes any
+  built-up member running on. Measured on the eight private towers: joints whole 4 022 → 4 046 (24 gained, none lost); 52 joints better, none worse; joints written 5 806 → 5 852; ends laid out 14 254 → 14 342; plates 5 929 → 6 007 (bent 754 as before, with bolts of their own 5 235 → 5 311); clashes left after writing 324 at 145 joints → 316 at 137; the run's processor time 3 465 → 3 494 s (within the scatter).
+  The second and third forms and the bent plate with file version 36
+  are not built.
+
 ## 2026-12-04 (decided: the joint layout's open questions 51 to 54 and the rest of 41 and 49, each as recommended; L34)
 
 - **Decision (2026-12-04):** "Go ahead with recommendations" — given

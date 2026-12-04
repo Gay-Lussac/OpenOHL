@@ -6128,7 +6128,7 @@ only where it helps):
     proposing the section's real gap; the section, the member's check
     and the analysis are not touched. Measured on the eight private
     towers against the step before: joints whole 3 927 → 4 053 (126 gained, none lost; 63.7 % of the 6 365 joints the layout can lay out, 61.7 % before); 223 joints better and 17 worse (as many ends on more plates at 14, fewer ends at 3; none of the 17 was whole; at 12 of them a member of the joint is turned otherwise by the run's weighing — a neighbour's effect); joints written 5 595 → 5 778; ends laid out 13 891 → 14 244; plates 5 705 → 5 908 (bent 763 → 751, with bolts of their own 5 134 → 5 223); plates between a built-up member's angles 278 → 431, of them thicker than their member's section gap 0 → 299, at 291 joints (by thickness now: 6 mm 139, 7 mm 34, 8 mm 84, 9 mm 28, 10 mm 54, 14 to 14.6 mm 92); built-up ends astride a gusset 0 → 26, at 22 joints; clashes left after writing 272 at 115 joints → 290 at 124 (183 joints more are written, each with the clashes of the members left as they are); the run's processor time 3 236 → 3 126 s (no more: within the scatter between two runs, both with other work on the machine); the structure checks of the eight towers as laid out 15.6 → 15.5 s (their rows 44 960 → 45 184; the rows of the files of before are the same with this code, 8 of 8 files).
-    Most of the gain is single angles across a thin gap, which the plate between now takes: an end on a flange's inner face is the only cause at 166 → 84 joints (a cause at 325 → 195; 495 → 270 ends), built-up members at 316 → 267 (a cause at 389 → 331; 504 → 407 ends). Of the 118 built-up ends counted for the first form, 26 are laid out astride; why the others are not (the member they name, their leg more than 2° off the backs, the gusset's holding bolts, a clash after writing) is **not traced yet**. A plate running into a part is the only cause at 51 → 83 joints and a plate not held at 82 → 94: joints that had other causes before. **Found, not traced:** in the run before, 130 of the 278 plates between were written thinner than 6 mm (2.9 to 5.8 mm) although the practice's least thickness is said to hold there; with the rule none is.
+    Most of the gain is single angles across a thin gap, which the plate between now takes: an end on a flange's inner face is the only cause at 166 → 84 joints (a cause at 325 → 195; 495 → 270 ends), built-up members at 316 → 267 (a cause at 389 → 331; 504 → 407 ends). Of the 118 built-up ends counted for the first form, 18 were on a plate after that step; why the others were not is traced in a later item, "Question 44, first form: traced" (a member of two angles in a cross running on). A plate running into a part is the only cause at 51 → 83 joints and a plate not held at 82 → 94: joints that had other causes before. In the run before, 130 of the 278 plates between were thinner than 6 mm (2.9 to 5.8 mm) although the practice's least thickness holds there. **Traced (2026-12-04):** none of them was made by that run — all 130 stand at joints the run did not write, the layout of an earlier run kept as it was (each exactly as thick as its section's gap, on members of two angles back to back with legs 5 to 8 mm thick; the same plates with the same thickness are in the run's input files). With the rule those joints are laid out again and none is left.
     No file format (version 35 stays), check, core, interface or plugin
     rule changed: the code plugins get the end's bolt group as plies
     and shear planes from the joint checks, no field of theirs names
@@ -6160,6 +6160,26 @@ only where it helps):
     with the plan's rule, against the step before: joints whole 4 053 → 4 053 (none gained, none lost); 9 joints better and 14 worse, none of them whole (13 with fewer ends, 1 with as many ends on more plates); joints written 5 778 → 5 785; ends laid out 14 244 → 14 235; plates 5 908 → 5 912 (bent 751 → 749, with bolts of their own 5 223 → 5 228); clashes left after writing 290 at 124 joints, as before; the run's processor time 3 177 → 3 293 s (3 216 s with the check's correction alone): within the scatter of runs beside other work.
     No file format, structure check, core, interface or plugin rule
     changed; the structure checks were not run again.
+
+  - [x] (2026-12-04) **Question 44, first form: traced; a built-up
+    end astride the gusset in the gap of a member of two angles in a
+    cross** — in active development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-gusset-between-a-built-up-members-angles-at-the-practices-thickness-a-built-up-end-astride-it-question-44-first-form)).
+    Traced: of the 118 built-up ends counted for the first form, 18
+    were on a plate, 12 astride in the plan's view but left, and 88 lie
+    across the gap of a member of two angles in a cross running on —
+    the plan took a gusset's host only from two angles back to back.
+    It now takes any built-up member running on (`astride::planner_view`;
+    part of `gusset_practice`, no new setting). And the 130 plates
+    between thinner than 6 mm of the run before: none made by that run,
+    all at joints it did not write (an earlier run's layout kept).
+    Measured on the eight private towers against the step before: joints whole 4 022 → 4 046 (24 gained, none lost); 52 joints better, none worse; joints written 5 806 → 5 852; ends laid out 14 254 → 14 342; plates 5 929 → 6 007 (bent 754 as before, with bolts of their own 5 235 → 5 311); clashes left after writing 324 at 145 joints → 316 at 137; the run's processor time 3 465 → 3 494 s (within the scatter); of the 118 ends, 50 are on a plate now, 40 left with a row for a hand detail, 24 as they are, 4 planned at a joint not written.
+    No file format (version 35 stays), check, core, interface or
+    plugin rule changed. **Not built** of question 44: the second form
+    (the gusset on a flange beside the gap, 88 ends), the third
+    (built-up ends meeting where nothing runs on, 171) and the bent
+    plate round a built-up member's angle with `[plate.leg_bolts]`
+    naming the angle (structure file version 36, not taken).
 
   **Decisions.** The review's ten points (approved 2026-11-28, see
   above): (1) lap first — a light end slid along its own line onto the
