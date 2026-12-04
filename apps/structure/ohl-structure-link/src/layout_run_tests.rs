@@ -2418,6 +2418,61 @@ fn a_piece_given_one_part_with_another_is_not_turned_alone() {
     }
 }
 
+/// (O44 L34, question 51, [`LayoutSettings::one_part_together`]) A part of
+/// several pieces is turned as a whole: the crossing diagonal's upper
+/// piece in two, both rolled 30° (45°) off the flange it bolts onto at the
+/// crossing. Together, both pieces are turned by the one angle that lays
+/// the part's end flat — their rolls alike afterwards, still one part in
+/// the file —, said in the run's notes, and the crossing lays out both
+/// diagonals' ends; a run again changes nothing. Off: neither piece is
+/// turned (the note of before) and the crossing lays out one end fewer.
+#[test]
+fn a_part_of_several_pieces_is_turned_as_a_whole() {
+    use crate::layout_run::{PART_NOT_TURNED, PART_TURNED};
+    assert!(LayoutSettings::default().one_part_together);
+    for deg in [30.0, 45.0] {
+        let text = x_with_a_part_in_two(deg);
+        let with = |on: bool| LayoutSettings {
+            one_part_kept: true,
+            one_part_together: on,
+            ..settings()
+        };
+        let ends_at_c = |r: &crate::LayoutRun| {
+            let c = r.joints.iter().find(|j| j.joint == "C").unwrap();
+            assert!(c.written, "{deg}°: {:?}", c.hand);
+            c.plan.ends.len()
+        };
+        let off = run(&text, &with(false), None, false);
+        assert_eq!(roll_of(&off.text, "X2b"), roll_of(&text, "X2b"), "{deg}°");
+        assert_eq!(roll_of(&off.text, "X2c"), roll_of(&text, "X2c"), "{deg}°");
+        assert!(
+            off.notes
+                .iter()
+                .any(|n| n.starts_with("X2b:") && n.contains("not turned alone")),
+            "{deg}°: {:?}",
+            off.notes
+        );
+        let on = run(&text, &with(true), None, false);
+        assert!(
+            on.notes.iter().any(|n| n.starts_with("X2b and X2c:")
+                && n.contains(PART_TURNED)
+                && n.contains(&format!("by -{deg:.2}°"))),
+            "{deg}°: {:?}",
+            on.notes
+        );
+        assert!(!on.notes.iter().any(|n| n.contains(PART_NOT_TURNED)));
+        assert_ne!(roll_of(&on.text, "X2b"), roll_of(&text, "X2b"), "{deg}°");
+        assert_eq!(roll_of(&on.text, "X2b"), roll_of(&on.text, "X2c"), "{deg}°");
+        assert_eq!(
+            parse(&on.text).continuous_with("X2b", "G"),
+            Some("X2c"),
+            "{deg}°"
+        );
+        assert_eq!((ends_at_c(&off), ends_at_c(&on)), (1, 2), "{deg}°");
+        assert_eq!(run(&on.text, &with(true), None, false).text, on.text);
+    }
+}
+
 /// O44 L34 (the decision on open question 49, `hold_shared`): a plate
 /// that needs bolts of its own takes the holding bolts of the plate on
 /// the other face of the same flange where they fit — one row through
