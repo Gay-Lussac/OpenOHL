@@ -850,8 +850,20 @@ pub(crate) fn free_length_how(
     j: &JointDetail,
     g: &BoltGroup,
 ) -> Option<(f64, FreeTo)> {
-    let to_edge = g.end[1]?;
     let (along, across) = crate::joints::keep_axes(a);
+    // (O44 L34, question 41 (a)) A notched plate: the free length runs on
+    // past a notch to the plate's own edge (the bolts' end distance stops
+    // at the notch; the plate does not).
+    let to_edge = match j.plates.iter().find(|p| p.id == plate).and_then(|p| {
+        far_edge(
+            &p.outline,
+            &a.bolt_points,
+            [-along[0], -along[1], -along[2]],
+        )
+    }) {
+        Some(far) => far,
+        None => g.end[1]?,
+    };
     let rel = |q: &[f64; 3]| sub(*q, j.position);
     let inner = a
         .bolt_points
@@ -987,6 +999,10 @@ fn plate_steel(
     )
 }
 
+/// The words of the width a notched plate's section crosses (O44 L34,
+/// question 41 (a)).
+pub const NOTCH_WIDTH: &str = "the plate's notched section";
+
 /// A member's bolt group in plate `p`, from its bolts where they are.
 fn bolt_group(
     a: &Arrival,
@@ -1095,6 +1111,32 @@ fn bolt_group(
         ),
         (None, None) => (span, "the bolts' width alone".to_owned()),
     };
+    // (O44 L34, question 41 (a)) A notched plate: no wider than the
+    // section symmetric about the member's line at a notch between its
+    // bolts and the joint (on the safe side: see
+    // [`crate::notch::symmetric_width`]).
+    let outer = pts.iter().map(|q| q[0]).fold(f64::NEG_INFINITY, f64::max);
+    let (width, width_words) =
+        match notch_width(outline, j.position, (along, across), (lo + hi) / 2.0, outer) {
+            Some((w, s)) if w < width => (
+                w,
+                if w > 0.0 {
+                    format!(
+                        "{NOTCH_WIDTH} {:.0} mm, symmetric about the member's line where the \
+                         plate is notched {:.0} mm along it from the joint",
+                        w * 1000.0,
+                        s * 1000.0
+                    )
+                } else {
+                    format!(
+                        "{NOTCH_WIDTH} 0 mm: the member's line passes through the plate's \
+                         notch {:.0} mm along it from the joint",
+                        s * 1000.0
+                    )
+                },
+            ),
+            _ => (width, width_words),
+        };
     Some(BoltGroup {
         count: a.bolt_points.len() as u32,
         diameter: set.diameter,
@@ -2152,6 +2194,102 @@ pub fn joint_plate_usage(plates: &[PlateUsage]) -> BTreeMap<String, f64> {
     out
 }
 
+/// A plate's outline in its own plane: the corners (2D) and what lays a
+/// point and a direction of space into it.
+type Flat2 = (Vec<[f64; 2]>, [f64; 3], [f64; 3], [f64; 3]);
+
+fn flat_outline(outline: &[[f64; 3]]) -> Option<Flat2> {
+    if outline.len() < 3 {
+        return None;
+    }
+    let n = crate::welds::polygon_normal(outline)?;
+    let u0 = sub(outline[1], outline[0]);
+    let u = scale(u0, 1.0 / norm(u0).max(1e-12));
+    let v = cross(n, u);
+    let poly = outline
+        .iter()
+        .map(|q| {
+            let d = sub(*q, outline[0]);
+            [dot(d, u), dot(d, v)]
+        })
+        .collect();
+    Some((poly, outline[0], u, v))
+}
+
+/// O44 L34 (question 41 (a)): on a **notched** outline, from the bolts
+/// `from` along `dir` to the plate's own edge past any notch in the way —
+/// the least over the bolts of each one's farthest crossing, m. None: the
+/// outline is not notched (the nearest edge is the plate's edge), or a
+/// bolt lies outside it.
+pub(crate) fn far_edge(outline: &[[f64; 3]], from: &[[f64; 3]], dir: [f64; 3]) -> Option<f64> {
+    let (poly, o, u, v) = flat_outline(outline)?;
+    if !crate::notch::notched(&poly) {
+        return None;
+    }
+    let d = [dot(dir, u), dot(dir, v)];
+    let l = d[0].hypot(d[1]);
+    if l < 1e-9 {
+        return None;
+    }
+    let d = [d[0] / l, d[1] / l];
+    let mut out: Option<f64> = None;
+    for q in from {
+        let r = sub(*q, o);
+        let q2 = [dot(r, u), dot(r, v)];
+        if !crate::notch::inside(&poly, q2) {
+            return None;
+        }
+        let far = crate::notch::ray_span(&poly, q2, d)?.1;
+        out = Some(out.map_or(far, |x: f64| x.min(far)));
+    }
+    out
+}
+
+/// O44 L34 (question 41 (a)): on a **notched** outline, the least width a
+/// section symmetric about the member's line crosses at the notches'
+/// inner corners that lie on the joint's side of the member's last bolt
+/// (`upto`: along the member from `joint`, m) — the member's line through
+/// `joint + across · mid` along `along` — and how far along that corner
+/// is, m ([`crate::notch::symmetric_width`]: twice the smaller distance
+/// from the line to the plate's edge or notch). None: not notched, or no
+/// such corner.
+pub(crate) fn notch_width(
+    outline: &[[f64; 3]],
+    joint: [f64; 3],
+    (along, across): ([f64; 3], [f64; 3]),
+    mid: f64,
+    upto: f64,
+) -> Option<(f64, f64)> {
+    let (poly, o, u, v) = flat_outline(outline)?;
+    if !crate::notch::notched(&poly) {
+        return None;
+    }
+    let lay = |q: [f64; 3]| {
+        let r = sub(q, o);
+        [dot(r, u), dot(r, v)]
+    };
+    let dir = |d: [f64; 3]| {
+        let q = [dot(d, u), dot(d, v)];
+        let l = q[0].hypot(q[1]).max(1e-12);
+        [q[0] / l, q[1] / l]
+    };
+    let (al, ac) = (dir(along), dir(across));
+    let line0 = lay(add(joint, scale(across, mid)));
+    let mut best: Option<(f64, f64)> = None;
+    for c in crate::notch::inner_corners(&poly) {
+        let s = (c[0] - line0[0]) * al[0] + (c[1] - line0[1]) * al[1];
+        if s > upto + 1e-9 {
+            continue;
+        }
+        let at = [line0[0] + al[0] * s, line0[1] + al[1] * s];
+        let w = crate::notch::symmetric_width(&poly, at, ac);
+        if best.is_none_or(|b| w < b.0) {
+            best = Some((w, s));
+        }
+    }
+    best
+}
+
 /// From `origin` (in plate `outline`'s plane) along `dir` (in its plane)
 /// to the outline, m; none when `origin` lies outside it.
 pub(crate) fn ray_to_outline(outline: &[[f64; 3]], origin: [f64; 3], dir: [f64; 3]) -> Option<f64> {
@@ -2209,6 +2347,52 @@ mod tests {
 
     /// The ray from inside a 200 × 100 mm rectangle to its edge, in each
     /// direction; none from outside.
+    /// O44 L34 (question 41 (a)), by hand: a plate 200 × 100 mm in the
+    /// x-y plane, notched 30 mm wide and 25 mm deep in its lower edge from
+    /// 85 to 115 mm. A member along x from a joint at (0, 60) mm with
+    /// bolts at x = 150 and 180 mm on its line: the section symmetric
+    /// about its line at the notch is 2 · 35 = 70 mm (40 mm to the upper
+    /// edge, 35 mm to the notch), at the notch's nearer corner 85 mm along
+    /// it; the free length from its first bolt runs 150 mm to the plate's
+    /// edge. With its line at y = 10 mm the bolts' nearest edge towards the
+    /// joint is the notch (35 mm from the first bolt) but the free length
+    /// still runs the 150 mm past it; the line passes through the notch:
+    /// no symmetric section. A plate not notched: neither reading.
+    #[test]
+    fn a_notched_plate_is_read_symmetric_about_the_members_line() {
+        use super::{far_edge, notch_width};
+        let o = |x: f64, y: f64| [x, y, 0.0];
+        let plain = vec![o(0.0, 0.0), o(0.2, 0.0), o(0.2, 0.1), o(0.0, 0.1)];
+        let notched = vec![
+            o(0.0, 0.0),
+            o(0.085, 0.0),
+            o(0.085, 0.025),
+            o(0.115, 0.025),
+            o(0.115, 0.0),
+            o(0.2, 0.0),
+            o(0.2, 0.1),
+            o(0.0, 0.1),
+        ];
+        let axes = ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+        let (w, s) = notch_width(&notched, o(0.0, 0.060), axes, 0.0, 0.180).unwrap();
+        assert!(
+            (w - 0.070).abs() < 1e-12 && (s - 0.085).abs() < 1e-12,
+            "{w} {s}"
+        );
+        let back = [-1.0, 0.0, 0.0];
+        let far = far_edge(&notched, &[o(0.150, 0.060), o(0.180, 0.060)], back).unwrap();
+        assert!((far - 0.150).abs() < 1e-12, "{far}");
+        let low = [o(0.150, 0.010), o(0.180, 0.010)];
+        assert!((ray_to_outline(&notched, low[0], back).unwrap() - 0.035).abs() < 1e-12);
+        assert!((far_edge(&notched, &low, back).unwrap() - 0.150).abs() < 1e-12);
+        let (w, _) = notch_width(&notched, o(0.0, 0.010), axes, 0.0, 0.180).unwrap();
+        assert_eq!(w, 0.0);
+        // A notch beyond the member's last bolt is not on its force's way.
+        assert!(notch_width(&notched, o(0.0, 0.060), axes, 0.0, 0.080).is_none());
+        assert!(notch_width(&plain, o(0.0, 0.060), axes, 0.0, 0.180).is_none());
+        assert!(far_edge(&plain, &low, back).is_none());
+    }
+
     #[test]
     fn rays_reach_the_outline() {
         let r = [

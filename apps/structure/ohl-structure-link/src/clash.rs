@@ -1010,3 +1010,56 @@ fn newell(poly: &[[f64; 3]]) -> Option<[f64; 3]> {
     let l = norm(n);
     (l >= 1e-15).then(|| scale(n, 1.0 / l))
 }
+
+#[cfg(test)]
+mod notch_tests {
+    use super::{CLASH_TOLERANCE, Piece, depth, slab_pieces};
+
+    /// O44 L34 (question 41 (a)), by hand: a plate 200 × 100 × 8 mm
+    /// notched 30 mm wide and 25 mm deep in its lower edge (from 85 to 115
+    /// mm) is read as convex pieces that leave the notch open. A member's
+    /// leg 20 mm wide standing through the plate in the notch, 5 mm clear
+    /// of its three edges, runs into none of them; through the same plate
+    /// without the notch it does (20 mm deep into its edge); a part through
+    /// the notched plate's steel beside the notch still does.
+    #[test]
+    fn a_part_standing_in_a_plates_notch_is_clear_of_its_solid() {
+        let o = |x: f64, y: f64| [x, y, 0.0];
+        let plain = vec![o(0.0, 0.0), o(0.2, 0.0), o(0.2, 0.1), o(0.0, 0.1)];
+        let notched = vec![
+            o(0.0, 0.0),
+            o(0.085, 0.0),
+            o(0.085, 0.025),
+            o(0.115, 0.025),
+            o(0.115, 0.0),
+            o(0.2, 0.0),
+            o(0.2, 0.1),
+            o(0.0, 0.1),
+        ];
+        let through = [0.0, 0.0, 1.0];
+        let leg = |x0: f64, y0: f64, y1: f64| {
+            let at = |z: f64| {
+                vec![
+                    [x0, y0, z],
+                    [x0 + 0.020, y0, z],
+                    [x0 + 0.020, y1, z],
+                    [x0, y1, z],
+                ]
+            };
+            Piece::prism(1, &at(-0.050), &at(0.050)).expect("a box")
+        };
+        let deepest = |outline: &[[f64; 3]], part: &Piece| {
+            let pieces = slab_pieces(0, outline, through, 0.008);
+            assert!(!pieces.is_empty());
+            pieces
+                .iter()
+                .map(|p| depth(p, part, CLASH_TOLERANCE))
+                .fold(f64::NEG_INFINITY, f64::max)
+        };
+        let standing = leg(0.090, -0.010, 0.020);
+        assert!(deepest(&notched, &standing) <= CLASH_TOLERANCE);
+        assert!(deepest(&plain, &standing) > 0.007);
+        assert!(deepest(&notched, &leg(0.150, 0.040, 0.060)) > 0.007);
+        assert!(slab_pieces(0, &notched, through, 0.008).len() > 1);
+    }
+}

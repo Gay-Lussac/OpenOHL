@@ -8,6 +8,37 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-04 (joint layout: a plate's outline notched round a member standing in it — counted against the other face, built, measured, off by default; L34)
+
+- **Decision (2026-12-04):** "Go ahead with recommendations but keep in
+  mind the speed of the calculations" — question 41's recommendation
+  (a): a plate's outline passing a member that stands in its thickness,
+  by a notch or by the plate on the level leg's other face
+  ([the decision's entry](#2026-12-04-decided-the-joint-layouts-open-questions-37-to-50-each-as-recommended-l34);
+  roadmap O44 L34; [theory](../theory/joint-layout.md#a-plates-outline-notched-round-a-member-standing-in-it-question-41-a)).
+- **Counted first:** Counted first on the eight private towers, at every plate the plan refuses because it would run into a part (380 ends left for it by the rows' classes; an upper bound — the holding bolts, the ends' own steel on the other face and the checks not tried): a notch round the parts, never under an end's own leg, would clear the outline of 122 ends; the plate on the flange's other face 24 as it is and 144 with a notch there too; either form 162; neither 214. Of the 48 level or named ends among them a notch reaches 26 and the other face as it is 5. At the 51 joints where it is the only cause a notch reaches every such end at 4, either form at 6. The notch is built; the other face is not.
+- **Built (in active development, not approved yet):**
+  `LayoutSettings::notch_plates` (`ohl-structure-layout run
+  --notch-plates`), `PlatePlan::notches`, the module `notch` (the
+  footprint grown, the outline less it); the run writes the notched
+  outline as the plate's `outline`. The checks read a notched outline:
+  the section symmetric about the member's line at a notch
+  (`plate_checks::notch_width`, conservative), the free length past a
+  notch (`plate_checks::far_edge`, conservative), a bolt's distance to
+  the edges themselves (`joints::bolts_near_edge`). Tests by hand in
+  `notch`, `plate_checks` and `clash`; the layout's test on the
+  invented tower holds the rule to "never fewer ends" (no joint there
+  asks for a notch).
+- **Measured:** Measured on the eight private towers (6 852 joints, one-case load tables) against the step before: with the notch on, joints whole 3 897 → 3 893 (none gained, 4 lost); 35 joints better and 8 worse; ends laid out 13 853 → 13 877; plates 5 630 → 5 629; the ends left because their plate would run into a part 415 → 314 (the only cause at 51 → 32 joints, a cause at 256 → 219), those left because their plate cannot get its holding bolts 586 → 683 (the only cause at 82 → 105 joints, a cause at 288 → 324); clashes left after writing 268 → 272; the run's processor time 2 508 → 2 473 s. A notched plate clears its member but mostly cannot then get its holding bolts: the member standing in it takes their place on the flange. A first form let the notch pass under an end's own leg (clear of its bolts' distances only): 227 ends fewer left for the plate's outline, 241 more for its holding bolts, 12 ends fewer laid out in all, 4 whole joints lost for 2 gained, and its plates' sections read 0 where a member's line passes through the notch — not kept. Without the rule "not where an end can be bolted directly": 4 whole joints lost, none gained, 41 joints better and 17 worse. Four ends at four joints of two towers lie on plates whose outline already had a corner turning inwards: their bolts were measured to the *line* of an edge beyond its end and said too near it; measured to the edge itself they keep their place (4 joints better, none worse, none whole more or fewer; each keeps a clash that is said).
+- **Speed:** 2 508 → 2 473 s with the notch on, 2 527 s with it off (the runs scatter by about 1 %): no cost measured. The structure checks of the eight towers as laid out before (ASCE 10-97, one case each): the same rows at seven towers (the eighth's earlier rows were of another layout and are not compared); no row reads a notched section; their processor time 11.89 → 11.94 s. On the towers laid out with the notch on, 19 check rows read a notched section.
+- **Off by default:** no joint more is whole with it. Still to do for
+  these ends: the notched plate's holding bolts (question 41 (b) after
+  question 49); a before/after picture on an invented joint that asks
+  for a notch.
+- Interfaces: `LayoutSettings::notch_plates`, `PlatePlan::notches`
+  (new). No file format (a plate's `outline` may now be written not
+  convex), core, plugin interface or plugin rule changed.
+
 ## 2026-12-04 (joint checks: the joint's legs by class — riders on a steep hanger, a plate held by nothing, the free length; the core's part measured and not built; L34)
 
 - **Decision (2026-12-04):** "Go ahead with recommendations but keep in

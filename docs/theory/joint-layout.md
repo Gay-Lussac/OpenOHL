@@ -8074,6 +8074,86 @@ The condition decided for it — no bearing row lost, every answer
 stricter or equal — is not met, so the core is unchanged (open
 question 52 in the roadmap).
 
+### A plate's outline notched round a member standing in it (question 41 (a))
+
+**Decision (2026-12-04):** "Go ahead with recommendations but keep in
+mind the speed of the calculations" — question 41's recommendation (a):
+the plate's outline passing a member that stands in its thickness, by a
+notch or by the plate on the level leg's other face. Built, in active
+development (not approved yet).
+
+**Which form.** Counted first on the eight private towers, at every plate the plan refuses because it would run into a part (380 ends left for it by the rows' classes; an upper bound — the holding bolts, the ends' own steel on the other face and the checks not tried): a notch round the parts, never under an end's own leg, would clear the outline of 122 ends; the plate on the flange's other face 24 as it is and 144 with a notch there too; either form 162; neither 214. Of the 48 level or named ends among them a notch reaches 26 and the other face as it is 5. At the 51 joints where it is the only cause a notch reaches every such end at 4, either form at 6. The notch reaches about five times as many ends
+as the other face as it is, and the other face adds 40 ends to it at
+most, each needing the ends moved across the flange: the **notch** is
+built, the other face is not.
+
+**The rule** (`LayoutSettings::notch_plates`, **off by default**;
+`ohl-structure-layout run --notch-plates`). A flat plate's outline that
+stops short of the work point and still runs into a member of the joint
+(or a member's bolt) that no straight cut clears is notched round it:
+the member's footprints in the plate's thickness together, grown by
+half the gap all round, taken out of the outline (`notch::grown`,
+`notch::bite`). A notch is made only where it
+
+- stays clear of every end's own leg on the plate from the flange's toe
+  over its bolts, and of the bolts' end and edge distances (the plate
+  under a leg carries that end's force to the flange);
+- bites the outline from one side: no hole, the plate in one piece;
+- leaves the plate on the flange over half a square of its width;
+- is one of at most three, each round a member — not round another
+  plate, a splice's cover or a part not of the joint;
+- is not asked where an end on the plate can be bolted onto the flange
+  directly instead.
+
+The plate's holding bolts keep the plate's ring from a notch's edges as
+from its outline. The notch's corners are *as cut* (square): a radius
+or a drilled corner is the fabricator's and does not change its size.
+Each notch is said in the run's notes; the outline is written as the
+plate's `outline` — a simple polygon that is no longer convex, no new
+file form — and where the outline as drawn cannot take the notch it is
+left out and the clash check after writing speaks.
+
+**What reads a notched outline.** The plate's 3D solid (cut into
+triangles by its ears), its clash pieces (convex parts: a part standing
+in the notch is clear of them), its area and weight, and the drawing
+read any simple polygon. The checks:
+
+- a bolt's end and edge distances run to the nearest edge, a notch's
+  where that is nearer;
+- the width the net and gross sections cross is no wider than the
+  section **symmetric about the member's line** at a notch's inner
+  corner between the member's last bolt and the joint — twice the
+  smaller distance from the line to the plate's edge or notch
+  (`plate_checks::notch_width`). *Conservative*: the steel beyond the
+  mirror image of the nearer boundary carries nothing, so the section
+  taken has its centre on the force's line and a notch on one side
+  brings no bending in the plate's plane into the check. Where the
+  line passes through a notch the width is 0 and the row says so;
+- plate buckling's free length runs on past a notch to the plate's own
+  edge (`plate_checks::far_edge`); *conservative*: the longer length;
+- a bolt's distance to a notched outline is measured to its edges
+  themselves, not to their lines (`joints::bolts_near_edge`).
+
+A corner counts as turning inwards from about 6° (outlines are written
+in rounded millimetres; of 5 308 written outlines 1 367 have a corner
+turning inwards by a rounding). The code plugins are given the bolt
+groups' distances and widths, not the outline: no plugin rule or
+interface changed. Checked by hand: the notch's area, a second notch, a
+corner taken, a hole and two pieces refused; the symmetric section (70
+mm of a 100 mm plate notched 25 mm deep, 35 mm from the line); the free
+length past a notch; a member's leg standing in the notch clear of the
+plate's solid and 20 mm into the same plate without it.
+
+**Measured.** Measured on the eight private towers (6 852 joints, one-case load tables) against the step before: with the notch on, joints whole 3 897 → 3 893 (none gained, 4 lost); 35 joints better and 8 worse; ends laid out 13 853 → 13 877; plates 5 630 → 5 629; the ends left because their plate would run into a part 415 → 314 (the only cause at 51 → 32 joints, a cause at 256 → 219), those left because their plate cannot get its holding bolts 586 → 683 (the only cause at 82 → 105 joints, a cause at 288 → 324); clashes left after writing 268 → 272; the run's processor time 2 508 → 2 473 s. A notched plate clears its member but mostly cannot then get its holding bolts: the member standing in it takes their place on the flange. A first form let the notch pass under an end's own leg (clear of its bolts' distances only): 227 ends fewer left for the plate's outline, 241 more for its holding bolts, 12 ends fewer laid out in all, 4 whole joints lost for 2 gained, and its plates' sections read 0 where a member's line passes through the notch — not kept. Without the rule "not where an end can be bolted directly": 4 whole joints lost, none gained, 41 joints better and 17 worse. Four ends at four joints of two towers lie on plates whose outline already had a corner turning inwards: their bolts were measured to the *line* of an edge beyond its end and said too near it; measured to the edge itself they keep their place (4 joints better, none worse, none whole more or fewer; each keeps a clash that is said). The structure checks of the eight towers as laid out before (ASCE 10-97, one case each): the same rows at seven towers (the eighth's earlier rows were of another layout and are not compared); no row reads a notched section; their processor time 11.89 → 11.94 s. On the towers laid out with the notch on, 19 check rows read a notched section.
+
+**Why it is off.** No joint more is whole with it and the notched
+plates mostly end at the next refusal; it costs little time. What would
+make it count is the holding bolts of the notched plate — the plate
+grown along the member for them (question 41 (b), waiting for question
+49's form) — and then the checks' rows of those plates read with it.
+No before/after picture yet: no joint of the invented tower asks for a
+notch.
+
 ## The clash check
 
 Every solid at a joint — each member's steel as placed from its cut to
@@ -8164,6 +8244,7 @@ the same towers:
 | Bent plates and plates' holding bolts placed clear of the joint's steel in the plan (L34, open question 47, `LayoutSettings::solids_clear`; `ohl-structure-layout run --no-solids-clear` turns it off) | on | a bent plate, its holding bolts and a flat plate's holding bolts keep clear of the members the plan does not move, in the plan instead of after writing; a bent plate's ends pulled back 10 mm at a time (`BENT_BACK_STEP`) until it is clear. Measured on the eight private towers: joints whole 3 829 → 3 883 (54 gained, none lost); 125 joints better, 41 worse (none whole before); ends 13 748 → 13 830 on 5 557 → 5 647 plates; a clash after writing the only cause at 171 → 111 joints | faster: 3 057 → 2 676 s of processor time (12 % less) |
 | The pieces of a member given one part through a joint are not turned alone by the run's own turns (L34, `LayoutSettings::one_part_kept`; `ohl-structure-layout run --no-one-part-kept` gives the run before) | on | no member written as one piece with two rolls (before: 120 of 6 043 pairs on the eight private towers, 96 of their joints counted whole). Measured: joints whole 3 930 → 3 897 (6 gained, 39 lost); 122 joints better and 150 worse; joints written 5 608 → 5 595; ends laid out 13 980 → 13 853; plates 5 795 → 5 631 (bent 779 → 739, with bolts of their own 5 198 → 5 084); clashes left after writing 320 at 126 joints → 268 at 111; the run's processor time 2 800 → 2 471 s — an honest loss | 12 % less (fewer turns weighed) |
 | A plate grown for its holding bolts wider than the plate as planned (L34, `LayoutSettings::hold_grown_wide`; `ohl-structure-layout run --hold-grown-wide` turns it on) and a plate stopping short of the work point grown too (L34, open question 41 (b), `LayoutSettings::short_grown`; `--short-grown`) | off | more ends laid out, fewer joints whole. Measured together on the eight private towers: joints whole 3 930 → 3 889 (60 gained, 101 lost); 358 joints better and 323 worse; joints written 5 608 → 5 649; ends laid out 13 980 → 14 197; plates 5 795 → 6 144 (with bolts of their own 5 198 → 5 580); the ends left because their plate cannot get its holding bolts 577 → 373; clashes left after writing 320 at 126 joints → 308 at 122; the run's processor time 2 773 → 3 150 s | 14 % more with both on |
+| A plate's outline notched round a member of the joint standing in its thickness (L34, question 41 (a), `LayoutSettings::notch_plates`; `ohl-structure-layout run --notch-plates` turns it on) | off | Measured on the eight private towers (6 852 joints, one-case load tables) against the step before: with the notch on, joints whole 3 897 → 3 893 (none gained, 4 lost); 35 joints better and 8 worse; ends laid out 13 853 → 13 877; plates 5 630 → 5 629; the ends left because their plate would run into a part 415 → 314 (the only cause at 51 → 32 joints, a cause at 256 → 219), those left because their plate cannot get its holding bolts 586 → 683 (the only cause at 82 → 105 joints, a cause at 288 → 324); clashes left after writing 268 → 272; the run's processor time 2 508 → 2 473 s. A notched plate clears its member but mostly cannot then get its holding bolts: the member standing in it takes their place on the flange. | 2 508 → 2 473 s with the notch on, 2 527 s with it off (the runs scatter by about 1 %): no cost measured |
 | A bent plate's flat held by as many bolts as its members have (L34, `LayoutSettings::bent_holds`; `ohl-structure-layout run --no-bent-holds` turns it off) | on | one row of holding bolts along the angle's other leg instead of two bolts and a refusal where the members have more (decision 7). Measured on the eight private towers: joints whole 3 883 → 3 930 (48 gained, 1 lost; 61.7 % of the 6 365 joints the layout can lay out, 61.0 % before); 81 joints better and 4 worse (none of the 4 whole before); joints written 5 588 → 5 608; ends laid out 13 830 → 13 980; plates 5 647 → 5 795 (bent 709 → 779: 3 of the 70 more with three holding bolts, 20 with four, 47 with six); an end on the inner face the only cause at 207 → 151 joints, a cause at 369 → 303 | 3 % more: 2 733 → 2 815 s of processor time on the eight towers |
 | A refused turn weighed once more as a sum over the member's joints (L34, decision 30, `LayoutSettings::flange_sum`) | off | decision 30; measured on the eight private towers: a turn was kept as a sum at 7 members on 2 of the 8 towers (of the roughly 600 members the weighing left without a turn: with most of them a turn lays out no more ends at all, so the sum has nothing to weigh); joints whole 3 455 → 3 457 (2 gained, none lost); 31 joints better (more ends at 19, as many ends on fewer plates at 12) and 9 worse (fewer ends at 9); ends laid out 12 963 → 12 981 (27 gained, 9 lost), plates 5 112 → 5 120, clashes left after writing 210 at 89 joints as before; the run's processor time 3 322 → 4 156 s (a quarter more: every member left is laid out once more). |
 | A level end named by its plane only onto a horizontal on its own side of the work point (L34, decision 29's plate, `LayoutSettings::level_side`) | off | no joint whole more; 3 joints better, 2 worse (eight private towers, 6 852 joints) | none measured |

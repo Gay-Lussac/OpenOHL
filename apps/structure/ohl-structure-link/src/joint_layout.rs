@@ -879,6 +879,28 @@ pub struct LayoutSettings {
     /// plane only (level ends on a level leg); [`PlateBack::All`]: for
     /// every flat plate; [`PlateBack::Off`]: as before.
     pub plate_back: PlateBack,
+    /// O44 L34 (decision 29's plate, question 41 (a); the decision of
+    /// 2026-12-04: *"a plate's outline passing a member that stands in
+    /// its thickness"*): where a plate's outline stopping short of the
+    /// work point still runs into a **member of the joint** (or a member's
+    /// bolt) that no straight cut clears, the outline is **notched** round
+    /// that member — its footprint in the plate's thickness, clear of it
+    /// by half the gap all round, the notch's corners as cut — where the
+    /// notch stays clear of every end's own leg on the plate from the
+    /// flange's toe over its bolts and of the bolts' end and edge
+    /// distances, bites the outline from one side only (no hole, the
+    /// plate in one piece) and the plate still lies on the flange over
+    /// half a square of its width ([`PlatePlan::notches`], said in the
+    /// notes; at most three of them). The plate's holding bolts
+    /// keep their distances from the notch's edges as from the outline's.
+    /// Not where an end on the plate can be bolted onto the flange
+    /// directly instead (that end is laid out without a plate, as before).
+    /// Not round another plate, a splice's cover or a part not of the
+    /// joint. Off: as before (the ends left for a hand detail). **Off by
+    /// default** (measured: the notched plates clear their members but
+    /// most cannot then get their holding bolts, and no joint more is
+    /// whole — see the theory page).
+    pub notch_plates: bool,
     /// O44 L34 step 3 (decision 7 of 2026-11-28: a plate's
     /// holding bolts *"at least the members' bolts on the larger side"*; a
     /// plate that cannot get them is not planned). On by default since it
@@ -1193,6 +1215,7 @@ impl Default for LayoutSettings {
             level_near_not: BTreeSet::new(),
             level_side: false,
             plate_back: PlateBack::Off,
+            notch_plates: false,
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,
             pull_flat: PULL_FLAT_START,
@@ -1618,6 +1641,13 @@ pub struct PlatePlan {
     /// axes, m) and, in the plate's plane, the normal towards the part cut
     /// away (unit). Applied where the run writes the outline.
     pub cuts: Vec<([f64; 3], [f64; 3])>,
+    /// (O44 L34, question 41 (a), [`LayoutSettings::notch_plates`])
+    /// Notches of that short outline, each round a member of the joint
+    /// standing in the plate's thickness: the notch's corners (convex;
+    /// structure axes, m, in the plate's plane) — the member's footprint
+    /// grown by half the gap. Applied where the run writes the outline
+    /// (the outline is then no longer convex).
+    pub notches: Vec<Vec<[f64; 3]>>,
     /// Between the angles of the built-up member it is on (L15, the
     /// record's `between`): on the back of one of them, as thick as the gap.
     pub between: bool,
@@ -2610,6 +2640,7 @@ fn bent_over(
         hold: Some(hold),
         short: false,
         cuts: Vec::new(),
+        notches: Vec::new(),
         between: false,
         also: None,
     };
@@ -2639,6 +2670,7 @@ fn bent_over(
         hold: None,
         short: false,
         cuts: Vec::new(),
+        notches: Vec::new(),
         between: false,
         also: None,
     };
@@ -2822,6 +2854,9 @@ struct HoldRoom<'a> {
     seams: Vec<([f64; 2], [f64; 2])>,
     /// The plate's outline as it will be drawn (convex).
     poly: &'a [[f64; 2]],
+    /// (O44 L34, question 41 (a)) Its notches (convex): a bolt keeps the
+    /// plate's ring from each, as from the outline.
+    notches: &'a [Vec<[f64; 2]>],
     /// (L15) The members its bolts pass through (a plate between a built-up
     /// member's angles: that member and those in line with it), not in
     /// their way.
@@ -2921,6 +2956,9 @@ fn plate_holds(
         ];
         sat2(&sq, p) <= 0.0
     };
+    // (Notched: inside the outline and the ring away from every notch.)
+    let inside =
+        |q: [f64; 2]| -> bool { inside(q) && room.notches.iter().all(|n| off_poly(q, n, ring)) };
     // (A seam: on the flat plate's side of it — the run cuts the plate
     // there —, its plate's thickness and bend beside it.)
     let t0 = s.plate_planned(x0.own_t);
@@ -3222,6 +3260,10 @@ pub(crate) fn hold_refused(sets: &BTreeSet<u32>, none: bool) -> String {
 #[derive(Clone, Copy)]
 struct HoldAt<'a> {
     poly: Option<&'a [[f64; 2]]>,
+    /// (O44 L34, question 41 (a)) The plate's notches (in its plane's
+    /// axes, convex): its holding bolts keep their distances from them as
+    /// from its outline.
+    notches: &'a [Vec<[f64; 2]>],
     seams3: &'a [([f64; 3], [f64; 3])],
     laid_cut: &'a BTreeMap<String, f64>,
     /// (L9) What a plate's outline (in its plane's axes) would run into
@@ -3670,6 +3712,7 @@ fn hold_flat_as(
             })
             .collect(),
         poly,
+        notches: at.notches,
         through: if flat.between {
             let host = j.arrivals.iter().find(|a| a.member == x0.host);
             j.arrivals
@@ -6199,6 +6242,8 @@ fn plan_avoiding(
             let mut pulled_back: Option<(Vec<Placed>, f64)> = None;
             let mut cuts: Vec<([f64; 3], [f64; 3])> = Vec::new();
             let mut short_poly: Option<Vec<[f64; 2]>> = None;
+            // (O44 L34, question 41 (a)) Its notches, in its plane's axes.
+            let mut notches2: Vec<Vec<[f64; 2]>> = Vec::new();
             // L2 (b), 2026-11-20: the plate as it will be drawn (round the
             // work point, the legs over their bolts with their end and edge
             // distances, and the flange under it as far as those reach, cut
@@ -6357,6 +6402,44 @@ fn plan_avoiding(
                             }
                         }
                     }
+                    // (O44 L34, question 41 (a)) Still not clear: its
+                    // short outline notched round the members standing in
+                    // its thickness ([`LayoutSettings::notch_plates`]).
+                    // Not where an end on it can be bolted onto the
+                    // flange directly instead (below): that end is then
+                    // laid out without a plate, as before.
+                    let direct_instead = s.clash_tries
+                        && orig
+                            .iter()
+                            .any(|p| placed.iter().any(|q| q.k == p.k) && landed.contains(&p.k));
+                    if got.is_none()
+                        && s.notch_plates
+                        && !direct_instead
+                        && let Some((poly, ns, round)) =
+                            notched_outline(&strips, &placed, s.gap, x0, &|poly| {
+                                plate_hits_all(
+                                    x0, &on, j, &pieces, &fixed, &excused, &laid3, poly, thickness,
+                                )
+                            })
+                    {
+                        plan.notes.push(format!(
+                            "a plate on {} for {}: {PLATE_NOTCHED} {} (standing in the plate's \
+                             thickness; the notch clear of it by {} all round, its corners as \
+                             cut, never under an end's own leg nor within a bolt's distances; \
+                             L34, decision 29)",
+                            x0.host,
+                            placed
+                                .iter()
+                                .filter(|p| strips[p.k].tilted.is_none())
+                                .map(|p| strips[p.k].member.as_str())
+                                .collect::<Vec<_>>()
+                                .join(", "),
+                            round.join(" and "),
+                            mm_text(s.gap / 2.0),
+                        ));
+                        got = Some((poly, Vec::new()));
+                        notches2 = ns;
+                    }
                     if let Some((poly, lines)) = got {
                         short = true;
                         hit = None;
@@ -6457,6 +6540,13 @@ fn plan_avoiding(
                 .map(|p| strips[p.k].member.clone())
                 .collect();
             let first = &strips[placed[0].k];
+            // (The plane's axes the notches are given in: the first flat
+            // end's, as the outline's.)
+            let x0s = placed
+                .iter()
+                .map(|p| &strips[p.k])
+                .find(|x| x.tilted.is_none())
+                .unwrap_or(first);
             // On an inner face the plate keeps clear of the angle's other
             // leg and its root (its heel line that far across).
             let heel = if first.inside {
@@ -6478,6 +6568,19 @@ fn plan_avoiding(
                 hold: None,
                 short,
                 cuts,
+                notches: notches2
+                    .iter()
+                    .map(|n| {
+                        n.iter()
+                            .map(|q| {
+                                add(
+                                    add(add(j.position, x0s.heel3), scale(x0s.x3, q[0])),
+                                    scale(x0s.y3, q[1]),
+                                )
+                            })
+                            .collect()
+                    })
+                    .collect(),
                 between: between.is_some(),
                 also: None,
             };
@@ -6555,6 +6658,7 @@ fn plan_avoiding(
                     hold: None,
                     short: false,
                     cuts: Vec::new(),
+                    notches: Vec::new(),
                     between: false,
                     also: None,
                 });
@@ -6721,7 +6825,15 @@ fn plan_avoiding(
                 let tp = flat.thickness;
                 let clear = |poly: &[[f64; 2]]| -> Option<String> {
                     let x0 = x0?;
-                    plate_hits(x0, &on, j, &pieces, &fixed, &excused, &laid3, poly, tp).map(|h| h.0)
+                    if notches2.is_empty() {
+                        return plate_hits(x0, &on, j, &pieces, &fixed, &excused, &laid3, poly, tp)
+                            .map(|h| h.0);
+                    }
+                    // (Notched: what stands in a notch is clear of it.)
+                    plate_hits_all(x0, &on, j, &pieces, &fixed, &excused, &laid3, poly, tp)
+                        .into_iter()
+                        .find(|h| !notches2.iter().any(|n| in_notch(&h.2, n)))
+                        .map(|h| h.0)
                 };
                 let key = hold_key(&flat, x0);
                 let in_line = match x0 {
@@ -6738,6 +6850,7 @@ fn plan_avoiding(
                     s,
                     HoldAt {
                         poly: short_poly.as_deref(),
+                        notches: &notches2,
                         seams3: &seams3,
                         laid_cut: &laid_cut,
                         clear: &clear,
@@ -7259,6 +7372,7 @@ fn level_holds(
             || pl.between
             || pl.outline.is_some()
             || pl.also.is_some()
+            || !pl.notches.is_empty()
         {
             continue;
         }
@@ -7463,6 +7577,7 @@ fn level_holds(
             ends: pb.iter().collect(),
             seams: Vec::new(),
             poly: &poly_b,
+            notches: &[],
             through: BTreeSet::new(),
             // (L22: the bolts onto the second holder not yet kept clear of
             // what the plan lays out after the plate — the check after
@@ -11828,6 +11943,99 @@ pub const PLATE_BACK: &str = "its ends pulled back";
 /// level; the program's value, as [`LEVEL_NEAR_OFF`]).
 pub const PLATE_LEVEL_OFF: f64 = 10.0;
 
+/// The words of the note of a plate's outline notched round a member
+/// standing in its thickness (O44 L34, [`LayoutSettings::notch_plates`]).
+pub const PLATE_NOTCHED: &str = "its outline notched round";
+
+/// How many notches a plate's outline may take (O44 L34, question 41 (a):
+/// the program's bound, not a standard's — one for each member standing in
+/// it).
+pub const NOTCH_TRIES: usize = 3;
+
+/// Whether the convex footprint `foot` lies within the convex `notch`
+/// (every corner, to a hundredth of a millimetre).
+fn in_notch(foot: &[[f64; 2]], notch: &[[f64; 2]]) -> bool {
+    let n = notch.len();
+    let sg = crate::notch::area2(notch).signum();
+    n >= 3
+        && foot.iter().all(|q| {
+            (0..n).all(|i| {
+                let (a, b) = (notch[i], notch[(i + 1) % n]);
+                let e = sub2(b, a);
+                let l = dot2(e, e).sqrt();
+                l < 1e-12 || sg * (e[0] * (q[1] - a[1]) - e[1] * (q[0] - a[0])) / l >= -1e-5
+            })
+        })
+}
+
+/// What a plate's outline runs into, for [`notched_outline`]: each part's
+/// words, whether a notch may pass round it (a member of the joint or a
+/// member's bolt) and its footprint.
+type Hits<'a> = &'a dyn Fn(&[[f64; 2]]) -> Vec<(String, bool, Vec<[f64; 2]>)>;
+
+/// O44 L34 (question 41 (a), [`LayoutSettings::notch_plates`]): the short
+/// outline of the ends `placed` (in `x0`'s plane) **notched** round the
+/// members of the joint standing in its thickness — the outline itself
+/// (convex, as planned without them), the notches (convex: each member's
+/// footprints together, grown by half the gap) and the members' words.
+/// None where it is clear without one, where it runs into something no
+/// notch passes round (another plate, a cover), where a notch would pass
+/// under an end's own leg between the flange's toe and its last bolt or
+/// take a bolt's end or edge distance (each end's own [`Outline::Core`]
+/// kept whole: the plate under the leg carries the end's force to the
+/// flange), be a hole, cut the plate in two or leave it
+/// on the flange over less than half a square of its width, or more than
+/// [`NOTCH_TRIES`] are asked.
+#[allow(clippy::type_complexity)]
+fn notched_outline(
+    strips: &[Strip],
+    placed: &[Placed],
+    gap: f64,
+    x0: &Strip,
+    hits: Hits<'_>,
+) -> Option<(Vec<[f64; 2]>, Vec<Vec<[f64; 2]>>, Vec<String>)> {
+    let poly = plate_outline2(strips, placed, gap, Outline::Short);
+    if poly.len() < 3 {
+        return None;
+    }
+    let all = hits(&poly);
+    if all.is_empty() || all.iter().any(|h| !h.1) {
+        return None;
+    }
+    // One notch for each part: its footprints together.
+    let mut parts: Vec<(String, Vec<[f64; 2]>)> = Vec::new();
+    for (name, _, foot) in all {
+        match parts.iter_mut().find(|p| p.0 == name) {
+            Some(p) => p.1.extend(foot),
+            None => parts.push((name, foot)),
+        }
+    }
+    if parts.len() > NOTCH_TRIES {
+        return None;
+    }
+    let cores: Vec<Vec<[f64; 2]>> = placed
+        .iter()
+        .filter(|p| strips[p.k].tilted.is_none())
+        .map(|p| plate_outline2(strips, std::slice::from_ref(p), gap, Outline::Core))
+        .collect();
+    let mut cut = poly.clone();
+    let mut notches = Vec::with_capacity(parts.len());
+    let mut names = Vec::with_capacity(parts.len());
+    for (name, feet) in parts {
+        let n = crate::notch::grown(&crate::joint_sheet::hull(feet), gap / 2.0);
+        if n.len() < 3 || cores.iter().any(|c| c.len() >= 3 && sat2(c, &n) > 0.0) {
+            return None;
+        }
+        match crate::notch::bite(&cut, &n) {
+            crate::notch::Bite::Notched(p) => cut = p,
+            _ => return None,
+        }
+        notches.push(n);
+        names.push(name);
+    }
+    on_flange(&cut, x0).then_some((poly, notches, names))
+}
+
 /// Which outline [`plate_outline2`] works out.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Outline {
@@ -11918,9 +12126,79 @@ fn plate_hits(
     poly: &[[f64; 2]],
     tp: f64,
 ) -> Option<(String, Vec<[f64; 2]>)> {
+    let mut first = None;
+    plate_hits_each(
+        x0,
+        on,
+        j,
+        pieces,
+        fixed,
+        excused,
+        laid3,
+        poly,
+        tp,
+        &mut |name, _, foot| {
+            first = Some((name, foot));
+            false
+        },
+    );
+    first
+}
+
+/// [`plate_hits`], every part the outline runs into (O44 L34, question 41
+/// (a)): its words, whether it is a member of the joint or a member's bolt
+/// (what a notch may pass round; its words then the member's alone), and
+/// its footprint.
+#[allow(clippy::too_many_arguments)]
+fn plate_hits_all(
+    x0: &Strip,
+    on: &BTreeSet<&str>,
+    j: &JointDetail,
+    pieces: &[(crate::ClashPart, Vec<[f64; 3]>)],
+    fixed: &BTreeSet<String>,
+    excused: &BTreeSet<String>,
+    laid3: &[Laid3],
+    poly: &[[f64; 2]],
+    tp: f64,
+) -> Vec<(String, bool, Vec<[f64; 2]>)> {
+    let mut all = Vec::new();
+    plate_hits_each(
+        x0,
+        on,
+        j,
+        pieces,
+        fixed,
+        excused,
+        laid3,
+        poly,
+        tp,
+        &mut |name, member, foot| {
+            all.push((member.clone().unwrap_or(name), member.is_some(), foot));
+            true
+        },
+    );
+    all
+}
+
+/// [`plate_hits`]' parts one by one, given to `each` (the part's words,
+/// the member where it is a member of the joint or a member's bolt, its
+/// footprint) until it answers false.
+#[allow(clippy::too_many_arguments)]
+fn plate_hits_each(
+    x0: &Strip,
+    on: &BTreeSet<&str>,
+    j: &JointDetail,
+    pieces: &[(crate::ClashPart, Vec<[f64; 3]>)],
+    fixed: &BTreeSet<String>,
+    excused: &BTreeSet<String>,
+    laid3: &[Laid3],
+    poly: &[[f64; 2]],
+    tp: f64,
+    each: &mut dyn FnMut(String, Option<String>, Vec<[f64; 2]>) -> bool,
+) {
     use crate::ClashPart;
     if poly.len() < 3 {
-        return None;
+        return;
     }
     let find = |m: &str| j.arrivals.iter().find(|a| a.member == m);
     let host = find(&x0.host);
@@ -11938,7 +12216,7 @@ fn plate_hits(
     // one it lies on is under its face, or beyond its heel's cut).
     let built = host.is_some_and(|h| h.profile.as_ref().is_some_and(|q| !q.parts.is_empty()));
     for (part, pts) in pieces {
-        let name = match part {
+        let (name, member) = match part {
             ClashPart::Member(m) | ClashPart::Bolt { member: m, .. } => {
                 let own_steel = built && matches!(part, ClashPart::Member(_)) && host_run(m);
                 if on.contains(m.as_str())
@@ -11949,33 +12227,39 @@ fn plate_hits(
                     continue;
                 }
                 if own_steel && x0.between.is_some() {
-                    format!("{m}'s steel in the gap between its angles")
+                    (format!("{m}'s steel in the gap between its angles"), None)
                 } else if own_steel {
-                    format!(
-                        "{m}'s other angle (built up: a plate between its angles is laid out \
-                         only for ends across the gap)"
+                    (
+                        format!(
+                            "{m}'s other angle (built up: a plate between its angles is laid \
+                             out only for ends across the gap)"
+                        ),
+                        None,
                     )
                 } else {
-                    part.words()
+                    (part.words(), Some(m.clone()))
                 }
             }
-            ClashPart::Plate(_) | ClashPart::Cover(..) => part.words(),
+            ClashPart::Plate(_) | ClashPart::Cover(..) => (part.words(), None),
             // (L21) As above: not fixed steel to plan round.
             ClashPart::PlateBolt { .. } => continue,
         };
-        if let Some(f) = hit(pts) {
-            return Some((name, f));
+        if let Some(f) = hit(pts)
+            && !each(name, member, f)
+        {
+            return;
         }
     }
     for (m, _, pts) in laid3 {
         if on.contains(m.as_str()) || host_run(m) {
             continue;
         }
-        if let Some(f) = hit(pts) {
-            return Some((m.clone(), f));
+        if let Some(f) = hit(pts)
+            && !each(m.clone(), Some(m.clone()), f)
+        {
+            return;
         }
     }
-    None
 }
 
 /// How deep two convex polygons (2D) overlap: the least overlap of their
