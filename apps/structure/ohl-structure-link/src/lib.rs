@@ -169,6 +169,8 @@ pub(crate) mod astride;
 mod astride_face_tests;
 #[cfg(test)]
 mod astride_tests;
+#[cfg(test)]
+mod grown_clear_tests;
 mod quantities;
 mod run;
 pub mod shared_bolt;

@@ -407,6 +407,21 @@ pub struct LayoutSettings {
     /// [`LayoutSettings::hold_grown_wide`], measured together). Off: the
     /// files the same byte for byte.
     pub short_grown: bool,
+    /// O44 L34 (open question 41 (b), its first step): a plate grown for
+    /// its holding bolts by [`LayoutSettings::hold_grown_wide`] or
+    /// [`LayoutSettings::short_grown`] grows **only as far as its outline
+    /// stays clear** of the joint's members and of the plates laid out
+    /// before it, and only towards the side along the member that is
+    /// clear (each side as far as it stays clear, found to the program's
+    /// search step); where neither side is clear it is not grown by those
+    /// rules — the plate planned as without them. The plates planned after
+    /// it then keep clear of its grown outline (before: of its outline as
+    /// planned; the clash check after writing found the rest). Before:
+    /// grown the same length both ways, the outline round the bolts tested
+    /// afterwards, the plate refused where it was not clear. **Off by
+    /// default** (theory page: measured). Off: the files the same byte for
+    /// byte.
+    pub grown_clear: bool,
     /// L8, 2026-11-21 (L7's proposal 3): a member the run names what it
     /// bolts onto in its planning copy (so that its leg and turn are those
     /// on that member) but does not lay out is drawn without that name
@@ -1269,6 +1284,7 @@ impl Default for LayoutSettings {
             lapped_clear: true,
             hold_grown_wide: false,
             short_grown: false,
+            grown_clear: false,
             as_drawn: true,
             partner_bolts: true,
             reach_clear: true,
@@ -1367,6 +1383,7 @@ impl LayoutSettings {
             lapped_clear: false,
             hold_grown_wide: false,
             short_grown: false,
+            grown_clear: false,
             gusset_practice: false,
             bent_built_up: false,
             astride_face: false,
@@ -3514,6 +3531,7 @@ fn hold_flat(
     j: &JointDetail,
     s: &LayoutSettings,
     at: HoldAt<'_>,
+    drawn: &mut Option<Vec<[f64; 2]>>,
 ) -> Option<(usize, Vec<[f64; 2]>)> {
     let mut said = Vec::new();
     // (The plate as planned says which test refuses its bolts only where
@@ -3529,6 +3547,7 @@ fn hold_flat(
         s,
         at,
         (0, !grows),
+        drawn,
     );
     if as_planned.is_some() || !grows {
         notes.extend(said);
@@ -3548,6 +3567,7 @@ fn hold_flat(
         s,
         at,
         (1, true),
+        drawn,
     );
     if got.is_some() {
         grown.push(format!(
@@ -3632,8 +3652,46 @@ fn hold_need(strips: &[Strip], placed: &[Placed]) -> usize {
     side(true).max(side(false)).max(2)
 }
 
+/// (O44 L34, [`LayoutSettings::grown_clear`]) The step to which a plate
+/// grown for its holding bolts is grown each way as far as it stays clear:
+/// the holding bolts' own search step (2 mm).
+const GROW_STEP: f64 = 0.002;
+
+/// (O44 L34, [`LayoutSettings::grown_clear`]) How far a plate grown for its
+/// holding bolts may grow one way, up to `reach`, with `clear` telling
+/// whether it stays clear grown by so much: all of `reach` where that is
+/// clear; none where it is not clear even ungrown; else the longest growth
+/// found clear, to [`GROW_STEP`] (halving the range between the longest
+/// clear and the shortest not; *an assumption*: what it runs into stands
+/// farther out the more it grows).
+pub(crate) fn clear_reach(reach: f64, mut clear: impl FnMut(f64) -> bool) -> Option<f64> {
+    if clear(reach) {
+        return Some(reach);
+    }
+    if !clear(0.0) {
+        return None;
+    }
+    let (mut a, mut b) = (0.0, reach);
+    while b - a > GROW_STEP {
+        let mid = (a + b) / 2.0;
+        if clear(mid) {
+            a = mid;
+        } else {
+            b = mid;
+        }
+    }
+    Some(a)
+}
+
+/// (O44 L34, [`LayoutSettings::grown_clear`]) Said where a plate grown by
+/// question 41 (b)'s two rules finds no way along its member that stays
+/// clear.
+pub const GROWN_NOT_CLEAR: &str = "grown only where its outline stays clear, L34 question 41 (b)";
+
 /// [`hold_flat`] with the plate as planned, or (`grow`) grown along the
-/// member it lies on.
+/// member it lies on; `drawn` (with [`LayoutSettings::grown_clear`], a
+/// plate grown by question 41 (b)'s two rules that got its bolts): its
+/// outline drawn round them, for the plates planned after it.
 #[allow(clippy::too_many_arguments)]
 fn hold_flat_as(
     flat: &mut PlatePlan,
@@ -3645,6 +3703,7 @@ fn hold_flat_as(
     s: &LayoutSettings,
     at: HoldAt<'_>,
     (reaches, why): (u8, bool),
+    drawn: &mut Option<Vec<[f64; 2]>>,
 ) -> Option<(usize, Vec<[f64; 2]>)> {
     // (Grown along the member: by `reaches` times its reach; 0: as
     // planned.)
@@ -3766,6 +3825,9 @@ fn hold_flat_as(
                 })
             });
     let grows = flat.between || level || grow;
+    // (O44 L34, [`LayoutSettings::grown_clear`]) Grown by question 41 (b)'s
+    // two rules, each way only as far as it stays clear.
+    let by_rules = grow && s.grown_clear && (s.hold_grown_wide || flat.short);
     let poly = if grows && poly.len() >= 3 {
         let [_, spacing, _] = s.defaults.of(x0.d);
         // (L34, grown for its holding bolts: room for as many as asked.)
@@ -3780,56 +3842,124 @@ fn hold_flat_as(
             .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), q| {
                 (lo.min(q[0]), hi.max(q[0]))
             });
-        let ylo = poly.iter().map(|q| q[1]).fold(f64::INFINITY, f64::min);
+        let ylo0 = poly.iter().map(|q| q[1]).fold(f64::INFINITY, f64::min);
         // (O44 L34, [`LayoutSettings::hold_grown_wide`]) Grown for its
         // holding bolts: no bound past the heel on an outer face (an
         // inner face: from the root).
-        let ylo = if grow && s.hold_grown_wide {
-            ylo.min(if x0.inside { x0.t + x0.r } else { -reach })
+        let wide = grow && s.hold_grown_wide;
+        let ylo = if wide {
+            ylo0.min(if x0.inside { x0.t + x0.r } else { -reach })
         } else {
-            ylo
+            ylo0
         };
         // (And past the flange's toe by what the bolts' distances in the
         // plate ask beyond their edge distance in the flange: the room
         // no bound there — the gauge lines stay on the flange, the plate
         // drawn round the bolts.)
-        let yhi = if grow && s.hold_grown_wide {
-            x0.width + reach
-        } else {
-            x0.width
-        };
-        let mut pts = poly.to_vec();
-        for xq in [lo - reach, hi + reach] {
-            pts.push([xq, ylo]);
-            pts.push([xq, yhi]);
-        }
-        let mut room = crate::joint_sheet::hull(pts);
-        // (O44 L34, [`LayoutSettings::short_grown`]) A plate stopping
-        // short of the work point: grown within its straight cuts and
-        // the seams' sides only.
-        if grow && flat.short {
-            let to2 = |q: [f64; 3]| {
-                let d = sub(sub(q, j.position), x0.heel3);
-                [dot(d, x0.x3), dot(d, x0.y3)]
-            };
-            if let Some(rc) = &flat.reach {
-                for (at, side) in &rc.keep_to {
-                    let a2 = to2(*at);
-                    let s2 = [dot(*side, x0.x3), dot(*side, x0.y3)];
-                    room = clip(&room, |q| dot2(sub2(q, a2), s2) + 1e-9);
+        let yhi = if wide { x0.width + reach } else { x0.width };
+        // The room grown by `ends` (towards the work point's side of the
+        // plate's start along the member, and past its other end; none: not
+        // grown that way) between `ys` across the flange.
+        let room_of = |ends: [Option<f64>; 2], (ylo, yhi): (f64, f64)| -> Vec<[f64; 2]> {
+            let mut pts = poly.to_vec();
+            for xq in [ends[0].map(|e| lo - e), ends[1].map(|e| hi + e)]
+                .into_iter()
+                .flatten()
+            {
+                pts.push([xq, ylo]);
+                pts.push([xq, yhi]);
+            }
+            let mut room = crate::joint_sheet::hull(pts);
+            // (O44 L34, [`LayoutSettings::short_grown`]) A plate stopping
+            // short of the work point: grown within its straight cuts and
+            // the seams' sides only.
+            if grow && flat.short {
+                let to2 = |q: [f64; 3]| {
+                    let d = sub(sub(q, j.position), x0.heel3);
+                    [dot(d, x0.x3), dot(d, x0.y3)]
+                };
+                if let Some(rc) = &flat.reach {
+                    for (at, side) in &rc.keep_to {
+                        let a2 = to2(*at);
+                        let s2 = [dot(*side, x0.x3), dot(*side, x0.y3)];
+                        room = clip(&room, |q| dot2(sub2(q, a2), s2) + 1e-9);
+                    }
+                }
+                for (at, n) in &flat.cuts {
+                    room = clip(&room, |q| {
+                        let q3 = add(
+                            add(add(j.position, x0.heel3), scale(x0.x3, q[0])),
+                            scale(x0.y3, q[1]),
+                        );
+                        -dot(sub(q3, *at), *n)
+                    });
                 }
             }
-            for (at, n) in &flat.cuts {
-                room = clip(&room, |q| {
-                    let q3 = add(
-                        add(add(j.position, x0.heel3), scale(x0.x3, q[0])),
-                        scale(x0.y3, q[1]),
-                    );
-                    -dot(sub(q3, *at), *n)
-                });
+            room
+        };
+        // (O44 L34, [`LayoutSettings::grown_clear`]) Grown by the two rules
+        // (wider, or a plate stopping short of the work point): each way
+        // along the member only as far as the outline its bolts could be
+        // drawn with there stays clear of what the plate could run into
+        // (the joint's members and the plates laid out before it) — the
+        // room grown that way across the band its bolts may take on the
+        // flange (clear of its heel's leg and root by the nut, the edge
+        // distance from its toe) and the plate's distances round them
+        // (*on the safe side*: as wide as any row could make it), the
+        // longest such growth to the holding bolts' search step; a way not
+        // clear even ungrown: not grown that way. Neither way: not grown
+        // by the two rules (a plate stopping short: not at all; else the
+        // room without `hold_grown_wide`), said.
+        grown_room = if by_rules {
+            const N: f64 = 16.0;
+            let ring = keep_ring.max(if flat.short {
+                at.host_keep.map_or(0.0, |(e, d)| e.max(d))
+            } else {
+                0.0
+            }) / (std::f64::consts::PI / N).cos();
+            let band = (
+                (x0.t + x0.r + x0.nut - ring).max(ylo),
+                (x0.width - x0.edge + ring).min(yhi),
+            );
+            let mut by: Option<String> = None;
+            let mut side = |k: usize| -> Option<f64> {
+                clear_reach(reach, |e: f64| -> bool {
+                    let mut ends = [None, None];
+                    ends[k] = Some(e);
+                    match (at.clear)(&room_of(ends, band)) {
+                        None => true,
+                        Some(b) => {
+                            by.get_or_insert(b);
+                            false
+                        }
+                    }
+                })
+            };
+            let ends = [side(0), side(1)];
+            if ends.iter().any(Option::is_some) {
+                room_of(ends, (ylo, yhi))
+            } else if flat.short {
+                notes.push(format!(
+                    "a plate on {} stopping short of the work point: no provisional bolts of its \
+                     own onto {} — either way along it its outline would run into {} \
+                     ({GROWN_NOT_CLEAR}); how it is held not checked (lay them out by hand)",
+                    x0.host,
+                    x0.host,
+                    by.unwrap_or_default()
+                ));
+                return None;
+            } else {
+                notes.push(format!(
+                    "a plate on {}: grown along it no wider than the plate as planned — wider, \
+                     either way its outline would run into {} ({GROWN_NOT_CLEAR})",
+                    x0.host,
+                    by.unwrap_or_default()
+                ));
+                room_of([Some(reach), Some(reach)], (ylo0, x0.width))
             }
-        }
-        grown_room = room;
+        } else {
+            room_of([Some(reach), Some(reach)], (ylo, yhi))
+        };
         &grown_room
     } else {
         poly
@@ -4027,6 +4157,9 @@ fn hold_flat_as(
             ));
             return None;
         }
+        if by_rules {
+            *drawn = Some(grown);
+        }
     }
     // (L9) A plate stopping short of the work point: its outline as
     // `joints` will draw it with them — round its members' legs from the
@@ -4090,6 +4223,9 @@ fn hold_flat_as(
                 x0.host, x0.host
             ));
             return None;
+        }
+        if by_rules {
+            *drawn = Some(grown);
         }
     }
     let host = j.arrivals.iter().find(|a| a.member == x0.host);
@@ -7134,6 +7270,9 @@ fn plan_avoiding(
             // (Not where the run's guard plans the joint as before: the
             // after-writing checks found it laid out worse.)
             let notes_before = plan.notes.len();
+            // (O44 L34, [`LayoutSettings::grown_clear`]) Its outline grown
+            // round its holding bolts by question 41 (b)'s two rules.
+            let mut drawn: Option<Vec<[f64; 2]>> = None;
             if s.hold_plates && (!ctx.plain || s.holds_required) {
                 let excused: BTreeSet<String> = plan.hand_members.iter().cloned().collect();
                 let on: BTreeSet<&str> =
@@ -7224,6 +7363,7 @@ fn plan_avoiding(
                         share: other.as_ref().map(|o| o.2.as_slice()),
                         more: key.as_ref().and_then(|k| more.get(k)).copied().unwrap_or(0),
                     },
+                    &mut drawn,
                 );
                 // (O44 L34, [`LayoutSettings::hold_shared_more`]) No row
                 // for this plate, and the plate on the flange's other
@@ -7342,12 +7482,15 @@ fn plan_avoiding(
                 plate_of.insert(*k, plan.plates.len());
                 plan.plates.push(w);
             }
+            // (O44 L34, [`LayoutSettings::grown_clear`]) A plate grown by
+            // question 41 (b)'s two rules: the planes after it keep clear
+            // of its grown outline.
             laid3.extend(solids_of(
                 &strips,
                 &placed,
                 thickness,
                 s,
-                short_poly.as_deref(),
+                drawn.as_deref().or(short_poly.as_deref()),
             ));
             if let Some(r) = hold_recs.last_mut()
                 && r.own.start == own_from

@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-05 (joint layout: a grown plate kept to the side that is clear — question 41 (b)'s first step built, measured, off by default; L34)
+
+- **Decision (2026-12-04):** "Go ahead with recommendations" — question
+  41 (b): first a plate grown only as far as its outline stays clear,
+  towards the side that is clear, then the turns weighed without the
+  growth. **Built** (in active development, not approved yet;
+  [theory](../theory/joint-layout.md#a-grown-plate-kept-to-the-side-that-is-clear-question-41-b-first-step)):
+  `LayoutSettings::grown_clear`, `ohl-structure-layout run
+  --grown-clear` — a plate grown by `hold_grown_wide` or `short_grown`
+  grows each way only as far as the outline its holding bolts could be
+  drawn with stays clear, not at all where neither way is; the plates
+  after it keep clear of its grown outline. No file format, check,
+  core, interface or plugin rule changed.
+- **Measured and left off:** on the eight private towers against the
+  defaults (4 093 whole), the two rules alone 4 080 whole (49 gained,
+  62 lost), with `grown_clear` 4 041 (41 gained, 93 lost); processor
+  time 4 050 → 4 203 s (4 %). Of the 62 joints the two rules lose, 60
+  have an end turned otherwise: the next step is the turns weighed on
+  plans without the growth.
+
 ## 2026-12-05 (joint layout: the plates still failing — their words corrected, a flat plate no listed thickness makes pass left for a hand detail; question 39; L34)
 
 - **Decision (2026-12-04):** "Go ahead with recommendations but keep in

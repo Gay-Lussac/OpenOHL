@@ -6203,6 +6203,32 @@ only where it helps):
     layout rule only: no file format, check, core, interface or plugin
     rule changed.
 
+  - [x] (2026-12-05) **Question 41 (b), first step: a grown plate kept
+    to the side that is clear** — in active development, not approved
+    yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-grown-plate-kept-to-the-side-that-is-clear-question-41-b-first-step);
+    `LayoutSettings::grown_clear`, **off by default**;
+    `ohl-structure-layout run --hold-grown-wide --short-grown
+    --grown-clear` turns it on with the two rules). A plate grown by
+    the two rules of (b) grows along its member each way only as far
+    as the outline its holding bolts could be drawn with stays clear
+    of the joint's members and the plates laid out before it (found
+    to 2 mm), not at all where neither way is clear; the plates
+    planned after it keep clear of its grown outline. Measured on the
+    eight private towers against the defaults (4 093 whole): the two
+    rules alone 4 080 (49 gained, 62 lost); with `grown_clear` 4 041
+    (41 gained, 93 lost; against the two rules alone 8 gained, 47
+    lost — at 22 a plate refused in the plan for running into a part,
+    at 22 two plates or a plate and a holding bolt's head still
+    running into each other after writing); 410 joints better and 274
+    worse; joints written 5 876 → 5 940; ends laid out 14 361 →
+    14 613; plates 6 080 → 6 313; clashes left after writing 335 at
+    145 joints → 395 at 169; the run's processor time 4 050 → 4 203 s
+    (4 % more, side by side with the defaults). Off: it loses more
+    whole joints than the two rules alone. At 60 of the 62 joints the
+    two rules lose, an end is turned otherwise than without them: the
+    growth is not where they lose, the turns are (question 41 (b)'s
+    second step). A layout rule only: no file format, check, core,
+    interface or plugin rule changed.
   - [x] (2026-12-05) **Question 39, the decided part: the words of the
     plates still failing, and a flat plate no listed thickness makes
     pass left for a hand detail** — in active development, not
@@ -7010,6 +7036,16 @@ only where it helps):
       [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#question-41-bs-two-rules-and-the-notch-measured-again-2026-12-04)).**
       With both rules on, on the state of that day: joints whole 4 057 → 4 033 (60 gained, 84 lost); 350 joints better and 272 worse; joints written 5 855 → 5 878; ends laid out 14 366 → 14 580; plates 6 037 → 6 305 (bent 753 → 743, with bolts of their own 5 341 → 5 638); clashes left after writing 322 at 140 joints → 279 at 123; the run's processor time 3 522 → 3 859 s (10 % more). By the rows of the ends left at the 84 joints (a joint can have more than one): at 32 a plate would run into a member of the joint, and stopped short of the work point it would lie on its flange over less than half a square of its width; at 20 a plate would run into a plate on another member, the same said; at 6 the shank of a plate's holding bolt is found in another plate after writing; at 6 a plate's own bolts would lie beyond the end of their member's steel; at 6 a bent plate does not fit (no room for its own bolts, or the place of a welded plate not followed); at 6 other rows (holes overlapping, a bolt nearer the plate's edge than its distances, a leg off its flange). At 66 of the 84 joints an end is turned otherwise than without the rules — the run's weighing of the turns counts the ends on grown plates —, at 18 none is.
       **Open — Recommended:** the two rules stay off. Next, in this order: (1) a plate is grown only as far as its outline stays clear of the joint's members and of the plates laid out before it, towards the side that is clear, and not grown at all where neither side is — the joint then planned as without the rule (52 of the rows); (2) the turns weighed on plans without the growth, as they are weighed without the plates between a built-up member's angles (the 66 joints with an end turned otherwise); then both measured again, the notch after them.
+      **Step (1) built 2026-12-05, off by default (`grown_clear`; the
+      item above):** on the state of that day the two rules alone give
+      joints whole 4 093 → 4 080 (49 gained, 62 lost — 60 of the 62
+      with an end turned otherwise), with step (1) 4 041 (41 gained,
+      93 lost), 4 % more processor time. Kept to the clear side, the
+      grown plates leave more joints refused or clashing than the two
+      rules alone; the losses lie in the turns. **Open — Recommended:**
+      the two rules and step (1) stay off; step (2) next — the turns
+      weighed on plans without the growth —, measured with and without
+      step (1).
   42. **The first part's default.** Measured with 10° on eight private towers the rule made no joint whole, 44 joints better and 38 worse, 5 ends more on 30 plates more, 8 clashes more left; with 5° the files were the same. It is therefore off by default (`--level-near 10` turns it on). Recommended: keep it off
       until the plate itself (question 41) is built, then measure both
       together; a practice value later with the other new values.
