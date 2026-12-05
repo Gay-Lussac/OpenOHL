@@ -8727,6 +8727,78 @@ clash check after writing. The file needs no new field: the gusset is
 `on` the flange's member with `[plate.leg_bolts]` (and, on a built-up
 member's angle, the `angle` of version 36), the end `onto` the gusset.
 
+### The plate buckling rows that seemed not to change with the thickness (question 39)
+
+(Traced 2026-12-05; no check changed.) After a run, the plates' step by
+the checks
+([decision 23](#a-plates-thickness-by-the-checks-where-load-cases-exist-decision-23)) lists the
+plates still failing as written, and for some says *"its rows do not
+change with its thickness"*. On the eight private towers as laid out
+today the step lists 84 plates, 67 of them with these words. Each of
+the 67 was set to 20 mm, the thickest listed, in a copy of its tower's
+file, and the joint checks run on both: as written every one fails its
+plate buckling row (a strut of the Whitmore width with the members' end
+moments); at 20 mm **none is governed by plate buckling any more**. The
+member rows of those plates are then governed by the end distance in
+the plate at 34 (32 failing), by the net section of the plate at 30
+(22 passing, 8 failing) and by a bolt at 3 (passing).
+
+Why the words are wrong: each row of the joint checks reaches the step
+with its **governing check only** — at 20 mm the end distance or the
+net section, no plate buckling entry. The step reads a row without a
+plate buckling entry as *not weighed at that thickness*, keeps the
+plate's first stand as its last, and the two being equal it writes that
+the rows do not change. The plate buckling row does change: it passes.
+What fails at 20 mm is mostly the end distance: ASCE 10-97 4.5.1, Eq.
+4.5-3, asks *e* ≥ *t* + *d*/2 in the connected part for punched holes,
+and the bolts in the copied file stand where the plate's layout at its
+own thickness put them (25 mm from the end, 28 mm asked at 20 mm). The
+candidate is weighed with the thicker plate's thickness only, not laid
+out again with it.
+
+**Open — Recommended** (under question 39 of the roadmap): the step
+weighs a thicker candidate by its plate buckling and bend entries
+whatever governs the row — the rows reaching it would have to carry
+every check, not only the governing one (whether the joint checks' own
+answer has them is to be read first; if the plugins' answer gives the
+governing check only, that is an additive interface question) — and
+says where a thicker plate then fails another rule; until then the words
+are corrected to say that at the thicker thicknesses another check
+governs. Then, as decided, a flat plate no listed thickness makes pass
+is left for a hand detail.
+
+### A part's pieces turned together: the joints lost, traced (question 56)
+
+(Traced 2026-12-05; `one_part_together` stays off.) With the rule on
+(the run of 2026-12-05 against the defaults), 19 joints whole without
+it are not whole. At 17 a piece of a part turned together ends or runs
+through (10 turned by an angle, 7 half a turn), at 2 none. Joint by
+joint:
+
+- at **11** fewer member ends are laid out. At 9 of them an end that the
+  run without the rule had laid on a **plate bent by a few degrees** is
+  left: the part's turn makes it lie 5° to 6° off the part's flange,
+  beyond what a plate bent by a few degrees takes, and no turn of its own
+  lays it flat at both its ends. Without the rule the end had been
+  brought to the bent plate by the run's weighing of the members' own
+  turns, made after the first plan — so the test's floor, the first plan
+  made without the parts' turns, had fewer ends at those joints than the
+  run without the rule writes, and the turn passed the test;
+- at **8** as many ends are laid out, but **clashes are left after
+  writing** (1 to 4 at each): the test counts ends only, not clashes.
+
+What making it right and faster would take: the floor taken from what
+the run **without the parts' turns writes** at each joint — its ends
+laid out *and* its clashes left —, the parts' turns weighed as a last
+round after that run, and a turn taken back where a joint of its pieces
+is then written worse, the joints touched planned again only (the run's
+kept plans serve the others). The rule's time today (+20 %) is the
+turns weighed in every round; one last round on the parts' joints is
+expected to cost a fraction of that — to be measured.
+**Open — Recommended** (under question 56 of the roadmap): build that
+order, measure it, and turn the rule on only if it then loses no whole
+joint and adds less than a tenth to the run's time.
+
 ## The clash check
 
 Every solid at a joint — each member's steel as placed from its cut to

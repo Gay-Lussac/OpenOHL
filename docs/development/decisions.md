@@ -8,6 +8,16 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-05 (joint layout: questions 39 and 56 traced, nothing changed; L34)
+
+- **Read, nothing changed:** the plates listed still failing whose rows
+  "do not change with the thickness" (question 39: at 20 mm another
+  check governs — mostly the end distance —, the words are wrong; the
+  recommended next step in the roadmap), and the 19 whole joints lost
+  with a part's pieces turned together (question 56: the test's floor
+  and its counting of ends only; the recommended order in the
+  roadmap). `one_part_together` stays off.
+
 ## 2026-12-05 (joint layout: a plate bent round an angle of a built-up member — question 50 (a) built with structure file version 36, measured, on by default; question 44's second and third forms traced; L34)
 
 - **Decision (2026-12-04):** "Go ahead with recommendations but keep in
