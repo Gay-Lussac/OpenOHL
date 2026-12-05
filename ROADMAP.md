@@ -6846,6 +6846,26 @@ only where it helps):
     such end leaves over the toe — 77 with every end at most 20° off,
     55 at most 5°. The first three groups are open questions 58, 59
     and 60.
+  - **The joints not whole after questions 55 and 56 (2026-12-05)** —
+    the core's two shear planes for a built-up end astride a gusset
+    (question 55) leave the layout's written files the same byte for
+    byte, and the parts' last round (question 56) is off by default, so
+    the eight private towers as written with the defaults are the files
+    counted above (6 852 joints; 4 093 whole; 2 759 not whole) and the
+    families the same, only cause / one of several: a bolted leg off its
+    flange 872 / 707 (3 041 ends; its groups as read in the item above,
+    open questions 58 to 60); nothing to lay out 228; built-up members
+    145 / 57 (281 ends); a clash left and said 145; a plate not held
+    126 / 309; a plate running into a part 94 / 233; a clash after
+    writing 89 / 212; bolts joining nothing 73 / 136; an end on the
+    inner face 68 / 103; the pull-back 32 / 111; a splice cover 20 /
+    14; too short 0 / 89; other 12 / 26 (the flat plates left for a
+    hand detail, question 39). With the parts' last round on, 21 joints
+    more are whole (4 114) and none is lost, at half as much run time
+    again (open question 62). What a person checks is led as before by
+    the ends off their flange (872 joints), then the joints with nothing
+    to lay out (228), the built-up members (145) and the clashes (89
+    after writing, 145 left and said).
   - **The joints not whole, counted again (2026-12-05, after the
     plate bent round a built-up member's angle, question 50 (a))** on
     the eight private towers as written with the defaults (6 852
