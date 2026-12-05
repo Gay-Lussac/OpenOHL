@@ -6888,9 +6888,10 @@ only where it helps):
     counted (40).
 
   **Open questions** (2026-11-29, each with its recommendation;
-  37 to 54 decided 2026-12-04, each as recommended — the line under
-  each says what follows; 55 to 61 are open, and the next step of
-  41 (b) is asked under 41):
+  37 to 54 decided 2026-12-04, 55 to 57 and the open part of 39
+  decided 2026-12-05, each as recommended — the line under each says
+  what follows; 58 to 61 are open, and the next step of 41 (b) is
+  asked under 41):
   37. **Decision 21's reading: a bend that yields under the lap's
       eccentricity shows 100 % and passes.** Bounding P·e by the plate's
       plastic moment and adding it to the other stresses would still fail
@@ -6960,6 +6961,11 @@ only where it helps):
       detail — 106 ends, 2 joints whole lost (honest), no more time.
       The recommendation above (a thickness weighed by every entry)
       stays open.
+      > **Decision (2026-12-05):** *"Ok with recommendations"* — for the
+      > open part: the decided rule is kept — a passing governing usage
+      > bounds the plate buckling usage (the governing check is the
+      > largest usage of a thicker plate's rows), so a thickness is not
+      > weighed by every entry; nothing more to build here.
   40. **Stacking reaches no joint of the eight towers as built (decision
       25).** Two angles of the same small size cannot lie leg on leg
       about one bolt: the lower end's outstanding leg and root fillet
@@ -7513,6 +7519,11 @@ only where it helps):
       joint) — a core change, so asked first; measured on the eight
       towers before and after (the members' rows of the ends astride),
       no interface or plugin change.
+      > **Decision (2026-12-05):** *"Ok with recommendations"* — as
+      > recommended: the core (`member_ends::worked_planes` /
+      > `fills_gap`) takes a gusset a built-up end is astride as filling
+      > the end's gap; the core change is approved, the checks and the
+      > plugins adapt, said. Still to build.
   56. **A part's pieces turned together: on by default?** Built
       2026-12-05 as decided (question 51), a layout rule only, and
       measured on the eight private towers with the rule on against
@@ -7542,6 +7553,13 @@ only where it helps):
       written worse, the touched joints planned again only; measured,
       and turned on only with no whole joint lost and less than a tenth
       more time.
+      > **Decision (2026-12-05):** *"Ok with recommendations"* — as
+      > recommended: `one_part_together` stays off and is made right —
+      > the floor taken from the run without the parts' turns (ends and
+      > clashes), a last round that takes a turn back where a joint of
+      > its pieces ends below that floor, only the touched joints planned
+      > again; turned on only if it loses no whole joint and adds less
+      > than about a tenth of the time. Still to build.
   57. **A built-up end astride a gusset on a flange's face: the
       other angle read where the first lies on the inner face?** The
       second form of question 44 (built 2026-12-05) reads an end of two
@@ -7567,6 +7585,9 @@ only where it helps):
       end, leaving over the toe — the joints the other angle's reading
       could make whole. Far fewer than a few dozen: by the
       recommendation it is not built.
+      > **Decision (2026-12-05):** *"Ok with recommendations"* — as
+      > recommended: built only if the count shows more than a few dozen
+      > joints; the count found 2, so it is not built.
   58. **An end whose leg's back faces away from the face it is planned
       on.** 1 183 ends left with *"its outstanding leg points towards the
       flange (it would stand on the plate)"*, the only cause at 282
