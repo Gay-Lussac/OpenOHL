@@ -1556,6 +1556,10 @@ pub struct LegBolts<'a> {
     pub member: &'a str,
     /// `long` or `short` (none: worked out).
     pub leg: Option<&'a str>,
+    /// On a built-up member: the angle the bolts pass through, by its
+    /// place among the section's angles from 1 (2026-12-05, structure file
+    /// version 36); none: the angle the plate's first member faces.
+    pub angle: Option<u32>,
     /// The bolts' diameter, m.
     pub diameter: f64,
     /// Their grade (none: not given).
@@ -1568,9 +1572,10 @@ pub struct LegBolts<'a> {
 }
 
 /// Plate `id`'s own bolts onto the joint's leg (`[plate.leg_bolts]`,
-/// 2026-11-19) given (`Some`, the file raised to version 20) or removed
-/// (`None`). Refused for a plate not in the file, a member not meeting at
-/// the plate's joint, or no bolts.
+/// 2026-11-19) given (`Some`, the file raised to version 20; to 36 where
+/// they name the angle of a built-up member) or removed (`None`). Refused
+/// for a plate not in the file, a member not meeting at the plate's joint,
+/// no bolts, or an angle counted from 0.
 pub fn set_plate_leg_bolts(
     doc: &mut DocumentMut,
     t: &StructureType,
@@ -1599,6 +1604,11 @@ pub fn set_plate_leg_bolts(
         if b.diameter.is_nan() || b.diameter <= 0.0 {
             return Err(format!("plate {id}: a bolt diameter"));
         }
+        if b.angle == Some(0) {
+            return Err(format!(
+                "plate {id}: the angles of a built-up member are counted from 1"
+            ));
+        }
     }
     let table = doc
         .get_mut("plate")
@@ -1616,6 +1626,9 @@ pub fn set_plate_leg_bolts(
     lb.insert("member", toml_edit::value(b.member));
     if let Some(l) = b.leg {
         lb.insert("leg", toml_edit::value(l));
+    }
+    if let Some(k) = b.angle {
+        lb.insert("angle", toml_edit::value(i64::from(k)));
     }
     let mut bt = InlineTable::new();
     bt.insert("count", Value::from(b.points.len() as i64));
@@ -1638,7 +1651,11 @@ pub fn set_plate_leg_bolts(
     table.insert("leg_bolts", Item::Table(lb));
     raise_version(
         doc,
-        i64::from(ohl_structures::connections::PLATE_LEG_BOLTS_VERSION),
+        i64::from(if b.angle.is_some() {
+            ohl_structures::connections::PLATE_LEG_BOLTS_ANGLE_VERSION
+        } else {
+            ohl_structures::connections::PLATE_LEG_BOLTS_VERSION
+        }),
     );
     Ok(())
 }

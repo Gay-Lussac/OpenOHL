@@ -7217,7 +7217,9 @@ before ([L15](#a-plate-between-a-built-up-members-angles-l15)); a
 built-up member whose angles are not known gets no such plate, as
 before. The rule holds a plate **an end lies flat on**: a plate on such
 an angle that carries only bent or welded plates gets no bolts of its
-own from it, as before (the joint details would not read them there).
+own from it, as before (the joint details would not read them there;
+since 2026-12-05 a bent plate's flat on such an angle is held by bolts
+naming that angle — [question 50 (a)](#a-plate-bent-round-an-angle-of-a-built-up-member-question-50-a)).
 
 **NOT ON THE SAFE SIDE, said in the run's notes for each such plate**:
 the plate's force enters **one angle** of the built-up member. *What is
@@ -8626,6 +8628,105 @@ for its holding bolts is grown without looking at what stands beside
 it, runs into a neighbour or its plate, and the end is then left where
 the plate that was not grown had carried it. Nothing is turned on.
 
+### A plate bent round an angle of a built-up member (question 50 (a))
+
+(Built 2026-12-05, in active development, not approved yet.
+**Decision (2026-12-04):** *"Go ahead with recommendations but keep in
+mind the speed of the calculations"* — question 50 (a) as recommended:
+`[plate.leg_bolts]` may name the angle of a built-up member, then the
+bent plate there, built together with question 44.
+`LayoutSettings::bent_built_up`, on; `ohl-structure-layout run
+--no-bent-built-up` gives the run of before. **Structure file version
+36**: `[plate.leg_bolts]` `angle` — a core change, approved with the
+decision: additive, older files read unchanged.)
+
+**The end it is for.** An end bolted onto a member of two angles back
+to back can lie on the **inner face** of the leg of the angle facing it
+— the face towards that angle's other leg — and run from the joint
+towards that other leg: its steel would cross it. On a single angle the
+layout takes such an end onto a plate **bent round the other leg**
+([J2b](#measured-j2b-the-bent-plate-2026-11-19)): one flat in the end's
+plane, carrying it, the other flat on the other leg's outer face, held
+there by bolts of its own. On a built-up member the same place exists —
+the other leg of the angle facing the end, whose outer face is free —
+wherever the end is not taken onto a plate between the angles (the run
+plans a joint without such plates where they lay out less there) —, but
+the plate was not tried there: its flat on that leg carries no
+member, and the joint details found the angle a plate's own bolts pass
+through only from the first member on the plate. Such an end was left,
+"turn it, or lay it out by hand".
+
+**What is built.** The plate's own bolts may now name the angle they
+pass through: `[plate.leg_bolts]` `angle`, its place among the
+section's angles counted from 1 (`[[section.part]]`), with `leg` that
+angle's long or short leg. The joint details draw the bolts through that
+angle's leg (`joints::plate_leg_arrival`), whatever members the plate
+carries; the clash check and the joint checks take them from there as
+any plate's holding bolts. The plan reads the angle facing the end as a
+single angle (`joints::facing_part`) and lays out the bent plate round
+its other leg exactly as on a single angle — the end pulled back past
+the bend, the flat on the other leg held by as many bolts as its members
+have ([`bent_holds`](#a-bent-plates-flat-held-by-as-many-bolts-as-its-members-have-the-ends-left-on-an-inner-face-counted)),
+the plate's thickness by the practice and the checks, refused with its
+reason where it does not fit. A file is written at version 36 only where
+a plate's bolts name an angle.
+
+**NOT ON THE SAFE SIDE, said in the run's notes for each such plate**,
+as for every plate on a built-up member's angle
+([decision 31](#a-plate-on-a-built-up-members-angle-held-by-its-own-bolts-decision-31-first-part)):
+the plate's force enters **one angle** of the built-up member. *What is
+left out*: the stitch bolts and packing that pass this force on to the
+member's other angles are not checked. *Why it can be unsafe*: where
+they are few or far from the joint, the one angle carries the plate's
+force alone that far. *What makes it safe*: stitch bolts or a packing
+plate at the joint designed for that force, or the member passing its
+check as that one angle alone. Conservative in the checks that are made:
+the bearing under the holding bolts is taken on the one leg they pass
+through.
+
+**Measured** on the eight private towers (6 852 joints, one-case load
+tables) against the step before: joints whole 4 077 → 4 087 (10 gained, none lost); 14 joints better and 8 worse; joints written 5 831 → 5 843; ends laid out 14 323 → 14 347; plates 5 990 → 6 043 (bent 749 → 780, with bolts of their own 5 304 → 5 326); clashes left after writing 282 at 116 joints → 292 at 118; the run's processor time 4 730 → 5 171 s (both runs beside other work on the machine).
+31 plates' bolts name an angle (three of the eight towers are written
+at version 36). Of the 117 ends left on the inner face of a built-up
+member's flange before, 22 are laid out (21 of them on a bent plate);
+of the 36 lying flat, 20 are on a bent plate and 16 still left — at 12 the flat on the other
+leg would run into another part of the joint. The other 81 lie a few
+degrees off the flange and go the way of an end off its flange (a turn,
+a welded plate in its own plane), which the bent plate does not
+follow; 2 of them are laid out.
+
+### Question 44's second and third forms: traced (2026-12-05)
+
+(Traced only, nothing built.) The second form puts the gusset on the
+face of a flange parallel to a built-up end's gap, held by bolts of its
+own through that flange, the end moved sideways onto it; the third
+joins built-up ends where nothing runs through the joint. Counted on
+the eight private towers as laid out today: **199 joints** are not
+whole only because of built-up ends left "no single angle" (417 ends).
+At **every one of them a member runs on** through the joint — a single
+angle at 140 (a leg), a built-up member at 59 — so the third form as
+decided, a plate joining built-up ends where nothing runs through,
+reaches none of them: their gusset must be held by what runs on, which
+is the second form. By what the ends bolt onto: a built-up member ending
+there 178 ends, a built-up member running on 109 (beside its gap, not in
+it: the first form does not take them), a single angle running on 130.
+
+What stands in the way of the second form is geometric. A built-up end
+astride a gusset that lies on a flange's face has its **inner angle in
+the flange's own plane**: the angle on the gusset's far face lies where
+the flange is. Unlike the first form — where the gusset lies in a gap
+and the end's two angles lie in the planes of the host's two angles,
+each kept clear of it the same way — the end must here stop short of
+the flange's edge (its inner angle clear of the flange and the member's
+other leg), and the gusset must reach past that edge from its holding
+bolts on the flange to the end's bolts. The plan has no such end yet (an
+end on a plate on a flange is seated on the plate's far face and may lie
+over the flange), nor the joint details (an end astride is drawn in a
+gap), nor a check of the inner angle against the flange beyond the
+clash check after writing. The file needs no new field: the gusset is
+`on` the flange's member with `[plate.leg_bolts]` (and, on a built-up
+member's angle, the `angle` of version 36), the end `onto` the gusset.
+
 ## The clash check
 
 Every solid at a joint — each member's steel as placed from its cut to
@@ -8724,6 +8825,7 @@ the same towers:
 | A plate grown for its holding bolts wider than the plate as planned (L34, `LayoutSettings::hold_grown_wide`; `ohl-structure-layout run --hold-grown-wide` turns it on) and a plate stopping short of the work point grown too (L34, open question 41 (b), `LayoutSettings::short_grown`; `--short-grown`) | off | more ends laid out, fewer joints whole. Measured together on the eight private towers: joints whole 3 930 → 3 889 (60 gained, 101 lost); 358 joints better and 323 worse; joints written 5 608 → 5 649; ends laid out 13 980 → 14 197; plates 5 795 → 6 144 (with bolts of their own 5 198 → 5 580); the ends left because their plate cannot get its holding bolts 577 → 373; clashes left after writing 320 at 126 joints → 308 at 122; the run's processor time 2 773 → 3 150 s | 14 % more with both on |
 | Two plates on the two faces of one flange share one row of holding bolts — the second takes the first's where they fit, before a row of its own (L34, question 49 (a), `LayoutSettings::hold_shared`; `ohl-structure-layout run --no-hold-shared` turns it off) | on | Measured on the eight private towers (6 852 joints, one-case load tables) against the step before: joints whole 3 897 → 3 927 (30 gained, none lost; 61.7 % of the 6 365 joints the layout can lay out, 61.2 % before); 35 joints better and 3 worse (none of the 3 whole before); joints written 5 595 as before; ends laid out 13 857 → 13 889; plates 5 634 → 5 711 (bent 739 → 766, with bolts of their own 5 087 → 5 137); 36 pairs of plates are written on one row (34 rows of two bolts, 2 of four); a clash after writing the only cause at 109 → 85 joints (a cause at 188 → 189), a plate that cannot get its holding bolts the only cause at 82 joints as before (a cause at 288 → 285); clashes left after writing 272 at 115 joints as before; the run's processor time 2 474 → 2 530 s (2.3 % more). The structure checks of the eight towers (ASCE 10-97, one case each): on the layout of the step before every row is the same (eight of eight towers, compared row by row: no check changed where no row is shared); on the new layout 34 bearing rows say that two plates share their holding bolts; the checks' processor time 11.9 s before and after |
 | A plate's outline notched round a member of the joint standing in its thickness (L34, question 41 (a), `LayoutSettings::notch_plates`; `ohl-structure-layout run --notch-plates` turns it on) | off | Measured on the eight private towers (6 852 joints, one-case load tables) against the step before: with the notch on, joints whole 3 897 → 3 893 (none gained, 4 lost); 35 joints better and 8 worse; ends laid out 13 853 → 13 877; plates 5 630 → 5 629; the ends left because their plate would run into a part 415 → 314 (the only cause at 51 → 32 joints, a cause at 256 → 219), those left because their plate cannot get its holding bolts 586 → 683 (the only cause at 82 → 105 joints, a cause at 288 → 324); clashes left after writing 268 → 272; the run's processor time 2 508 → 2 473 s. A notched plate clears its member but mostly cannot then get its holding bolts: the member standing in it takes their place on the flange. | 2 508 → 2 473 s with the notch on, 2 527 s with it off (the runs scatter by about 1 %): no cost measured |
+| A plate bent round an angle of a built-up member, its flat held by bolts naming that angle (L34, question 50 (a), `LayoutSettings::bent_built_up`; `ohl-structure-layout run --no-bent-built-up` gives the run before) | on | an end on the inner face of a built-up member's leg running towards that angle's other leg goes onto a bent plate there as on a single angle; `[plate.leg_bolts]` `angle`, structure file version 36 where written; NOT ON THE SAFE SIDE (the stitch bolts and packing not checked), said. Measured on the eight private towers: joints whole 4 077 → 4 087 (10 gained, none lost); 14 joints better and 8 worse; joints written 5 831 → 5 843; ends laid out 14 323 → 14 347; plates 5 990 → 6 043 (bent 749 → 780, with bolts of their own 5 304 → 5 326; 31 plates' bolts naming an angle); clashes left after writing 282 at 116 joints → 292 at 118 | 9 % more: 4 730 → 5 171 s of processor time on the eight towers (both beside other work on the machine) |
 | A bent plate's flat held by as many bolts as its members have (L34, `LayoutSettings::bent_holds`; `ohl-structure-layout run --no-bent-holds` turns it off) | on | one row of holding bolts along the angle's other leg instead of two bolts and a refusal where the members have more (decision 7). Measured on the eight private towers: joints whole 3 883 → 3 930 (48 gained, 1 lost; 61.7 % of the 6 365 joints the layout can lay out, 61.0 % before); 81 joints better and 4 worse (none of the 4 whole before); joints written 5 588 → 5 608; ends laid out 13 830 → 13 980; plates 5 647 → 5 795 (bent 709 → 779: 3 of the 70 more with three holding bolts, 20 with four, 47 with six); an end on the inner face the only cause at 207 → 151 joints, a cause at 369 → 303 | 3 % more: 2 733 → 2 815 s of processor time on the eight towers |
 | A refused turn weighed once more as a sum over the member's joints (L34, decision 30, `LayoutSettings::flange_sum`) | off | decision 30; measured on the eight private towers: a turn was kept as a sum at 7 members on 2 of the 8 towers (of the roughly 600 members the weighing left without a turn: with most of them a turn lays out no more ends at all, so the sum has nothing to weigh); joints whole 3 455 → 3 457 (2 gained, none lost); 31 joints better (more ends at 19, as many ends on fewer plates at 12) and 9 worse (fewer ends at 9); ends laid out 12 963 → 12 981 (27 gained, 9 lost), plates 5 112 → 5 120, clashes left after writing 210 at 89 joints as before; the run's processor time 3 322 → 4 156 s (a quarter more: every member left is laid out once more). |
 | A level end named by its plane only onto a horizontal on its own side of the work point (L34, decision 29's plate, `LayoutSettings::level_side`) | off | no joint whole more; 3 joints better, 2 worse (eight private towers, 6 852 joints) | none measured |

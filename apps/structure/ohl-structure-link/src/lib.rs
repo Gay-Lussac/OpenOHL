@@ -43,6 +43,8 @@ pub mod apply_detail;
 mod apply_detail_tests;
 mod bends;
 #[cfg(test)]
+mod bent_built_up_tests;
+#[cfg(test)]
 mod bent_plate_tests;
 #[cfg(test)]
 mod between_plate_tests;

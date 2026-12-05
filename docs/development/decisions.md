@@ -8,6 +8,20 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-05 (joint layout: a plate bent round an angle of a built-up member — question 50 (a) built with structure file version 36, measured, on by default; question 44's second and third forms traced; L34)
+
+- **Decision (2026-12-04):** "Go ahead with recommendations but keep in
+  mind the speed of the calculations" — question 50 (a), built together
+  with question 44. **Built** (in active development, not approved yet;
+  [theory](../theory/joint-layout.md#a-plate-bent-round-an-angle-of-a-built-up-member-question-50-a)):
+  `[plate.leg_bolts]` `angle` (structure file version 36, additive,
+  older files read unchanged; [data model](data-model.md)), and the
+  bent plate round the other leg of a built-up member's angle, its
+  flat held by bolts naming that angle, NOT ON THE SAFE SIDE said for
+  each plate. Measured on the eight private towers: joints whole 4 077 → 4 087 (10 gained, none lost); 14 joints better and 8 worse; joints written 5 831 → 5 843; ends laid out 14 323 → 14 347; plates 5 990 → 6 043 (bent 749 → 780, with bolts of their own 5 304 → 5 326); clashes left after writing 282 at 116 joints → 292 at 118; the run's processor time 4 730 → 5 171 s (9 % more, both runs beside other work on the machine).
+- **Traced, nothing built:** question 44's second and third forms
+  (roadmap, the item of 2026-12-05).
+
 ## 2026-12-04 (joint layout: a plate tested against a member lapping the one it lies on — question 54 traced, the gap closed, measured; L34)
 
 - **Decision (2026-12-04):** "Go ahead with recommendations" — for

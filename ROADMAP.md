@@ -6203,6 +6203,36 @@ only where it helps):
     layout rule only: no file format, check, core, interface or plugin
     rule changed.
 
+  - [x] (2026-12-05) **A plate bent round an angle of a built-up
+    member (question 50 (a)); question 44's second and third forms
+    traced** — in active development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-plate-bent-round-an-angle-of-a-built-up-member-question-50-a);
+    `LayoutSettings::bent_built_up`, on; `ohl-structure-layout run
+    --no-bent-built-up` gives the run before). `[plate.leg_bolts]` may
+    name the angle of a built-up member its bolts pass through
+    (`angle`, counted from 1; **structure file version 36**, written
+    only where a plate's bolts name one — a core change, approved with
+    the decision: additive, older files read unchanged, tested); the
+    joint details draw the bolts through that angle whatever the plate
+    carries. An end on the inner face of the leg of the angle facing it,
+    running towards that angle's other leg, goes onto a plate bent round
+    that leg as on a single angle, its flat held by bolts naming the
+    angle — NOT ON THE SAFE SIDE, said for each plate (the stitch bolts
+    and packing not checked). Measured on the eight private towers
+    against the step before: joints whole 4 077 → 4 087 (10 gained, none lost); 14 joints better and 8 worse; joints written 5 831 → 5 843; ends laid out 14 323 → 14 347; plates 5 990 → 6 043 (bent 749 → 780, with bolts of their own 5 304 → 5 326); clashes left after writing 282 at 116 joints → 292 at 118; the run's processor time 4 730 → 5 171 s (9 % more, both runs beside other work on the machine).
+    31 plates' bolts name an angle; of the 117 ends left on a built-up
+    member's inner face before, 22 are laid out — most of the others
+    lie a few degrees off the flange, which the bent plate does not
+    follow. **Question 44's second and third forms traced** (nothing
+    built): 199 joints are not whole only because of built-up ends
+    (417 ends); something runs on at every one (a single angle at 140,
+    a built-up member at 59), so the third form as decided reaches none
+    of them; the second form (the gusset on a flange's face beside the
+    gap) needs an end whose inner angle lies in the flange's own plane
+    to stop short of the flange's edge — a new form of the plan and of
+    the joint details, no new file field. No check, interface or
+    plugin rule changed; no plugin reads `[plate.leg_bolts]`.
+
   **Decisions.** The review's ten points (approved 2026-11-28, see
   above): (1) lap first — a light end slid along its own line onto the
   flange (first half, built), the gauge-line move with the shared bolt
@@ -6960,6 +6990,11 @@ only where it helps):
       > no more time; the code plugins need no new field (they get
       > plies and shear planes). The second and third forms still to
       > build.
+      > **Built 2026-12-05 (the item above):** the bent plate round a
+      > built-up member's angle with question 50 (a). The second and
+      > third forms traced, not built: the third reaches no joint (a
+      > member runs on at all 199), the second is a new form of the
+      > plan and the joint details.
   45. **A refused turn weighed as a sum (decision 30), and the level
       names weighed the same way: on by default?** Measured on the
       eight private towers, the sum keeps a turn at 7 members (2 joints
@@ -7171,6 +7206,10 @@ only where it helps):
       > (an additive field, a new file version), then the bent plate
       > there, built together with question 44; (b) left to the person;
       > (c) by hand.
+      > **Built 2026-12-05 (the item above):** (a), structure file
+      > version 36 — 10 joints more whole on the eight towers, none
+      > lost; 22 of the 117 ends on a built-up member's inner face laid
+      > out (most of the rest lie a few degrees off the flange).
   51. **A part of several pieces turned as a whole?** The pieces of
       a member given one part through a joint are no longer turned
       alone (2026-12-04): 39 joints of the eight private towers that

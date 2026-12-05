@@ -584,6 +584,39 @@ fn a_plates_own_bolts_onto_the_leg_are_read() {
     assert!(parse(&plain).unwrap().plates[0].leg_bolts.is_none());
 }
 
+/// The angle of a built-up member a plate's own bolts pass through
+/// (`[plate.leg_bolts]` `angle`, version 36, 2026-12-05; question 50 (a)):
+/// read; 0 said in the notes, kept; a file without it reads as before.
+#[test]
+fn a_plates_own_bolts_name_the_angle_of_a_built_up_member() {
+    assert_eq!(crate::connections::PLATE_LEG_BOLTS_ANGLE_VERSION, 36);
+    const { assert!(crate::structures::STRUCTURE_FILE_VERSION >= 36) };
+    let text = format!(
+        "{BODY}[[plate]]\nid = \"G1\"\njoint = \"N2\"\nthickness = \"10 mm\"\n\
+         [plate.leg_bolts]\nmember = \"L1\"\nleg = \"long\"\nangle = 2\n\
+         bolts = {{ count = 2, diameter = \"16 mm\", grade = \"8.8\" }}\n\
+         bolt_points = [[\"-60 mm\", \"30 mm\"], [\"60 mm\", \"30 mm\"]]\n"
+    );
+    let t = parse(&text).unwrap();
+    assert_eq!(t.plates[0].leg_bolts.as_ref().unwrap().angle, Some(2));
+    assert!(
+        t.connection_notes().is_empty(),
+        "{:?}",
+        t.connection_notes()
+    );
+    let zero = parse(&text.replace("angle = 2", "angle = 0")).unwrap();
+    assert!(
+        zero.connection_notes()
+            .iter()
+            .any(|n| n.contains("angles are counted from 1")),
+        "{:?}",
+        zero.connection_notes()
+    );
+    // Without it (every file before version 36): none, as before.
+    let before = parse(&text.replace("angle = 2\n", "")).unwrap();
+    assert_eq!(before.plates[0].leg_bolts.as_ref().unwrap().angle, None);
+}
+
 /// A bent plate (`[plate.bend]`, version 22, 2026-11-19): read with its
 /// angle, inside radius and line; the pair listed by `bent_pairs`, not one
 /// welded assembly; a bend from no plate of the joint, flats of other

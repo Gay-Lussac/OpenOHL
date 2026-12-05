@@ -6890,6 +6890,14 @@ fn write_plan(
                 doc,
                 i64::from(ohl_structures::connections::PLATE_LEG_BOLTS_VERSION),
             );
+            // (L34, question 50 (a)) Naming the angle of a built-up
+            // member: structure file version 36.
+            if h.angle.is_some() {
+                ohl_structure_edit::edits::raise_version(
+                    doc,
+                    i64::from(ohl_structures::connections::PLATE_LEG_BOLTS_ANGLE_VERSION),
+                );
+            }
         }
         // L20: a level plate's own bolts onto its second holder
         // (`[plate.also_bolts]`, written as `leg_bolts` is).
@@ -7083,6 +7091,10 @@ fn hold_table(h: &crate::joint_layout::HoldPlan) -> Table {
     lb.insert("member", toml_edit::value(h.member.as_str()));
     if let Some(l) = h.leg {
         lb.insert("leg", toml_edit::value(l));
+    }
+    // (L34, question 50 (a)) The angle of a built-up member, from 1.
+    if let Some(k) = h.angle {
+        lb.insert("angle", toml_edit::value(i64::from(k)));
     }
     let mut bt = toml_edit::InlineTable::new();
     bt.insert("count", Value::from(h.points.len() as i64));

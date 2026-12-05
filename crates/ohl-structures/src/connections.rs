@@ -98,6 +98,10 @@
 //! #   On a built-up member of angles the plate names (`on`): through the
 //! #   flange of the angle the plate lies on, across it from that angle's
 //! #   heel, no `leg` (2026-12-03, no format change).
+//! # angle = 2            # (2026-12-05, version 36) on a built-up member:
+//! #   the angle the bolts pass through, by its place among the section's
+//! #   angles from 1, with `leg` that angle's flange (none: the angle the
+//! #   plate's first member faces, as before)
 //!
 //! [plate.also_bolts]      # its own bolts onto a second member (2026-11-24,
 //! member = "H2"           #   version 26): a level plate lying on the level
@@ -688,6 +692,16 @@ pub struct PlateLegBolts {
     /// face is the plate's, worked out). `both` and `none` are not taken.
     #[serde(default)]
     pub leg: Option<BoltedLeg>,
+    /// On a built-up member of angles: the angle the bolts pass through,
+    /// by its place among the section's angles (`[[section.part]]`), from
+    /// 1 — with [`Self::leg`], that angle's flange (2026-12-05, structure
+    /// file version 36, [`PLATE_LEG_BOLTS_ANGLE_VERSION`]; the automatic
+    /// joint layout's L34, decided 2026-12-04 with question 50 (a): a bent
+    /// plate round an angle of a built-up member, whose flat on that
+    /// angle's other leg carries no member to say which angle it is).
+    /// None: the angle the plate's first member faces, as before.
+    #[serde(default)]
+    pub angle: Option<u32>,
     /// The bolts (their `count` is how many `bolt_points` give).
     pub bolts: ConnectionBolts,
     /// Each bolt where it is: along the member from the joint's work point
@@ -754,6 +768,14 @@ pub const SHARED_BOLT_VERSION: u32 = 33;
 /// (rather than draw the two ends in the same place with two bolts in one
 /// hole).
 pub const STACKED_ON_VERSION: u32 = 35;
+
+/// The structure file version of the angle of a built-up member a plate's
+/// own bolts pass through (`[plate.leg_bolts]` `angle`, 2026-12-05, the
+/// automatic joint layout's L34, question 50 (a): a bent plate round an
+/// angle of a built-up member, [`PlateLegBolts::angle`]). A file is
+/// written at 36 only when a plate's bolts name one; an older program
+/// refuses such a file (rather than draw the bolts through another angle).
+pub const PLATE_LEG_BOLTS_ANGLE_VERSION: u32 = 36;
 
 /// The second plate of a member end lying between two plates
 /// (`[plate.paired]`, 2026-11-27, structure file version 31, the
@@ -1396,6 +1418,15 @@ impl StructureType {
                         "plate {}: leg_bolts leg = \"{}\": long or short only (worked out instead)",
                         p.id,
                         l.leg.map_or("", |x| x.as_str())
+                    ));
+                }
+                // (Version 36) The angle of a built-up member: counted
+                // from 1.
+                if l.angle == Some(0) {
+                    out.push(format!(
+                        "plate {}: leg_bolts angle = 0: the angles are counted from 1 (the angle \
+                         the plate's first member faces taken instead)",
+                        p.id
                     ));
                 }
             }
