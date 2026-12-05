@@ -246,6 +246,13 @@ struct RunArgs {
     /// is grown along the member it lies on for them too.
     #[arg(long)]
     short_grown: bool,
+    /// O44 L34 (question 41 (b), its first step; measured, off by
+    /// default): a plate grown by the two settings above grows only as far
+    /// as its outline stays clear of the joint's members and the plates
+    /// laid out before it, towards the side that is clear; neither side:
+    /// not grown by them.
+    #[arg(long)]
+    grown_clear: bool,
     /// O44 L34 (decision 29): a level end of a horizontal plan whose axis
     /// runs more than 20° out of the flanges of what it would bolt onto (a
     /// plan diagonal at a leg) is named onto a level member ending at the
@@ -393,6 +400,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         astride_face: !a.no_astride_face,
         hold_grown_wide: a.hold_grown_wide,
         short_grown: a.short_grown,
+        grown_clear: a.grown_clear,
         level_near: a.level_near,
         level_near_weighed: !a.level_near_unweighed,
         level_side: a.level_side,

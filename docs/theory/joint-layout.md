@@ -8628,6 +8628,67 @@ for its holding bolts is grown without looking at what stands beside
 it, runs into a neighbour or its plate, and the end is then left where
 the plate that was not grown had carried it. Nothing is turned on.
 
+### A grown plate kept to the side that is clear (question 41 (b), first step)
+
+(Built 2026-12-05, in active development, not approved yet.
+**Decision (2026-12-04):** *"Go ahead with recommendations"* — question
+41 (b) as recommended: first a plate grown only as far as its outline
+stays clear, towards the side that is clear, then the turns weighed
+without the growth, each measured. `LayoutSettings::grown_clear`, **off
+by default**; `ohl-structure-layout run --hold-grown-wide --short-grown
+--grown-clear` turns it on with the two rules. No file format, check,
+interface or plugin rule changed.)
+
+**What it does.** Where one of the two rules of (b) grows a plate for its
+holding bolts — wider than planned (`hold_grown_wide`), or a plate
+stopping short of the work point (`short_grown`) —, the plate is grown
+along the member each way **only as far as the outline its bolts could be
+drawn with there stays clear** of the joint's members and of the plates
+laid out before it: the room grown that way across the band the holding
+bolts may take on the flange (clear of the heel's leg and root by the
+nut, the edge distance from the toe) and the plate's distances round
+them (*on the safe side*: as wide as any row of bolts could make it),
+the longest clear growth found by halving the range, to the holding
+bolts' own search step (2 mm; *an assumption*: what the plate runs into
+stands farther out the more it grows). A way not clear even ungrown is
+not grown at all. Where neither way is clear the plate is not grown by
+the two rules: a plate stopping short is then not grown (its ends left
+as without `short_grown`, with the words *"either way along it its
+outline would run into …"*), any other plate gets the room it has
+without `hold_grown_wide`. The plates planned after it keep clear of its
+outline grown round its holding bolts (before: of its outline as
+planned; the clash check after writing found the rest). The outline
+round the bolts chosen is tested afterwards as before.
+
+**Measured** on the eight private towers (6 852 joints, one-case load
+tables), each against the defaults of the day (joints whole 4 093,
+member ends 14 361, plates 6 080, clashes left 335 at 145 joints):
+
+| run | joints whole | gained / lost | better / worse | written | ends | plates (bent, with own bolts) | clashes left |
+|---|---|---|---|---|---|---|---|
+| the two rules alone | 4 080 | 49 / 62 | 360 / 212 | 5 932 | 14 632 | 6 345 (750, 5 683) | 365 at 151 joints |
+| the two rules and `grown_clear` | 4 041 | 41 / 93 | 410 / 274 | 5 940 | 14 613 | 6 313 (733, 5 666) | 395 at 169 joints |
+
+The run's processor time with `grown_clear` and the two rules, side by
+side with the defaults tower by tower in one sitting: 4 050 → 4 203 s
+(4 % more). Off, the run writes the files of before byte for byte.
+
+**It stays off: it loses more whole joints than the two rules alone**
+(against them 8 gained, 47 lost). Of the 47, at 22 a plate is refused in
+the plan because it would run into a part — among them the plates of
+later planes kept clear of a grown outline —, at 22 two plates, or a
+plate and a holding bolt's head, still run into each other after
+writing, at 10 an end is turned otherwise; only 5 joints carry the words
+of a plate grown neither way. What loses whole joints with the two rules
+is not where a plate grows: at 60 of the 62 joints the two rules lose, an
+end is turned otherwise than without them — the run's weighing of the
+turns counts the ends on grown plates, and in the turn it then takes a
+plate stopping short of the work point would lie on its flange over less
+than half a square of its width (32 joints), or runs into a plate on
+another member (20). That is the recommendation's second step: the
+turns weighed on plans without the growth (open question 41 (b) in the
+roadmap).
+
 ### A plate bent round an angle of a built-up member (question 50 (a))
 
 (Built 2026-12-05, in active development, not approved yet.
