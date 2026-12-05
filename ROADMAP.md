@@ -6783,6 +6783,25 @@ only where it helps):
       > the plate buckling row that does not change with the thickness
       > is traced first; then a flat plate no listed thickness makes
       > pass is left for a hand detail, said (still to build).
+      **Traced 2026-12-05** (no check changed;
+      [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-plate-buckling-rows-that-seemed-not-to-change-with-the-thickness-question-39)):
+      on the eight towers as laid out that day 84 plates are listed
+      still failing, 67 of them "its rows do not change with its
+      thickness". Each of the 67 set to 20 mm in a copy and checked:
+      none is governed by plate buckling any more — the end distance in
+      the plate governs at 34 (32 failing; ASCE 10-97 Eq. 4.5-3, e ≥ t +
+      d/2, with the bolts where the thinner plate's layout put them),
+      the plate's net section at 30 (22 passing, 8 failing), a bolt at
+      3. The words are wrong: the rows reach the step with their
+      governing check only, and a row without a plate buckling entry is
+      read as not weighed at that thickness. **Open — Recommended:** the
+      step weighs a thicker candidate by its plate buckling and bend
+      entries whatever governs (whether the joint checks' answer carries
+      every check is read first; if a plugin gives the governing check
+      only, that is an additive interface question), and says which rule
+      a thicker plate then fails; meanwhile the words say that another
+      check governs at the thicker thicknesses; then the hand detail for
+      a flat plate as decided.
   40. **Stacking reaches no joint of the eight towers as built (decision
       25).** Two angles of the same small size cannot lie leg on leg
       about one bolt: the lower end's outstanding leg and root fillet
@@ -7329,6 +7348,23 @@ only where it helps):
       planned again at the touched joints only (the time: each
       taking-back writes a round again); turned on when it loses no
       whole joint and adds less than a tenth, measured again.
+      **Traced 2026-12-05** (`one_part_together` stays off;
+      [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-parts-pieces-turned-together-the-joints-lost-traced-question-56)):
+      at 17 of the 19 a piece of a turned part ends or runs through (10
+      turned by an angle, 7 half a turn). At 11 fewer ends are laid out
+      — at 9 of them an end the run without the rule had on a plate bent
+      by a few degrees lies 5° to 6° off the part's flange after the
+      part's turn, beyond what such a plate takes; it had come to that
+      plate through the members' own turns weighed after the first plan,
+      so the test's floor (that plan) had fewer ends there than the run
+      writes. At 8 as many ends are laid out but 1 to 4 clashes are left
+      after writing: the test counts ends only. **Open — Recommended:**
+      the floor from what the run without the parts' turns writes at
+      each joint (ends and clashes), the parts' turns as one last round
+      after it, a turn taken back where a joint of its pieces is then
+      written worse, the touched joints planned again only; measured,
+      and turned on only with no whole joint lost and less than a tenth
+      more time.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not
