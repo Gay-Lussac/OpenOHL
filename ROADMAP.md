@@ -5978,7 +5978,8 @@ only where it helps):
     such pair is written with two rolls any more. An honest loss: 33
     joints fewer counted whole, where 96 were counted whole with one
     piece of steel turned two ways. Step 1's two rules on top: joints whole 3 897 → 3 892 (51 gained, 56 lost; without this rule 60 gained, 101 lost), 343 joints better and 234 worse, ends laid out 13 853 → 14 108, plates 5 631 → 5 934, the ends left because their plate cannot get its holding bolts 586 → 379, clashes left after writing 268 at 111 joints → 236 at 95 — nearly even now; they stay off, the joints still lost having a grown plate that runs into a plate on the next member (open question 49's kind).
-    Turning both pieces together is not built (open question 51). No
+    Turning both pieces together was not built then (question 51: built
+    2026-12-05, off by default, an item below). No
     file format, check, core or plugin rule changed.
   - [x] (2026-12-04) **The checks take the joint's legs by class**
     (the decision on question 48, its first part) — in active
@@ -6180,6 +6181,27 @@ only where it helps):
     (built-up ends meeting where nothing runs on, 171) and the bent
     plate round a built-up member's angle with `[plate.leg_bolts]`
     naming the angle (structure file version 36, not taken).
+
+  - [x] (2026-12-05) **A part of several pieces turned as a whole
+    (question 51)** — in active development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-part-of-several-pieces-turned-as-a-whole-question-51);
+    `LayoutSettings::one_part_together`, **off by default**;
+    `ohl-structure-layout run --one-part-together` turns it on). The
+    pieces of a member that are one part through a joint are turned
+    together by one angle: the turn that lays an end flat worked out
+    over every end of every piece, the half turn kept only where more
+    of the pieces' ends are laid out; a part's turn refused where a
+    joint of its pieces is planned with fewer ends and taken back where
+    one is written with fewer, each said in the notes. A part with a
+    piece drawn in the other sense is not turned (the core reads pieces
+    as one part only with the same roll), said. Measured on the eight
+    private towers, on against off: joints whole 4 077 → 4 090 (32 gained, 19 lost); 172 joints better and 135 worse; joints written 5 831 → 5 856; ends laid out 14 323 → 14 427; plates 5 990 → 6 082 (bent 749 → 779, with bolts of their own 5 304 → 5 362); clashes left after writing 282 at 116 joints → 308 at 131; the run's processor time 3 094 → 3 714 s (20 % more). Measured in three steps: with no test of the joints, the parts' turns lost more whole joints than they gained (39 gained, 70 lost — 32 of the lost: an end that had been on a bent plate now on a flat one whose holding bolt's head is found in another plate after writing); with the turn refused where a joint of the part is planned with fewer ends, and taken back where one is written with fewer ends than its plan without the turn and without bent plates, 35 gained and 53 lost; with that plan made with the bent plates, 32 gained and 19 lost.
+    Off by default for the run's time and the 19 joints still lost
+    (17 of them joints of a turned part's own pieces, where the run
+    without the rule ends with more ends than the plan the test
+    compares with; not traced yet): open question 56. A
+    layout rule only: no file format, check, core, interface or plugin
+    rule changed.
 
   **Decisions.** The review's ten points (approved 2026-11-28, see
   above): (1) lap first — a light end slid along its own line onto the
@@ -6638,6 +6660,31 @@ only where it helps):
     the item above — the form awaits open question 44; the plates found held by nothing as written:
     built 2026-12-03, the item above — 335 joints more whole), then a plate joining ends where nothing runs through
     (129).
+  - **The joints not whole, counted again in full (2026-12-05, after
+    the plate kept clear of a lapping member and the built-up ends
+    across a cross's gap; a part's turn off)** on the eight private
+    towers as written with the defaults of that day (6 852 joints;
+    4 077 whole; 2 775 not whole, of them 1 754 written in part and
+    1 021 not written), by what keeps them from whole — joints where
+    it is the only cause / joints where it is one of several: a bolted
+    leg off its flange 902 / 682 (3 054 ends); built-up members
+    219 / 60 (355 ends); nothing to lay out 228; a clash left 116; a
+    plate that cannot get its holding bolts 94 / 286; a clash after
+    writing 94 / 205; a plate running into a part 91 / 234; an end on
+    the inner face 84 / 105; bolts joining nothing 74 / 133; the
+    pull-back 38 / 95; a splice cover 20 / 14; an end too short
+    0 / 90. Taken away one after the other — a leg off its flange,
+    built-up members, nothing to lay out, a plate not held, a plate
+    into a part, a clash after writing, the inner face, bolts joining
+    nothing, a clash left, the pull-back, too short, a splice cover —
+    they would make 902, 275, 228, 210, 226, 240, 187, 158, 116, 109,
+    90 and 34 joints whole. Against the count before (then 3 927
+    whole): 150 joints more are whole — the gusset at the practice's
+    thickness (126) and the built-up ends across a cross's gap (24) —,
+    built-up members are the only cause at 316 → 219 joints and the
+    inner face at 166 → 84; a plate running into a part (51 → 91) and
+    a plate not held (82 → 94) are the only cause at more joints, which
+    had other causes before. The leg off its flange leads as before.
   - **Decided 2026-12-04 (questions 37 to 50, each as recommended),
     still to build**, each measured with the run's and the checks'
     processor time — a rule that adds more than about a tenth is made
@@ -6661,7 +6708,8 @@ only where it helps):
 
   **Open questions** (2026-11-29, each with its recommendation;
   37 to 54 decided 2026-12-04, each as recommended — the line under
-  each says what follows; 55 is open):
+  each says what follows; 55 and 56 are open, and the next step of
+  41 (b) is asked under 41):
   37. **Decision 21's reading: a bend that yields under the lap's
       eccentricity shows 100 % and passes.** Bounding P·e by the plate's
       plastic moment and adding it to the other stresses would still fail
@@ -6813,6 +6861,12 @@ only where it helps):
       > bolt's edge distance stays measured to the edge itself; a
       > notched section a member's line runs through stays counted
       > with zero width (on the safe side).
+
+      **Read 2026-12-05 (the joints the two rules of (b) lose, by
+      class;
+      [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#question-41-bs-two-rules-and-the-notch-measured-again-2026-12-04)).**
+      With both rules on, on the state of that day: joints whole 4 057 → 4 033 (60 gained, 84 lost); 350 joints better and 272 worse; joints written 5 855 → 5 878; ends laid out 14 366 → 14 580; plates 6 037 → 6 305 (bent 753 → 743, with bolts of their own 5 341 → 5 638); clashes left after writing 322 at 140 joints → 279 at 123; the run's processor time 3 522 → 3 859 s (10 % more). By the rows of the ends left at the 84 joints (a joint can have more than one): at 32 a plate would run into a member of the joint, and stopped short of the work point it would lie on its flange over less than half a square of its width; at 20 a plate would run into a plate on another member, the same said; at 6 the shank of a plate's holding bolt is found in another plate after writing; at 6 a plate's own bolts would lie beyond the end of their member's steel; at 6 a bent plate does not fit (no room for its own bolts, or the place of a welded plate not followed); at 6 other rows (holes overlapping, a bolt nearer the plate's edge than its distances, a leg off its flange). At 66 of the 84 joints an end is turned otherwise than without the rules — the run's weighing of the turns counts the ends on grown plates —, at 18 none is.
+      **Open — Recommended:** the two rules stay off. Next, in this order: (1) a plate is grown only as far as its outline stays clear of the joint's members and of the plates laid out before it, towards the side that is clear, and not grown at all where neither side is — the joint then planned as without the rule (52 of the rows); (2) the turns weighed on plans without the growth, as they are weighed without the plates between a built-up member's angles (the 66 joints with an end turned otherwise); then both measured again, the notch after them.
   42. **The first part's default.** Measured with 10° on eight private towers the rule made no joint whole, 44 joints better and 38 worse, 5 ends more on 30 plates more, 8 clashes more left; with 5° the files were the same. It is therefore off by default (`--level-near 10` turns it on). Recommended: keep it off
       until the plate itself (question 41) is built, then measure both
       together; a practice value later with the other new values.
@@ -7131,7 +7185,11 @@ only where it helps):
       > **Decision (2026-12-04):** *"Go ahead with recommendations"* — as
       > recommended: the run turns a part's pieces together by one
       > angle, weighed at every joint of every piece, made only where
-      > no joint is laid out worse (still to build).
+      > no joint is laid out worse.
+
+      **Built 2026-12-05** (the item "A part of several pieces turned
+      as a whole"), **off by default**: on against off, 32 joints
+      gained and 19 lost, the run a fifth longer — open question 56.
   52. **The core's joint leg where a joint has no leg (question
       48's second part): judged by which condition?** Decided
       2026-12-04: the core's `member_ends::joint_leg` changes only
@@ -7220,6 +7278,18 @@ only where it helps):
       joint) — a core change, so asked first; measured on the eight
       towers before and after (the members' rows of the ends astride),
       no interface or plugin change.
+  56. **A part's pieces turned together: on by default?** Built
+      2026-12-05 as decided (question 51), a layout rule only, and
+      measured on the eight private towers with the rule on against
+      off: joints whole 4 077 → 4 090 (32 gained, 19 lost); 172 joints better and 135 worse; joints written 5 831 → 5 856; ends laid out 14 323 → 14 427; plates 5 990 → 6 082 (bent 749 → 779, with bolts of their own 5 304 → 5 362); clashes left after writing 282 at 116 joints → 308 at 131; the run's processor time 3 094 → 3 714 s (20 % more). 171 parts are turned to lay an end flat and 148 half a turn; 17 of the 19 joints lost are joints of a turned part's own pieces (2 are not): the test compares with the first plan made without the parts' turns, and the run without the rule ends with more ends laid out at those joints than that plan has (why — the other members' turns made after it, or the plates the turns are weighed without — is not traced yet).
+      It is **off by default**: the run's time rises by a fifth, above
+      the tenth a new rule may add, and whole joints are still lost.
+      **Open — Recommended:** keep it off; next (a) the 19 lost
+      joints traced and the test's floor taken from what the run
+      without the parts' turns writes there, (b) a turn taken back
+      planned again at the touched joints only (the time: each
+      taking-back writes a round again); turned on when it loses no
+      whole joint and adds less than a tenth, measured again.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not

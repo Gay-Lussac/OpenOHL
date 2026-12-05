@@ -2429,7 +2429,7 @@ fn a_piece_given_one_part_with_another_is_not_turned_alone() {
 #[test]
 fn a_part_of_several_pieces_is_turned_as_a_whole() {
     use crate::layout_run::{PART_NOT_TURNED, PART_TURNED};
-    assert!(LayoutSettings::default().one_part_together);
+    assert!(!LayoutSettings::default().one_part_together);
     for deg in [30.0, 45.0] {
         let text = x_with_a_part_in_two(deg);
         let with = |on: bool| LayoutSettings {

@@ -21,6 +21,22 @@ of Parts A, B and C).
   Measured on the eight private towers: 16 plates at 10 joints lay in
   a lapped piece, none of the joints counted whole; joints whole 4 053 → 4 053 (none gained, none lost); 9 joints better and 14 worse, none of them whole (13 with fewer ends, 1 with as many ends on more plates); joints written 5 778 → 5 785; ends laid out 14 244 → 14 235; plates 5 908 → 5 912 (bent 751 → 749, with bolts of their own 5 223 → 5 228); clashes left after writing 290 at 124 joints, as before; the run's processor time 3 177 → 3 293 s (3 216 s with the check's correction alone): within the scatter of runs beside other work.
 
+## 2026-12-05 (joint layout: a part of several pieces turned as a whole — question 51 built, measured, off by default; L34)
+
+- **Decision (2026-12-04):** "Go ahead with recommendations" — question
+  51: the run turns a part's pieces together by one angle, weighed at
+  every joint of every piece, made only where no joint is laid out
+  worse. **Built** (in active development, not approved yet;
+  [theory](../theory/joint-layout.md#a-part-of-several-pieces-turned-as-a-whole-question-51)),
+  **off by default.** Measured on the eight private towers, on against
+  off: joints whole 4 077 → 4 090 (32 gained, 19 lost); 172 joints better and 135 worse; joints written 5 831 → 5 856; ends laid out 14 323 → 14 427; plates 5 990 → 6 082 (bent 749 → 779, with bolts of their own 5 304 → 5 362); clashes left after writing 282 at 116 joints → 308 at 131; the run's processor time 3 094 → 3 714 s (20 % more).
+  Whole joints are still lost (17 of the 19 at a turned part's own
+  pieces, not traced yet) and the run's time is above the tenth a new
+  rule may add: asked as open question 56 of the roadmap.
+- **Read, nothing changed:** the joints the two rules of question
+  41 (b) lose, by class (roadmap, under question 41, with the
+  recommended next step).
+
 ## 2026-12-04 (joint layout: question 44's first form traced — a built-up end astride the gusset in the gap of a member of two angles in a cross; L34)
 
 - **Decision (2026-12-04):** "Go ahead with recommendations but keep in
