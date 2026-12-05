@@ -37,7 +37,11 @@
 //! 5. **Newton step** in the flexibility form, which needs no inverse of C:
 //!    (I + C K_w) Δu = −r (from r(u) = u − C (F(u) − F_ref) and
 //!    dF/du = −K_w). A pass whose mismatch grew takes half the step again
-//!    (at most [`LINE_SEARCH_HALVINGS`] times).
+//!    (at most [`LINE_SEARCH_HALVINGS`] times); so does a pass in which a
+//!    section that solved rigid did not solve with its points moved
+//!    (2026-12-05: the same converged state, reached in shorter steps;
+//!    said in the notes), and only when the halvings are spent does the
+//!    case fail on that section.
 //! 6. **Exit clauses**: [`INTERFACE_PASSES`] passes (line solves), a time
 //!    limit ([`INTERFACE_TIME_LIMIT`], checked before each pass with the
 //!    last pass's time), the budget's cancel token, each section's own
@@ -1308,6 +1312,35 @@ fn staged(
                     points[i].1
                 )
             });
+            // A section that solved rigid but not with the points moved
+            // this far: the step taken by half again from the last
+            // accepted state, as a step whose mismatch grew (decided
+            // 2026-12-05) — the same converged state, reached in shorter
+            // steps; the pass counts and the time limit hold.
+            if halved < options.halvings
+                && pass + 1 - stage_start < options.passes
+                && started.elapsed() + pass_started.elapsed() <= options.time_limit
+            {
+                halved += 1;
+                step *= 0.5;
+                u = &accepted_u + &step;
+                passes.push(PassReport {
+                    displacement_residual: accepted_residual,
+                    force_residual: 0.0,
+                    worst: None,
+                    halved: true,
+                    elapsed: pass_started.elapsed(),
+                    level: if at_full { 4 } else { 3 },
+                    solved: true,
+                    relaxed: None,
+                });
+                notes.push(format!(
+                    "section {} did not solve with its points moved in pass {pass}{moved}: the \
+                     step taken by half again ({halved} of {}): {e}",
+                    s.id, options.halvings
+                ));
+                continue;
+            }
             return Err(fail(
                 format!(
                     "section {} did not solve with its points moved in pass {pass}{moved}: {e}",

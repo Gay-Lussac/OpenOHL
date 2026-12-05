@@ -76,6 +76,33 @@ of Parts A, B and C).
 - **Not decided:** the next step of question 41 (b) and questions 58
   to 61 stay open.
 
+## 2026-12-05 (wire solve and calculation levels 3 and 4: dynamic relaxation for any wire model Newton cannot solve; a section that does not solve with its points moved takes half the step again)
+
+- **Decision (2026-12-05):** "Ok with recommendations, go ahead" — after
+  a reference state of the structures failed at calculation level 3 on a
+  real line in a case of 80 N/m of ice ("level 3 failed").
+- **What failed:** an earth wire's span of about 120 m with marker balls
+  near a tower, its ends moved by the towers' deflection (up to about
+  850 mm at a tower's earth-wire peak), stalled Newton with 3.3 kN out of
+  balance at a node and no step lowering it; the dynamic relaxation was
+  tried for chained strings and struts only, so the section failed and
+  with it the case — at level 3 from 60 N/m of ice up on that line (and
+  at level 4, which starts from level 3).
+- **Changed:** the relaxation is the last resort for every wire model
+  whose Newton and load steps failed (`ohl-wirefe`,
+  `Model::solve_by_relaxation`; [theory](../theory/wirefe.md)); a pass
+  of the level-3/4 loop in which a section that solved rigid does not
+  solve with its points moved takes half the step again from the last
+  accepted state, at most three times, before the case fails on it
+  (`ohl-line`, `solve::flexible`; [theory](../theory/structure-flexibility.md)).
+- **Measured** on that line (78 structures, 1 482 points of 71 flexible
+  structures): every ice case from 20 to 120 N/m solves at level 3 in 4–6
+  passes (about 15 s with the structures' setup), 80 N/m at level 4 in
+  10 passes (27 s); the cases that solved before (20 °C, 20–50 N/m) give
+  the same points' displacements and forces bit for bit. The halving was
+  not needed there (the relaxation alone solved the section); it stays as
+  a further step before a case fails.
+
 ## 2026-12-05 (joint layout: the leg off its flange read by what keeps each end, question 57 counted, a built-up end straddling the flange counted — nothing changed; L34)
 
 - **Read, nothing changed:** the largest family of the joints not
