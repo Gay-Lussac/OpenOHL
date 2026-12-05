@@ -88,6 +88,11 @@ The notes of every result solved at level 3 or 4 begin with:
   move of a point;
 - the largest change against rigid of the check's value;
 - a case whose loop did not converge, checked on the rigid solve only;
+- a section that solved rigid but not with its points moved, and the step
+  taken by half again there (at most three times; the same result,
+  reached in shorter steps) — a case fails on that section only when the
+  halvings are spent (*section … did not solve with its points moved in
+  pass …*), then it is checked on the rigid solve only;
 - what is **NOT ON THE SAFE SIDE** where the level-3 solve governs: the
   deflection already present at stringing is left out, the models'
   foundations are rigid, the linearisation is stiffer than the case's

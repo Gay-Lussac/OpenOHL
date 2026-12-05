@@ -114,7 +114,10 @@ as strung); rigid is u = 0.
    section couples only the structures it passes), a dense LU when the
    band is wide.
 6. **Line search**: a pass whose largest mismatch grew is solved again with
-   half the step, at most three times; then the step is taken anyway.
+   half the step, at most three times; then the step is taken anyway. A
+   pass in which a section that solved rigid did not solve with its
+   points moved is taken by half again in the same way (2026-12-05: the
+   same converged state, reached in shorter steps; said in the notes).
 7. **Move the attachment points** to u + Δu, solve the line again (the
    sections in parallel), back to 2.
 
@@ -131,7 +134,8 @@ fails** (decided 2026-11-15) — never the last pass returned as if converged
 — naming the worst point, its direction in the structure's axes and the
 trend: "not converged in 8 passes; mismatch still … mm at T2 W1
 (vertical), decreasing …× a pass". A section that solved rigid but not
-with its points moved fails the case too, naming it. The rigid solve is
+with its points moved, after its three halvings, fails the case too,
+naming it. The rigid solve is
 kept with the failure and said rigid. After pass 0 the time is
 estimated as pass 0's time × 4 (level 3 expects 2–5 passes); the result
 gives the estimate, the measured time and each pass's time.
@@ -627,7 +631,10 @@ starting at 0.5 and kept within 0.05–1 — said in the notes.
 limit (10 minutes) and the cancel token hold over both stages; each
 structure solve its own (200 iterations, 30 s). **A case that does not
 converge fails** (decided 2026-11-15), named as at level 3; its rigid
-solve stays, said rigid.
+solve stays, said rigid. A section that solved rigid but not with its
+points moved takes half the step again in either stage, as at level 3
+(at most three times, 2026-12-05), before the case fails on it — never
+the staggered passes in its place.
 
 **A structure whose full solve fails** (unstable — compression above a
 buckling load —, a mechanism, implausible displacements, or its tangent
