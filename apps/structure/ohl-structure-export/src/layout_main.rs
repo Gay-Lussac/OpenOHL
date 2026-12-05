@@ -223,6 +223,12 @@ struct RunArgs {
     /// is left for a hand detail.
     #[arg(long)]
     no_gusset_practice: bool,
+    /// O44 L34 (question 50 (a), decided 2026-12-04): no plate bent round
+    /// an angle of a built-up member — as before, an end on the inner face
+    /// of such an angle's flange running towards its other leg is left for
+    /// a hand detail.
+    #[arg(long)]
+    no_bent_built_up: bool,
     /// O44 L34 (measured, off by default): a plate grown along the member
     /// it lies on for its holding bolts may be wider than the plate as
     /// planned where the bolts are — past the flange's heel on an outer
@@ -377,6 +383,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         hold_shared: !a.no_hold_shared,
         hold_shared_more: !a.no_hold_shared_more,
         gusset_practice: !a.no_gusset_practice,
+        bent_built_up: !a.no_bent_built_up,
         hold_grown_wide: a.hold_grown_wide,
         short_grown: a.short_grown,
         level_near: a.level_near,

@@ -1944,6 +1944,7 @@ fn a_plates_own_bolts_onto_the_leg_are_written() {
     let lb = crate::connection_edits::LegBolts {
         member: "L1",
         leg: Some("long"),
+        angle: None,
         diameter: 0.016,
         grade: Some("8.8"),
         bolt: None,
@@ -1975,6 +1976,30 @@ fn a_plates_own_bolts_onto_the_leg_are_written() {
     let none = crate::connection_edits::LegBolts { points: &[], ..lb };
     assert!(
         crate::connection_edits::set_plate_leg_bolts(&mut doc, &t2, "G1", Some(&none)).is_err()
+    );
+    // (2026-12-05) Naming the angle of a built-up member: written, the
+    // file raised to version 36; counted from 1.
+    let angled = crate::connection_edits::LegBolts {
+        angle: Some(2),
+        ..lb.clone()
+    };
+    crate::connection_edits::set_plate_leg_bolts(&mut doc, &t2, "G1", Some(&angled)).unwrap();
+    assert_eq!(
+        doc["version"].as_integer(),
+        Some(i64::from(
+            ohl_structures::connections::PLATE_LEG_BOLTS_ANGLE_VERSION
+        ))
+    );
+    assert_eq!(
+        read(&doc).plates[0].leg_bolts.as_ref().unwrap().angle,
+        Some(2)
+    );
+    let zero = crate::connection_edits::LegBolts {
+        angle: Some(0),
+        ..lb.clone()
+    };
+    assert!(
+        crate::connection_edits::set_plate_leg_bolts(&mut doc, &t2, "G1", Some(&zero)).is_err()
     );
     crate::connection_edits::set_plate_leg_bolts(&mut doc, &t2, "G1", None).unwrap();
     assert!(read(&doc).plates[0].leg_bolts.is_none());

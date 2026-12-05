@@ -3147,6 +3147,54 @@ pub(crate) fn host_flange(a: &Arrival, host: &Arrival) -> Option<HostFlange> {
     flange_of(a, host, false, false)
 }
 
+/// The angle `k` (from 0) of the built-up section `q` read as a single
+/// angle (O44 L34, question 50 (a)): its corner and its legs' widths along
+/// the section's y and z (`b`, `h`), its thickness and root radius. None:
+/// no such angle.
+fn part_angle(q: &Profile, k: usize) -> Option<(Corner, Angle)> {
+    let c = *corners(q, true).get(k)?;
+    let g = q.part_angles.get(k)?;
+    let poly = q.parts.get(k)?;
+    let ext = |i: usize| {
+        let (lo, hi) = poly
+            .iter()
+            .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), p| {
+                (lo.min(p[i]), hi.max(p[i]))
+            });
+        hi - lo
+    };
+    let (b, h) = (ext(0), ext(1));
+    (b > 0.0 && h > 0.0).then_some((
+        c,
+        Angle {
+            heel: g.heel,
+            b,
+            h,
+            t: g.t,
+            r: g.r,
+        },
+    ))
+}
+
+/// The angle of the built-up member `host` that `a` is seated on
+/// ([`facing`]), by its place among the section's angles (from 0), and
+/// that angle read as a single angle ([`part_angle`]: its legs' widths
+/// along the section's y and z). None: `host` is no built-up member of
+/// angles, or `a` lies on none of them (O44 L34, question 50 (a): the bent
+/// plate round an angle of a built-up member, its holding bolts naming
+/// that angle).
+pub(crate) fn facing_part(a: &Arrival, host: &Arrival) -> Option<(usize, Angle)> {
+    let q = host.profile.as_ref()?;
+    if q.angle.is_some() || q.part_angles.is_empty() {
+        return None;
+    }
+    let (c, _) = facing(a, q, given_face(a), true)?;
+    let k = corners(q, true)
+        .iter()
+        .position(|d| norm(sub(d.heel, c.heel)) < 1e-9 && d.ey == c.ey && d.ez == c.ez)?;
+    part_angle(q, k).map(|(_, g)| (k, g))
+}
+
 /// [`host_flange`], the flange in whose plane `a`'s axis lies (the one
 /// whose normal runs most nearly square to it) rather than the one its leg
 /// bolted lies most nearly flat on: for an end no roll lays flat, whose
@@ -3925,8 +3973,52 @@ pub(crate) fn plate_leg_arrival(
     } else {
         None
     };
+    // (L34, question 50 (a); structure file version 36) The angle of the
+    // built-up member the bolts name (`angle`, from 1): that angle's flange
+    // — the one given (`leg`, by that angle's own legs), else the one whose
+    // normal is the plate's —, whatever members the plate carries (a bent
+    // plate's flat on that angle's other leg carries none).
+    let named = match lb.angle {
+        Some(k) if k >= 1 && prof.angle.is_none() && !prof.part_angles.is_empty() => {
+            let (c, pg) = part_angle(prof, k as usize - 1).ok_or_else(|| {
+                format!(
+                    "plate {}: its bolts onto {} name angle {k}, which {} has not",
+                    p.id, lb.member, lb.member
+                )
+            })?;
+            let normal = all
+                .iter()
+                .find(|x| {
+                    x.onto.value.as_deref() == Some(p.id.as_str()) && !x.bolt_points.is_empty()
+                })
+                .map(|x| x.bolt_axis)
+                .or(d.through);
+            let along = match lb.leg {
+                Some(BoltedLeg::Long) => pg.b >= pg.h,
+                Some(BoltedLeg::Short) => pg.b < pg.h,
+                _ => normal.is_none_or(|n| dot(c.ez, n).abs() >= dot(c.ey, n).abs()),
+            };
+            let (across, other, width) = if along {
+                (c.ey, c.ez, pg.b)
+            } else {
+                (c.ez, c.ey, pg.h)
+            };
+            Some(HostFlange {
+                heel: add(a.offset, c.heel),
+                across,
+                out: scale(other, -1.0),
+                width,
+                t: c.t,
+                r: pg.r,
+            })
+        }
+        _ => None,
+    };
     // The flange of a built-up member's angle the bolts pass through.
-    let flange = between.as_ref().map(|b| &b.0).or(on_angle.as_ref());
+    let flange = named
+        .as_ref()
+        .or(between.as_ref().map(|b| &b.0))
+        .or(on_angle.as_ref());
     let g = match (prof.angle, flange) {
         (Some(g), _) => g,
         (None, Some(f)) => Angle {
@@ -3969,10 +4061,11 @@ pub(crate) fn plate_leg_arrival(
         (None, None, Some(n)) => dot(ez, n).abs() >= dot(ey, n).abs(),
         (None, None, None) => along_y(g, None),
     };
-    let leg = if along_y == (g.b >= g.h) {
-        BoltedLeg::Long
-    } else {
-        BoltedLeg::Short
+    let leg = match given.filter(|_| named.is_some()) {
+        // (Question 50 (a)) The named angle's leg as given.
+        Some(l) => l,
+        None if along_y == (g.b >= g.h) => BoltedLeg::Long,
+        None => BoltedLeg::Short,
     };
     let base = add(joint, a.offset);
     let at = |s: f64, across: f64| {

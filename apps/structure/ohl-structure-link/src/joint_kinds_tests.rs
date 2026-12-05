@@ -302,6 +302,7 @@ fn a_plates_own_bolts_name_the_leg_the_map_carries_theirs_onto() {
                 hold: Some(HoldPlan {
                     member: leg.member.clone(),
                     leg: Some(given),
+                    angle: None,
                     bolt: BoltArea::picked(None, 0.016, None),
                     provisional: true,
                     points: vec![[0.05, 0.03], [0.1, 0.03]],

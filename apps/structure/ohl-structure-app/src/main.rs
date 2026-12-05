@@ -101,6 +101,8 @@ mod apply_ui_tests;
 #[cfg(test)]
 mod astride_ui_tests;
 #[cfg(test)]
+mod bent_built_up_ui_tests;
+#[cfg(test)]
 mod body_ui_tests;
 #[cfg(test)]
 mod bolt_grade_ui_tests;

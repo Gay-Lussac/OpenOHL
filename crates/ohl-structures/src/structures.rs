@@ -347,8 +347,12 @@ pub const STRUCTURE_FILE_FORMAT: &str = "ohl-structure";
 /// practice's option that lets the layout stack two light ends
 /// (`[layout_practice.faces]` `stack_light_ends`:
 /// [`LAYOUT_PRACTICE_STACK_VERSION`]); a file is written at 35 only when
-/// an end or its practice gives one.
-pub const STRUCTURE_FILE_VERSION: u32 = 35;
+/// an end or its practice gives one. Version 36 (2026-12-05, the automatic
+/// joint layout's L34, question 50 (a)) lets a plate's own bolts onto a
+/// built-up member name the angle they pass through (`[plate.leg_bolts]`
+/// `angle`: [`crate::connections::PLATE_LEG_BOLTS_ANGLE_VERSION`]); a file
+/// is written at 36 only when a plate's bolts name one.
+pub const STRUCTURE_FILE_VERSION: u32 = 36;
 
 /// The structure file version of a joint's review tick (`reviewed` on a
 /// `[[node]]`, O44 L31, 2026-11-26).

@@ -984,6 +984,17 @@ pub struct LayoutSettings {
     /// as before (a plate between as thick as the section's gap, where the
     /// practice allows that; a built-up end left, "no single angle").
     pub gusset_practice: bool,
+    /// O44 L34, question 50 (a) (decided 2026-12-04, built 2026-12-05):
+    /// **a bent plate round an angle of a built-up member**. An end on the
+    /// inner face of the flange of an angle of a built-up member, running
+    /// towards that angle's other leg, goes onto a plate bent round that
+    /// leg as on a single angle (J2b): the flat on that leg's outer face,
+    /// held by bolts of its own through it that name the angle
+    /// (`[plate.leg_bolts]` `angle`, structure file version 36), the
+    /// stitch bolts between the member's angles not checked (as for any
+    /// plate on a built-up member's angle). On by default. Off: as before
+    /// (such an end left, "turn it, or lay it out by hand").
+    pub bent_built_up: bool,
     /// O44 L34 step 3 (decision 7 of 2026-11-28: a plate's
     /// holding bolts *"at least the members' bolts on the larger side"*; a
     /// plate that cannot get them is not planned). On by default since it
@@ -1304,6 +1315,7 @@ impl Default for LayoutSettings {
             hold_shared: true,
             hold_shared_more: true,
             gusset_practice: true,
+            bent_built_up: true,
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,
             pull_flat: PULL_FLAT_START,
@@ -1343,6 +1355,7 @@ impl LayoutSettings {
             hold_grown_wide: false,
             short_grown: false,
             gusset_practice: false,
+            bent_built_up: false,
             plate_free_ratio: 0.0,
             plate_least: 0.0,
             own_plane_welded: true,
@@ -1760,6 +1773,12 @@ pub struct HoldPlan {
     /// an equal-leg angle's `long` its leg along the section's y, as the
     /// joint details read it; none: worked out from the plate's face).
     pub leg: Option<&'static str>,
+    /// (O44 L34, question 50 (a)) On a built-up member of angles: the
+    /// angle the bolts pass through, by its place among the section's
+    /// angles from 1 (`[plate.leg_bolts]` `angle`, structure file version
+    /// 36); none: a single angle, or the angle the plate's first member
+    /// faces.
+    pub angle: Option<u32>,
     /// The bolts (provisional when `provisional`).
     pub bolt: BoltArea,
     /// Provisional: the layout's (the bolt picked or a preset's), until the
@@ -2114,6 +2133,11 @@ struct Over {
     /// Along the member it bolts onto from the work point, per metre of
     /// the plane's x.
     along_host: f64,
+    /// (O44 L34, question 50 (a), [`LayoutSettings::bent_built_up`]) On a
+    /// built-up member: the angle the plate is bent round, by its place
+    /// among the section's angles from 1 (its holding bolts name it); none:
+    /// a single angle.
+    angle: Option<u32>,
 }
 
 /// How far beyond the other leg's outer face (m) the steel of an end
@@ -2715,6 +2739,7 @@ fn bent_over(
     let hold = HoldPlan {
         member: first.host.clone(),
         leg: o.leg,
+        angle: o.angle,
         bolt: BoltArea {
             from: format!("{} bolt(s) of {:.0} mm", bx.len(), d * 1000.0),
             ..bolt
@@ -4116,6 +4141,7 @@ fn hold_flat_as(
     flat.hold = Some(HoldPlan {
         member: x0.host.clone(),
         leg,
+        angle: None,
         bolt: BoltArea {
             from: from_words,
             ..bolt
@@ -7402,6 +7428,22 @@ fn plan_avoiding(
                         "{}: {} provisional bolt(s) holding a bent plate's flat, {}",
                         h.member, h.bolt.count, h.bolt.from
                     ));
+                    // (Question 50 (a), [`LayoutSettings::bent_built_up`])
+                    // Round an angle of a built-up member: the force enters
+                    // that one angle — said, as for any plate on such an
+                    // angle (decision 31).
+                    if let Some(k) = h.angle {
+                        plan.notes.push(format!(
+                            "{}: {BENT_BUILT_UP} {k} — NOT ON THE SAFE SIDE: the stitch bolts and \
+                             packing that pass the plate's force on to the member's other angles \
+                             are not checked (left out: their shear between the angles next to \
+                             the joint; it can be unsafe where they are few or far from the joint \
+                             — the one angle then carries the plate's force alone that far; safe \
+                             where stitch bolts or a packing plate at the joint are designed for \
+                             that force, or the member passes its check as that one angle alone)",
+                            h.member
+                        ));
+                    }
                 }
                 let flat = match b.into {
                     // The other leg's face plate is the flat: it reaches
@@ -7989,6 +8031,7 @@ fn level_holds(
         let also = HoldPlan {
             member: b.member.clone(),
             leg,
+            angle: None,
             bolt: BoltArea {
                 count: m as u32,
                 from: from_words,
@@ -9277,11 +9320,23 @@ fn strip_of(
     // across the angle's other leg — onto a bent plate round that leg
     // (J2b), a single angle's, the end itself flat on the face.
     let leaves_over = inside && u[1] < -1e-6;
+    // (O44 L34, question 50 (a), [`LayoutSettings::bent_built_up`]) On a
+    // built-up member of angles: the angle it lies on, read as a single
+    // angle — the plate bent round that angle's other leg, its holding
+    // bolts naming the angle (structure file version 36).
+    let host_part = if s.bent_built_up && between.is_none() {
+        crate::joints::facing_part(a, host)
+    } else {
+        None
+    };
     let host_angle = host
         .profile
         .as_ref()
-        .and_then(|q| q.angle.map(|g| (q.axes, g)))
-        .filter(|_| host.profile.as_ref().is_some_and(|q| q.parts.is_empty()));
+        .and_then(|q| match (q.angle, host_part) {
+            (Some(g), _) if q.parts.is_empty() => Some((q.axes, g, None)),
+            (None, Some((k, g))) => Some((q.axes, g, Some(k as u32 + 1))),
+            _ => None,
+        });
     if leaves_over && (!s.bent_plates || tilt.is_some() || host_angle.is_none()) {
         return Err(format!(
             "on the inner face of {}'s flange it runs towards the angle's other leg (turn it, \
@@ -9547,7 +9602,7 @@ fn strip_of(
     // Over the heel onto a bent plate (J2b): the other leg's outer face.
     let over = match host_angle.filter(|_| leaves_over) {
         None => None,
-        Some((axes, hg)) => {
+        Some((axes, hg, part)) => {
             let down = scale(f.out, -1.0);
             let other = if dot(down, axes[1]).abs() > 0.5 {
                 hg.b
@@ -9576,6 +9631,7 @@ fn strip_of(
                 down,
                 leg,
                 along_host: dot(x3, host.direction),
+                angle: part,
             })
         }
     };
@@ -9717,6 +9773,12 @@ fn between_key(n: [f64; 3], off: f64, gap: f64) -> PlaneKey {
 /// (L15) The words of a plan's note naming an end planned across a gap
 /// between a built-up member's angles.
 pub(crate) const BETWEEN_NOTE: &str = "planned onto a plate in the gap between";
+
+/// (O44 L34, question 50 (a)) The words of a plan's note on a plate bent
+/// round an angle of a built-up member, its holding bolts through that one
+/// angle ([`LayoutSettings::bent_built_up`]); the angle's place follows.
+pub(crate) const BENT_BUILT_UP: &str =
+    "built up, a bent plate's flat held by bolts through the one angle it lies on, angle";
 
 /// (O44 L34, decision 31) The words of a plan's note on a plate on the
 /// outer face of a built-up member's angle held by its own bolts through
