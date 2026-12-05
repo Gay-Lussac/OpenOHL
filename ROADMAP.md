@@ -6226,6 +6226,34 @@ only where it helps):
     are checked in the simple form at level 3; the layout's written
     files the same byte for byte (24 of 24); the run's processor time
     3 218 → 3 221 s, the checks' 15.9 → 15.7 s. No file format change.
+  - [x] (2026-12-05) **A part's pieces turned together as a last round
+    (question 56)** — in active development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-parts-pieces-turned-together-as-a-last-round-question-56);
+    `LayoutSettings::one_part_together`, still **off by default**;
+    `ohl-structure-layout run --one-part-together` turns it on). The
+    rule of question 51 made right, as decided: the run without the
+    parts' turns first, all of it; what it writes at each joint (ends
+    laid out, clashes left, whole or not) is the floor; then one last
+    round with the parts' turns on, only the joints of the parts a turn
+    may help planned again (a piece said to lie off and not turned
+    alone, or left where half a turn may clear it); a joint written
+    below its floor takes back the turn of every part turned with a
+    piece there (`LayoutSettings::parts_not_turned`) and the round is
+    made again on the turned parts' joints, at most three rounds, else
+    the run without the turns. Measured on the eight private towers, on
+    against off, in one sitting: joints whole 4 093 → 4 114 (21 gained,
+    **none lost**); 82 joints better and 20 worse (as many ends on more
+    plates); joints written 5 876 → 5 895; ends laid out 14 361 →
+    14 451; plates 6 080 → 6 139 (bent 775 → 774, with bolts of their
+    own 5 374 → 5 430); clashes left after writing 335 at 145 joints,
+    the same; a round kept on seven towers (76 parts, 191 joints
+    planned again); the run's processor time 3 336 → 4 988 s (**50 %
+    more**). A first form, every part with a piece left as a candidate,
+    gained 16 whole joints with none lost at 106 % more time. Off by
+    default: no whole joint lost, but the time far above a tenth — open
+    question 62. With the rule off the files are the same byte for
+    byte. A layout rule only: no file format, check, core, interface or
+    plugin rule changed.
   - [x] (2026-12-05) **Question 41 (b), first step: a grown plate kept
     to the side that is clear** — in active development, not approved
     yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-grown-plate-kept-to-the-side-that-is-clear-question-41-b-first-step);
@@ -6913,7 +6941,7 @@ only where it helps):
   **Open questions** (2026-11-29, each with its recommendation;
   37 to 54 decided 2026-12-04, 55 to 57 and the open part of 39
   decided 2026-12-05, each as recommended — the line under each says
-  what follows; 58 to 61 are open, and the next step of 41 (b) is
+  what follows; 58 to 62 are open, and the next step of 41 (b) is
   asked under 41):
   37. **Decision 21's reading: a bend that yields under the lap's
       eccentricity shows 100 % and passes.** Bounding P·e by the plate's
@@ -7589,6 +7617,11 @@ only where it helps):
       > its pieces ends below that floor, only the touched joints planned
       > again; turned on only if it loses no whole joint and adds less
       > than about a tenth of the time. Still to build.
+
+      **Built 2026-12-05** (the item "A part's pieces turned together as
+      a last round"): no whole joint lost (4 093 → 4 114 whole), but the
+      run's time 50 % more — it stays off; the next step is open
+      question 62.
   57. **A built-up end astride a gusset on a flange's face: the
       other angle read where the first lies on the inner face?** The
       second form of question 44 (built 2026-12-05) reads an end of two
@@ -7690,6 +7723,22 @@ only where it helps):
       joints is such an end the only one left, question 57). **Open —
       Recommended:** not built; the gusset on the flange's face
       (question 44's second form) stays the form for these ends.
+  62. **The parts' last round: only the parts a turn changes planned
+      again?** (asked 2026-12-05.) The last round of question 56 loses
+      no whole joint (21 gained) but adds half the run's time (3 336 →
+      4 988 s on the eight private towers, 29 % to 80 % by tower). Most
+      of it is the first round: it plans again the joints of every
+      candidate part (a piece lying off and not turned alone, or left
+      where half a turn may clear it), though it turns only 8 to 15
+      parts per tower; a round on the turned parts' joints only took 5
+      to 6 s (read with a diagnostic run of the first form). **Open — Recommended:** work out each
+      candidate part's turn first from its pieces' ends, as the run's
+      own turn does but without planning, and plan again only the
+      joints of the parts it would turn; measured in one sitting as
+      before, and turned on only if it then loses no whole joint and
+      adds less than a tenth. If the turn cannot be found without the
+      plans (the run weighs it over its rounds), the rule stays off as
+      a setting for a last look at a tower.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not
