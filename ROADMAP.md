@@ -6203,6 +6203,18 @@ only where it helps):
     layout rule only: no file format, check, core, interface or plugin
     rule changed.
 
+  - [x] (2026-12-05) **Question 39, the decided part: the words of the
+    plates still failing, and a flat plate no listed thickness makes
+    pass left for a hand detail** — in active development, not
+    approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-plate-buckling-rows-that-seemed-not-to-change-with-the-thickness-question-39)).
+    No check changed. Where a thicker plate's rows carry no plate
+    buckling entry, the step says which check governs them there
+    instead of "its rows do not change with its thickness"; a flat
+    plate whose plate buckling row fails at the thickest listed
+    thickness is no longer kept: its ends are left for a hand detail
+    with the reason (`PlanCtx::by_hand`), as a bent plate's bend is.
+    Measured on the eight private towers against the step before: joints whole 4 095 → 4 093 (none gained, 2 lost); no joint better and 30 worse — at every one of the 30 an end is left for a hand detail by this rule; joints written 5 898 → 5 876; ends laid out 14 438 → 14 361; plates 6 111 → 6 080; clashes left after writing 338 at 150 joints → 335 at 145; 106 ends left for a hand detail by the rule; plates still failing as written 207 → 171; the run's processor time 3 982 → 4 002 s (0.5 % more, the two runs side by side tower by tower: within the scatter); of the plates still failing that the notes list (at most 12 a tower; 84 listed), none says any more that its rows do not change: at 20 mm the end distance in the plate governs 47 (ASCE 10-97 4.5.1, Eq. 4.5-3), the plate's net section 37; 28 of them pass there, 56 fail.
   - [x] (2026-12-05) **A built-up end astride a gusset on a flange's
     face (question 44's second form)** — in active development, not
     approved yet
@@ -6776,9 +6788,10 @@ only where it helps):
     built 2026-12-04, the item above), its second and third forms,
     and the bent plate round a built-up member's angle (50 (a): a new
     file version, 36, not taken yet);
-    the plate buckling row that does not change with the thickness
+    (the plate buckling row that does not change with the thickness
     traced, then a flat plate no listed thickness makes pass left for
-    a hand detail (39); the copes counted (40).
+    a hand detail, 39: built 2026-12-05, the item above); the copes
+    counted (40).
 
   **Open questions** (2026-11-29, each with its recommendation;
   37 to 54 decided 2026-12-04, each as recommended — the line under
@@ -6846,6 +6859,13 @@ only where it helps):
       a thicker plate then fails; meanwhile the words say that another
       check governs at the thicker thicknesses; then the hand detail for
       a flat plate as decided.
+      **Built 2026-12-05 (the decided part; the item above):** the words
+      say which check governs where a thicker plate's rows carry no
+      plate buckling entry; a flat plate failing its plate buckling row
+      at the thickest listed thickness leaves its ends for a hand
+      detail — 106 ends, 2 joints whole lost (honest), no more time.
+      The recommendation above (a thickness weighed by every entry)
+      stays open.
   40. **Stacking reaches no joint of the eight towers as built (decision
       25).** Two angles of the same small size cannot lie leg on leg
       about one bolt: the lower end's outstanding leg and root fillet

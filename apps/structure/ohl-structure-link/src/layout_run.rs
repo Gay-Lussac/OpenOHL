@@ -4793,6 +4793,7 @@ fn ctx_of(
         // (L34, decision 23) What the checks asked at this joint.
         thick: settings.by_checks.thick_at(j),
         no_bend: settings.by_checks.no_bend_at(j),
+        by_hand: settings.by_checks.by_hand_at(j),
     }
 }
 

@@ -4448,6 +4448,12 @@ pub(crate) struct PlanCtx {
     /// load cases' forces (the end left for a hand detail with that
     /// reason, where nothing else takes it).
     pub no_bend: BTreeMap<String, String>,
+    /// (O44 L34, question 39, decided 2026-12-04) Member → why: its end is
+    /// left for a hand detail — the flat plate it lay on fails its plate
+    /// buckling row at every listed thickness with the load cases' forces
+    /// ([`crate::plate_by_checks::FLAT_BY_CHECKS`]); planned as a member
+    /// the run's rounds leave (`except`).
+    pub by_hand: BTreeMap<String, String>,
 }
 
 /// How many faces bolted directly are tried on a plate per joint (L1 b,
@@ -4516,6 +4522,19 @@ fn plan_joint_ctx_work(
     limit: usize,
     ctx: &PlanCtx,
 ) -> JointPlan {
+    // (Question 39) The ends the checks left for a hand detail: as the
+    // run's rounds leave members.
+    let merged;
+    let except = if ctx.by_hand.is_empty() {
+        except
+    } else {
+        merged = except
+            .iter()
+            .chain(&ctx.by_hand)
+            .map(|(m, w)| (m.clone(), w.clone()))
+            .collect::<BTreeMap<String, String>>();
+        &merged
+    };
     // L11: planned as before (the run's guard, [`PlanCtx::plain`]): without
     // the end moved to pass the flange and the plates' both faces — so that
     // a joint laid out with fewer ends after writing than the plan without

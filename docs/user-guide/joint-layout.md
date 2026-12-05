@@ -785,7 +785,13 @@ is on by default.
   23)"*), marked NOT ON THE SAFE SIDE as every plate thicker than its
   legs (its members sit farther out of the flange). A **bent plate no
   listed thickness makes pass is not made**: its end is listed under
-  *Needs a hand detail* with the reason. A bend that passes only at
+  *Needs a hand detail* with the reason; since 2026-12-05 (question 39)
+  so is **a flat plate whose plate buckling row fails at the thickest
+  listed thickness** — its ends under *Needs a hand detail*, *"no listed
+  plate thickness makes its plate buckling row pass: … (lay it out by
+  hand)"*. Where a thicker plate's rows are governed by another check,
+  the notes name it (*"at 20 mm plate buckling no longer governs its
+  rows — end distance in the plate … does, 112 %, failing"*). A bend that passes only at
   yield is kept only where no listed thickness keeps it below yield;
   the notes count them.
 - One line of the run's notes sums it up: how many plates had such a
@@ -797,10 +803,9 @@ is on by default.
   thickness keeping the bend below yield preferred, as above); 38, the
   joints whole the step costs (28 of 3 420 on the eight towers) —
   recommended: keep it on by default, the tick and the flag turn it off;
-  39, the plates still failing as written (160 of 2 285) — recommended:
-  trace first the rows that do not change with the plate's thickness,
-  then leave a flat plate no listed thickness makes pass for a hand
-  detail as a bent plate's is (today it is only said).
+  39, the plates still failing as written — the decided part built
+  2026-12-05 (above); still open: a thicker plate weighed by every
+  entry of its rows, not only its plate buckling entry.
 
 ### Ends a few degrees off bolted flat
 

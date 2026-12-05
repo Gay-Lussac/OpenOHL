@@ -8816,6 +8816,37 @@ are corrected to say that at the thicker thicknesses another check
 governs. Then, as decided, a flat plate no listed thickness makes pass
 is left for a hand detail.
 
+**Built 2026-12-05 — the decided part** (in active development, not
+approved yet; no check changed). **Decision (2026-12-04):** *"Go ahead
+with recommendations but keep in mind the speed of the calculations"* —
+question 39 as recommended: the row traced first, then a flat plate no
+listed thickness makes pass left for a hand detail.
+
+- **The words.** Where a thicker listed thickness than the last one
+  weighed gives rows with no plate buckling entry, the step keeps the
+  check governing them there (the worst row of the plate, its clause)
+  and says so: *"… at 20 mm plate buckling no longer governs its rows —
+  end distance in the plate 25 mm, ≥ 28 mm (ASCE 10-97 4.5.1) does,
+  112 %, failing (a thickness is weighed by its plate buckling row
+  only; question 39)"*. "Its rows do not change with its thickness" is
+  said only where they really do not. The thickness is still weighed by
+  the plate buckling row only (the open recommendation above).
+- **The hand detail** (`plate_by_checks`, `FLAT_BY_CHECKS`): a **flat**
+  plate whose plate buckling row is weighed at the thickest listed
+  thickness and still fails there — no thicker plate passes — is not
+  kept: the ends on it are left for a hand detail, *"no listed plate
+  thickness makes its plate buckling row pass: 250 % at 6 mm, 130 % at
+  the thickest listed, 20 mm (decision 23, question 39; lay it out by
+  hand)"*, and their joints are laid out again without them, as a bent
+  plate's bend has been ([decision 23](#a-plates-thickness-by-the-checks-where-load-cases-exist-decision-23)).
+  A plate whose rows carry no plate buckling entry at the thickest
+  thickness is not known to fail there and stays, said as above. The
+  planner gets the ends through `PlanCtx::by_hand` (a field of the
+  plan's key), planned as members the run's rounds leave.
+
+**Measured** on the eight private towers (one-case load tables) against
+the step before: joints whole 4 095 → 4 093 (none gained, 2 lost); no joint better and 30 worse — at every one of the 30 an end is left for a hand detail by this rule; joints written 5 898 → 5 876; ends laid out 14 438 → 14 361; plates 6 111 → 6 080; clashes left after writing 338 at 150 joints → 335 at 145; 106 ends left for a hand detail by the rule; plates still failing as written 207 → 171; the run's processor time 3 982 → 4 002 s (0.5 % more, the two runs side by side tower by tower: within the scatter); of the plates still failing that the notes list (at most 12 a tower; 84 listed), none says any more that its rows do not change: at 20 mm the end distance in the plate governs 47 (ASCE 10-97 4.5.1, Eq. 4.5-3), the plate's net section 37; 28 of them pass there, 56 fail.
+
 ### A part's pieces turned together: the joints lost, traced (question 56)
 
 (Traced 2026-12-05; `one_part_together` stays off.) With the rule on

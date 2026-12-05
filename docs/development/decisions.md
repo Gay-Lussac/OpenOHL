@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-05 (joint layout: the plates still failing — their words corrected, a flat plate no listed thickness makes pass left for a hand detail; question 39; L34)
+
+- **Decision (2026-12-04):** "Go ahead with recommendations but keep in
+  mind the speed of the calculations" — question 39: traced first
+  (2026-12-05), then a flat plate no listed thickness makes pass left
+  for a hand detail. **Built** (in active development, not approved
+  yet; no check changed;
+  [theory](../theory/joint-layout.md#the-plate-buckling-rows-that-seemed-not-to-change-with-the-thickness-question-39)):
+  the words name the check governing a thicker plate's rows where they
+  carry no plate buckling entry; a flat plate failing its plate
+  buckling row at the thickest listed thickness leaves its ends for a
+  hand detail. Measured on the eight private towers: joints whole 4 095 → 4 093 (none gained, 2 lost); no joint better and 30 worse — at every one of the 30 an end is left for a hand detail by this rule; joints written 5 898 → 5 876; ends laid out 14 438 → 14 361; plates 6 111 → 6 080; clashes left after writing 338 at 150 joints → 335 at 145; 106 ends left for a hand detail by the rule; plates still failing as written 207 → 171; the run's processor time 3 982 → 4 002 s (0.5 % more, the two runs side by side tower by tower: within the scatter).
+
 ## 2026-12-05 (joint layout: a built-up end astride a gusset on a flange's face — question 44's second form built, measured, on by default; L34)
 
 - **Decision (2026-12-04):** "Go ahead with recommendations but keep in
