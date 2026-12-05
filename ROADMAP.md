@@ -2381,6 +2381,57 @@ the code checks once on the converged state), its phases:
     points' time stamps or typed, the weather from a file), building only
     the cases and display cases — the reference state and the comparison
     then work as built.
+- [ ] **Scanned towers bending more than computed** (asked 2026-12-05:
+  on a real line the scanned structures lean more than the reference
+  case at a similar condition, by a visible margin; "are the P-Delta
+  calculations accurate? What could explain the difference and what
+  could we put in place to correct it?"). **Waiting for** a model of the
+  line with each section's weather case from the thermal calculation at
+  its scan time (the conductor temperature then, not the air's), so that
+  the comparison is made at the scan's own condition. P-Delta itself is
+  not a likely cause: at a lattice tower's deflections the second-order
+  effect is a few per cent of the deflection. Causes the models leave out
+  (most already said as NOT ON THE SAFE SIDE with the results), roughly
+  by size, each with what it leaves in the deflection along the height:
+  1. the deflection already present at stringing — the drawn structures
+     are taken as the structures as strung, so only the change from
+     stringing is computed, while a scan shows the whole lean from the
+     unloaded tower (angle and dead-end towers: in the direction of the
+     permanent pull);
+  2. bolt slip — bearing bolts in holes larger than the bolt slip until
+     they bear, at every connection, adding up over the height (kinks at
+     splices and panel levels; the truss open items' "slip");
+  3. foundations — rigid in the models; a few millimetres of uneven
+     settlement or rotation give centimetres at the top (a straight lean
+     from the base);
+  4. erection out of plumb within the erection specification's limit
+     (a straight lean, the same in every case);
+  5. uneven temperature of the steel — the sun on one face bows the
+     tower away from it (changes with the time of the scan; a uniform
+     temperature only lengthens it);
+  6. joint eccentricities and flexibility — angles bolted by one leg,
+     gusset plates (not at level 4);
+  7. the wires' loads on the scan day — conductor temperature from sun
+     and current, creep since stringing (mostly dead-end towers);
+  8. the measurement — the scan's accuracy, how the tower is fitted to
+     the points, tower body or clamp points (a clamp's point includes the
+     string's swing);
+  9. at level 3 only: the linearisation is stiffer where members go
+     slack (compare at level 4).
+  **Recommended first step**, measurement only: on that line, the scanned
+  and the computed lean per tower at level 4 in each section's scan-time
+  case; the difference split by direction, profile along the height and
+  tower type (suspension against angle and dead-end), and the causes
+  above ranked by what it shows. **Then, by that ranking** (each its own
+  decision): the structures solved from unloaded (as erected) to strung,
+  the drawing said "as erected" or "as strung"; bolt slip at level 4 (a
+  safe-side bound — each loaded bolted member lengthened or shortened by
+  the hole clearance in the direction of its force — then slip elements
+  if needed); foundation springs (vertical, horizontal, rotation) per
+  foundation; an out-of-plumb allowance from the erection specification;
+  a case of uneven steel temperature; a per-tower slip or stiffness
+  factor fitted to the scans, beside the results, never in place of the
+  design check.
 - [ ] Smaller, from the notes: foot movements are not carried by OHL XML;
   a twist about the vertical is not in the format; the condensation's
   note "offset taken as the joint's translation only" fires for the
