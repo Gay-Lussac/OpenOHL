@@ -631,7 +631,10 @@ starting at 0.5 and kept within 0.05–1 — said in the notes.
 limit (10 minutes) and the cancel token hold over both stages; each
 structure solve its own (200 iterations, 30 s). **A case that does not
 converge fails** (decided 2026-11-15), named as at level 3; its rigid
-solve stays, said rigid.
+solve stays, said rigid. A section that solved rigid but not with its
+points moved takes half the step again in either stage, as at level 3
+(at most three times, 2026-12-05), before the case fails on it — never
+the staggered passes in its place.
 
 **A structure whose full solve fails** (unstable — compression above a
 buckling load —, a mechanism, implausible displacements, or its tangent
