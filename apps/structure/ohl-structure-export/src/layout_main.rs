@@ -185,11 +185,12 @@ struct RunArgs {
     #[arg(long)]
     no_one_part_kept: bool,
     /// O44 L34 (question 51): the pieces of a member that are one part
-    /// through a joint are not turned together either, as before —
-    /// instead of the part turned as a whole (all its pieces by one
-    /// angle) where that lays its ends flat.
+    /// through a joint are turned together — the part as a whole, all
+    /// its pieces by one angle, where that lays its ends flat and no
+    /// joint of its pieces is laid out with fewer ends. Off by default
+    /// (about a fifth more run time measured).
     #[arg(long)]
-    no_one_part_together: bool,
+    one_part_together: bool,
     /// O44 L34 (question 54): a plate's outline is not kept clear of a
     /// member that laps the one the plate lies on (a leg's other piece
     /// nested in it or lapped onto it) in the plan, as before; the clash
@@ -370,7 +371,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         solids_clear: !a.no_solids_clear,
         bent_holds: !a.no_bent_holds,
         one_part_kept: !a.no_one_part_kept,
-        one_part_together: !a.no_one_part_together,
+        one_part_together: a.one_part_together,
         lapped_clear: !a.no_lapped_clear,
         notch_plates: a.notch_plates,
         hold_shared: !a.no_hold_shared,

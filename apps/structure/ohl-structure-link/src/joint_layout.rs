@@ -363,14 +363,19 @@ pub struct LayoutSettings {
     /// on a flange's inner face that cannot be laid out there) is kept
     /// for the part only where more of its pieces' ends are planned laid
     /// out and no joint of any piece lays out fewer ends. A turn that
-    /// helps no joint of any piece is taken back for the whole part.
-    /// Each said in the run's notes. Needs `one_part_kept`. Off: no piece
+    /// helps no joint of any piece is taken back for the whole part, and
+    /// so is a part's turn where a joint of its pieces is planned, or
+    /// written, with fewer ends than were planned there without it.
+    /// Each said in the run's notes. Needs `one_part_kept`. Off (the
+    /// default: measured on private towers the rule makes more joints
+    /// whole than it loses, but the run takes about a fifth longer and
+    /// whole joints are still lost): no piece
     /// of a part is turned (the files the same byte for byte).
     pub one_part_together: bool,
     /// O44 L34 (question 54, 2026-12-04): **a plate's outline is kept
     /// clear of a member that laps the one the plate lies on** — a leg's
     /// other piece nested in it or lapped onto it, the two side by side
-    /// over the lap ([`crate::clash::laps`]). A plate on the face that
+    /// over the lap (`clash::laps`). A plate on the face that
     /// piece covers would lie in its steel: the plan tests the outline
     /// against it as against any other fixed steel of the joint (cut
     /// clear, pulled back, the flange's other face, or left for a hand
@@ -1237,7 +1242,7 @@ impl Default for LayoutSettings {
             solids_clear: true,
             bent_holds: true,
             one_part_kept: true,
-            one_part_together: true,
+            one_part_together: false,
             lapped_clear: true,
             hold_grown_wide: false,
             short_grown: false,

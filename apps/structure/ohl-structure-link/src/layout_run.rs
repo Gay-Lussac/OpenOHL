@@ -1763,6 +1763,11 @@ fn lay_out_once(
     // asked), and those turned.
     let mut part_seen: BTreeSet<usize> = BTreeSet::new();
     let mut part_turned: BTreeSet<usize> = BTreeSet::new();
+    // (O44 L34, question 51) A turned part's joints with the ends planned
+    // there without its turn: the turn is taken back where a joint is
+    // written with fewer; the parts so taken back.
+    let mut part_floor: BTreeMap<usize, Vec<(String, usize)>> = BTreeMap::new();
+    let mut part_worse: BTreeMap<usize, String> = BTreeMap::new();
     let mut turned: BTreeMap<String, f64> = BTreeMap::new();
     let mut unknown_class: BTreeSet<String> = BTreeSet::new();
     // (L13: a name by the plane taken back below.)
@@ -2342,6 +2347,33 @@ fn lay_out_once(
             if !refused.is_empty() {
                 base = plan_flat(&turned)?;
             }
+            // (The floor with the bent plates: what the joints would
+            // get without the parts' turns.)
+            let floor0 = if settings.bent_plates && !part_turned.is_empty() {
+                plans_of(
+                    &base0.0,
+                    base0.1.as_ref(),
+                    &targets,
+                    &turn_s,
+                    &joins,
+                    &order,
+                    &guard,
+                )
+            } else {
+                base0.2
+            };
+            for g in &part_turned {
+                let js: BTreeSet<&String> = parts[*g]
+                    .iter()
+                    .flat_map(|m| members_here[m.as_str()].iter())
+                    .collect();
+                part_floor.insert(
+                    *g,
+                    js.into_iter()
+                        .map(|j| (j.clone(), ends_at(&floor0, j)))
+                        .collect(),
+                );
+            }
         }
         let mut flips: BTreeSet<String> = BTreeSet::new();
         let mut part_flips: BTreeSet<usize> = BTreeSet::new();
@@ -2456,12 +2488,36 @@ fn lay_out_once(
                 let x = turned.get(m).copied().unwrap_or(0.0);
                 turned.insert(m.clone(), half(x));
             }
+            let floor1 = if settings.bent_plates
+                && chosen_parts.iter().any(|g| !part_floor.contains_key(g))
+            {
+                Some(plans_of(
+                    &base.0,
+                    base.1.as_ref(),
+                    &targets,
+                    &turn_s,
+                    &joins,
+                    &order,
+                    &guard,
+                ))
+            } else {
+                None
+            };
             for g in &chosen_parts {
                 for m in &parts[*g] {
                     let x = turned.get(m).copied().unwrap_or(0.0);
                     turned.insert(m.clone(), half(x));
                 }
                 part_turned.insert(*g);
+                part_floor.entry(*g).or_insert_with(|| {
+                    let js: BTreeSet<&String> = parts[*g]
+                        .iter()
+                        .flat_map(|m| members_here[m.as_str()].iter())
+                        .collect();
+                    js.into_iter()
+                        .map(|j| (j.clone(), ends_at(floor1.as_deref().unwrap_or(&base.2), j)))
+                        .collect()
+                });
                 notes.push(format!(
                     "{}: one part, {PART_TURNED} half a turn (more of its ends laid out on the \
                      flange's other face, no joint of it with fewer)",
@@ -3230,6 +3286,34 @@ fn lay_out_once(
             )?;
             touched.clear();
             useless = unhelpful(&outcomes, true);
+            // (O44 L34, question 51) A part's turn is taken back where a
+            // joint of its pieces is written with fewer ends than were
+            // planned there without the turn.
+            for (g, floor) in &part_floor {
+                if part_worse.contains_key(g) {
+                    continue;
+                }
+                let worse = floor.iter().find(|(j, n)| {
+                    outcomes.iter().any(|o| {
+                        &o.joint == j && (if o.written { o.plan.ends.len() } else { 0 }) < *n
+                    })
+                });
+                let Some((j, _)) = worse else {
+                    continue;
+                };
+                let mut any = false;
+                for m in &parts[*g] {
+                    if turns.contains_key(m) {
+                        any = true;
+                        if !useless.contains(m) {
+                            useless.push(m.clone());
+                        }
+                    }
+                }
+                if any {
+                    part_worse.insert(*g, j.clone());
+                }
+            }
             // (O44 L34, question 24) The laps of this pass's plans the
             // checks after writing refused: their members noted.
             if settings.lap_first && settings.lap_turn_again {
@@ -4014,11 +4098,18 @@ fn lay_out_once(
                     .filter(|j| targets.contains(*j))
                     .map(String::as_str)
                     .collect();
-                notes.push(format!(
-                    "{m}: not turned: no joint of it is laid out with the turn ({} left for a \
-                     hand detail); its roll as before",
-                    at_joints.join(" and ")
-                ));
+                if let Some(j) = part_of.get(&m).and_then(|g| part_worse.get(g)) {
+                    notes.push(format!(
+                        "{m}: one part, {PART_NOT_TURNED}: {j} is laid out with fewer ends with \
+                         the turn than without; its roll as before"
+                    ));
+                } else {
+                    notes.push(format!(
+                        "{m}: not turned: no joint of it is laid out with the turn ({} left for \
+                         a hand detail); its roll as before",
+                        at_joints.join(" and ")
+                    ));
+                }
                 // Its joints and those of the members meeting there (their
                 // ends' conditions read each other's).
                 for j in members_here[m.as_str()].iter() {
