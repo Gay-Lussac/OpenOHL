@@ -6219,7 +6219,7 @@ only where it helps):
     that leg as on a single angle, its flat held by bolts naming the
     angle — NOT ON THE SAFE SIDE, said for each plate (the stitch bolts
     and packing not checked). Measured on the eight private towers
-    against the step before: joints whole 4 077 → 4 087 (10 gained, none lost); 14 joints better and 8 worse; joints written 5 831 → 5 843; ends laid out 14 323 → 14 347; plates 5 990 → 6 043 (bent 749 → 780, with bolts of their own 5 304 → 5 326); clashes left after writing 282 at 116 joints → 292 at 118; the run's processor time 4 730 → 5 171 s (9 % more, both runs beside other work on the machine).
+    against the step before: joints whole 4 077 → 4 087 (10 gained, none lost); 14 joints better and 8 worse; joints written 5 831 → 5 843; ends laid out 14 323 → 14 347; plates 5 990 → 6 043 (bent 749 → 780, with bolts of their own 5 304 → 5 326); clashes left after writing 282 at 116 joints → 292 at 118; the run's processor time 4 730 → 5 171 s (9 % more, both runs beside other work on the machine); timed again on a quiet machine (2026-12-05: both runs in one sitting, tower by tower side by side, nothing else running): 3 972 → 3 960 s of processor time on the eight towers (0.3 % less; each tower within ±5 %, the scatter between two runs) — no time added, the rule stays on.
     31 plates' bolts name an angle; of the 117 ends left on a built-up
     member's inner face before, 22 are laid out — most of the others
     lie a few degrees off the flange, which the bent plate does not
@@ -7255,6 +7255,11 @@ only where it helps):
       > version 36 — 10 joints more whole on the eight towers, none
       > lost; 22 of the 117 ends on a built-up member's inner face laid
       > out (most of the rest lie a few degrees off the flange).
+      > **Timed again on a quiet machine (2026-12-05):** both runs in
+      > one sitting, tower by tower side by side, nothing else running —
+      > 3 972 s without the rule, 3 960 s with it (0.3 % less, each
+      > tower within ±5 %): it adds no time and stays on (the 9 % first
+      > measured was the machine's other work).
   51. **A part of several pieces turned as a whole?** The pieces of
       a member given one part through a joint are no longer turned
       alone (2026-12-04): 39 joints of the eight private towers that

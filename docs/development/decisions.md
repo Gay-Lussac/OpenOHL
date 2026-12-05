@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-05 (joint layout: the plate bent round a built-up member's angle timed on a quiet machine — no time added, stays on; L34)
+
+- **Decision (2026-12-04):** "Go ahead with recommendations but keep in
+  mind the speed of the calculations" — every step's time measured; a
+  rule adding more than about a tenth made faster first or built off.
+  **Measured:** `bent_built_up` (question 50 (a)), first timed beside
+  other work at 9 % more, timed again with nothing else running, the
+  runs with and without it side by side tower by tower: 3 972 → 3 960 s
+  of processor time on the eight private towers (0.3 % less; each tower
+  within ±5 %). It adds no time; it stays on by default. Both runs wrote
+  the files of the measurement of the day before, byte for byte.
+
 ## 2026-12-05 (joint layout: questions 39 and 56 traced, nothing changed; L34)
 
 - **Read, nothing changed:** the plates listed still failing whose rows
