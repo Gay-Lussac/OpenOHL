@@ -6203,6 +6203,29 @@ only where it helps):
     layout rule only: no file format, check, core, interface or plugin
     rule changed.
 
+  - [x] (2026-12-05) **A built-up end astride a gusset: the member's
+    own shear planes (question 55)** — in active development, not
+    approved yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-built-up-end-astride-a-gusset-the-members-own-shear-planes-question-55)).
+    A **core change**, decided 2026-12-05: the core's member ends
+    (`member_ends::fills_gap`, read by `worked_planes`) take a plate an
+    end of two angles back to back is bolted onto by one leg as filling
+    its gap where it is no more than 2 mm thinner than the gap **or
+    thicker** — the end astride it, its angles as far apart as the plate
+    at the joint, as the joint details draw it: two shear planes worked
+    out and proved, over the member's design data (said). A plate
+    thinner by more than 2 mm stays one plane (packings, not counted —
+    the recommendation's "whatever the section's gap" narrowed on the
+    safe side). Read by the member's own check at level 4 (joint details
+    taken), the member's capacity in Joint details and the plugins'
+    `end_bolts` (no plugin rule or interface changed); the joint checks
+    counted two already. Measured on the eight private towers as written
+    with the defaults: 177 such ends at 140 joints, all onto a plate
+    thicker than their gap (4 with one plane in their design data, 173
+    with two); the structure checks as laid out (ASCE 10-97 and SIA 263,
+    one-case load tables) the same rows, 8 of 8 files each — the members
+    are checked in the simple form at level 3; the layout's written
+    files the same byte for byte (24 of 24); the run's processor time
+    3 218 → 3 221 s, the checks' 15.9 → 15.7 s. No file format change.
   - [x] (2026-12-05) **Question 41 (b), first step: a grown plate kept
     to the side that is clear** — in active development, not approved
     yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-grown-plate-kept-to-the-side-that-is-clear-question-41-b-first-step);
@@ -7523,7 +7546,13 @@ only where it helps):
       > recommended: the core (`member_ends::worked_planes` /
       > `fills_gap`) takes a gusset a built-up end is astride as filling
       > the end's gap; the core change is approved, the checks and the
-      > plugins adapt, said. Still to build.
+      > plugins adapt, said.
+
+      **Built 2026-12-05** (the item "A built-up end astride a gusset:
+      the member's own shear planes"): two planes where the plate is no
+      more than 2 mm thinner than the gap or thicker; 177 ends at 140
+      joints of the eight private towers; their structure checks at
+      level 3 and the layout unchanged (byte for byte), no time added.
   56. **A part's pieces turned together: on by default?** Built
       2026-12-05 as decided (question 51), a layout rule only, and
       measured on the eight private towers with the rule on against
