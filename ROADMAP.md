@@ -6254,6 +6254,57 @@ only where it helps):
     layout rule only: no file format, check, core, interface or plugin
     rule changed.
 
+  - [x] (2026-12-05) **A built-up end astride a gusset: the member's
+    own shear planes (question 55)** — in active development, not
+    approved yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-built-up-end-astride-a-gusset-the-members-own-shear-planes-question-55)).
+    A **core change**, decided 2026-12-05: the core's member ends
+    (`member_ends::fills_gap`, read by `worked_planes`) take a plate an
+    end of two angles back to back is bolted onto by one leg as filling
+    its gap where it is no more than 2 mm thinner than the gap **or
+    thicker** — the end astride it, its angles as far apart as the plate
+    at the joint, as the joint details draw it: two shear planes worked
+    out and proved, over the member's design data (said). A plate
+    thinner by more than 2 mm stays one plane (packings, not counted —
+    the recommendation's "whatever the section's gap" narrowed on the
+    safe side). Read by the member's own check at level 4 (joint details
+    taken), the member's capacity in Joint details and the plugins'
+    `end_bolts` (no plugin rule or interface changed); the joint checks
+    counted two already. Measured on the eight private towers as written
+    with the defaults: 177 such ends at 140 joints, all onto a plate
+    thicker than their gap (4 with one plane in their design data, 173
+    with two); the structure checks as laid out (ASCE 10-97 and SIA 263,
+    one-case load tables) the same rows, 8 of 8 files each — the members
+    are checked in the simple form at level 3; the layout's written
+    files the same byte for byte (24 of 24); the run's processor time
+    3 218 → 3 221 s, the checks' 15.9 → 15.7 s. No file format change.
+  - [x] (2026-12-05) **A part's pieces turned together as a last round
+    (question 56)** — in active development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-parts-pieces-turned-together-as-a-last-round-question-56);
+    `LayoutSettings::one_part_together`, still **off by default**;
+    `ohl-structure-layout run --one-part-together` turns it on). The
+    rule of question 51 made right, as decided: the run without the
+    parts' turns first, all of it; what it writes at each joint (ends
+    laid out, clashes left, whole or not) is the floor; then one last
+    round with the parts' turns on, only the joints of the parts a turn
+    may help planned again (a piece said to lie off and not turned
+    alone, or left where half a turn may clear it); a joint written
+    below its floor takes back the turn of every part turned with a
+    piece there (`LayoutSettings::parts_not_turned`) and the round is
+    made again on the turned parts' joints, at most three rounds, else
+    the run without the turns. Measured on the eight private towers, on
+    against off, in one sitting: joints whole 4 093 → 4 114 (21 gained,
+    **none lost**); 82 joints better and 20 worse (as many ends on more
+    plates); joints written 5 876 → 5 895; ends laid out 14 361 →
+    14 451; plates 6 080 → 6 139 (bent 775 → 774, with bolts of their
+    own 5 374 → 5 430); clashes left after writing 335 at 145 joints,
+    the same; a round kept on seven towers (76 parts, 191 joints
+    planned again); the run's processor time 3 336 → 4 988 s (**50 %
+    more**). A first form, every part with a piece left as a candidate,
+    gained 16 whole joints with none lost at 106 % more time. Off by
+    default: no whole joint lost, but the time far above a tenth — open
+    question 62. With the rule off the files are the same byte for
+    byte. A layout rule only: no file format, check, core, interface or
+    plugin rule changed.
   - [x] (2026-12-05) **Question 41 (b), first step: a grown plate kept
     to the side that is clear** — in active development, not approved
     yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-grown-plate-kept-to-the-side-that-is-clear-question-41-b-first-step);
@@ -6846,6 +6897,26 @@ only where it helps):
     such end leaves over the toe — 77 with every end at most 20° off,
     55 at most 5°. The first three groups are open questions 58, 59
     and 60.
+  - **The joints not whole after questions 55 and 56 (2026-12-05)** —
+    the core's two shear planes for a built-up end astride a gusset
+    (question 55) leave the layout's written files the same byte for
+    byte, and the parts' last round (question 56) is off by default, so
+    the eight private towers as written with the defaults are the files
+    counted above (6 852 joints; 4 093 whole; 2 759 not whole) and the
+    families the same, only cause / one of several: a bolted leg off its
+    flange 872 / 707 (3 041 ends; its groups as read in the item above,
+    open questions 58 to 60); nothing to lay out 228; built-up members
+    145 / 57 (281 ends); a clash left and said 145; a plate not held
+    126 / 309; a plate running into a part 94 / 233; a clash after
+    writing 89 / 212; bolts joining nothing 73 / 136; an end on the
+    inner face 68 / 103; the pull-back 32 / 111; a splice cover 20 /
+    14; too short 0 / 89; other 12 / 26 (the flat plates left for a
+    hand detail, question 39). With the parts' last round on, 21 joints
+    more are whole (4 114) and none is lost, at half as much run time
+    again (open question 62). What a person checks is led as before by
+    the ends off their flange (872 joints), then the joints with nothing
+    to lay out (228), the built-up members (145) and the clashes (89
+    after writing, 145 left and said).
   - **The joints not whole, counted again (2026-12-05, after the
     plate bent round a built-up member's angle, question 50 (a))** on
     the eight private towers as written with the defaults (6 852
@@ -6939,9 +7010,10 @@ only where it helps):
     counted (40).
 
   **Open questions** (2026-11-29, each with its recommendation;
-  37 to 54 decided 2026-12-04, each as recommended — the line under
-  each says what follows; 55 to 61 are open, and the next step of
-  41 (b) is asked under 41):
+  37 to 54 decided 2026-12-04, 55 to 57 and the open part of 39
+  decided 2026-12-05, each as recommended — the line under each says
+  what follows; 58 to 62 are open, and the next step of 41 (b) is
+  asked under 41):
   37. **Decision 21's reading: a bend that yields under the lap's
       eccentricity shows 100 % and passes.** Bounding P·e by the plate's
       plastic moment and adding it to the other stresses would still fail
@@ -7011,6 +7083,11 @@ only where it helps):
       detail — 106 ends, 2 joints whole lost (honest), no more time.
       The recommendation above (a thickness weighed by every entry)
       stays open.
+      > **Decision (2026-12-05):** *"Ok with recommendations"* — for the
+      > open part: the decided rule is kept — a passing governing usage
+      > bounds the plate buckling usage (the governing check is the
+      > largest usage of a thicker plate's rows), so a thickness is not
+      > weighed by every entry; nothing more to build here.
   40. **Stacking reaches no joint of the eight towers as built (decision
       25).** Two angles of the same small size cannot lie leg on leg
       about one bolt: the lower end's outstanding leg and root fillet
@@ -7564,6 +7641,17 @@ only where it helps):
       joint) — a core change, so asked first; measured on the eight
       towers before and after (the members' rows of the ends astride),
       no interface or plugin change.
+      > **Decision (2026-12-05):** *"Ok with recommendations"* — as
+      > recommended: the core (`member_ends::worked_planes` /
+      > `fills_gap`) takes a gusset a built-up end is astride as filling
+      > the end's gap; the core change is approved, the checks and the
+      > plugins adapt, said.
+
+      **Built 2026-12-05** (the item "A built-up end astride a gusset:
+      the member's own shear planes"): two planes where the plate is no
+      more than 2 mm thinner than the gap or thicker; 177 ends at 140
+      joints of the eight private towers; their structure checks at
+      level 3 and the layout unchanged (byte for byte), no time added.
   56. **A part's pieces turned together: on by default?** Built
       2026-12-05 as decided (question 51), a layout rule only, and
       measured on the eight private towers with the rule on against
@@ -7593,6 +7681,18 @@ only where it helps):
       written worse, the touched joints planned again only; measured,
       and turned on only with no whole joint lost and less than a tenth
       more time.
+      > **Decision (2026-12-05):** *"Ok with recommendations"* — as
+      > recommended: `one_part_together` stays off and is made right —
+      > the floor taken from the run without the parts' turns (ends and
+      > clashes), a last round that takes a turn back where a joint of
+      > its pieces ends below that floor, only the touched joints planned
+      > again; turned on only if it loses no whole joint and adds less
+      > than about a tenth of the time. Still to build.
+
+      **Built 2026-12-05** (the item "A part's pieces turned together as
+      a last round"): no whole joint lost (4 093 → 4 114 whole), but the
+      run's time 50 % more — it stays off; the next step is open
+      question 62.
   57. **A built-up end astride a gusset on a flange's face: the
       other angle read where the first lies on the inner face?** The
       second form of question 44 (built 2026-12-05) reads an end of two
@@ -7618,6 +7718,9 @@ only where it helps):
       end, leaving over the toe — the joints the other angle's reading
       could make whole. Far fewer than a few dozen: by the
       recommendation it is not built.
+      > **Decision (2026-12-05):** *"Ok with recommendations"* — as
+      > recommended: built only if the count shows more than a few dozen
+      > joints; the count found 2, so it is not built.
   58. **An end whose leg's back faces away from the face it is planned
       on.** 1 183 ends left with *"its outstanding leg points towards the
       flange (it would stand on the plate)"*, the only cause at 282
@@ -7691,6 +7794,22 @@ only where it helps):
       joints is such an end the only one left, question 57). **Open —
       Recommended:** not built; the gusset on the flange's face
       (question 44's second form) stays the form for these ends.
+  62. **The parts' last round: only the parts a turn changes planned
+      again?** (asked 2026-12-05.) The last round of question 56 loses
+      no whole joint (21 gained) but adds half the run's time (3 336 →
+      4 988 s on the eight private towers, 29 % to 80 % by tower). Most
+      of it is the first round: it plans again the joints of every
+      candidate part (a piece lying off and not turned alone, or left
+      where half a turn may clear it), though it turns only 8 to 15
+      parts per tower; a round on the turned parts' joints only took 5
+      to 6 s (read with a diagnostic run of the first form). **Open — Recommended:** work out each
+      candidate part's turn first from its pieces' ends, as the run's
+      own turn does but without planning, and plan again only the
+      joints of the parts it would turn; measured in one sitting as
+      before, and turned on only if it then loses no whole joint and
+      adds less than a tenth. If the turn cannot be found without the
+      plans (the run weighs it over its rounds), the rule stays off as
+      a setting for a last look at a tower.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not

@@ -8,6 +8,74 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-05 (the joint layout: a part's pieces turned together as a last round — question 56 built, off by default; L34)
+
+- **Built** (decided 2026-12-05): with `one_part_together` on, the run
+  is made first without the parts' turns; what it writes at each joint
+  (ends laid out, clashes left, whole or not) is the floor. The parts'
+  turns are then one last round on the file it wrote, only the joints
+  of the parts a turn may help planned again (a piece said to lie off
+  and not turned alone, or left where half a turn may clear it); a
+  joint written below its floor takes back the turn of every part
+  turned with a piece there (`LayoutSettings::parts_not_turned`, a new
+  setting, empty by default) and the round is made again on the turned
+  parts' joints, at most three rounds, else the run without the turns.
+  The planner is unchanged; no file format, check, core, interface or
+  plugin rule changed.
+- **Measured** on the eight private towers, on against off in one
+  sitting: joints whole 4 093 → 4 114 (21 gained, none lost), the run's
+  processor time 3 336 → 4 988 s (50 % more). By the decided rule (on
+  only with no whole joint lost and less than about a tenth more time)
+  the rule **stays off**; open question 62 asks for the next step.
+
+## 2026-12-05 (the core's member ends: a built-up end astride a gusset thicker than its gap in two shear planes — question 55 built; L34)
+
+- **Built** (decided 2026-12-05, a core change): `member_ends::fills_gap`
+  takes a plate an end of two angles back to back is bolted onto by one
+  leg as filling its gap where it is no more than 2 mm thinner than the
+  gap or thicker — the end astride it, its angles at the joint as far
+  apart as the plate, as the joint details draw it. Two shear planes
+  worked out and proved, over the member's design data (said); the
+  words say "astride plate … thicker than their … gap". A plate thinner
+  by more than 2 mm stays one plane (packings, SIA 263 7.4.1.2, not
+  counted): the recommendation's "whatever the section's gap" narrowed
+  on the safe side. Read by the member's own check at level 4, the
+  member's capacity in Joint details and the plugins' `end_bolts`; no
+  plugin rule, interface or file format changed.
+- **Measured** on the eight private towers as written with the
+  defaults: 177 such ends at 140 joints; the structure checks at level
+  3 (ASCE 10-97, SIA 263) and the layout's written files the same byte
+  for byte; no time added. At level 4, 4 of the 177 ends (one plane in
+  their design data) would get two.
+
+## 2026-12-05 (decided: the joint layout's open questions 55, 56 and 57 and the open part of 39, each as recommended; L34)
+
+- **Decision (2026-12-05):** "Ok with recommendations" — given after
+  the questions still open were listed with their recommendations
+  (roadmap O44 L34, **Open questions**). It decides, each as its
+  recommendation says:
+  - **55** — the core (`member_ends::worked_planes` / `fills_gap`)
+    takes a gusset a built-up end is astride as filling the end's gap,
+    whatever the section's gap (the same rule as the joint details: at
+    the joint the angles are as far apart as the gusset). A core
+    change, approved; the checks and the plugins adapt, said. Still to
+    build.
+  - **56** — the part turn (`one_part_together`) stays off and is made
+    right: the floor taken from the run without the parts' turns (ends
+    and clashes), a last round that takes a turn back where a joint of
+    its pieces ends below that floor, only the touched joints planned
+    again. Turned on only if it loses no whole joint and adds less than
+    about a tenth of the time. Still to build.
+  - **57** — the other angle of a built-up end read where the first
+    lies on the inner face is built only if the count shows more than a
+    few dozen joints; the count of 2026-12-05 found 2, so it is not
+    built.
+  - **39, its open part** — the decided rule is kept: a passing
+    governing usage bounds the plate buckling usage, so a thicker plate
+    is not weighed by every entry of its rows. Nothing more to build.
+- **Not decided:** the next step of question 41 (b) and questions 58
+  to 61 stay open.
+
 ## 2026-12-05 (wire solve and calculation levels 3 and 4: dynamic relaxation for any wire model Newton cannot solve; a section that does not solve with its points moved takes half the step again)
 
 - **Decision (2026-12-05):** "Ok with recommendations, go ahead" — after

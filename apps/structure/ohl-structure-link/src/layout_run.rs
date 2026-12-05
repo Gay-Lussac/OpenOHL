@@ -1025,6 +1025,19 @@ pub fn lay_out_loads(
     ask: &RunAsk<'_>,
     loads: Option<&crate::two_plates::Loads<'_>>,
 ) -> Result<LayoutRun, String> {
+    // (O44 L34, question 56) The parts' turns as one last round.
+    if ask.settings.one_part_kept && ask.settings.one_part_together {
+        return parts_last_round(text, ask, loads);
+    }
+    lay_out_loads_with(text, ask, loads)
+}
+
+/// [`lay_out_loads`]'s work.
+fn lay_out_loads_with(
+    text: &str,
+    ask: &RunAsk<'_>,
+    loads: Option<&crate::two_plates::Loads<'_>>,
+) -> Result<LayoutRun, String> {
     // (The run's repeated work kept while it lasts: [`crate::memo`].)
     let _kept = crate::memo::Scope::enter();
     // (L34, decisions 29 and 30) The names onto a level flange a few
@@ -1080,6 +1093,282 @@ pub fn lay_out_loads(
         run.notes.push(n);
     }
     Ok(run)
+}
+
+/// (O44 L34, question 56, decided 2026-12-05: "Ok with recommendations")
+/// [`LayoutSettings::one_part_together`] made right. The run **without**
+/// the parts' turns first; what it writes at each joint is the floor
+/// (the ends laid out, the clashes left, whole or not). Then the parts'
+/// turns as **one last round** on the file it wrote: only the joints of
+/// the parts a turn may help (a piece lying off and not turned alone, or
+/// left where half a turn may clear it) planned again (a run asked for
+/// those joints, the parts' turns on — the rest of the file as the first
+/// run wrote it); a part whose turn leaves a joint of its pieces below
+/// the floor (fewer ends, more clashes, or no longer whole) is taken back
+/// and the round made again on the joints of the parts it turned, less
+/// those taken back — at most [`PART_ROUNDS`] rounds,
+/// else the first run as it is. No joint is written worse than without
+/// the rule. Each said in the run's notes.
+fn parts_last_round(
+    text: &str,
+    ask: &RunAsk<'_>,
+    loads: Option<&crate::two_plates::Loads<'_>>,
+) -> Result<LayoutRun, String> {
+    // (Both runs share the repeated work: [`crate::memo`].)
+    let _kept = crate::memo::Scope::enter();
+    let off = LayoutSettings {
+        one_part_together: false,
+        ..ask.settings.clone()
+    };
+    let r0 = lay_out_loads_with(
+        text,
+        &RunAsk {
+            settings: &off,
+            ..ask.clone()
+        },
+        loads,
+    )?;
+    let t = StructureType::parse(std::path::Path::new("structure.ohls"), &r0.text)
+        .map_err(|e| e.message)?;
+    let parts = parts_of(&t);
+    let nodes: BTreeMap<&str, &[String; 2]> = t
+        .members
+        .iter()
+        .map(|m| (m.id.as_str(), &m.nodes))
+        .collect();
+    let asked = |j: &String| ask.joints.as_ref().is_none_or(|a| a.contains(j));
+    // The parts a turn of the whole part may help, by the words the run's
+    // own turns answer: a piece said to lie off what it bolts onto and not
+    // turned alone (one part), or left at a joint for what a half turn may
+    // clear ([`half_turn_asked`]) — only their joints are planned again.
+    let left: BTreeSet<&str> = r0
+        .notes
+        .iter()
+        .filter(|n| n.contains("not turned alone"))
+        .filter_map(|n| {
+            n.split_once(": lies off what it bolts onto")
+                .map(|(m, _)| m)
+        })
+        .chain(
+            r0.joints
+                .iter()
+                .flat_map(|o| o.plan.hand.iter())
+                .filter_map(|h| h.split_once(": "))
+                .filter(|(_, why)| half_turn_asked(why, ask.settings))
+                .map(|(m, _)| m),
+        )
+        .collect();
+    let mut cands: Vec<&Vec<String>> = parts
+        .iter()
+        .filter(|p| p.iter().any(|m| left.contains(m.as_str())))
+        .collect();
+    let joints_of = |ps: &[&Vec<String>]| -> BTreeSet<String> {
+        ps.iter()
+            .flat_map(|p| p.iter())
+            .filter_map(|m| nodes.get(m.as_str()))
+            .flat_map(|n| n.iter())
+            .filter(|j| asked(j))
+            .cloned()
+            .collect()
+    };
+    let floor: BTreeMap<&str, (usize, usize, bool)> = r0
+        .joints
+        .iter()
+        .map(|o| (o.joint.as_str(), part_floor_of(o)))
+        .collect();
+    let roll0: BTreeMap<&str, String> = t
+        .members
+        .iter()
+        .map(|m| (m.id.as_str(), format!("{:?}", m.roll)))
+        .collect();
+    // (Those given taken back already, then those this round takes back.)
+    let mut back: Vec<String> = ask.settings.parts_not_turned.clone();
+    let given = back.len();
+    for _ in 0..PART_ROUNDS {
+        if cands.is_empty() {
+            break;
+        }
+        let targets = joints_of(&cands);
+        let on = LayoutSettings {
+            one_part_together: true,
+            parts_not_turned: back.clone(),
+            ..ask.settings.clone()
+        };
+        let r1 = lay_out_loads_with(
+            &r0.text,
+            &RunAsk {
+                settings: &on,
+                joints: Some(targets.clone()),
+                ..ask.clone()
+            },
+            loads,
+        )?;
+        let t1 = StructureType::parse(std::path::Path::new("structure.ohls"), &r1.text)
+            .map_err(|e| e.message)?;
+        let turned: Vec<&Vec<String>> = cands
+            .iter()
+            .copied()
+            .filter(|p| {
+                p.iter().any(|m| {
+                    t1.members
+                        .iter()
+                        .find(|x| &x.id == m)
+                        .map(|x| format!("{:?}", x.roll))
+                        != roll0.get(m.as_str()).cloned()
+                })
+            })
+            .collect();
+        if turned.is_empty() {
+            break;
+        }
+        let worse: Vec<&String> = r1
+            .joints
+            .iter()
+            .filter(|o| {
+                let (e0, c0, w0) = floor
+                    .get(o.joint.as_str())
+                    .copied()
+                    .unwrap_or((0, 0, false));
+                let (e1, c1, w1) = part_floor_of(o);
+                e1 < e0 || c1 > c0 || (w0 && !w1)
+            })
+            .map(|o| &o.joint)
+            .collect();
+        if worse.is_empty() {
+            return Ok(parts_merged(r0, r1, &turned));
+        }
+        // The turned parts with a piece at a joint below the floor: taken
+        // back; none (the joints planned again otherwise): the round made
+        // again on the turned parts' joints only.
+        let blamed: Vec<&Vec<String>> = turned
+            .iter()
+            .copied()
+            .filter(|p| {
+                p.iter().any(|m| {
+                    nodes
+                        .get(m.as_str())
+                        .is_some_and(|n| n.iter().any(|j| worse.contains(&j)))
+                })
+            })
+            .collect();
+        if blamed.is_empty() {
+            cands = turned;
+            continue;
+        }
+        for p in &blamed {
+            back.extend(p.iter().cloned());
+        }
+        // (The parts the round did not turn would not be turned again on
+        // the same file: the next round tries those it turned, less the
+        // ones taken back.)
+        cands = turned.into_iter().filter(|p| !blamed.contains(p)).collect();
+    }
+    let mut r0 = r0;
+    if back.len() > given {
+        r0.notes.push(format!(
+            "parts {PART_NOT_TURNED} in the last round (a joint of their pieces below what the run \
+             without the parts' turns wrote): {}",
+            back[given..].join(", ")
+        ));
+    }
+    Ok(r0)
+}
+
+/// The rounds [`parts_last_round`] makes at most before it keeps the run
+/// without the parts' turns.
+const PART_ROUNDS: usize = 3;
+
+/// Whether an end left for a hand detail `why` is one the run tries half a
+/// turn more for: on a flange's inner face, or its outstanding leg towards
+/// the flange (step 4, 2026-11-19); with the clash-aware plan (L2 (c),
+/// 2026-11-20), an end left for what it or its plate would run into.
+fn half_turn_asked(why: &str, settings: &LayoutSettings) -> bool {
+    let inner = why.contains("runs towards the angle's other leg")
+        || why.contains("do not all land on the inner face")
+        || why.contains("its outstanding leg points towards the flange");
+    let clash = settings.clash_tries
+        && settings.exact_plan
+        && (why.contains("the plate would run into") || why.contains("mm pulled back to clear"));
+    inner || clash
+}
+
+/// What a joint's outcome gives the floor of [`parts_last_round`]: the
+/// ends laid out (none where not written), the clashes left (said), and
+/// whether it is whole.
+pub(crate) fn part_floor_of(o: &JointOutcome) -> (usize, usize, bool) {
+    (
+        if o.written { o.plan.ends.len() } else { 0 },
+        o.hand
+            .iter()
+            .filter(|h| h.starts_with(crate::not_whole::CLASH_LEFT))
+            .count(),
+        o.whole(),
+    )
+}
+
+/// The parts of several pieces in `t`: the members its connections join
+/// as one part through a joint (`kind = "continuous"` onto a member),
+/// each part's pieces sorted.
+fn parts_of(t: &StructureType) -> Vec<Vec<String>> {
+    let mut parts: Vec<BTreeSet<String>> = Vec::new();
+    for c in &t.connections {
+        let Some(o) = c.onto.as_ref() else { continue };
+        if c.kind != Some(ohl_structures::connections::ConnectionKind::Continuous)
+            || !t.members.iter().any(|m| &m.id == o)
+        {
+            continue;
+        }
+        let a = parts.iter().position(|p| p.contains(&c.member));
+        let b = parts.iter().position(|p| p.contains(o));
+        match (a, b) {
+            (Some(x), Some(y)) if x != y => {
+                let moved = std::mem::take(&mut parts[y]);
+                parts[x].extend(moved);
+            }
+            (Some(_), Some(_)) => {}
+            (Some(x), None) => {
+                parts[x].insert(o.clone());
+            }
+            (None, Some(y)) => {
+                parts[y].insert(c.member.clone());
+            }
+            (None, None) => parts.push([c.member.clone(), o.clone()].into()),
+        }
+    }
+    parts
+        .into_iter()
+        .filter(|p| !p.is_empty())
+        .map(|p| p.into_iter().collect())
+        .collect()
+}
+
+/// The run without the parts' turns `r0` with the last round's `r1` (its
+/// joints planned again, `turned` the parts it turned): `r1`'s file, its
+/// joints in place of `r0`'s, the parts' notes added.
+fn parts_merged(mut r0: LayoutRun, r1: LayoutRun, turned: &[&Vec<String>]) -> LayoutRun {
+    let again: BTreeMap<&str, &JointOutcome> =
+        r1.joints.iter().map(|o| (o.joint.as_str(), o)).collect();
+    for o in &mut r0.joints {
+        if let Some(n) = again.get(o.joint.as_str()) {
+            *o = (*n).clone();
+        }
+    }
+    r0.notes.extend(
+        r1.notes
+            .iter()
+            .filter(|n| n.contains(PART_TURNED) || n.contains(PART_NOT_TURNED))
+            .cloned(),
+    );
+    r0.notes.push(format!(
+        "the parts' turns made as a last round after the run without them (O44 L34, question \
+         56): {} part(s) {PART_TURNED}, {} joint(s) planned again, none below what that run wrote",
+        turned.len(),
+        r1.joints.len()
+    ));
+    r0.clashes.1 = (r0.clashes.1 + r1.clashes.1).saturating_sub(r1.clashes.0);
+    r0.text = r1.text;
+    r0.seconds += r1.seconds;
+    r0
 }
 
 /// [`lay_out`]'s work.
@@ -1750,6 +2039,7 @@ fn lay_out_once(
             members_here.contains_key(p.as_str())
                 && part_signs.get(p).is_some_and(|s| *s > 0.0)
                 && !held.contains(p)
+                && !settings.parts_not_turned.contains(p)
                 && laid_elsewhere(p).is_none()
                 && class_of(p) != crate::joint_layout::ClassRank::Leg as u8
                 && !record
@@ -2382,17 +2672,10 @@ fn lay_out_once(
                 let Some((m, why)) = h.split_once(": ") else {
                     continue;
                 };
-                let inner = why.contains("runs towards the angle's other leg")
-                    || why.contains("do not all land on the inner face")
-                    || why.contains("its outstanding leg points towards the flange");
-                // L2 (c), 2026-11-20: an end the clash-aware plan leaves for
-                // what it (or its plate) would run into — the other face of
-                // the flange tried too (the half turn), kept as above.
-                let clash = settings.clash_tries
-                    && settings.exact_plan
-                    && (why.contains("the plate would run into")
-                        || why.contains("mm pulled back to clear"));
-                if !(inner || clash) || held.contains(m) || !members_here.contains_key(m) {
+                if !half_turn_asked(why, &settings)
+                    || held.contains(m)
+                    || !members_here.contains_key(m)
+                {
                     continue;
                 }
                 // (O44 L34, question 51) A piece of a part: the part's

@@ -818,11 +818,18 @@ pub struct Through<'a> {
 /// are filled with packings, which [`worked_planes`] does not count), m.
 pub const GAP_FILLED: f64 = 0.002;
 
-/// A plate fills two angles' gap `gap` (m) when its thickness `t` is no
-/// more than the gap (0.1 mm allowed for rounding) and no more than
-/// [`GAP_FILLED`] less: the bolts pass angle, plate, angle.
+/// A plate an end of two angles back to back is bolted onto fills their
+/// gap `gap` (m) when its thickness `t` is no more than [`GAP_FILLED`]
+/// less than the gap — **or thicker than the gap** (O44 L34, question 55,
+/// decided 2026-12-05: "Ok with recommendations"): the end is astride the
+/// plate, its two angles at the joint as far apart as the plate is thick
+/// (the joint details' rule, the layout's gusset at the practice's
+/// thickness), so the bolts pass angle, plate, angle. Until then a plate
+/// thicker than the gap (by more than 0.1 mm) was not taken as filling
+/// it. A plate thinner than the gap by more than [`GAP_FILLED`] still
+/// does not fill it (packings, not counted).
 pub fn fills_gap(t: f64, gap: f64) -> bool {
-    t <= gap + 1e-4 && t >= gap - GAP_FILLED
+    t >= gap - GAP_FILLED
 }
 
 /// The shear planes of a bolt through a plate lying between two angles
@@ -847,7 +854,8 @@ pub fn planes_between_angles(across: bool) -> (u32, &'static str) {
 /// onto a member (lapped, nested or not); onto a plate one — two where a
 /// second plate held by bolts of its own lies on the other face of its
 /// leg (L33), or where its section's two angles back to back lie on both
-/// faces of a plate filling their gap ([`fills_gap`], bolted by one leg).
+/// faces of a plate filling their gap or thicker than it ([`fills_gap`],
+/// bolted by one leg: astride it).
 /// Never more planes than the plies prove: a second plate not held carries
 /// no force of its own (one, said).
 pub fn worked_planes(
@@ -892,12 +900,22 @@ pub fn worked_planes(
                 let (n, why) = planes_between_angles(true);
                 (
                     n,
-                    format!(
-                        "its two angles on both faces of plate {id} ({:.0} mm in their {:.0} mm \
-                         gap): {why}",
-                        thickness * 1e3,
-                        gap * 1e3
-                    ),
+                    if *thickness > gap + 1e-4 {
+                        format!(
+                            "its two angles astride plate {id} ({:.0} mm, thicker than their \
+                             {:.0} mm gap: at the joint the angles are as far apart as the \
+                             plate): {why}",
+                            thickness * 1e3,
+                            gap * 1e3
+                        )
+                    } else {
+                        format!(
+                            "its two angles on both faces of plate {id} ({:.0} mm in their \
+                             {:.0} mm gap): {why}",
+                            thickness * 1e3,
+                            gap * 1e3
+                        )
+                    },
                 )
             }
             _ => (1, "lapped onto the plate".into()),
