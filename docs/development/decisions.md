@@ -8,6 +8,34 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-05 (decided: the joint layout's open questions 55, 56 and 57 and the open part of 39, each as recommended; L34)
+
+- **Decision (2026-12-05):** "Ok with recommendations" — given after
+  the questions still open were listed with their recommendations
+  (roadmap O44 L34, **Open questions**). It decides, each as its
+  recommendation says:
+  - **55** — the core (`member_ends::worked_planes` / `fills_gap`)
+    takes a gusset a built-up end is astride as filling the end's gap,
+    whatever the section's gap (the same rule as the joint details: at
+    the joint the angles are as far apart as the gusset). A core
+    change, approved; the checks and the plugins adapt, said. Still to
+    build.
+  - **56** — the part turn (`one_part_together`) stays off and is made
+    right: the floor taken from the run without the parts' turns (ends
+    and clashes), a last round that takes a turn back where a joint of
+    its pieces ends below that floor, only the touched joints planned
+    again. Turned on only if it loses no whole joint and adds less than
+    about a tenth of the time. Still to build.
+  - **57** — the other angle of a built-up end read where the first
+    lies on the inner face is built only if the count shows more than a
+    few dozen joints; the count of 2026-12-05 found 2, so it is not
+    built.
+  - **39, its open part** — the decided rule is kept: a passing
+    governing usage bounds the plate buckling usage, so a thicker plate
+    is not weighed by every entry of its rows. Nothing more to build.
+- **Not decided:** the next step of question 41 (b) and questions 58
+  to 61 stay open.
+
 ## 2026-12-05 (joint layout: the leg off its flange read by what keeps each end, question 57 counted, a built-up end straddling the flange counted — nothing changed; L34)
 
 - **Read, nothing changed:** the largest family of the joints not
