@@ -995,6 +995,18 @@ pub struct LayoutSettings {
     /// plate on a built-up member's angle). On by default. Off: as before
     /// (such an end left, "turn it, or lay it out by hand").
     pub bent_built_up: bool,
+    /// O44 L34, question 44's second form (decided 2026-12-04, built
+    /// 2026-12-05): **a built-up end astride a gusset on a flange's
+    /// face**. A member of two angles back to back ending at the joint,
+    /// its backs parallel to the flange of what it bolts onto (no gap of a
+    /// built-up member in their plane: the first form), goes astride a
+    /// plate on that flange's outer face held by bolts of its own through
+    /// the flange: one angle on the plate's far face, the other in the
+    /// flange's own plane — so the end is pulled back until that angle lies
+    /// past the flange's toe by half the gap, and it must leave the joint
+    /// over the toe. Onto a plate only, as every end astride a gusset. Off:
+    /// as before (such an end left, "no single angle").
+    pub astride_face: bool,
     /// O44 L34 step 3 (decision 7 of 2026-11-28: a plate's
     /// holding bolts *"at least the members' bolts on the larger side"*; a
     /// plate that cannot get them is not planned). On by default since it
@@ -1316,6 +1328,7 @@ impl Default for LayoutSettings {
             hold_shared_more: true,
             gusset_practice: true,
             bent_built_up: true,
+            astride_face: true,
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,
             pull_flat: PULL_FLAT_START,
@@ -1356,6 +1369,7 @@ impl LayoutSettings {
             short_grown: false,
             gusset_practice: false,
             bent_built_up: false,
+            astride_face: false,
             plate_free_ratio: 0.0,
             plate_least: 0.0,
             own_plane_welded: true,
@@ -4550,6 +4564,20 @@ fn plan_joint_ctx_work(
         }
         None => j,
     };
+    // (Question 44's second form, [`LayoutSettings::astride_face`]) An end
+    // whose backs lie on a flange of what it bolts onto read as one of its
+    // angles too, astride a plate on that flange's face.
+    let faced;
+    let j = match (s.gusset_practice && s.astride_face)
+        .then(|| face_view(j, s))
+        .flatten()
+    {
+        Some(v) => {
+            faced = v;
+            &faced
+        }
+        None => j,
+    };
     let mut plan = plan_joint_searched(j, s, edge, except, floors, limit, ctx);
     // L11: both faces of one plate (as many ends, fewer plates).
     if s.both_faces {
@@ -5301,8 +5329,26 @@ fn plan_avoiding(
         // onto the plate between the angles of a member running on only
         // (the first form built); else left as every built-up end was.
         if crate::astride::astride_end(a) && between.is_none() {
+            // (Question 44's second form, [`LayoutSettings::astride_face`])
+            // Astride a plate on the flange's outer face, its other angle
+            // in the flange's plane past the toe.
+            let why = if s.astride_face && a.continuous.is_none() {
+                match astride_face_strip(j, a, host, s, edge, (&others, except), off) {
+                    Ok(x) => {
+                        plan.notes.push(format!(
+                            "{}: {ASTRIDE_FACE_NOTE} {}'s flange",
+                            a.member, host.member
+                        ));
+                        strips.push(x);
+                        continue;
+                    }
+                    Err(e) => format!("{ASTRIDE_FACE_LEFT}{}'s flange: {e}", host.member),
+                }
+            } else {
+                String::new()
+            };
             plan.left.push(format!(
-                "{}: {}",
+                "{}: {}{why}",
                 a.member,
                 no_single_angle(a.profile.as_ref(), s)
             ));
@@ -9774,6 +9820,101 @@ fn between_key(n: [f64; 3], off: f64, gap: f64) -> PlaneKey {
 /// between a built-up member's angles.
 pub(crate) const BETWEEN_NOTE: &str = "planned onto a plate in the gap between";
 
+/// (O44 L34, question 44's second form) The words of a plan's note naming
+/// a built-up end planned astride a plate on a flange's face
+/// ([`LayoutSettings::astride_face`]).
+pub const ASTRIDE_FACE_NOTE: &str = "its two angles planned astride a plate on the outer face of";
+
+/// (O44 L34, question 44's second form) How the words of a built-up end
+/// left go on where the plate on a flange's face was tried for it: why
+/// not follows ([`LayoutSettings::astride_face`]).
+pub const ASTRIDE_FACE_LEFT: &str = "; astride a plate on ";
+
+/// (O44 L34, question 44's second form, [`LayoutSettings::astride_face`])
+/// The strip of `a` — a member of two angles back to back read as one of
+/// them ([`face_view`]) — astride a plate on `host`'s flange: lying flat
+/// on the flange's **outer** face, nothing given by hand that places it
+/// otherwise, leaving the joint **over the toe** at least as steeply as a
+/// lapped end ([`LAP_SLOPE_MIN`]), so that its other angle, in the
+/// flange's own plane, can lie past the toe ([`cut_need_lap`] pulls it
+/// back so far). Else why not.
+fn astride_face_strip(
+    j: &JointDetail,
+    a: &Arrival,
+    host: &Arrival,
+    s: &LayoutSettings,
+    edge: EdgeRule<'_>,
+    who: (&[&str], &BTreeMap<String, String>),
+    off: Option<f64>,
+) -> Result<Strip, String> {
+    if let Some(deg) = off {
+        return Err(format!("its backs lie {deg:.0}° off the flange"));
+    }
+    let x = strip_of(j, a, host, s, edge, who, None, false, None, FLAT_OFF)?;
+    if x.inside {
+        return Err("it lies on the flange's inner face (no plate is laid out there)".into());
+    }
+    if x.through.is_some() {
+        return Err("a splice's cover lies on that face".into());
+    }
+    if x.u[1] < LAP_SLOPE_MIN {
+        return Err(
+            "it does not leave the joint over the flange's toe, where its other angle could \
+             lie past the flange"
+                .into(),
+        );
+    }
+    Ok(x)
+}
+
+/// (O44 L34, question 44's second form, [`LayoutSettings::astride_face`])
+/// The joint `j` with every member of two angles back to back ending at it
+/// — not yet read as one of its angles, named by no other end — read as
+/// one of them ([`crate::astride::single_view`]) where its backs lie on a
+/// flange of what it bolts onto (as named, else the member running
+/// through; not in line with it) and no gap of that member lies in their
+/// plane (that is the first form's). None: no such member.
+fn face_view(j: &JointDetail, s: &LayoutSettings) -> Option<JointDetail> {
+    let mut out: Option<JointDetail> = None;
+    for (k, a) in j.arrivals.iter().enumerate() {
+        let Some(q) = a.profile.as_ref().filter(|q| q.angle.is_none()) else {
+            continue;
+        };
+        if a.continuous.is_some()
+            || j.arrivals
+                .iter()
+                .any(|b| b.onto.value.as_deref() == Some(a.member.as_str()))
+        {
+            continue;
+        }
+        let Some((v, leg_y)) = crate::astride::single_view(q) else {
+            continue;
+        };
+        let host = match a.onto.value.as_deref() {
+            Some(o) => j
+                .arrivals
+                .iter()
+                .find(|h| h.member == o && h.member != a.member),
+            None => through_member_in(j, a, s.end_in_line),
+        };
+        let Some(host) = host else {
+            continue;
+        };
+        if !not_in_line(angle_deg(a.direction, host.direction), s.end_in_line) {
+            continue;
+        }
+        let mut b = a.clone();
+        b.profile = Some(v);
+        b.leg_y = leg_y;
+        if crate::joints::host_flange(&b, host).is_some()
+            && crate::joints::host_flange_between(&b, host).is_none()
+        {
+            out.get_or_insert_with(|| j.clone()).arrivals[k] = b;
+        }
+    }
+    out
+}
+
 /// (O44 L34, question 50 (a)) The words of a plan's note on a plate bent
 /// round an angle of a built-up member, its holding bolts through that one
 /// angle ([`LayoutSettings::bent_built_up`]); the angle's place follows.
@@ -10603,6 +10744,20 @@ fn heel_need(x: &Strip, lat: [f64; 2], gap: f64, lap: bool) -> (f64, Option<Stri
         if c > need {
             need = c;
             by = Some(format!("the heel of {}", x.host));
+        }
+        // (O44 L34, question 44's second form) Astride a plate on the
+        // flange's face: its other angle lies in the flange's own plane —
+        // past the toe by half the gap, both edges of its leg (its
+        // outstanding leg stands at one of them).
+        if x.astride && x.between.is_none() && x.u[1] > 1e-6 {
+            let c = (x.width + gap / 2.0 - x.at(0.0, l)[1]) / x.u[1];
+            if c > need {
+                need = c;
+                by = Some(format!(
+                    "the toe of {} (its other angle in the flange's plane)",
+                    x.host
+                ));
+            }
         }
         // (L34) Lapped, an end leaving over the heel: its steel not past
         // the flange's toe.

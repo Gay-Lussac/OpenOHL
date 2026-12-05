@@ -355,9 +355,15 @@ fn a_gap_thinner_than_the_practices_plate_takes_the_practices_gusset() {
 #[test]
 fn an_end_whose_gap_lies_in_no_gap_is_left_as_before() {
     // R runs in the plane of B's outstanding legs: no gusset of the
-    // first form; with the rule and without it the same plan.
+    // first form; with the rule and without it the same plan (the second
+    // form, astride a plate on a flange's face, off here: its own tests
+    // in `astride_face_tests`).
     for text in joints("2L-thin", "2L-thin", 2).into_iter().take(3) {
-        let (a, b) = (run(&text, &settings()), run(&text, &off()));
+        let first = LayoutSettings {
+            astride_face: false,
+            ..settings()
+        };
+        let (a, b) = (run(&text, &first), run(&text, &off()));
         let plan = |r: &crate::LayoutRun| {
             r.joints
                 .iter()

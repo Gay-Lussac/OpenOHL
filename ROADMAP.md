@@ -6203,6 +6203,24 @@ only where it helps):
     layout rule only: no file format, check, core, interface or plugin
     rule changed.
 
+  - [x] (2026-12-05) **A built-up end astride a gusset on a flange's
+    face (question 44's second form)** — in active development, not
+    approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-built-up-end-astride-a-gusset-on-a-flanges-face-question-44-second-form);
+    `LayoutSettings::astride_face`, on; `ohl-structure-layout run
+    --no-astride-face` gives the run before, byte for byte). A member
+    of two angles back to back ending with its backs parallel to a
+    flange of what it bolts onto (no gap of a built-up member in their
+    plane) goes astride a plate on that flange's outer face held by
+    bolts of its own: one angle on the plate's far face, the other in
+    the flange's plane, the end pulled back until that angle lies past
+    the flange's toe by half the gap; it must leave the joint over the
+    toe. No file format, check, interface or plugin rule changed (the
+    connection record's fields carry it, the joint details read an end
+    onto any plate astride it). Measured on the eight private towers
+    against the step before: joints whole 4 087 → 4 095 (8 gained, none lost); 83 joints better and 2 worse; joints written 5 843 → 5 898; ends laid out 14 347 → 14 438; plates 6 043 → 6 111 (with bolts of their own 5 313 → 5 387); clashes left after writing 292 at 118 joints → 338 at 150 — the 32 joints more are joints now written with every end laid out where two other parts of the joint, which the run does not lay out, run 4 to 7 mm into each other (not counted whole, as before when they were not written); the run's processor time 3 596 → 3 635 s (1 % more, the two runs side by side tower by tower: within the scatter).
+    Not tried at 318 ends because the angle the plan reads lies on the
+    flange's inner face — open question 57.
   - [x] (2026-12-05) **A plate bent round an angle of a built-up
     member (question 50 (a)); question 44's second and third forms
     traced** — in active development, not approved yet
@@ -7040,6 +7058,10 @@ only where it helps):
       > third forms traced, not built: the third reaches no joint (a
       > member runs on at all 199), the second is a new form of the
       > plan and the joint details.
+      > **Built 2026-12-05 (the item above):** the second form — 8
+      > joints more whole, none lost, no more time; at 318 ends the
+      > angle the plan reads lies on the flange's inner face (open
+      > question 57).
   45. **A refused turn weighed as a sum (decision 30), and the level
       names weighed the same way: on by default?** Measured on the
       eight private towers, the sum keeps a turn at 7 members (2 joints
@@ -7396,6 +7418,23 @@ only where it helps):
       written worse, the touched joints planned again only; measured,
       and turned on only with no whole joint lost and less than a tenth
       more time.
+  57. **A built-up end astride a gusset on a flange's face: the
+      other angle read where the first lies on the inner face?** The
+      second form of question 44 (built 2026-12-05) reads an end of two
+      angles back to back as one of its angles — the one whose legs run
+      along the section's own axes — and seats it on the flange as a
+      single angle; at 318 built-up ends of the eight private towers (in
+      the rows of every plan of the run) that angle lies on the flange's
+      **inner** face, where no plate is laid out, though its other angle
+      would lie on the outer face and could take the plate there. Reading
+      the other angle needs the end's section read with its axes turned
+      (the angle's legs then run along the section's negative axes) in
+      the plan and in the joint details alike — a change of how an end's
+      section is read, not of a file field. **Open — Recommended:** count
+      first how many of the 318 lie flat, leave over the toe and are the
+      only end left at their joint (the joints it could make whole); build
+      it only if that is more than a few dozen joints, behind its own
+      setting, measured as every step.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not
