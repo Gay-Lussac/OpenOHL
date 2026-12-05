@@ -6671,6 +6671,32 @@ only where it helps):
     cause before. What a person checks is led as before by the ends
     off their flange; the built-up family is now mostly the second
     and third forms of question 44 (still to build).
+  - **The joints not whole, counted again (2026-12-05, after the
+    plate bent round a built-up member's angle, question 50 (a))** on
+    the eight private towers as written with the defaults (6 852
+    joints; 4 087 whole; 2 765 not whole), only cause / one of
+    several: a bolted leg off its flange 902 / 680 (3 052 ends);
+    built-up members 219 / 60 (355 ends); nothing to lay out 228; a
+    clash left and said 118; a plate running into a part 95 / 232; a
+    plate not held 94 / 286; a clash after writing 94 / 205; bolts
+    joining nothing 74 / 133; an end on the inner face 70 / 101 (236
+    ends); the pull-back 38 / 99; a splice cover 20 / 14; too short
+    0 / 90. Taken away one after the other — a leg off its flange,
+    built-up members, nothing to lay out, a plate not held, a plate
+    into a part, a clash after writing, the inner face, bolts joining
+    nothing, a clash left, the pull-back, too short, a splice cover —
+    they would make 902, 275, 228, 210, 228, 240, 169, 158, 118, 113,
+    90 and 34 joints whole. Against the count of the step before (the
+    same code without the rule: 4 077 whole, a leg off its flange
+    902 / 682, built-up members 219 / 60, the inner face 84 / 105 with
+    264 ends, a plate into a part 91 / 234, a clash left 116): the
+    inner face is the only cause at 14 joints fewer — the bent plate
+    on a built-up member's angle —, a plate into a part at 4 more and
+    a clash left at 2 more; the rest as before. What a person checks
+    is led as before by the ends off their flange (902 joints), then
+    the built-up members (219; question 44's second and third forms,
+    traced, not built), the joints with nothing to lay out (228) and
+    the clashes (94 after writing, 118 left and said).
   - (Stacking as a practice option, 25: built 2026-12-02, above.) The shared
     bolt's limit a practice value (26). (The earlier layout taken out on
     a tick, 16: built 2026-11-29.) (One end flat, plates at the other, 20: read and
