@@ -773,31 +773,22 @@ impl Model {
     /// free node a mass moving under its unbalanced force (masses from the
     /// stiffness, so every step is stable), the motion stopped at each peak
     /// of kinetic energy — until near equilibrium, then Newton from there.
-    /// Only for models with such strings or struts (others: the error
-    /// stands); a model Newton solves never comes here (its results are
-    /// those of before, bit for bit).
+    /// Since 2026-12-05 for any model whose Newton and load steps failed,
+    /// not only those with such strings or struts: an earth wire's span
+    /// with marker balls, its ends moved by the towers' deflection under
+    /// 80 N/m of ice, stalled the same way (3.3 kN unbalanced at a node, no
+    /// direction lowering it). A model Newton solves never comes here (its
+    /// results are those of before, bit for bit); a model that fails
+    /// fails as before, later by the relaxation's time.
     /// Exit clauses: 50 000 steps, and the budget's time limit and cancel
     /// token (those report the stop). No clock of its own: stopping the
     /// relaxation early by the time alone gave Newton a different start on a
     /// busy machine, so the result depended on the load (a failure here
-    /// under a 12-fold slowdown, 2026-11-06). Expected cost, only for chained
+    /// under a 12-fold slowdown, 2026-11-06). Expected cost, only for
     /// models Newton and the load steps could not solve: ~90 µs a step for
     /// 12 free nodes in a debug build, some 8 600 steps to settle; at most
     /// ~5 s for one that never does, growing with the square of its nodes.
     fn solve_by_relaxation(&self, budget: &Budget) -> Result<Solution, FeError> {
-        let chained = self
-            .trusses
-            .iter()
-            .any(|t| !self.nodes[t.i].fixed && !self.nodes[t.j].fixed);
-        let strut = self
-            .trusses
-            .iter()
-            .any(|t| !t.tension_only && !(self.nodes[t.i].fixed && self.nodes[t.j].fixed));
-        if !chained && !strut {
-            return Err(FeError::InvalidModel(
-                "no chained strings and no struts".into(),
-            ));
-        }
         // For the trace only: nothing here may depend on it.
         let started = std::time::Instant::now();
         let run = budget.start();
