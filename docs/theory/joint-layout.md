@@ -7501,8 +7501,9 @@ end's shear planes from the plate *filling* its section's gap
 A gusset thicker than the section's gap does not fill it by that rule,
 so the member's own check takes one plane worked out — not proved, so
 the member's design data count as before. **On the safe side** (never
-more planes than before); that the core reads the gusset as laid out is
-an open question (55).
+more planes than before); that the core reads the gusset as laid out was
+open question 55 — decided and built 2026-12-05: two planes, [the
+section on question 55](#a-built-up-end-astride-a-gusset-the-members-own-shear-planes-question-55).
 
 **Measured** on the eight private towers (6 852 joints, one-case load
 tables; against the defaults of the step before, the same files byte
@@ -8939,6 +8940,78 @@ expected to cost a fraction of that — to be measured.
 **Open — Recommended** (under question 56 of the roadmap): build that
 order, measure it, and turn the rule on only if it then loses no whole
 joint and adds less than a tenth to the run's time.
+
+### A built-up end astride a gusset: the member's own shear planes (question 55)
+
+**Decision (2026-12-05):** "Ok with recommendations" — the core takes a
+gusset a built-up end is astride as filling the end's gap. Built
+2026-12-05, in active development, not approved yet; a **core change**
+(`ohl_structures_fe::member_ends::fills_gap`, read by
+`member_ends::worked_planes`).
+
+The joint details read every end of two angles back to back bolted by
+one leg onto a plate as **astride** it — one angle on each face, the
+two angles at the joint as far apart as the plate is thick, whatever
+the section's gap (`astride::as_written`; the gusset at the practice's
+thickness, question 44) — and their checks count the end's bolts in two
+shear planes: angle, plate, angle. The core's member ends counted two
+only where the plate *filled* the section's gap (no more than the gap,
+at most 2 mm less); a gusset thicker than the gap gave one plane worked
+out, not proved, so the member's design data counted. Now
+`fills_gap` takes a plate **no more than 2 mm thinner than the gap, or
+thicker**: two planes worked out and proved (`proved_planes`), over the
+member's design data (the difference said in the end's notes, as for
+every proved plane). The words say which: *"its two angles astride
+plate G1 (12 mm, thicker than their 10 mm gap: at the joint the angles
+are as far apart as the plate): an angle on each face of the plate:
+angle, plate, angle"*.
+
+- **What reads it:** the member's own check where the joint details are
+  taken (`joint_details = true` at level 4: the end's bolt shear,
+  count × planes × the capacity per plane), the member's capacity shown
+  in Joint details (`member_view::member_capacity_in`), the bolt tools'
+  force basis without a plugin (`bolt_shear_per_bolt`) and the plugins'
+  `end_bolts` (they take the planes sent, `planes` and `planes-why`; no
+  plugin rule or interface changed). The joint checks counted two
+  already (their own rule for an end astride); nothing changes there.
+- **Not changed:** a plate thinner than the gap by more than 2 mm stays
+  one plane — packings would be needed (SIA 263 7.4.1.2), which are
+  not counted; an end bolted by both legs, or onto a member, one plane
+  as before. This narrows the recommendation's "whatever the section's
+  gap" on the safe side: the joint details draw no packing there.
+- **On the safe side:** the two planes are the plies the joint details
+  draw (the gusset between the angles at the joint, the bolt through
+  angle, gusset, angle). The section's properties and the analysis keep
+  the section's narrower gap (a smaller second moment about the axis
+  along the backs than the gusset's spacing would give: conservative for
+  the member's buckling), and the proposal to give the section its real
+  gap is still said at each such member (question 44).
+- **Hand check** (test `a_built_up_end_astride_a_gusset_thicker_than_its_gap_has_two_planes`):
+  a bracing of two angles 60 × 60 × 6 back to back, 10 mm apart, one
+  plane and two bolts of 60 kN per plane in its design data, bolted by
+  one leg onto a 12 mm gusset — plies 6 + 12 + 6 mm, two planes, one
+  bolt's shear 2 × 60 kN = 120 kN (before: the data's one plane,
+  60 kN); onto a 6 mm gusset in the same gap (4 mm thinner) one plane,
+  60 kN.
+
+**Measured** on the eight private towers as written with the defaults
+(4 093 joints whole): 177 ends of two angles back to back are bolted
+onto a plate thicker than their section's gap, at 140 joints (none onto
+a plate filling the gap, none onto a thinner one); their member's design
+data give two planes at 173 of them already and one at 4. The structure
+checks of the eight towers as laid out (ASCE 10-97 and SIA 263, the
+one-case load tables) give **the same rows**, 8 of 8 files byte for byte
+for each code: the members are checked in the simple form there (level
+3: the connections are not taken), and the joint checks counted two
+planes already. The layout's written files are **the same byte for
+byte** (24 of 24, the run with the change side by side with the run
+without it, tower by tower): nothing in the plan reads the member ends'
+planes. Time: the layout run's processor time 3 218 → 3 221 s (0.1 %,
+within the scatter), the structure checks 15.9 → 15.7 s. Where the rows
+will change is a tower at level 4: there, of the 177 ends, the 4 whose
+design data give one plane get two (their bolt shear doubled, the
+member's tension and compression rows by bolt shear at that end lower),
+the 173 others keep the two of their data, now proved by the plies.
 
 ## The clash check
 

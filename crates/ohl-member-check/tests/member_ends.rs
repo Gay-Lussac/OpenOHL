@@ -783,9 +783,11 @@ fn two_plates_give_two_shear_planes() {
 }
 
 /// O49 stage 1b: two angles back to back on both faces of a plate filling
-/// their gap (within 2 mm thinner, SIA 263 7.4.1.2) — two planes; a
-/// thinner plate (packings needed), both legs bolted, or onto a member —
-/// one; never more planes than the plies prove.
+/// their gap (within 2 mm thinner, SIA 263 7.4.1.2) — two planes; since
+/// 2026-12-05 (O44 L34, question 55) a plate thicker than the gap too:
+/// the end is astride it, its angles as far apart as the plate at the
+/// joint. A thinner plate (packings needed), both legs bolted, or onto a
+/// member — one; never more planes than the plies prove.
 #[test]
 fn a_plate_in_a_built_up_gap_gives_two_planes() {
     use ohl_structures_fe::design::Onto;
@@ -803,8 +805,92 @@ fn a_plate_in_a_built_up_gap_gives_two_planes() {
     assert_eq!(n(&plate(0.010), gap(0.010, false)), 2);
     assert_eq!(n(&plate(0.009), gap(0.010, false)), 2);
     assert_eq!(n(&plate(0.007), gap(0.010, false)), 1);
-    assert_eq!(n(&plate(0.012), gap(0.010, false)), 1);
+    assert_eq!(n(&plate(0.012), gap(0.010, false)), 2);
+    assert_eq!(n(&plate(0.0101), gap(0.010, false)), 2);
+    assert_eq!(n(&plate(0.0079), gap(0.010, false)), 1);
+    assert_eq!(n(&plate(0.012), gap(0.010, true)), 1);
+    let why = worked_planes(Some(&plate(0.012)), None, gap(0.010, false))
+        .unwrap()
+        .1;
+    assert!(why.contains("thicker than their 10 mm gap"), "{why}");
+    assert!(why.contains("angle, plate, angle"), "{why}");
+    let why = worked_planes(Some(&plate(0.010)), None, gap(0.010, false))
+        .unwrap()
+        .1;
+    assert!(why.contains("10 mm in their 10 mm gap"), "{why}");
     assert_eq!(n(&plate(0.010), gap(0.010, true)), 1);
     assert_eq!(n(&Onto::Member(0), gap(0.010, false)), 1);
     assert_eq!(n(&plate(0.010), Through::default()), 1);
+}
+
+/// O44 L34, question 55 (decided 2026-12-05), by hand through a file: a
+/// built-up bracing D2 (two angles 60 x 60 x 6 back to back, 10 mm apart;
+/// one plane and two bolts in its design data) bolted by one leg onto a
+/// 12 mm gusset G1 at N2 — astride it, its angles 12 mm apart at the
+/// joint. The plies are angle (6 mm), gusset (12 mm), angle (6 mm): a
+/// bolt through them is cut in two planes, so one bolt's shear is 2 x the
+/// capacity per plane (60 kN) = 120 kN, twice the design data's 60 kN —
+/// the worked out planes taken over the data, said. A 6 mm gusset in the
+/// same 10 mm gap (4 mm thinner: packings, not counted) stays one plane,
+/// the data's.
+#[test]
+fn a_built_up_end_astride_a_gusset_thicker_than_its_gap_has_two_planes() {
+    let lib = SectionLibrary::parse(
+        "[[material]]\nid = \"steel\"\nelasticity = \"210 GPa\"\nshear_modulus = \"81 GPa\"\n\
+         density = \"7850 kg/m3\"\nyield = \"355 MPa\"\nultimate = \"510 MPa\"\n\
+         [[section]]\nid = \"2L\"\nshape = \"double_angle\"\nmaterial = \"steel\"\n\
+         h = \"60 mm\"\nb = \"60 mm\"\nt = \"6 mm\"\nr = \"8 mm\"\ngap = \"10 mm\"\n",
+    )
+    .unwrap();
+    let model = |t: &str| {
+        Model::from_structure_type_with_joint_details(
+            &format!(
+                "{TOWER}[[member]]\nid = \"D2\"\nnodes = [\"N4\", \"N2\"]\nsection = \"2L\"\n\
+                 [member.design]\nclass = \"bracing\"\nthickness = \"6 mm\"\n\
+                 bolts = {{ diameter = \"16 mm\", hole = \"17.5 mm\", count = 2, \
+                 shear_capacity = \"60 kN\", holes = 1 }}\n\
+                 [[plate]]\nid = \"G1\"\njoint = \"N2\"\nthickness = \"{t}\"\n\
+                 [[connection]]\nmember = \"D2\"\njoint = \"N2\"\nonto = \"G1\"\nleg = \"long\"\n\
+                 bolts = {{ count = 2, diameter = \"16 mm\" }}\n"
+            ),
+            &lib,
+            &BoltLibrary::default(),
+            None,
+        )
+        .unwrap()
+    };
+    let m = model("12 mm");
+    let idx = m.members.iter().position(|x| x.id == "D2").unwrap();
+    let d = &m.members[idx].design;
+    let end = d.ends[1].as_ref().unwrap();
+    let (n, why) = end.planes.clone().unwrap();
+    assert_eq!(n, 2, "{why}");
+    assert!(
+        why.starts_with("its two angles astride plate G1 (12 mm, thicker than their 10 mm gap"),
+        "{why}"
+    );
+    let mut notes = Vec::new();
+    let b = ohl_structures_fe::member_ends::end_bolts(d, Some(end), &mut notes)
+        .unwrap()
+        .0;
+    assert_eq!(b.shear_planes, 2);
+    assert!(
+        notes
+            .iter()
+            .any(|x| x.starts_with("shear planes: 1 in the member's design data, 2 worked out")),
+        "{notes:?}"
+    );
+    let (per_bolt, _, count) =
+        ohl_structures_fe::member_ends::bolt_shear_per_bolt(d, Some(end)).unwrap();
+    assert!((per_bolt - 2.0 * 60e3).abs() < 1e-6, "{per_bolt}");
+    assert_eq!(count, 2);
+    // 6 mm in the 10 mm gap: packings, one plane worked out (not proved),
+    // the design data's one taken.
+    let m = model("6 mm");
+    let d = &m.members[idx].design;
+    let end = d.ends[1].as_ref().unwrap();
+    assert_eq!(end.planes.clone().unwrap().0, 1);
+    let (per_bolt, _, _) =
+        ohl_structures_fe::member_ends::bolt_shear_per_bolt(d, Some(end)).unwrap();
+    assert!((per_bolt - 60e3).abs() < 1e-6, "{per_bolt}");
 }

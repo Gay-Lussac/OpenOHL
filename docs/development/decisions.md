@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-05 (the core's member ends: a built-up end astride a gusset thicker than its gap in two shear planes — question 55 built; L34)
+
+- **Built** (decided 2026-12-05, a core change): `member_ends::fills_gap`
+  takes a plate an end of two angles back to back is bolted onto by one
+  leg as filling its gap where it is no more than 2 mm thinner than the
+  gap or thicker — the end astride it, its angles at the joint as far
+  apart as the plate, as the joint details draw it. Two shear planes
+  worked out and proved, over the member's design data (said); the
+  words say "astride plate … thicker than their … gap". A plate thinner
+  by more than 2 mm stays one plane (packings, SIA 263 7.4.1.2, not
+  counted): the recommendation's "whatever the section's gap" narrowed
+  on the safe side. Read by the member's own check at level 4, the
+  member's capacity in Joint details and the plugins' `end_bolts`; no
+  plugin rule, interface or file format changed.
+- **Measured** on the eight private towers as written with the
+  defaults: 177 such ends at 140 joints; the structure checks at level
+  3 (ASCE 10-97, SIA 263) and the layout's written files the same byte
+  for byte; no time added. At level 4, 4 of the 177 ends (one plane in
+  their design data) would get two.
+
 ## 2026-12-05 (decided: the joint layout's open questions 55, 56 and 57 and the open part of 39, each as recommended; L34)
 
 - **Decision (2026-12-05):** "Ok with recommendations" — given after
