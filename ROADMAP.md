@@ -6702,6 +6702,36 @@ only where it helps):
     off their flange; the built-up family is now mostly the second
     and third forms of question 44 (still to build).
   - **The joints not whole, counted again (2026-12-05, after the
+    built-up end astride a gusset on a flange's face, question 44's
+    second form, and the flat plates no listed thickness makes pass
+    left for a hand detail, question 39)** on the eight private towers
+    as written with the defaults (6 852 joints; 4 093 whole; 2 759 not
+    whole), only cause / one of several: a bolted leg off its flange
+    872 / 707 (3 041 ends); nothing to lay out 228; built-up members
+    145 / 57 (281 ends); a clash left and said 145; a plate not held
+    126 / 309; a plate running into a part 94 / 233; a clash after
+    writing 89 / 212; bolts joining nothing 73 / 136; an end on the
+    inner face 68 / 103 (236 ends); the pull-back 32 / 111; a splice
+    cover 20 / 14; too short 0 / 89; other 12 / 26 (106 ends: the
+    ends on a flat plate no listed thickness makes pass, question 39).
+    Taken away one after the other — a leg off its flange, a plate not
+    held, nothing to lay out, a plate into a part, a clash after
+    writing, built-up members, the inner face, bolts joining nothing, a
+    clash left, the pull-back, too short, other, a splice cover — they
+    would make 872, 243, 228, 225, 245, 200, 169, 160, 145, 111, 89, 38
+    and 34 joints whole. Against the count before these two steps
+    (4 087 whole): built-up members the only cause at 219 → 145 joints
+    — of the ends now tried astride a plate on a flange's face, those
+    whose plate finds no place for its own bolts are said "a plate not
+    held" (94 → 126) and those written with every end laid out but a
+    clash between two other parts left are said so (118 → 145) —, a leg
+    off its flange 902 → 872 (joints made whole or now sharing another
+    cause); the rest within a few joints. What a person checks is led
+    as before by the ends off their flange (872 joints), then the
+    joints with nothing to lay out (228), the built-up members (145;
+    at 318 ends the angle the plan reads lies on the inner face, open
+    question 57) and the clashes (89 after writing, 145 left and said).
+  - **The joints not whole, counted again (2026-12-05, after the
     plate bent round a built-up member's angle, question 50 (a))** on
     the eight private towers as written with the defaults (6 852
     joints; 4 087 whole; 2 765 not whole), only cause / one of
