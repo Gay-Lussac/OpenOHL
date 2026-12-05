@@ -366,12 +366,22 @@ pub struct LayoutSettings {
     /// helps no joint of any piece is taken back for the whole part, and
     /// so is a part's turn where a joint of its pieces is planned, or
     /// written, with fewer ends than were planned there without it.
+    /// Since question 56 (decided 2026-12-05) the parts' turns are **one
+    /// last round** after the run without them, whose joints are the
+    /// floor (`layout_run::parts_last_round`): only the joints of the
+    /// parts with a piece left are planned again, and a part whose turn
+    /// leaves a joint of its pieces below that floor — fewer ends laid
+    /// out, more clashes left, or no longer whole — is taken back; no
+    /// joint is written worse than without the rule.
     /// Each said in the run's notes. Needs `one_part_kept`. Off (the
-    /// default: measured on private towers the rule makes more joints
-    /// whole than it loses, but the run takes about a fifth longer and
-    /// whole joints are still lost): no piece
-    /// of a part is turned (the files the same byte for byte).
+    /// default): no piece of a part is turned (the files the same byte
+    /// for byte).
     pub one_part_together: bool,
+    /// O44 L34 (question 56): the pieces of the parts the last round of
+    /// [`LayoutSettings::one_part_together`] has taken back — not turned
+    /// together again in that round. Empty: none (the default; set by the
+    /// run itself, round by round).
+    pub parts_not_turned: Vec<String>,
     /// O44 L34 (question 54, 2026-12-04): **a plate's outline is kept
     /// clear of a member that laps the one the plate lies on** — a leg's
     /// other piece nested in it or lapped onto it, the two side by side
@@ -1281,6 +1291,7 @@ impl Default for LayoutSettings {
             bent_holds: true,
             one_part_kept: true,
             one_part_together: false,
+            parts_not_turned: Vec::new(),
             lapped_clear: true,
             hold_grown_wide: false,
             short_grown: false,
@@ -1380,6 +1391,7 @@ impl LayoutSettings {
             bent_holds: false,
             one_part_kept: false,
             one_part_together: false,
+            parts_not_turned: Vec::new(),
             lapped_clear: false,
             hold_grown_wide: false,
             short_grown: false,

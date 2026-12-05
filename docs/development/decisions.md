@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-05 (the joint layout: a part's pieces turned together as a last round — question 56 built, off by default; L34)
+
+- **Built** (decided 2026-12-05): with `one_part_together` on, the run
+  is made first without the parts' turns; what it writes at each joint
+  (ends laid out, clashes left, whole or not) is the floor. The parts'
+  turns are then one last round on the file it wrote, only the joints
+  of the parts a turn may help planned again (a piece said to lie off
+  and not turned alone, or left where half a turn may clear it); a
+  joint written below its floor takes back the turn of every part
+  turned with a piece there (`LayoutSettings::parts_not_turned`, a new
+  setting, empty by default) and the round is made again on the turned
+  parts' joints, at most three rounds, else the run without the turns.
+  The planner is unchanged; no file format, check, core, interface or
+  plugin rule changed.
+- **Measured** on the eight private towers, on against off in one
+  sitting: joints whole 4 093 → 4 114 (21 gained, none lost), the run's
+  processor time 3 336 → 4 988 s (50 % more). By the decided rule (on
+  only with no whole joint lost and less than about a tenth more time)
+  the rule **stays off**; open question 62 asks for the next step.
+
 ## 2026-12-05 (the core's member ends: a built-up end astride a gusset thicker than its gap in two shear planes — question 55 built; L34)
 
 - **Built** (decided 2026-12-05, a core change): `member_ends::fills_gap`

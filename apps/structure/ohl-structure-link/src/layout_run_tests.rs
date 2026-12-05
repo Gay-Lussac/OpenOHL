@@ -2426,6 +2426,10 @@ fn a_piece_given_one_part_with_another_is_not_turned_alone() {
 /// the file —, said in the run's notes, and the crossing lays out both
 /// diagonals' ends; a run again changes nothing. Off: neither piece is
 /// turned (the note of before) and the crossing lays out one end fewer.
+/// Since question 56 (2026-12-05) the parts' turns are a last round after
+/// the run without them: no joint is written below what that run wrote
+/// (ends, clashes left, whole), and a part the round takes back
+/// (`parts_not_turned`) is not turned (the run without the turns).
 #[test]
 fn a_part_of_several_pieces_is_turned_as_a_whole() {
     use crate::layout_run::{PART_NOT_TURNED, PART_TURNED};
@@ -2470,6 +2474,24 @@ fn a_part_of_several_pieces_is_turned_as_a_whole() {
         );
         assert_eq!((ends_at_c(&off), ends_at_c(&on)), (1, 2), "{deg}°");
         assert_eq!(run(&on.text, &with(true), None, false).text, on.text);
+        for o in &on.joints {
+            let o0 = off.joints.iter().find(|x| x.joint == o.joint).unwrap();
+            let (e0, c0, w0) = crate::layout_run::part_floor_of(o0);
+            let (e1, c1, w1) = crate::layout_run::part_floor_of(o);
+            assert!(e1 >= e0 && c1 <= c0 && (w1 || !w0), "{deg}° {}", o.joint);
+        }
+        let back = LayoutSettings {
+            parts_not_turned: vec!["X2b".into(), "X2c".into()],
+            ..with(true)
+        };
+        let kept = run(&text, &back, None, false);
+        assert_eq!(
+            roll_of(&kept.text, "X2b"),
+            roll_of(&text, "X2b"),
+            "{deg}°: {:?}",
+            kept.notes
+        );
+        assert_eq!(kept.text, off.text, "{deg}°");
     }
 }
 
