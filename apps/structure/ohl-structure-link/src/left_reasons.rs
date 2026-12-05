@@ -236,6 +236,14 @@ impl LeftReason {
         if w.starts_with(crate::not_whole::CLASH_LEFT) {
             return LeftReason::ClashLeft;
         }
+        // (O44 L34, question 44's second form) A built-up end left: its
+        // class as before, whatever the words after say of a plate on a
+        // flange's face tried for it.
+        if let Some((head, _)) = w.split_once(crate::joint_layout::ASTRIDE_FACE_LEFT)
+            && head.contains(crate::joint_layout::NO_SINGLE_ANGLE)
+        {
+            return Self::of(head);
+        }
         // (After writing: "laid out, …" — the words of a clash may also
         // follow another end's.)
         if has("would then not fit onto it")

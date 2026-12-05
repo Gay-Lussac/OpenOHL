@@ -8,6 +8,19 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-05 (joint layout: a built-up end astride a gusset on a flange's face — question 44's second form built, measured, on by default; L34)
+
+- **Decision (2026-12-04):** "Go ahead with recommendations but keep in
+  mind the speed of the calculations" — question 44 (b), the second
+  form in the order given. **Built** (in active development, not
+  approved yet;
+  [theory](../theory/joint-layout.md#a-built-up-end-astride-a-gusset-on-a-flanges-face-question-44-second-form)):
+  a built-up end whose backs lie parallel to a flange of what it bolts
+  onto goes astride a plate on that flange's outer face, held by bolts
+  of its own, its other angle past the flange's toe
+  (`astride_face`, on). No file format change. Measured on the eight
+  private towers: joints whole 4 087 → 4 095 (8 gained, none lost); 83 joints better and 2 worse; joints written 5 843 → 5 898; ends laid out 14 347 → 14 438; plates 6 043 → 6 111 (with bolts of their own 5 313 → 5 387); clashes left after writing 292 at 118 joints → 338 at 150 — the 32 joints more are joints now written with every end laid out where two other parts of the joint, which the run does not lay out, run 4 to 7 mm into each other (not counted whole, as before when they were not written); the run's processor time 3 596 → 3 635 s (1 % more, the two runs side by side tower by tower: within the scatter).
+
 ## 2026-12-05 (joint layout: the plate bent round a built-up member's angle timed on a quiet machine — no time added, stays on; L34)
 
 - **Decision (2026-12-04):** "Go ahead with recommendations but keep in

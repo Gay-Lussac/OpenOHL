@@ -166,6 +166,8 @@ mod reduce;
 pub use ohl_member_check as plugin_check;
 pub(crate) mod astride;
 #[cfg(test)]
+mod astride_face_tests;
+#[cfg(test)]
 mod astride_tests;
 mod quantities;
 mod run;
