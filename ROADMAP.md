@@ -6757,6 +6757,44 @@ only where it helps):
     joints with nothing to lay out (228), the built-up members (145;
     at 318 ends the angle the plan reads lies on the inner face, open
     question 57) and the clashes (89 after writing, 145 left and said).
+  - **The leg off its flange read by what keeps each end (2026-12-05)**
+    — the largest family (872 joints where it is the only cause, 707
+    where it is one of several, 3 041 ends), on the eight private
+    towers as written with the defaults (4 093 whole; the same files as
+    the count above). Each end left *"its bolted leg lies N° off the
+    flange of M"* sorted by why no plate took it, its angle, plan or
+    face member, its class and bolts, and what it bolts onto; per group
+    the ends / joints with such an end / **joints where it is the only
+    cause** (they become whole if only that group went):
+    its outstanding leg points towards the flange — its leg's back
+    faces away from the face it is planned on — 1 183 / 843 / **282**
+    (894 one-bolt ends; redundants 644, bracing 414, crossing members
+    125; onto a bracing 835, a leg 217; at most 5° off 312, 5° to 10°
+    259, 10° to 20° 165, more than 20° 447); on a flange's inner face
+    running towards the angle's other leg, at most 10° off 459 / 287 /
+    **77**, more than 10° off 298 / 235 / 26; the plate bent by its few
+    degrees would lie on a built-up member (a plate there is drawn
+    through the work point, not on its angle) 186 / 125 / **59** (151
+    at most 5° off, 101 of them refused the pull-in by their line; 151
+    one-bolt redundants on a bracing); a member of a horizontal plan
+    more than 20° off (a welded plate in its own plane, the practice
+    makes no welds) 298 / 246 / 50 (questions 41 and 42); a face member
+    more than 20° off, the same, 178 / 145 / 6; 5° to 20° off, the
+    plate bent by as much not fitting 384 / 314 / 42 (at 111 its flat
+    would not reach the flange over half a square of its width); at
+    most 5° off, neither pulled in nor bent 55 / 53 / 30. Taken away one
+    after the other within the family: the leg towards the flange 282,
+    the inner face at most 10° 105, the plans' members 99, the inner
+    face beyond 10° 97, the bent plate 5° to 20° 104, the face members
+    beyond 20° 89, the bent plate onto a built-up member 65, at most 5°
+    31 — 872 joints. Read with a diagnostic run (the end's slope across
+    the flange, not written in the files): of the ends whose leg points
+    towards the flange, 560 leave the joint over the flange's toe (134
+    at most 5° off, 101 at 5° to 10°, 37 at 10° to 20°, 288 beyond),
+    553 over its heel and 70 along it; at 124 of the 282 joints every
+    such end leaves over the toe — 77 with every end at most 20° off,
+    55 at most 5°. The first three groups are open questions 58, 59
+    and 60.
   - **The joints not whole, counted again (2026-12-05, after the
     plate bent round a built-up member's angle, question 50 (a))** on
     the eight private towers as written with the defaults (6 852
@@ -6851,7 +6889,7 @@ only where it helps):
 
   **Open questions** (2026-11-29, each with its recommendation;
   37 to 54 decided 2026-12-04, each as recommended — the line under
-  each says what follows; 55 and 56 are open, and the next step of
+  each says what follows; 55 to 61 are open, and the next step of
   41 (b) is asked under 41):
   37. **Decision 21's reading: a bend that yields under the lap's
       eccentricity shows 100 % and passes.** Bounding P·e by the plate's
@@ -7521,6 +7559,87 @@ only where it helps):
       only end left at their joint (the joints it could make whole); build
       it only if that is more than a few dozen joints, behind its own
       setting, measured as every step.
+      **Counted 2026-12-05** (the rows of the final plans: 311 ends; a
+      diagnostic run for the slope): every one lies flat (that is
+      tested before the face), 222 leave the joint over the toe, 89 do
+      not. They stand at 253 joints; built-up members are the only cause
+      at 38 of them, and only at **2** is every built-up end left such an
+      end, leaving over the toe — the joints the other angle's reading
+      could make whole. Far fewer than a few dozen: by the
+      recommendation it is not built.
+  58. **An end whose leg's back faces away from the face it is planned
+      on.** 1 183 ends left with *"its outstanding leg points towards the
+      flange (it would stand on the plate)"*, the only cause at 282
+      joints — the largest group of the leg off its flange (the item
+      above): the end lies on the right flange but the wrong way round,
+      its back away from the flange's outer face, so neither a turn that
+      keeps its other end flat, a plate bent by its few degrees nor a
+      plate in its own plane takes it. Seated on the same flange's
+      **inner** face its back faces the flange; where it leaves the joint
+      over the toe it stays clear of the angle's other leg. **Open —
+      Recommended:** try such an end on the flange's inner face (its
+      line moved across the flange by the face it now lies on — framing
+      eccentricity, said in the notes, NOT ON THE SAFE SIDE with its
+      three parts where the code's rules for angles bolted by one leg do
+      not cover it), at most 20° off, leaving over the toe, then by the
+      rules of an end on that face (bolted flat within the pull-in, a
+      plate bent by its few degrees); behind its own setting, measured.
+      Expected: at most 77 joints whole (every such end at most 20° off
+      and over the toe; 55 at most 5°), fewer where the inner face's
+      rules refuse the end; time: one more strip for each end now
+      refused — a few per cent at most.
+  59. **An end a few degrees off on a flange's inner face, running
+      towards the other leg.** 459 ends at most 10° off (175 at most 5°),
+      the only cause at 77 joints: on the inner face an end running
+      towards the angle's other leg goes onto a plate bent round that
+      leg ([J2b](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#measured-j2b-the-bent-plate-2026-11-19)) only where it lies flat; a few degrees
+      off, it is left ("turn it, or lay it out by hand"). **Open —
+      Recommended:** the plate bent round the other leg with its bend
+      made by 90° less the end's few degrees, so that its far flat lies
+      in the end's own plane (the bend checked as every bent plate's,
+      the end bolted flat on it), for ends at most 10° off; behind its
+      own setting, measured. Expected: at most 77 joints whole; time:
+      none to speak of (one more bend angle where the plate is already
+      tried).
+  60. **A plate bent by an end's few degrees on a built-up member's
+      angle.** 186 ends, the only cause at 59 joints: the plate bent by
+      as much as the end lies off would lie on a built-up member, and a
+      plate there is drawn through the work point, not on one of its
+      angles. Question 50 (a) gave the plate bent round a built-up
+      member's angle its bolts through that angle (`[plate.leg_bolts]`
+      `angle`, structure file version 36). **Open — Recommended:** the
+      plate bent by the end's few degrees laid on the angle of the
+      built-up member facing the end, held by its own bolts through that
+      angle as decision 31's plate (with the same NOT ON THE SAFE SIDE
+      note on the stitch bolts), no new file field; behind its own
+      setting, measured. Expected: at most 59 joints whole (151 of the
+      ends at most 5° off, mostly one-bolt redundants on a bracing);
+      time: none measurable, as for question 50 (a).
+  61. **A built-up end straddling the flange itself** (asked
+      2026-12-05): instead of a gusset on the flange's face, the flange
+      of what the end bolts onto lies in the gap between the end's two
+      angles, one angle on each face, its bolts through angle, flange
+      and angle (two shear planes, no plate). **Counted 2026-12-05** with
+      a diagnostic run over the 206 ends planned astride a plate on a
+      flange's face and the 311 left because the angle the plan reads
+      lies on the inner face: the angle on the flange's inner face and
+      its outstanding leg clear of the root (radius and half the gap)
+      and of the other leg, every bolt of the end within the flange's
+      band (clear of the root by the nut, its edge distance from the
+      toe) at one place along the end, room for the nut beside the
+      outstanding leg — fits at 60 of the 206 and 111 of the 311 (the
+      bolts never in the band at 65 and 109, the angle never clear of
+      the root at 0 and 40, not both at one place at 81 and 51); room
+      for the nut at every one that fits. **The gap:** at none of them
+      is the end's gap the flange's thickness, and none would take a
+      pack: every gap (0 to 6 mm, mostly 2 to 4) is thinner than the
+      flange — of the 111, by 6 to 10 mm at 16 and by more than 10 mm at
+      95 —, so the angles would have to be drawn farther apart than
+      their section gives (a change of the section, not a pack).
+      **Joints that would become whole: none** (of the 311, at only 2
+      joints is such an end the only one left, question 57). **Open —
+      Recommended:** not built; the gusset on the flange's face
+      (question 44's second form) stays the form for these ends.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not

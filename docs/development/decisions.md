@@ -8,6 +8,28 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-05 (joint layout: the leg off its flange read by what keeps each end, question 57 counted, a built-up end straddling the flange counted — nothing changed; L34)
+
+- **Read, nothing changed:** the largest family of the joints not
+  whole, an end's leg off its flange (872 joints where it is the only
+  cause), by what keeps each end: its leg's back facing away from the
+  face it is planned on (the only cause at 282 joints), on a flange's
+  inner face at most 10° off (77), a plate bent by its few degrees that
+  would lie on a built-up member (59), the plans' members more than 20°
+  off (50), the rest fewer ([roadmap](https://github.com/Gay-Lussac/OpenOHL/blob/main/ROADMAP.md), the count of
+  2026-12-05). The first three are open questions 58, 59 and 60, each
+  with its recommendation.
+- **Question 57 counted:** of the 311 built-up ends left because the
+  angle the plan reads lies on the flange's inner face, all lie flat,
+  222 leave over the toe, and only at 2 joints is every built-up end
+  left such an end — not built, as recommended.
+- **A built-up end straddling the flange itself** (asked 2026-12-05,
+  open question 61), counted: the angle on the inner face fits at 60 of
+  the 206 ends astride a plate on a flange's face and 111 of the 311 on
+  the inner face, but no end's gap is the flange's thickness and none
+  would take a pack (every gap thinner than the flange); no joint would
+  become whole. Recommended: not built.
+
 ## 2026-12-05 (joint layout: a grown plate kept to the side that is clear — question 41 (b)'s first step built, measured, off by default; L34)
 
 - **Decision (2026-12-04):** "Go ahead with recommendations" — question
