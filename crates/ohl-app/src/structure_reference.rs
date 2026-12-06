@@ -165,6 +165,7 @@ fn own_for(model: &Model, line: &Line) -> Option<SectionConditions> {
 ///
 /// Expected cost: the reference check (tens of ms on a long line); none
 /// without a reference.
+#[cfg(test)]
 pub fn recheck(model: &mut Model) -> bool {
     if model.line.reference.is_none() {
         return false;
