@@ -442,6 +442,11 @@ pub struct SectionForm {
     pub calculation: ohl_line::condition::Calculation,
     /// Its weather case groups ([`ohl_line::Section::weather_groups`]).
     pub weather_groups: Vec<String>,
+    /// Its display cases, by name ([`ohl_line::Section::display_cases`]).
+    pub display_cases: Vec<String>,
+    /// Its display temperature, °C
+    /// ([`ohl_line::Section::display_temperature_c`]).
+    pub display_temperature_c: Option<f64>,
     /// Its local winds ([`ohl_line::Section::wind_factors`]).
     pub wind_factors: Vec<ohl_line::SpanWind>,
     /// Its local ice ([`ohl_line::Section::ice_factors`]).

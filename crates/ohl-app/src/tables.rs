@@ -305,8 +305,10 @@ pub struct Changes {
     pub library: Vec<(PathBuf, Option<String>)>,
     /// A library file of the project to write (kind, name, text).
     pub project_library: Option<(String, String, String)>,
-    /// Sections' display weather cases (none: the case shown).
-    pub display: Vec<(String, Vec<usize>)>,
+    /// The sections whose display settings (display cases, display
+    /// temperature: saved with the line, decided 2026-12-06) the commands
+    /// change: shown as each section's own afterwards.
+    pub display: Vec<String>,
     /// What deletions take with them, to confirm.
     pub takes: Vec<String>,
 }

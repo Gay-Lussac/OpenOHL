@@ -320,3 +320,52 @@ fn each_section_in_its_own_case_solved_kept_and_stale() {
     }
     assert_eq!(Line::from_json(&text).unwrap().to_json(), text);
 }
+
+/// A section's own conditions (decided 2026-12-06), formed once for the
+/// case "Each section's own case" and the reference state: the first
+/// display case; else still air without ice; the display temperature in
+/// place of the case's conductor temperature; a name not among the cases
+/// and a section with neither listed, in the line's case when one is
+/// given, else left out. Two sections of one temperature share its case.
+#[test]
+fn a_sections_own_conditions_formed_once() {
+    use super::reference::section_conditions;
+    let (mut line, _, _, _, weather) = example();
+    line.sections[0].display_cases = vec!["high wind".into(), "everyday".into()];
+    line.sections[1].display_temperature_c = Some(26.5);
+    line.sections[2].display_cases = vec!["no such case".into()];
+    let c = section_conditions(&line, &weather, None);
+    assert_eq!(c.own["S1"], "high wind");
+    assert_eq!(c.own["S2"], "still air at 26.5 °C");
+    assert!(!c.own.contains_key("S3"));
+    assert_eq!(c.unknown, [("S3".to_owned(), "no such case".to_owned())]);
+    assert!(c.without.is_empty());
+    assert_eq!(c.different(), 2);
+    let still = case(&c.weather, "still air at 26.5 °C");
+    assert_eq!(still.temperature.celsius(), 26.5);
+    assert_eq!(still.wind_pressure.si(), 0.0);
+    assert_eq!(still.ice_thickness.si(), 0.0);
+    assert!(still.ice_load.is_none());
+    assert_eq!(c.weather.len(), weather.len() + 1);
+    let notes = c.notes().join("\n");
+    assert!(notes.contains("no such case"), "{notes}");
+    // In the line's case when one is given (said).
+    let everyday = case(&weather, "everyday").clone();
+    let c = section_conditions(&line, &weather, Some(&everyday));
+    assert_eq!(c.own["S3"], "everyday");
+    assert_eq!(c.line_case.as_deref(), Some("everyday"));
+    // A display case with a temperature: its conductor temperature
+    // replaced, nothing else; two sections of one temperature, one case.
+    line.sections[0].display_temperature_c = Some(40.0);
+    line.sections[2].display_cases.clear();
+    line.sections[2].display_temperature_c = Some(26.5);
+    let c = section_conditions(&line, &weather, None);
+    assert_eq!(c.own["S1"], "high wind at 40 °C");
+    assert_eq!(c.own["S3"], "still air at 26.5 °C");
+    let hot = case(&c.weather, "high wind at 40 °C");
+    let windy = case(&weather, "high wind");
+    assert_eq!(hot.temperature.celsius(), 40.0);
+    assert_eq!(hot.wind_pressure.si(), windy.wind_pressure.si());
+    assert_eq!(c.weather.len(), weather.len() + 2);
+    assert!(c.notes().is_empty(), "{:?}", c.notes());
+}

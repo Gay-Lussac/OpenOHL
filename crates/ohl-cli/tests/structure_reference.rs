@@ -117,6 +117,112 @@ fn solved_saved_used_ignored_and_stale() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// The reference of each section's own case on the command line (decided
+/// 2026-12-06): the sections' own conditions saved with the line (a
+/// display case, a display temperature), `ohl line PROJECT
+/// --solve-reference "each section's own case" --keep-reference USER`
+/// keeps the state in the project by one logged command; read again, the
+/// state is current (its conditions formed from the line as solved).
+#[test]
+fn each_sections_own_case_solved_and_kept_in_a_project() {
+    let dir = std::env::temp_dir().join(format!("ohl-each-section-keep-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    // The example line with its sections' own conditions.
+    let mut v: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(ex().join("synthetic-line-typed.ohl.json")).unwrap(),
+    )
+    .unwrap();
+    v["sections"][0]["display_cases"] = serde_json::json!(["high wind"]);
+    v["sections"][1]["display_temperature_c"] = serde_json::json!(26.5);
+    v["sections"][2]["display_cases"] = serde_json::json!(["max temperature"]);
+    v["sections"][2]["display_temperature_c"] = serde_json::json!(60.0);
+    let line = dir.join("own.ohl.json");
+    std::fs::write(&line, serde_json::to_string_pretty(&v).unwrap()).unwrap();
+    let project = dir.join("p.ohl");
+    let import = Command::new(env!("CARGO_BIN_EXE_ohl"))
+        .args(["project", "import"])
+        .arg(&line)
+        .arg("--into")
+        .arg(&project)
+        .args(["--user", "ana"])
+        .output()
+        .unwrap();
+    assert!(import.status.success(), "{}", text(&import));
+    let run = |extra: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_ohl"))
+            .arg("line")
+            .arg(&project)
+            .arg("--weather")
+            .arg(ex().join("weather-cases.ohlwc"))
+            .arg("--case")
+            .arg("everyday")
+            .arg("--structures")
+            .arg(ex().join("Structures"))
+            .args(extra)
+            .output()
+            .unwrap()
+    };
+    let solve = run(&[
+        "--solve-reference",
+        "each section's own case",
+        "--keep-reference",
+        "ana",
+    ]);
+    let said = text(&solve);
+    assert!(solve.status.success(), "{said}");
+    for s in [
+        "reference each section's own case (3 different cases) solved at calculation level 3",
+        "reference state kept in ",
+        "as ana; undo it like any edit",
+        "structures as deflected in each section's own case (3 different cases)",
+    ] {
+        assert!(said.contains(s), "{s}: {said}");
+    }
+    // In the project: the state with each section's conditions.
+    let s = ohl_session::Session::open_read_only(&project).unwrap();
+    let kept = s.export();
+    let r = kept.reference.as_ref().expect("kept");
+    assert!(r.each_section);
+    let state = r.state.as_ref().unwrap();
+    assert_eq!(state.sections["S1"], "high wind");
+    assert_eq!(state.sections["S2"], "still air at 26.5 °C");
+    assert_eq!(state.sections["S3"], "max temperature at 60 °C");
+    assert_eq!(kept.sections[1].display_temperature_c, Some(26.5));
+    drop(s);
+    // Read again: current, used.
+    let again = run(&[]);
+    let again_text = text(&again);
+    assert!(again.status.success(), "{again_text}");
+    assert!(
+        again_text
+            .contains("structures as deflected in each section's own case (3 different cases)"),
+        "{again_text}"
+    );
+    assert!(!again_text.contains("out of date"), "{again_text}");
+    // A section without conditions: refused, listed, nothing kept.
+    v["sections"][1]
+        .as_object_mut()
+        .unwrap()
+        .remove("display_temperature_c");
+    let bare = dir.join("bare.ohl.json");
+    std::fs::write(&bare, serde_json::to_string_pretty(&v).unwrap()).unwrap();
+    let refused = Command::new(env!("CARGO_BIN_EXE_ohl"))
+        .arg("line")
+        .arg(&bare)
+        .arg("--weather")
+        .arg(ex().join("weather-cases.ohlwc"))
+        .arg("--structures")
+        .arg(ex().join("Structures"))
+        .args(["--solve-reference", "each section's own case"])
+        .output()
+        .unwrap();
+    let refused_text = text(&refused);
+    assert!(!refused.status.success(), "{refused_text}");
+    assert!(refused_text.contains("S2"), "{refused_text}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Foot movements on the command line (decided 2026-11-16): set with `ohl
 /// structures feet` (version 23), listed; `ohl tensions` takes the
 /// structures moved by them alone (no reference case: said) and

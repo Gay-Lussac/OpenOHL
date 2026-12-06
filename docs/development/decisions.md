@@ -8,6 +8,52 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-06 (decided: one weather case taking its conditions from the Sections table; O7)
+
+- **Decision (2026-12-06):** "Ok with recommendations, go ahead but i
+  would rather not have the 117 cases just for 1 scan" — given after a
+  scanned line was imported with a conductor temperature per section
+  (117 different values over 589 sections), each made into a weather
+  case of its own and solved as a whole-line case in the per-section
+  view. It decides: **one special case, "Each section's own case
+  (Sections table)"**, solved once for the whole line with each section
+  in its own conditions; the per-section view draws every section from
+  that one solve; the sections' display settings saved with the line
+  (line file); **no weather case per section's temperature** — the
+  Sections table carries a section's display temperature itself (its
+  conductor temperature), with its display cases by name.
+- **Decision (2026-12-06):** "i would like to have the solve and keep
+  based on this. we might also need to be able to set conditions on the
+  pylons for this but this part comes later (wind, sun, temperature,
+  etc... ) to make sure the structures themself match the
+  displacements" — Solve and keep's reference "Each section's own case"
+  is this case's solve (one set of conditions, one solver: the kept
+  state and the drawn case come from the same solve). Conditions on the
+  structures themselves (wind on the structure, sun, steel temperature)
+  are a later item of roadmap O7, not built now.
+- **Built (in active development, not approved yet):** line file
+  version 26 — each section's `display_cases` (weather case names, the
+  first counts) and `display_temperature_c`, written only when set
+  (version 25 or older without them: 25 with an alignment's start
+  station or station equations, O35 below, each feature its own
+  version); the Sections table edits both
+  (columns *display cases*, *display °C*) as logged, undoable commands;
+  an older project's kept reference state gives them back once when the
+  line is read (logged). A section's own conditions
+  (`Section::own_conditions`, `ohl_loads::reference::section_conditions`):
+  its first display case, else still air without ice; its conductor
+  temperature replaced by the display temperature when set; a section
+  with neither, or naming no weather case, takes the line's case and is
+  listed. The case "Each section's own case (Sections table)" (one entry
+  in the case lists and View › Display weather cases) is one
+  `solve_reference_each_section` in the background with the jumpers each
+  in its end's section's case, kept by fingerprint and level; Solve and
+  keep keeps that solve when it is current; `ohl … --solve-reference
+  "each section's own case" --keep-reference USER` keeps the state in a
+  project (one logged command). The display fields are left out of the
+  line's fingerprint (a display change does not put single-case states
+  out of date; the each-section state's own fingerprint covers them).
+
 ## 2026-12-06 (stations: an alignment's start station, station equations and an alignment reversed; O35)
 
 - **Decision (2026-11-14):** quick wins — an alignment's start station

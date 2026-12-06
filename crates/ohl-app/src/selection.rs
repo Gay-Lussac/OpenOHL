@@ -865,7 +865,7 @@ pub fn drawn_cases(model: &Model, case: usize) -> std::collections::BTreeSet<usi
     for s in &model.line.sections {
         out.extend(model.section_cases(&s.id, case));
     }
-    out.retain(|k| *k < model.cases.len());
+    out.retain(|k| *k < model.cases.len() || *k == crate::own_case::OWN_CASE);
     out
 }
 
@@ -876,7 +876,7 @@ fn other_case_candidates(model: &Model, case: usize, snaps: &Snaps) -> Vec<(Cand
     let mut out = Vec::new();
     let strings = snaps.on(Snap::Attachment) || snaps.on(Snap::Structure) || snaps.on(Snap::Point);
     for k in drawn_cases(model, case) {
-        let Some(c) = model.cases.get(k) else {
+        let Some(c) = model.solved(k) else {
             continue;
         };
         for (side, solved) in c.drawn().enumerate() {

@@ -727,6 +727,21 @@ fn sections_get_a_target_sag_in_their_display_case() {
         "max temperature; glaze ice",
     );
     apply_table(&mut harness, TableKind::Sections, false).unwrap();
+    // The first display case is the section's own conditions, drawn from
+    // the case "Each section's own case" (decided 2026-12-06), solved in
+    // the background.
+    let own_current = |h: &mut Harness<'_, App>| {
+        let t = std::time::Instant::now();
+        loop {
+            h.step();
+            if h.state_mut().ready().unwrap().model.own_solve().is_some() {
+                return;
+            }
+            assert!(t.elapsed().as_secs() < 120, "not solved in 120 s");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    };
+    own_current(&mut harness);
     {
         let r = harness.state_mut().ready().unwrap();
         let ice = r
@@ -735,8 +750,14 @@ fn sections_get_a_target_sag_in_their_display_case() {
             .iter()
             .position(|c| c.case.name == "glaze ice")
             .unwrap();
-        assert_eq!(r.model.section_cases("S1", 0), vec![hot, ice]);
-        assert_eq!(r.model.section_case("S1", 0), hot);
+        let own = crate::own_case::OWN_CASE;
+        assert_eq!(r.model.section_cases("S1", 0), vec![own, ice]);
+        assert_eq!(r.model.section_case("S1", 0), own);
+        assert_eq!(
+            r.model.weather_of(own, "S1").unwrap().name,
+            "max temperature"
+        );
+        let _ = hot;
         assert_eq!(r.model.section_cases("S3", 0), vec![0]);
         let shown = r.model.shapes_shown(0);
         assert_eq!(shown.iter().filter(|x| x.section == "S1").count(), 2);
@@ -745,6 +766,7 @@ fn sections_get_a_target_sag_in_their_display_case() {
     }
     set_cell(&mut harness, TableKind::Sections, "S1", "max sag m", "12");
     apply_table(&mut harness, TableKind::Sections, false).unwrap();
+    own_current(&mut harness);
     let r = harness.state_mut().ready().unwrap();
     let sag = r
         .model

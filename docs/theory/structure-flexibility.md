@@ -847,12 +847,50 @@ leans a structure further than the survey's cases (more ice, more wind,
 colder); safe by checking those cases at level 3, where each finds its
 own deflection.
 
-**Ready for a thermal calculation (not built).** Weather data at each
-section's survey time (air temperature, wind, sun) and a thermal model
-of the conductor give each section its conductor temperature then: one
-weather case per section, set as its display case — the reference state
-of each section's own case then shows the line as surveyed (ROADMAP,
-under the structures' flexibility).
+**A section's own conditions (decided 2026-12-06).** Each section's
+conditions are set in the Sections table and saved with the line: its
+first display case $W_s$, else still air without ice (zero wind
+pressure, zero ice, standard air: no air density factor, no ambient
+temperature); when the section has a display temperature $T_s$, the
+conductor temperature of that case is replaced by $T_s$ — nothing else
+of $W_s$ changes (its wind and ice stay):
+
+| display case | display temperature | the section's conditions $C_s$ |
+|---|---|---|
+| $W_s$ | $T_s$ | $W_s$ with its conductor temperature $T_s$ |
+| $W_s$ | — | $W_s$ |
+| — | $T_s$ | still air without ice at $T_s$ |
+| — | — | the line's case $C_\text{line}$ (listed) |
+
+$C_\text{line}$ is the line's case (the first case shown for the whole
+line; on the command line none: the section is refused, listed). A
+display case that is not a weather case is listed and nothing is put in
+its place (the section then takes $C_\text{line}$, said). Each $C_s$
+made from a temperature is named after it, so two temperatures never
+share a case; no weather case is written for it. The reference state of
+each section's own case and the case "Each section's own case (Sections
+table)" take the same $C_s$ (one function,
+`ohl_loads::reference::section_conditions`) and the same coupled solve
+above: the state kept and the case drawn are one solve.
+
+**Whether still air is on the safe side.** It is not a design state: the
+case and the state are for display and for comparing the model with a
+scan (the line as it hung at the scan's conditions); no load case,
+clearance or strength check takes them. Still air without ice is the
+state a scan is flown in, and the display temperature is the
+conductor's then; a conductor temperature of the scan time estimated too
+low gives a model hanging higher than the scan, too high lower — the
+comparison shows it, nothing is checked against it. The design checks
+keep their own cases (and the note above on the other cases' lean).
+
+**The thermal calculation (not built).** Weather data at each section's
+survey time (air temperature, wind, sun) and a thermal model of the
+conductor give each section its conductor temperature then — its display
+temperature; the case and the reference state of each section's own case
+then show the line as surveyed (ROADMAP, under the structures'
+flexibility). Conditions on the structures themselves at that time
+(wind on the structure, sun, the steel's temperature) are a later item
+(decided 2026-12-06).
 
 ## Foot movements
 

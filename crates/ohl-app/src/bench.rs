@@ -131,7 +131,7 @@ fn from_env() -> Option<Model> {
     .unwrap();
     let mut need = m.shown(0);
     need.push(0);
-    need.extend(m.display_cases.values().flatten().copied());
+    need.extend(m.display_cases().values().flatten().copied());
     for k in need {
         m.ensure_solved(k);
     }
