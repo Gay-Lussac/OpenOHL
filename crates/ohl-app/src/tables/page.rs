@@ -272,7 +272,7 @@ struct RowsKey {
     ground: (u64, usize),
     editable: bool,
     solutions: Vec<u64>,
-    display_cases: BTreeMap<String, Vec<usize>>,
+    cases_shown: crate::model::CasesShown,
     /// The model's files the rows name: its file, weather cases,
     /// structure types, insulators.
     files: (PathBuf, [Option<PathBuf>; 3]),
@@ -299,7 +299,7 @@ impl RowsKey {
             ground: ground_of(model),
             editable: model.can_edit().is_ok(),
             solutions: model.cases.iter().map(|c| c.serial).collect(),
-            display_cases: model.display_cases.clone(),
+            cases_shown: model.cases_shown,
             files: (
                 model.sources.file.clone(),
                 [
@@ -327,7 +327,7 @@ impl RowsKey {
                 .iter()
                 .zip(&model.cases)
                 .all(|(s, c)| *s == c.serial)
-            && self.display_cases == model.display_cases
+            && self.cases_shown == model.cases_shown
             && self.route == model.work_route
             && self.files.0 == model.sources.file
             && self.files.1[0] == model.sources.weather

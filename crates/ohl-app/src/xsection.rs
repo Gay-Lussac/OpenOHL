@@ -292,7 +292,7 @@ pub fn contents(model: &Model, case: usize, plane: &Plane, depth: f64, width: f6
         let color = crate::scene::rgb(&line.section_color(sec));
         let label = wire_label(sec);
         for k in model.section_cases(&sec.id, case) {
-            let Some(c) = model.cases.get(k) else {
+            let Some(c) = model.solved(k) else {
                 continue;
             };
             for solved in c.drawn() {

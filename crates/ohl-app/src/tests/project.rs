@@ -15,7 +15,7 @@ use super::*;
 fn several_weather_cases_are_shown_for_the_whole_line() {
     let mut model = synthetic();
     // A section's own display case, set in the Sections table before.
-    model.display_cases.insert("S1".into(), vec![0]);
+    model.display_at("S1", &[0]);
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1400.0, 900.0))
         .build_eframe(|_| App::with_model(model, None));
@@ -71,7 +71,7 @@ fn several_weather_cases_are_shown_for_the_whole_line() {
         assert_eq!(r.model.shown(r.case), vec![0, wind]);
         assert_eq!(r.model.section_cases("S2", 0), vec![0, wind]);
         // The Sections table is not changed, its case not used.
-        assert_eq!(r.model.display_cases.get("S1"), Some(&vec![0]));
+        assert_eq!(r.model.display_cases().get("S1"), Some(&vec![0]));
         assert_eq!(r.model.section_cases("S1", 0), vec![0, wind]);
         assert!(r.display_window.is_none());
         // Every section drawn three times: in still air, and in the high
@@ -93,9 +93,12 @@ fn several_weather_cases_are_shown_for_the_whole_line() {
         .clone();
     let c = s1.clamps[1];
     assert!((c[0] - a.position[0]).hypot(c[1] - a.position[1]) > 0.3);
-    // Each section's own case (Sections table): S1 in its case only.
+    // Each section's own case (Sections table): S1 in its own conditions
+    // only (the case "Each section's own case", decided 2026-12-06), S2
+    // (none) in the cases shown for the line.
     r.model.cases_shown = crate::model::CasesShown::PerSection;
-    assert_eq!(r.model.section_cases("S1", 0), vec![0]);
+    let own = crate::own_case::OWN_CASE;
+    assert_eq!(r.model.section_cases("S1", 0), vec![own]);
     assert_eq!(r.model.section_cases("S2", 0), vec![0, wind]);
     r.model.cases_shown = crate::model::CasesShown::AllSections;
     let strings_of = |m: &model::Model| {
@@ -352,10 +355,17 @@ fn both_wind_sides_are_drawn_once_each() {
     assert!(m.cases[left].mirror.is_none());
     assert!(!m.mirror_wanted(left));
     // Each section's own cases: where the 90° case is drawn without the
-    // 270° one, its mirror drawn again.
+    // 270° one (a further display case: the first is the section's own
+    // conditions, drawn from the case "Each section's own case"), its
+    // mirror drawn again.
     let first = m.line.sections[0].id.clone();
     m.cases_shown = CasesShown::PerSection;
-    m.display_cases.insert(first, vec![right]);
+    let calm = m
+        .cases
+        .iter()
+        .position(|c| c.case.wind_pressure.si() == 0.0)
+        .unwrap();
+    m.display_at(&first, &[calm, right]);
     assert!(m.mirror_wanted(right));
     assert!(!m.mirror_wanted(left), "drawn with the 90° case everywhere");
     m.ensure_solved(right);

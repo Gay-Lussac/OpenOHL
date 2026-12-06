@@ -54,7 +54,6 @@ fn an_edit_leaves_the_cases_not_shown_to_when_they_are_needed() {
     assert!(m.cases.iter().all(|c| c.ready));
     m.shown_cases = vec![0];
     m.selection_case = None;
-    m.display_cases.clear();
     let long_ago = std::time::Instant::now() - std::time::Duration::from_secs(60);
     m.recently_wanted = [
         (2, long_ago),
@@ -148,7 +147,6 @@ fn edit_catch_up_timing() {
     // edits keep up at once).
     m.shown_cases = vec![0];
     m.selection_case = None;
-    m.display_cases.clear();
     for k in 0..n {
         m.cases[k] = model::Solved::pending(m.cases[k].case.clone());
     }
@@ -322,18 +320,17 @@ fn reference_check_timing() {
     let n = n.clamp(1, m.cases.len());
     let ids: Vec<String> = m.line.sections.iter().map(|s| s.id.clone()).collect();
     for (i, id) in ids.iter().enumerate() {
-        m.display_cases
-            .insert(id.clone(), vec![i * n / ids.len().max(1)]);
+        m.display_at(id, &[i * n / ids.len().max(1)]);
     }
-    let own = crate::structure_reference::own_cases(&m);
+    let own = crate::structure_reference::conditions(&m);
     let t = Instant::now();
     let solved = ohl_loads::reference::solve_reference_each_section(
         &m.line,
         &m.library,
         &types,
         &sections,
-        &weather,
-        &own,
+        &own.weather,
+        &own.own,
         &ohl_loads::default_budget(),
         None,
         None,
@@ -387,11 +384,12 @@ fn reference_check_timing() {
         );
     }
     let first = ids[0].clone();
-    m.display_cases.insert(first, vec![m.cases.len() - 1]);
+    let last = m.cases.len() - 1;
     let t = Instant::now();
-    let changed = crate::structure_reference::display_cases_changed(&mut m);
+    m.display_at(&first, &[last]);
     println!(
-        "a display case changed: checked in {:.2?} (in use changed: {changed})",
-        t.elapsed()
+        "a display case changed (an edit): checked in {:.2?} (in use: {})",
+        t.elapsed(),
+        m.line.reference_in_use().is_some()
     );
 }

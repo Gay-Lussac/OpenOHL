@@ -544,7 +544,7 @@ pub fn structures(
         let drawn: Vec<&crate::model::Solved> = model
             .section_cases(&sec.id, case)
             .into_iter()
-            .filter_map(|k| cases.get(k))
+            .filter_map(|k| model.solved(k))
             .flat_map(|c| c.drawn())
             .collect();
         let mut shapes = Vec::new();
@@ -1039,7 +1039,7 @@ fn drawn_copies<'a>(
     model
         .section_cases(section, case)
         .into_iter()
-        .filter_map(|k| model.cases.get(k).map(|c| (k, c)))
+        .filter_map(|k| model.solved(k).map(|c| (k, c)))
         .flat_map(|(k, c)| c.drawn().map(move |d| (k, d)))
         .collect()
 }
@@ -1833,7 +1833,7 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
                             .filter(|k| cases.contains(k))
                             .unwrap_or(cases[0]);
                         for k in cases {
-                            let Some(c) = model.cases.get(k) else {
+                            let Some(c) = model.solved(k) else {
                                 continue;
                             };
                             for (side, solved) in c.drawn().enumerate() {
@@ -1880,7 +1880,7 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
                             .filter(|k| cases.contains(k))
                             .unwrap_or(case);
                         for k in cases {
-                            let Some(c) = model.cases.get(k) else {
+                            let Some(c) = model.solved(k) else {
                                 continue;
                             };
                             for (side, solved) in c.drawn().enumerate() {
@@ -2050,7 +2050,7 @@ pub fn layer(model: &Model, layer: Layer, case: usize, selection: &Selection) ->
                         // Every case drawn (both wind sides).
                         let strong = model.selection_case.unwrap_or(case);
                         for k in crate::selection::drawn_cases(model, case) {
-                            let Some(c) = model.cases.get(k) else {
+                            let Some(c) = model.solved(k) else {
                                 continue;
                             };
                             for solved in c.drawn() {

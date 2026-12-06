@@ -323,6 +323,27 @@ pub fn command(model: &Model, map: &BTreeMap<String, String>) -> Result<Merge, S
     if after.creep_stretch != before.creep_stretch {
         commands.push(ohl_session::line_settings_change(before, &after));
     }
+    // The sections' display cases (saved with the line by name since
+    // 2026-12-06) follow the merge, each name once.
+    for s in &before.sections {
+        let renamed = renamed_list(&s.display_cases, map);
+        let mut once: Vec<String> = Vec::new();
+        for n in renamed {
+            if !once.contains(&n) {
+                once.push(n);
+            }
+        }
+        if once != s.display_cases {
+            let mut s = s.clone();
+            s.display_cases = once;
+            commands.push(ohl_session::Command::Put {
+                kind: ohl_session::Kind::Section,
+                id: s.id.clone(),
+                value: serde_json::to_value(&s).map_err(|e| e.to_string())?,
+                ord: None,
+            });
+        }
+    }
     let what = if map.len() == 1 {
         let (a, b) = map.iter().next().expect("one");
         format!("weather case \"{a}\" merged into \"{b}\"")
@@ -370,13 +391,12 @@ fn follow(
     out
 }
 
-/// Merges `map` (one command), the cases shown and the sections' display
-/// cases following. Returns what was done.
+/// Merges `map` (one command, the sections' display cases following in
+/// it), the cases shown following. Returns what was done.
 pub fn apply(r: &mut Ready, map: &BTreeMap<String, String>) -> Result<String, String> {
     let (what, command, files) = command(&r.model, map)?;
     let before: Vec<String> = r.model.cases.iter().map(|c| c.case.name.clone()).collect();
     let shown = r.model.shown(r.case);
-    let display = r.model.display_cases.clone();
     if !r.perform(crate::edit::Action::Command {
         what: what.clone(),
         command,
@@ -387,12 +407,6 @@ pub fn apply(r: &mut Ready, map: &BTreeMap<String, String>) -> Result<String, St
             .map_or_else(|| "the merge was refused".into(), |s| s.0));
     }
     let now: Vec<String> = r.model.cases.iter().map(|c| c.case.name.clone()).collect();
-    r.model.display_cases = display
-        .into_iter()
-        .map(|(id, ks)| (id, follow(&ks, &before, &now, map)))
-        .filter(|(_, ks)| !ks.is_empty())
-        .collect();
-    crate::structure_reference::display_cases_changed(&mut r.model);
     let shown = follow(&shown, &before, &now, map);
     r.show_cases(if shown.is_empty() { vec![0] } else { shown });
     let others = files.len() - 1;

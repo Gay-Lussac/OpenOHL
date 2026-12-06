@@ -149,7 +149,7 @@ impl Model {
             .reference
             .as_ref()
             .is_some_and(|r| r.each_section)
-            .then(|| crate::structure_reference::own_cases(self));
+            .then(|| crate::structure_reference::conditions(self));
         let mut part =
             crate::model::reference_part_for(&self.kept.reference_part, self.revisions.libraries);
         crate::structure_reference::check_kept(
@@ -441,8 +441,8 @@ impl Model {
         self.shown_cases
             .iter()
             .copied()
-            .chain(self.display_cases.values().flatten().copied())
-            .chain(self.selection_case)
+            .chain(self.display_cases().values().flatten().copied())
+            .chain(self.selection_case.filter(|k| *k < self.cases.len()))
             .chain(
                 self.recently_wanted
                     .iter()
