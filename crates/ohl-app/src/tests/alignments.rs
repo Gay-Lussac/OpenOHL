@@ -602,6 +602,97 @@ fn selected_wire_points_follow_their_strings() {
     );
 }
 
+/// Alignments table (roadmap O35): a start station typed — one logged,
+/// undoable change, shown in the staking table — station equations out of
+/// order refused; an alignment reversed from its row's menu: one command,
+/// its places by station measured from the other end, undone whole.
+#[test]
+fn a_start_station_is_typed_and_an_alignment_reversed() {
+    use crate::tables::TableKind;
+    let model = synthetic_project("o35-stations");
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1500.0, 950.0))
+        .build_eframe(|_| App::with_model(model, None));
+    harness.run();
+    // The first row of the staking table: its structure and station.
+    let staking = |r: &mut crate::app::Ready| {
+        ohl_line::staking::staking(&r.model.line, None, &|_, _| None)
+            .rows
+            .into_iter()
+            .find(|x| x.station.is_some())
+            .map(|x| (x.structure, x.station.unwrap()))
+    };
+    let (id, first) = staking(harness.state_mut().ready().unwrap()).unwrap();
+    set_cell(
+        &mut harness,
+        TableKind::Alignments,
+        "main",
+        "start station",
+        "1+200",
+    );
+    apply_table(&mut harness, TableKind::Alignments, false).unwrap();
+    {
+        let r = harness.state_mut().ready().unwrap();
+        let a = r.model.line.alignment_by_id("main").unwrap();
+        assert_eq!(a.start_station, 1200.0);
+        let rows = TableKind::Alignments.rows(&r.model, 0);
+        let row = rows.iter().find(|x| x.key == "main").unwrap();
+        assert_eq!(
+            row.cells[TableKind::Alignments.column("start station")],
+            "1200"
+        );
+        let (again, now) = staking(r).unwrap();
+        assert_eq!(again, id);
+        assert!((now - first - 1200.0).abs() < 1e-9, "{first} {now}");
+    }
+    // Equations: the first must come after the start station.
+    set_cell(
+        &mut harness,
+        TableKind::Alignments,
+        "main",
+        "station equations",
+        "1100 = 1300",
+    );
+    let e = apply_table(&mut harness, TableKind::Alignments, false).unwrap_err();
+    assert!(e.contains("start station 1200"), "{e}");
+    harness
+        .state_mut()
+        .ready()
+        .unwrap()
+        .tables
+        .remove(&TableKind::Alignments);
+    // Undone: back to 0.
+    {
+        let r = harness.state_mut().ready().unwrap();
+        r.model.undo().unwrap();
+        assert_eq!(
+            r.model.line.alignment_by_id("main").unwrap().start_station,
+            0.0
+        );
+    }
+    // Reversed: one command, its points the other way; undone whole.
+    let r = harness.state_mut().ready().unwrap();
+    let before = r.model.line.clone();
+    let (what, command) =
+        crate::editors::reverse_command(r.model.stored_line().unwrap(), "main").unwrap();
+    assert!(what.starts_with("reversed alignment main"), "{what}");
+    let entries = r.model.session().unwrap().log().unwrap().len();
+    r.apply_table(
+        TableKind::Alignments,
+        crate::tables::Changes {
+            commands: vec![(what, command)],
+            ..Default::default()
+        },
+    );
+    assert_eq!(r.model.session().unwrap().log().unwrap().len(), entries + 1);
+    let mut points = before.alignment_by_id("main").unwrap().points.clone();
+    points.reverse();
+    assert_eq!(r.model.line.alignment_by_id("main").unwrap().points, points);
+    assert_eq!(r.model.line.structures, before.structures);
+    r.model.undo().unwrap();
+    assert_eq!(r.model.line.alignments, before.alignments);
+}
+
 /// The three tables: Routes, Alignments (each on one route, in order) and
 /// Alignment points (a row per point and alignment, with its place there).
 #[test]

@@ -162,3 +162,78 @@ takes the last point back. **Escape** gives the new points up.
   changes; **Put it on the line again** in a structure's Placement…
   window turns one back onto the line.
 - **Undo**: the whole change is one step.
+
+## Stations: start station, station equations, reversing an alignment
+
+*Built, in active development (not approved yet).* An alignment's
+stations normally start at 0 at its first point. An existing line is
+often known by other stations: its alignment may start at a given
+station, and its stationing may jump (a **station equation**, where an
+older and a newer stationing meet). Both are set in the **Alignments
+table** (the Tables list, or the quick bar's command list), and an
+alignment is reversed from the same table.
+
+**What it is for.** The stations shown and typed — the
+profile's title, the profile sheets (the
+station grid, the structures' stations, the station band, a sheet's
+range and title fields), the staking table and `ohl staking`, `ohl line
+--stations`, the stations table of the CSV and XLSX exports, the
+profile's CSV and XML exports — follow the alignment's stationing.
+
+**How to use it**
+
+1. Open the **Alignments table**.
+2. In **start station**, type the station of the alignment's first point,
+   in metres (`12000`) or kilometres and metres (`12+000`). Empty: 0.
+3. In **station equations**, type each break as `back = ahead`, in
+   order along the alignment, separated by `;` — e.g. `12500 = 12600;
+   13400 = 13350`: where the station shown reaches 12 500 it goes on from
+   12 600 (a gap of 100 m), later from 13 400 back to 13 350 (an overlap:
+   the stations 13 350 to 13 400 are met twice). Each break must come
+   after the one before (the first after the start station); one that
+   does not is refused, saying which.
+4. **Apply**: one change, one undo.
+
+**Reversing an alignment.** Right-click an alignment's **⤴** button in
+the Alignments table and choose **Reverse this alignment**: its points
+are put in the other order, so its stations run from its other end. One
+change, one undo; reversing it again gives the same project back.
+
+What reversing changes, and what it does not:
+
+| | After reversing |
+|---|---|
+| The stations along it | from the other end; the start station is kept (the new first point takes it) |
+| Offsets from it, line angles | change side: right becomes left, a turn to the right becomes a turn to the left |
+| A span point placed at a station on it, a structure group's station bounds on it | measured from the other end: the same place, the same structures |
+| Structures | unchanged: their orientation, their strings and posts (in the structure's own axes) do not turn |
+| Sections, jumpers | unchanged: a section's order is the way it is strung; its spans, span points, local winds and forces are counted in that order as before |
+| A wind "from the right" (across the line or at an angle to it) | from the right of the **new** direction: the other side physically. A case from the right before is the case from the left after. The same for load cases given by a structure's back and ahead spans |
+| Circuits without a start given | they run along the line from the end that comes first: their order may turn (nothing physical depends on it) |
+
+The sags, tensions and clearances are the same after reversing when the
+wind cases are mirrored (a test compares every span). A section's and a
+jumper's wind side is taken from the alignment **nearest** to them: on a
+line with several alignments, reversing one turns the side only where it
+is the nearest.
+
+**Good to know**
+
+- Every calculation, and every station kept in the line file, is the
+  distance from the alignment's first point: the start station and the
+  equations change only what is shown and typed. Changing them moves
+  nothing.
+- A station typed in a gap of the equations is refused (no place has
+  it); one in an overlap is its first place along the alignment.
+- An alignment **with station equations is not reversed**: take them
+  off, reverse it, then give them again from its other end.
+- What is kept outside the line by station — a field window's cuts, a
+  working set's station range, a sheet range typed in the Profile sheets
+  window — is not changed by reversing: look at them after.
+- The line file is written as version 25 only when an alignment has a
+  start station or an equation ([Line files](line-file.md)).
+- **Not yet**: the Cross-section window and the profile's
+  *Cross-section here*, the measuring tools, a span point typed by
+  station in the Span objects table (`st. 1520 m`) and the station bounds
+  of the Load cases per group window still show and take the distance
+  from the alignment's first point.

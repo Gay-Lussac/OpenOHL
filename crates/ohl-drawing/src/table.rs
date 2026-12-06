@@ -10,12 +10,12 @@ use crate::layout::station_runs;
 use crate::model::escape;
 use crate::{Options, RouteDrawing};
 
-/// The options' station range, or everything.
-fn range(o: &Options) -> (f64, f64) {
-    o.stations
-        .map_or((f64::NEG_INFINITY, f64::INFINITY), |[a, b]| {
-            (a.min(b), a.max(b))
-        })
+/// The options' station range (as distances along the drawing), or
+/// everything.
+fn range(d: &RouteDrawing, o: &Options) -> (f64, f64) {
+    crate::station_range(d, o).map_or((f64::NEG_INFINITY, f64::INFINITY), |[a, b]| {
+        (a.min(b), a.max(b))
+    })
 }
 
 /// Ground, clearance, structure and wire profiles as CSV:
@@ -24,11 +24,13 @@ fn range(o: &Options) -> (f64, f64) {
 /// clearance), `structure` (its base), `attachment`, `wire`. Within the
 /// options' station range (lines cut at its ends).
 pub fn profile_csv(d: &RouteDrawing, o: &Options) -> String {
-    let (a, b) = range(o);
+    let (a, b) = range(d, o);
+    // The stations shown (the start station, the equations).
+    let st = |s: f64| d.station_at(s);
     let mut out = String::from("kind,label,station_m,offset_m,z_m\n");
     for run in d.ground.iter().flat_map(|r| station_runs(r, a, b)) {
         for p in &run {
-            let _ = writeln!(out, "ground,centreline,{:.3},0,{:.3}", p[0], p[1]);
+            let _ = writeln!(out, "ground,centreline,{:.3},0,{:.3}", st(p[0]), p[1]);
         }
     }
     for (offset, runs) in &d.sides {
@@ -37,7 +39,8 @@ pub fn profile_csv(d: &RouteDrawing, o: &Options) -> String {
                 let _ = writeln!(
                     out,
                     "ground_side,{offset:+.1},{:.3},{offset:.3},{:.3}",
-                    p[0], p[1]
+                    st(p[0]),
+                    p[1]
                 );
             }
         }
@@ -45,7 +48,7 @@ pub fn profile_csv(d: &RouteDrawing, o: &Options) -> String {
     if let Some(c) = o.clearance {
         for run in d.ground.iter().flat_map(|r| station_runs(r, a, b)) {
             for p in &run {
-                let _ = writeln!(out, "clearance,+{c},{:.3},0,{:.3}", p[0], p[1] + c);
+                let _ = writeln!(out, "clearance,+{c},{:.3},0,{:.3}", st(p[0]), p[1] + c);
             }
         }
     }
@@ -58,17 +61,25 @@ pub fn profile_csv(d: &RouteDrawing, o: &Options) -> String {
         let _ = writeln!(
             out,
             "structure,{id},{:.3},{:.3},{:.3}",
-            m.station, m.offset, m.base
+            st(m.station),
+            m.offset,
+            m.base
         );
         for p in &m.attachments {
-            let _ = writeln!(out, "attachment,{id},{:.3},{:.3},{:.3}", p[0], p[1], p[2]);
+            let _ = writeln!(
+                out,
+                "attachment,{id},{:.3},{:.3},{:.3}",
+                st(p[0]),
+                p[1],
+                p[2]
+            );
         }
     }
     for w in &d.wires {
         let label = ohl_core::text::csv_field(&w.label);
         for run in station_runs(&w.points, a, b) {
             for p in &run {
-                let _ = writeln!(out, "wire,{label},{:.3},{:.3},{:.3}", p[0], p[1], p[2]);
+                let _ = writeln!(out, "wire,{label},{:.3},{:.3},{:.3}", st(p[0]), p[1], p[2]);
             }
         }
     }
@@ -80,8 +91,11 @@ pub fn profile_csv(d: &RouteDrawing, o: &Options) -> String {
 /// structures with attachments, wires and markers, within the options'
 /// station range.
 pub fn profile_xml(d: &RouteDrawing, o: &Options) -> String {
-    let (a, b) = range(o);
+    let (a, b) = range(d, o);
+    // The stations shown (the start station, the equations).
+    let st = |s: f64| d.station_at(s);
     let (from, to) = o.stations.map_or((0.0, d.length), |_| (a, b));
+    let (from, to) = (st(from), st(to));
     let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     let _ = writeln!(
         out,
@@ -99,7 +113,7 @@ pub fn profile_xml(d: &RouteDrawing, o: &Options) -> String {
         for run in runs.iter().flat_map(|r| station_runs(r, a, b)) {
             out.push_str("    <run>");
             for p in &run {
-                let _ = write!(out, r#"<p s="{:.3}" z="{:.3}"/>"#, p[0], p[1] + dz);
+                let _ = write!(out, r#"<p s="{:.3}" z="{:.3}"/>"#, st(p[0]), p[1] + dz);
             }
             out.push_str("</run>\n");
         }
@@ -126,7 +140,7 @@ pub fn profile_xml(d: &RouteDrawing, o: &Options) -> String {
             out,
             r#"  <structure id="{}" s="{:.3}" o="{:.3}" base="{:.3}" top="{:.3}" x="{:.3}" y="{:.3}">"#,
             escape(&m.id),
-            m.station,
+            st(m.station),
             m.offset,
             m.base,
             m.top,
@@ -137,7 +151,9 @@ pub fn profile_xml(d: &RouteDrawing, o: &Options) -> String {
             let _ = writeln!(
                 out,
                 r#"    <attachment s="{:.3}" o="{:.3}" z="{:.3}"/>"#,
-                p[0], p[1], p[2]
+                st(p[0]),
+                p[1],
+                p[2]
             );
         }
         out.push_str("  </structure>\n");
@@ -157,7 +173,9 @@ pub fn profile_xml(d: &RouteDrawing, o: &Options) -> String {
                 let _ = write!(
                     out,
                     r#"<p s="{:.3}" o="{:.3}" z="{:.3}"/>"#,
-                    p[0], p[1], p[2]
+                    st(p[0]),
+                    p[1],
+                    p[2]
                 );
             }
             out.push_str("</wire>\n");
@@ -168,7 +186,7 @@ pub fn profile_xml(d: &RouteDrawing, o: &Options) -> String {
             out,
             r#"  <marker label="{}" s="{:.3}" o="{:.3}" z="{:.3}"/>"#,
             escape(label),
-            p[0],
+            st(p[0]),
             p[1],
             p[2]
         );

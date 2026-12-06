@@ -613,6 +613,7 @@ pub(super) fn alignment_list_commands(
             ));
         }
         a.description = c.get(5).trim().to_owned();
+        stationing_cells(&c, &mut a)?;
         let mut order = num(&c.get(3), &format!("alignment {} #", a.id))?;
         if c.changed(3) {
             order -= 1e-9;
@@ -642,6 +643,7 @@ pub(super) fn alignment_list_commands(
         let mut a = ohl_line::Alignment::new(&id, &route, Vec::new());
         a.name = c.get(1).trim().to_owned();
         a.description = c.get(5).trim().to_owned();
+        stationing_cells(&c, &mut a)?;
         let order = opt_num(&c.get(3), &format!("new alignment {id} #"))?.unwrap_or(f64::MAX);
         list.push((order + 1e-9, a));
     }
@@ -661,6 +663,29 @@ pub(super) fn alignment_list_commands(
         crate::editors::alignments_command(&renamed, &alignments)?,
     ));
     Ok(())
+}
+
+/// An alignment's start station and station equations as typed in the
+/// Alignments table (roadmap O35); refused, saying which, when one does
+/// not read or the equations are out of order.
+fn stationing_cells(c: &Cells, a: &mut ohl_line::Alignment) -> Result<(), String> {
+    let start = c.get(6);
+    let start = start.trim();
+    a.start_station = if start.is_empty() {
+        0.0
+    } else {
+        ohl_line::stationing::parse_station(start).ok_or_else(|| {
+            format!(
+                "alignment {}: start station \"{start}\": write 1250 or 1+250",
+                a.id
+            )
+        })?
+    };
+    a.station_equations = ohl_line::stationing::parse_station_equations(&c.get(7))
+        .map_err(|e| format!("alignment {}: {e}", a.id))?;
+    a.stationing()
+        .check()
+        .map_err(|e| format!("alignment {}: {e}", a.id))
 }
 
 /// The alignment points as edited: each point's values (the same on every
