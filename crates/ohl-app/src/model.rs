@@ -1528,7 +1528,9 @@ impl Model {
     /// 2026-12-06): its display cases by name and its display temperature
     /// (°C), as one logged, undoable command — on a model without a
     /// project to edit, on its line in memory only (gone when the line is
-    /// read again). What was done, or why not.
+    /// read again). What was done, or why not. (The Sections table edits
+    /// them through the section's editor; this is the tests' way.)
+    #[cfg(test)]
     pub fn set_display(
         &mut self,
         id: &str,
