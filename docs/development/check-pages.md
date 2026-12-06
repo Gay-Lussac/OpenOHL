@@ -129,6 +129,10 @@ window is built like [Vertical clearances](../user-guide/vertical-clearances.md)
   time a setting costs.
 - **Reviewed on screenshots**: the Setup steps and the Results rendered
   before and after a rework, compared side by side.
+- **What the page holds for each control and result column** (unit,
+  default, range, effect illustrated, theory link) is the same for every
+  window of the applications: [Help pages](help-pages.md) (decided
+  2026-12-06).
 
 ## 7. Checking a window against these guidelines
 

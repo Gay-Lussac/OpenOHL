@@ -11,6 +11,8 @@ Checks, in docs/ and in README.md / ROADMAP.md:
 - every image `![…](…)` or `<img src="…">` names a file that exists;
 and in the desktop app (crates/ohl-app/src): every section a window opens
 with `help::heading(ui, title, "anchor")` exists on its file's `GUIDE` page.
+In the three applications' code, every `("user-guide/page", "anchor")` pair (and
+`open_section(page, anchor)`) names a page and a section that exist.
 
 Anchors are made as mdbook makes them: the heading's text, lowercased,
 spaces to `-`, everything but letters, digits, `-` and `_` left out; a
@@ -141,11 +143,38 @@ def check_app(root, problems):
                                 f"#{m.group(1)} in docs/{g.group(1)}.md")
 
 
+def check_pairs(root, problems):
+    """Every page and section written as a pair in the three applications'
+    code — `("user-guide/page", "anchor")` or `open_section("user-guide/page",
+    "anchor")` — exists (help-pages.md: the page a window opens)."""
+    pair = re.compile(r"(?:\(|open_section\()\s*\"((?:user-guide|theory)/[a-z0-9-]+)\","
+                      r"\s*\"([a-z0-9_-]+)\"", re.S)
+    for top in ("crates/ohl-app/src", "apps/structure/ohl-structure-app/src",
+                "apps/server/ohl-server-app/src"):
+        for d, dirs, files in os.walk(os.path.join(root, top)):
+            dirs.sort()
+            for f in sorted(files):
+                if not f.endswith(".rs"):
+                    continue
+                path = os.path.join(d, f)
+                text = open(path, encoding="utf-8").read()
+                for m in pair.finditer(text):
+                    page = os.path.join(root, "docs", m.group(1) + ".md")
+                    line = text[:m.start()].count("\n") + 1
+                    where = f"{os.path.relpath(path, root)}:{line}"
+                    if not os.path.exists(page):
+                        problems.append(f"{where}: no page {m.group(1)}")
+                    elif m.group(2) not in anchors(page):
+                        problems.append(f"{where}: no section #{m.group(2)} in "
+                                        f"docs/{m.group(1)}.md")
+
+
 def main():
     root = os.getcwd()
     problems = []
     check_markdown(root, problems)
     check_app(root, problems)
+    check_pairs(root, problems)
     for p in problems:
         print(p)
     print(f"{len(problems)} broken link(s)" if problems else "links and anchors: all found")
