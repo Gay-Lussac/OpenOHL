@@ -253,6 +253,12 @@ struct RunArgs {
     /// is grown along the member it lies on for them too.
     #[arg(long)]
     short_grown: bool,
+    /// O44 L34 (question 41 (b)'s second step): with --hold-grown-wide or
+    /// --short-grown, the members' turns weighed on plans with the grown
+    /// plates, as before (by default they are weighed on plans without the
+    /// growth).
+    #[arg(long)]
+    turns_with_growth: bool,
     /// O44 L34 (question 41 (b), its first step; measured, off by
     /// default): a plate grown by the two settings above grows only as far
     /// as its outline stays clear of the joint's members and the plates
@@ -408,6 +414,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         astride_face: !a.no_astride_face,
         hold_grown_wide: a.hold_grown_wide,
         short_grown: a.short_grown,
+        turns_without_growth: !a.turns_with_growth,
         grown_clear: a.grown_clear,
         level_near: a.level_near,
         level_near_weighed: !a.level_near_unweighed,

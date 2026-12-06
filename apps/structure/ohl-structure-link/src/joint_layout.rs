@@ -430,6 +430,16 @@ pub struct LayoutSettings {
     /// [`LayoutSettings::hold_grown_wide`], measured together). Off: the
     /// files the same byte for byte.
     pub short_grown: bool,
+    /// O44 L34 (question 41 (b)'s second step, decided 2026-12-05): **the
+    /// members' turns weighed on plans without the growth** of
+    /// [`LayoutSettings::hold_grown_wide`] and
+    /// [`LayoutSettings::short_grown`] — as the run weighs them without the
+    /// plates between a built-up member's angles (L16): the half turns, the
+    /// quarter turns and the other faces are chosen on plans made with
+    /// neither rule, and the plans are made with the rules afterwards. On
+    /// by default; it changes nothing while both rules are off (the
+    /// default). Off: the turns weighed with the grown plates, as before.
+    pub turns_without_growth: bool,
     /// O44 L34 (open question 41 (b), its first step): a plate grown for
     /// its holding bolts by [`LayoutSettings::hold_grown_wide`] or
     /// [`LayoutSettings::short_grown`] grows **only as far as its outline
@@ -1309,6 +1319,7 @@ impl Default for LayoutSettings {
             lapped_clear: true,
             hold_grown_wide: false,
             short_grown: false,
+            turns_without_growth: true,
             grown_clear: false,
             as_drawn: true,
             partner_bolts: true,
@@ -1410,6 +1421,7 @@ impl LayoutSettings {
             lapped_clear: false,
             hold_grown_wide: false,
             short_grown: false,
+            turns_without_growth: false,
             grown_clear: false,
             gusset_practice: false,
             bent_built_up: false,

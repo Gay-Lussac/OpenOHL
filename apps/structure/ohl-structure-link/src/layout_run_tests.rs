@@ -2623,3 +2623,42 @@ fn two_plates_on_one_flange_share_their_holding_bolts() {
     );
     assert_eq!(run(&r.text, &settings(), None, false).text, r.text);
 }
+
+/// (O44 L34, question 41 (b)'s second step,
+/// [`LayoutSettings::turns_without_growth`]) The members' turns weighed on
+/// plans without the growth of the two rules of (b): on by default, and
+/// while both rules are off (the default) the run writes the same with it
+/// on or off. With both rules on, the invented tower is laid out with it on
+/// and off (printed: the members rolled otherwise).
+#[test]
+fn the_turns_are_weighed_without_the_growth() {
+    assert!(LayoutSettings::default().turns_without_growth);
+    let text = tall();
+    let with = |rules: bool, without: bool| LayoutSettings {
+        hold_grown_wide: rules,
+        short_grown: rules,
+        turns_without_growth: without,
+        ..settings()
+    };
+    assert_eq!(
+        run(&text, &with(false, true), None, false).text,
+        run(&text, &with(false, false), None, false).text
+    );
+    let t_on = parse(&run(&text, &with(true, true), None, false).text);
+    let t_off = parse(&run(&text, &with(true, false), None, false).text);
+    let rolled = t_on
+        .members
+        .iter()
+        .filter(|m| {
+            t_off
+                .members
+                .iter()
+                .find(|x| x.id == m.id)
+                .is_some_and(|x| format!("{:?}", x.roll) != format!("{:?}", m.roll))
+        })
+        .count();
+    eprintln!(
+        "turns_without_growth on the invented tower with the two rules: {rolled} member(s) rolled \
+         otherwise"
+    );
+}
