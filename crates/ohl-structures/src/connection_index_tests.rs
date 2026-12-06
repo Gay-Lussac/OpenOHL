@@ -121,10 +121,7 @@ fn generated(g: &mut Gen) -> String {
             s += &format!("onto = \"{}\"\n", g.pick(&ontos));
         }
         if g.below(6) == 0 {
-            s += &format!(
-                "leg = \"both\"\nother_onto = \"{}\"\n",
-                g.pick(&PLATES)
-            );
+            s += &format!("leg = \"both\"\nother_onto = \"{}\"\n", g.pick(&PLATES));
         }
     }
     for p in PLATES {
@@ -140,10 +137,7 @@ fn generated(g: &mut Gen) -> String {
             s += &format!("on = \"{}\"\n", g.pick(&MEMBERS));
         }
         if g.below(3) == 0 {
-            s += &format!(
-                "held_by = \"{}\"\n",
-                g.pick(&["M1", "M2", "M5", "M99"])
-            );
+            s += &format!("held_by = \"{}\"\n", g.pick(&["M1", "M2", "M5", "M99"]));
         }
         if g.below(4) == 0 {
             s += &format!(
