@@ -8,6 +8,30 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-06 (decided: one weather case taking its conditions from the Sections table; O7)
+
+- **Decision (2026-12-06):** "Ok with recommendations, go ahead but i
+  would rather not have the 117 cases just for 1 scan" — given after a
+  scanned line was imported with a conductor temperature per section
+  (117 different values over 589 sections), each made into a weather
+  case of its own and solved as a whole-line case in the per-section
+  view. It decides: **one special case, "Each section's own case
+  (Sections table)"**, solved once for the whole line with each section
+  in its own conditions; the per-section view draws every section from
+  that one solve; the sections' display settings saved with the line
+  (line file); **no weather case per section's temperature** — the
+  Sections table carries a section's display temperature itself (its
+  conductor temperature), with its display cases by name.
+- **Decision (2026-12-06):** "i would like to have the solve and keep
+  based on this. we might also need to be able to set conditions on the
+  pylons for this but this part comes later (wind, sun, temperature,
+  etc... ) to make sure the structures themself match the
+  displacements" — Solve and keep's reference "Each section's own case"
+  is this case's solve (one set of conditions, one solver: the kept
+  state and the drawn case come from the same solve). Conditions on the
+  structures themselves (wind on the structure, sun, steel temperature)
+  are a later item of roadmap O7, not built now.
+
 ## 2026-12-06 (decided: the joint layout's open question 62 as recommended; L34)
 
 - **Decision (2026-12-06):** "go ahead" — question 62 as recommended:
