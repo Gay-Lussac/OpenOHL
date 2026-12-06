@@ -274,6 +274,8 @@ fn write_alignment(out: &mut String, a: &Alignment) {
         description,
         route,
         points,
+        start_station,
+        station_equations,
         legacy: _,
         fields,
     } = a;
@@ -282,7 +284,12 @@ fn write_alignment(out: &mut String, a: &Alignment) {
     nonempty(out, "name", name);
     nonempty(out, "description", description);
     attr(out, "route", route);
-    if points.is_empty() && fields.is_empty() {
+    opt_num(
+        out,
+        "start_station",
+        (*start_station != 0.0).then_some(*start_station),
+    );
+    if points.is_empty() && fields.is_empty() && station_equations.is_empty() {
         out.push_str("/>\n");
         return;
     }
@@ -290,6 +297,12 @@ fn write_alignment(out: &mut String, a: &Alignment) {
     for p in points {
         out.push_str("    <point");
         attr(out, "ref", p);
+        out.push_str("/>\n");
+    }
+    for e in station_equations {
+        out.push_str("    <station_equation");
+        attr(out, "back", &num(e.back));
+        attr(out, "ahead", &num(e.ahead));
         out.push_str("/>\n");
     }
     write_fields(out, fields);
@@ -1628,10 +1641,18 @@ fn read_alignment(e: Option<&Element>) -> Result<Vec<OldPoint>, String> {
 fn read_alignment_of(a: &Element, id: String) -> Result<Alignment, String> {
     check(
         a,
-        &["id", "name", "description", "route"],
-        &["point", "on_route", "field"],
+        &["id", "name", "description", "route", "start_station"],
+        &["point", "on_route", "field", "station_equation"],
     )?;
     let mut out = Alignment::new(&id, &owned(a, "route").unwrap_or_default(), Vec::new());
+    out.start_station = optional(a, "start_station")?.unwrap_or(0.0);
+    for e in a.children_named("station_equation") {
+        check(e, &["back", "ahead"], &[])?;
+        out.station_equations.push(ohl_line::StationEquation {
+            back: optional(e, "back")?.ok_or("a station equation needs back")?,
+            ahead: optional(e, "ahead")?.ok_or("a station equation needs ahead")?,
+        });
+    }
     out.name = owned(a, "name").unwrap_or_default();
     out.description = owned(a, "description").unwrap_or_default();
     out.fields = read_fields(a)?;

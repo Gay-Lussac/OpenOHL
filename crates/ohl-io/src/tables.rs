@@ -284,7 +284,7 @@ pub fn stations(model: &ExportModel) -> Table {
             t.rows.push(vec![
                 route.id.as_str().into(),
                 s.structure.into(),
-                s.station.into(),
+                route.stationing.shown(s.station).into(),
                 s.offset.into(),
                 s.line_angle_deg.into(),
                 s.ahead_span.into(),

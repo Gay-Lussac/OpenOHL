@@ -835,6 +835,18 @@ pub(super) const ALIGNMENTS: &[Column] = &[
         Yes,
         "what it is, in words (free text)",
     ),
+    (
+        "start station",
+        100.0,
+        Yes,
+        "the station of its first point, m (1250 or 1+250; empty: 0): every station shown and typed along it starts there",
+    ),
+    (
+        "station equations",
+        200.0,
+        Yes,
+        "breaks in its stationing, back = ahead, in order along it: 1250 = 1300; 2000 = 1900 (where the station shown reaches 1250 it goes on from 1300)",
+    ),
 ];
 
 pub(super) const POINTS: &[Column] = &[

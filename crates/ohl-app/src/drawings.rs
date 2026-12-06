@@ -2524,7 +2524,10 @@ impl DrawingsWindow {
                 });
                 ui.end_row();
 
-                ui.label("Stations");
+                ui.label("Stations").on_hover_text(
+                    "As shown along the alignment: with its start station and station \
+                     equations (Alignments table)",
+                );
                 ui.horizontal(|ui| {
                     ui.checkbox(&mut self.range, "from");
                     ui.add_enabled(

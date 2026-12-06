@@ -50,11 +50,13 @@ pub mod lookups;
 pub mod objects;
 pub mod post;
 pub mod reference;
+pub mod reverse;
 mod rod;
 pub mod route;
 pub mod sagging;
 pub mod solve;
 pub mod staking;
+pub mod stationing;
 pub mod validate;
 #[cfg(test)]
 mod validate_reference;
@@ -75,6 +77,7 @@ pub use assembly::{
 pub use route::{
     Alignment, AlignmentPoint, AlignmentView, NEAR_ALIGNMENT, OldPoint, Route, Station,
 };
+pub use stationing::{StationEquation, Stationing};
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -86,12 +89,15 @@ use legacy::{SpanLoad, SpreadLoad};
 
 /// File format identifier.
 pub const LINE_FILE_FORMAT: &str = "ohl-line";
-/// Latest line file version: 24 adds the reference state of the
+/// Latest line file version: 26 adds the
 /// sections' display settings (a section's `display_cases` by name and
 /// `display_temperature_c`: [`Section::display_cases`]; decided
+/// 2026-12-06), written only by a line that has one (else 25 or older,
+/// [`Line::to_json`]: an older program refuses the unknown fields); 25
+/// adds an alignment's start station and station equations
+/// (`start_station`, `station_equations`: [`Alignment`]; roadmap O35,
 /// 2026-12-06), written only by a line that has one (else 24 or older,
-/// [`Line::to_json`]: an older program refuses the unknown fields); 24
-/// adds the reference state of the
+/// [`Line::to_json`]); 24 adds the reference state of the
 /// structures with each section in its own case (`reference.each_section`,
 /// the state's `sections` and `structure_cases`, its fingerprint's
 /// `cases`: [`reference::StructureReference::each_section`]; decided
@@ -182,13 +188,18 @@ pub const LINE_FILE_FORMAT: &str = "ohl-line";
 /// [`JumperPlace`]); 4 gave alignments points of their own, 3 routes with
 /// alignments, 2 structures as points and strings. Older files are read
 /// into the current form.
-pub const LINE_FILE_VERSION: u32 = 25;
+pub const LINE_FILE_VERSION: u32 = 26;
 
 /// The version before the sections' display settings
 /// (`display_cases`, `display_temperature_c`; decided 2026-12-06): what a
-/// line without them is written as (when it has a reference state with
-/// each section in its own case).
-const BEFORE_DISPLAY_VERSION: u32 = 24;
+/// line without them is written as (when it has an alignment's start
+/// station or station equations).
+const BEFORE_DISPLAY_VERSION: u32 = 25;
+
+/// The version before an alignment's start station and station equations
+/// (roadmap O35): what a line without them is written as (when it has a
+/// reference state with each section in its own case).
+const BEFORE_STATIONING_VERSION: u32 = 24;
 
 /// The version before the reference state with each section in its own
 /// case (`reference.each_section`; decided 2026-11-29): what a line
@@ -2801,7 +2812,7 @@ pub fn still_air_name(celsius: f64) -> String {
 
 impl Section {
     /// Whether it has a display setting saved with the line (display
-    /// cases or a display temperature; line file version 25).
+    /// cases or a display temperature; line file version 26).
     pub fn has_display(&self) -> bool {
         !self.display_cases.is_empty() || self.display_temperature_c.is_some()
     }
@@ -3023,7 +3034,7 @@ pub struct Section {
     /// reference state of that name ([`Section::own_conditions`]); the
     /// others are drawn beside it. Display only: nothing solved for the
     /// checks reads it. A name not among the weather cases is listed
-    /// where it is used, nothing put in its place. Line file version 25,
+    /// where it is used, nothing put in its place. Line file version 26,
     /// written only when set.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub display_cases: Vec<String>,
@@ -3031,7 +3042,7 @@ pub struct Section {
     /// e.g. a thermal calculation of the conductor at the time of a
     /// scan): in its own conditions it replaces the temperature of its
     /// first display case — of still air without ice when it has none.
-    /// Display only. Line file version 25, written only when set.
+    /// Display only. Line file version 26, written only when set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub display_temperature_c: Option<f64>,
     /// A load case's own weather on some of its spans, for one solve
@@ -4230,13 +4241,18 @@ impl Line {
             .structures
             .iter()
             .any(|s| s.strings.iter().any(|x| x.hinge_friction_nm.is_some()));
+        let stationing = self
+            .alignments
+            .iter()
+            .any(|a| a.start_station != 0.0 || !a.station_equations.is_empty());
         let written = match (sheaves, winds, shapes) {
             _ if self.sections.iter().any(Section::has_display) => LINE_FILE_VERSION,
+            _ if stationing => BEFORE_DISPLAY_VERSION,
             _ if self.reference.as_ref().is_some_and(|r| {
                 r.each_section || r.state.as_ref().is_some_and(|s| s.each_section())
             }) =>
             {
-                BEFORE_DISPLAY_VERSION
+                BEFORE_STATIONING_VERSION
             }
             _ if self.has_foot_movements() => BEFORE_OWN_CASES_VERSION,
             _ if self.reference.is_some() => BEFORE_FEET_VERSION,
@@ -4985,8 +5001,11 @@ mod tests {
     }
 
     /// The sections' display settings (decided 2026-12-06): written only
-    /// when set, then as version 25 (an older program refuses the fields),
-    /// read back the same; a section's own conditions from them.
+    /// when set, then as version 26 (an older program refuses the fields),
+    /// read back the same; a section's own conditions from them. Each
+    /// feature its own version: a reference with each section in its own
+    /// case alone 24, with an alignment's start station 25, with display
+    /// settings 26.
     #[test]
     fn display_settings_are_written_only_when_set_and_give_own_conditions() {
         use ohl_core::units::Temperature;
@@ -4999,9 +5018,17 @@ mod tests {
         let text = line.to_json();
         assert!(text.contains(&format!("\"version\": {LINE_FILE_VERSION},")));
         assert!(text.contains("\"display_temperature_c\": 26.5"));
+        assert_eq!(LINE_FILE_VERSION, 26);
         let again = Line::from_json(&text).unwrap();
         assert_eq!(again.sections[0].display_cases, ["hot", "cold"]);
         assert_eq!(again.sections[1].display_temperature_c, Some(26.5));
+        let mut ladder = example();
+        ladder.reference = Some(reference::StructureReference::each_section());
+        assert!(ladder.to_json().contains("\"version\": 24,"));
+        ladder.alignments[0].start_station = 1500.0;
+        assert!(ladder.to_json().contains("\"version\": 25,"));
+        ladder.sections[1].display_temperature_c = Some(26.5);
+        assert!(ladder.to_json().contains("\"version\": 26,"));
 
         let mut hot = ohl_weather::WeatherCase::still("hot", Temperature::from_celsius(80.0));
         hot.wind_pressure = ohl_core::units::Stress::from_si(100.0);

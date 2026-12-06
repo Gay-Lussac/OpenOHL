@@ -77,6 +77,48 @@ pub fn alignments_command(
     })
 }
 
+/// Alignment `id` reversed (roadmap O35, [`ohl_line::reverse`]): its
+/// points in the other order, the places kept by station on it measured
+/// from its other end — one command (one log entry, one undo): the
+/// alignment, the sections whose span points moved, the settings row of
+/// the structure groups when their bounds moved. What it did, in words,
+/// and the command; refused, saying why (station equations, no such
+/// alignment).
+pub fn reverse_command(stored: &Line, id: &str) -> Result<(String, Command), String> {
+    let mut after = stored.clone();
+    let done = after.reverse_alignment(id)?;
+    let mut commands = Vec::new();
+    for (a, b) in stored.alignments.iter().zip(&after.alignments) {
+        if a != b {
+            commands.push(Command::Put {
+                kind: Kind::Alignment,
+                id: b.id.clone(),
+                value: serde_json::to_value(b).map_err(|e| e.to_string())?,
+                ord: None,
+            });
+        }
+    }
+    for (a, b) in stored.sections.iter().zip(&after.sections) {
+        if a != b {
+            commands.push(Command::Put {
+                kind: Kind::Section,
+                id: b.id.clone(),
+                value: serde_json::to_value(b).map_err(|e| e.to_string())?,
+                ord: None,
+            });
+        }
+    }
+    if stored.structure_groups != after.structure_groups {
+        commands.push(ohl_session::line_settings_change(stored, &after));
+    }
+    let mut what = format!("reversed alignment {id}");
+    let more = done.words();
+    if !more.is_empty() {
+        what = format!("{what} ({more})");
+    }
+    Ok((what, Command::Batch { commands }))
+}
+
 /// The alignments of `stored` with point `id` on exactly those of
 /// `orders`, each at its place there (from 1; past the end: last); the
 /// other points keep their order.

@@ -524,6 +524,12 @@ impl TableKind {
                         (k + 1).to_string(),
                         a.points.len().to_string(),
                         a.description.clone(),
+                        if a.start_station == 0.0 {
+                            String::new()
+                        } else {
+                            a.start_station.to_string()
+                        },
+                        ohl_line::stationing::equations_text(&a.station_equations),
                     ],
                 })
                 .collect(),
