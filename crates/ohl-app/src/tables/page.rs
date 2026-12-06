@@ -1630,6 +1630,9 @@ fn go_button(ui: &mut egui::Ui, cx: &Table<'_>, asks: &mut Asks, row: &Row) {
                                          Replace structure…, Open this type in \
                                          OHL-Structure…, Cross-section here)"
             }
+            TableKind::Alignments => {
+                "Select it and bring the views to it (right-click: Reverse this alignment)"
+            }
             _ => "Select it and bring the views to it",
         });
     // A structure: replaced by another type.
@@ -1667,6 +1670,41 @@ fn go_button(ui: &mut egui::Ui, cx: &Table<'_>, asks: &mut Asks, row: &Row) {
                 .clicked()
             {
                 asks.action = Some(TableAction::CrossSection(id.clone()));
+                ui.close();
+            }
+        });
+    }
+    // An alignment: reversed (roadmap O35).
+    if kind == TableKind::Alignments {
+        let stored = model.stored_line().unwrap_or(&model.line);
+        let equations = stored
+            .alignment_by_id(&row.key)
+            .is_some_and(|a| !a.station_equations.is_empty());
+        go.context_menu(|ui| {
+            if ui
+                .add_enabled(
+                    editable && !equations,
+                    egui::Button::new("Reverse this alignment"),
+                )
+                .on_hover_text(
+                    "Its points in the other order: its stations run from its other end, \
+                     offsets and line angles change side, the places kept by station on it \
+                     are measured from the other end. Nothing moves; a wind from the right \
+                     is then from the left. One change, one undo",
+                )
+                .on_disabled_hover_text(if equations {
+                    "It has station equations: take them off, reverse it, give them again"
+                } else {
+                    "Read-only: open a project to edit"
+                })
+                .clicked()
+            {
+                if let Ok(command) = crate::editors::reverse_command(stored, &row.key) {
+                    asks.action = Some(TableAction::Apply(Changes {
+                        commands: vec![command],
+                        ..Changes::default()
+                    }));
+                }
                 ui.close();
             }
         });
