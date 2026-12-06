@@ -1883,7 +1883,7 @@ impl RouteDrawing {
             &self.stationings
         };
         let mut out = Vec::new();
-        if !(step > 0.0) || s1 < s0 {
+        if step.is_nan() || step <= 0.0 || s1 < s0 {
             return out;
         }
         for (i, (at, st)) in pieces.iter().enumerate() {
