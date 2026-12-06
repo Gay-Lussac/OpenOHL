@@ -413,10 +413,79 @@ fn holes_of(c: &TypeConnection) -> Option<u32> {
     })
 }
 
+/// The model's members and joints, and a file's plates and splices, by
+/// their names (O44 L35, 2026-12-06): built once for [`read_connections`],
+/// each answer the first in the lists' order — the one going through the
+/// lists finds — without going through them for every connection.
+struct Names<'a> {
+    /// A member's name → its members in the model's order.
+    members: std::collections::HashMap<String, Vec<usize>>,
+    /// A joint's name → the first joint of that name.
+    nodes: std::collections::HashMap<String, usize>,
+    /// (name, joint) → the first plate of that name at the joint.
+    plates: std::collections::HashMap<(&'a str, &'a str), usize>,
+    /// (name, joint) → the first splice of that name at the joint.
+    splices: std::collections::HashMap<(&'a str, &'a str), usize>,
+    /// (joint, member, plate) → the first plate at the joint paired with
+    /// that plate on that member (`[plate.paired]`).
+    paired: std::collections::HashMap<(&'a str, &'a str, &'a str), usize>,
+}
+
+impl<'a> Names<'a> {
+    fn new(model: &Model, plates: &'a [TypePlate], splices: &'a [TypeSplice]) -> Self {
+        let mut members: std::collections::HashMap<String, Vec<usize>> =
+            std::collections::HashMap::with_capacity(model.members.len());
+        for (k, m) in model.members.iter().enumerate() {
+            members.entry(m.id.clone()).or_default().push(k);
+        }
+        let mut nodes = std::collections::HashMap::with_capacity(model.nodes.len());
+        for (k, n) in model.nodes.iter().enumerate() {
+            nodes.entry(n.id.clone()).or_insert(k);
+        }
+        let mut by_joint = std::collections::HashMap::with_capacity(plates.len());
+        let mut paired = std::collections::HashMap::new();
+        for (k, p) in plates.iter().enumerate() {
+            by_joint.entry((p.id.as_str(), p.joint.as_str())).or_insert(k);
+            if let Some(q) = &p.paired {
+                paired
+                    .entry((p.joint.as_str(), q.member.as_str(), q.plate.as_str()))
+                    .or_insert(k);
+            }
+        }
+        let mut at = std::collections::HashMap::with_capacity(splices.len());
+        for (k, x) in splices.iter().enumerate() {
+            at.entry((x.id.as_str(), x.joint.as_str())).or_insert(k);
+        }
+        Self {
+            members,
+            nodes,
+            plates: by_joint,
+            splices: at,
+            paired,
+        }
+    }
+
+    /// The first member named `id`.
+    fn member(&self, id: &str) -> Option<usize> {
+        self.members.get(id).and_then(|v| v.first().copied())
+    }
+
+    /// The first member named `id` with an end at the joint named `joint`.
+    fn member_at(&self, model: &Model, id: &str, joint: &str) -> Option<usize> {
+        self.members.get(id)?.iter().copied().find(|&k| {
+            let x = &model.members[k];
+            model.nodes[x.i].id == joint || model.nodes[x.j].id == joint
+        })
+    }
+}
+
 /// The `[[connection]]`s and `[[plate]]`s of a structure file's tables
 /// into the members' [`EndDesign`]s of `model`, the bolts a connection
 /// names from `bolts`. A connection leading nowhere is left out (the
-/// structure file says so: `StructureType::connection_notes`).
+/// structure file says so: `StructureType::connection_notes`). The names
+/// are looked up by an index (`Names`, O44 L35, 2026-12-06), each answer
+/// the one going through the lists gives
+/// (`read_connections_tests::the_index_reads_as_the_lists_do`).
 pub(crate) fn read_connections(
     model: &mut Model,
     file: &toml::Table,
@@ -442,14 +511,15 @@ pub(crate) fn read_connections(
                 .map_err(|e: toml::de::Error| format!("splice: {e}"))
         })
         .collect::<Result<_, _>>()?;
+    let names = Names::new(model, &plates, &splices);
     for v in list("connection") {
         let c: TypeConnection = v
             .try_into()
             .map_err(|e: toml::de::Error| format!("connection: {e}"))?;
-        let Some(idx) = model.members.iter().position(|m| m.id == c.member) else {
+        let Some(idx) = names.member(&c.member) else {
             continue;
         };
-        let Some(node) = model.nodes.iter().position(|n| n.id == c.joint) else {
+        let Some(&node) = names.nodes.get(c.joint.as_str()) else {
             continue;
         };
         let m = &model.members[idx];
@@ -476,17 +546,15 @@ pub(crate) fn read_connections(
             ..EndDesign::default()
         };
         e.onto = c.onto.as_ref().map(|o| {
-            let member = model.members.iter().position(|x| {
-                &x.id == o && (model.nodes[x.i].id == c.joint || model.nodes[x.j].id == c.joint)
-            });
-            match member {
+            let key = (o.as_str(), c.joint.as_str());
+            match names.member_at(model, o, &c.joint) {
                 Some(k) => Onto::Member(k),
-                None => match plates.iter().find(|p| &p.id == o && p.joint == c.joint) {
+                None => match names.plates.get(&key).map(|&k| &plates[k]) {
                     Some(p) => Onto::Plate {
                         id: p.id.clone(),
                         thickness: p.thickness.si(),
                     },
-                    None => match splices.iter().find(|s| &s.id == o && s.joint == c.joint) {
+                    None => match names.splices.get(&key).map(|&k| &splices[k]) {
                         Some(s) => splice_onto(s, c.leg),
                         None => Onto::Other(o.clone()),
                     },
@@ -495,14 +563,10 @@ pub(crate) fn read_connections(
         });
         // L33: the second plate on the other face of its bolted leg.
         if let Some(Onto::Plate { id, .. }) = &e.onto {
-            e.paired = plates
-                .iter()
-                .find(|p| {
-                    p.joint == c.joint
-                        && p.paired
-                            .as_ref()
-                            .is_some_and(|q| q.member == c.member && &q.plate == id)
-                })
+            e.paired = names
+                .paired
+                .get(&(c.joint.as_str(), c.member.as_str(), id.as_str()))
+                .map(|&k| &plates[k])
                 .filter(|_| c.leg != Some(BoltedLeg::Both))
                 .map(|p| Paired {
                     id: p.id.clone(),
@@ -1092,3 +1156,7 @@ pub fn bolt_shear_per_bolt(d: &MemberDesign, end: Option<&EndDesign>) -> Option<
     };
     Some((per_plane * f64::from(b.shear_planes), b.diameter, b.count))
 }
+
+#[cfg(test)]
+#[path = "read_connections_tests.rs"]
+mod read_connections_tests;
