@@ -38,7 +38,7 @@ in the span, the length of conductor below z.
 *Left to right, top to bottom: the steps below. The plugin answers
 step 6.*
 
-![The Distance between conductors window, Setup tab, on the example line with an invented test plugin: 1 What it checks, 2 Scope with the weather cases, Wires by, Circuits and Routes, 3 Rules with the plugin's values, 4 Model folded, and the footer with Run](../images/clearances/distance-between-conductors-setup.png)
+![The Distance between conductors window, Setup tab, on the example line with an invented test plugin: 1 What it checks with how it is measured and the plugin's rule, 2 Scope with Weather cases 1 of 5, Wires by, Circuits and Routes, 3 Rules with the plugin's values (an invented distance z of 3 m), 4 Model folded, and the footer with Run and Use local conditions](../images/clearances/distance-between-conductors-setup.png)
 
 *The window in the span (Setup tab), run by an invented test plugin.*
 
@@ -291,14 +291,14 @@ the span — the metres of conductor below z. Then the table, worst first
 (*Only violations* on by default; sortable; grouped by case, span or
 rule):
 
-![The Results tab after a run in the span with the invented test plugin: the verdict, the line with the plugin's code, the pairs checked and the metres below z, Only violations unticked, then the table with the columns Case, Span, Circuit, Other span, Other circuit, the structures, C, Voltage, d, z, d − z, Below, f, l_k, β, k and the rest](../images/clearances/distance-between-conductors-results.png)
+![The Results tab after a run in the span with the invented test plugin: Save in the library, the green verdict "Every pair at z or more (4 pairs)", the line with the plugin, the pairs checked and the metres below z, Only violations unticked, then the table with the columns Case, Span, From structure, To structure, Circuit, Other span, Other structures, Other circuit, C, Voltage and d (the rest further right)](../images/clearances/distance-between-conductors-results.png)
 
 *The Results tab in the span, Only violations unticked (an invented test
 plugin and values).*
 
-![The window under unequal wind, Setup tab: one weather case, the wind step and the other conductor's wind share under 4 Model](../images/clearances/unequal-wind-setup.png)
+![The window under unequal wind, Setup tab: one weather case (high wind, 600 Pa), Wires by, Circuits and Routes, the plugin's values, and 4 Model open with Wind step, Other conductor's wind from 60 %, Nearby spans unticked, the NOT ON THE SAFE SIDE line in orange and the NOT CHECKED line](../images/clearances/unequal-wind-setup.png)
 
-*The window under unequal wind (Setup tab).*
+*The window under unequal wind (Setup tab; the wind step set to 200 Pa for the picture, 50 Pa by default).*
 
 | Column | Meaning |
 |---|---|
