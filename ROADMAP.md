@@ -6305,6 +6305,16 @@ only where it helps):
     question 62. With the rule off the files are the same byte for
     byte. A layout rule only: no file format, check, core, interface or
     plugin rule changed.
+  - [x] (2026-12-06) **The parts' turns found first (question 62)** —
+    in active development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-parts-turns-found-first-question-62);
+    `LayoutSettings::parts_turn_first`, **off by default**). Each
+    candidate part's turn worked out first by the run's own turn choice,
+    nothing written, and only the joints of the parts found laid out
+    again in the last round: the same 21 joints gained (none lost) at
+    20 % more processor time than the defaults (50 % before) — off, a
+    setting for a last look. No file format, check, core, interface or
+    plugin rule changed.
   - [x] (2026-12-05) **Question 41 (b), first step: a grown plate kept
     to the side that is clear** — in active development, not approved
     yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-grown-plate-kept-to-the-side-that-is-clear-question-41-b-first-step);
@@ -7836,6 +7846,26 @@ only where it helps):
       > only with no whole joint lost and under about a tenth more time,
       > else kept off as a setting. For the part after the speed part
       > (L35).
+
+      **Built 2026-12-06** (`LayoutSettings::parts_turn_first`, **off by
+      default**; `ohl-structure-layout run --one-part-together
+      --parts-turn-first`;
+      [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-parts-turns-found-first-question-62)):
+      before the last round, the run's own turn choice is made with the
+      parts' turns on at the candidate parts' joints, as far as the half
+      and quarter turns, nothing written; the round lays out again only
+      the joints of the parts so found. A part's one roll is found
+      without a plan; its refusal (a joint planned with fewer ends) and
+      its half turn cannot be found without plans and are weighed on the
+      candidates' plans once. Measured on the eight private towers with
+      `one_part_together`, against the defaults in one sitting: joints
+      whole 4 093 → 4 114 (21 gained, none lost — the same joints as the
+      round over every candidate part); 236 of 1 003 candidate parts
+      found, 78 turned; the run's processor time 2 517 → 3 022 s (**20 %
+      more**, 50 % before). With the setting off the files are the same
+      byte for byte (the defaults and `one_part_together` alone). Above
+      the tenth: **off**, kept as a setting for a last look at a tower;
+      `one_part_together` stays off.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not

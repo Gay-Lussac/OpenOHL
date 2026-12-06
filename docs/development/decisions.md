@@ -52,7 +52,17 @@ of Parts A, B and C).
   planning, and only the joints of the parts it would turn are planned
   again; measured in one sitting; turned on only with no whole joint
   lost and under about a tenth more time, else kept off as a setting.
-  For the part after the speed part (L35). Still to build.
+  For the part after the speed part (L35). **Built 2026-12-06**
+  (`LayoutSettings::parts_turn_first`, off by default): the run's own
+  turn choice made first at the candidate parts' joints, as far as the
+  half turns, nothing written — a part's one roll found without a plan,
+  its refusal and half turn on the candidates' plans (they cannot be
+  found without) —, then only the joints of the parts found laid out
+  again. Measured on the eight private towers with `one_part_together`
+  against the defaults: joints whole 4 093 → 4 114 (21 gained, none
+  lost, the same joints as before), processor time 20 % more (50 %
+  before): above the tenth, so it stays off as a setting, and
+  `one_part_together` stays off.
 
 ## 2026-12-05 (decided: the joint layout's open questions 58 to 61 and the next step of 41 (b), each as recommended, and a speed part next; L34, L35)
 
