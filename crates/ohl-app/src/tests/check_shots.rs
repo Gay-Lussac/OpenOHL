@@ -58,8 +58,8 @@ const SHOTS: &[Shot] = &[
         open: |r| {
             r.internal_clearances.show(&r.model);
             r.internal_clearances.rules = vec![ohl_clearance::internal::InternalRule {
-                distance: ohl_clearance::rules::Requirement::Fixed(1.5),
-                ..ohl_clearance::internal::InternalRule::blank("invented 1.5 m")
+                distance: ohl_clearance::rules::Requirement::Fixed(3.0),
+                ..ohl_clearance::internal::InternalRule::blank("invented 3 m")
             }];
         },
         done: Some(|r| r.internal_clearances.job.result.is_some()),
@@ -91,14 +91,22 @@ const SHOTS: &[Shot] = &[
     Shot {
         name: "vertical-clearances",
         title: "Vertical clearances",
-        open: |r| r.vertical_clearances.show(&r.model),
-        done: None,
+        // A rule to the ground of an invented distance (not a
+        // regulation's value): its Results tab with findings.
+        open: |r| {
+            r.vertical_clearances.show(&r.model);
+            r.vertical_clearances.rules = vec![invented_ground_rule()];
+        },
+        done: Some(|r| matches!(r.vertical_clearances.result(), (Some(_), false))),
     },
     Shot {
         name: "radial-clearances",
         title: "Radial clearances",
-        open: |r| r.radial_clearances.show(&r.model),
-        done: None,
+        open: |r| {
+            r.radial_clearances.show(&r.model);
+            r.radial_clearances.rules = vec![invented_ground_rule()];
+        },
+        done: Some(|r| matches!(r.radial_clearances.result(), (Some(_), false))),
     },
     Shot {
         name: "safety-volumes",
@@ -218,6 +226,17 @@ const SHOTS: &[Shot] = &[
     },
 ];
 
+/// The vertical and radial windows' rule in their shots: the ground at an
+/// invented 12 m (not a regulation's value), enough to find spans below
+/// it on the example line.
+fn invented_ground_rule() -> ohl_clearance::zone::ZoneRule {
+    ohl_clearance::zone::ZoneRule {
+        name: "invented 12 m".into(),
+        distance: ohl_clearance::rules::Requirement::Fixed(12.0),
+        ..crate::clearance_zones::first_rule()
+    }
+}
+
 /// A field window's Model fold: titled by what it holds, the topmost
 /// node naming its first setting.
 fn model_fold<'h>(harness: &'h Harness<'_, App>) -> Option<egui_kittest::Node<'h>> {
@@ -315,6 +334,9 @@ fn check_windows_rendered_for_review() {
                     synthetic_project(&format!("shots-{}", shot.name))
                 } else if shot.name == "lightning" {
                     crate::tests::shielded()
+                } else if shot.name == "internal-clearances" {
+                    // The typed example line: structures with a body.
+                    crate::tests::typed_project("shots-internal-clearances")
                 } else if shot.name == "vegetation" {
                     let (file, _) = crate::lidar_tests::project_with_cloud("shots-vegetation", 20);
                     crate::lidar_tests::load(&file)
@@ -428,6 +450,13 @@ fn check_windows_rendered_for_review() {
         }
         harness.run_steps(6);
         save(&mut harness, &dir, &format!("{}-results", shot.name));
+        // Every row too (Only violations unticked), for the help pages'
+        // pictures of the columns.
+        if let Some(c) = harness.query_by_label("Only violations") {
+            c.click();
+            harness.run_steps(4);
+            save(&mut harness, &dir, &format!("{}-results-all", shot.name));
+        }
         // Lightning shielding: the worst row's cross-section (its verdict
         // clicked).
         if shot.name == "lightning"

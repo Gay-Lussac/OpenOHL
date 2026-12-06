@@ -146,6 +146,43 @@ keep the distance at 0 kV and are never given the distance of a system
 they do not belong to. (Before, per system they made a volume per
 circuit and a choice by system left them out.)
 
+### What the wind settings leave out
+
+The window's wind settings are the clearance windows' (symbols and
+defaults: [Clearances › The wind settings in short](clearances.md#the-wind-settings-in-short)),
+with one difference: a windy case's full blowouts are always taken from
+both sides, and **from** chooses the sides of the wind steps only.
+
+**NOT ON THE SAFE SIDE — a windy case at its full blowouts only**
+(swing arc and wind steps both off; said under the wind and in the
+results). What is left out: every position between still air and the
+blowouts. Why it can be unsafe: a wire at a lower pressure hangs between
+them, at a radius and angle the two blowouts' tubes need not hold, so
+work standing there can be nearer than the distance. What makes it
+safe: the swing arc (on by default in the window) or the wind steps.
+
+**NOT ON THE SAFE SIDE — band levels 0 or more than 200 Pa apart**
+(with the swing arc, without the wind steps; said in the results). What
+is left out: the wire solved between still air and its full blowout.
+Why it can be unsafe: it can lie outside the band of three positions by
+more than the band margin (measured on a real line up to 0.69 m across
+the line without levels; about 0.3 mm per pascal between levels,
+[Clearances › Wind positions](clearances.md#wind-positions)). What makes
+it safe: a level every 200 Pa or less (the default) or the wind steps.
+
+**NOT ON THE SAFE SIDE — the structures rigid** in the wire solve (said
+in every result): a structure giving under the wires' pull lowers the
+sags, so the volume can reach lower than built. What makes it safe:
+[Clearances › The weather cases and the solve](clearances.md#the-weather-cases-and-the-solve).
+
+**Sources.** The distance is the user's: no value is built in. ESTI 240
+(explanations of the LeV), Art. 31 (p. 9), lists work near overhead
+lines counted as dangerous — long objects, ladders, scaffolds and
+cranes, lifting vehicles among them — without a distance for it.
+EN 50341-1:2001, 5.4.1 (p. 81): a clearance not said to be horizontal
+or vertical is the smallest distance, as the volume measures it (in 3D,
+in every direction).
+
 ## The mesh
 
 The volume is one closed triangle mesh per wire or per circuit: the
