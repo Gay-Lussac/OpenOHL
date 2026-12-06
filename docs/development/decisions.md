@@ -37,6 +37,12 @@ of Parts A, B and C).
      at the same time (`memo::beside`, the second thread's kept work added
      to the run's afterwards); measured: every written file the same, clock
      time 12.9 % less, processor time 2.5 % more.
+     **Built 2026-12-06**, the second: the guard's plans of a pass and
+     the clash rounds' first plans again of a round worked out side by side
+     before the passes that ask them (`guard_asks`, `memo::warm_each`), each
+     pass in its order as before. The three steps together, measured in one
+     sitting on the eight private towers: every written file the same byte
+     for byte, processor time 8.5 % less, clock time 25.9 % less.
 
 ## 2026-12-06 (decided: the joint layout's open question 62 as recommended; L34)
 

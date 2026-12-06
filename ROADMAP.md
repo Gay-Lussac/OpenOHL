@@ -7899,6 +7899,30 @@ only where it helps):
      2026-12-06** (`memo::beside`): every written file the same, clock
      time 12.9 % less, processor time 2.5 % more (the second layout no
      longer finds the first one's kept plans).
+     The second **built 2026-12-06** (`guard_asks`, `memo::warm_each`):
+     every written file the same.
+
+  **Measured 2026-12-06**, steps 2–4 together against the run before
+  them, paired tower by tower in one sitting (the eight private towers,
+  default settings, `--threads 4`, two runs at a time; every written file
+  the same byte for byte, the structure checks the same):
+
+  | Tower (joints) | Processor s, before | after | Clock s, before | after |
+  |---|---:|---:|---:|---:|
+  | A (213) | 27 | 29 | 18 | 15 |
+  | B (1 006) | 335 | 301 | 238 | 169 |
+  | C (970) | 351 | 319 | 249 | 184 |
+  | D (922) | 418 | 380 | 299 | 232 |
+  | E (1 058) | 450 | 414 | 323 | 218 |
+  | F (899) | 393 | 358 | 276 | 208 |
+  | G (884) | 347 | 324 | 249 | 191 |
+  | H (900) | 394 | 359 | 278 | 215 |
+  | All | 2 714 | 2 484 (−8.5 %) | 1 931 | 1 431 (−25.9 %) |
+
+  Each step: the connection index −10.5 % processor, −8.6 % clock; the
+  second layout beside the first +2.5 % processor, −12.9 % clock; the
+  guard's and clash rounds' plans side by side about +2 % processor, −5 %
+  clock.
 - Not built yet, J6's rest: built-up members arriving (as the end, not
   what it bolts onto), holding bolts onto a built-up member's angle (a
   plate on its outer face).

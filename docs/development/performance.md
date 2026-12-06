@@ -2026,6 +2026,51 @@ more processor time, less time by the clock:
 | H (900) | 338 | 345 (+2 %) | 242 | 216 (−11 %) |
 | All | 2 377 | 2 435 (+2.5 %) | 1 729 | 1 505 (−12.9 %) |
 
+### The guard's plans and the clash rounds' plans side by side (step 4)
+
+Two kinds of plans were still worked out on the run's own thread one after
+another, where the other threads waited:
+
+- **The guard's plans** (L1, L11, L15, L20, the lap, the built-up member's
+  holds): a pass over the joints plans some joints again without one of
+  its rules, to compare. Which of those a joint asks for is a function of
+  its own plan and what the run tells it (`guard_asks`); the pass now first
+  makes every joint's own plan (in its order, its kind's plan mapped as
+  before), then works the plans the guard will ask for out side by side and
+  keeps them, then goes over the joints as before — and finds them. A
+  joint's own plan reads nothing the guard keeps, so the two loops give
+  what the one did.
+- **The clash rounds' plans again**: in a round of the clash check each
+  joint with a clash is planned again without the members in it. What a
+  joint is planned again with is its own (its clashes, the members left,
+  pulled back, tried on a plate or bolted directly), so the round now first
+  finds, joint by joint as before, what each joint's first plan again is
+  made of, works those plans out side by side and keeps them, then plans
+  each joint again in turn as before (`memo::warm_each`). A further plan
+  of the same joint in the round (an end not laid out on a plate either)
+  is made in its turn, as before.
+
+All three steps together against the run before them, paired tower by tower
+in one sitting (every written file the same byte for byte; the structure
+checks of the towers as laid out the same):
+
+| Tower (joints asked) | Processor before | after steps 2–4 | Clock before | after steps 2–4 |
+|---|---:|---:|---:|---:|
+| A (213) | 27 | 29 (+10 %) | 18 | 15 (−16 %) |
+| B (1 006) | 335 | 301 (−10 %) | 238 | 169 (−29 %) |
+| C (970) | 351 | 319 (−9 %) | 249 | 184 (−26 %) |
+| D (922) | 418 | 380 (−9 %) | 299 | 232 (−23 %) |
+| E (1 058) | 450 | 414 (−8 %) | 323 | 218 (−32 %) |
+| F (899) | 393 | 358 (−9 %) | 276 | 208 (−25 %) |
+| G (884) | 347 | 324 (−7 %) | 249 | 191 (−24 %) |
+| H (900) | 394 | 359 (−9 %) | 278 | 215 (−23 %) |
+| All | 2 714 | 2 484 (−8.5 %) | 1 931 | 1 431 (−25.9 %) |
+
+Step 4 alone, against step 3 (two sittings, so less exact): clock time
+about 5 % less, processor time about 2 % more. The run before these steps
+measured 2 621 s and 2 714 s of processor time in the two sittings: the
+machine's own spread between sittings is a few per cent.
+
 ## OHL-Design: hundreds of weather cases (2026-11-29)
 
 What an ordinary edit costs after it, with many weather cases
