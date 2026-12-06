@@ -964,6 +964,41 @@ An alignment starting at a given station, station equations (breaks in
 the stationing) shown in the profile, sheets, staking and reports, and an
 alignment reversed. Existing lines are known by their stations. (S)
 
+Built 2026-12-06 (in active development, not approved yet;
+[user guide](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/tools-alignments.md#stations-start-station-station-equations-reversing-an-alignment)):
+an alignment's **start station** and **station equations** (`back =
+ahead`, in order; line file version 25 when given), typed in the
+Alignments table (one change, one undo) and shown in the profile's
+title, the profile sheets (grid at round stations shown, structures,
+station band, range and title fields), the staking table and `ohl
+staking`, `ohl line --stations`, the CSV and XLSX stations table and the
+profile CSV and XML exports; a sheet range is typed in stations shown.
+Every calculation and every station kept in the file stay distances from
+the alignment's first point. **Reverse this alignment** (the Alignments
+table's row menu): its points in the other order, the places kept by
+station on it mirrored, structures, sections and jumpers unchanged — one
+change, one undo; reversed twice, the same file byte for byte; the
+solved sags, tensions and wire shapes the same with the wind cases
+mirrored (tests). An alignment with equations is not reversed.
+> **Open question (2026-12-06):** the Cross-section window and the
+> profile's *Cross-section here*, the measuring tools, a span point typed
+> by station in the Span objects table and the station bounds of the Load
+> cases per group window still show and take distances from the first
+> point. **Recommended:** the same stations shown there, next.
+> **Open question (2026-12-06):** reversing an alignment with station
+> equations — refused today. **Recommended:** keep it refused (the
+> equations are given again from the other end) unless asked for.
+> **Open question (2026-12-06):** a section's wind side comes from the
+> alignment nearest to the middle of its end points; at a junction that
+> can be another alignment than the one it runs along (the example
+> line's first section takes the branch's). **Recommended:** take the
+> side from the alignment the section's spans are measured on, a core
+> change of the wire solve, to be asked first.
+> **Open question (2026-12-06):** settings kept outside the line by
+> station (the field windows' cuts, a working set's range) are not moved
+> when an alignment is reversed. **Recommended:** say so after reversing
+> (as now in the guide), move them later if wanted.
+
 ### O36. Distribution and joint use
 Messenger wires with cables lashed to them (the ice on each cable),
 stringing a bare messenger first; span guys and down guys per pole;
