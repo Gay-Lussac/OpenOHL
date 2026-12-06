@@ -7869,6 +7869,14 @@ only where it helps):
   > no planner input left out of the kept plans' key (the decision of
   > 2026-12-04: speed never by coarser results). The same words decide
   > L34's questions 58 to 61 and the next step of 41 (b) (see there).
+
+  **Profiled 2026-12-06** ([where the time goes](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/performance.md#automatic-joint-layout-where-the-runs-time-goes-and-the-joints-in-detail-kept-o44-l35-2026-12-06)):
+  the main thread works about three quarters of the run's time, the other
+  threads only while it waits — hence about 1.5 times the speed with four
+  threads. On a large tower the turns weighed take 28 % of the work (the
+  tower laid out again), the rounds of writing 28 % (all on the main
+  thread), the joints in detail 39 % (29 % side by side) and the plans
+  24 % (18 % side by side).
 - Not built yet, J6's rest: built-up members arriving (as the end, not
   what it bolts onto), holding bolts onto a built-up member's angle (a
   plate on its outer face).

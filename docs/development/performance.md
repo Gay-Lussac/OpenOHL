@@ -1896,6 +1896,53 @@ twice — as a structure and as a model — about a third of what is left); the
 plans' keys are made by writing every value as text (a tenth); the weighing
 still lays the whole tower out for every candidate set of turns.
 
+## Automatic joint layout: where the run's time goes, and the joints in detail kept (O44 L35, 2026-12-06)
+
+**Decision (2026-12-05):** "Ok with recommendations, speed part after part
+30" — the run profiled first, the joints in detail kept in memory between
+rounds, only the joints a turn can reach planned again with the proof that
+the others cannot change, every written file the same byte for byte (and,
+from 2026-12-04, speed never by coarser results).
+
+With the default settings the layout run of the eight private towers took
+3 200 to 3 400 s of processor time (two runs at a time, `--threads 4`); a
+large tower waits 5 to 7 minutes, and four threads give only about 1.5
+times the speed of one.
+
+### Where the time goes (profiled)
+
+Profiled with the system's sampler (`sample`: every thread, every
+millisecond, in pieces of 30 s over the whole run; the release build with
+four threads, two runs at a time, a package build of the application
+running on the machine during part of it). The shares below are of all
+the samples in which a thread was working (waits left out).
+
+| Part of the run | Large tower (1 006 joints): main thread | other threads | Small tower (213 joints): main thread | other threads |
+|---|---:|---:|---:|---:|
+| The turns weighed (L28 and L25: the tower laid out again) | 28 % | | 40 % | |
+| A plate's thickness by the checks (laid out again) | 12 % | | 7 % | |
+| A second plate, the honest counts | 0.4 % | | 1 % | |
+| All layouts of the run | 45 % | | 41 % | |
+| — the rounds of writing (the file written, the clash rounds) | 28 % | | 19 % | |
+| — of them the file's text edited (copied for each round, read, written) | 15 % | | 14 % | |
+| — the joints in detail | 10 % | 29 % | 7 % | 22 % |
+| — of them each joint on its own | | 18 % | | 14 % |
+| — of them the clash checks | 1 % | 10 % | 2 % | 11 % |
+| — the joints' plans | 6 % | 18 % | 8 % | 22 % |
+| — of them the plans' keys | 1 % | 3 % | 1 % | 4 % |
+
+**Why four threads give only about 1.5 times the speed:** the main thread
+works 74 % of the run's time (72 % on the small tower), and the other
+threads work only while it waits for them. What runs on the main thread
+alone: the rounds of writing (58 % of its work on the large tower — the
+file's text copied for each round, the plans written, the connections
+tidied, the joints planned again by the clash rounds one after another),
+the joints in detail's reading of the file, and the plans the pass asks for
+that were not worked out side by side before it (the guard's plans).
+Within the joints in detail worked out side by side, much of the time is
+spent looking up a member's connection or the plates at a joint by going
+through the file's lists, and in the clash checks.
+
 ## OHL-Design: hundreds of weather cases (2026-11-29)
 
 What an ordinary edit costs after it, with many weather cases
