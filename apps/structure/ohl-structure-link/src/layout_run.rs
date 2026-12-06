@@ -2635,6 +2635,11 @@ fn lay_out_once(
         between_plates: false,
         built_up_holds: settings.built_up_holds && !settings.built_up_weighed,
         own_offset_analysed: settings.own_offset_analysed && !settings.turns_without_own,
+        // (O44 L34, question 41 (b)'s second step,
+        // [`LayoutSettings::turns_without_growth`]) nor with a plate grown
+        // for its holding bolts by the two rules of (b).
+        hold_grown_wide: settings.hold_grown_wide && !settings.turns_without_growth,
+        short_grown: settings.short_grown && !settings.turns_without_growth,
         ..settings.clone()
     };
     let flat_only = LayoutSettings {
