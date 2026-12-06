@@ -434,6 +434,85 @@ pub(crate) fn warm(
     keys
 }
 
+/// A plan asked with members left out and least cuts: the joint, the
+/// members left with why, the least cuts and what the run tells the plan.
+pub(crate) type Ask<'a> = (
+    &'a JointDetail,
+    &'a BTreeMap<String, String>,
+    &'a BTreeMap<String, (f64, String)>,
+    PlanCtx,
+);
+
+/// The plans of `items` (each with its members left out and least cuts)
+/// worked out side by side and kept, those not kept yet (O44 L35,
+/// 2026-12-06: the clash rounds' plans of a round), for [`plan`] to find —
+/// as [`warm`]. Outside a run ([`Scope`]): nothing done.
+pub(crate) fn warm_each(
+    items: &[Ask<'_>],
+    s: &LayoutSettings,
+    edge: SharedEdge<'_>,
+    limit: usize,
+    work: &(
+         dyn Fn(
+        &JointDetail,
+        EdgeRule<'_>,
+        &BTreeMap<String, String>,
+        &BTreeMap<String, (f64, String)>,
+        &PlanCtx,
+    ) -> JointPlan
+             + Sync
+     ),
+) {
+    let Some(mut plans) = KEPT.with(|k| {
+        k.borrow_mut()
+            .as_mut()
+            .map(|k| std::mem::take(&mut k.plans))
+    }) else {
+        return;
+    };
+    let made = side_by_side(items, 2, |(j, except, floors, ctx)| {
+        let key = plan_key(joint_key(j), s, except, floors, limit, ctx);
+        if kept_plan(
+            &plans,
+            key,
+            j,
+            s,
+            &|a, t| edge(a, t),
+            except,
+            floors,
+            limit,
+            ctx,
+        )
+        .is_some()
+        {
+            return None;
+        }
+        let (p, asked) = noted(&|a, t| edge(a, t), |e| work(j, e, except, floors, ctx));
+        Some((key, p, asked))
+    });
+    KEPT.with(|k| {
+        let mut k = k.borrow_mut();
+        let Some(k) = k.as_mut() else { return };
+        let settings = k.settings_of(s);
+        for ((j, except, floors, ctx), m) in items.iter().zip(made) {
+            let Some((key, plan, asked)) = m else {
+                continue;
+            };
+            plans.entry(key).or_default().push(PlanKept {
+                joint: (*j).clone(),
+                settings: Arc::clone(&settings),
+                except: (*except).clone(),
+                floors: (*floors).clone(),
+                limit,
+                ctx: ctx.clone(),
+                asked,
+                plan,
+            });
+        }
+        k.plans = plans;
+    });
+}
+
 /// [`crate::joints::joint_details_and_model`]'s answer by `work`, or the
 /// one kept for exactly this text, these joints and these libraries (the
 /// run's own: the same ones while its scope lives).
