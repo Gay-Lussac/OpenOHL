@@ -672,6 +672,10 @@ fn write_section(out: &mut String, s: &Section) {
         fields,
         // A load case's own weather for one solve: never in files.
         case_spans: _,
+        // The display settings (decided 2026-12-06): display only, not
+        // carried by OHL XML (said in the data model).
+        display_cases: _,
+        display_temperature_c: _,
     } = s;
     out.push_str("  <section");
     attr(out, "id", id);
@@ -2151,6 +2155,8 @@ fn read_section(e: &Element) -> Result<Section, String> {
             })
             .collect::<Result<_, String>>()?,
         fields: read_fields(e)?,
+        display_cases: Vec::new(),
+        display_temperature_c: None,
         case_spans: Vec::new(),
         span_points: e
             .children_named("span_point")

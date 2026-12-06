@@ -361,6 +361,8 @@ pub fn spotted_line(
             wind_factors: Vec::new(),
             ice_factors: Vec::new(),
             fields: Default::default(),
+            display_cases: Vec::new(),
+            display_temperature_c: None,
             case_spans: Vec::new(),
             spreads: Default::default(),
             span_points: Default::default(),

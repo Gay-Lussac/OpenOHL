@@ -87,6 +87,11 @@ use legacy::{SpanLoad, SpreadLoad};
 /// File format identifier.
 pub const LINE_FILE_FORMAT: &str = "ohl-line";
 /// Latest line file version: 24 adds the reference state of the
+/// sections' display settings (a section's `display_cases` by name and
+/// `display_temperature_c`: [`Section::display_cases`]; decided
+/// 2026-12-06), written only by a line that has one (else 24 or older,
+/// [`Line::to_json`]: an older program refuses the unknown fields); 24
+/// adds the reference state of the
 /// structures with each section in its own case (`reference.each_section`,
 /// the state's `sections` and `structure_cases`, its fingerprint's
 /// `cases`: [`reference::StructureReference::each_section`]; decided
@@ -177,7 +182,13 @@ pub const LINE_FILE_FORMAT: &str = "ohl-line";
 /// [`JumperPlace`]); 4 gave alignments points of their own, 3 routes with
 /// alignments, 2 structures as points and strings. Older files are read
 /// into the current form.
-pub const LINE_FILE_VERSION: u32 = 24;
+pub const LINE_FILE_VERSION: u32 = 25;
+
+/// The version before the sections' display settings
+/// (`display_cases`, `display_temperature_c`; decided 2026-12-06): what a
+/// line without them is written as (when it has a reference state with
+/// each section in its own case).
+const BEFORE_DISPLAY_VERSION: u32 = 24;
 
 /// The version before the reference state with each section in its own
 /// case (`reference.each_section`; decided 2026-11-29): what a line
@@ -2766,7 +2777,66 @@ fn free_point_label(taken: &[JumperPoint], prefix: &str) -> String {
     first_free_label(prefix, |l| taken.iter().any(|p| p.label == l))
 }
 
+/// A section's own conditions for display ([`Section::own_conditions`];
+/// decided 2026-12-06).
+#[derive(Debug, Clone, PartialEq)]
+pub enum OwnConditions {
+    /// Its conditions: its first display case, or still air without ice,
+    /// its conductor temperature replaced by its display temperature when
+    /// it has one (then named after it: "max temperature at 26.5 °C",
+    /// "still air at 26.5 °C").
+    Case(ohl_weather::WeatherCase),
+    /// Neither a display case nor a display temperature.
+    None,
+    /// Its first display case is not among the weather cases (its name):
+    /// nothing is put in its place.
+    Unknown(String),
+}
+
+/// The name of still air without ice at a section's display temperature
+/// ([`Section::own_conditions`]).
+pub fn still_air_name(celsius: f64) -> String {
+    format!("still air at {celsius} °C")
+}
+
 impl Section {
+    /// Whether it has a display setting saved with the line (display
+    /// cases or a display temperature; line file version 25).
+    pub fn has_display(&self) -> bool {
+        !self.display_cases.is_empty() || self.display_temperature_c.is_some()
+    }
+
+    /// Its own conditions for display among the weather cases `weather`
+    /// (decided 2026-12-06): its first display case if it has one, else
+    /// still air without ice (standard air: no air density factor, no
+    /// ambient temperature) — with its conductor temperature replaced by
+    /// its display temperature when it has one, the case then named after
+    /// it (`"<case> at T °C"`, [`still_air_name`]; T as written, so two
+    /// temperatures never share a name). A first display case not among
+    /// `weather`: [`OwnConditions::Unknown`], nothing in its place.
+    pub fn own_conditions(&self, weather: &[ohl_weather::WeatherCase]) -> OwnConditions {
+        let base = match self.display_cases.first() {
+            Some(name) => match weather.iter().find(|w| w.name == *name) {
+                Some(w) => Some(w.clone()),
+                None => return OwnConditions::Unknown(name.clone()),
+            },
+            None => None,
+        };
+        match (base, self.display_temperature_c) {
+            (Some(w), None) => OwnConditions::Case(w),
+            (Some(mut w), Some(t)) => {
+                w.name = format!("{} at {t} °C", w.name);
+                w.temperature = ohl_core::units::Temperature::from_celsius(t);
+                OwnConditions::Case(w)
+            }
+            (None, Some(t)) => OwnConditions::Case(ohl_weather::WeatherCase::still(
+                &still_air_name(t),
+                ohl_core::units::Temperature::from_celsius(t),
+            )),
+            (None, None) => OwnConditions::None,
+        }
+    }
+
     /// Adds point load `l` (as older files gave it): a point labelled
     /// `L1`, `L2`… holding its object, its label as the point's
     /// description.
@@ -2947,6 +3017,23 @@ pub struct Section {
     /// ([`Fields`]).
     #[serde(default, skip_serializing_if = "Fields::is_empty")]
     pub fields: Fields,
+    /// The weather cases it is drawn in (by name, of the weather case
+    /// file; decided 2026-12-06): the first gives its own conditions in
+    /// the case "Each section's own case (Sections table)" and the
+    /// reference state of that name ([`Section::own_conditions`]); the
+    /// others are drawn beside it. Display only: nothing solved for the
+    /// checks reads it. A name not among the weather cases is listed
+    /// where it is used, nothing put in its place. Line file version 25,
+    /// written only when set.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub display_cases: Vec<String>,
+    /// Its conductor temperature for display, °C (decided 2026-12-06:
+    /// e.g. a thermal calculation of the conductor at the time of a
+    /// scan): in its own conditions it replaces the temperature of its
+    /// first display case — of still air without ice when it has none.
+    /// Display only. Line file version 25, written only when set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display_temperature_c: Option<f64>,
     /// A load case's own weather on some of its spans, for one solve
     /// (decided 2026-11-29, a load case's `[[case.spans]]` in `ohl_loads`:
     /// unbalanced ice and wind, relative to the structure the loads are
@@ -3122,6 +3209,10 @@ struct SectionFile {
     ice_factors: Vec<SpanWind>,
     #[serde(default)]
     fields: Fields,
+    #[serde(default)]
+    display_cases: Vec<String>,
+    #[serde(default)]
+    display_temperature_c: Option<f64>,
 }
 
 impl From<SectionFile> for Section {
@@ -3146,6 +3237,8 @@ impl From<SectionFile> for Section {
             wind_factors: f.wind_factors,
             ice_factors: f.ice_factors,
             fields: f.fields,
+            display_cases: f.display_cases,
+            display_temperature_c: f.display_temperature_c,
             case_spans: Vec::new(),
         };
         for l in f.loads {
@@ -4138,11 +4231,12 @@ impl Line {
             .iter()
             .any(|s| s.strings.iter().any(|x| x.hinge_friction_nm.is_some()));
         let written = match (sheaves, winds, shapes) {
+            _ if self.sections.iter().any(Section::has_display) => LINE_FILE_VERSION,
             _ if self.reference.as_ref().is_some_and(|r| {
                 r.each_section || r.state.as_ref().is_some_and(|s| s.each_section())
             }) =>
             {
-                LINE_FILE_VERSION
+                BEFORE_DISPLAY_VERSION
             }
             _ if self.has_foot_movements() => BEFORE_OWN_CASES_VERSION,
             _ if self.reference.is_some() => BEFORE_FEET_VERSION,
@@ -4888,6 +4982,53 @@ mod tests {
         assert!(!line.sections.is_empty());
         let again = Line::from_json(&line.to_json()).unwrap();
         assert_eq!(again, line);
+    }
+
+    /// The sections' display settings (decided 2026-12-06): written only
+    /// when set, then as version 25 (an older program refuses the fields),
+    /// read back the same; a section's own conditions from them.
+    #[test]
+    fn display_settings_are_written_only_when_set_and_give_own_conditions() {
+        use ohl_core::units::Temperature;
+        let mut line = example();
+        let plain = line.to_json();
+        assert!(!plain.contains("display_"));
+        assert!(!plain.contains(&format!("\"version\": {LINE_FILE_VERSION},")));
+        line.sections[0].display_cases = vec!["hot".into(), "cold".into()];
+        line.sections[1].display_temperature_c = Some(26.5);
+        let text = line.to_json();
+        assert!(text.contains(&format!("\"version\": {LINE_FILE_VERSION},")));
+        assert!(text.contains("\"display_temperature_c\": 26.5"));
+        let again = Line::from_json(&text).unwrap();
+        assert_eq!(again.sections[0].display_cases, ["hot", "cold"]);
+        assert_eq!(again.sections[1].display_temperature_c, Some(26.5));
+
+        let mut hot = ohl_weather::WeatherCase::still("hot", Temperature::from_celsius(80.0));
+        hot.wind_pressure = ohl_core::units::Stress::from_si(100.0);
+        let weather = vec![hot.clone()];
+        let s = &mut line.sections[0];
+        assert_eq!(s.own_conditions(&weather), OwnConditions::Case(hot.clone()));
+        s.display_temperature_c = Some(30.25);
+        let OwnConditions::Case(w) = s.own_conditions(&weather) else {
+            panic!("a case")
+        };
+        assert_eq!(w.name, "hot at 30.25 °C");
+        assert!((w.temperature.celsius() - 30.25).abs() < 1e-12);
+        assert_eq!(w.wind_pressure, hot.wind_pressure, "the case's wind kept");
+        s.display_cases = vec!["gone".into()];
+        assert_eq!(
+            s.own_conditions(&weather),
+            OwnConditions::Unknown("gone".into())
+        );
+        s.display_cases.clear();
+        let OwnConditions::Case(w) = s.own_conditions(&weather) else {
+            panic!("still air")
+        };
+        assert_eq!(w.name, still_air_name(30.25));
+        assert_eq!(w.wind_pressure.si(), 0.0);
+        assert_eq!(w.ice_thickness.si(), 0.0);
+        s.display_temperature_c = None;
+        assert_eq!(s.own_conditions(&weather), OwnConditions::None);
     }
 
     #[test]
