@@ -37,9 +37,9 @@ they take those lines' wires, said in the window
 part near the ends left out; the pair's voltage; an iced upper wire over
 a hot lower one (a case pair).*
 
-![The Clearances window, Setup tab, on the example line: 1 What it checks with the buttons to the two ground windows, 2 Scope with Circuits, Routes and Weather cases, 3 Rules with the rule file and its rules, 4 Model folded, and the Run footer](../images/clearances/wire-clearances-setup.png)
+![The Clearances window, Setup tab, on the example line: 1 What it checks with the buttons Vertical… and Radial…, 2 Scope with Circuits, Routes and Weather cases 5 of 5, 3 Rules with the rule file, its six rules and the first rule's fields below, and the footer with Run and after every edit; 4 Model lies below, scrolled](../images/clearances/wire-clearances-setup.png)
 
-*The window as it opens (Setup tab), on the example line with the starter
+*The window as it opens (Setup tab), on the example line with its example
 rule file (invented values).*
 
 ## How it works, step by step
@@ -175,9 +175,9 @@ Below it, the notes (folded): each rule's lowest clearance, what was
 skipped and why, what is not on the safe side. Then one row per rule,
 measure and wire pair below its rule, the worst first:
 
-![The Results tab after a run on the example line: the verdict, Only violations, Search, Group by and Export CSV, the table with the columns Wire, Other wire, Rule, Measure, Required, Found, Margin, Case and Count, then Notes folded](../images/clearances/wire-clearances-results.png)
+![The Results tab after a run on the example line: the red verdict "16 violations in 5 weather cases (7 wind positions)", Notes folded, Only violations unticked, Search, Group by and Export CSV, the table with the columns Wire, Other wire, Rule, Measure, Required, Found, Margin and Case (Count further right)](../images/clearances/wire-clearances-results.png)
 
-*The Results tab after a run (the starter rule file, invented values),
+*The Results tab after a run (the example rule file, invented values),
 with Only violations unticked.*
 
 | Column | Unit | Meaning | How it is found |

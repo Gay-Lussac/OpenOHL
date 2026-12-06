@@ -31,7 +31,7 @@ or a pole). A structure at detail level 1 is a point with its attachments:
 there is nothing to measure against, and it is listed as *not checked*
 ([below](#a-structure-below-detail-2)).
 
-![The Internal clearances window, Setup tab, on an example line with structure types: 1 What it checks, 2 Rules with one rule at an invented 3 m and its fields below, 3 Scope, 4 Model folded, and the footer with Use local conditions and Run](../images/clearances/internal-clearances-setup.png)
+![The Internal clearances window, Setup tab, on the example line with structure types: 1 What it checks with the warning that 3 of 7 structures have a body, 2 Rules with one rule at an invented 3 m and its fields below (insulation, parts, reach 20 m, distance, with wind), 3 Scope, and the footer with Run and Use local conditions](../images/clearances/internal-clearances-setup.png)
 
 *The window (Setup tab) with one rule at an invented 3 m.*
 
@@ -213,9 +213,9 @@ Undo).
 
 ### The results
 
-![The Results tab after a run: the verdict, the notes, the structures not checked folded, Only violations, Search, Group by and the exports, then the table with the columns Structure, Part, Member or shape, Rule, Case, Distance, Required, To and Verdict](../images/clearances/internal-clearances-results.png)
+![The Results tab after a run: the red verdict "30 parts × case too near", the NOT ON THE SAFE SIDE notes in orange (structures rigid, members to their centre lines, strings without volumes), 4 structures not checked folded, Only violations unticked, Search, Group by, Export CSV and Full report, then the table with the columns Structure, Part, Member or shape, Rule, Case, Distance, Required, To and Verdict](../images/clearances/internal-clearances-results.png)
 
-*The Results tab after a run with the invented 3 m rule.*
+*The Results tab after a run with the invented 3 m rule, Only violations unticked.*
 
 The verdict, the notes (every *NOT ON THE SAFE SIDE* and *NOT CHECKED*
 note among them), *n structure(s) not checked* (folded, with the
