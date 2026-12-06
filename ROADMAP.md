@@ -7010,10 +7010,10 @@ only where it helps):
     counted (40).
 
   **Open questions** (2026-11-29, each with its recommendation;
-  37 to 54 decided 2026-12-04, 55 to 57 and the open part of 39
-  decided 2026-12-05, each as recommended — the line under each says
-  what follows; 58 to 62 are open, and the next step of 41 (b) is
-  asked under 41):
+  37 to 54 decided 2026-12-04, 55 to 61, the open part of 39 and the
+  next step of 41 (b) decided 2026-12-05, 62 decided 2026-12-06, each
+  as recommended — the line under each says what follows; none is open
+  now):
   37. **Decision 21's reading: a bend that yields under the lap's
       eccentricity shows 100 % and passes.** Bounding P·e by the plate's
       plastic moment and adding it to the other stresses would still fail
@@ -7212,6 +7212,10 @@ only where it helps):
       the two rules and step (1) stay off; step (2) next — the turns
       weighed on plans without the growth —, measured with and without
       step (1).
+      > **Decision (2026-12-05):** *"Ok with recommendations, speed part after part 30"* — as recommended: step (2), the
+      > turns weighed on plans without the growth, is built and measured
+      > with and without step (1); the two rules and step (1) stay off
+      > until then. For the part after the speed part (L35).
   42. **The first part's default.** Measured with 10° on eight private towers the rule made no joint whole, 44 joints better and 38 worse, 5 ends more on 30 plates more, 8 clashes more left; with 5° the files were the same. It is therefore off by default (`--level-near 10` turns it on). Recommended: keep it off
       until the plate itself (question 41) is built, then measure both
       together; a practice value later with the other new values.
@@ -7742,6 +7746,11 @@ only where it helps):
       and over the toe; 55 at most 5°), fewer where the inner face's
       rules refuse the end; time: one more strip for each end now
       refused — a few per cent at most.
+      > **Decision (2026-12-05):** *"Ok with recommendations, speed part after part 30"* — as recommended: built behind
+      > its own setting, off by default, and measured; turned on only
+      > with no whole joint lost and within the speed rule (less than
+      > about a tenth more time). For the part after the speed part
+      > (L35).
   59. **An end a few degrees off on a flange's inner face, running
       towards the other leg.** 459 ends at most 10° off (175 at most 5°),
       the only cause at 77 joints: on the inner face an end running
@@ -7755,6 +7764,10 @@ only where it helps):
       own setting, measured. Expected: at most 77 joints whole; time:
       none to speak of (one more bend angle where the plate is already
       tried).
+      > **Decision (2026-12-05):** *"Ok with recommendations, speed part after part 30"* — as recommended: built behind
+      > its own setting, off by default, and measured; turned on only
+      > with no whole joint lost and within the speed rule. For the part
+      > after the speed part (L35).
   60. **A plate bent by an end's few degrees on a built-up member's
       angle.** 186 ends, the only cause at 59 joints: the plate bent by
       as much as the end lies off would lie on a built-up member, and a
@@ -7769,6 +7782,10 @@ only where it helps):
       setting, measured. Expected: at most 59 joints whole (151 of the
       ends at most 5° off, mostly one-bolt redundants on a bracing);
       time: none measurable, as for question 50 (a).
+      > **Decision (2026-12-05):** *"Ok with recommendations, speed part after part 30"* — as recommended: built behind
+      > its own setting, off by default, and measured; turned on only
+      > with no whole joint lost and within the speed rule. For the part
+      > after the speed part (L35).
   61. **A built-up end straddling the flange itself** (asked
       2026-12-05): instead of a gusset on the flange's face, the flange
       of what the end bolts onto lies in the gap between the end's two
@@ -7794,6 +7811,9 @@ only where it helps):
       joints is such an end the only one left, question 57). **Open —
       Recommended:** not built; the gusset on the flange's face
       (question 44's second form) stays the form for these ends.
+      > **Decision (2026-12-05):** *"Ok with recommendations, speed part after part 30"* — as recommended: not built
+      > (no joint counted that it would make whole); the gusset on the
+      > flange's face stays the form for these ends.
   62. **The parts' last round: only the parts a turn changes planned
       again?** (asked 2026-12-05.) The last round of question 56 loses
       no whole joint (21 gained) but adds half the run's time (3 336 →
@@ -7810,6 +7830,12 @@ only where it helps):
       adds less than a tenth. If the turn cannot be found without the
       plans (the run weighs it over its rounds), the rule stays off as
       a setting for a last look at a tower.
+      > **Decision (2026-12-06):** *"go ahead"* — as recommended: each candidate
+      > part's turn worked out first without planning, only the joints
+      > of the parts it would turn planned again; measured; turned on
+      > only with no whole joint lost and under about a tenth more time,
+      > else kept off as a setting. For the part after the speed part
+      > (L35).
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not
@@ -7835,6 +7861,14 @@ only where it helps):
   > again then. 3. The weighing lays the whole tower out for every candidate
   > set of turns; laying out only the joints a turn can reach would need
   > proof that the others cannot change → not now.
+  > **Decision (2026-12-05):** *"Ok with recommendations, speed part after part 30"* — a speed part right after L34's
+  > thirtieth part: the run profiled first; the joints in detail kept in
+  > memory between rounds (question 2); only the joints a turn can reach
+  > planned again, with the proof that the others cannot change (question
+  > 3); every written file the same byte for byte, no coarser result and
+  > no planner input left out of the kept plans' key (the decision of
+  > 2026-12-04: speed never by coarser results). The same words decide
+  > L34's questions 58 to 61 and the next step of 41 (b) (see there).
 - Not built yet, J6's rest: built-up members arriving (as the end, not
   what it bolts onto), holding bolts onto a built-up member's angle (a
   plate on its outer face).

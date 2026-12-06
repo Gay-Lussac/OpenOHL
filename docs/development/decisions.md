@@ -8,6 +8,35 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-06 (decided: the joint layout's open question 62 as recommended; L34)
+
+- **Decision (2026-12-06):** "go ahead" — question 62 as recommended:
+  in the parts' last round (`one_part_together`), each candidate
+  part's turn is worked out first from its pieces' ends without
+  planning, and only the joints of the parts it would turn are planned
+  again; measured in one sitting; turned on only with no whole joint
+  lost and under about a tenth more time, else kept off as a setting.
+  For the part after the speed part (L35). Still to build.
+
+## 2026-12-05 (decided: the joint layout's open questions 58 to 61 and the next step of 41 (b), each as recommended, and a speed part next; L34, L35)
+
+- **Decision (2026-12-05):** "Ok with recommendations, speed part after
+  part 30" — given after the questions still open were listed with
+  their recommendations (roadmap O44 L34, **Open questions**). It
+  decides, each as its recommendation says:
+  - **41 (b), the next step** — the turns weighed on plans without the
+    grown plates, built and measured with and without step (1)
+    (`grown_clear`); the two rules and step (1) stay off until then.
+  - **58, 59, 60** — each built behind its own setting, off by
+    default, and measured; turned on only with no whole joint lost and
+    within the speed rule (less than about a tenth more time).
+  - **57 and 61** — not built (counted: 2 joints and none).
+  - **A speed part next (L35)**, before 41 (b) and 58 to 60: the run
+    profiled first, the joints in detail kept in memory between rounds
+    (L35's question 2), only the joints a turn can reach planned again
+    with the proof that the others cannot change (L35's question 3);
+    every written file the same byte for byte.
+
 ## 2026-12-05 (the joint layout: a part's pieces turned together as a last round — question 56 built, off by default; L34)
 
 - **Built** (decided 2026-12-05): with `one_part_together` on, the run
