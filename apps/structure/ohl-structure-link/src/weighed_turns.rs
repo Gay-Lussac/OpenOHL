@@ -362,7 +362,7 @@ pub fn weigh_turns(
     ask: &RunAsk<'_>,
 ) -> Result<LayoutRun, String> {
     let (r, settled, extra) = weigh(text, cands, ask)?;
-    crate::own_turns::weigh_own_then_flange(&settled, r, &extra, ask).map(|x| x.0)
+    crate::own_turns::weigh_own_then_flange(&settled, r, &extra, ask, None).map(|x| x.0)
 }
 
 /// **Settle the turns** of `text` the layout record lists as not weighed
@@ -422,7 +422,7 @@ fn settle(text: &str, ask: &RunAsk<'_>) -> Result<Option<(String, LayoutRun)>, S
         (Some(r), false) => Ok(Some((text1, r))),
         (Some(r0), true) => {
             let (run, settled) =
-                crate::own_turns::weigh_own_then_flange(&text1, r0, &extra, &whole)?;
+                crate::own_turns::weigh_own_then_flange(&text1, r0, &extra, &whole, None)?;
             Ok(Some((settled, run)))
         }
         (None, true) => {
@@ -451,7 +451,7 @@ fn settle(text: &str, ask: &RunAsk<'_>) -> Result<Option<(String, LayoutRun)>, S
             };
             let r0 = lay_out_plain(&text1, &near)?;
             let (run, settled) =
-                crate::own_turns::weigh_own_then_flange(&text1, r0, &extra, &near)?;
+                crate::own_turns::weigh_own_then_flange(&text1, r0, &extra, &near, None)?;
             if settled == text1 {
                 return Ok(None);
             }

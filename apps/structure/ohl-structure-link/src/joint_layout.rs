@@ -4660,6 +4660,21 @@ pub(crate) fn warm_plans(
     })
 }
 
+/// The plans of `items` ([`plan_joint_ctx`] of each joint with its members
+/// left out, least cuts and context) worked out side by side on the
+/// machine's cores and kept for the run ([`crate::memo::warm_each`]; O44
+/// L35, 2026-12-06). The same plans as one after another.
+pub(crate) fn warm_plans_each(
+    items: &[crate::memo::Ask<'_>],
+    s: &LayoutSettings,
+    edge: crate::memo::SharedEdge<'_>,
+    limit: usize,
+) {
+    crate::memo::warm_each(items, s, edge, limit, &|j, edge, except, floors, ctx| {
+        plan_joint_ctx_work(j, s, edge, except, floors, limit, ctx)
+    });
+}
+
 /// [`plan_joint_ctx`]'s work.
 fn plan_joint_ctx_work(
     j: &JointDetail,

@@ -899,6 +899,24 @@ fn joint_details_and_model_work(
         .iter()
         .filter(|n| only.is_none_or(|o| o.contains(&n.id)))
         .collect();
+    // (Speed only, O44 L35, 2026-12-06.) A member end's connection, the
+    // plates at a joint and a member's place in the model found by an
+    // index, not by going through the lists: the same answers, the first
+    // (or all, in the file's order) as the lists give them.
+    let ix = t.connection_index();
+    let mut plates_at: std::collections::HashMap<
+        &str,
+        Vec<&ohl_structures::connections::TypePlate>,
+    > = std::collections::HashMap::new();
+    for p in &t.plates {
+        plates_at.entry(p.joint.as_str()).or_default().push(p);
+    }
+    let mut model_index: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    if let Some(m) = model.as_ref() {
+        for (k, x) in m.members.iter().enumerate() {
+            model_index.entry(x.id.as_str()).or_insert(k);
+        }
+    }
     let one =
         |n: &&ohl_structures::structures::TypeNode| -> JointDetail {
             let n: &ohl_structures::structures::TypeNode = n;
@@ -962,7 +980,7 @@ fn joint_details_and_model_work(
                     pulled: None,
                     shares: None,
                     sits: Valued::none(),
-                    continuous: t.continuous_with(&m.id, &n.id).map(str::to_owned),
+                    continuous: ix.continuous_with(&m.id, &n.id).map(str::to_owned),
                     through: None,
                     misfit: false,
                     notes: Vec::new(),
@@ -970,12 +988,12 @@ fn joint_details_and_model_work(
                 });
             }
             let plates_here: Vec<&ohl_structures::connections::TypePlate> =
-                t.plates.iter().filter(|p| p.joint == n.id).collect();
+                plates_at.get(n.id.as_str()).cloned().unwrap_or_default();
             // (O44 L34, question 44) The members of two angles back to
             // back holding a gusset at the joint: their angles as far
             // apart as it is thick, an end bolted onto it read as one of
             // its angles astride it.
-            crate::astride::as_written(&mut arrivals, &plates_here, |m| t.connection(m, &n.id));
+            crate::astride::as_written(&mut arrivals, &plates_here, |m| ix.connection(m, &n.id));
             let level3 = model.is_some();
             let areas: BTreeMap<String, f64> = arrivals
                 .iter()
@@ -1007,7 +1025,7 @@ fn joint_details_and_model_work(
             // `thickness` and `fu` (none: the member's own leg).
             let rules_in = |a: &Arrival, part: Option<(f64, Option<f64>)>| {
                 let m = model.as_ref()?;
-                let idx = m.members.iter().position(|x| x.id == a.member)?;
+                let idx = *model_index.get(a.member.as_str())?;
                 crate::member_view::rules_in(m, idx, a.end, None, part)
             };
             // (L7, 2026-11-20) Each end seated where the member it bolts onto
@@ -1026,7 +1044,7 @@ fn joint_details_and_model_work(
                     arrivals = before.clone();
                 }
                 for a in &mut arrivals {
-                    let c = t.connection(&a.member, &n.id);
+                    let c = ix.connection(&a.member, &n.id);
                     let design = designs.get(a.member.as_str()).map(|d| d.0);
                     let ends = conditions.get(a.member.as_str());
                     condition(
@@ -1069,7 +1087,7 @@ fn joint_details_and_model_work(
                         // leg on the same face — seated on that leg, its
                         // bolt through it and the flange.
                         if let Some(lift) = c.and_then(|c| c.stacked_on.as_deref()).and_then(|o| {
-                            let low = t.connection(o, &n.id).and_then(|x| x.onto.as_deref());
+                            let low = ix.connection(o, &n.id).and_then(|x| x.onto.as_deref());
                             crate::shared_bolt::stack_lift(a, o, &snapshot, low)
                         }) {
                             let up = scale(a.bolt_axis, lift);

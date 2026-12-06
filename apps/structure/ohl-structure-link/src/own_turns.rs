@@ -163,17 +163,23 @@ impl Candidate {
 /// offset on too: a run again decided more) — so where L25 turns a member,
 /// both are made again on the file so settled ([`ROUNDS`] at most), until a
 /// round's L25 turns none.
+///
+/// `without`: the tower laid out from `text` with the turns chosen without
+/// the far-out welded plates ([`without_settings`]) where it was made
+/// already (beside `r0`, O44 L35): the first pass takes it instead of
+/// laying the tower out so again — the same layout.
 pub(crate) fn weigh_own_then_flange(
     text: &str,
     r0: LayoutRun,
     base_notes: &[String],
     ask: &RunAsk<'_>,
+    mut without: Option<Result<LayoutRun, String>>,
 ) -> Result<(LayoutRun, String), String> {
     let mut extra = base_notes.to_vec();
     let mut run = r0;
     let mut settled = text.to_owned();
     for round in 0..ROUNDS {
-        let (r, s, head) = weigh_own_turns(&settled, run, &extra, ask)?;
+        let (r, s, head) = weigh_own_turns(&settled, run, &extra, ask, without.take())?;
         extra.extend(head);
         let before = rolls_in(&s)?;
         let (r, s, head) = crate::flange_turns::weigh_flange_turns(&s, r, &extra, ask)?;
@@ -402,6 +408,7 @@ fn weigh_own_turns(
     r0: LayoutRun,
     base_notes: &[String],
     ask: &RunAsk<'_>,
+    mut without: Option<Result<LayoutRun, String>>,
 ) -> Result<(LayoutRun, String, Vec<String>), String> {
     if !asked(ask.settings) {
         return Ok((r0, text.to_owned(), Vec::new()));
@@ -411,7 +418,7 @@ fn weigh_own_turns(
     let mut run = r0;
     let mut settled = text.to_owned();
     for pass in 0..OWN_PASSES {
-        let (r, s, head, decided) = weigh_own_pass(&settled, run, &notes, ask)?;
+        let (r, s, head, decided) = weigh_own_pass(&settled, run, &notes, ask, without.take())?;
         run = r;
         settled = s;
         notes.extend(head.iter().cloned());
@@ -432,14 +439,25 @@ fn weigh_own_turns(
     Ok((run, settled, heads))
 }
 
+/// The settings of the layout with the turns chosen without the far-out
+/// welded plates (L20 item 2): `s` with [`LayoutSettings::turns_without_own`].
+pub(crate) fn without_settings(s: &LayoutSettings) -> LayoutSettings {
+    LayoutSettings {
+        turns_without_own: true,
+        ..s.clone()
+    }
+}
+
 /// One pass of [`weigh_own_turns`]: the run, the file settled, the notes
 /// it added and whether it held any member at its roll without the plates
-/// (none decided: `r0` and `text` as they are, its note said).
+/// (none decided: `r0` and `text` as they are, its note said). `without`:
+/// step 1's layout where it was made already (from `text`, beside `r0`).
 fn weigh_own_pass(
     text: &str,
     r0: LayoutRun,
     base_notes: &[String],
     ask: &RunAsk<'_>,
+    without: Option<Result<LayoutRun, String>>,
 ) -> Result<(LayoutRun, String, Vec<String>, bool), String> {
     let t = StructureType::parse(std::path::Path::new("structure.ohls"), text)
         .map_err(|e| e.message)?;
@@ -449,15 +467,15 @@ fn weigh_own_pass(
         .unwrap_or_else(|| t.nodes.iter().map(|n| n.id.clone()).collect());
     // 1. The tower laid out with the turns chosen without the far-out
     // welded plates.
-    let without_s = LayoutSettings {
-        turns_without_own: true,
-        ..ask.settings.clone()
-    };
+    let without_s = without_settings(ask.settings);
     let without_ask = RunAsk {
         settings: &without_s,
         ..ask.clone()
     };
-    let rb = lay_out_plain(text, &without_ask)?;
+    let rb = match without {
+        Some(rb) => rb?,
+        None => lay_out_plain(text, &without_ask)?,
+    };
     let mut seconds = rb.seconds;
     let mut layouts = 1usize;
     let (cands, left) = candidates(text, &r0, &rb, &targets)?;

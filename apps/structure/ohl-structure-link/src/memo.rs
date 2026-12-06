@@ -26,6 +26,10 @@
 //!   kept, so that the pass — which stays in its order — finds them. A plan
 //!   is a function of what it is given only: worked out on another thread
 //!   it is the same plan.
+//! - [`beside`] (O44 L35, 2026-12-06): two pieces of a run's work that
+//!   read only what they are given worked out at the same time, one on
+//!   another thread with its own kept work, which is then added to this
+//!   thread's: the same answers as one after the other.
 //!
 //! "The same" is exact: a key of 128 bits made of every digit of every
 //! number (a number's shortest text that reads back as the same number —
@@ -37,7 +41,6 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::fmt::Write as _;
 use std::hash::Hasher;
-use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -136,7 +139,7 @@ struct Kept {
     plans: HashMap<Key, Vec<PlanKept>>,
     /// The last settings kept (the same ones over and over: shared).
     settings: Option<Arc<LayoutSettings>>,
-    details: HashMap<Key, Rc<DetailsKept>>,
+    details: HashMap<Key, Arc<DetailsKept>>,
     /// The details' keys in the order kept, with their texts' lengths.
     order: VecDeque<(Key, usize)>,
     bytes: usize,
@@ -431,6 +434,88 @@ pub(crate) fn warm(
     keys
 }
 
+/// A plan asked with members left out and least cuts: the joint, the
+/// members left with why, the least cuts and what the run tells the plan.
+pub(crate) type Ask<'a> = (
+    &'a JointDetail,
+    &'a BTreeMap<String, String>,
+    &'a BTreeMap<String, (f64, String)>,
+    PlanCtx,
+);
+
+/// A plan's work as [`warm_each`] asks it: the joint, the edge rule, the
+/// members left out, the least cuts and what the run tells the plan.
+pub(crate) type EachWork<'a> = dyn Fn(
+        &JointDetail,
+        EdgeRule<'_>,
+        &BTreeMap<String, String>,
+        &BTreeMap<String, (f64, String)>,
+        &PlanCtx,
+    ) -> JointPlan
+    + Sync
+    + 'a;
+
+/// The plans of `items` (each with its members left out and least cuts)
+/// worked out side by side and kept, those not kept yet (O44 L35,
+/// 2026-12-06: the clash rounds' plans of a round), for [`plan`] to find —
+/// as [`warm`]. Outside a run ([`Scope`]): nothing done.
+pub(crate) fn warm_each(
+    items: &[Ask<'_>],
+    s: &LayoutSettings,
+    edge: SharedEdge<'_>,
+    limit: usize,
+    work: &EachWork<'_>,
+) {
+    let Some(mut plans) = KEPT.with(|k| {
+        k.borrow_mut()
+            .as_mut()
+            .map(|k| std::mem::take(&mut k.plans))
+    }) else {
+        return;
+    };
+    let made = side_by_side(items, 2, |(j, except, floors, ctx)| {
+        let key = plan_key(joint_key(j), s, except, floors, limit, ctx);
+        if kept_plan(
+            &plans,
+            key,
+            j,
+            s,
+            &|a, t| edge(a, t),
+            except,
+            floors,
+            limit,
+            ctx,
+        )
+        .is_some()
+        {
+            return None;
+        }
+        let (p, asked) = noted(&|a, t| edge(a, t), |e| work(j, e, except, floors, ctx));
+        Some((key, p, asked))
+    });
+    KEPT.with(|k| {
+        let mut k = k.borrow_mut();
+        let Some(k) = k.as_mut() else { return };
+        let settings = k.settings_of(s);
+        for ((j, except, floors, ctx), m) in items.iter().zip(made) {
+            let Some((key, plan, asked)) = m else {
+                continue;
+            };
+            plans.entry(key).or_default().push(PlanKept {
+                joint: (*j).clone(),
+                settings: Arc::clone(&settings),
+                except: (*except).clone(),
+                floors: (*floors).clone(),
+                limit,
+                ctx: ctx.clone(),
+                asked,
+                plan,
+            });
+        }
+        k.plans = plans;
+    });
+}
+
 /// [`crate::joints::joint_details_and_model`]'s answer by `work`, or the
 /// one kept for exactly this text, these joints and these libraries (the
 /// run's own: the same ones while its scope lives).
@@ -465,23 +550,98 @@ pub(crate) fn details(
     KEPT.with(|k| {
         let mut k = k.borrow_mut();
         let Some(k) = k.as_mut() else { return };
-        if text.len() > DETAILS_BYTES {
-            return;
-        }
-        while k.bytes + text.len() > DETAILS_BYTES {
-            let Some((old, n)) = k.order.pop_front() else {
-                break;
-            };
-            k.details.remove(&old);
-            k.bytes -= n;
-        }
-        if k.details.insert(key, Rc::new(r.clone())).is_none() {
-            k.order.push_back((key, text.len()));
-            k.bytes += text.len();
-        }
+        k.keep_details(key, text.len(), Arc::new(r.clone()));
     });
     r
 }
+
+impl Kept {
+    /// The joints in detail `r` of a text of `len` bytes kept under `key`,
+    /// the oldest let go first beyond [`DETAILS_BYTES`].
+    fn keep_details(&mut self, key: Key, len: usize, r: Arc<DetailsKept>) {
+        if len > DETAILS_BYTES || self.details.contains_key(&key) {
+            return;
+        }
+        while self.bytes + len > DETAILS_BYTES {
+            let Some((old, n)) = self.order.pop_front() else {
+                break;
+            };
+            self.details.remove(&old);
+            self.bytes -= n;
+        }
+        self.details.insert(key, r);
+        self.order.push_back((key, len));
+        self.bytes += len;
+    }
+
+    /// What another thread's run kept (`other`) added to this: its plans
+    /// after those kept here under the same key (in the order of the keys),
+    /// its joints in detail not kept here (in the order it kept them). A
+    /// kept answer is only ever given for exactly what it was made of, so
+    /// which of two equal ones is found changes nothing.
+    fn add(&mut self, other: Kept) {
+        let mut plans: Vec<(Key, Vec<PlanKept>)> = other.plans.into_iter().collect();
+        plans.sort_unstable_by_key(|(k, _)| *k);
+        for (k, v) in plans {
+            self.plans.entry(k).or_default().extend(v);
+        }
+        let Kept {
+            mut details, order, ..
+        } = other;
+        for (key, len) in order {
+            if let Some(r) = details.remove(&key) {
+                self.keep_details(key, len, r);
+            }
+        }
+    }
+}
+
+/// `other` and `mine` (O44 L35, 2026-12-06): `mine` on this thread and
+/// `other` at the same time on another, with what a run keeps
+/// ([`Scope`]): `other` starts with nothing kept and what it keeps is added
+/// to this thread's afterwards ([`Kept::add`]). For two pieces of work
+/// that read only what they are given — each the same answer as worked out
+/// one after the other (`mine` first: so on one thread, [`set_threads`]).
+pub(crate) fn beside<A: Send, B>(
+    other: impl FnOnce() -> A + Send,
+    mine: impl FnOnce() -> B,
+) -> (A, B) {
+    if threads() <= 1 {
+        let b = mine();
+        return (other(), b);
+    }
+    let kept_here = KEPT.with(|k| k.borrow().is_some());
+    std::thread::scope(|sc| {
+        // (A layout's whole run on that thread: the main thread's stack.)
+        let h = std::thread::Builder::new()
+            .stack_size(STACK)
+            .spawn_scoped(sc, move || {
+                if kept_here {
+                    KEPT.with(|k| *k.borrow_mut() = Some(Kept::default()));
+                }
+                let a = other();
+                (a, KEPT.with(|k| k.borrow_mut().take()))
+            })
+            .expect("a thread for the layout");
+        let b = mine();
+        let (a, theirs) = match h.join() {
+            Ok(x) => x,
+            Err(e) => std::panic::resume_unwind(e),
+        };
+        if let Some(theirs) = theirs {
+            KEPT.with(|k| {
+                if let Some(k) = k.borrow_mut().as_mut() {
+                    k.add(theirs);
+                }
+            });
+        }
+        (a, b)
+    })
+}
+
+/// The stack of [`beside`]'s other thread (bytes): as a program's main
+/// thread has, and more.
+const STACK: usize = 64 << 20;
 
 /// `f` of each of `items`, in their order — worked out side by side on the
 /// machine's cores ([`set_threads`]) where there are at least `least` of

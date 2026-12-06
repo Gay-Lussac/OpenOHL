@@ -7911,6 +7911,52 @@ only where it helps):
   tower laid out again), the rounds of writing 28 % (all on the main
   thread), the joints in detail 39 % (29 % side by side) and the plans
   24 % (18 % side by side).
+  The joints in detail kept in memory between rounds (question 2) were
+  built and measured: no gain, not kept.
+  **Decision (2026-12-06):** "Ok with recommendations" — on the three
+  questions the profile left:
+  1. The joints in detail kept between rounds gave no gain and are not
+     kept; a later attempt counts its hits and misses first.
+  2. The core looks a member's connection up by an index instead of going
+     through every connection (`StructureType::connection`,
+     `continuous_with`): speed only, the same results, with a test
+     comparing the index with the scan. **Built 2026-12-06** (in active
+     development, not approved yet;
+     [measured](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/performance.md#automatic-joint-layout-the-connection-index-and-the-layouts-and-plans-worked-side-by-side-o44-l35-2026-12-06)):
+     `StructureType::connection_index`, the connection notes and the
+     joints in detail read through it; every written file the same; the
+     run's processor time 10.5 % less, its clock time 8.6 % less.
+  3. Next for the clock time, in order: the L28 layout without the
+     far-out plates worked beside the first layout; then the guard's
+     plans and the clash rounds' replans worked side by side — each with
+     every written file the same byte for byte. The first **built
+     2026-12-06** (`memo::beside`): every written file the same, clock
+     time 12.9 % less, processor time 2.5 % more (the second layout no
+     longer finds the first one's kept plans).
+     The second **built 2026-12-06** (`guard_asks`, `memo::warm_each`):
+     every written file the same.
+
+  **Measured 2026-12-06**, steps 2–4 together against the run before
+  them, paired tower by tower in one sitting (the eight private towers,
+  default settings, `--threads 4`, two runs at a time; every written file
+  the same byte for byte, the structure checks the same):
+
+  | Tower (joints) | Processor s, before | after | Clock s, before | after |
+  |---|---:|---:|---:|---:|
+  | A (213) | 27 | 29 | 18 | 15 |
+  | B (1 006) | 335 | 301 | 238 | 169 |
+  | C (970) | 351 | 319 | 249 | 184 |
+  | D (922) | 418 | 380 | 299 | 232 |
+  | E (1 058) | 450 | 414 | 323 | 218 |
+  | F (899) | 393 | 358 | 276 | 208 |
+  | G (884) | 347 | 324 | 249 | 191 |
+  | H (900) | 394 | 359 | 278 | 215 |
+  | All | 2 714 | 2 484 (−8.5 %) | 1 931 | 1 431 (−25.9 %) |
+
+  Each step: the connection index −10.5 % processor, −8.6 % clock; the
+  second layout beside the first +2.5 % processor, −12.9 % clock; the
+  guard's and clash rounds' plans side by side about +2 % processor, −5 %
+  clock.
 - Not built yet, J6's rest: built-up members arriving (as the end, not
   what it bolts onto), holding bolts onto a built-up member's angle (a
   plate on its outer face).
