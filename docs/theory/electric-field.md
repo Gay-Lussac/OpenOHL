@@ -48,34 +48,43 @@ of these as an input; it chooses none of them for you.
 
 ## Inputs and parameters
 
-The window's names, in the order of its Setup tab. Defaults are those of
-a new window; the command line has the same defaults (its option in
-brackets). "Time" is the effect on how long a run takes.
+The window's names, in the order of its Setup tab (its three pages share
+them; the page that shows each in brackets: V the 3D volumes, P the 2D
+profiles, C the 2D cuts). Defaults are those of a new window; the command
+line has the same defaults (its option in brackets). "Time" is the effect
+on how long a run takes. Every setting in the window's words, with its
+range and a drawing: [the user guide](../user-guide/electric-field.md#every-setting-in-the-windows-order).
 
 | In the window | Default | Effect on the results | Effect on the time |
 |---|---|---|---|
-| **2 Scope** › weather case | the first case | the wires' places (sag, swing) as solved in it; for the NISV guide the case of the largest sag | a case not solved yet is solved first |
-| voltage between phases, per circuit (`--voltage C=KV`) | the system's highest operating voltage where the line gives one, else its nominal voltage, said as not on the safe side (the nominal is lower, so is the field in proportion; give the highest) | the field in proportion; each phase at it over \\( \sqrt3 \\) to earth, at its system's phase angle; **0 kV**: the circuit voltage-free (its wires at earth potential, like the earth wires) | none |
-| Model: **3D** / 2D (`--two-d`) | 3D | 3D: the wires as solved (sag, line angles, the line's length), the jumpers, the ground under the line; 2D: infinite straight wires over level ground at the profile | 2D: a moment; 3D: seconds to minutes |
-| Jumpers: carry their phase's charge | on | near the structures; off: left out (**not conservative** there) | a few more pieces |
-| Ground: **tiled floor** / plane under each point (`--plane`) | tiled floor | the floor follows hollows and ridges; the plane read the largest field up to 8 % low on bumps (**not conservative**) and up to 24 % high in a hollow | the floor: about a second per profile; the plane: none |
-| tiles: profiles and points (`--tile`) | 2 m | the floor's fine tiles; from 4 m to 2 m the profiles moved 1–3 % | grows with the tiles' number squared to cubed (1 m: about 8 times 2 m) |
-| tiles: cuts (`--cut-tile`) | 8 m | 8 m: within 2.8 % of the largest value on even ground (16 m: 8.3 %, 4 m: 0.16 %) | as above |
-| tiles: volumes (`--volume-tile`) | 8 m | as for cuts | as above; the floor of a long run of spans may exceed 2 GB (refused, said before Run) |
+| **Page**: 3D volumes / 2D profiles / 2D cuts | 2D profiles | what Run computes: the volumes, the profiles and given points, or the cuts | each page alone |
+| **2 Scope** › Weather case ([below](#the-weather-case-and-the-wires-height)) | the case shown in the views when the window opens, then the one kept | the wires' places (sag, swing) as solved in it; for the NISV guide the case of the largest sag | a case not solved yet is solved first |
+| Wires by, Per electrical system | each section's own calculation; as above | the calculation (e.g. *Max sag*) and a system's own case: where each wire hangs | a solve per case and calculation |
+| Ground from ([below](#where-the-ground-comes-from)) | the surface of the checks | the ground under the profiles, cuts, volumes and the tiles | the survey's points: some seconds to read |
+| Voltage between phases, per circuit (`--voltage C=KV`; [below](#the-voltage)) | the system's highest operating voltage where the line gives one, else its nominal voltage, said as not on the safe side (the nominal is lower, so is the field in proportion; give the highest) | the field in proportion; each phase at it over \\( \sqrt3 \\) to earth, at its system's phase angle; **0 kV**: the circuit voltage-free (its wires at earth potential, like the earth wires) | none |
+| Limit [kV/m] ([below](#the-limit-and-the-margin)) | none (5 kV/m when ticked) | the margin at every point | none |
+| Points from CSV… (P) | none | the field at each point: x, y and z (elevation) or height (above the ground), optionally a name | one floor per group of points near one another |
+| Buildings (C) | none | the cuts and places a buildings preset handed over | as their cuts |
+| **3 What and where** › Method (P; C: from the 3D model only) | from the 3D model (`--two-d`: 2D) | 3D: the wires as solved (sag, line angles, the line's length), the jumpers, the ground under the line; 2D: infinite straight wires over level ground at the profile ([The 2D model](#the-2d-model)) | 2D: a moment; 3D: seconds to minutes |
+| the span table | spans on an alignment ticked, others not | where profiles, cuts and volumes are computed | in proportion to the spans |
+| Profiles (P; [below](#the-profiles-place-along-the-span)) | at each ticked span's lowest point | the place: the lowest point of the span's lowest phase conductor; *beside its structures* (10 m into the span from each); *one span* (its lowest point or a place 0–1 along it) | one floor and one row of points per profile |
+| Across: ± / every / at (P; [below](#the-profiles-height-above-the-ground)) | ± 50 m, every 1 m, at 1 m above the ground | the profile's width, its points' spacing and height | in proportion to the points |
+| 2D cuts at (+ station, in the table; C) | none | a cut at mid-span, at the span's lowest point or at a distance from its first structure | one floor and one grid per cut |
+| Cut size: ± / every / up to (C) | ± 60 m, every 1 m, up to 10 m over the highest wire | the cut's size and grid | in proportion to the points |
+| Volume size: ± / every (Volume ticked in the table; V) | ± 50 m, every 2 m | the box's width; how closely the surfaces follow their levels (measured after each run) | halving the step takes 4 to 8 times as long |
+| Surface gradient (P, C) | on | the conductor surface gradient at each profiled span's lowest point and ends ([Conductor surface gradient](surface-gradient.md)); no field value changes | some milliseconds per cross-section |
+| **4 Model** › Jumpers: carry their phase's charge ([below](#the-jumpers)) | on | near the structures; off: left out (**NOT ON THE SAFE SIDE** there) | a few more pieces |
+| Stretches per span ([below](#where-along-the-span-the-stretches)) | 24 | how closely the charge follows the sag along the span | hardly any |
+| Ground: **tiled floor** / plane under each point (`--plane`; [below](#the-ground)) | tiled floor | the floor follows hollows and ridges; the plane read the largest field up to 8 % low on bumps (**NOT ON THE SAFE SIDE**) and up to 24 % high in a hollow | the floor: about a second per profile; the plane: none |
+| tiles: profiles and points (P, `--tile`) | 2 m | the floor's fine tiles; from 4 m to 2 m the profiles moved 1–3 % | grows with the tiles' number squared to cubed (1 m: about 8 times 2 m) |
+| tiles: cuts (C, `--cut-tile`) | 8 m | 8 m: within 2.8 % of the largest value on even ground (16 m: 8.3 %, 4 m: 0.16 %) | as above |
+| tiles: volumes (V, `--volume-tile`), reaching | 8 m, 100 m | as for cuts; how far the floor reaches beyond the volume | as above; the floor of a long run of spans is laid in parts |
 | fitted over ± (plane only, `--ground-radius`) | 10 m | the plane's slope: short follows the ground right under the point (a bank, a ditch), long the slope at large | none |
-| Limit: given | none | the margin at every point | none |
-| Points from CSV… | none | the field at each point: x, y and z (elevation) or height (above the ground), optionally a name | one floor per group of points near one another |
-| **3 Spans** › the span table | spans on an alignment ticked, others not | where profiles, cuts and volumes are computed | in proportion to the spans |
-| Profiles | at each ticked span's lowest point | the place: the lowest point of the span's lowest phase conductor; *beside its structures* (10 m into the span from each); *one span* (its lowest point or a place 0–1 along it) | one floor and one row of points per profile |
-| Across: ± / every / at | ± 50 m, every 1 m, at 1 m above the ground | the profile's width, its points' spacing and height | in proportion to the points |
-| 2D cuts at (+ station, in the table) | none | a cut at mid-span, at the span's lowest point or at a distance from its first structure | one floor and one grid per cut |
-| 2D cuts: ± / every / up to | ± 60 m, every 0.5 m, up to 10 m over the highest wire | the cut's size and grid | in proportion to the points |
-| Volumes: every (Volume ticked in the table) | 2 m | how closely the surfaces follow their levels (measured after each run) | halving the step takes 4 to 8 times as long |
-| **4 Model** › Structures' steel: earthed (`--steel`) | off | lowers the field near the structures, raises it at the steel; on the tiled floor only | a profile beside two structures adds their pieces to the floor's system |
-| Wire pieces: as solved / at most | as solved | how far a wire lies off its straight pieces (millimetres); the field moves by about that over the distance | in proportion to the pieces |
-| **5 Views and levels** › levels | 1 and 5 kV/m on, 10 kV/m off | drawing only: the isolines and isosurfaces; none is a limit | each level a little |
-| colour the cuts by band | on | drawing only | none |
-| Cross-sections: also in any cross-section panel I open | off (0.5 m when on) | the field in the plane of each cross-section view opened, after a run | per view opened |
+| Structures' steel: earthed (`--steel`; [below](#the-structures-steel-optional)) | off | lowers the field near the structures, raises it at the steel; on the tiled floor only | a profile beside two structures adds their pieces to the floor's system |
+| Wire pieces: as solved / at most ([below](#the-pieces)) | as solved (1 m when chosen) | how far a wire lies off its straight pieces (millimetres); the field moves by about that over the distance | in proportion to the pieces |
+| **5 Views and levels** (V, C) › Levels drawn [kV/m] ([below](#the-views-and-their-levels)) | 1 and 5 kV/m on, 10 kV/m off | drawing only: the isolines and isosurfaces; none is a limit | each level a little |
+| colour the cuts by band (C) | on | drawing only | none |
+| Cross-sections: also in any cross-section panel I open (C) | off (every 1 m when ticked) | the field in the plane of each cross-section view opened, after a run | per view opened |
 
 The window says the time of each choice before Run, at the speed of the
 last run on this computer (before a first run: a short measurement).
@@ -108,12 +117,40 @@ cloud even when a surface of the checks exists).
    lies off its level is measured ([magnetic field: cuts, volumes and
    what they are drawn with](magnetic-field.md#cuts-volumes-and-what-they-are-drawn-with)).
 
+## The weather case and the wires' height
+
+*Weather case*, *Wires by* and *Per electrical system* (2 Scope) say
+where the wires hang: the line is solved in the case, each section by
+its own calculation or by the one chosen (e.g. *Max sag*), a system (or
+the earth wires) in a case of its own if asked; each case and
+calculation is solved once for the run. Nothing else of the case enters
+the field: only the wires' places.
+
+The field under a line grows fast as the wires come down. Computed in
+2D for an invented double circuit (the drawing's numbers, by
+`tools/field_figures.py`): 1 m above level ground the largest E is
+2.2 kV/m with the lowest phase 15 m up and 3.5 kV/m at 12 m; B (the
+magnetic field, same line) 6.4 µT and 10.0 µT.
+
+![Two plots against the lowest phase's height above the ground, 10 to 25 m: the largest electric field and the largest magnetic flux density 1 m above the ground, both falling steeply as the wires rise](../images/fields/fields-clearance.svg)
+
+The NISV guide asks for the electric field at the largest sag, the wires'
+places from the approved profiles (BAFU 2007, 8.7.3, p. 74); in the
+program that is the weather case (and calculation) of the largest sag —
+yours to choose, none is chosen for you. **The case is the user's
+choice**: a case with a smaller sag than the largest gives a lower field
+under the line, **NOT ON THE SAFE SIDE** for a limit checked at the
+largest sag — left out is the sag the line can reach; it can be unsafe
+because the wires then hang lower and the field below them is higher;
+what makes it safe is the case (or *Wires by* calculation) of the largest
+sag, e.g. *Max sag*.
+
 ## The charges
 
 ![Two wires above a perfectly conducting ground and their images below it; d_ij between the wires and D'_ij from one wire to the other's image give the potential coefficients; q = P^-1 V; the field at a point from the charges and the images](../images/theory/e-images.svg)
 
 The charges come from the cross-section where they are (decided 2026-10-31; the [line parameters](line-parameters.md)' cross-section,
-each bundle as its equivalent wire):
+each bundle as its equivalent wire, [below](#a-bundle-as-one-equivalent-wire)):
 
 \\[ \underline q = P^{-1}\,\underline V \\]
 
@@ -126,26 +163,84 @@ each bundle as its equivalent wire):
   angle (L1 0°, L2 −120°, L3 +120° unless the system gives others). Every
   earth wire is at zero: it takes the charge that keeps it there.
 - Each frequency is solved apart, the phases of the others at zero.
-- **The voltage** per circuit (since 2026-11-11), in this order: the one
-  given for the run; else its system's **highest operating voltage**
-  \\( U_m \\), where the line gives one (the system's `highest_voltage_kv`,
-  the user's value — the program holds no table of such voltages and
-  fills none in); else its system's **nominal voltage** \\( U_n \\). The
-  charges, and with them the field at every point, are linear in the
-  voltages:
-  \\[ E(U_m) = \frac{U_m}{U_n}\,E(U_n) \ge E(U_n) \\]
-  for a line whose circuits are all raised by the same ratio. So a
-  result at the nominal voltage is **NOT ON THE SAFE SIDE** wherever the
-  line runs above it: the result says "NOT ON THE SAFE SIDE: nominal
-  voltage used for … ; the highest operating voltage gives a higher
-  field (give it with the system, or a voltage for this run)", naming
-  the circuits, and every result says which voltage each
-  circuit was computed at and where it comes from ("voltages used,
-  between phases: …"). An ordinance may ask the highest operating
-  voltage (the NISV guide does). A circuit given 0 kV is voltage-free:
-  its wires at earth potential, carrying the charges that keep them
-  there. Test: `the_highest_operating_voltage_is_used_where_given` (1.1
-  times the voltage: 1.1 times the field, to 10⁻⁹).
+
+### The voltage
+
+*Voltage between phases* per circuit (2 Scope; since 2026-11-11), in
+this order: the one given for the run; else its system's **highest
+operating voltage** \\( U_m \\), where the line gives one (the system's
+`highest_voltage_kv`, the user's value — the program holds no table of
+such voltages and fills none in); else its system's **nominal voltage**
+\\( U_n \\). The charges, and with them the field at every point, are
+linear in the voltages:
+
+\\[ E(U_m) = \frac{U_m}{U_n}\,E(U_n) \ge E(U_n) \\]
+
+for a line whose circuits are all raised by the same ratio. So a result
+at the nominal voltage is **NOT ON THE SAFE SIDE** wherever the line runs
+above it — left out is the margin between the nominal and the highest
+operating voltage; it can be unsafe because the field grows in
+proportion to the voltage; what makes it safe is the highest operating
+voltage, given with the system (Line › Sections › Electrical systems, *max kV*) or
+typed for the run. The result says "NOT ON THE SAFE SIDE: nominal voltage
+used for … ; the highest operating voltage gives a higher field (give it
+with the system, or a voltage for this run)", naming the circuits, and
+every result says which voltage each circuit was computed at and where it
+comes from ("voltages used, between phases: …"). The NISV guide asks for
+the highest operating voltage (BAFU 2007, 8.7.3, p. 74: for a 380 kV line
+420 kV). A circuit given 0 kV is voltage-free: its wires at earth
+potential, carrying the charges that keep them there. A DC system is left
+out (said). Test: `the_highest_operating_voltage_is_used_where_given`
+(1.1 times the voltage: 1.1 times the field, to 10⁻⁹).
+
+### The phase arrangement and a circuit voltage-free
+
+Which phase hangs where is the line's (its sections' phases and its
+systems' phase angles, Line › Sections › Electrical systems); the window computes
+the arrangement as modelled and has no setting of its own for it. On a
+line of two or more circuits of one frequency the circuits' fields add or
+partly cancel by their arrangement (BAFU 2007, 8.4.1, p. 64). Computed in
+2D for an invented double circuit (`tools/field_figures.py`), 1 m above
+level ground: with the right circuit's phases alike to the left's the
+largest E is 4.62 kV/m, with them reversed 2.22 kV/m.
+
+![Two plots across the line 1 m above the ground for an invented double circuit: left the magnetic flux density with the phases alike and reversed, lower away from the line when reversed; right the electric field alike, reversed, and reversed with the right circuit voltage-free, which is higher than reversed with both at voltage](../images/fields/fields-phasing.svg)
+
+With a compensating arrangement, a circuit switched off (or at a lower
+voltage) no longer compensates: the field rises — in the drawing 2.97
+kV/m with the right circuit voltage-free against 2.22 kV/m with both at
+voltage. The NISV guide therefore asks, on a line whose arrangement
+compensates the electric field, one circuit (or more) modelled
+voltage-free and earthed, the one that gives the highest field at the
+place (BAFU 2007, 8.7.3, p. 74, and 8.7.5, p. 75). In the window: that
+circuit's *Voltage between phases* 0 kV (its wires then at earth
+potential); which circuit governs is found by computing each — none is
+chosen for you.
+
+### A bundle as one equivalent wire
+
+For the charges every bundle is one wire at its centre carrying the
+bundle's whole charge, of the equivalent radius (the line parameters'
+[bundle](line-parameters.md#bundles), `ohl_electrical::matrices::bundle`)
+
+\\[ r_{eq} = \sqrt[n]{n\,r\,R^{\,n-1}}, \qquad R = \frac{s}{2\sin(\pi/n)} \\]
+
+for \\( n \\) subconductors of radius \\( r \\), \\( s \\) apart on a
+circle of radius \\( R \\). In the 3D model the charge is then shared
+equally by the subconductors, each drawn where it hangs.
+
+![Left: four subconductors on a circle of radius R, s apart; right: the one equivalent wire of radius r_eq at the centre carrying the bundle's whole charge; away from the bundle the two give the same field, at the subconductors' surface they do not](../images/fields/fields-bundle.svg)
+
+Away from the bundle the two are the same field: computed for a bundle
+of four 15 m above level ground (the drawing), 1 m below it they differ
+by under 1 %, 1 m above the ground by under 0.001 %. At the
+subconductors' surface they do not, so the **conductor surface gradient**
+takes every subconductor ([Conductor surface
+gradient](surface-gradient.md)). **Assumption**: the charge shared
+equally (exact for a regular bundle by symmetry, close for others);
+neither conservative nor not.
+
+### Where along the span: the stretches
 
 **Where along the span.** In 2D the profile's or point's own
 cross-section. In 3D each span is cut into **stretches** along its
@@ -208,18 +303,28 @@ piece's line to \\( p \\) (length \\( \rho \\)), \\( \vec r_a = p - a \\),
 \\( \lambda/(2\pi\varepsilon_0\rho) \\) and against the integral
 evaluated numerically (Simpson, \\( 10^{-8} \\)).
 
-- **The pieces** are the solver's (some 64 per span), or shorter on
-  request (*Wire pieces: at most*). Each piece's field is exact; the
-  only error is how far the wire curves away from its pieces (the
-  sagitta, millimetres; it falls with the square of the piece's length).
-  The field moves by about that share of the distance (0.04 % at 10 m).
-  Neither conservative nor not. The same pieces and the same sum as for
-  the [magnetic field](magnetic-field.md#the-3d-model) (each vertex's
-  distance once, blocks of 64 points, all cores).
-- **The jumpers** (on by default): a jumper at a section's end carries
-  the charge per metre of that section's end span (its mean
-  cross-section). A jumper not at a section's end is left out, said. Off:
-  all are left out — **not conservative** near the structures.
+### The pieces
+
+*Wire pieces* (4 Model): the solver's pieces (some 64 per span), or
+shorter on request (*at most*, 0.1–50 m). Each piece's field is exact;
+the only error is how far the wire curves away from its pieces (the
+sagitta, millimetres; it falls with the square of the piece's length).
+The field moves by about that share of the distance (0.04 % at 10 m).
+Neither conservative nor not. The same pieces and the same sum as for
+the [magnetic field](magnetic-field.md#the-pieces) (each vertex's
+distance once, blocks of 64 points, all cores).
+
+![A sagging wire and the chords between the solver's points, the sagitta between a chord and the wire; one piece cut into three, the new points on the curve](../images/theory/field-pieces.svg)
+
+### The jumpers
+
+*Jumpers* (4 Model, on by default): a jumper at a section's end carries
+the charge per metre of that section's end span (its mean
+cross-section). A jumper not at a section's end is left out, said. Off:
+all are left out — **NOT ON THE SAFE SIDE** near the structures: left
+out is the jumpers' charge; it can be unsafe because their field near
+the structure (below a jumper, beside the tower) is then missing; what
+makes it safe is to keep them on (the default).
 
 ## The ground
 
@@ -327,15 +432,23 @@ tiles:
   cut's floor has converged at 8 m (its largest values are near the
   wires, where the floor counts least), finer tiles only take longer.
   The defaults kept on that ground.
-- **The ground's elevation** — *Ground from* (2 Scope): the **surface of the checks** (Line › Terrain; the
-  default), any **terrain surface** (TIN layer) of the project, or the
-  **survey's ground points** — the point cloud's classes with the role
-  *ground* within a distance of the spans (250 m by default), the lowest
-  per metre, made into a surface for the run (said in the notes). The
-  tiles take their corners' elevations from it; the profiles their
-  height above the ground; the cuts and volumes their bottom. Without
-  any, straight between the structures' feet and level across
-  (**Simplification**).
+
+### Where the ground comes from
+
+*Ground from* (2 Scope): the **surface of the checks** (Line › Terrain;
+the default), any **terrain surface** (TIN layer) of the project, or the
+**survey's ground points** — the point cloud's classes with the role
+*ground* within a distance of the spans (250 m by default, 20–2 000 m),
+the lowest per metre, made into a surface for the run (said in the
+notes). The tiles take their corners' elevations from it; the profiles
+their height above the ground; the cuts and volumes their bottom.
+Without any, straight between the structures' feet and level across
+(**Simplification**, said in the notes; neither conservative nor not in
+general — under a span over a hollow the ground is then too high, the
+profile nearer the wires, the field higher; over a ridge the reverse).
+The NISV guide lets the topography be approximated by a tilted plane
+with the slope at the place (BAFU 2007, 8.7.5, p. 75): the plane under
+each point does that; the tiled floor follows the terrain itself.
 
 ### The structures' steel (optional)
 
@@ -359,9 +472,14 @@ Off by default; only on the tiled floor in 3D.
   the field.
 - **Left out** (the default), the field near the ground beside a
   structure reads high — **conservative**; at the steel itself, low —
-  **not conservative**. On a real line with stick drawings (about 6
-  members per structure) it changed a profile 12 m from a mast by
-  0.1 %; with lattice members, more.
+  **NOT ON THE SAFE SIDE** there: left out is the steel at earth
+  potential, which draws the field onto itself; it can be unsafe at the
+  members (a climber's place, not a ground level one), where the real
+  field is higher; what makes it safe is *Structures' steel: earthed*
+  (structures at detail level 2 or 3, or with a stick drawing). On a
+  real line with stick drawings (about 6 members per structure) it
+  changed a profile 12 m from a mast by 0.1 %; with lattice members,
+  more.
 - Not with the plane under each point (the steel would be solved again
   at every point) nor in 2D (said).
 
@@ -423,7 +541,11 @@ sides shield it, which a plane cannot see — by 24 % at the largest and
 tenfold at the bottom (**conservative** there).
 
 So the plane under each point **underestimates the largest field by up
-to some 8 % on the real line's bumps and slopes — not conservative** —
+to some 8 % on the real line's bumps and slopes — NOT ON THE SAFE SIDE**
+(left out is the terrain's shape beyond the plane fitted under the
+point; it can be unsafe on a bump or a ridge, which raises the field the
+plane cannot see; what makes it safe is the tiled floor, the default, or
+on uneven ground a margin of more than the 8 % measured here) —
 and overestimates in hollows (conservative), and differs locally by
 5–30 % of the largest value (more where the field is weak: a bump of
 the ground raises the field on it, a hollow lowers it, which a plane
@@ -443,8 +565,14 @@ image. The charges are the cross-section's own (above). Quick, and
 exactly the textbook case — but it assumes every span infinitely long,
 straight and over level ground: the sag along the span, line angles,
 jumpers, the terrain and the steel are not seen. Under the lowest point
-of a long level span it is close to 3D (see Validation). Cuts and volumes
-are 3D only.
+of a long level span it is close to 3D (see Validation); the NISV guide
+finds 2D generally enough for the electric field (BAFU 2007, 8.7.5,
+p. 75). **NOT ON THE SAFE SIDE** near a line angle, a structure or on
+sloping ground (said under the choice and above its results): left out
+are the other span's wires at an angle, the jumpers and the terrain's
+slope; it can be unsafe because there they can raise the field above the
+straight, level case; what makes it safe is the 3D model (the default).
+Cuts and volumes are 3D only.
 
 Tested: one wire over level ground, the field at the ground below it
 \\( q/(\pi\varepsilon_0 h) \\), in 2D and from a long 3D wire with its
@@ -462,8 +590,10 @@ come from the window's weather case and calculation, or a system's own
 temperature, the earth wires at the air's); each case and calculation
 solved once.
 
+![Left, a cross-section: the profile's row of points at a height above the ground, the cut's grid up to some metres over the highest wire; right, in plan: the profile at the span's lowest point, a cut at a station, the volume's box](../images/fields/fields-where.svg)
+
 - **Profiles** are square to the span's axis, at the span's lowest point
-  by default.
+  by default ([below](#the-profiles-place-along-the-span)).
 - **Cuts** are vertical planes at a **station of an alignment**,
   perpendicular to it; at an angle point along the bisector, as a
   structure stands. The same plane as the cross-section view
@@ -487,6 +617,74 @@ solved once.
   same approximation as elsewhere in that volume, said in the later
   volume's note.
 
+### The profile's place along the span
+
+*Profiles* (3 What and where): at each ticked span's **lowest point** —
+the lowest point of its lowest phase conductor, where the wires come
+nearest the ground on level ground; on sloping ground it lies off the
+middle, towards the lower structure — or **beside its structures** (a
+distance into each span from both its structures, 10 m by default; a span
+not twice as long: its middle), or **one span** at its lowest point or a
+place 0–1 along it from its first structure. The NISV guide asks for the
+accessible place of the largest field: usually under the line where it
+is lowest above the ground, in level country at mid-span, on hilly ground
+to be found from the profiles (BAFU 2007, 8.7.4, p. 74). Over uneven
+ground the lowest point of the wire is not always where the wire is
+nearest the ground: **profiles at the lowest point only are NOT ON THE
+SAFE SIDE on uneven ground** — left out are the other places along the
+span; it can be unsafe where the ground rises under the span (a knoll, a
+bank) and comes nearer the wires than at the wire's lowest point; what
+makes it safe is a profile there (*one span* at that place, or a cut) or
+a volume over the span.
+
+![A span between two structures on sloping ground: its lowest point off the middle towards the lower structure, the profiles there by default, beside the structures a distance d into the span, a cut at mid-span, and the span's mean height above the lowest point](../images/fields/fields-stations.svg)
+
+### The profile's height above the ground
+
+*at [m] above the ground* (*Across*, 3 What and where; 1 m by default,
+0–200 m): every point of a profile stands that high above the ground
+under it (*Ground from*). Higher points lie nearer the wires: the field
+under the line grows. Computed in 2D for the invented double circuit of
+the drawings, the largest E at 1 m 2.22 kV/m, at 1.5 m 2.26 kV/m, at 2 m
+2.31 kV/m. The NISV guide asks for 1 m above the accessible ground in the
+open (BAFU 2007, 8.7.4, p. 74; 8.7.5, p. 75) — the default; the height an
+ordinance asks is yours to set.
+
+![Two plots across the line for an invented double circuit at 1 m, 1.5 m and 2 m above level ground: the electric field and the magnetic flux density, both higher under the line the higher the points](../images/fields/fields-height.svg)
+
+*Across ± [m], every [m]*: the profile's half width (50 m by default) and
+its points' step (1 m). Every point is computed in full; a finer step
+only adds points (the largest value between two points can lie up to half
+a step away from the one listed).
+
+### The limit and the margin
+
+*Limit [kV/m]* (2 Scope): optional, none built in. At every point of a
+profile, a given point and a cut the margin is
+
+\\[ m = E_{limit} - E \\]
+
+(kV/m; below zero in red: the field is above the limit). On a profile the
+largest value and its margin are listed. The margin is computed at the
+points only: between them the field can be higher by what the step
+leaves out.
+
+![A profile of a field across the line with a limit dashed: the margin at a point as the limit minus the value, and the stretch of the profile at or above the limit](../images/fields/fields-limit.svg)
+
+### The views and their levels
+
+*Levels drawn [kV/m]* (5 Views and levels): the values at which a cut's
+isolines and a volume's surfaces are drawn (1 and 5 kV/m by default,
+10 kV/m listed but not drawn); display only, none is a limit. How they
+are drawn between the points, and how far a drawing lies off its level
+(measured after each run), is the magnetic field's: [Cuts, volumes and
+what they are drawn with](magnetic-field.md#cuts-volumes-and-what-they-are-drawn-with).
+*colour the cuts by band* fills a cut's cells in the colour of the
+highest level at or below their value; *Cross-sections: also in any
+cross-section panel I open, every [m]* computes, after a run, the field
+in the plane of every cross-section panel opened, from the run's charges
+(a cut of ±50 m by 70 m).
+
 **The conductor surface gradient** (the field at a subconductor's
 surface, for the corona noise; 2026-11-04, 2D only) is a calculation of
 its own, a charge simulation round every subconductor: [Conductor surface
@@ -498,14 +696,16 @@ the field away from the wires, not at their surface.
 | Choice | Why | Effect on the result |
 |---|---|---|
 | Charges from the cross-section where they are (24 stretches per span in 3D, a setting) | the charge follows the sag; the span's mean read 3.6 % low at mid-span | neither; replaced a **not conservative** choice |
-| The tiled floor by default | it follows hollows and ridges; the plane read up to 8 % low on bumps | neither (its error: the tiles, under 3 % at 8 m) |
+| The tiled floor by default | it follows hollows and ridges; the plane read up to 8 % low on bumps (**NOT ON THE SAFE SIDE**, [above](#the-plane-against-the-tiled-floor)) | neither (its error: the tiles, under 3 % at 8 m) |
+| 1 m above the ground, at each span's lowest point, by default | the NISV guide's place and height (8.7.4) | at the lowest point only: **NOT ON THE SAFE SIDE** on uneven ground ([above](#the-profiles-place-along-the-span)) |
+| The phase arrangement and the voltages as given | the line's arrangement is the line's; a voltage-free circuit is the user's to set (0 kV) | neither; the governing case (a circuit voltage-free) is the user's ([above](#the-phase-arrangement-and-a-circuit-voltage-free)) |
 | Fine tiles 2 m at profiles, 8 m under cuts and volumes | profiles are where limits are checked; cuts and volumes cover far more ground | cuts and volumes within some 3 % of the largest value on even ground |
 | A floor over 2 GB refused | laptops of 16 to 32 GB; swapping would stall the computer | none (a run is refused, said) |
-| The structures' steel off by default | it needs members (detail level 2 or 3) and time; it lowers the field beside the structures | **conservative** beside a structure, **not conservative** at the steel |
+| The structures' steel off by default | it needs members (detail level 2 or 3) and time; it lowers the field beside the structures | **conservative** beside a structure; **NOT ON THE SAFE SIDE** at the steel itself ([above](#the-structures-steel-optional): tick *Structures' steel* there) |
 | The nominal voltage when neither a voltage for the run nor the system's highest operating voltage is given | a value is needed; the highest operating voltage is the user's to give (no table of them is built in) | **NOT ON THE SAFE SIDE**, said in the result with the circuits concerned: the field is lower by \\( U_n / U_m \\) |
-| The jumpers on by default | they carry the phase's charge near the structures | off: **not conservative** near the structures |
-| Trees, buildings, people not modelled | not in the model | **conservative** away from them, **not conservative** at their tops |
-| DC systems left out | a static field with space charge needs another method | **not conservative** near a DC system (said) |
+| The jumpers on by default | they carry the phase's charge near the structures | off: **NOT ON THE SAFE SIDE** near the structures ([above](#the-jumpers): keep them on) |
+| Trees, buildings, people not modelled | not in the model | **conservative** away from them; **NOT ON THE SAFE SIDE** at their tops ([below](#what-is-left-out)) |
+| DC systems left out | a static field with space charge needs another method | **NOT ON THE SAFE SIDE** near a DC system (said; [below](#what-is-left-out)) |
 
 ## Validation
 
@@ -674,12 +874,12 @@ Electric field window on an offline working set's file).
   drawn with them: a point is inside one or the other where the larger
   of the two fields is at or above the level, so the union is the
   larger of the two, as at a profile. Its run is cut into stretches of
-  \( 2 \cdot 4\,	ext{m} / 0.15 pprox 53 \) m, each with its own system
+  \\( 2 \cdot 4\,\text{m} / 0.15 \approx 53 \\) m, each with its own system
   centred on the run at its middle (`ohl_scope::electric::JointAlong`,
   solved once, when a point of it is first asked); every lattice point
   takes its stretch's system. Along the run a point lies at most 26.7 m
   from its system's middle, where the pieces are still the shortest
-  (\( 0.15 \cdot 26.7 = 4 \) m): it sees the wires near it cut as finely
+  (\\( 0.15 \cdot 26.7 = 4 \\) m): it sees the wires near it cut as finely
   as a profile's middle does. Points to the side of the run take the
   system as a profile's points to the side of the axis do (the same
   model; tested: a stretch's values equal, to the bit, a profile
@@ -701,12 +901,23 @@ below the parts added by size.
 ## What is left out
 
 - **Trees, buildings, fences and people.** Earthed objects shield the
-  field: the field computed is **conservative** away from them and **not
-  conservative** at their tops, where it concentrates. A building drawn
-  in a cut or a cross-section view is shown, not modelled.
+  field: the field computed is **conservative** away from them and **NOT
+  ON THE SAFE SIDE** at their tops — left out is the object, earthed,
+  which draws the field onto itself; it can be unsafe on a roof terrace,
+  a balcony or a tree top near the line, where the real field is higher
+  than the open-ground value at that height; no setting models it, so
+  what makes it safe is a separate assessment there (the NISV guide names
+  balconies and roof terraces, 8.7.4, footnote 38, p. 74) or a margin. A
+  building drawn in a cut or a cross-section view is shown, not modelled.
+  Inside buildings the field is much weaker (the same footnote).
 - **The structures' steel** unless asked (above).
 - **The earth's resistivity**: the ground is a perfect conductor.
-- **Space charge and corona**; DC systems.
+- **Space charge and corona**; **DC systems** — **NOT ON THE SAFE SIDE**
+  near a DC system: left out is its static field (with space charge it
+  needs another method); it can be unsafe because that field is then
+  missing from the result; what makes it safe is a separate calculation
+  of the DC system's field (the result says which systems were left
+  out).
 - **The charges' change by the steel** (the line's charges as without
   it).
 - **Other lines** (crossings, parallel lines): in the line's own model
