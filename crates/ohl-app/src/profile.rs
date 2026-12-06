@@ -293,6 +293,7 @@ fn corridor(model: &Model, centre: &[[f64; 3]], length: f64, depth: f64) -> Buil
             length,
             centreline: Vec::new(),
             stations: Vec::new(),
+            stationings: Vec::new(),
             structures: Vec::new(),
             ground: Vec::new(),
             sides: Vec::new(),
@@ -429,6 +430,9 @@ fn shifted(mut b: Built, ds: f64) -> Built {
     for s in &mut d.stations {
         s.station += ds;
     }
+    for s in &mut d.stationings {
+        s.0 += ds;
+    }
     for m in &mut d.markers {
         m.0[0] += ds;
     }
@@ -477,6 +481,7 @@ fn joined(parts: Vec<(String, Built)>) -> Option<Built> {
         d.length += e.length;
         d.centreline.extend(e.centreline);
         d.stations.extend(e.stations);
+        d.stationings.extend(e.stationings);
         d.structures.extend(e.structures);
         d.ground.extend(e.ground);
         for (off, prof) in e.sides {
@@ -1525,8 +1530,8 @@ impl ProfileView {
             format!(
                 "{} — stations {} to {}, {}",
                 d.name,
-                ohl_drawing::format_station(s0.max(0.0)),
-                ohl_drawing::format_station(s1.min(d.length)),
+                d.station_text(s0.max(0.0)),
+                d.station_text(s1.min(d.length)),
                 match ratio {
                     Some(k) => format!("aspect 1:{} (heights ×{})", ratio_text(k), ratio_text(k)),
                     None => "heights not to scale".into(),

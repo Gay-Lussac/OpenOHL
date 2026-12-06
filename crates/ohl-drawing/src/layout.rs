@@ -9,7 +9,7 @@
 use crate::furniture;
 use crate::model::{Anchor, Circle, Clip, Color, Drawing, Item, Layer, Path, Pen, Text};
 use crate::style::Sample;
-use crate::{ElevationPlace, Options, Page, RouteDrawing, format_station, nice_step};
+use crate::{ElevationPlace, Options, Page, RouteDrawing, nice_step};
 
 /// A stretch of the profile drawn with its own height range: the whole
 /// profile, or one of the parts of a sheet whose datum is **stepped**
@@ -388,8 +388,8 @@ pub(crate) fn fit(
                 warnings.push(format!(
                     "the ground and the wires' lowest points of {}–{} need {:.0} mm of height at 1:{}, the panel \
                      has {:.0} mm: {how}",
-                    format_station(a),
-                    format_station(stops[j].0),
+                    d.station_text(a),
+                    d.station_text(stops[j].0),
                     needed(r),
                     o.vertical_scale,
                     avail
@@ -403,7 +403,7 @@ pub(crate) fn fit(
             let at = stops
                 .iter()
                 .find(|s| (s.0 - w[1].s0).abs() < 1e-6)
-                .map_or_else(|| format_station(w[1].s0), |s| s.1.clone());
+                .map_or_else(|| d.station_text(w[1].s0), |s| s.1.clone());
             warnings.push(format!(
                 "datum stepped at {at} ({:+.0} m): the ground and the wires' lowest points of \
                  the sheet need \
@@ -1043,7 +1043,7 @@ fn draw(items: &mut Vec<Item>, d: &RouteDrawing, o: &Options, f: &Frame) {
     // Station grid in both panels, labels under the profile (and its
     // bands).
     let s_step = nice_step((s1 - s0).max(1.0), (f.width() / 40.0).max(1.0));
-    for s in ticks(s0, s1, s_step) {
+    for s in d.station_ticks(s0, s1, s_step) {
         let x = f.x(s);
         if f.plan {
             items.push(path(
@@ -1065,7 +1065,7 @@ fn draw(items: &mut Vec<Item>, d: &RouteDrawing, o: &Options, f: &Frame) {
                 [x, f.bands_top + f.bands_h + 4.0],
                 2.5,
                 Anchor::Middle,
-                format_station(s),
+                d.station_text(s),
             ));
         }
     }
@@ -1113,7 +1113,7 @@ fn draw(items: &mut Vec<Item>, d: &RouteDrawing, o: &Options, f: &Frame) {
                     Layer::Panels,
                     vec![[xa + dx, f.prof_top], [xa + dx, prof_bottom]],
                     step.clone(),
-                    Some(format!("datum step at {}", format_station(p.s0))),
+                    Some(format!("datum step at {}", d.station_text(p.s0))),
                 ));
             }
             f.legend.borrow_mut().add(
@@ -1302,7 +1302,7 @@ fn draw(items: &mut Vec<Item>, d: &RouteDrawing, o: &Options, f: &Frame) {
             [cx + dx, y - 1.5],
             2.0,
             anchor,
-            format_station(m.station),
+            d.station_text(m.station),
         ) {
             t.color = hex("#555");
             inside_or(&mut prof_names, &mut sink, Item::Text(t), prof_rect);
@@ -2443,7 +2443,7 @@ fn heading_of(d: &RouteDrawing, what: &str) -> String {
 /// Station range of the continuous drawing: the options' range, else the
 /// route and its structures.
 fn whole_range(d: &RouteDrawing, o: &Options) -> (f64, f64) {
-    if let Some([a, b]) = o.stations {
+    if let Some([a, b]) = crate::station_range(d, o) {
         return (a.min(b), a.max(b).max(a.min(b) + 1.0));
     }
     let (mut s0, mut s1) = (0.0f64, d.length);
@@ -2654,7 +2654,7 @@ fn stops(d: &RouteDrawing, o: &Options, clear: f64) -> Vec<Stop> {
         format!(
             "{id} is within {clear:.1} m of {} ({})",
             other.id,
-            format_station(other.station)
+            d.station_text(other.station)
         )
     };
     let mut stops: Vec<Stop> = d
@@ -2695,12 +2695,12 @@ fn stops(d: &RouteDrawing, o: &Options, clear: f64) -> Vec<Stop> {
             stops.sort_by(|a, b| a.station.total_cmp(&b.station));
         }
     }
-    if let Some([a, b]) = o.stations {
+    if let Some([a, b]) = crate::station_range(d, o) {
         let (a, b) = (a.min(b), a.max(b));
         stops.retain(|s| s.station > a + 1e-6 && s.station < b - 1e-6);
         let end = |s: f64| Stop {
             station: s,
-            label: format_station(s),
+            label: d.station_text(s),
             blocked: None,
         };
         stops.insert(0, end(a));
@@ -3218,9 +3218,9 @@ pub(crate) fn profile_mm(o: &Options, (essential, full): ([f64; 2], [f64; 2])) -
 /// The structures at a sheet's ends as its title names them: a station
 /// (the end of a station range) is no structure, "–"; nothing when both
 /// ends are stations.
-fn end_names(sl: &SheetLayout) -> String {
+fn end_names(d: &RouteDrawing, sl: &SheetLayout) -> String {
     let name = |label: &str, s: f64| {
-        if label == format_station(s) {
+        if label == d.station_text(s) {
             "–".to_owned()
         } else {
             label.to_owned()
@@ -3282,7 +3282,7 @@ fn sheet_values(
         );
     }
     let ends = |label: &str, s: f64| {
-        if label == format_station(s) {
+        if label == d.station_text(s) {
             "–".to_owned()
         } else {
             label.to_owned()
@@ -3290,7 +3290,7 @@ fn sheet_values(
     };
     put("from_structure", ends(&sl.structures.0, sl.from));
     put("to_structure", ends(&sl.structures.1, sl.to));
-    put("ends", end_names(sl));
+    put("ends", end_names(d, sl));
     put("scales", scales_text(o));
     put("format", page.name.clone());
     put(
@@ -3328,8 +3328,8 @@ fn sheet_values(
     ] {
         number.insert(k.to_owned(), v);
     }
-    station.insert("from".to_owned(), sl.from);
-    station.insert("to".to_owned(), sl.to);
+    station.insert("from".to_owned(), d.station_at(sl.from));
+    station.insert("to".to_owned(), d.station_at(sl.to));
     furniture::Values {
         text,
         number,
@@ -3601,11 +3601,9 @@ pub(crate) fn station_runs<const N: usize>(
 pub fn plan_model(d: &RouteDrawing, o: &Options) -> Drawing {
     let d = &d.shown(o.plan_half_width);
     let k = o.horizontal_scale / 1000.0; // m per mm on the sheet
-    let (a, b) = o
-        .stations
-        .map_or((f64::NEG_INFINITY, f64::INFINITY), |[a, b]| {
-            (a.min(b), a.max(b))
-        });
+    let (a, b) = crate::station_range(d, o).map_or((f64::NEG_INFINITY, f64::INFINITY), |[a, b]| {
+        (a.min(b), a.max(b))
+    });
     let mut items = Vec::new();
     // Centreline with its stations: (station, x, y).
     let mut s = 0.0;

@@ -376,6 +376,8 @@ values to it).
 | `Alignment.name`, `.description` | string | — | display name, free text | — |
 | `Alignment.route` | string | — | the route it belongs to (exactly one; required) | `Route.id` |
 | `Alignment.points` | `[string]` | — | its points by id, in order (none while laid out; a profile needs two); a point at most once | `AlignmentPoint.id` |
+| `Alignment.start_station` | f64 | m | the station of its first point (O35, line file **25**, written only when not 0; default 0): every station **shown and typed** along it is the distance from its first point plus this (`Stationing::shown`, `::typed`, `stationing.rs`); every calculation and every station kept in the file stays a distance from the first point | — |
+| `Alignment.station_equations` | `[{back, ahead}]` | m | its breaks in the stationing shown, in order along it (O35, line file **25**, written only when given): where the station shown reaches `back` it goes on from `ahead` (a gap or an overlap; a station typed in an overlap: its first place). Each `back` must come after the one before (after the start for the first): checked when the line is validated | — |
 | `AlignmentPoint.id` | string | — | unique id (`"P12"`) | — |
 | `AlignmentPoint.position` | `[x,y,z]` | m | the PI | — |
 | `AlignmentPoint.structure` | string? | — | tied: follows that structure, must lie under it within 1 mm in plan | `Structure.id` |
@@ -403,6 +405,22 @@ alignment keeps its points.
 - a **section** is on the routes of its structures (one running from a
   route into another is on both); a **jumper** on those of its two ends;
   strings, wire points and counterweights on those of their structure.
+
+`Alignment.stationing()` and `AlignmentView.stationing` (O35,
+2026-12-06) give how its stations are shown (`Stationing`: start station
+and equations; `regions()` the stretches of one offset); `Line::stationing_of`,
+`Line::span_stationing` (the alignment a span is measured on) and, in the
+drawings, `RouteDrawing.stationings` (one per alignment joined, from where
+it begins), `station_at`, `station_text`, `station_ticks` and
+`ohl_drawing::station_range` (`Options.stations`, a sheet's range, is in
+stations shown) turn distances into stations shown and back.
+`Line::reverse_alignment` (`reverse.rs`) reverses an alignment: its points
+in the other order, the places kept by station on it (span points at a
+station measured on it, structure groups' bounds on it) mirrored,
+`length − s`, to the micrometre so that reversing twice gives the same
+file; the start station kept; an alignment with equations refused;
+structures, sections and jumpers unchanged (their orders are not the
+line's direction).
 
 `AlignmentView` (id, route, points, structures in station order, and
 `away`: those of them neither tied to one of its points nor within 5 m of
@@ -1156,7 +1174,7 @@ height function (easting, northing → elevation) and gives a `Staking`:
 | Entity.field | Type | Unit | Meaning |
 |---|---|---|---|
 | `StakingRow.alignment`, `.structure`, `.structure_type`, `.extension` | string, string, string?, string? | — | per structure and alignment (`AlignmentView::stations`), in station order; on no alignment: alignment empty, listed last |
-| `StakingRow.station`, `.offset` | f64? | m | along and from the alignment (offset positive right); none off every alignment; below 10⁻⁶ written 0 |
+| `StakingRow.station`, `.offset` | f64? | m | along and from the alignment (offset positive right); the station as shown (with the alignment's start station and equations, O35); none off every alignment; below 10⁻⁶ written 0 |
 | `StakingRow.line_angle_deg` | f64 | ° | positive turning right; 0 at the ends and off the run |
 | `StakingRow.back_span`, `.ahead_span` | f64? | m | horizontal, along the alignment's run (`Station::ahead_span`) |
 | `StakingRow.position`, `.ground`, `.height_adjust` | point, f64?, f64 | m | the structure's centre as placed, the ground there, its height adjustment; `above_ground()` = z − ground |

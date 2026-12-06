@@ -18,17 +18,18 @@ fn small(seed: u64) -> Country {
 /// baselines measured on it are then measured again). The line file
 /// version is part of it: line file version 24 (2026-11-29) changed only
 /// that number (the hashes with the version set back to 23 are those of
-/// before, checked).
+/// before, checked); so did version 25 (2026-12-06, set back to 24:
+/// those of before, checked).
 #[test]
 fn hash_per_seed() {
     for (seed, hash) in [
         (
             1,
-            "4eb62a36306660370b71d734a5b4d90d4a15e3a298c0382dd07970e08431c29c",
+            "b3bb699b561264a02433d59a78ce077048ee32bb6d9f0b074b8d593e09c5f44d",
         ),
         (
             2,
-            "e3246c008b1727b6fce4314b2b10c579f5c9a4870c2c59d3aacfe4e04d10ddf0",
+            "a492bb948afb3d2733af83d4b15be8d5a0a3616c9461dd16818ca1ee7a65dce6",
         ),
     ] {
         let c = small(seed);
