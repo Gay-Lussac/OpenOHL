@@ -288,14 +288,7 @@ impl TableKind {
                     let shapes: Vec<&ohl_line::solve::SectionShape> = model
                         .section_cases(&s.id, case)
                         .into_iter()
-                        .filter_map(|k| {
-                            model
-                                .cases
-                                .get(k)?
-                                .shapes
-                                .iter()
-                                .find(|x| x.section == s.id)
-                        })
+                        .filter_map(|k| model.solved(k)?.shapes.iter().find(|x| x.section == s.id))
                         .collect();
                     Row {
                         defaulted: Vec::new(),
@@ -322,13 +315,9 @@ impl TableKind {
                             value,
                             f(s.stringing.temperature(), 1),
                             s.points.iter().map(point).collect::<Vec<_>>().join(", "),
-                            model.display_cases.get(&s.id).map_or(String::new(), |ks| {
-                                ks.iter()
-                                    .filter_map(|k| model.cases.get(*k))
-                                    .map(|c| c.case.name.clone())
-                                    .collect::<Vec<_>>()
-                                    .join("; ")
-                            }),
+                            s.display_cases.join("; "),
+                            s.display_temperature_c
+                                .map_or(String::new(), |t| t.to_string()),
                             // One value per display case; a case where a
                             // span's tension exceeds the wire's RTS says so
                             // (decided 2026-10-22).

@@ -706,6 +706,17 @@ impl LineCases {
         self
     }
 
+    /// The case jumper `j` of `line` is solved in: its `from` end's
+    /// section's, else its `to` end's, else the base (as the coupled solve
+    /// takes it).
+    pub fn jumper(&self, line: &Line, j: &crate::Jumper) -> &WeatherCase {
+        Cased {
+            base: &self.base,
+            own: Some(&self.sections),
+        }
+        .jumper(line, j)
+    }
+
     /// The case of section `k`.
     pub fn of(&self, k: usize) -> &WeatherCase {
         self.sections.get(&k).unwrap_or(&self.base)

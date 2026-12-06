@@ -662,13 +662,22 @@ struct LineArgs {
     /// Solve the structures in this weather case (of --weather) at
     /// calculation level 3 (4 when the line's setting or --structures-as
     /// is full) and take it as the line's reference state for this run
-    /// (printed: each structure's largest move, the times).
+    /// (printed: each structure's largest move, the times). "each
+    /// section's own case": each section in its own conditions from the
+    /// Sections table (its first display case, else still air without
+    /// ice, its conductor temperature replaced by its display
+    /// temperature; a section with neither refused, listed).
     #[arg(long, value_name = "CASE", requires = "weather")]
     solve_reference: Option<String>,
     /// With --solve-reference: write the line with its reference state to
     /// this line file (.ohl.json; the input is not changed).
     #[arg(long, value_name = "FILE", requires = "solve_reference")]
     save_reference: Option<PathBuf>,
+    /// With --solve-reference on a project (.ohl): keep the state solved
+    /// in the project as this user — one logged, undoable command, as
+    /// OHL-Design's Solve and keep.
+    #[arg(long, value_name = "USER", requires = "solve_reference")]
+    keep_reference: Option<String>,
 }
 
 /// A calculation level for `--calculation-level` (2, 3 or 4).
@@ -2090,6 +2099,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
         structure_reference,
         solve_reference,
         save_reference,
+        keep_reference,
     } = args;
     use ohl_core::files::shipped_library;
 
@@ -2171,6 +2181,7 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                     case,
                     *structure_reference,
                     save_reference.as_deref(),
+                    keep_reference.as_deref().map(|u| (file.as_path(), u)),
                 )?,
                 None => reference_run::check(
                     &mut line,

@@ -2395,6 +2395,33 @@ the code checks once on the converged state), its phases:
   or a case's weather changes, the As-built wires window comparing each
   span in its own section's case
   ([decision](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-29-the-reference-state-of-the-structures-each-sections-own-case-first-in-the-list)).
+  **Decision (2026-12-06):** "Ok with recommendations, go ahead but i
+  would rather not have the 117 cases just for 1 scan" — one special
+  case, "Each section's own case (Sections table)", solved once for the
+  whole line with each section in its own conditions (its first display
+  case, else still air without ice, its conductor temperature replaced
+  by the section's display temperature when it has one); the
+  per-section view draws every section from that one solve; the
+  sections' display cases (by name) and display temperature saved with
+  the line; no weather case per section's temperature.
+  **Decision (2026-12-06):** "i would like to have the solve and keep
+  based on this. we might also need to be able to set conditions on the
+  pylons for this but this part comes later (wind, sun, temperature,
+  etc... ) to make sure the structures themself match the
+  displacements" — Solve and keep's reference "Each section's own case"
+  is this case's solve (the same conditions, the same solver).
+  Built, in active development (not approved yet), 2026-12-06: the two
+  section fields (`display_cases`, `display_temperature_c`, line file
+  version 26, edited in the Sections table as logged, undoable
+  commands; an older project's kept state gives them back once), a
+  section's own conditions (one function for the case and the state),
+  the case "Each section's own case (Sections table)" in View › Display
+  weather cases (one solve in the background, kept while its inputs
+  hold, the per-section view drawn from it), Solve and keep keeping that
+  solve when current, the command line's `--solve-reference "each
+  section's own case"` with `--keep-reference USER`
+  ([user guide](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/calculation-level.md#the-case-each-sections-own-case-sections-table),
+  [performance](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/performance.md#each-sections-own-case-one-solve)).
   Open questions:
   - A structure between sections in different cases takes its own wind
     and ice of the one case deflecting it most, or per direction the
@@ -2467,6 +2494,13 @@ the code checks once on the converged state), its phases:
   a case of uneven steel temperature; a per-tower slip or stiffness
   factor fitted to the scans, beside the results, never in place of the
   design check.
+- [ ] **Conditions on the structures themselves** (decided 2026-12-06,
+  "this part comes later"): for the scan comparison, each structure's
+  own conditions at the scan time — wind on the structure, sun, the
+  steel's temperature (uneven over its faces) — so that the structures
+  themselves, not only the wires, match the measured displacements. Not
+  built; with the item above (scanned towers bending more than
+  computed).
 - [ ] Smaller, from the notes: foot movements are not carried by OHL XML;
   a twist about the vertical is not in the format; the condensation's
   note "offset taken as the joint's translation only" fires for the

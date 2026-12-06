@@ -1526,7 +1526,9 @@ fn span_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, section: String, span: usi
             ui,
             format!(
                 "{section} not solved in {}: {} — drawn dashed red: {}",
-                model.cases[shown].case.name, d.reason, d.from
+                model.case_name(shown),
+                d.reason,
+                d.from
             ),
         );
     } else if let Some(why) = model.cases.get(case).and_then(|c| {
