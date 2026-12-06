@@ -2375,8 +2375,18 @@ the code checks once on the converged state), its phases:
   etc... ) to make sure the structures themself match the
   displacements" — Solve and keep's reference "Each section's own case"
   is this case's solve (the same conditions, the same solver).
-  Still to build (2026-12-06): the two section fields, the special
-  case, Solve and keep from it, the command line's form.
+  Built, in active development (not approved yet), 2026-12-06: the two
+  section fields (`display_cases`, `display_temperature_c`, line file
+  version 25, edited in the Sections table as logged, undoable
+  commands; an older project's kept state gives them back once), a
+  section's own conditions (one function for the case and the state),
+  the case "Each section's own case (Sections table)" in View › Display
+  weather cases (one solve in the background, kept while its inputs
+  hold, the per-section view drawn from it), Solve and keep keeping that
+  solve when current, the command line's `--solve-reference "each
+  section's own case"` with `--keep-reference USER`
+  ([user guide](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/calculation-level.md#the-case-each-sections-own-case-sections-table),
+  [performance](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/performance.md#each-sections-own-case-one-solve)).
   Open questions:
   - A structure between sections in different cases takes its own wind
     and ice of the one case deflecting it most, or per direction the

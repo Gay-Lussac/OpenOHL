@@ -31,6 +31,26 @@ of Parts A, B and C).
   state and the drawn case come from the same solve). Conditions on the
   structures themselves (wind on the structure, sun, steel temperature)
   are a later item of roadmap O7, not built now.
+- **Built (in active development, not approved yet):** line file
+  version 25 — each section's `display_cases` (weather case names, the
+  first counts) and `display_temperature_c`, written only when set
+  (version 24 or older without them); the Sections table edits both
+  (columns *display cases*, *display °C*) as logged, undoable commands;
+  an older project's kept reference state gives them back once when the
+  line is read (logged). A section's own conditions
+  (`Section::own_conditions`, `ohl_loads::reference::section_conditions`):
+  its first display case, else still air without ice; its conductor
+  temperature replaced by the display temperature when set; a section
+  with neither, or naming no weather case, takes the line's case and is
+  listed. The case "Each section's own case (Sections table)" (one entry
+  in the case lists and View › Display weather cases) is one
+  `solve_reference_each_section` in the background with the jumpers each
+  in its end's section's case, kept by fingerprint and level; Solve and
+  keep keeps that solve when it is current; `ohl … --solve-reference
+  "each section's own case" --keep-reference USER` keeps the state in a
+  project (one logged command). The display fields are left out of the
+  line's fingerprint (a display change does not put single-case states
+  out of date; the each-section state's own fingerprint covers them).
 
 ## 2026-12-06 (decided: the joint layout's open question 62 as recommended; L34)
 
