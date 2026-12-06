@@ -37,6 +37,11 @@ they take those lines' wires, said in the window
 part near the ends left out; the pair's voltage; an iced upper wire over
 a hot lower one (a case pair).*
 
+![The Clearances window, Setup tab, on the example line: 1 What it checks with the buttons to the two ground windows, 2 Scope with Circuits, Routes and Weather cases, 3 Rules with the rule file and its rules, 4 Model folded, and the Run footer](../images/clearances/wire-clearances-setup.png)
+
+*The window as it opens (Setup tab), on the example line with the starter
+rule file (invented values).*
+
 ## How it works, step by step
 
 ![The check in six steps: the weather cases, the wind positions with one wind swinging all wires, the wire pairs, the distance surface to surface, the rule's distance at the pair's voltage, the results and red marks](../images/check-windows/9-wire-check-step-by-step.svg)
@@ -50,11 +55,19 @@ gives the temperature, the ice and the wind pressure; the line is solved
 in it as in the rest of OHL-Design, each section by its own calculation
 unless the rule says otherwise (its *Calculation*).
 
+![Left, a span in profile: the wire at a cold temperature, at its maximum temperature and with ice, lower in each; right, the cut at mid-span: the wire in still air and blown by a wind from the left, the swing angle and the swing arc](../images/clearances/clearance-cases.svg)
+
+*The weather cases a rule names, each solved. Regulations name the cases:
+EN 50341-1:2001 5.4.3, Table 5.4.3 (p. 84) gives the clearances within the
+span in still air at the maximum temperature, with ice, and under wind.
+How each case is solved: [theory › The weather cases and the solve](../theory/clearances.md#the-weather-cases-and-the-solve).*
+
 ### 2. The wind positions
 
 With nothing ticked under *4 Model › Wind*, each case is checked at its
-own wind pressure, blown to each side chosen (left, right or both,
-looking ahead along the line); a case without wind once, in still air.
+own wind pressure, with the wind from each side chosen (left, right or
+both, looking ahead along the line: a wind from the left blows the wires
+to the right); a case without wind once, in still air.
 Two options add positions:
 
 - the **wind steps**: still air and every pressure from 0 up to the
@@ -66,13 +79,25 @@ Two options add positions:
   than a light one at the same pressure, as it does). The pressures are
   taken so close that no point of a wire moves more than 0.1 m between two
   of them, and the wires are checked against each other at each. Three
-  solves per windy case (still air, left, right).
+  solves per windy case (still air, left, right), and one per **band
+  level** and side: wires solved at pressures between, at most 200 Pa
+  apart, which the band of each wire also holds.
+
+![Left, in plan: a wind from the left blows the wire to the right, looking ahead along the line; middle, the wind steps: the wire solved at 0, Δp, 2Δp … up to the case's pressure P, exact there and blind between; right, the swing arc: a band covering every angle between still air and the blowouts](../images/clearances/wind-choice.svg)
+
+*The side, the wind steps and the swing arc.*
 
 ![The swing band: the wire in still air and blown to each side, the band between the smallest and the largest radius, widened by the margin](../images/theory/swing-band.svg)
 
 *One wire's swing between still air and its blowouts. Between the wires
 the window swings them together, each wire taken thicker by the band
 margin and half the step.*
+
+![Two cuts square to a span's axis: left, a band of still air and the two blowouts only, the wire at a pressure between lying outside it (not on the safe side); right, with band levels at most s Pa apart, the band from the smallest to the largest radius of all of them holds the wire, widened by the band margin m](../images/clearances/band-levels.svg)
+
+*Why the band levels: a wire solved between still air and the full wind
+can lie outside the band of three positions; with the levels the band
+holds it ([theory › Wind positions](../theory/clearances.md#wind-positions)).*
 
 Which to choose, with measured times:
 [Arc or steps: speed and quality](../theory/clearances.md#arc-or-steps-speed-and-quality).
@@ -121,6 +146,11 @@ cross in plan; the radial in any direction.*
   the spans ending at structures you name (*spans at*, `*` `?`
   wildcards; e.g. down-leads to cable terminations) are not checked.
 
+![Left, two wires of one span from the side: the upper wire in the first case of a case pair (with ice, it sags more) and the lower in the second (without ice), the distance c between them smaller than in either case alone; right, the exclusion near the ends: the wire within the horizontal distance e of its clamp is not checked](../images/clearances/case-pairs.svg)
+
+*A case pair and the exclusion near the ends
+([theory › Wire to wire on the swing arc](../theory/clearances.md#wire-to-wire-on-the-swing-arc)).*
+
 ### 6. The rule's distance at the pair's voltage
 
 The distance found is compared with the rule's distance: one distance, a
@@ -129,7 +159,8 @@ of wires the voltage is the **pair's**: the higher of the two (default),
 the sum of both, or the voltage actually between the two conductors from
 their phase angles (two phases of one system: the system's voltage; the
 same phase of two parallel systems: 0 kV). Earth wires count as 0 kV. No
-distance is given for you: take it from the regulation you work to.
+distance is given for you: take it from the regulation you work to
+([theory › The rule's distance](../theory/clearances.md#the-rules-distance)).
 
 ![How a clearance rule is set and read: a rule table, the three forms of a distance evaluated at the line's voltages, and how a span is checked against a rule](../images/check-windows/6-how-a-rule-is-set.svg)
 
@@ -144,17 +175,22 @@ Below it, the notes (folded): each rule's lowest clearance, what was
 skipped and why, what is not on the safe side. Then one row per rule,
 measure and wire pair below its rule, the worst first:
 
-| Column | Meaning |
-|---|---|
-| Wire | the span or jumper |
-| Other wire | the other wire of the pair (`-` for the ground or a point) |
-| Rule | the rule's name |
-| Measure | vertical or radial (a screen: the distance in plan) |
-| Required [m] | the rule's distance at the wire's or pair's voltage |
-| Found [m] | the lowest over every position, to the conductor's surface |
-| Margin [m] | found less required |
-| Case | the weather case and wind ("high wind, 300 of 600 Pa from the left"; on the arc "high wind, swing arc: 240 of 600 Pa from the left"), or the case pair, that governs |
-| Count | how many wind positions and case pairs are below the rule |
+![The Results tab after a run on the example line: the verdict, Only violations, Search, Group by and Export CSV, the table with the columns Wire, Other wire, Rule, Measure, Required, Found, Margin, Case and Count, then Notes folded](../images/clearances/wire-clearances-results.png)
+
+*The Results tab after a run (the starter rule file, invented values),
+with Only violations unticked.*
+
+| Column | Unit | Meaning | How it is found |
+|---|---|---|---|
+| **Wire** | — | the span or jumper | — |
+| **Other wire** | — | the other wire of the pair (`-` for the ground or a point) | [The wire pairs](#3-the-wire-pairs) |
+| **Rule** | — | the rule's name | — |
+| **Measure** | — | vertical or radial (a screen: the distance in plan) | [The two measures](../theory/clearances.md#the-two-measures) |
+| **Required [m]** | m | the rule's distance at the wire's or pair's voltage (and altitude) | [The rule's distance](../theory/clearances.md#the-rules-distance) |
+| **Found [m]** | m | the lowest over every position, to the conductor's surface; on the arc less half a step and the band margin | [Wire to wire on the swing arc](../theory/clearances.md#wire-to-wire-on-the-swing-arc) |
+| **Margin [m]** | m | found less required: negative below the rule (red) | — |
+| **Case** | — | the weather case and wind ("high wind, 300 of 600 Pa from the left"; on the arc "high wind, swing arc: 240 of 600 Pa from the left"), or the case pair, that governs | [Wind positions](../theory/clearances.md#wind-positions) |
+| **Count** | count | how many wind positions and case pairs are below the rule | — |
 
 Sort by any column, group by rule, wire, measure or case, *Export CSV…*
 (the file also has each span's **From structure** and **To structure**
@@ -233,14 +269,19 @@ the file's order stay as they are. The fields of a rule are in the
 
 ### 4 Model: the wind (folded)
 
-| Setting | Default | What changes in the result | Time |
-|---|---|---|---|
-| **swing arc** | off | the wires checked against each other while one wind swings them all together: every pressure between still air and the blowouts | 3 solves per windy case (2 with one side), then the wire pairs at many pressures |
-| **band margin** | 0.15 m | with the arc: every wire taken this much thicker (conservative); below 0.15 m the window warns: less safe | none |
-| **jumper band margin** | 0 m | with the arc: every jumper taken this much thicker. **At 0 m not on the safe side** between the blowouts (see [below](#what-is-conservative-and-what-is-not)) | none |
-| **wind stepped** | off | still air and every pressure up to the case's solved exactly; between two steps nothing | one solve per step and side: the window says how many ("25 solves for a windy case of 600 Pa") and suggests the arc above 40 |
-| **step** | 50 Pa (the project's `clearance_wind_step`) | a smaller step finds the wires nearer their worst place between steps | more steps, more solves |
-| **from** | both sides | left or right alone: only that side's positions | half the windy solves |
+In the window's order. The wind settings are the same in the ground
+windows ([Vertical clearances › Wind and zone](vertical-clearances.md#3-wind-and-zone));
+their symbols: [theory › The wind settings in short](../theory/clearances.md#the-wind-settings-in-short).
+
+| Setting | Unit | Default | Range | What changes in the result | Time | Theory |
+|---|---|---|---|---|---|---|
+| **swing arc** | tick | off | on / off | the wires checked against each other while one wind swings them all together: every pressure between still air and the blowouts; more findings, never fewer | 3 solves per windy case (2 with one side) and the band levels, then the wire pairs at many pressures | [Wire to wire on the swing arc](../theory/clearances.md#wire-to-wire-on-the-swing-arc) |
+| **wind stepped** | tick | off | on / off | still air and every pressure up to the case's solved exactly; between two steps nothing | one solve per step and side: the window says how many ("25 solves for a windy case of 600 Pa") and suggests the arc above 40 | [Wind positions](../theory/clearances.md#wind-positions) |
+| **step** (beside *wind stepped*, greyed while it is off) | Pa | 50 (the project's `clearance_wind_step`) | 1–10 000 (at most 200 steps a side: a finer step is made larger) | a smaller step finds the wires nearer their worst place between steps | more steps, more solves | [Arc or steps](../theory/clearances.md#arc-or-steps-speed-and-quality) |
+| **from** | — | both sides | both sides, the left, the right | where the wind comes from, looking ahead along the line (from the left the wires are blown to the right); one side alone: only that side's positions | half the windy solves | [The wind settings](../theory/clearances.md#the-wind-settings-in-short) |
+| **band level every** (with the swing arc) | Pa | 200 | 0 (none), 10–10 000; a button **200 Pa** (shown once changed) sets it back | each wire's band also holds the wire solved at pressures between still air and the full one, at most this far apart. 0: **NOT ON THE SAFE SIDE** (said in orange and in the results); above 200 Pa: **NOT ON THE SAFE SIDE** (beyond what was measured within the margin) | one solve per level and side (4 a side for a case of 1000 Pa) | [Wind positions](../theory/clearances.md#wind-positions) |
+| **band margin** (with the swing arc) | m | 0.15 | 0–5; a button **0.15 m** (shown once changed) sets it back | every wire taken this much thicker (conservative); below 0.15 m an orange line says it is less safe | none | [Wind positions](../theory/clearances.md#wind-positions) |
+| **jumper band margin** (with the swing arc) | m | 0 | 0–5; a button **0 m** (shown once changed) sets it back | every jumper taken this much thicker. **At 0 m not on the safe side** between the blowouts (see [below](#what-is-conservative-and-what-is-not)) | none | [Wire to wire on the swing arc](../theory/clearances.md#wire-to-wire-on-the-swing-arc) |
 
 The drawing beside the wind shows the positions checked; the **(?)**
 beside *Wind* explains how the swing arc works between the wires. With
@@ -341,6 +382,13 @@ On the safe side (theory, [Wire to wire on the swing arc](../theory/clearances.m
 Not on the safe side, or not checked (*said*: in the results' notes each
 time it applies):
 
+- **Band levels switched off (0) or more than 200 Pa apart**, with the
+  swing arc: a wire between still air and its full blowout can lie
+  outside its band by more than the band margin covers (measured on a
+  real line of 930 spans without levels: up to 0.69 m across the line;
+  about 0.3 mm per pascal between levels). Keep a level every 200 Pa or
+  less, or tick the wind steps. *Said* in the results
+  ([theory](../theory/clearances.md#wind-positions)).
 - **Jumpers on the swing arc at a jumper band margin of 0 m** (the
   default), without the wind steps: between its blowouts a jumper can lie
   outside its swing (up to 0.31 m on the example line and 2.1 m on a real line; with the default band levels 0.18 m on the example line and, solving the jumpers as the wind rises and falls, up to 0.13 m on the real line (0.62 m before 2026-11-17, 1.9 m before 2026-11-16)). Enter a jumper
@@ -357,7 +405,8 @@ time it applies):
   scanned: anything the scan missed is not checked (said in the notes,
   as in the radial window). *Said.*
 - **Rules to other lines** are not run here (said in the notes).
-- **The structures rigid** in the wire solve, as in every clearance check.
+- **The structures rigid** in the wire solve, as in every clearance check
+  ([theory](../theory/clearances.md#the-weather-cases-and-the-solve)).
 - The swing arc is a rigid swing about the attachments (a simplification;
   the margins cover it on the example lines:
   [theory](../theory/clearances.md#wind-positions)).

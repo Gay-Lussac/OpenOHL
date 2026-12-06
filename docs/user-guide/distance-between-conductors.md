@@ -6,8 +6,9 @@ runs them is in use: **Distance between conductors…** (in the span, in
 still air or in any weather case) and **Distance between conductors under
 unequal wind…**. This page explains both for a line designer: what they
 answer, what OpenOHL measures and how, every setting and what is on the
-safe side. The core's part in detail: [Distance between conductors: the
-core's part](../development/phase-distance-check.md).
+safe side. The measuring in detail, with its sources:
+[theory › Distance between conductors](../theory/distance-between-conductors.md); the code:
+[Distance between conductors: the core's part](../development/phase-distance-check.md).
 
 ## What it answers
 
@@ -36,6 +37,10 @@ in the span, the length of conductor below z.
 
 *Left to right, top to bottom: the steps below. The plugin answers
 step 6.*
+
+![The Distance between conductors window, Setup tab, on the example line with an invented test plugin: 1 What it checks, 2 Scope with the weather cases, Wires by, Circuits and Routes, 3 Rules with the plugin's values, 4 Model folded, and the footer with Run](../images/clearances/distance-between-conductors-setup.png)
+
+*The window in the span (Setup tab), run by an invented test plugin.*
 
 ## Which plugin
 
@@ -83,6 +88,12 @@ On the first conductor of a pair, a **station** P every Δs of its length
 conductor against the first, so a short and a long conductor are both
 covered.
 
+![Left, two conductors of one span from the side: stations every Δs along the first, the closest point of the other found continuously, d at each station and the true minimum between two stations at most Δs/2 lower; right, under unequal wind: the cut across the span, one conductor at a wind p and the other at a share of it, the closest approach d](../images/clearances/stations-levels.svg)
+
+*The stations, and the levels under unequal wind. Between two stations the
+true distance is at most Δs/2 smaller than the smallest measured
+([theory › Stations and the distance d](../theory/distance-between-conductors.md#stations-and-the-distance-d)).*
+
 ### 4. d and β at each station
 
 At each station P, OpenOHL searches the **closest point Q** of the other
@@ -96,7 +107,8 @@ conductor (in 3D, continuously along it, not at its stations):
   the two radii to its z.
 - **β**, the angle of PQ from the vertical, in the vertical plane through
   P and Q (not square to the span: at a large line angle a cut square to
-  the span would compare points far apart along the other conductor).
+  the span would compare points far apart along the other conductor;
+  [theory](../theory/distance-between-conductors.md#the-angle-β)).
 
 ### 5. The local sag f
 
@@ -104,7 +116,8 @@ At P and at Q, each conductor's **local sag**: the vertical distance from
 its **chord** — the straight line between its two clamps — down to the
 conductor. It is 0 at the clamps and largest near mid-span. A station
 within 2 m of a clamp is marked *at a clamp (f ≈ 0)* in the results: there
-z is the plugin's term without the sag.
+z is the plugin's term without the sag
+([theory › The local sag f](../theory/distance-between-conductors.md#the-local-sag-f)).
 
 ### 6. The string length l_k
 
@@ -119,6 +132,8 @@ between the two ends**. At an end:
 | two tension strings hanging from one string's wire point | that string's length |
 | two strings to one wire point, a tension string, a wire clamped straight to the structure | 0 |
 | **a section's first or last point** | **0, always** — a dead end is held by tension strings even when an import marked none as such |
+
+Theory: [The string length l_k](../theory/distance-between-conductors.md#the-string-length-l_k).
 
 ### 7. Phase spacers: the sag between them
 
@@ -158,7 +173,8 @@ default) from no wind up to the case's pressure — the case's own always
 included — and at the **share** of each step (60 % by default), so the
 largest difference of wind is always among the levels. Still air once,
 every other level with the wind **from each side**. The levels are solved
-side by side on the computer's cores.
+side by side on the computer's cores
+([theory › Under unequal wind](../theory/distance-between-conductors.md#under-unequal-wind-the-levels-and-the-share)).
 
 ### 2. The pairs
 
@@ -197,13 +213,13 @@ the plugin's own page on the check (only when the plugin ships one).
 
 ### 2 Scope
 
-| Setting | Default | What changes in the result | Time |
-|---|---|---|---|
-| **Weather cases** (in the span) — *n of m*, a tick menu | the still-air cases at 10 °C | each case ticked checked on its own; more cases, more rows | one solve and one measuring of the line per case |
-| **Weather case** (under unequal wind) — one | the plugin's suggested case when the project has it, else the windiest | the wind the steps go up to, its temperature and ice | the number of wind levels (below) |
-| **Wires by** | each section's own calculation | every wire solved in that condition and by that method (e.g. the final sag after creep) | finite elements slower than ruling span |
-| **Circuits** | every circuit | only pairs whose two conductors are in circuits ticked; none: Run greyed | fewer pairs |
-| **Routes** and **alignments** | the whole line | only the pairs off structures on those ticked | fewer pairs |
+| Setting | Default | What changes in the result | Time | Theory |
+|---|---|---|---|---|
+| **Weather cases** (in the span) — *n of m*, a tick menu | the still-air cases at 10 °C | each case ticked checked on its own; more cases, more rows | one solve and one measuring of the line per case | [Sources](../theory/distance-between-conductors.md#sources) |
+| **Weather case** (under unequal wind) — one | the plugin's suggested case when the project has it, else the windiest | the wind the steps go up to, its temperature and ice | the number of wind levels (below) | [Under unequal wind](../theory/distance-between-conductors.md#under-unequal-wind-the-levels-and-the-share) |
+| **Wires by** | each section's own calculation | every wire solved in that condition and by that method (e.g. the final sag after creep) | finite elements slower than ruling span | [Clearances › The weather cases and the solve](../theory/clearances.md#the-weather-cases-and-the-solve) |
+| **Circuits** | every circuit | only pairs whose two conductors are in circuits ticked; none: Run greyed | fewer pairs | — |
+| **Routes** and **alignments** | the whole line | only the pairs off structures on those ticked | fewer pairs | — |
 
 ### 3 Rules
 
@@ -237,12 +253,12 @@ between two stations (under unequal wind: two wind steps); and, while
 *Nearby spans* is off, *NOT CHECKED: pairs not between the same two
 structures*.
 
-| Setting | Default | What changes in the result | Time |
-|---|---|---|---|
-| **Stations every** [m] (in the span) | 0.1 m (0.1 … 50) | where along a conductor d is measured; smaller finds the closest point more exactly | the stations grow as 1 / Δs: half the spacing, about twice the measuring |
-| **Wind step** [Pa] (under unequal wind) | 50 Pa (1 … 1000) | the wind levels from none to the case's; smaller, more levels between which the closest approach is looked for | each level is a solve of the line; the combinations grow with the square of the levels |
-| **Other conductor's wind from** [%] (under unequal wind) | 60 % (0 … 100) | the other conductor at this share of the first's wind up to the same; lower, more unequal swings and closer approaches | another level per step |
-| **Nearby spans** and **within** [m] | off; 20 m (1 … 200) | also pairs not between the same two structures, measured where closer than the distance; keep it above the largest z | more pairs |
+| Setting | Unit | Default | Range | What changes in the result | Time | Theory |
+|---|---|---|---|---|---|---|
+| **Stations every** (in the span) | m | 0.1 | 0.1–50 | where along a conductor d is measured; the true minimum lies at most half of it below the one found (0.05 m by default) | the stations grow as 1 / Δs: half the spacing, about twice the measuring | [Stations and the distance d](../theory/distance-between-conductors.md#stations-and-the-distance-d) |
+| **Wind step** (under unequal wind) | Pa | 50 | 1–1000 | the wind levels from none to the case's; smaller, more levels between which the closest approach is looked for | each level is a solve of the line; the combinations grow with the square of the levels | [Under unequal wind](../theory/distance-between-conductors.md#under-unequal-wind-the-levels-and-the-share) |
+| **Other conductor's wind from** (under unequal wind) | % | 60 | 0–100 | the other conductor at this share of the first's wind up to the same; lower, more unequal swings and closer approaches | another level per step | [Under unequal wind](../theory/distance-between-conductors.md#under-unequal-wind-the-levels-and-the-share) |
+| **Nearby spans** and **within** | tick, m | off; 20 | 1–200 | also pairs not between the same two structures, measured where closer than the distance; keep it above the largest z | more pairs | [Under unequal wind](../theory/distance-between-conductors.md#under-unequal-wind-the-levels-and-the-share) (NOT CHECKED) |
 
 ### The footer
 
@@ -275,6 +291,15 @@ the span — the metres of conductor below z. Then the table, worst first
 (*Only violations* on by default; sortable; grouped by case, span or
 rule):
 
+![The Results tab after a run in the span with the invented test plugin: the verdict, the line with the plugin's code, the pairs checked and the metres below z, Only violations unticked, then the table with the columns Case, Span, Circuit, Other span, Other circuit, the structures, C, Voltage, d, z, d − z, Below, f, l_k, β, k and the rest](../images/clearances/distance-between-conductors-results.png)
+
+*The Results tab in the span, Only violations unticked (an invented test
+plugin and values).*
+
+![The window under unequal wind, Setup tab: one weather case, the wind step and the other conductor's wind share under 4 Model](../images/clearances/unequal-wind-setup.png)
+
+*The window under unequal wind (Setup tab).*
+
 | Column | Meaning |
 |---|---|
 | Case | the weather case |
@@ -283,12 +308,12 @@ rule):
 | Other structures | the other conductor's span: its first – last structure (in the same span the same as From – To; a nearby span its own) |
 | C | the kind of pair the plugin's values distinguish: within one electrical system (or towards an earth wire), or between systems |
 | Voltage [kV] | the nominal voltage used |
-| d [m] | the distance found (between the axes) |
+| d [m] | the distance found (between the axes, less both wires' bounds; [theory](../theory/distance-between-conductors.md#stations-and-the-distance-d)) |
 | z [m] | the distance required there (the plugin's) |
 | d − z [m] | the margin; below 0 in red |
 | Below [m] (in the span) | the length of conductor below z |
-| f [m], l_k [m] (in the span) | each conductor's local sag and string length at the worst station |
-| β [°] | the angle of the line joining them from the vertical |
+| f [m], l_k [m] (in the span) | each conductor's local sag and string length at the worst station ([f](../theory/distance-between-conductors.md#the-local-sag-f), [l_k](../theory/distance-between-conductors.md#the-string-length-l_k)) |
+| β [°] | the angle of the line joining them from the vertical ([theory](../theory/distance-between-conductors.md#the-angle-β)) |
 | k (in the span) | the plugin's own numbers at the worst station |
 | C table [m] | the plugin's C as read from its values, **before** the height correction; — where the plugin does not give it (a plugin or a saved report from before 2026-12-01) |
 | C [m] | the C used, **after** the plugin's height correction (e.g. a share per 1000 m of mean conductor height above a given height); below that height the same as C table |
@@ -347,24 +372,31 @@ session only; the project's copy of the values is kept in the project
 ## What is conservative and what is not
 
 OpenOHL's side — the measuring (labels as in the [theory
-manual](../theory/conventions.md#conservative-assumptions-and-simplifications)):
+manual](../theory/conventions.md#conservative-assumptions-and-simplifications);
+each explained in [theory › Distance between conductors](../theory/distance-between-conductors.md)):
 
 - **On the safe side:** d is between the axes **less** both wires' error
   bounds (a few millimetres), never above the true distance between the
   axes.
-- **On the safe side:** l_k is **0 at every section end**, whatever the
-  strings there are marked; at a suspension string its full length.
+- **The value at a dead end:** l_k is **0 at every section end**,
+  whatever the strings there are marked (tension strings hold a section's
+  ends and do not let it swing); at a suspension string its full length.
+  Not a conservative choice: a longer string usually asks for a larger
+  distance, so 0 is right only where the conductor is held.
 - **Exact:** under unequal wind, the closest approach between the two
   wires at the levels measured (segment against segment).
 - **NOT ON THE SAFE SIDE (a simplification), in the span:** the distance
   is measured at stations every Δs; the closest point of the other
   conductor is searched continuously, but between two stations of the
-  first the true minimum may be a little smaller — the smaller Δs, the
-  smaller the difference.
+  first the true minimum may be smaller — **at most Δs/2** (0.05 m with
+  the default), since the distance changes no faster than the station
+  moves; z between stations is not looked at either. What makes it safe:
+  a smaller Δs (the bound halves with it), or a plugin adding Δs/2 to z.
 - **NOT ON THE SAFE SIDE (a simplification), under unequal wind:** the
   wind is taken at the levels only; a closest approach between two steps
-  is not measured. The share of each step is always among the levels, so
-  the largest difference of wind is; a smaller step narrows the rest.
+  is not measured, so a closer approach between two steps can be missed.
+  The share of each step is always among the levels, so the largest
+  difference of wind is; what makes it safe: a smaller step.
 - **NOT CHECKED:** nearby pairs farther apart than the maximum distance,
   or all of them when *Nearby spans* is off — keep the distance above the
   largest z; a section that could not be solved in a case (said in the
