@@ -6315,6 +6315,18 @@ only where it helps):
     20 % more processor time than the defaults (50 % before) — off, a
     setting for a last look. No file format, check, core, interface or
     plugin rule changed.
+  - [x] (2026-12-06) **The turns weighed on plans without the growth
+    (question 41 (b), second step)** — in active development, not
+    approved yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-turns-weighed-on-plans-without-the-growth-question-41-b-second-step);
+    `LayoutSettings::turns_without_growth`, on, acting only with
+    `hold_grown_wide` / `short_grown`, both off by default — the
+    defaults' files the same byte for byte). With the two rules:
+    joints whole 4 093 → 4 120 (29 gained, 2 lost; as before 49 gained,
+    62 lost), 277 joints better and 43 worse, ends laid out 14 361 →
+    14 654, plates 6 080 → 6 268, clashes left after writing 335 at 145
+    joints → 397 at 167, processor time 7.5 % more. A whole joint is
+    still lost: the two rules stay off (open question 63). No file
+    format, check, core, interface or plugin rule changed.
   - [x] (2026-12-05) **Question 41 (b), first step: a grown plate kept
     to the side that is clear** — in active development, not approved
     yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-grown-plate-kept-to-the-side-that-is-clear-question-41-b-first-step);
@@ -7226,6 +7238,18 @@ only where it helps):
       > turns weighed on plans without the growth, is built and measured
       > with and without step (1); the two rules and step (1) stay off
       > until then. For the part after the speed part (L35).
+      **Step (2) built 2026-12-06** (`LayoutSettings::turns_without_growth`,
+      on; it acts only with the two rules, off by default;
+      `--turns-with-growth` weighs as before; [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-turns-weighed-on-plans-without-the-growth-question-41-b-second-step)): the
+      half turns, quarter turns and other faces are chosen on plans
+      without the two rules' growth. Measured on the eight private towers
+      against the defaults (4 093 whole): the two rules with it 4 120 (29
+      gained, **2 lost**), 7.5 % more processor time; the two rules as
+      before 4 080 (49 gained, 62 lost); with `grown_clear` too 4 090 (23
+      gained, 26 lost). The two joints lost (one joint and its mirror
+      image) lose a member's turn of decision 20 that the test keeping a
+      turn only where it helps reads on the plans with the growth — open
+      question 63. The two rules and `grown_clear` stay off.
   42. **The first part's default.** Measured with 10° on eight private towers the rule made no joint whole, 44 joints better and 38 worse, 5 ends more on 30 plates more, 8 clashes more left; with 5° the files were the same. It is therefore off by default (`--level-near 10` turns it on). Recommended: keep it off
       until the plate itself (question 41) is built, then measure both
       together; a practice value later with the other new values.
@@ -7866,6 +7890,21 @@ only where it helps):
       byte for byte (the defaults and `one_part_together` alone). Above
       the tenth: **off**, kept as a setting for a last look at a tower;
       `one_part_together` stays off.
+  63. **The test that keeps a turn only where it helps, without the
+      growth?** (asked 2026-12-06.) With the turns weighed on plans
+      without the growth of question 41 (b)'s two rules (its second
+      step), the two rules make 29 joints whole and lose 2 at 7.5 % more
+      processor time. At the 2 (one joint of an arm and its mirror image)
+      a member no one roll lays flat at both ends is turned to lie flat at
+      its other end (decision 20); without the rules both its ends are
+      then laid out and the turn is kept, with them the plans with the
+      grown plates lay out neither end, the turn is taken back, and the
+      member lies 25° off its flange at the joint. **Open — Recommended:**
+      that test (a turn kept only where an end of it is laid out) read on
+      plans without the growth too, as the weighing now is; measured, and
+      the two rules turned on with `turns_without_growth` only if then no
+      whole joint is lost and the time stays within a tenth; `grown_clear`
+      stays off.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not
