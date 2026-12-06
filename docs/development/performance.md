@@ -1952,6 +1952,55 @@ index, then the L28 layout without the far-out plates worked beside the
 first layout, then the guard's plans and the clash rounds' replans worked
 side by side.
 
+## Automatic joint layout: the connection index, and the layouts and plans worked side by side (O44 L35, 2026-12-06)
+
+**Decision (2026-12-06):** "Ok with recommendations" — the core's
+connection index, then the L28 layout without the far-out plates worked
+beside the first layout, then the guard's plans and the clash rounds'
+plans worked side by side; speed only, every written file the same byte
+for byte.
+
+Measured on the eight private towers with the default settings (two runs at
+a time, `--threads 4`, each step against the run before these steps in one
+sitting with nothing else running); the written files of every step are the
+same byte for byte as before.
+
+### The connection index (step 2)
+
+The profile showed the joints in detail looking up a member end's
+connection, and the connection notes checking every connection's
+references, by going through the structure's lists — for every member end,
+every list once more. The core now builds an index of the structure's
+connections, members, joints, plates and splices by their names
+(`StructureType::connection_index`): `connection`, `continuous_with` and
+`continuous_problem` give the same answers through it (the first in the
+file's order, as going through the lists gives them). The index borrows the
+structure, so the structure cannot change while it is kept: it is built for
+one pass that reads many ends and dropped before any edit. The connection
+notes, the ends without a joint detail and the joints in detail read
+through it; a test compares every answer and the notes with going through
+the lists, on 400 generated structures (an end given twice, names nothing
+has, continuous ends in line and not) and on the bundled examples.
+
+Measured (processor seconds, then clock seconds, per tower; the run before
+these steps against the run with the index, paired tower by tower in one
+sitting):
+
+| Tower (joints asked) | Processor before | with the index | Clock before | with the index |
+|---|---:|---:|---:|---:|
+| A (213) | 27 | 26 (−5 %) | 18 | 18 (−4 %) |
+| B (1 006) | 329 | 290 (−12 %) | 232 | 211 (−9 %) |
+| C (970) | 346 | 309 (−11 %) | 244 | 223 (−9 %) |
+| D (922) | 417 | 365 (−13 %) | 298 | 266 (−11 %) |
+| E (1 058) | 437 | 395 (−10 %) | 309 | 286 (−8 %) |
+| F (899) | 383 | 348 (−9 %) | 270 | 250 (−7 %) |
+| G (884) | 308 | 276 (−10 %) | 216 | 198 (−9 %) |
+| H (900) | 375 | 336 (−10 %) | 260 | 239 (−8 %) |
+| All | 2 621 | 2 345 (−10.5 %) | 1 849 | 1 691 (−8.6 %) |
+
+The structure checks of the eight towers as laid out (ASCE 10-97) are the
+same with the index.
+
 ## OHL-Design: hundreds of weather cases (2026-11-29)
 
 What an ordinary edit costs after it, with many weather cases

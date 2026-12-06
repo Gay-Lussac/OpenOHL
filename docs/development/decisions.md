@@ -20,7 +20,15 @@ of Parts A, B and C).
      connection up by an index instead of going through every connection
      of the structure (`StructureType::connection`, `continuous_with`) —
      speed only, the same results, with a test comparing the index's
-     answers with the scan's. A core change, approved. To build.
+     answers with the scan's. A core change, approved. **Built
+     2026-12-06**: `StructureType::connection_index` (it borrows the
+     structure: built for a pass, dropped before an edit; no file format
+     change); the connection notes, the ends without a joint detail and
+     the joints in detail read through it; a test compares its answers and
+     the notes with the scan on generated structures and the bundled
+     examples. Measured on the eight private towers: every written file
+     the same byte for byte, processor time 10.5 % less, clock time 8.6 %
+     less.
   3. **Next for the clock time, in order**: the L28 layout without the
      far-out plates worked beside the first layout (both from the same
      text); then the guard's plans and the clash rounds' replans worked

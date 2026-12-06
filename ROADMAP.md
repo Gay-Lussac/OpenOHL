@@ -7886,7 +7886,12 @@ only where it helps):
   2. The core looks a member's connection up by an index instead of going
      through every connection (`StructureType::connection`,
      `continuous_with`): speed only, the same results, with a test
-     comparing the index with the scan. To build.
+     comparing the index with the scan. **Built 2026-12-06** (in active
+     development, not approved yet;
+     [measured](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/performance.md#automatic-joint-layout-the-connection-index-and-the-layouts-and-plans-worked-side-by-side-o44-l35-2026-12-06)):
+     `StructureType::connection_index`, the connection notes and the
+     joints in detail read through it; every written file the same; the
+     run's processor time 10.5 % less, its clock time 8.6 % less.
   3. Next for the clock time, in order: the L28 layout without the
      far-out plates worked beside the first layout; then the guard's
      plans and the clash rounds' replans worked side by side — each with
