@@ -38,6 +38,8 @@ pub mod structures;
 pub mod templates;
 
 #[cfg(test)]
+mod connection_index_tests;
+#[cfg(test)]
 mod connection_tests;
 #[cfg(test)]
 mod joint_tests;

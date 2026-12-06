@@ -91,9 +91,9 @@ its file name without the extension (as the applications list it).
   rule preset (every check window's *Preset ▾* preview, the vegetation
   and safety-volume preset choosers); Line › Criteria › Design code (the
   `design-code` page and the overview, for the plugin chosen); the Plugin
-  manager (*Help ↗*: the overview; *pages…*: every page declared).
-  OHL-Structure's Plugin manager has *Help ↗*. No page declared: no
-  button. `ohl_plugins::help` (`HelpPages`, `HelpTopic`, `pages_of`,
+  manager of both applications (one *Help* menu since 2026-12-06:
+  *Home*, the overview, first, then every other page declared, each
+  page once and titled by its first heading, `HelpPages::menu`). No page declared: no button. `ohl_plugins::help` (`HelpPages`, `HelpTopic`, `pages_of`,
   `viewable`); `ohl-app` `plugin_help`.
 - **Example**: `plugins/examples/hello-wasm` ships `docs/index.md` (with
   a drawing) as its overview; the test plugin `plugins/tests/code-presets`

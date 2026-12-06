@@ -1381,8 +1381,26 @@ fn lay_out_turns(text: &str, ask: &RunAsk<'_>) -> Result<LayoutRun, String> {
             return crate::weighed_turns::weigh_turns(text, &cands, ask);
         }
     }
-    let r0 = lay_out_plain(text, ask)?;
-    crate::own_turns::weigh_own_then_flange(text, r0, &[], ask).map(|x| x.0)
+    // (Speed only, O44 L35, 2026-12-06.) L28's first step — the tower
+    // laid out from the same text with the turns chosen without the
+    // far-out welded plates — worked out beside the first layout on the
+    // machine's cores ([`crate::memo::beside`]): each reads only the text
+    // and its settings, the same layouts as one after the other.
+    let (r0, without) = if crate::own_turns::asked(ask.settings) && crate::memo::threads() > 1 {
+        let without_s = crate::own_turns::without_settings(ask.settings);
+        let without_ask = RunAsk {
+            settings: &without_s,
+            ..ask.clone()
+        };
+        let (rb, r0) = crate::memo::beside(
+            || lay_out_plain(text, &without_ask),
+            || lay_out_plain(text, ask),
+        );
+        (r0?, Some(rb))
+    } else {
+        (lay_out_plain(text, ask)?, None)
+    };
+    crate::own_turns::weigh_own_then_flange(text, r0, &[], ask, without).map(|x| x.0)
 }
 
 /// [`lay_out`] without weighing the turns the record lists: the file's
@@ -3500,6 +3518,43 @@ fn lay_out_once(
             }
             Some(p)
         };
+        // (Speed only, O44 L35, 2026-12-06.) The plans `replan` will be
+        // asked for in a clash round, worked out side by side first: the
+        // same plans (each a function of what it is given).
+        let warm_replans = |asks: &[ReplanAsk<'_>]| {
+            let edge = edge_rule(model);
+            let g = guard.borrow();
+            let items: Vec<crate::memo::Ask<'_>> = asks
+                .iter()
+                .filter_map(|&(joint, except, floors, plated, direct)| {
+                    Some((
+                        details.joint(joint)?,
+                        except,
+                        floors,
+                        ctx_of(
+                            &settings,
+                            &order,
+                            joint,
+                            (plated, direct),
+                            [
+                                g.plain.contains(joint),
+                                g.no_l11.contains(joint),
+                                g.no_between.contains(joint),
+                                g.no_level.contains(joint),
+                                g.no_lap.contains(joint),
+                                g.no_built.contains(joint),
+                            ],
+                        ),
+                    ))
+                })
+                .collect();
+            crate::joint_layout::warm_plans_each(
+                &items,
+                &settings,
+                &edge,
+                crate::joint_layout::NODE_LIMIT,
+            );
+        };
         // A turn that helps no joint is not made: the member among the
         // ends laid out at none of its joints — as planned first (nothing
         // written yet), then as written (a joint taken back by the clash
@@ -3560,6 +3615,7 @@ fn lay_out_once(
                     hand_plates: &hand_plates,
                     at: &at,
                     replan: &replan,
+                    warm_replans: &warm_replans,
                     class_rank: &class_rank,
                     planned: details,
                 },
@@ -4797,7 +4853,7 @@ fn plans_of(
     // pass itself in its order, as before, finds them. Which joints take a
     // plan of their kind is known without planning: the first of a kind in
     // the order plans.)
-    let warmed: BTreeMap<(&str, [bool; 6]), crate::memo::Key> = {
+    let mut warmed: BTreeMap<(&str, [bool; 6]), crate::memo::Key> = {
         let mut will_plan: BTreeSet<&str> = BTreeSet::new();
         let mut items: Vec<(&crate::JointDetail, Vec<crate::joint_layout::PlanCtx>)> = Vec::new();
         let mut flags: Vec<Vec<[bool; 6]>> = Vec::new();
@@ -4848,7 +4904,93 @@ fn plans_of(
             })
             .collect()
     };
+    let flags_of = |id: &str| {
+        [
+            g.plain.contains(id),
+            g.no_l11.contains(id),
+            g.no_between.contains(id),
+            g.no_level.contains(id),
+            g.no_lap.contains(id),
+            g.no_built.contains(id),
+        ]
+    };
+    // (Speed only, O44 L35, 2026-12-06.) First each joint's own plan, in the
+    // pass's order (its kind's plan mapped, as before); then the plans the
+    // guard asks of those (each a function of the joint's plan and what the
+    // run tells it, [`guard_asks`]) worked out side by side and kept; then
+    // the pass over the joints as before, which finds them. A joint's own
+    // plan reads none of what the guard keeps, so the two loops give what
+    // the one did.
+    let mut firsts: Vec<JointPlan> = Vec::with_capacity(joints.len());
     for j in &joints {
+        let [plain, no_l11, no_between, no_level, no_lap, no_built] = flags_of(&j.id);
+        let own = |plain: bool| {
+            let f = [plain, no_l11, no_between, no_level, no_lap, no_built];
+            crate::joint_layout::plan_joint_ctx_keyed(
+                warmed.get(&(j.id.as_str(), f)).copied(),
+                j,
+                settings,
+                &edge,
+                &BTreeMap::new(),
+                &BTreeMap::new(),
+                crate::joint_layout::NODE_LIMIT,
+                &ctx_with(&j.id, f),
+            )
+        };
+        // (L34, decision 23) A joint the checks asked something of is
+        // planned on its own, never from its kind's plan.
+        let asked = settings.by_checks.asks_at(&j.id);
+        let p = match kinds
+            .get(&j.id)
+            .filter(|_| {
+                !plain && !no_l11 && !no_between && !no_level && !no_lap && !no_built && !asked
+            })
+            .and_then(|l| planned.get(&l.of).map(|p| (l, p)))
+        {
+            Some((l, rep)) => {
+                let mut p = crate::joint_kinds::map_plan(rep, l);
+                if let Some(of) = joints.iter().find(|x| x.id == l.of) {
+                    crate::joint_kinds::map_hold_legs(&mut p, l, of, j);
+                }
+                p
+            }
+            None => {
+                let p = own(plain);
+                if !plain && !no_l11 && !no_between && !no_level && !no_lap && !no_built && !asked {
+                    planned.insert(j.id.clone(), p.clone());
+                }
+                p
+            }
+        };
+        firsts.push(p);
+    }
+    {
+        let mut items: Vec<(&crate::JointDetail, Vec<crate::joint_layout::PlanCtx>)> = Vec::new();
+        let mut flags: Vec<Vec<[bool; 6]>> = Vec::new();
+        for (j, p) in joints.iter().zip(&firsts) {
+            let fs: Vec<[bool; 6]> = guard_asks(settings, j, p, flags_of(&j.id))
+                .into_iter()
+                .filter(|f| !warmed.contains_key(&(j.id.as_str(), *f)))
+                .collect();
+            if !fs.is_empty() {
+                items.push((*j, fs.iter().map(|f| ctx_with(&j.id, *f)).collect()));
+                flags.push(fs);
+            }
+        }
+        let keys = crate::joint_layout::warm_plans(
+            &items,
+            settings,
+            &edge,
+            crate::joint_layout::NODE_LIMIT,
+        );
+        for (((j, _), fs), ks) in items.iter().zip(&flags).zip(keys) {
+            for (f, k) in fs.iter().zip(ks) {
+                warmed.insert((j.id.as_str(), *f), k);
+            }
+        }
+    }
+    for (j, p) in joints.iter().zip(firsts) {
+        // (Read here, not by `flags_of`: the pass below changes the guard.)
         let plain = g.plain.contains(&j.id);
         let no_l11 = g.no_l11.contains(&j.id);
         let no_between = g.no_between.contains(&j.id);
@@ -4887,31 +5029,13 @@ fn plans_of(
         };
         let own_with = |plain: bool, no_l11: bool| own_with3(plain, no_l11, no_between);
         let own = |plain: bool| own_with(plain, no_l11);
-        // (L34, decision 23) A joint the checks asked something of is
-        // planned on its own, never from its kind's plan.
-        let asked = settings.by_checks.asks_at(&j.id);
-        let mut p = match kinds
-            .get(&j.id)
-            .filter(|_| {
-                !plain && !no_l11 && !no_between && !no_level && !no_lap && !no_built && !asked
-            })
-            .and_then(|l| planned.get(&l.of).map(|p| (l, p)))
-        {
-            Some((l, rep)) => {
-                let mut p = crate::joint_kinds::map_plan(rep, l);
-                if let Some(of) = joints.iter().find(|x| x.id == l.of) {
-                    crate::joint_kinds::map_hold_legs(&mut p, l, of, j);
-                }
-                p
-            }
-            None => {
-                let p = own(plain);
-                if !plain && !no_l11 && !no_between && !no_level && !no_lap && !no_built && !asked {
-                    planned.insert(j.id.clone(), p.clone());
-                }
-                p
-            }
-        };
+        let asks = guard_asks(
+            settings,
+            j,
+            &p,
+            [plain, no_l11, no_between, no_level, no_lap, no_built],
+        );
+        let mut p = p;
         // (L16: an entry of a pass before, planned otherwise — with or
         // without the plates between —, out first: the guard compares with
         // this pass's plans only.)
@@ -4923,14 +5047,9 @@ fn plans_of(
         }
         // L11: the plan without its steps, for the guard (only where one of
         // them said something here).
-        if !plain
+        if asks.contains(&[false, true, no_between, no_level, no_lap, no_built])
+            && !plain
             && !no_l11
-            && (settings.plate_shift || settings.both_faces)
-            && p.notes.iter().any(|n| {
-                n.contains("within the longest pull-back")
-                    || n.contains("both faces of one plate")
-                    || n.contains("one part, their flanges in one plane")
-            })
         {
             let pre = own_with(false, true);
             if pre.ends != p.ends || pre.plates != p.plates {
@@ -4944,12 +5063,9 @@ fn plans_of(
         if !plain && !no_between {
             g.between.remove(&j.id);
         }
-        if !plain
+        if asks.contains(&[false, no_l11, true, no_level, no_lap, no_built])
+            && !plain
             && !no_between
-            && settings.between_plates
-            && p.notes
-                .iter()
-                .any(|n| n.contains(crate::joint_layout::BETWEEN_NOTE))
         {
             let pre = own_with3(false, no_l11, true);
             if pre.ends != p.ends || pre.plates != p.plates {
@@ -4962,33 +5078,9 @@ fn plans_of(
         if !plain && !no_level {
             g.level.remove(&j.id);
         }
-        // (Also where a plate's own bolts onto the first holder were laid
-        // out on it grown along it, L20: at a joint with three level ends.)
-        let level_ends = j
-            .arrivals
-            .iter()
-            .filter(|a| a.direction[2].abs() <= crate::joints::HORIZONTAL_OFF.to_radians().sin())
-            .count();
-        // (Item 2: where a plate in its member's own plane puts its axis
-        // farther out than a plate's thickness.)
-        // (L28: a plate bent once putting it more than a plate's thickness
-        // out of or nearer the flange too.)
-        let far_out = settings.own_offset_analysed
-            && p.plates.iter().any(|q| {
-                q.own.as_ref().is_some_and(|w| {
-                    if w.bend.is_some() {
-                        w.out_more.abs() > q.thickness + 1e-9
-                    } else {
-                        w.out_more > q.thickness + 1e-9
-                    }
-                })
-            });
-        if !plain
+        if asks.contains(&[false, no_l11, no_between, true, no_lap, no_built])
+            && !plain
             && !no_level
-            && ((settings.level_plates
-                && (p.plates.iter().any(|q| q.also.is_some())
-                    || (level_ends >= 3 && p.plates.iter().any(|q| q.hold.is_some()))))
-                || far_out)
         {
             let pre = own_with4(false, no_l11, no_between, true);
             if pre.ends != p.ends || pre.plates != p.plates {
@@ -5002,11 +5094,9 @@ fn plans_of(
         if !plain && !no_lap {
             g.lap.remove(&j.id);
         }
-        if !plain
+        if asks.contains(&[false, no_l11, no_between, no_level, true, no_built])
+            && !plain
             && !no_lap
-            && settings.lap_first
-            && settings.lap_weighed
-            && p.ends.iter().any(|e| e.lapped)
         {
             let pre = own_with5(false, no_l11, no_between, no_level, true);
             if pre.ends != p.ends || pre.plates != p.plates {
@@ -5023,13 +5113,7 @@ fn plans_of(
         if !no_built {
             g.built.remove(&j.id);
         }
-        if !no_built
-            && settings.built_up_holds
-            && settings.built_up_weighed
-            && p.notes
-                .iter()
-                .any(|n| n.contains(crate::joint_layout::BUILT_UP_HOLD))
-        {
+        if asks.contains(&[plain, no_l11, no_between, no_level, no_lap, true]) && !no_built {
             let pre = own_with6(plain, no_l11, no_between, no_level, no_lap, true);
             if pre.ends != p.ends || pre.plates != p.plates {
                 g.built
@@ -5051,6 +5135,102 @@ fn plans_of(
         .iter()
         .filter_map(|j| out.remove(&j.id).map(|p| (j.id.clone(), p)))
         .collect()
+}
+
+/// The plans the run's guard asks of joint `j` whose own plan is `p` (with
+/// what the run tells it, `flags`: planned as today, without L11's steps,
+/// without the plates between, without the level plates, without the lap
+/// first, without the built-up member's holding bolts — [`ctx_of`]): each
+/// as those flags, in the order [`plans_of`] asks them — L11, L15, L20,
+/// the lap, the built-up member's holds (O44 L35: worked out side by side
+/// before the pass that asks them). Today's plan (L1) is not among them:
+/// it is worked out with the joint's own.
+fn guard_asks(
+    settings: &LayoutSettings,
+    j: &crate::JointDetail,
+    p: &JointPlan,
+    [plain, no_l11, no_between, no_level, no_lap, no_built]: [bool; 6],
+) -> Vec<[bool; 6]> {
+    let mut out = Vec::new();
+    // L11: the plan without its steps (only where one of them said
+    // something here).
+    if !plain
+        && !no_l11
+        && (settings.plate_shift || settings.both_faces)
+        && p.notes.iter().any(|n| {
+            n.contains("within the longest pull-back")
+                || n.contains("both faces of one plate")
+                || n.contains("one part, their flanges in one plane")
+        })
+    {
+        out.push([false, true, no_between, no_level, no_lap, no_built]);
+    }
+    // L15: the plan without the plates between a built-up member's angles
+    // (only where an end was planned across a gap).
+    if !plain
+        && !no_between
+        && settings.between_plates
+        && p.notes
+            .iter()
+            .any(|n| n.contains(crate::joint_layout::BETWEEN_NOTE))
+    {
+        out.push([false, no_l11, true, no_level, no_lap, no_built]);
+    }
+    // L20: the plan without the level plates' bolts onto their second
+    // holders (only where a plate has them). (Also where a plate's own
+    // bolts onto the first holder were laid out on it grown along it, L20:
+    // at a joint with three level ends.)
+    let level_ends = j
+        .arrivals
+        .iter()
+        .filter(|a| a.direction[2].abs() <= crate::joints::HORIZONTAL_OFF.to_radians().sin())
+        .count();
+    // (Item 2: where a plate in its member's own plane puts its axis
+    // farther out than a plate's thickness.)
+    // (L28: a plate bent once putting it more than a plate's thickness
+    // out of or nearer the flange too.)
+    let far_out = settings.own_offset_analysed
+        && p.plates.iter().any(|q| {
+            q.own.as_ref().is_some_and(|w| {
+                if w.bend.is_some() {
+                    w.out_more.abs() > q.thickness + 1e-9
+                } else {
+                    w.out_more > q.thickness + 1e-9
+                }
+            })
+        });
+    if !plain
+        && !no_level
+        && ((settings.level_plates
+            && (p.plates.iter().any(|q| q.also.is_some())
+                || (level_ends >= 3 && p.plates.iter().any(|q| q.hold.is_some()))))
+            || far_out)
+    {
+        out.push([false, no_l11, no_between, true, no_lap, no_built]);
+    }
+    // O44 L34 (the lap's joint-level comparison): the plan without the lap
+    // first (only where an end is lapped).
+    if !plain
+        && !no_lap
+        && settings.lap_first
+        && settings.lap_weighed
+        && p.ends.iter().any(|e| e.lapped)
+    {
+        out.push([false, no_l11, no_between, no_level, true, no_built]);
+    }
+    // O44 L34 (decision 31): the plan without the holding bolts of a plate
+    // on a built-up member's angle (only where a plate has them; also at a
+    // joint planned as today).
+    if !no_built
+        && settings.built_up_holds
+        && settings.built_up_weighed
+        && p.notes
+            .iter()
+            .any(|n| n.contains(crate::joint_layout::BUILT_UP_HOLD))
+    {
+        out.push([plain, no_l11, no_between, no_level, no_lap, true]);
+    }
+    out
 }
 
 /// What the run tells joint `j`'s plan: the members put onto a plate by the
@@ -5472,6 +5652,22 @@ type Replan<'a> = dyn Fn(
     ) -> Option<JointPlan>
     + 'a;
 
+/// [`Replan`]'s plans of several joints (each with its members left for a
+/// hand detail, least cuts, members tried on a plate and bolted directly)
+/// worked out side by side and kept for the run ([`crate::memo::warm_each`]).
+type WarmReplans<'a> = dyn Fn(&[ReplanAsk<'_>]) + 'a;
+
+/// A joint's plan again as [`Replan`] is asked it: the joint, the members
+/// left for a hand detail with why, the least cuts, the members tried on a
+/// plate and those bolted directly.
+type ReplanAsk<'a> = (
+    &'a str,
+    &'a BTreeMap<String, String>,
+    &'a BTreeMap<String, (f64, String)>,
+    &'a BTreeSet<String>,
+    &'a BTreeSet<String>,
+);
+
 /// What [`write_rounds`] writes with.
 struct Rounds<'a> {
     doc0: &'a DocumentMut,
@@ -5490,6 +5686,9 @@ struct Rounds<'a> {
     at: &'a DetailsOf<'a>,
     /// A joint planned again with members left for a hand detail.
     replan: &'a Replan<'a>,
+    /// The plans [`Rounds::replan`] will be asked for (each joint's first
+    /// in a round), worked out side by side first (O44 L35).
+    warm_replans: &'a WarmReplans<'a>,
     /// A member's class rank (leg, bracing, redundant, other).
     class_rank: &'a dyn Fn(&str) -> u8,
     /// The joints in detail as they were planned (L14).
@@ -5578,6 +5777,23 @@ fn field_in(doc: &DocumentMut, m: &str, j: &str, field: &str) -> Option<String> 
 /// How many times an end laid out is pulled back past what it would run
 /// into before it is left as it was (J1, 2026-11-19).
 const PULLS: usize = 3;
+
+/// A joint of a clash round to plan again ([`write_rounds`]): its place in
+/// the outcomes, the clashes said, the ends pulled back, those tried on a
+/// plate and bolted directly this round, those tried on a plate before, the
+/// ends bolted directly, and the members tried on a plate and bolted
+/// directly in all.
+struct Pending {
+    at: usize,
+    bad: Vec<String>,
+    pull: BTreeMap<String, (f64, String)>,
+    trying: BTreeMap<String, String>,
+    dtrying: BTreeMap<String, String>,
+    tried: BTreeSet<String>,
+    direct_now: BTreeSet<String>,
+    pl: BTreeSet<String>,
+    dl: BTreeSet<String>,
+}
 
 /// The plans of `outcomes` written into the file as it was, with the rolls
 /// (those turned before at the joints asked back, this run's turns on
@@ -5852,7 +6068,14 @@ fn write_rounds(
             }
         }
         let mut next: BTreeSet<String> = BTreeSet::new();
-        for o in outcomes.iter_mut().filter(|o| o.written) {
+        // (Speed only, O44 L35, 2026-12-06.) The joints to plan again, each
+        // with what its first plan again is made of, found first, joint by
+        // joint as before; those plans worked out side by side; then each
+        // joint planned again in turn, as before (it finds its first plan
+        // kept). What a joint is planned again with is its own: the loop in
+        // two gives what the one did.
+        let mut pending: Vec<Pending> = Vec::new();
+        for (oi, o) in outcomes.iter_mut().enumerate().filter(|(_, o)| o.written) {
             if check.as_ref().is_some_and(|c| !c.contains(&o.joint)) {
                 continue;
             }
@@ -6423,6 +6646,49 @@ fn write_rounds(
             ex.extend(out);
             let mut pl = tried.clone();
             pl.extend(trying.keys().cloned());
+            pending.push(Pending {
+                at: oi,
+                bad,
+                pull,
+                trying,
+                dtrying,
+                tried,
+                direct_now,
+                pl,
+                dl,
+            });
+        }
+        if round + 1 < CLASH_ROUNDS && pending.len() > 1 {
+            let asks: Vec<_> = pending
+                .iter()
+                .filter_map(|p| {
+                    let j = outcomes[p.at].joint.as_str();
+                    Some((j, except.get(j)?, floors.get(j)?, &p.pl, &p.dl))
+                })
+                .collect();
+            (r.warm_replans)(&asks);
+        }
+        for Pending {
+            at,
+            bad,
+            pull,
+            mut trying,
+            dtrying,
+            tried,
+            direct_now,
+            mut pl,
+            mut dl,
+        } in pending
+        {
+            let o = &mut outcomes[at];
+            let may_plate = |m: &str| {
+                ask.settings.more_plates
+                    && round + 2 < CLASH_ROUNDS
+                    && direct_now.contains(m)
+                    && !tried.contains(m)
+            };
+            let fl = floors.entry(o.joint.clone()).or_default();
+            let ex = except.entry(o.joint.clone()).or_default();
             let plan_now = |ex: &BTreeMap<String, String>,
                             fl: &BTreeMap<String, (f64, String)>,
                             pl: &BTreeSet<String>,

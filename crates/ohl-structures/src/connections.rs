@@ -954,87 +954,271 @@ impl StructureType {
     /// (none: it can): both meet there, in line within
     /// [`CONTINUOUS_ANGLE_DEG`], of the same section, roll and reference.
     pub fn continuous_problem(&self, member: &str, onto: &str, joint: &str) -> Option<String> {
-        if member == onto {
-            return Some("it cannot run on into itself".into());
-        }
-        let find = |id: &str| {
-            self.members
-                .iter()
-                .find(|m| m.id == id && m.nodes.contains(&joint.to_owned()))
-        };
-        let (Some(a), Some(b)) = (find(member), find(onto)) else {
-            return Some(format!("{member} and {onto} do not both meet at {joint}"));
-        };
-        let at = |id: &str| {
-            self.nodes
-                .iter()
-                .find(|n| n.id == id)
-                .map(|n| n.point.map(|v| v.si()))
-        };
-        let away = |m: &crate::structures::TypeMember| {
-            let far = if m.nodes[0] == joint {
-                &m.nodes[1]
-            } else {
-                &m.nodes[0]
-            };
-            let (p, q) = (at(joint)?, at(far)?);
-            let d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
-            let l = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
-            (l > 1e-9).then(|| d.map(|v| v / l))
-        };
-        let (Some(u), Some(v)) = (away(a), away(b)) else {
-            return Some("a joint without a position".into());
-        };
-        // In line: they leave the joint in opposite directions.
-        let cos = -(u[0] * v[0] + u[1] * v[1] + u[2] * v[2]);
-        let angle = cos.clamp(-1.0, 1.0).acos().to_degrees();
-        if angle > CONTINUOUS_ANGLE_DEG {
-            return Some(format!(
-                "{member} and {onto} turn {angle:.1}° at {joint} (at most {CONTINUOUS_ANGLE_DEG}°)"
-            ));
-        }
-        if a.section.is_none() || a.section != b.section {
-            return Some(format!("{member} and {onto} are not of the same section"));
-        }
-        if a.roll != b.roll || a.reference != b.reference || a.orientation != b.orientation {
-            return Some(format!(
-                "{member} and {onto} are not turned alike (roll, reference)"
-            ));
-        }
-        None
+        continuous_problem_in(&Scan(self), member, onto, joint)
     }
 
     /// The member `member` runs on into through `joint` as one part
     /// (`kind = "continuous"` given on either end, the other end not
     /// saying otherwise, and [`Self::continuous_problem`] none).
     pub fn continuous_with(&self, member: &str, joint: &str) -> Option<&str> {
-        let own = self.connection(member, joint);
-        let onto = match own {
-            Some(c) if c.kind() == ConnectionKind::Continuous => c.onto.as_deref()?,
-            Some(c) if c.kind.is_some() => return None,
-            _ => self
-                .connections
-                .iter()
-                .find(|c| {
-                    c.joint == joint
-                        && c.kind() == ConnectionKind::Continuous
-                        && c.onto.as_deref() == Some(member)
-                })
-                .map(|c| c.member.as_str())?,
-        };
-        // The other end not saying otherwise.
-        if let Some(o) = self.connection(onto, joint) {
-            let agrees = o.kind.is_none()
-                || (o.kind() == ConnectionKind::Continuous && o.onto.as_deref() == Some(member));
-            if !agrees {
-                return None;
-            }
-        }
-        self.continuous_problem(member, onto, joint)
-            .is_none()
-            .then_some(onto)
+        continuous_with_in(&Scan(self), member, joint)
     }
 
+    /// An index of the structure's connections, members and joints by
+    /// their names (O44 L35, 2026-12-06): [`ConnectionIndex::connection`],
+    /// [`ConnectionIndex::continuous_with`] and
+    /// [`ConnectionIndex::continuous_problem`] answer as this structure's
+    /// own methods do, each without going through every connection. It
+    /// borrows the structure, so the structure cannot change while it is
+    /// kept: build it for a pass that reads many ends, drop it before an
+    /// edit.
+    pub fn connection_index(&self) -> ConnectionIndex<'_> {
+        ConnectionIndex::new(self)
+    }
+}
+
+/// How the connection rules find what they read: by going through the
+/// structure's lists ([`Scan`]) or by its index ([`ConnectionIndex`]). Each
+/// answer is the first in the file's order, as `Iterator::find` gives it.
+trait Lookup<'a> {
+    /// The connection of `member` at `joint`.
+    fn connection(&self, member: &str, joint: &str) -> Option<&'a TypeConnection>;
+    /// The first connection at `joint` running on into `member`
+    /// (`kind = "continuous"`, `onto = member`).
+    fn continuous_into(&self, joint: &str, member: &str) -> Option<&'a TypeConnection>;
+    /// The first member `id` with an end at `joint`.
+    fn member_at(&self, id: &str, joint: &str) -> Option<&'a crate::structures::TypeMember>;
+    /// The first joint `id`.
+    fn node(&self, id: &str) -> Option<&'a crate::structures::TypeNode>;
+}
+
+/// The lookups by going through the structure's lists.
+struct Scan<'a>(&'a StructureType);
+
+impl<'a> Lookup<'a> for Scan<'a> {
+    fn connection(&self, member: &str, joint: &str) -> Option<&'a TypeConnection> {
+        self.0
+            .connections
+            .iter()
+            .find(|c| c.member == member && c.joint == joint)
+    }
+    fn continuous_into(&self, joint: &str, member: &str) -> Option<&'a TypeConnection> {
+        self.0.connections.iter().find(|c| {
+            c.joint == joint
+                && c.kind() == ConnectionKind::Continuous
+                && c.onto.as_deref() == Some(member)
+        })
+    }
+    fn member_at(&self, id: &str, joint: &str) -> Option<&'a crate::structures::TypeMember> {
+        self.0
+            .members
+            .iter()
+            .find(|m| m.id == id && m.nodes.iter().any(|n| n == joint))
+    }
+    fn node(&self, id: &str) -> Option<&'a crate::structures::TypeNode> {
+        self.0.nodes.iter().find(|n| n.id == id)
+    }
+}
+
+/// The structure's connections, members and joints by their names, built
+/// once ([`StructureType::connection_index`]); its answers are those of the
+/// structure's own methods (the first in the file's order), each found
+/// without going through the lists.
+pub struct ConnectionIndex<'a> {
+    t: &'a StructureType,
+    /// (member, joint) → the connections of that end in the file's order.
+    ends: std::collections::HashMap<(&'a str, &'a str), Vec<usize>>,
+    /// (joint, member) → the first connection at the joint running on
+    /// into the member.
+    into: std::collections::HashMap<(&'a str, &'a str), usize>,
+    /// A member's name → its members in the file's order.
+    members: std::collections::HashMap<&'a str, Vec<usize>>,
+    /// A joint's name → the first joint of that name.
+    nodes: std::collections::HashMap<&'a str, usize>,
+    /// A plate's name → the first plate of that name.
+    plates: std::collections::HashMap<&'a str, usize>,
+    /// The plates as (name, joint).
+    plates_at: std::collections::HashSet<(&'a str, &'a str)>,
+    /// (name, joint) → the first splice of that name at the joint.
+    splices: std::collections::HashMap<(&'a str, &'a str), usize>,
+}
+
+impl<'a> ConnectionIndex<'a> {
+    fn new(t: &'a StructureType) -> Self {
+        let mut ends = std::collections::HashMap::with_capacity(t.connections.len());
+        let mut into = std::collections::HashMap::new();
+        for (i, c) in t.connections.iter().enumerate() {
+            ends.entry((c.member.as_str(), c.joint.as_str()))
+                .or_insert_with(Vec::new)
+                .push(i);
+            if c.kind() == ConnectionKind::Continuous
+                && let Some(o) = c.onto.as_deref()
+            {
+                into.entry((c.joint.as_str(), o)).or_insert(i);
+            }
+        }
+        let mut members: std::collections::HashMap<&str, Vec<usize>> =
+            std::collections::HashMap::with_capacity(t.members.len());
+        for (i, m) in t.members.iter().enumerate() {
+            members.entry(m.id.as_str()).or_default().push(i);
+        }
+        let mut nodes = std::collections::HashMap::with_capacity(t.nodes.len());
+        for (i, n) in t.nodes.iter().enumerate() {
+            nodes.entry(n.id.as_str()).or_insert(i);
+        }
+        let mut plates = std::collections::HashMap::with_capacity(t.plates.len());
+        let mut plates_at = std::collections::HashSet::with_capacity(t.plates.len());
+        for (i, p) in t.plates.iter().enumerate() {
+            plates.entry(p.id.as_str()).or_insert(i);
+            plates_at.insert((p.id.as_str(), p.joint.as_str()));
+        }
+        let mut splices = std::collections::HashMap::with_capacity(t.splices.len());
+        for (i, x) in t.splices.iter().enumerate() {
+            splices
+                .entry((x.id.as_str(), x.joint.as_str()))
+                .or_insert(i);
+        }
+        Self {
+            t,
+            ends,
+            into,
+            members,
+            nodes,
+            plates,
+            plates_at,
+            splices,
+        }
+    }
+
+    /// The connections of `member` at `joint`, in the file's order.
+    fn ends_of(&self, member: &str, joint: &str) -> Vec<&'a TypeConnection> {
+        self.ends.get(&(member, joint)).map_or_else(Vec::new, |v| {
+            v.iter().map(|&i| &self.t.connections[i]).collect()
+        })
+    }
+
+    /// The first member `id`.
+    fn member(&self, id: &str) -> Option<&'a crate::structures::TypeMember> {
+        self.members.get(id).map(|v| &self.t.members[v[0]])
+    }
+
+    /// A member `id` ends at `joint`.
+    fn meets(&self, id: &str, joint: &str) -> bool {
+        self.member_at(id, joint).is_some()
+    }
+
+    /// A plate `id` at `joint`.
+    fn plate_at(&self, id: &str, joint: &str) -> bool {
+        self.plates_at.contains(&(id, joint))
+    }
+
+    /// As [`StructureType::connection`].
+    pub fn connection(&self, member: &str, joint: &str) -> Option<&'a TypeConnection> {
+        Lookup::connection(self, member, joint)
+    }
+
+    /// As [`StructureType::continuous_with`].
+    pub fn continuous_with(&self, member: &str, joint: &str) -> Option<&'a str> {
+        continuous_with_in(self, member, joint)
+    }
+
+    /// As [`StructureType::continuous_problem`].
+    pub fn continuous_problem(&self, member: &str, onto: &str, joint: &str) -> Option<String> {
+        continuous_problem_in(self, member, onto, joint)
+    }
+}
+
+impl<'a> Lookup<'a> for ConnectionIndex<'a> {
+    fn connection(&self, member: &str, joint: &str) -> Option<&'a TypeConnection> {
+        let i = *self.ends.get(&(member, joint))?.first()?;
+        Some(&self.t.connections[i])
+    }
+    fn continuous_into(&self, joint: &str, member: &str) -> Option<&'a TypeConnection> {
+        self.into
+            .get(&(joint, member))
+            .map(|&i| &self.t.connections[i])
+    }
+    fn member_at(&self, id: &str, joint: &str) -> Option<&'a crate::structures::TypeMember> {
+        self.members.get(id)?.iter().find_map(|&i| {
+            let m = &self.t.members[i];
+            m.nodes.iter().any(|n| n == joint).then_some(m)
+        })
+    }
+    fn node(&self, id: &str) -> Option<&'a crate::structures::TypeNode> {
+        self.nodes.get(id).map(|&i| &self.t.nodes[i])
+    }
+}
+
+/// [`StructureType::continuous_problem`] by the lookups `l`.
+fn continuous_problem_in<'a>(
+    l: &impl Lookup<'a>,
+    member: &str,
+    onto: &str,
+    joint: &str,
+) -> Option<String> {
+    if member == onto {
+        return Some("it cannot run on into itself".into());
+    }
+    let (Some(a), Some(b)) = (l.member_at(member, joint), l.member_at(onto, joint)) else {
+        return Some(format!("{member} and {onto} do not both meet at {joint}"));
+    };
+    let at = |id: &str| l.node(id).map(|n| n.point.map(|v| v.si()));
+    let away = |m: &crate::structures::TypeMember| {
+        let far = if m.nodes[0] == joint {
+            &m.nodes[1]
+        } else {
+            &m.nodes[0]
+        };
+        let (p, q) = (at(joint)?, at(far)?);
+        let d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
+        let l = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+        (l > 1e-9).then(|| d.map(|v| v / l))
+    };
+    let (Some(u), Some(v)) = (away(a), away(b)) else {
+        return Some("a joint without a position".into());
+    };
+    // In line: they leave the joint in opposite directions.
+    let cos = -(u[0] * v[0] + u[1] * v[1] + u[2] * v[2]);
+    let angle = cos.clamp(-1.0, 1.0).acos().to_degrees();
+    if angle > CONTINUOUS_ANGLE_DEG {
+        return Some(format!(
+            "{member} and {onto} turn {angle:.1}° at {joint} (at most {CONTINUOUS_ANGLE_DEG}°)"
+        ));
+    }
+    if a.section.is_none() || a.section != b.section {
+        return Some(format!("{member} and {onto} are not of the same section"));
+    }
+    if a.roll != b.roll || a.reference != b.reference || a.orientation != b.orientation {
+        return Some(format!(
+            "{member} and {onto} are not turned alike (roll, reference)"
+        ));
+    }
+    None
+}
+
+/// [`StructureType::continuous_with`] by the lookups `l`.
+fn continuous_with_in<'a>(l: &impl Lookup<'a>, member: &str, joint: &str) -> Option<&'a str> {
+    let onto = match l.connection(member, joint) {
+        Some(c) if c.kind() == ConnectionKind::Continuous => c.onto.as_deref()?,
+        Some(c) if c.kind.is_some() => return None,
+        _ => l
+            .continuous_into(joint, member)
+            .map(|c| c.member.as_str())?,
+    };
+    // The other end not saying otherwise.
+    if let Some(o) = l.connection(onto, joint) {
+        let agrees = o.kind.is_none()
+            || (o.kind() == ConnectionKind::Continuous && o.onto.as_deref() == Some(member));
+        if !agrees {
+            return None;
+        }
+    }
+    continuous_problem_in(l, member, onto, joint)
+        .is_none()
+        .then_some(onto)
+}
+
+impl StructureType {
     /// The ends of checked members without a joint detail, as (member,
     /// joint), in the members' order (decided 2026-11-11: none, on a full
     /// design, is level 4, [`crate::Detail::Joints`]). An end has its
@@ -1050,9 +1234,10 @@ impl StructureType {
             .iter()
             .map(|c| (c.member.as_str(), c.joint.as_str()))
             .collect();
+        let ix = self.connection_index();
         for c in &self.connections {
             if c.kind() == ConnectionKind::Continuous
-                && let Some(onto) = self.continuous_with(&c.member, &c.joint)
+                && let Some(onto) = ix.continuous_with(&c.member, &c.joint)
             {
                 have.insert((onto, c.joint.as_str()));
             }
@@ -1121,9 +1306,7 @@ impl StructureType {
 
     /// The connection of `member` at `joint`, if the file gives one.
     pub fn connection(&self, member: &str, joint: &str) -> Option<&TypeConnection> {
-        self.connections
-            .iter()
-            .find(|c| c.member == member && c.joint == joint)
+        Scan(self).connection(member, joint)
     }
 
     /// The weld between plates `a` and `b` given with its data
@@ -1213,10 +1396,13 @@ impl StructureType {
     /// The connections and plates whose references lead nowhere (kept,
     /// not used): one line each.
     pub fn connection_notes(&self) -> Vec<String> {
+        // (O44 L35) Every lookup by the index: the same answers as going
+        // through the lists, the first in the file's order.
+        let ix = self.connection_index();
         let mut out = Vec::new();
         for c in &self.connections {
             let at = format!("connection of {} at {}", c.member, c.joint);
-            match self.members.iter().find(|m| m.id == c.member) {
+            match ix.member(&c.member) {
                 None => out.push(format!("{at}: no member {} (kept, not used)", c.member)),
                 Some(m) if !m.nodes.contains(&c.joint) => out.push(format!(
                     "{at}: the member does not end at joint {} (kept, not used)",
@@ -1225,12 +1411,12 @@ impl StructureType {
                 Some(_) => {}
             }
             if let Some(o) = &c.onto {
-                let member = self
-                    .members
-                    .iter()
-                    .any(|m| &m.id == o && m.nodes.contains(&c.joint));
-                let plate = self.plates.iter().any(|p| &p.id == o && p.joint == c.joint);
-                let splice = self.splice(o, &c.joint);
+                let member = ix.meets(o, &c.joint);
+                let plate = ix.plate_at(o, &c.joint);
+                let splice = ix
+                    .splices
+                    .get(&(o.as_str(), c.joint.as_str()))
+                    .map(|&i| &self.splices[i]);
                 if !member && !plate && splice.is_none() {
                     out.push(format!(
                         "{at}: onto {o}: no member meeting at the joint, plate or splice there"
@@ -1252,10 +1438,10 @@ impl StructureType {
                     None => out.push(format!(
                         "{at}: continuous into no member (onto): computed as a splice"
                     )),
-                    Some(o) if self.members.iter().any(|m| &m.id == o) => {
-                        if let Some(why) = self.continuous_problem(&c.member, o, &c.joint) {
+                    Some(o) if ix.member(o).is_some() => {
+                        if let Some(why) = ix.continuous_problem(&c.member, o, &c.joint) {
                             out.push(format!("{at}: not one part ({why}): computed as a splice"));
-                        } else if self.continuous_with(&c.member, &c.joint).is_none() {
+                        } else if ix.continuous_with(&c.member, &c.joint).is_none() {
                             out.push(format!(
                                 "{at}: the connection of {o} there says otherwise: computed as a \
                                  splice"
@@ -1273,7 +1459,7 @@ impl StructureType {
                     out.push(format!(
                         "{at}: other_onto without leg = \"both\" (kept, not used)"
                     ));
-                } else if !self.plates.iter().any(|p| &p.id == o && p.joint == c.joint) {
+                } else if !ix.plate_at(o, &c.joint) {
                     out.push(format!(
                         "{at}: other_onto {o}: no plate there (a plate only; kept, not used)"
                     ));
@@ -1288,18 +1474,14 @@ impl StructureType {
             }
         }
         for s in &self.splices {
-            if !self.nodes.iter().any(|n| n.id == s.joint) {
+            if ix.node(&s.joint).is_none() {
                 out.push(format!(
                     "splice {}: no joint {} (kept, not used)",
                     s.id, s.joint
                 ));
             }
             for m in &s.members {
-                if !self
-                    .members
-                    .iter()
-                    .any(|x| &x.id == m && x.nodes.contains(&s.joint))
-                {
+                if !ix.meets(m, &s.joint) {
                     out.push(format!(
                         "splice {}: {m} does not meet at joint {} (kept, not used)",
                         s.id, s.joint
@@ -1311,17 +1493,14 @@ impl StructureType {
             }
         }
         for p in &self.plates {
-            if !self.nodes.iter().any(|n| n.id == p.joint) {
+            if ix.node(&p.joint).is_none() {
                 out.push(format!(
                     "plate {}: no joint {} (kept, not used)",
                     p.id, p.joint
                 ));
             }
             if let Some(m) = &p.on
-                && !self
-                    .members
-                    .iter()
-                    .any(|x| &x.id == m && x.nodes.contains(&p.joint))
+                && !ix.meets(m, &p.joint)
             {
                 out.push(format!(
                     "plate {}: on {m}: it does not meet at joint {} (the joint's leg taken)",
@@ -1329,15 +1508,11 @@ impl StructureType {
                 ));
             }
             if let Some(q) = &p.paired {
-                let first = self
-                    .plates
-                    .iter()
-                    .any(|x| x.id == q.plate && x.joint == p.joint && x.id != p.id);
-                let end = self.connections.iter().find(|c| {
-                    c.member == q.member
-                        && c.joint == p.joint
-                        && c.onto.as_deref() == Some(q.plate.as_str())
-                });
+                let first = q.plate != p.id && ix.plate_at(&q.plate, &p.joint);
+                let end = ix
+                    .ends_of(&q.member, &p.joint)
+                    .into_iter()
+                    .find(|c| c.onto.as_deref() == Some(q.plate.as_str()));
                 if !first {
                     out.push(format!(
                         "plate {}: paired with {}: no other plate there (kept, not used)",
@@ -1369,13 +1544,11 @@ impl StructureType {
                 ));
             }
             if let Some(m) = &p.held_by {
-                let meets = self
-                    .members
-                    .iter()
-                    .any(|x| &x.id == m && x.nodes.contains(&p.joint));
-                let onto = self.connections.iter().any(|c| {
-                    &c.member == m && c.joint == p.joint && c.onto.as_deref() == Some(p.id.as_str())
-                });
+                let meets = ix.meets(m, &p.joint);
+                let onto = ix
+                    .ends_of(m, &p.joint)
+                    .into_iter()
+                    .any(|c| c.onto.as_deref() == Some(p.id.as_str()));
                 if !meets {
                     out.push(format!(
                         "plate {}: held_by {m}: it does not meet at joint {} (kept, not used)",
@@ -1390,11 +1563,7 @@ impl StructureType {
                 }
             }
             if let Some(l) = &p.leg_bolts {
-                if !self
-                    .members
-                    .iter()
-                    .any(|x| x.id == l.member && x.nodes.contains(&p.joint))
-                {
+                if !ix.meets(&l.member, &p.joint) {
                     out.push(format!(
                         "plate {}: leg_bolts onto {}: it does not meet at joint {} (kept, not used)",
                         p.id, l.member, p.joint
@@ -1431,11 +1600,7 @@ impl StructureType {
                 }
             }
             if let Some(l) = &p.also_bolts {
-                if !self
-                    .members
-                    .iter()
-                    .any(|x| x.id == l.member && x.nodes.contains(&p.joint))
-                {
+                if !ix.meets(&l.member, &p.joint) {
                     out.push(format!(
                         "plate {}: also_bolts onto {}: it does not meet at joint {} (kept, not \
                          used)",
@@ -1472,7 +1637,7 @@ impl StructureType {
                 }
             }
             for o in p.welded_ids() {
-                if !self.plates.iter().any(|q| q.id == o && q.joint == p.joint) {
+                if !ix.plate_at(o, &p.joint) {
                     out.push(format!(
                         "plate {}: welded to {o}: no plate of joint {} (kept, not used)",
                         p.id, p.joint
@@ -1480,7 +1645,7 @@ impl StructureType {
                 }
             }
             if let Some(b) = &p.bend {
-                match self.plates.iter().find(|q| q.id == b.to) {
+                match ix.plates.get(b.to.as_str()).map(|&i| &self.plates[i]) {
                     None => out.push(format!(
                         "plate {}: bent from {}: no such plate (kept, not used)",
                         p.id, b.to

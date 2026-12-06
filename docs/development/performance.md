@@ -1943,6 +1943,134 @@ Within the joints in detail worked out side by side, much of the time is
 spent looking up a member's connection or the plates at a joint by going
 through the file's lists, and in the clash checks.
 
+**The joints in detail kept between rounds** (each joint's detail kept
+within the run by the key of exactly what it reads, given again where
+that is unchanged) were built and measured: no gain on the eight towers;
+not kept. **Decision (2026-12-06):** "Ok with recommendations" — a later
+attempt counts its hits and misses first; next, the core's connection
+index, then the L28 layout without the far-out plates worked beside the
+first layout, then the guard's plans and the clash rounds' replans worked
+side by side.
+
+## Automatic joint layout: the connection index, and the layouts and plans worked side by side (O44 L35, 2026-12-06)
+
+**Decision (2026-12-06):** "Ok with recommendations" — the core's
+connection index, then the L28 layout without the far-out plates worked
+beside the first layout, then the guard's plans and the clash rounds'
+plans worked side by side; speed only, every written file the same byte
+for byte.
+
+Measured on the eight private towers with the default settings (two runs at
+a time, `--threads 4`, each step against the run before these steps in one
+sitting with nothing else running); the written files of every step are the
+same byte for byte as before.
+
+### The connection index (step 2)
+
+The profile showed the joints in detail looking up a member end's
+connection, and the connection notes checking every connection's
+references, by going through the structure's lists — for every member end,
+every list once more. The core now builds an index of the structure's
+connections, members, joints, plates and splices by their names
+(`StructureType::connection_index`): `connection`, `continuous_with` and
+`continuous_problem` give the same answers through it (the first in the
+file's order, as going through the lists gives them). The index borrows the
+structure, so the structure cannot change while it is kept: it is built for
+one pass that reads many ends and dropped before any edit. The connection
+notes, the ends without a joint detail and the joints in detail read
+through it; a test compares every answer and the notes with going through
+the lists, on 400 generated structures (an end given twice, names nothing
+has, continuous ends in line and not) and on the bundled examples.
+
+Measured (processor seconds, then clock seconds, per tower; the run before
+these steps against the run with the index, paired tower by tower in one
+sitting):
+
+| Tower (joints asked) | Processor before | with the index | Clock before | with the index |
+|---|---:|---:|---:|---:|
+| A (213) | 27 | 26 (−5 %) | 18 | 18 (−4 %) |
+| B (1 006) | 329 | 290 (−12 %) | 232 | 211 (−9 %) |
+| C (970) | 346 | 309 (−11 %) | 244 | 223 (−9 %) |
+| D (922) | 417 | 365 (−13 %) | 298 | 266 (−11 %) |
+| E (1 058) | 437 | 395 (−10 %) | 309 | 286 (−8 %) |
+| F (899) | 383 | 348 (−9 %) | 270 | 250 (−7 %) |
+| G (884) | 308 | 276 (−10 %) | 216 | 198 (−9 %) |
+| H (900) | 375 | 336 (−10 %) | 260 | 239 (−8 %) |
+| All | 2 621 | 2 345 (−10.5 %) | 1 849 | 1 691 (−8.6 %) |
+
+The structure checks of the eight towers as laid out (ASCE 10-97) are the
+same with the index.
+
+### The L28 layout without the far-out plates beside the first layout (step 3)
+
+L28's weighing first lays the tower out again from the same text with the
+turns chosen without the far-out welded plates. That layout reads only the
+text and its settings, as the first layout does, so the two are now worked
+out at the same time (`memo::beside`): the first on the run's own thread,
+the other on a second thread with its own kept work (it starts with none),
+which is then added to the run's. A kept plan is only ever given for
+exactly what it was made of, so the layouts are the same as one after the
+other; on one thread (`--threads 1`) they are made one after the other as
+before. The second layout no longer finds the plans the first one kept —
+more processor time, less time by the clock:
+
+| Tower (joints asked) | Processor, step 2 | with step 3 | Clock, step 2 | with step 3 |
+|---|---:|---:|---:|---:|
+| A (213) | 27 | 28 (+5 %) | 18 | 16 (−15 %) |
+| B (1 006) | 298 | 312 (+5 %) | 221 | 195 (−12 %) |
+| C (970) | 317 | 316 (−0 %) | 232 | 191 (−17 %) |
+| D (922) | 371 | 380 (+3 %) | 272 | 245 (−10 %) |
+| E (1 058) | 398 | 407 (+2 %) | 289 | 244 (−16 %) |
+| F (899) | 346 | 357 (+3 %) | 250 | 223 (−11 %) |
+| G (884) | 284 | 290 (+2 %) | 205 | 176 (−14 %) |
+| H (900) | 338 | 345 (+2 %) | 242 | 216 (−11 %) |
+| All | 2 377 | 2 435 (+2.5 %) | 1 729 | 1 505 (−12.9 %) |
+
+### The guard's plans and the clash rounds' plans side by side (step 4)
+
+Two kinds of plans were still worked out on the run's own thread one after
+another, where the other threads waited:
+
+- **The guard's plans** (L1, L11, L15, L20, the lap, the built-up member's
+  holds): a pass over the joints plans some joints again without one of
+  its rules, to compare. Which of those a joint asks for is a function of
+  its own plan and what the run tells it (`guard_asks`); the pass now first
+  makes every joint's own plan (in its order, its kind's plan mapped as
+  before), then works the plans the guard will ask for out side by side and
+  keeps them, then goes over the joints as before — and finds them. A
+  joint's own plan reads nothing the guard keeps, so the two loops give
+  what the one did.
+- **The clash rounds' plans again**: in a round of the clash check each
+  joint with a clash is planned again without the members in it. What a
+  joint is planned again with is its own (its clashes, the members left,
+  pulled back, tried on a plate or bolted directly), so the round now first
+  finds, joint by joint as before, what each joint's first plan again is
+  made of, works those plans out side by side and keeps them, then plans
+  each joint again in turn as before (`memo::warm_each`). A further plan
+  of the same joint in the round (an end not laid out on a plate either)
+  is made in its turn, as before.
+
+All three steps together against the run before them, paired tower by tower
+in one sitting (every written file the same byte for byte; the structure
+checks of the towers as laid out the same):
+
+| Tower (joints asked) | Processor before | after steps 2–4 | Clock before | after steps 2–4 |
+|---|---:|---:|---:|---:|
+| A (213) | 27 | 29 (+10 %) | 18 | 15 (−16 %) |
+| B (1 006) | 335 | 301 (−10 %) | 238 | 169 (−29 %) |
+| C (970) | 351 | 319 (−9 %) | 249 | 184 (−26 %) |
+| D (922) | 418 | 380 (−9 %) | 299 | 232 (−23 %) |
+| E (1 058) | 450 | 414 (−8 %) | 323 | 218 (−32 %) |
+| F (899) | 393 | 358 (−9 %) | 276 | 208 (−25 %) |
+| G (884) | 347 | 324 (−7 %) | 249 | 191 (−24 %) |
+| H (900) | 394 | 359 (−9 %) | 278 | 215 (−23 %) |
+| All | 2 714 | 2 484 (−8.5 %) | 1 931 | 1 431 (−25.9 %) |
+
+Step 4 alone, against step 3 (two sittings, so less exact): clock time
+about 5 % less, processor time about 2 % more. The run before these steps
+measured 2 621 s and 2 714 s of processor time in the two sittings: the
+machine's own spread between sittings is a few per cent.
+
 ## OHL-Design: hundreds of weather cases (2026-11-29)
 
 What an ordinary edit costs after it, with many weather cases

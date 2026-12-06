@@ -52,6 +52,42 @@ of Parts A, B and C).
   line's fingerprint (a display change does not put single-case states
   out of date; the each-section state's own fingerprint covers them).
 
+## 2026-12-06 (decided: the joint layout run's next speed steps, each as recommended; L35)
+
+- **Decision (2026-12-06):** "Ok with recommendations" — on the three
+  questions the run's profile left (roadmap O44 L35):
+  1. **The joints in detail kept between rounds** (L35's question 2):
+     built and measured, no gain; not kept. A later attempt counts how
+     often a kept joint is used and how often it must be made again
+     first.
+  2. **The core's connection index**: the core looks a member's
+     connection up by an index instead of going through every connection
+     of the structure (`StructureType::connection`, `continuous_with`) —
+     speed only, the same results, with a test comparing the index's
+     answers with the scan's. A core change, approved. **Built
+     2026-12-06**: `StructureType::connection_index` (it borrows the
+     structure: built for a pass, dropped before an edit; no file format
+     change); the connection notes, the ends without a joint detail and
+     the joints in detail read through it; a test compares its answers and
+     the notes with the scan on generated structures and the bundled
+     examples. Measured on the eight private towers: every written file
+     the same byte for byte, processor time 10.5 % less, clock time 8.6 %
+     less.
+  3. **Next for the clock time, in order**: the L28 layout without the
+     far-out plates worked beside the first layout (both from the same
+     text); then the guard's plans and the clash rounds' replans worked
+     side by side — each with every written file the same byte for byte.
+     **Built 2026-12-06**, the first: the two layouts from the same text
+     at the same time (`memo::beside`, the second thread's kept work added
+     to the run's afterwards); measured: every written file the same, clock
+     time 12.9 % less, processor time 2.5 % more.
+     **Built 2026-12-06**, the second: the guard's plans of a pass and
+     the clash rounds' first plans again of a round worked out side by side
+     before the passes that ask them (`guard_asks`, `memo::warm_each`), each
+     pass in its order as before. The three steps together, measured in one
+     sitting on the eight private towers: every written file the same byte
+     for byte, processor time 8.5 % less, clock time 25.9 % less.
+
 ## 2026-12-06 (decided: the joint layout's open question 62 as recommended; L34)
 
 - **Decision (2026-12-06):** "go ahead" — question 62 as recommended:
