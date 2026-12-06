@@ -27,6 +27,10 @@ result. They are drawn in the 3D view and the plan, kept with the line
 *Across the span at mid-span: the wire's swing band and the safety
 volume around it (the check by hand of the theory, to scale).*
 
+![The Safety volumes window, Setup tab, on the example line: 1 What it checks, 2 Scope with one weather case of 5 and What is included (scope by circuits, both circuits ticked, one volume per wire), 3 Rules with a distance of 3 m from the conductors' surface, and the footer with Run; 4 Wind, 5 Model and Export lie below, scrolled](../images/clearances/safety-volumes-setup.png)
+
+*The window (Setup tab) on the example line.*
+
 ## How it works, step by step
 
 ![The safety volumes in six steps: the weather cases, the wire positions, the distance around every position, one volume, the mesh, the results and the files](../images/check-windows/9-safety-volume-step-by-step.svg)
@@ -153,8 +157,13 @@ and of the mesh outside the volume).
   rules, shown greyed (*preview — Apply to edit*); **Fill the distance**
   copies its radial distance (else its vertical one) into the editor.
 - **No safety distance is built in** stays written under the editor.
-- **Margin [m]** (default 0): added to the distance for every wire — the
-  survey's accuracy, tools or loads swinging near the line.
+- **Margin [m]** (m, default 0, from 0 to 50): added to the distance for
+  every wire — the survey's accuracy, tools or loads swinging near the
+  line. Larger: a larger volume.
+
+Theory: \( d(U) \) and \( m \) in [The envelope](../theory/safety-volumes.md#the-envelope);
+the three forms of a distance in
+[Clearances › The rule's distance](../theory/clearances.md#the-rules-distance).
 
 The drawing beside it shows the largest distance at the line's voltages
 and the margin around a conductor.
@@ -164,31 +173,21 @@ and the margin around a conductor.
 #### Wire positions
 
 Out of the folded *Model* since 2026-11-12: the wind decides what the
-volumes hold.
+volumes hold. The settings in the window's order (the same as in the
+clearance windows, except that the full blowouts are always taken from
+both sides; their symbols:
+[Clearances › The wind settings in short](../theory/clearances.md#the-wind-settings-in-short)):
 
-- **swing arc** (default **on**, since 2026-11-12, as the clearance
-  windows start): also every position between the two blowouts (step 2).
-  Three solves per windy case; a larger volume between the blowouts,
-  never a smaller one. Off, with the wind steps off too, a windy case
-  gives only its two full blowouts: the window says *NOT ON THE SAFE
-  SIDE* under the wind, and the results say it too.
-- **band margin** (m, with the swing arc, default 0.15): the band is
-  widened by it. Smaller is less safe: below the default the window says
-  so in warning colour, on your responsibility, with a button setting
-  0.15 m again. A change marks a run with the arc *out of date*.
-- **jumper band margin** (m, with the swing arc, default 0): the jumpers'
-  bands' own widening. At 0 a jumper's band does not hold the jumper
-  between its blowouts (up to 0.31 m outside on the example line and 2.1 m on a real line; with the default band levels 0.18 m on the example line and, solving the jumpers as the wind rises and falls, up to 0.13 m on the real line (0.62 m before 2026-11-17, 1.9 m before 2026-11-16)):
-  enter a value for your jumpers, or tick the wind steps. With the arc
-  alone and 0 m the window says *NOT ON THE SAFE SIDE for the jumpers*
-  under the wind, and the results say it too.
-- **wind stepped** and **step** (Pa, default 50): also still air and every
-  pressure up to the case's. Exact at the pressures solved; one solve per
-  step and side — a fine step on a long line takes minutes (the window
-  says how many solves a windy case needs, and suggests the arc when
-  they are many).
-- **from** (with the steps): both sides, the left or the right, looking
-  ahead along the line.
+| Setting | Unit | Default | Range | What it does, what changes in the volumes | Time | Theory |
+|---|---|---|---|---|---|---|
+| **swing arc** | tick | **on** (since 2026-11-12, as the clearance windows start) | on / off | also every position between still air and the two blowouts (step 2): a larger volume between the blowouts, never a smaller one. Off, with the wind steps off too, a windy case gives only its two full blowouts: **NOT ON THE SAFE SIDE**, said under the wind and in the results | 3 solves per windy case and the band levels | [The envelope](../theory/safety-volumes.md#the-envelope) |
+| **wind stepped** | tick | off | on / off | also still air and every pressure up to the case's, exact at the pressures solved | one solve per step and side — a fine step on a long line takes minutes (the window says how many solves a windy case needs, and suggests the arc when they are many) | [What the wind settings leave out](../theory/safety-volumes.md#what-the-wind-settings-leave-out) |
+| **step** (beside *wind stepped*, greyed while it is off) | Pa | 50 | 1–10 000 (at most 200 steps a side) | a smaller step: positions closer together | more solves | [Arc or steps](../theory/clearances.md#arc-or-steps-speed-and-quality) |
+| **from** (greyed unless *wind stepped*) | — | both sides | both sides, the left, the right | where the wind of the **steps** comes from, looking ahead along the line (from the left the wires are blown to the right); the full blowouts are always taken from both sides | half the step solves | [What the wind settings leave out](../theory/safety-volumes.md#what-the-wind-settings-leave-out) |
+| **band level every** (with the swing arc) | Pa | 200 | 0 (none), 10–10 000; a button **200 Pa** (shown once changed) sets it back | the band also holds the wire solved at pressures between still air and the full one, at most this far apart. 0 or above 200 Pa: **NOT ON THE SAFE SIDE** (said in the results) | one solve per level and side | [What the wind settings leave out](../theory/safety-volumes.md#what-the-wind-settings-leave-out) |
+| **band margin** (with the swing arc) | m | 0.15 | 0–5; a button **0.15 m** (shown once changed) sets it back | the band is widened by it. Smaller is less safe: below the default the window says so in warning colour, on your responsibility. A change marks a run with the arc *out of date* | none | [The envelope](../theory/safety-volumes.md#the-envelope) |
+| **jumper band margin** (with the swing arc) | m | 0 | 0–5; a button **0 m** (shown once changed) sets it back | the jumpers' bands' own widening. At 0 a jumper's band does not hold the jumper between its blowouts (up to 0.18 m outside on the example line with the default band levels): enter a value for your jumpers, or tick the wind steps. With the arc alone and 0 m: **NOT ON THE SAFE SIDE for the jumpers**, said under the wind and in the results | none | [The envelope](../theory/safety-volumes.md#the-envelope) |
+
 The drawing shows the positions seen along a span.
 
 ### 5 Model (folded)
@@ -199,13 +198,14 @@ them.
 - **Wires by**: how every wire is solved for the volumes (e.g. max sag,
   finite elements or ruling span); none chosen: each section's own
   calculation. A larger sag: a volume reaching lower; finite elements are
-  slower.
+  slower ([Clearances › The weather cases and the solve](../theory/clearances.md#the-weather-cases-and-the-solve)).
 
 #### Mesh
 
 - **Tolerance [m]** (m, default 0.05, from 0.005 to 1): how far the mesh may
   lie outside the exact volume where it is smooth. Smaller: more
-  triangles, a longer run, larger files; never a smaller volume.
+  triangles, a longer run, larger files; never a smaller volume
+  ([theory › The mesh](../theory/safety-volumes.md#the-mesh)).
 
 ### Export
 
@@ -238,12 +238,22 @@ of the line, *CRS*). Also in the Results tab.
   steps); the jumpers on their bands without a margin (the arc alone,
   jumper band margin 0 m, a line with jumpers).
 - **Notes** (folded): the other notes — what was assumed and left out.
-- The table, one row per volume: **Volume** (its name: circuit and phase,
-  circuit or system), **Voltage**, **Distance [m]** (with the margin),
-  **Triangles**, **Volume [m³]**, **Outside by ≤ [m]** (the most the mesh
-  lies outside the exact volume, measured) and **Time [s]**. Sortable,
-  **CSV** to save it. A row clicked selects the volume's first span and
-  turns the 3D view to it.
+- The table, one row per volume (sortable, **CSV** to save it; a row
+  clicked selects the volume's first span and turns the 3D view to it):
+
+  | Column | Unit | What it says | How it is found |
+  |---|---|---|---|
+  | **Volume** | — | its name: circuit and phase, circuit or system | [The envelope](../theory/safety-volumes.md#the-envelope) |
+  | **Voltage** | kV | the nominal voltage the distance is read at (0 for earthed wires) | [The envelope](../theory/safety-volumes.md#the-envelope) |
+  | **Distance [m]** | m | the distance with the margin, from the conductor's surface | \( d(U) + m \), [The envelope](../theory/safety-volumes.md#the-envelope) |
+  | **Triangles** | count | the mesh's triangles | [Fewer triangles, only outward](../theory/safety-volumes.md#fewer-triangles-only-outward) |
+  | **Volume [m³]** | m³ | the space the closed mesh holds | [The mesh](../theory/safety-volumes.md#the-mesh) |
+  | **Outside by ≤ [m]** | m | the most the mesh lies outside the exact volume, measured | [The mesh](../theory/safety-volumes.md#the-mesh) |
+  | **Time [s]** | s | the time the volume took | — |
+
+![The Results tab after a run on the example line: the line "3 volumes from 11 wire positions", two NOT ON THE SAFE SIDE notes in orange (the structures rigid, the jumpers without a band margin), Search and Export CSV, the table with the columns Volume, Voltage, Distance, Triangles, Volume, Outside by and Time, then Save in Performed checks and Export](../images/clearances/safety-volumes-results.png)
+
+*The Results tab after a run (an invented distance of 3 m).*
 - **Save in the library of performed checks as** (default *safety
   volumes*) and **Save in Performed checks**: the run with its settings
   and meshes, reopened from Checks › Performed checks (a run of more than
@@ -328,10 +338,13 @@ applies:
   its two full blowouts: the positions at lower pressures between still
   air and the blowouts are not in the volume. The window starts with the
   arc on; the command line's `--wind` still defaults to `none`.
-- **Band levels 0** (with the swing arc, without the wind steps): the
-  band of still air and the blowouts alone; between them the wire can lie
-  outside the band by more than its margin; the results say *NOT ON THE
-  SAFE SIDE: the swing band without levels …*. (A span the wind pulls to or above the line between its clamps is
+- **Band levels 0, or more than 200 Pa apart** (with the swing arc,
+  without the wind steps): the band of still air and the blowouts alone,
+  or levels beyond the spacing measured within the band margin; between
+  them the wire can lie outside the band by more than its margin; the
+  results say *NOT ON THE SAFE SIDE: the swing band without levels …* or
+  *… swing band levels up to n Pa apart …*
+  ([theory](../theory/safety-volumes.md#what-the-wind-settings-leave-out)). (A span the wind pulls to or above the line between its clamps is
   also checked at its wind steps of 10 Pa, said in the results.)
 - **Jumpers with the swing arc, without the wind steps, at a jumper band
   margin of 0 m**: a jumper can lie outside its band between its
