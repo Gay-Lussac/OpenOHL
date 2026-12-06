@@ -9114,6 +9114,63 @@ by half, far above the tenth a new rule may add — so
 the roadmap asks for the next step: only the parts a turn would
 actually change planned again.
 
+### The parts' turns found first (question 62)
+
+**Decision (2026-12-06):** "go ahead" — each candidate part's turn
+worked out first without planning, only the joints of the parts it
+would turn planned again; on only with no whole joint lost and under
+about a tenth more time, else kept off as a setting. Built 2026-12-06,
+in active development, not approved yet;
+`LayoutSettings::parts_turn_first`, **off by default**
+(`ohl-structure-layout run --one-part-together --parts-turn-first`
+turns it on with the parts' turns; alone it does nothing).
+
+With the setting on, the last round of the item above is preceded by
+one step (`layout_run::parts_found`): on the file the run without the
+parts' turns wrote, at the joints of every candidate part, the run's
+own choice of the turns is made with the parts' turns on — as far as
+the half turns and quarter turns, and stopped there: nothing is
+written, no clash round is made and none of the run's later steps
+(the turns weighed over whole layouts, the plates' thickness by the
+checks, the second plates). What it finds:
+
+- a part's **one roll** that lays its pieces' ends flat — from the
+  pieces' ends in detail, as the run's own turn does it; **no plan is
+  made** for it;
+- a part's turn refused where a joint of its pieces is planned with
+  fewer ends than without it, and a part's **half turn** kept where more
+  of its pieces' ends are planned laid out — these two **cannot be found
+  without plans** (the roadmap's question said so), and are weighed on
+  the plans of the candidates' joints only, once each.
+
+The round then lays out again only the joints of the parts so found (a
+part not found is not turned by the round either), and decides again,
+on its own plans and against the floor, which of them it keeps — the
+rest of the rule as in the item above. One note says how many of the
+candidate parts were found.
+
+**Measured** on the eight private towers (6 852 joints, one-case load
+tables), the defaults against the parts' turns with the setting on,
+side by side tower by tower in one sitting, nothing else running (the
+same binary; with the setting off the files are the same byte for byte
+as before, the defaults' 24 files and those with `one_part_together`
+alone): joints whole 4 093 → 4 114 (21 gained, **none lost**) — the
+same joints whole as the round over every candidate part; 93 joints
+better and 28 worse (each with as many ends on more plates); joints
+written 5 876 → 5 898; ends laid out 14 361 → 14 460; plates 6 080 →
+6 145 (bent 775 → 790, with bolts of their own 5 374 → 5 420); clashes
+left after writing 335 at 145 joints, the same. Of 1 003 candidate
+parts 236 were found (0 to 47 a tower), and the rounds kept turned 78.
+The run's processor time 2 517 → 3 022 s (**20 % more**; 5 % to 32 %
+by tower), the clock time 1 476 → 1 740 s (18 % more) — against 50 %
+more with the round over every candidate part.
+
+**Result: off by default.** No whole joint is lost and the time added
+is less than half of what it was, but still twice the tenth a new rule
+may add — so `parts_turn_first` stays **off** as a setting, and so does
+`one_part_together`; together they are a last look at a tower (about a
+fifth more time).
+
 ## The clash check
 
 Every solid at a joint — each member's steel as placed from its cut to
@@ -9207,7 +9264,8 @@ the same towers:
 | An end is in line with the member it would bolt onto within (L34, `LayoutSettings::end_in_line`; `ohl-structure-layout run --end-in-line DEG`) | 10° (20°: the run of before) | an end 10° to 20° off a member running through bolts onto it instead of being left as a piece in line. Measured on the eight private towers: joints whole 3 790 → 3 829 (48 gained, 9 lost — 6 of them counted whole before with an end nothing joined); 128 joints better, 23 worse; ends 13 633 → 13 748 on 5 522 → 5 557 plates; bolts joining nothing the only cause at 116 → 68 joints; clashes left 257 → 245 | none measured (3 248 → 2 937 s of processor time, within the scatter) |
 | Bent plates and plates' holding bolts placed clear of the joint's steel in the plan (L34, open question 47, `LayoutSettings::solids_clear`; `ohl-structure-layout run --no-solids-clear` turns it off) | on | a bent plate, its holding bolts and a flat plate's holding bolts keep clear of the members the plan does not move, in the plan instead of after writing; a bent plate's ends pulled back 10 mm at a time (`BENT_BACK_STEP`) until it is clear. Measured on the eight private towers: joints whole 3 829 → 3 883 (54 gained, none lost); 125 joints better, 41 worse (none whole before); ends 13 748 → 13 830 on 5 557 → 5 647 plates; a clash after writing the only cause at 171 → 111 joints | faster: 3 057 → 2 676 s of processor time (12 % less) |
 | A plate's outline kept clear of a member lapping the one it lies on — a leg's other piece nested in it or lapped onto it (L34, question 54, `LayoutSettings::lapped_clear`; `ohl-structure-layout run --no-lapped-clear` plans as before; the clash check tests the pair either way) | on | measured on the eight private towers: 16 plates lay in a lapped piece at 10 joints, none counted whole; joints whole 4 053 → 4 053 (none gained, none lost); 9 joints better and 14 worse, none of them whole (13 with fewer ends, 1 with as many ends on more plates); joints written 5 778 → 5 785; ends laid out 14 244 → 14 235; plates 5 908 → 5 912 (bent 751 → 749, with bolts of their own 5 223 → 5 228); clashes left after writing 290 at 124 joints, as before; the run's processor time 3 177 → 3 293 s (3 216 s with the check's correction alone): within the scatter of runs beside other work | none beyond the scatter |
-| A part of several pieces turned as a whole: its pieces by one angle, as a last round after the run without the parts' turns, a turn taken back where a joint of its pieces is written below what that run wrote (fewer ends, more clashes left, or no longer whole) (L34, questions 51 and 56, `LayoutSettings::one_part_together`, `parts_not_turned`; `ohl-structure-layout run --one-part-together` turns it on) | off | measured on the eight private towers, on against off (2026-12-05, the last round): joints whole 4 093 → 4 114 (21 gained, none lost); 82 joints better and 20 worse (as many ends on more plates); joints written 5 876 → 5 895; ends laid out 14 361 → 14 451; plates 6 080 → 6 139 (bent 775 → 774, with bolts of their own 5 374 → 5 430); clashes left after writing 335 at 145 joints, the same; the run's processor time 3 336 → 4 988 s (50 % more) | 50 % more (the round plans the joints of every candidate part again): off by default for it (open question 62) |
+| A part of several pieces turned as a whole: its pieces by one angle, as a last round after the run without the parts' turns, a turn taken back where a joint of its pieces is written below what that run wrote (fewer ends, more clashes left, or no longer whole) (L34, questions 51 and 56, `LayoutSettings::one_part_together`, `parts_not_turned`; `ohl-structure-layout run --one-part-together` turns it on) | off | measured on the eight private towers, on against off (2026-12-05, the last round): joints whole 4 093 → 4 114 (21 gained, none lost); 82 joints better and 20 worse (as many ends on more plates); joints written 5 876 → 5 895; ends laid out 14 361 → 14 451; plates 6 080 → 6 139 (bent 775 → 774, with bolts of their own 5 374 → 5 430); clashes left after writing 335 at 145 joints, the same; the run's processor time 3 336 → 4 988 s (50 % more) | 50 % more (the round plans the joints of every candidate part again): off by default for it; with `parts_turn_first` 20 % more (question 62) |
+| The parts' turns found first in that last round: each candidate part's turn worked out as the run's own turn choice does it (its one roll from its pieces' ends, no plan; a part's refusal and half turn weighed on the candidates' plans), nothing written, and only the joints of the parts found laid out again (L34, question 62, `LayoutSettings::parts_turn_first`; `ohl-structure-layout run --one-part-together --parts-turn-first`) | off | measured on the eight private towers with `one_part_together`, against the defaults (2026-12-06, one sitting): joints whole 4 093 → 4 114 (21 gained, none lost; the same joints whole as without it); 93 joints better and 28 worse (as many ends on more plates); ends laid out 14 361 → 14 460; plates 6 080 → 6 145; clashes left 335 at 145 joints, the same; 236 of 1 003 candidate parts found, 78 turned | 20 % more processor time with the parts' turns (50 % without it): off by default |
 | The pieces of a member given one part through a joint are not turned alone by the run's own turns (L34, `LayoutSettings::one_part_kept`; `ohl-structure-layout run --no-one-part-kept` gives the run before) | on | no member written as one piece with two rolls (before: 120 of 6 043 pairs on the eight private towers, 96 of their joints counted whole). Measured: joints whole 3 930 → 3 897 (6 gained, 39 lost); 122 joints better and 150 worse; joints written 5 608 → 5 595; ends laid out 13 980 → 13 853; plates 5 795 → 5 631 (bent 779 → 739, with bolts of their own 5 198 → 5 084); clashes left after writing 320 at 126 joints → 268 at 111; the run's processor time 2 800 → 2 471 s — an honest loss | 12 % less (fewer turns weighed) |
 | A plate grown for its holding bolts wider than the plate as planned (L34, `LayoutSettings::hold_grown_wide`; `ohl-structure-layout run --hold-grown-wide` turns it on) and a plate stopping short of the work point grown too (L34, open question 41 (b), `LayoutSettings::short_grown`; `--short-grown`) | off | more ends laid out, fewer joints whole. Measured together on the eight private towers: joints whole 3 930 → 3 889 (60 gained, 101 lost); 358 joints better and 323 worse; joints written 5 608 → 5 649; ends laid out 13 980 → 14 197; plates 5 795 → 6 144 (with bolts of their own 5 198 → 5 580); the ends left because their plate cannot get its holding bolts 577 → 373; clashes left after writing 320 at 126 joints → 308 at 122; the run's processor time 2 773 → 3 150 s | 14 % more with both on |
 | Two plates on the two faces of one flange share one row of holding bolts — the second takes the first's where they fit, before a row of its own (L34, question 49 (a), `LayoutSettings::hold_shared`; `ohl-structure-layout run --no-hold-shared` turns it off) | on | Measured on the eight private towers (6 852 joints, one-case load tables) against the step before: joints whole 3 897 → 3 927 (30 gained, none lost; 61.7 % of the 6 365 joints the layout can lay out, 61.2 % before); 35 joints better and 3 worse (none of the 3 whole before); joints written 5 595 as before; ends laid out 13 857 → 13 889; plates 5 634 → 5 711 (bent 739 → 766, with bolts of their own 5 087 → 5 137); 36 pairs of plates are written on one row (34 rows of two bolts, 2 of four); a clash after writing the only cause at 109 → 85 joints (a cause at 188 → 189), a plate that cannot get its holding bolts the only cause at 82 joints as before (a cause at 288 → 285); clashes left after writing 272 at 115 joints as before; the run's processor time 2 474 → 2 530 s (2.3 % more). The structure checks of the eight towers (ASCE 10-97, one case each): on the layout of the step before every row is the same (eight of eight towers, compared row by row: no check changed where no row is shared); on the new layout 34 bearing rows say that two plates share their holding bolts; the checks' processor time 11.9 s before and after |
