@@ -110,7 +110,9 @@ pub struct Options {
     pub plan_offset_scale: Option<f64>,
     /// Logos for the title block of paged sheets.
     pub logos: Vec<Logo>,
-    /// Station range drawn and exported, m (default: the whole route).
+    /// Station range drawn and exported, m, as shown (the alignment's
+    /// start station and equations: [`station_range`] turns it into
+    /// distances along a drawing; default: the whole route).
     pub stations: Option<[f64; 2]>,
     /// Draw the plan above the profile (else the profile alone).
     pub plan: bool,
@@ -836,6 +838,13 @@ pub struct RouteDrawing {
     pub centreline: Vec<Point>,
     /// Structures' stationing.
     pub stations: Vec<Station>,
+    /// How the stations are shown (roadmap O35): from each distance along
+    /// the drawing on, the start station and equations of the alignment
+    /// that begins there (one alignment: one, at 0; the profile's
+    /// alignments one after the other: one each). Every station on the
+    /// drawing is a distance along it; [`RouteDrawing::station_text`]
+    /// writes the station shown.
+    pub stationings: Vec<(f64, ohl_line::Stationing)>,
     /// Structures.
     pub structures: Vec<Mark>,
     /// Ground along the centreline.
@@ -1254,6 +1263,7 @@ pub fn build(
         alignment,
         centreline: centre,
         stations,
+        stationings: vec![(0.0, route.stationing.clone())],
         structures,
         ground,
         sides,
@@ -1840,6 +1850,98 @@ fn cut_trace(w: &Trace, width: f64) -> Vec<Trace> {
         push(points, xy);
     }
     runs
+}
+
+impl RouteDrawing {
+    /// The station shown at the distance `s` along the drawing, m
+    /// ([`Self::stationings`]).
+    pub fn station_at(&self, s: f64) -> f64 {
+        match self.stationings.iter().rev().find(|(at, _)| *at <= s) {
+            Some((at, st)) => st.shown(s - at),
+            None => self
+                .stationings
+                .first()
+                .map_or(s, |(at, st)| st.shown(s - at)),
+        }
+    }
+
+    /// The station shown at the distance `s` along the drawing as `km+m`
+    /// ([`format_station`] of [`Self::station_at`]).
+    pub fn station_text(&self, s: f64) -> String {
+        format_station(self.station_at(s))
+    }
+
+    /// Where the station grid's lines go between the distances `s0` and
+    /// `s1`: at every station shown that is a multiple of `step`, in each
+    /// stretch of one offset (a start station, an equation: the lines at
+    /// round stations shown, not at round distances).
+    pub fn station_ticks(&self, s0: f64, s1: f64, step: f64) -> Vec<f64> {
+        let plain = [(0.0, ohl_line::Stationing::default())];
+        let pieces: &[(f64, ohl_line::Stationing)] = if self.stationings.is_empty() {
+            &plain
+        } else {
+            &self.stationings
+        };
+        let mut out = Vec::new();
+        if step.is_nan() || step <= 0.0 || s1 < s0 {
+            return out;
+        }
+        for (i, (at, st)) in pieces.iter().enumerate() {
+            let from = if i == 0 { f64::NEG_INFINITY } else { *at };
+            let to = pieces.get(i + 1).map_or(f64::INFINITY, |p| p.0);
+            for r in st.regions() {
+                let lo = (r.from + at).max(from).max(s0);
+                let hi = (r.to + at).min(to);
+                let last = hi > s1;
+                let hi = hi.min(s1);
+                if lo > hi {
+                    continue;
+                }
+                // Shown = distance − at + offset.
+                let off = r.offset - at;
+                let mut k = ((lo + off) / step - 1e-9).ceil();
+                while out.len() < 10_000 {
+                    let x = k * step - off;
+                    if x > hi + 1e-9 || (!last && x >= hi - 1e-9) {
+                        break;
+                    }
+                    out.push(x);
+                    k += 1.0;
+                }
+            }
+        }
+        out
+    }
+
+    /// The distance along the drawing of the station `station` typed (on
+    /// the first alignment of the drawing; [`ohl_line::Stationing::typed`]).
+    pub fn typed_station(&self, station: f64) -> Result<f64, String> {
+        match self.stationings.first() {
+            Some((at, st)) => st.typed(station).map(|d| d + at),
+            None => Ok(station),
+        }
+    }
+}
+
+/// The options' station range ([`Options::stations`], stations as shown)
+/// as distances along drawing `d` ([`RouteDrawing::typed_station`]; a
+/// station in a gap of the equations: the gap's end).
+pub fn station_range(d: &RouteDrawing, o: &Options) -> Option<[f64; 2]> {
+    let [a, b] = o.stations?;
+    let at = |s: f64| {
+        d.typed_station(s).unwrap_or_else(|_| {
+            d.stationings
+                .first()
+                .and_then(|(at, st)| {
+                    st.regions()
+                        .into_iter()
+                        .find(|r| s - r.offset < r.from)
+                        .map(|r| r.from + at)
+                })
+                .unwrap_or(s)
+        })
+    };
+    Some([at(a), at(b)])
 }
 
 /// Station as `km+m`, e.g. `1+250.0`.

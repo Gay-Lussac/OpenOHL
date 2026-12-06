@@ -216,6 +216,17 @@ pub struct Alignment {
     /// The ids of its points, in order (a profile needs two; none while
     /// it is being laid out).
     pub points: Vec<String>,
+    /// The station of its first point, m (roadmap O35; line file version
+    /// 25 when given): every station shown and typed along it is the
+    /// distance from its first point plus this ([`crate::Stationing`]).
+    /// Default 0.
+    #[serde(default, skip_serializing_if = "crate::is_zero")]
+    pub start_station: f64,
+    /// Its station equations, in order along it (roadmap O35; line file
+    /// version 25 when given): breaks in the stationing shown
+    /// ([`crate::StationEquation`]). Empty: none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub station_equations: Vec<crate::StationEquation>,
     /// Read from a file of version 3 (not upgraded yet): its routes and
     /// its own points ([`Line::upgrade_routes`]).
     #[serde(skip)]
@@ -235,8 +246,18 @@ impl Alignment {
             description: String::new(),
             route: route.to_owned(),
             points,
+            start_station: 0.0,
+            station_equations: Vec::new(),
             legacy: None,
             fields: Default::default(),
+        }
+    }
+
+    /// How its stations are shown: its start station and equations.
+    pub fn stationing(&self) -> crate::Stationing {
+        crate::Stationing {
+            start: self.start_station,
+            equations: self.station_equations.clone(),
         }
     }
 }
@@ -255,6 +276,10 @@ struct AlignmentRepr {
     #[serde(default)]
     routes: Option<Vec<String>>,
     points: Vec<PointRef>,
+    #[serde(default)]
+    start_station: f64,
+    #[serde(default)]
+    station_equations: Vec<crate::StationEquation>,
     #[serde(default)]
     fields: crate::Fields,
 }
@@ -283,6 +308,8 @@ impl From<AlignmentRepr> for Alignment {
             description: r.description,
             route: r.route.unwrap_or_default(),
             points: ids,
+            start_station: r.start_station,
+            station_equations: r.station_equations,
             legacy,
             fields: r.fields,
         }
@@ -309,6 +336,10 @@ pub struct AlignmentView {
     /// line). They have a station (projected) but are not in the run of
     /// the line along the alignment: [`Self::run`] leaves them out.
     pub away: Vec<String>,
+    /// How its stations are shown (its start station and equations):
+    /// [`Self::stations`] gives distances from its first point,
+    /// [`crate::Stationing::shown`] the stations shown.
+    pub stationing: crate::Stationing,
 }
 
 /// Stationing of one structure on one route.
@@ -951,6 +982,7 @@ impl Line {
                     alignment: points,
                     structures: on.into_iter().map(|x| x.1).collect(),
                     away,
+                    stationing: a.stationing(),
                 }
             })
             .collect()
@@ -1072,6 +1104,7 @@ impl Line {
                     alignment: points,
                     structures: on.into_iter().map(|x| x.1).collect(),
                     away,
+                    stationing: a.stationing(),
                 }
             })
             .collect()

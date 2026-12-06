@@ -377,7 +377,9 @@ fn the_structures_band_row_has_a_format() {
         extension: Some("+3".into()),
         ..crate::Mark::default()
     };
-    let e = |f: &str, m: &crate::Mark| crate::furniture::structure_entry(f, m, 1);
+    let e = |f: &str, m: &crate::Mark| {
+        crate::furniture::structure_entry(f, m, 1, &crate::format_station(m.station))
+    };
     assert_eq!(e("{name} {type}", &m), ["T4 D2 +3"]);
     assert_eq!(
         e("{name}\n{type_id} ext. {extension}", &m),

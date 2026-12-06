@@ -2762,8 +2762,14 @@ fn line(args: &LineArgs, drawing_specs: &[DrawingSpec], one_pdf: Option<&str>) -
                     .collect();
                 d.split_removed(&options, &own);
                 let options = ohl_drawing::Options {
-                    stations: (spec.from.is_some() || spec.to.is_some())
-                        .then(|| [spec.from.unwrap_or(0.0), spec.to.unwrap_or(d.length)]),
+                    stations: (spec.from.is_some() || spec.to.is_some()).then(|| {
+                        // Stations as shown (the alignment's start
+                        // station and equations).
+                        [
+                            spec.from.unwrap_or_else(|| d.station_at(0.0)),
+                            spec.to.unwrap_or_else(|| d.station_at(d.length)),
+                        ]
+                    }),
                     ..options.clone()
                 };
                 built.push((route, d, options));
@@ -3285,6 +3291,18 @@ fn print_stations(line: &ohl_line::Line) -> Result<(), String> {
             "Alignment {} {} (route {})",
             alignment.id, alignment.name, alignment.route
         );
+        if !alignment.stationing.is_plain() {
+            let equations = alignment.stationing.equations_text();
+            println!(
+                "  start station {} m{}",
+                alignment.stationing.start,
+                if equations.is_empty() {
+                    String::new()
+                } else {
+                    format!("; station equations (back = ahead) {equations}")
+                }
+            );
+        }
         println!(
             "  {:<12} {:>11} {:>9} {:>10} {:>10}  also on routes",
             "structure", "station m", "offset m", "angle °", "ahead m"
@@ -3301,7 +3319,7 @@ fn print_stations(line: &ohl_line::Line) -> Result<(), String> {
             println!(
                 "  {:<12} {:>11.2} {:>9.2} {:>10.2} {:>10.2}  {}",
                 st.structure,
-                clean(st.station),
+                clean(alignment.stationing.shown(clean(st.station))),
                 clean(st.offset),
                 clean(st.line_angle_deg),
                 clean(st.ahead_span),

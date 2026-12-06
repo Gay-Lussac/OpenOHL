@@ -308,7 +308,7 @@ solve.
    weather case is solved again when it is needed, as after Solve and
    keep.
 5. The display cases and display temperatures are saved with the line
-   (line file version 25). A project of before 2026-12-06 kept them only
+   (line file version 26). A project of before 2026-12-06 kept them only
    in this state: when it opens they are written into the sections once
    (one undoable step, said), so nothing set is lost.
 6. The **As-built wires** window, ticked, then compares each span with

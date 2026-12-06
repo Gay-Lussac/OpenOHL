@@ -221,7 +221,10 @@
         inside the alignment (a point with own_routes="true" on the routes
         listed inside it); version 2 had an alignment without id inside a
         route, or the line's own. They are read into alignments and
-        alignment points.</xs:documentation>
+        alignment points. Line file version 25: start_station, the station
+        of its first point (default 0), and its station equations in order
+        (station_equation back ahead: where the station shown reaches back
+        it goes on from ahead).</xs:documentation>
     </xs:annotation>
     <xs:sequence>
       <xs:element name="on_route" type="ohl:onRoute" minOccurs="0" maxOccurs="unbounded"/>
@@ -239,12 +242,19 @@
           <xs:attribute name="own_routes" type="xs:boolean" default="false"/>
         </xs:complexType>
       </xs:element>
+      <xs:element name="station_equation" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="back" type="xs:double" use="required"/>
+          <xs:attribute name="ahead" type="xs:double" use="required"/>
+        </xs:complexType>
+      </xs:element>
       <xs:element name="field" type="ohl:field" minOccurs="0" maxOccurs="unbounded"/>
     </xs:sequence>
     <xs:attribute name="id" type="xs:string"/>
     <xs:attribute name="name" type="xs:string"/>
     <xs:attribute name="description" type="xs:string"/>
     <xs:attribute name="route" type="xs:string"/>
+    <xs:attribute name="start_station" type="xs:double" default="0"/>
   </xs:complexType>
 
   <xs:complexType name="alignmentPoint">

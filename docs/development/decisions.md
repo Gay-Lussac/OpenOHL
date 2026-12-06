@@ -32,9 +32,11 @@ of Parts A, B and C).
   structures themselves (wind on the structure, sun, steel temperature)
   are a later item of roadmap O7, not built now.
 - **Built (in active development, not approved yet):** line file
-  version 25 — each section's `display_cases` (weather case names, the
+  version 26 — each section's `display_cases` (weather case names, the
   first counts) and `display_temperature_c`, written only when set
-  (version 24 or older without them); the Sections table edits both
+  (version 25 or older without them: 25 with an alignment's start
+  station or station equations, O35 below, each feature its own
+  version); the Sections table edits both
   (columns *display cases*, *display °C*) as logged, undoable commands;
   an older project's kept reference state gives them back once when the
   line is read (logged). A section's own conditions
@@ -51,6 +53,44 @@ of Parts A, B and C).
   project (one logged command). The display fields are left out of the
   line's fingerprint (a display change does not put single-case states
   out of date; the each-section state's own fingerprint covers them).
+
+## 2026-12-06 (stations: an alignment's start station, station equations and an alignment reversed; O35)
+
+- **Decision (2026-11-14):** quick wins — an alignment's start station
+  and an alignment reversed (roadmap O35); station equations with them
+  where they fit. **Built 2026-12-06**:
+  - `Alignment.start_station` and `Alignment.station_equations`
+    (`{back, ahead}`): line file **25**, each written only when given (a
+    line without them keeps its version and its text). They change only
+    the stations shown and typed (`Stationing::shown`, `::typed`):
+    every calculation, and every station kept in the file (span points
+    at a station, structure groups' bounds), stays the distance from the
+    alignment's first point, so changing them moves nothing. OHL XML
+    carries both (`start_station`, `<station_equation back ahead/>`).
+  - The equations fitted: one type (`Stationing`, stretches of one
+    offset) serves the start station and the equations, so every place
+    that shows a station shows both. A station typed in a gap is
+    refused; in an overlap it is its first place along the alignment.
+  - `Line::reverse_alignment`: the points in the other order; the
+    places kept by station on it mirrored (`length − s`, to the
+    micrometre, so that reversing twice gives the same file byte for
+    byte); the start station kept; structures, sections and jumpers
+    unchanged — a section's order is the way it is strung, and
+    reversing a section changes its solve by millimetres, so it is not
+    the line's direction to turn. A wind "from the right" is then from
+    the right of the new direction (a case from the right before is the
+    case from the left after). Refused for an alignment with equations.
+  - Tests: reversed twice, the same file byte for byte; the stations
+    from the other end, offsets and line angles of the other sign, the
+    span point at the same place, the group with the same structures;
+    every span's points, tensions and sag the same (10⁻⁶) in still air
+    and in a wind across the line from the right before and the left
+    after.
+  - Found while testing: a section's wind side comes from the
+    alignment nearest to the middle of its end points; at a junction
+    that can be another alignment than the one it runs along. Left as
+    it is (a core change of the wire solve); an open question in the
+    roadmap.
 
 ## 2026-12-06 (decided: the joint layout run's next speed steps, each as recommended; L35)
 
