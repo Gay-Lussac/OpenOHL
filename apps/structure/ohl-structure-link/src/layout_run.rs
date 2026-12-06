@@ -1381,8 +1381,26 @@ fn lay_out_turns(text: &str, ask: &RunAsk<'_>) -> Result<LayoutRun, String> {
             return crate::weighed_turns::weigh_turns(text, &cands, ask);
         }
     }
-    let r0 = lay_out_plain(text, ask)?;
-    crate::own_turns::weigh_own_then_flange(text, r0, &[], ask).map(|x| x.0)
+    // (Speed only, O44 L35, 2026-12-06.) L28's first step — the tower
+    // laid out from the same text with the turns chosen without the
+    // far-out welded plates — worked out beside the first layout on the
+    // machine's cores ([`crate::memo::beside`]): each reads only the text
+    // and its settings, the same layouts as one after the other.
+    let (r0, without) = if crate::own_turns::asked(ask.settings) && crate::memo::threads() > 1 {
+        let without_s = crate::own_turns::without_settings(ask.settings);
+        let without_ask = RunAsk {
+            settings: &without_s,
+            ..ask.clone()
+        };
+        let (rb, r0) = crate::memo::beside(
+            || lay_out_plain(text, &without_ask),
+            || lay_out_plain(text, ask),
+        );
+        (r0?, Some(rb))
+    } else {
+        (lay_out_plain(text, ask)?, None)
+    };
+    crate::own_turns::weigh_own_then_flange(text, r0, &[], ask, without).map(|x| x.0)
 }
 
 /// [`lay_out`] without weighing the turns the record lists: the file's
