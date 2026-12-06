@@ -179,7 +179,13 @@ pub(super) const SECTIONS: &[Column] = &[
         "display cases",
         160.0,
         Yes,
-        "weather cases it is drawn in, separated by ; (the first is reported; empty: the case shown)",
+        "weather cases it is drawn in, by name, separated by ; — the first gives its own conditions in the case \"Each section's own case (Sections table)\"; the others are drawn beside it (empty: the case shown). Saved with the line",
+    ),
+    (
+        "display °C",
+        70.0,
+        Yes,
+        "its conductor temperature for display, °C (e.g. at the time of a scan): replaces the temperature of its first display case in its own conditions — of still air without ice when it has none. Saved with the line",
     ),
     (
         "H kN",

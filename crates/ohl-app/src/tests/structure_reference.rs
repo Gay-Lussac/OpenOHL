@@ -365,7 +365,7 @@ fn reference_keep_timing() {
         m.line.sections.len(),
         m.cases.len(),
         ohl_loads::reference::reference_level(&m.line),
-        m.display_cases.len()
+        m.display_cases().len()
     );
     let shown: usize = ohl_core::env::var("OHL_SHOWN")
         .ok()
@@ -620,7 +620,9 @@ fn each_sections_own_case_solved_drawn_undone_and_stale() {
     harness.run();
     harness.get_by_label("Calculation options…").click();
     harness.run();
-    // Chosen with no display case anywhere: listed, Solve refused.
+    // Chosen with no display case anywhere: each section in the line's
+    // case, listed (decided 2026-12-06: the conditions of the case "Each
+    // section's own case").
     harness
         .state_mut()
         .ready()
@@ -632,7 +634,10 @@ fn each_sections_own_case_solved_drawn_undone_and_stale() {
     }
     assert!(
         harness
-            .query_all_by_label_contains("No display case: S1, S2, S3")
+            .query_all_by_label_contains(
+                "3 section(s) without a display case or a display temperature drawn in the \
+                 line's case"
+            )
             .next()
             .is_some()
     );
@@ -650,19 +655,19 @@ fn each_sections_own_case_solved_drawn_undone_and_stale() {
         let r = harness.state_mut().ready().unwrap();
         let (high, every, hot) = (k(r, "high wind"), k(r, "everyday"), k(r, "max temperature"));
         r.model.cases_shown = crate::model::CasesShown::PerSection;
-        r.model.display_cases.insert("S1".into(), vec![high]);
-        r.model.display_cases.insert("S2".into(), vec![every]);
-        r.model.display_cases.insert("S3".into(), vec![hot]);
-        assert!(!crate::structure_reference::display_cases_changed(
-            &mut r.model
-        ));
+        r.model.display_at("S1", &[high]);
+        r.model.display_at("S2", &[every]);
+        r.model.display_at("S3", &[hot]);
     }
     for _ in 0..4 {
         harness.run();
     }
     assert!(
         harness
-            .query_all_by_label_contains("3 of 3 sections have one, 3 different case(s)")
+            .query_all_by_label_contains(
+                "3 of 3 sections have their own conditions (a display case or a display \
+                 temperature), 3 different case(s)"
+            )
             .next()
             .is_some()
     );
@@ -715,10 +720,7 @@ fn each_sections_own_case_solved_drawn_undone_and_stale() {
     // cases solved again when needed; back: current again.
     let r = harness.state_mut().ready().unwrap();
     let (every, glaze) = (k(r, "everyday"), k(r, "glaze ice"));
-    r.model.display_cases.insert("S2".into(), vec![glaze]);
-    assert!(crate::structure_reference::display_cases_changed(
-        &mut r.model
-    ));
+    r.model.display_at("S2", &[glaze]);
     assert!(r.model.line.reference_in_use().is_none());
     let (note, warn) = crate::structure_reference::view_note(&r.model).unwrap();
     assert!(warn);
@@ -729,35 +731,183 @@ fn each_sections_own_case_solved_drawn_undone_and_stale() {
         ),
         "{note}"
     );
-    r.model.display_cases.insert("S2".into(), vec![every]);
-    assert!(crate::structure_reference::display_cases_changed(
-        &mut r.model
-    ));
+    r.model.display_at("S2", &[every]);
     assert!(r.model.line.reference_in_use().is_some());
     // A case's weather changed: out of date, naming it.
     let before = r.model.cases[every].case.temperature;
     r.model.cases[every].case.temperature =
         ohl_core::units::Temperature::from_celsius(before.celsius() + 2.0);
-    assert!(crate::structure_reference::display_cases_changed(
-        &mut r.model
-    ));
+    assert!(crate::structure_reference::recheck(&mut r.model));
     let note = r.model.line.reference_note().unwrap();
     assert!(
         note.contains("the weather of case \"everyday\" changed since it was solved"),
         "{note}"
     );
     r.model.cases[every].case.temperature = before;
-    assert!(crate::structure_reference::display_cases_changed(
-        &mut r.model
-    ));
+    assert!(crate::structure_reference::recheck(&mut r.model));
     assert!(r.model.line.reference_in_use().is_some());
 
-    // The project read again: the display cases (not saved) taken back
-    // from the state, the state current.
+    // The project read again: the display cases saved with the line, the
+    // state current.
     let sources = r.model.sources.clone();
-    let shown = r.model.display_cases.clone();
+    let shown = r.model.display_cases();
+    // A project of before 2026-12-06 kept them only in the state: the
+    // sections' display cases taken out, the state out of date — written
+    // back into the sections once when it opens (one logged command).
+    for id in ["S1", "S2", "S3"] {
+        r.model.set_display(id, Vec::new(), None).unwrap();
+    }
+    assert!(r.model.display_cases().is_empty());
+    assert!(r.model.line.reference_in_use().is_none());
     drop(harness);
     let m = model::load(sources, &|_| {}).unwrap();
-    assert_eq!(m.display_cases, shown);
+    assert_eq!(m.display_cases(), shown);
+    assert!(
+        m.log
+            .iter()
+            .any(|l| l.contains("display cases of 3 section(s) taken from the kept reference")),
+        "{:?}",
+        m.log
+    );
     assert!(m.line.reference_in_use().is_some(), "current when read");
+}
+
+/// The case "Each section's own case (Sections table)" (decided
+/// 2026-12-06): a display temperature typed in the Sections table is one
+/// logged command, undone and redone; the per-section view draws the
+/// sections with conditions of their own from one solve of the case (in
+/// the background, kept while its inputs hold), the others in their
+/// display case or the line's; Solve and keep then keeps that solve
+/// without solving again.
+#[test]
+fn the_own_case_drawn_from_one_solve_and_its_table_edits_undone() {
+    use crate::own_case::OWN_CASE;
+    use crate::tables::TableKind;
+    use crate::tests::objects::{apply_table, set_cell};
+    let model = typed_project("own-case");
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 1200.0))
+        .build_eframe(|_| App::with_model(model, None));
+    harness.run();
+    // S2's display temperature and S3's display case typed in the table.
+    set_cell(
+        &mut harness,
+        TableKind::Sections,
+        "S2",
+        "display °C",
+        "26.5",
+    );
+    set_cell(
+        &mut harness,
+        TableKind::Sections,
+        "S3",
+        "display cases",
+        "max temperature",
+    );
+    apply_table(&mut harness, TableKind::Sections, false).unwrap();
+    // A name that is no weather case: refused, nothing changed.
+    set_cell(
+        &mut harness,
+        TableKind::Sections,
+        "S1",
+        "display cases",
+        "no such case",
+    );
+    assert!(apply_table(&mut harness, TableKind::Sections, false).is_err());
+    {
+        let r = harness.state_mut().ready().unwrap();
+        r.tables.remove(&TableKind::Sections);
+        let s = |id: &str| {
+            r.model
+                .line
+                .sections
+                .iter()
+                .find(|s| s.id == id)
+                .unwrap()
+                .clone()
+        };
+        assert_eq!(s("S2").display_temperature_c, Some(26.5));
+        assert_eq!(s("S3").display_cases, ["max temperature"]);
+        assert!(s("S1").display_cases.is_empty());
+        assert!(r.model.has_own_conditions("S2") && r.model.has_own_conditions("S3"));
+        assert!(!r.model.has_own_conditions("S1"));
+        assert_eq!(r.model.cases_shown, crate::model::CasesShown::PerSection);
+    }
+    // Drawn from one solve of the case.
+    until(&mut harness, |r| r.model.own.solve.is_some());
+    {
+        let r = harness.state_mut().ready().unwrap();
+        let case = r.case;
+        assert_eq!(r.model.section_cases("S2", case), [OWN_CASE]);
+        assert_eq!(r.model.section_cases("S3", case), [OWN_CASE]);
+        assert!(!r.model.section_cases("S1", case).contains(&OWN_CASE));
+        let own = r.model.solved(OWN_CASE).unwrap();
+        assert!(own.ready);
+        for id in ["S1", "S2", "S3"] {
+            assert!(own.shapes.iter().any(|s| s.section == id), "{id}");
+        }
+        let c = &r.model.own.conditions;
+        assert_eq!(c.own["S2"], "still air at 26.5 °C");
+        assert_eq!(c.own["S3"], "max temperature");
+        assert_eq!(c.without, ["S1"]);
+        assert!(r.model.own.error.is_none(), "{:?}", r.model.own.error);
+        assert!(r.model.own.seconds > 0.0);
+    }
+    // Solve and keep: the same solve kept (no second solve), one command.
+    let ctx = harness.ctx.clone();
+    let fingerprint = {
+        let r = harness.state_mut().ready().unwrap();
+        let solved = r.model.own.solve.clone().unwrap();
+        r.structure_reference.start_each(&r.model, &ctx);
+        solved.state.fingerprint.clone()
+    };
+    until(&mut harness, |r| {
+        r.model
+            .line
+            .reference
+            .as_ref()
+            .and_then(|x| x.state.as_ref())
+            .is_some()
+    });
+    {
+        let r = harness.state_mut().ready().unwrap();
+        let state = r
+            .model
+            .line
+            .reference
+            .as_ref()
+            .unwrap()
+            .state
+            .clone()
+            .unwrap();
+        assert!(state.each_section());
+        assert!(state.fingerprint.changed(&fingerprint).is_empty());
+        assert_eq!(state.sections["S2"], "still air at 26.5 °C");
+    }
+    // Undone: the state, then the table's one command (S2 and S3);
+    // redone.
+    let r = harness.state_mut().ready().unwrap();
+    r.model.undo().unwrap();
+    assert!(
+        r.model
+            .line
+            .reference
+            .as_ref()
+            .and_then(|x| x.state.as_ref())
+            .is_none()
+    );
+    r.model.undo().unwrap();
+    let s2 = |r: &crate::app::Ready| {
+        r.model
+            .line
+            .sections
+            .iter()
+            .find(|s| s.id == "S2")
+            .unwrap()
+            .display_temperature_c
+    };
+    assert_eq!(s2(r), None);
+    assert!(!r.model.has_own_conditions("S3"));
+    r.model.redo().unwrap();
+    assert_eq!(s2(r), Some(26.5));
 }

@@ -132,7 +132,7 @@ fn shapes_shown_before(m: &model::Model, case: usize) -> Vec<&ohl_line::solve::S
         .flat_map(|s| {
             m.section_cases(&s.id, case)
                 .into_iter()
-                .filter_map(|k| m.cases.get(k))
+                .filter_map(|k| m.solved(k))
                 .flat_map(|c| c.drawn())
                 .filter_map(|c| c.shapes.iter().find(|x| x.section == s.id))
                 .collect::<Vec<_>>()
@@ -172,16 +172,19 @@ fn shapes_shown_are_those_found_before() {
     // A section's own display cases.
     let id = m.cases[still].shapes[1].section.clone();
     m.cases_shown = model::CasesShown::PerSection;
-    m.display_cases.insert(id.clone(), vec![windy]);
-    assert_eq!(same(&m, 0, "a section's own case"), 3 * one - 1);
+    m.display_at(&id, &[windy]);
+    // (Its first display case is its own conditions: drawn from the case
+    // "Each section's own case", not solved here — none of its shapes
+    // until it is; decided 2026-12-06.)
+    assert_eq!(same(&m, 0, "a section's own case"), 3 * one - 3);
     // A section not solved in a case, the shapes in another order than
     // the sections: left out there, as before.
     m.cases[still].shapes.retain(|s| s.section != id);
     m.cases[still].shapes.reverse();
-    m.display_cases.insert(id, vec![still, windy]);
+    m.display_at(&id.clone(), &[still, windy]);
     assert_eq!(same(&m, 0, "a section not solved"), 3 * one - 1);
     m.shown_cases = vec![still];
-    m.display_cases.clear();
+    m.display_at(&id, &[]);
     assert_eq!(same(&m, 0, "back to one case"), one - 1);
 }
 

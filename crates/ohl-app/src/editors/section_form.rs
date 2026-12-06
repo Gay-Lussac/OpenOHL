@@ -111,6 +111,8 @@ impl SectionForm {
             note: None,
             calculation: s.calculation,
             weather_groups: s.weather_groups.clone(),
+            display_cases: s.display_cases.clone(),
+            display_temperature_c: s.display_temperature_c,
             wind_factors: s.wind_factors.clone(),
             ice_factors: s.ice_factors.clone(),
             color: s.color.clone(),
@@ -180,6 +182,8 @@ impl SectionForm {
                 note: None,
                 calculation: Default::default(),
                 weather_groups: Vec::new(),
+                display_cases: Vec::new(),
+                display_temperature_c: None,
                 wind_factors: Vec::new(),
                 ice_factors: Vec::new(),
                 color: None,
@@ -300,6 +304,8 @@ impl SectionForm {
             wind_factors: self.wind_factors.clone(),
             ice_factors: self.ice_factors.clone(),
             fields: old.map_or_else(Default::default, |o| o.fields.clone()),
+            display_cases: self.display_cases.clone(),
+            display_temperature_c: self.display_temperature_c,
             case_spans: Vec::new(),
         };
         if old.is_some_and(|o| o.points != self.points) {
