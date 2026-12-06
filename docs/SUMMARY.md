@@ -130,6 +130,7 @@
 - [Plan and profile drawings](theory/drawings.md)
 - [Vertical and radial clearances](theory/clearances.md)
 - [Internal clearances](theory/internal-clearances.md)
+- [Distance between conductors](theory/distance-between-conductors.md)
 - [Wire tensions](theory/wire-tensions.md)
 - [Checks on a working set: what is pulled in](theory/scoped-checks.md)
 
