@@ -61,36 +61,44 @@ plugin's parameter file).
 ## Inputs and parameters
 
 The window's names (Checks › Electrical › Magnetic field…), in the order
-of its Setup tab. Defaults are those of a new window; the command line
-(`ohl electrical magnetic`) has the same unless said (its option in
-brackets). "Time" is the effect on how long a run takes.
+of its Setup tab (its three pages share them; the page that shows each in
+brackets: V the 3D volumes, P the 2D profiles, C the 2D cuts). Defaults
+are those of a new window; the command line (`ohl electrical magnetic`)
+has the same unless said (its option in brackets). "Time" is the effect
+on how long a run takes. Every setting in the window's words, with its
+range and a drawing: [the user guide](../user-guide/magnetic-field.md#every-setting-in-the-windows-order).
 
 | In the window | Default | Effect on the results | Effect on the time |
 |---|---|---|---|
-| **2 Scope** › weather case | the first case | the wires' places (sag, swing) as solved in it | a case not solved yet is solved first |
-| current, per circuit: given for *the circuit* (`--current C=A`) | 0 A | the field in proportion; rms, each phase, balanced at the system's phase angles | none |
+| **Page**: 3D volumes / 2D profiles / 2D cuts | 2D profiles | what Run computes: the volumes, the profiles and given points, or the cuts | each page alone |
+| **2 Scope** › Weather case ([below](#the-weather-case-and-the-wires-height)) | the case shown in the views when the window opens, then the one kept | the wires' places (sag, swing) as solved in it | a case not solved yet is solved first |
+| Wires by, Per electrical system | each section's own calculation; as above | the calculation (e.g. *Max sag*) and a system's own case (e.g. the conductors at their load's temperature): where each wire hangs | a solve per case and calculation |
+| Ground from ([Where](#where)) | the surface of the checks | the ground under the profiles and points (their height) and under the cuts | the survey's points: some seconds to read |
+| Other lines' current (only on an offline working set's file) | empty: 0 A, said **NOT ON THE SAFE SIDE** | the current of the export's other lines whose circuits have none of their own ([What is left out](#what-is-left-out)) | none (the other lines themselves add time) |
+| current, per circuit: given for *the circuit* (`--current C=A`; [Currents](#currents)) | the system's operating current (Line › Sections › Electrical systems, column A), else 0 A | the field in proportion; rms, each phase, balanced at the system's phase angles | none |
 | … or *at its end points* (`--end C@S=A`) | in at the first end, *the rest* out at the last | each section's current by Kirchhoff's current law, branches included ([Currents](#currents)) | none |
 | … or the thermal rating (command line only, `--thermal`) | — | the least ampacity over the circuit's sections, at your conductor temperature and ambient case | none |
 | … or *per phase* (`--phase-current C:PHASE=A@DEG`, every phase) | — | each phase's own current and angle: an unbalanced circuit with its net current, which governs far from the line ([Balanced input and the net current](#balanced-input-and-the-net-current)) | none |
-| Earth wire currents typed (`--earth-current SECTION=A@DEG[@HZ]`) | none | that earth wire carries the typed current in every span instead of a computed one; the others (when on) are induced by the phases and by it | none |
-| load flow: along / against the line (`:reverse`) | along | every phase turned by 180°: changes the field where circuits add or compensate | none |
-| Model: **3D** / 2D (`--two-d`) | 3D | 3D: the wires as solved (sag, line angles, the line's length), jumpers, structures' currents; 2D: infinite straight wires at the profile | 2D: a moment |
-| wires at the span's mean height (2D only, `--mean-heights`) | off | on: lower field under the lowest point (**not conservative**) | none |
-| Earth wires: carry the currents the phases induce (`--earth-wires`) | off | either sign: on the synthetic example +5 to 6 % near the ground | small |
+| load flow: along / against the line (`:reverse`; [below](#the-phase-arrangement-and-the-load-flow)) | along | every phase turned by 180°: changes the field where circuits add or compensate | none |
+| Earth wire currents typed (`--earth-current SECTION=A@DEG[@HZ]`; [below](#an-earth-wires-current-typed)) | none | that earth wire carries the typed current in every span instead of a computed one; the others (when on) are induced by the phases and by it | none |
+| Limit [µT] ([below](#the-limit-the-margin-and-the-limit-line)) | none (1 µT when ticked) | the margin and the limit line's width | none |
+| Points from CSV… (P) | none | the field at each point: x, y and z (elevation) or height (above the ground), optionally a name | in proportion to the points |
+| Buildings (C) | none | the cuts and places a buildings preset handed over | as their cuts |
+| **3 What and where** › Method (P; C: from the 3D model only) | from the 3D model (`--two-d`: 2D) | 3D: the wires as solved (sag, line angles, the line's length), jumpers, structures' currents; 2D: infinite straight wires at the profile ([The 2D model](#the-2d-model)) | 2D: a moment |
+| wires at the span's mean height (2D only, `--mean-heights`) | off | on: lower field under the lowest point (**NOT ON THE SAFE SIDE**, [The 2D model](#the-2d-model)) | none |
+| the span table | spans on an alignment ticked, others not | where profiles, cuts and volumes are computed | in proportion to the spans |
+| Profiles (P; [below](#the-profiles-place-along-the-span)) | at each ticked span's lowest point | or *beside its structures* (10 m into the span), or *one span* (its lowest point or a place 0–1 along it) | per profile |
+| Across: ± / every / at (P; [below](#the-profiles-height-above-the-ground)) | ± 100 m, every 1 m, 1 m above the ground | the profile's width, spacing and height | in proportion to the points |
+| 2D cuts at (+ station, in the table) / Cut size: ± / every / up to (C) | none; ± 100 m, every 1 m, up to 10 m over the highest wire | a vertical cut on the alignment with isolines; the step how closely the isolines follow their levels (measured: [Cut-offs and grids](#cut-offs-and-grids-measured)) | in proportion to the points: halving the step, four times the points |
+| Volume size: ± / every (Volume ticked in the table; V) | ± 100 m, every 2 m | how closely the surfaces follow their levels (measured: see below) | halving the step takes 4 to 8 times as long |
+| **4 Model** › Earth wires: carry the currents the phases induce (`--earth-wires`; [Earth wire currents](#earth-wire-currents)) | off | either sign: on the synthetic example +5 to 6 % near the ground | small |
 | … through the structures' earthing (`--towers`) | on in the window (off on the command line) | the earth wires as a network over the line, each structure to the ground through its earthing resistance; off: infinitely long, earthed everywhere (far larger currents on a short line) | small |
-| Jumpers: carry their phase's current | on | near the structures; off: **not conservative** there (`--no-jumpers`) | a few more pieces |
-| Limit: given | none (1 µT when ticked) | the margin and the limit line's width | none |
-| Points from CSV… | none | the field at each point | in proportion to the points |
-| **3 Spans** › Make | 2D: cuts and profiles | 2D: the cuts asked and (*profiles too*) the profiles; 3D: the volumes only | each kind a step of its own |
-| **3 Spans** › the span table | spans on an alignment ticked, others not | where profiles, cuts and volumes are computed | in proportion to the spans |
-| Profiles | at each ticked span's lowest point | or *beside its structures* (10 m into the span), or *one span* (its lowest point or a place 0–1 along it) | per profile |
-| Across: ± / every / at | ± 100 m, every 1 m, 1 m above the ground | the profile's width, spacing and height | in proportion to the points |
-| 2D cuts at (+ station) / ± / every / up to | none; ± 100 m, every 1 m, up to 10 m over the highest wire | a vertical cut on the alignment with isolines; the step how closely the isolines follow their levels (measured: [Cut-offs and grids](#cut-offs-and-grids-measured)) | in proportion to the points: halving the step, four times the points |
-| Volumes: every (Volume ticked) | 2 m | how closely the surfaces follow their levels (measured: see below) | halving the step takes 4 to 8 times as long |
-| **4 Model** › Wire pieces: as solved / at most | as solved (1 m when ticked) | how far a wire lies off its pieces (millimetres) | in proportion to the pieces |
-| Modelled: wires within (`--modelled-within`) | 2 000 m in the window (2026-11-01; the whole line before, and in `ohl`; the window's "whole line" choice removed 2026-11-12 — a longer distance takes more wires) | cuts and volumes only; the difference to the whole line is measured at each run ([Cut-offs and grids](#cut-offs-and-grids-measured)) | far quicker on a long line |
-| **5 Views and levels** › levels | 1 and 10 µT on, 100 µT off | drawing only; none is a limit | each level a little |
-| colour the cuts by band; also in any cross-section panel I open | on; off (0.5 m when on) | drawing only; the field in each cross-section view opened after a run | per view opened |
+| Jumpers: carry their phase's current (3D; [below](#the-jumpers)) | on | near the structures; off: **NOT ON THE SAFE SIDE** there (`--no-jumpers`) | a few more pieces |
+| Wire pieces: as solved / at most (3D; [below](#the-pieces)) | as solved (1 m when chosen) | how far a wire lies off its pieces (millimetres) | in proportion to the pieces |
+| Modelled: wires within (C, V; `--modelled-within`; [below](#the-modelled-length)) | 2 000 m in the window (2026-11-01; the whole line before, and in `ohl`; the window's "whole line" choice removed 2026-11-12 — a longer distance takes more wires) | cuts and volumes only; the difference to the whole line is measured at each run ([Cut-offs and grids](#cut-offs-and-grids-measured)) | far quicker on a long line |
+| **5 Views and levels** (V, C) › Levels drawn [µT] ([below](#the-views-and-their-levels)) | 1 and 10 µT on, 100 µT off | drawing only; none is a limit | each level a little |
+| colour the cuts by band (C) | on | drawing only | none |
+| Cross-sections: also in any cross-section panel I open (C) | off (every 1 m when ticked) | the field in each cross-section view opened after a run | per view opened |
 
 The window says the time of each choice before Run, at the speed of the
 last run on this computer (before a first run: a short measurement
@@ -117,6 +125,36 @@ halved, see [Performance](#performance)).
    measured ([Cuts, volumes and what they are drawn
    with](#cuts-volumes-and-what-they-are-drawn-with)).
 
+## The weather case and the wires' height
+
+*Weather case*, *Wires by* and *Per electrical system* (2 Scope) say
+where the wires hang: the line is solved in the case, each section by
+its own calculation or by the one chosen (e.g. *Max sag*), a system (or
+the earth wires) in a case of its own if asked (e.g. the conductors at
+their load's temperature, the earth wires at the air's); each case and
+calculation is solved once for the run. Nothing else of the case enters
+the field: only the wires' places (the current is the window's).
+
+The field under a line grows fast as the wires come down. Computed in
+2D for an invented double circuit (the drawing's numbers, by
+`tools/field_figures.py`, 1000 A per circuit): 1 m above level ground
+the largest B is 6.4 µT with the lowest phase 15 m up and 10.0 µT at
+12 m.
+
+![Two plots against the lowest phase's height above the ground, 10 to 25 m: the largest electric field and the largest magnetic flux density 1 m above the ground, both falling steeply as the wires rise](../images/fields/fields-clearance.svg)
+
+The NISV guide asks for the field with the conductors at the sag of the
+governing current (BAFU 2007, 8.1.4, pp. 50–51; the governing current
+2.4.1). In the program that is the weather case (and calculation)
+chosen — yours, none is chosen for you. **The case is the user's
+choice**: a case with a smaller sag than the one at the governing
+current gives a lower field under the line, **NOT ON THE SAFE SIDE** —
+left out is the sag the line reaches at that current; it can be unsafe
+because the wires then hang lower and the field below them is higher;
+what makes it safe is the case (or *Wires by* calculation) of the
+largest sag, e.g. *Max sag*, or the conductors' own case at their load's
+temperature (*Per electrical system*).
+
 ## The 3D model
 
 Each conductor and earth wire as the solver gives it in the chosen
@@ -141,6 +179,11 @@ The pieces' fields are summed per component as phasors.
 
 ![A straight piece from a to b carrying the current I and a point p beside it: the direction u, the perpendicular d of length rho, the vectors r_a and r_b and the angles alpha_1 and alpha_2; the field at p perpendicular to the plane of the piece and p](../images/theory/bs-segment.svg)
 
+### The pieces
+
+*Wire pieces* (4 Model): the solver's pieces, or shorter on request
+(*at most*, 0.1–50 m).
+
 - **Simplification**: the wire straight between the solver's points. The
   solver says how far the wire lies off its polyline
   (`SpanShape.polyline_error`: the largest sagitta
@@ -160,6 +203,11 @@ The pieces' fields are summed per component as phasors.
   pieces there. On a catenary of \\( C \\) = 1500 m, 6.25 m pieces cut to
   0.9 m put the points within some µm of the curve (the chords lay up to
   3.3 mm off).
+
+![Left: a sagging wire and the chords between the solver's points, the sagitta e between a chord and the wire. Right: one piece cut into three, the new points on the curve through the solver's points](../images/theory/field-pieces.svg)
+
+### Bundles, the steel and the sum
+
 - **The sum** is the same for every piece; it is arranged per polyline
   (each vertex's distance computed once for the two pieces meeting there)
   and per block of 64 points (a wire's pieces stay in the processor's
@@ -179,18 +227,33 @@ The pieces' fields are summed per component as phasors.
   any \\( \mu_r \\). A lattice tower adds many such small disturbances
   near it; at mid-span and at the profiles' height none. Modelling it
   would take a finite-element field solution of the tower.
-- **The jumpers** (since 2026-10-29; on by default, an option): a jumper
+### The jumpers
+
+- *Jumpers: carry their phase's current* (4 Model; since 2026-10-29; on
+  by default): a jumper
   between two section ends of one phase carries that phase's current as
   solved in the weather case, from the end whose section brings the
   current into the structure (by the sections' directions along the line
   and the circuit's load flow) to the end whose section takes it on. A
   jumper on a tap (the current shares itself), between different phases
   or between two ends the current enters (or leaves) by is left out and
-  said (**not conservative** near that structure). Tested: a line cut at
-  a structure and jumpered gives within 2.5 % the field of the line uncut
-  right beside it, 9–10 % less without the jumper. Off: left out (**not
-  conservative** near the structures).
-- **The modelled length.** The line is modelled whole, as far as it goes.
+  said (**NOT ON THE SAFE SIDE** near that structure: left out is that
+  jumper's current; it can be unsafe because its field beside the
+  structure is then missing; what makes it safe is a profile or cut
+  farther than some metres from that structure, or an assessment of the
+  jumper apart). Tested: a line cut at a structure and jumpered gives
+  within 2.5 % the field of the line uncut right beside it, 9–10 % less
+  without the jumper. Off: all are left out — **NOT ON THE SAFE SIDE**
+  near the structures: left out is the jumpers' current; it can be
+  unsafe because the field beside the structure is then up to some 10 %
+  low (the test above); what makes it safe is to keep them on (the
+  default).
+
+### The modelled length
+
+- The line is modelled whole, as far as it goes (the profiles and
+  points; cuts and volumes take *Modelled: wires within*, 2 000 m by
+  default, [below](#cuts-volumes-and-what-they-are-drawn-with)).
   The guide asks for every conductor to be modelled at least five times
   the limit line's largest distance from a conductor before and after the
   plane of calculation (8.1.4.1). The program measures that reach on the
@@ -198,11 +261,16 @@ The pieces' fields are summed per component as phasors.
   conductor at the station; without a limit, the profile's half width) and
   **warns** where the line is shorter than five times it on either side —
   near the line's ends, where the lines beyond (a substation, the next
-  line) are not modelled: **not conservative** there. The reach is
-  measured at the profile's height only; the limit line may reach farther
-  at the conductors' height (**not conservative** for the rule's check).
-
-![Left: a sagging wire and the chords between the solver's points, the sagitta e between a chord and the wire. Right: one piece cut into three, the new points on the curve through the solver's points](../images/theory/field-pieces.svg)
+  line) are not modelled: **NOT ON THE SAFE SIDE** there — left out are
+  the wires beyond the line's end; it can be unsafe because their field
+  adds near the end; what makes it safe is the warning heeded: the lines
+  beyond assessed apart, or the profile moved farther from the end. The
+  reach is measured at the profile's height only; the limit line may
+  reach farther at the conductors' height (**NOT ON THE SAFE SIDE** for
+  the rule's check: left out is the reach above the profile; it can be
+  unsafe because a line just long enough at 1 m may be too short for the
+  limit line higher up; what makes it safe is a cut at the station, whose
+  isoline shows the reach at every height).
 
 ## The 2D model
 
@@ -216,8 +284,11 @@ The wires' places: by default **where they cross the profile's plane**
 the wires lowest, the field there largest). For a sagging span this is
 **conservative** against the 3D model (the real wires rise towards the
 structures; on the synthetic example's 300 m spans the 2D maximum under the lowest point
-is 0.1 % above the 3D one, more on long spans with a large sag). Option: the span's **mean height**
-(the line parameters' rule) — **not conservative** under the lowest point.
+is 0.1 % above the 3D one, more on long spans with a large sag). Option: *wires at the span's mean height*
+(the line parameters' rule) — **NOT ON THE SAFE SIDE** under the lowest
+point: left out is the sag below the mean height; it can be unsafe
+because the wires hang lower there than modelled and the field below
+them is higher; what makes it safe is to leave it off (the default).
 
 The guide says when 2D is not to be used (8.1.4.2); the program warns:
 
@@ -231,6 +302,12 @@ The guide says when 2D is not to be used (8.1.4.2); the program warns:
   the program, to confirm);
 - **near crossings** with other lines: not checked — other lines are not
   in the model yet (said).
+
+2D where the guide says not to use it is **NOT ON THE SAFE SIDE** near a
+line angle or a change of arrangement: left out are the wires' bends and
+their places off the profile's plane; it can be unsafe because inside an
+angle the wires of both spans come nearer the point; what makes it safe
+is the 3D model there (the default; the warning names the structure).
 
 ## Currents
 
@@ -290,7 +367,11 @@ For a flat circuit of phase spacing \\( s \\) (the far-field forms used
     B_{\text{net}} = \frac{\mu_0\,I_n}{2\pi\,d}, \qquad
     B_{\text{net}} = B_{\text{bal}} \ \text{at} \ d^* = \frac{\sqrt3\,I\,s}{I_n} . \\]
 
-Beyond \\( d^* \\) the net current governs. Computed for \\( I = 1000 \\) A
+Beyond \\( d^* \\) the net current governs.
+
+![The magnetic flux density against the distance from a flat circuit, on logarithmic axes: the balanced circuit falls as one over d squared, the circuit with 5 percent more current in one phase follows it near the line and falls only as one over d beyond about 277 m, where the net current's field governs](../images/fields/fields-net-current.svg)
+
+Computed for \\( I = 1000 \\) A
 and \\( s = 8 \\) m: a net current of 5 % (50 A) governs beyond 277 m
 (0.036 µT there), of 2 % (20 A) beyond 693 m (0.0058 µT), of 1 % (10 A)
 beyond 1386 m (0.0014 µT). Balanced input holds no net current, so it
@@ -299,17 +380,38 @@ a long limit line is asked. Every result with a balanced circuit says so
 ("NOT ON THE SAFE SIDE far from the line: …", `magnetic::BALANCED_NOTE`);
 a result whose circuits are all given per phase names each circuit's net
 current instead. Which unbalance to assume is the user's (none is built
-in). Tested (`currents_per_phase_and_the_net_current`): the phases typed
+in): left out is the net current; it can be unsafe beyond \\( d^* \\),
+where the real field falls only as \\( 1/d \\); what makes it safe is the
+currents given *per phase* with the unbalance to assume. Tested (`currents_per_phase_and_the_net_current`): the phases typed
 at the balanced values give the balanced field to \\( 10^{-9} \\); three
 in-phase currents of 100 A give \\( \mu_0 \cdot 300 / (2\pi \cdot 500) =
 0.12 \\) µT at 500 m (within 0.5 %) and half of it at twice the distance,
 where the balanced circuit gives a quarter; 5 % more current in one
 phase of 1000 A gives more than twice the balanced field at 500 m.
 
+### The phase arrangement and the load flow
+
 A **direction** per circuit: the load flow along the line (from its first
 structure to its last) or against it — every phase's current turned by
 180°. Which combination of directions governs is the ordinance's question
 (the guide's 2.4.2); the program computes the one given.
+
+Which phase hangs where is the line's (its sections' phases and its
+systems' phase angles, Line › Sections › Electrical systems); the window computes
+the arrangement as modelled. On a line of two circuits the fields add or
+partly cancel by the arrangement and the load flows (BAFU 2007, 8.4.1,
+p. 64; 8.4.2, p. 65). Computed in 2D for an invented double circuit
+(`tools/field_figures.py`, 1000 A per circuit, both along the line), 1 m
+above level ground, 30 m from the axis: 3.3 µT with the right circuit's
+phases alike to the left's, 1.2 µT with them reversed.
+
+![Two plots across the line 1 m above the ground for an invented double circuit: left the magnetic flux density with the phases alike and reversed, lower away from the line when reversed; right the electric field alike, reversed, and reversed with the right circuit voltage-free, which is higher than reversed with both at voltage](../images/fields/fields-phasing.svg)
+
+Turning one circuit's load flow (*against the line*) turns its phasors
+by 180°: the reversed arrangement then acts as the alike one, and the
+other way round. Which directions govern is found by computing each (the
+guide asks for the load-flow directions that occur, 2.4.2) — none is
+chosen for you.
 
 DC systems are left out (a static field; said).
 
@@ -368,10 +470,11 @@ footing resistances the real currents are smaller. Hence, since
   the structure's axis from its highest earth wire point to its foot.
   **Simplification**: the current shares itself among the legs and
   members; the field within a few metres of the structure differs.
-- **Simplification, not conservative**: the earth wires end at the
+- **Simplification, NOT ON THE SAFE SIDE**: the earth wires end at the
   line's end structures, earthed there alone; a substation's earthing
   grid (far lower) is not modelled — near the line's ends the real
-  currents are larger.
+  currents are larger (what makes it safe: [What is left
+  out](#what-is-left-out)).
 
 On the synthetic double circuit (600 m, three structures of 10 Ω, 1000 A
 per circuit in the same direction) the network gives 2.3 A in the earth
@@ -492,10 +595,73 @@ nor not in general (the images oppose their sources' near fields).
 
 ![A double-circuit line in a vertical cut across it with a house beside it: the grid's points, the isolines of 3, 10 and 30 microtesla cut at the ground; the 3 microtesla line reaches the house](../images/theory/field-cut.svg)
 
-With an optional **limit** (µT, yours to give): the margin at each point
-(limit − B) and per profile the extent where B is at or above it (the
-limit line's width at that height), and whether it reaches beyond the
-profile.
+### The profile's place along the span
+
+*Profiles* (3 What and where): at each ticked span's **lowest point** —
+the lowest point of its lowest phase conductor, where the wires come
+nearest the ground on level ground; on sloping ground it lies off the
+middle, towards the lower structure — or **beside its structures** (a
+distance into each span from both its structures, 10 m by default; a span
+not twice as long: its middle), or **one span** at its lowest point or a
+place 0–1 along it from its first structure. Over uneven ground the
+lowest point of the wire is not always where the wire is nearest the
+ground: **profiles at the lowest point only are NOT ON THE SAFE SIDE on
+uneven ground** — left out are the other places along the span; it can
+be unsafe where the ground rises under the span (a knoll, a bank) and
+comes nearer the wires than at the wire's lowest point; what makes it
+safe is a profile there (*one span* at that place, or a cut) or a volume
+over the span. The NISV guide gives the result in the plane
+perpendicular to the line's axis (BAFU 2007, 8.1.4, p. 51).
+
+![A span between two structures on sloping ground: its lowest point off the middle towards the lower structure, the profiles there by default, beside the structures a distance d into the span, a cut at mid-span, and the span's mean height above the lowest point](../images/fields/fields-stations.svg)
+
+### The profile's height above the ground
+
+*at [m] above the ground* (*Across*, 3 What and where; 1 m by default,
+0–200 m): every point of a profile stands that high above the ground
+under it (*Ground from*). Higher points lie nearer the wires: the field
+under the line grows. Computed in 2D for the invented double circuit of
+the drawings (1000 A per circuit), the largest B at 1 m 6.4 µT, at 1.5 m
+6.9 µT, at 2 m 7.4 µT. The NISV guide gives the result as the 1 µT
+isoline in the plane perpendicular to the line (BAFU 2007, 8.1.4, p. 51):
+a cut shows it at every height; a profile at the height an ordinance asks
+(yours to set) gives its width there.
+
+![Two plots across the line for an invented double circuit at 1 m, 1.5 m and 2 m above level ground: the electric field and the magnetic flux density, both higher under the line the higher the points](../images/fields/fields-height.svg)
+
+*Across ± [m], every [m]*: the profile's half width (100 m by default)
+and its points' step (1 m). Every point is computed in full; a finer step
+only adds points (the largest value between two points can lie up to half
+a step away from the one listed).
+
+### The limit, the margin and the limit line
+
+*Limit [µT]* (2 Scope): optional, none built in. At every point of a
+profile, a given point and a cut the margin is
+
+\\[ m = B_{limit} - B \\]
+
+(µT; below zero in red: the field is above the limit). Per profile the
+**limit line**: the extent where B is at or above the limit (its width
+at the profile's height), and whether it reaches beyond the profile (the
+profile then too narrow: widen it). The margin and the limit line are
+computed at the points only: between them the field can be higher by
+what the step leaves out, and the limit line's edge lies within a step.
+
+![A profile of a field across the line with a limit dashed: the margin at a point as the limit minus the value, and the stretch of the profile at or above the limit](../images/fields/fields-limit.svg)
+
+### The views and their levels
+
+*Levels drawn [µT]* (5 Views and levels): the values at which a cut's
+isolines and a volume's surfaces are drawn (1 and 10 µT by default,
+100 µT listed but not drawn); display only, none is a limit. How they
+are drawn between the points, and how far a drawing lies off its level
+(measured after each run): [below](#cuts-volumes-and-what-they-are-drawn-with).
+*colour the cuts by band* fills a cut's cells in the colour of the
+highest level at or below their value; *Cross-sections: also in any
+cross-section panel I open, every [m]* computes, after a run, the field
+in the plane of every cross-section panel opened (a cut of ±50 m by
+70 m).
 
 ## Cuts, volumes and what they are drawn with
 
@@ -679,11 +845,13 @@ How the computation is made fast, with its measured times: [Performance](../deve
 | The wires in free space (no earth currents, no steel's permeability) | both are small at the profiles' distances (estimated above) | neither in general; small |
 | 3D by default | it sees the sag, line angles, the line's length, jumpers | none; 2D under the lowest point is **conservative** against 3D on sagging spans |
 | 2D at the wires' place in the profile (not the mean height) | the field is largest where the wires hang lowest | **conservative** against the mean height |
-| The jumpers on by default | they carry the current through the structures | off: **not conservative** near the structures |
+| The jumpers on by default | they carry the current through the structures | off: **NOT ON THE SAFE SIDE** near the structures ([above](#the-jumpers)) |
+| 1 m above the ground, at each span's lowest point, by default | where the wires hang lowest over level ground | at the lowest point only: **NOT ON THE SAFE SIDE** on uneven ground ([above](#the-profiles-place-along-the-span)) |
+| The weather case, the arrangement and the load flows as given | the governing case and directions are the ordinance's | neither; a smaller sag than the governing one **NOT ON THE SAFE SIDE** ([above](#the-weather-case-and-the-wires-height)) |
 | Earth wire currents off by default | they need the earthing resistances; their sign depends on the phasing | either sign: run both when it matters |
-| Through the structures' earthing (when the earth wires are on) | the infinitely long earth wire overstates the currents on a short line by far | neither in general; the line's ends **not conservative** (no substation earthing) |
+| Through the structures' earthing (when the earth wires are on) | the infinitely long earth wire overstates the currents on a short line by far | neither in general; the line's ends **NOT ON THE SAFE SIDE** (no substation earthing, [below](#what-is-left-out)) |
 | 10 Ω when no earthing resistance is given | a common design target, said | neither |
-| The wires within 2 000 m modelled by default in the window (the whole line in `ohl`; the window's whole-line choice removed 2026-11-12) | a long line's wires far away change the values little and cost time; the difference to the whole line is measured at each run and said | possibly **not conservative** by the measured difference; a longer distance takes more wires |
+| The wires within 2 000 m modelled by default in the window (the whole line in `ohl`; the window's whole-line choice removed 2026-11-12) | a long line's wires far away change the values little and cost time; the difference to the whole line is measured at each run and said | possibly **NOT ON THE SAFE SIDE** by the measured difference (said at each run); a longer distance takes more wires |
 | Only the drawing between points interpolated | speed may only coarsen the display, never computed precision | the drawing's offset from its levels measured and said |
 
 ## What is left out
@@ -693,18 +861,28 @@ How the computation is made fast, with its measured times: [Performance](../deve
 - **The steel's magnetic permeability** (structures, earth wire cores):
   estimated above, small beyond a few metres.
 - **Unbalance**, unless the currents are given per phase: balanced input
-  holds no net current — **not on the safe side far from the line**
+  holds no net current — **NOT ON THE SAFE SIDE far from the line**
   ([above](#balanced-input-and-the-net-current)), said in the result.
 - **Harmonics**: the currents are at power frequency.
 - **A substation's earthing grid** at the line's ends (with the earth
-  wire network): **not conservative** near the ends.
+  wire network): **NOT ON THE SAFE SIDE** near the ends — left out is the
+  substation's low earthing; it can be unsafe where the induced earth
+  wire currents raise the field (they can, by their sign), as they are
+  larger there in reality; what makes it safe is a run with *through the
+  structures' earthing* off (earthed everywhere, the larger currents)
+  beside the one with it on, and with the earth wires off, the largest
+  result taken.
 - **Other lines** (crossings, parallel lines): not in the model yet
   (said) — except on an offline working set's file, where the export's
   lines within 500 m of the spans computed are added by size (the
   network's code; [checks on a working set](scoped-checks.md#magnetic-field)).
-- **DC systems**: a static field (said).
+- **DC systems**: a static field (said) — **NOT ON THE SAFE SIDE** near a
+  DC system: left out is its static field; it can be unsafe because it is
+  then missing from the result; what makes it safe is a separate
+  calculation of it.
 - **The modelled length** beyond the line's ends: warned where the line is
-  shorter than five times the limit line's reach on either side.
+  shorter than five times the limit line's reach on either side
+  ([above](#the-modelled-length)).
 
 ## Validation
 
