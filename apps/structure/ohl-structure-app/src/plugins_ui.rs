@@ -767,23 +767,43 @@ impl StructureApp {
                                         }
                                     }
                                     ui.horizontal(|ui| {
-                                        // Its own overview page (2026-11-12),
-                                        // when it declares one.
+                                        // Its own pages (2026-12-06): one Help
+                                        // menu, Home (its overview) first.
                                         let dir = &l.found.dir;
-                                        let overview = ohl_plugins::HelpTopic::Overview;
-                                        if ohl_plugins::help::page_file(dir, overview).is_some()
-                                            && ui
-                                                .small_button("Help ↗")
-                                                .on_hover_text(format!(
-                                                    "The plugin {name}'s own page (shipped \
-                                                     with it, opened in the browser)"
-                                                ))
-                                                .clicked()
-                                        {
-                                            help_error =
-                                                ohl_plugins::help::file_to_open(dir, overview)
-                                                    .and_then(|f| crate::help::open(&f))
-                                                    .err();
+                                        let pages = ohl_plugins::help::pages_of(dir);
+                                        let entries = pages.menu(dir);
+                                        if !entries.is_empty() {
+                                            ui.menu_button("Help", |ui| {
+                                                for (i, (what, page)) in
+                                                    entries.into_iter().enumerate()
+                                                {
+                                                    let found = dir.join(&page).is_file();
+                                                    if ui
+                                                        .add_enabled(
+                                                            found,
+                                                            egui::Button::new(&what),
+                                                        )
+                                                        .on_hover_text(page.display().to_string())
+                                                        .clicked()
+                                                    {
+                                                        help_error = ohl_plugins::help::viewable(
+                                                            dir,
+                                                            &page,
+                                                            &ohl_plugins::help::default_cache(),
+                                                        )
+                                                        .and_then(|f| crate::help::open(&f))
+                                                        .err();
+                                                    }
+                                                    if i == 0 && what == "Home" {
+                                                        ui.separator();
+                                                    }
+                                                }
+                                            })
+                                            .response
+                                            .on_hover_text(format!(
+                                                "The plugin {name}'s own pages (shipped with \
+                                                 it, opened in the browser): Home, then each page"
+                                            ));
                                         }
                                         if ui
                                             .small_button("Details")

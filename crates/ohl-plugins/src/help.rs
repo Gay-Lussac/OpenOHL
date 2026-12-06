@@ -129,6 +129,27 @@ impl HelpPages {
         out
     }
 
+    /// The Plugin manager's *Help* menu (2026-12-06): the overview first,
+    /// titled *Home* (the plugin's own front page), then every other page
+    /// once (several topics may share a page), titled by the page's first
+    /// heading (read from the plugin's folder `dir`), else as
+    /// [`HelpPages::pages`] words its first topic.
+    pub fn menu(&self, dir: &Path) -> Vec<(String, PathBuf)> {
+        let mut out: Vec<(String, PathBuf)> = Vec::new();
+        for (what, p) in self.pages() {
+            if out.iter().any(|(_, q)| q == p) {
+                continue;
+            }
+            let title = if what == "overview" {
+                "Home".to_owned()
+            } else {
+                page_title(&dir.join(p)).unwrap_or(what)
+            };
+            out.push((title, p.to_path_buf()));
+        }
+        out
+    }
+
     /// Why the table is not as it should be: a page outside the plugin's
     /// folder or of another kind than [`PAGE_EXTENSIONS`].
     pub fn check(&self) -> Result<(), String> {
@@ -160,6 +181,30 @@ impl HelpPages {
             .map(|(what, p)| format!("{what}: {} not found", p.display()))
             .collect()
     }
+}
+
+/// The first heading of a Markdown page (`# Title`, without a trailing
+/// `{#id}`), or an HTML page's `<title>`; none when the file can't be read
+/// or has none.
+fn page_title(file: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(file).ok()?;
+    let html = file
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("html") || e.eq_ignore_ascii_case("htm"));
+    let title = if html {
+        let a = text.find("<title>")? + "<title>".len();
+        let b = a + text[a..].find("</title>")?;
+        text[a..b].trim().to_owned()
+    } else {
+        let line = text.lines().find_map(|l| l.strip_prefix("# "))?;
+        let line = match line.rfind("{#") {
+            Some(k) if line.trim_end().ends_with('}') => &line[..k],
+            _ => line,
+        };
+        line.trim().to_owned()
+    };
+    (!title.is_empty()).then_some(title)
 }
 
 /// The pages the plugin in `dir` declares (none when its manifest does

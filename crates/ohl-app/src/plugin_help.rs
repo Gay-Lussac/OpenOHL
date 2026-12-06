@@ -5,7 +5,8 @@
 //! A plugin's own help pages (2026-11-12; [`ohl_plugins::help`]): the
 //! *user guide* button of a window showing a plugin's check, preset or
 //! design code opens the page its plugin declares for it (`[help]` in its
-//! manifest); the Plugin manager's *Help* its overview and the others.
+//! manifest); the Plugin manager's *Help* menu its overview (*Home*) and
+//! the others.
 //! A Markdown page is rendered to HTML first; both open in the browser
 //! ([`crate::help::open`]). No page declared: no button.
 
@@ -84,25 +85,17 @@ pub fn button_labelled(
     true
 }
 
-/// The Plugin manager's help of the plugin in `dir`: *Help ↗* (its
-/// overview) and, when it declares other pages, *pages…* listing them.
+/// The Plugin manager's help of the plugin in `dir` (2026-12-06): one
+/// *Help* menu, *Home* first (its overview, the plugin's own front page),
+/// then every other page it declares; nothing when it declares none.
 pub fn manager_buttons(ui: &mut egui::Ui, dir: &Path, plugin: &str) {
     let pages = ohl_plugins::help::pages_of(dir);
-    if pages.is_empty() {
+    let entries = pages.menu(dir);
+    if entries.is_empty() {
         return;
     }
-    button(ui, dir, plugin, HelpTopic::Overview);
-    let others: Vec<(String, std::path::PathBuf)> = pages
-        .pages()
-        .into_iter()
-        .filter(|(what, _)| what != "overview")
-        .map(|(w, p)| (w, p.to_path_buf()))
-        .collect();
-    if others.is_empty() {
-        return;
-    }
-    ui.menu_button("pages…", |ui| {
-        for (what, page) in others {
+    ui.menu_button("Help", |ui| {
+        for (i, (what, page)) in entries.into_iter().enumerate() {
             let found = dir.join(&page).is_file();
             let r = ui
                 .add_enabled(found, egui::Button::new(&what))
@@ -115,8 +108,21 @@ pub fn manager_buttons(ui: &mut egui::Ui, dir: &Path, plugin: &str) {
                         .err();
                 ui.data_mut(|d| d.insert_temp(error_key(dir, HelpTopic::Overview), e));
             }
+            if i == 0 && what == "Home" {
+                ui.separator();
+            }
         }
-    });
+    })
+    .response
+    .on_hover_text(format!(
+        "The plugin {plugin}'s own pages (shipped with it, opened in the browser): Home, then \
+         each page"
+    ));
+    if let Some(Some(e)) =
+        ui.data(|d| d.get_temp::<Option<String>>(error_key(dir, HelpTopic::Overview)))
+    {
+        crate::menu::error_label(ui, &e);
+    }
 }
 
 #[cfg(test)]
@@ -166,6 +172,50 @@ mod tests {
                 .count()
                 >= 2,
             "opened again by the click"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The Plugin manager's one *Help* menu: *Home* (the overview) first,
+    /// then the other pages; a click on *Home* opens the overview.
+    #[test]
+    fn the_manager_help_menu_starts_with_home() {
+        let root =
+            std::env::temp_dir().join(format!("ohl-app-plugin-help-menu-{}", std::process::id()));
+        let dir = root.join("p");
+        std::fs::create_dir_all(dir.join("docs")).unwrap();
+        std::fs::write(
+            dir.join("ohl-plugin.toml"),
+            "[plugin]\nname = \"p\"\nversion = \"0.1.0\"\nsdk = \"0.3\"\ntier = \"wasm\"\n\
+             entry = \"p.wasm\"\n[help]\noverview = \"docs/index.md\"\n\
+             [help.check]\nmy-check = \"docs/check.md\"\nother = \"docs/check.md\"\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("docs/index.md"), "# p\n").unwrap();
+        std::fs::write(dir.join("docs/check.md"), "# My check\n").unwrap();
+        let menu = ohl_plugins::help::pages_of(&dir);
+        let words: Vec<String> = menu.menu(&dir).into_iter().map(|(w, _)| w).collect();
+        assert_eq!(
+            words,
+            ["Home", "My check"],
+            "titled by their headings, each page once"
+        );
+        let d = dir.clone();
+        let mut h = egui_kittest::Harness::new_ui(move |ui| manager_buttons(ui, &d, "p"));
+        h.run();
+        assert!(h.query_by_label("Help ↗").is_none(), "no second button");
+        assert!(h.query_by_label("pages…").is_none(), "no second button");
+        h.get_by_label("Help").click();
+        h.run();
+        h.get_by_label("Home").click();
+        h.run();
+        assert!(
+            crate::help::OPENED
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|p| p.ends_with("docs/index.html")),
+            "Home opens the overview"
         );
         let _ = std::fs::remove_dir_all(&root);
     }
