@@ -2001,6 +2001,31 @@ sitting):
 The structure checks of the eight towers as laid out (ASCE 10-97) are the
 same with the index.
 
+### The L28 layout without the far-out plates beside the first layout (step 3)
+
+L28's weighing first lays the tower out again from the same text with the
+turns chosen without the far-out welded plates. That layout reads only the
+text and its settings, as the first layout does, so the two are now worked
+out at the same time (`memo::beside`): the first on the run's own thread,
+the other on a second thread with its own kept work (it starts with none),
+which is then added to the run's. A kept plan is only ever given for
+exactly what it was made of, so the layouts are the same as one after the
+other; on one thread (`--threads 1`) they are made one after the other as
+before. The second layout no longer finds the plans the first one kept —
+more processor time, less time by the clock:
+
+| Tower (joints asked) | Processor, step 2 | with step 3 | Clock, step 2 | with step 3 |
+|---|---:|---:|---:|---:|
+| A (213) | 27 | 28 (+5 %) | 18 | 16 (−15 %) |
+| B (1 006) | 298 | 312 (+5 %) | 221 | 195 (−12 %) |
+| C (970) | 317 | 316 (−0 %) | 232 | 191 (−17 %) |
+| D (922) | 371 | 380 (+3 %) | 272 | 245 (−10 %) |
+| E (1 058) | 398 | 407 (+2 %) | 289 | 244 (−16 %) |
+| F (899) | 346 | 357 (+3 %) | 250 | 223 (−11 %) |
+| G (884) | 284 | 290 (+2 %) | 205 | 176 (−14 %) |
+| H (900) | 338 | 345 (+2 %) | 242 | 216 (−11 %) |
+| All | 2 377 | 2 435 (+2.5 %) | 1 729 | 1 505 (−12.9 %) |
+
 ## OHL-Design: hundreds of weather cases (2026-11-29)
 
 What an ordinary edit costs after it, with many weather cases

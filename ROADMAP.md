@@ -7895,7 +7895,10 @@ only where it helps):
   3. Next for the clock time, in order: the L28 layout without the
      far-out plates worked beside the first layout; then the guard's
      plans and the clash rounds' replans worked side by side — each with
-     every written file the same byte for byte. To build.
+     every written file the same byte for byte. The first **built
+     2026-12-06** (`memo::beside`): every written file the same, clock
+     time 12.9 % less, processor time 2.5 % more (the second layout no
+     longer finds the first one's kept plans).
 - Not built yet, J6's rest: built-up members arriving (as the end, not
   what it bolts onto), holding bolts onto a built-up member's angle (a
   plate on its outer face).
