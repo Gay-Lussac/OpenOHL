@@ -33,7 +33,10 @@ of Parts A, B and C).
      far-out plates worked beside the first layout (both from the same
      text); then the guard's plans and the clash rounds' replans worked
      side by side — each with every written file the same byte for byte.
-     To build.
+     **Built 2026-12-06**, the first: the two layouts from the same text
+     at the same time (`memo::beside`, the second thread's kept work added
+     to the run's afterwards); measured: every written file the same, clock
+     time 12.9 % less, processor time 2.5 % more.
 
 ## 2026-12-06 (decided: the joint layout's open question 62 as recommended; L34)
 
