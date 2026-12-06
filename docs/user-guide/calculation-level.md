@@ -371,9 +371,10 @@ ticked for the whole line.
   when shown — meanwhile the sections are drawn dashed red as solved
   before.
 - **Its time**: one structures' setup and one coupled solve, whatever the
-  number of different conditions — on the example line well under a
-  second; on a real line of 85 structures and 589 sections in 117
-  conditions about a minute at level 4 (measured: [performance](../development/performance.md)).
+  number of different conditions — on the example line about 0.6 s, as
+  long as one weather case; on a real line of 85 structures and 589
+  sections in 117 conditions about 72 s at level 4 (setup 13 s, the
+  coupled solve 58 s; measured: [performance](../development/performance.md#each-sections-own-case-one-solve)).
   The window's (?) says what it does, its time and when it is solved.
 - Not drawn for it: the project lines shown beside the line and the lines
   on the ground (those take the weather cases).

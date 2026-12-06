@@ -191,9 +191,9 @@ impl Model {
     ///
     /// Expected cost: one reference solve with each section in its own
     /// case (the structures set up, the coupled solve, the jumpers): on
-    /// the example line well under a second; on a real line of 85
-    /// structures and 589 sections in 117 conditions about a minute at
-    /// level 4 (performance.md).
+    /// the example line about 0.6 s; on a real line of 85 structures and
+    /// 589 sections in 117 conditions about 72 s at level 4
+    /// (performance.md).
     pub fn want_own(&mut self, ctx: &egui::Context) {
         if self.previewing {
             return;
@@ -416,8 +416,8 @@ pub const HELP: &str = "Each section's own case (Sections table): one case in wh
     Solved in the background when shown, and kept until a section's display setting, the \
     line, its wires, its structures or a case's weather changes; meanwhile the sections are \
     drawn dashed red as solved before. Time: one structures' setup and one coupled solve — \
-    on the example line well under a second; on a real line of 85 structures and 589 \
-    sections in 117 conditions about a minute at level 4, the same whether the sections take \
-    1 or 117 different conditions. Solve and keep (Calculation options, reference \"Each \
+    on the example line about 0.6 s, as long as one weather case; on a real line of 85 \
+    structures and 589 sections in 117 conditions about 72 s at level 4 (setup 13 s, the \
+    coupled solve 58 s): more different conditions add no solve. Solve and keep (Calculation options, reference \"Each \
     section's own case\") keeps this solve when it is current.\n\nA display and scan \
     comparison state, not a design check: no load case or clearance check takes it.";
