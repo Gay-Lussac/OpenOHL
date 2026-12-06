@@ -382,6 +382,19 @@ pub struct LayoutSettings {
     /// together again in that round. Empty: none (the default; set by the
     /// run itself, round by round).
     pub parts_not_turned: Vec<String>,
+    /// O44 L34 (question 62, decided 2026-12-06): **the parts' turns
+    /// found first** in the last round of
+    /// [`LayoutSettings::one_part_together`] — before the round lays the
+    /// candidate parts' joints out again, each candidate part's turn is
+    /// worked out as the run's own turn does it (one roll for the whole
+    /// part from its pieces' ends in detail, no plan made; a half turn
+    /// weighed on the plans of the candidates' joints only, nothing
+    /// written), and the round then lays out again only the joints of
+    /// the parts that would be turned. Off (the default): the round lays
+    /// out again the joints of every candidate part, as before (the files
+    /// the same byte for byte). Without `one_part_together` it does
+    /// nothing.
+    pub parts_turn_first: bool,
     /// O44 L34 (question 54, 2026-12-04): **a plate's outline is kept
     /// clear of a member that laps the one the plate lies on** — a leg's
     /// other piece nested in it or lapped onto it, the two side by side
@@ -1292,6 +1305,7 @@ impl Default for LayoutSettings {
             one_part_kept: true,
             one_part_together: false,
             parts_not_turned: Vec::new(),
+            parts_turn_first: false,
             lapped_clear: true,
             hold_grown_wide: false,
             short_grown: false,
@@ -1392,6 +1406,7 @@ impl LayoutSettings {
             one_part_kept: false,
             one_part_together: false,
             parts_not_turned: Vec::new(),
+            parts_turn_first: false,
             lapped_clear: false,
             hold_grown_wide: false,
             short_grown: false,

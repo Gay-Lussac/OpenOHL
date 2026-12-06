@@ -2429,7 +2429,9 @@ fn a_piece_given_one_part_with_another_is_not_turned_alone() {
 /// Since question 56 (2026-12-05) the parts' turns are a last round after
 /// the run without them: no joint is written below what that run wrote
 /// (ends, clashes left, whole), and a part the round takes back
-/// (`parts_not_turned`) is not turned (the run without the turns).
+/// (`parts_not_turned`) is not turned (the run without the turns). With
+/// `parts_turn_first` (question 62) the part is found first and the same
+/// file written.
 #[test]
 fn a_part_of_several_pieces_is_turned_as_a_whole() {
     use crate::layout_run::{PART_NOT_TURNED, PART_TURNED};
@@ -2492,6 +2494,27 @@ fn a_part_of_several_pieces_is_turned_as_a_whole() {
             kept.notes
         );
         assert_eq!(kept.text, off.text, "{deg}°");
+        // (Question 62, `parts_turn_first`) The parts' turns found first:
+        // the part found and turned, the same file as the round over
+        // every candidate part, said; without the parts' turns nothing.
+        let first = LayoutSettings {
+            parts_turn_first: true,
+            ..with(true)
+        };
+        let f = run(&text, &first, None, false);
+        assert_eq!(f.text, on.text, "{deg}°: {:?}", f.notes);
+        assert!(
+            f.notes
+                .iter()
+                .any(|n| n.contains("found first") && n.contains(": 1 of 1 candidate")),
+            "{deg}°: {:?}",
+            f.notes
+        );
+        let first_off = LayoutSettings {
+            parts_turn_first: true,
+            ..with(false)
+        };
+        assert_eq!(run(&text, &first_off, None, false).text, off.text, "{deg}°");
     }
 }
 
