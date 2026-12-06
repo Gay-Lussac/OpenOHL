@@ -1320,7 +1320,7 @@ pub(crate) fn bands(
             BandKind::Structures => {
                 let format = b.format.as_deref().unwrap_or("{name} {type}");
                 for m in &on {
-                    let lines = structure_entry(format, m, dec);
+                    let lines = structure_entry(format, m, dec, &d.station_text(m.station));
                     let x = f.x(m.station);
                     items.push(line(Layer::Bands, [x, y], [x, y + h], tick.clone()));
                     // Two lines (a line break in the format) one above
@@ -1349,7 +1349,7 @@ pub(crate) fn bands(
             }
             BandKind::Stations => {
                 for m in &on {
-                    put(items, m.station, format_station(m.station), true);
+                    put(items, m.station, d.station_text(m.station), true);
                 }
             }
             BandKind::GroundHeight => {
@@ -1593,7 +1593,12 @@ pub(crate) fn bands(
 /// (`{name}`, `{type}`, `{type_id}`, `{extension}`, `{station}`,
 /// `{height}` with `dec` decimals): its lines, what is not known left out
 /// (spaces closed up), empty lines dropped.
-pub(crate) fn structure_entry(format: &str, m: &crate::Mark, dec: usize) -> Vec<String> {
+pub(crate) fn structure_entry(
+    format: &str,
+    m: &crate::Mark,
+    dec: usize,
+    station: &str,
+) -> Vec<String> {
     let top = m
         .members
         .iter()
@@ -1608,7 +1613,7 @@ pub(crate) fn structure_entry(format: &str, m: &crate::Mark, dec: usize) -> Vec<
             "type" => m.type_name.clone().unwrap_or_default(),
             "type_id" => m.type_id.clone().unwrap_or_default(),
             "extension" => m.extension.clone().unwrap_or_default(),
-            "station" => format_station(m.station),
+            "station" => station.to_owned(),
             "height" => format!("{:.dec$}", top - m.base),
             _ => return None,
         })

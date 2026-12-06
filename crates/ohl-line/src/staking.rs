@@ -46,7 +46,9 @@ pub struct StakingRow {
     pub structure_type: Option<String>,
     /// Its extension.
     pub extension: Option<String>,
-    /// Horizontal distance along the alignment, m (none: on no alignment).
+    /// Its station along the alignment, m, as shown (the distance from
+    /// its first point plus its start station, after its equations:
+    /// [`crate::Stationing`]; none: on no alignment).
     pub station: Option<f64>,
     /// Horizontal distance from the alignment, m, positive to the right
     /// looking ahead.
@@ -245,6 +247,10 @@ pub fn staking(
                 .unwrap_or(0.0)
                 .total_cmp(&b.station.unwrap_or(0.0))
         });
+        // In station order along it (by distance), then the stations shown.
+        for r in &mut rows {
+            r.station = r.station.map(|s| view.stationing.shown(s));
+        }
         out.rows.extend(rows);
     }
     let alone: Vec<&Structure> = line

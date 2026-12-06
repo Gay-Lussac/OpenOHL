@@ -20,7 +20,7 @@
 //! | Routes of a version 2 file upgraded | the routes | the routes changed |
 //! | One system phase per conductor path | the sections of the path (joined by shared wire points and jumpers, across routes) | every path holding a section changed, a section at a changed section's wire point, or a changed jumper's end section — each path whole |
 //! | Alignment point: finite, tied to a structure that is there, within 1 mm | the point, the structure | the points changed and those tied to a structure changed |
-//! | Alignment: its route and points there, no point twice | the alignment, the ids | the alignments changed, through a point changed or of a route changed |
+//! | Alignment: its route and points there, no point twice, its station equations in order | the alignment, the ids | the alignments changed, through a point changed or of a route changed |
 //! | Structure: its routes there | the structure, the route ids | the structures changed and those giving a route changed |
 //! | Section: its structures and wire points there, stringing, local wind and ice, span points inside their spans, spreads, colour, bundle | the section, its structures (a span point by station: the routes and every structure) | the sections changed, through a structure changed; with a structure, an alignment, a point or a route changed, every section with a span point by station |
 //! | Jumper: its ends there, its bundle (from the first section at its end, or the tap's), taps, points, length, sag or tension, support clamps | the jumper, its structures, the sections at its ends, the section or jumper it taps | the jumpers changed, at a structure changed, at a wire point of a section changed, tapping a section or jumper changed, and the jumpers tapping those (all the way) |
@@ -517,6 +517,9 @@ impl Line {
                 if seen.insert(p.as_str(), ()).is_some() {
                     return invalid(format!("alignment {}: point {p} given twice", a.id));
                 }
+            }
+            if let Err(e) = a.stationing().check() {
+                return invalid(format!("alignment {}: {e}", a.id));
             }
         }
         if let Some((s, r)) =

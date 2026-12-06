@@ -55,6 +55,7 @@ pub mod route;
 pub mod sagging;
 pub mod solve;
 pub mod staking;
+pub mod stationing;
 pub mod validate;
 #[cfg(test)]
 mod validate_reference;
@@ -75,6 +76,7 @@ pub use assembly::{
 pub use route::{
     Alignment, AlignmentPoint, AlignmentView, NEAR_ALIGNMENT, OldPoint, Route, Station,
 };
+pub use stationing::{StationEquation, Stationing};
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -176,8 +178,16 @@ pub const LINE_FILE_FORMAT: &str = "ohl-line";
 /// ([`objects::Hold`]) and a place with one key ([`SpanPlace`],
 /// [`JumperPlace`]); 4 gave alignments points of their own, 3 routes with
 /// alignments, 2 structures as points and strings. Older files are read
-/// into the current form.
-pub const LINE_FILE_VERSION: u32 = 24;
+/// into the current form. 25 adds an alignment's start station and station
+/// equations (`start_station`, `station_equations`: [`Alignment`]; roadmap
+/// O35, 2026-12-06), written only by a line that has one (else 24 or
+/// older, [`Line::to_json`]).
+pub const LINE_FILE_VERSION: u32 = 25;
+
+/// The version before an alignment's start station and station equations
+/// (roadmap O35): what a line without them is written as (when it has a
+/// reference state with each section in its own case).
+const BEFORE_STATIONING_VERSION: u32 = 24;
 
 /// The version before the reference state with each section in its own
 /// case (`reference.each_section`; decided 2026-11-29): what a line
@@ -4137,12 +4147,17 @@ impl Line {
             .structures
             .iter()
             .any(|s| s.strings.iter().any(|x| x.hinge_friction_nm.is_some()));
+        let stationing = self
+            .alignments
+            .iter()
+            .any(|a| a.start_station != 0.0 || !a.station_equations.is_empty());
         let written = match (sheaves, winds, shapes) {
+            _ if stationing => LINE_FILE_VERSION,
             _ if self.reference.as_ref().is_some_and(|r| {
                 r.each_section || r.state.as_ref().is_some_and(|s| s.each_section())
             }) =>
             {
-                LINE_FILE_VERSION
+                BEFORE_STATIONING_VERSION
             }
             _ if self.has_foot_movements() => BEFORE_OWN_CASES_VERSION,
             _ if self.reference.is_some() => BEFORE_FEET_VERSION,
