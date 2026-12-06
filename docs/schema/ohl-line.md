@@ -24,8 +24,9 @@ The names are those of the line file:
 <line xmlns="urn:openohl:ohl-line:1" format="ohl-line" version="7" name="…" crs="EPSG:2056"
       height_datum="LN02" height_datum_epsg="5728">  <!-- version 7: the heights' datum, optional -->
   <route id="main" name="Main route" description="…"/>
-  <alignment id="alignment 1" name="…" route="main">  <!-- one route -->
+  <alignment id="alignment 1" name="…" route="main" start_station="0">  <!-- one route; start_station: version 25 -->
     <point ref="P1"/> <point ref="P2"/> …       <!-- its points, in order -->
+    <station_equation back="1250" ahead="1300"/>  <!-- version 25: breaks in the stationing, in order -->
   </alignment>
   <alignment_point id="P1" x="…" y="…" z="…" structure="T1"/> <!-- structure: tied -->
   <!-- older files: version 3 <alignment> with <on_route id/> and <point x y z>
