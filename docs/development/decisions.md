@@ -73,6 +73,15 @@ of Parts A, B and C).
   - **41 (b), the next step** — the turns weighed on plans without the
     grown plates, built and measured with and without step (1)
     (`grown_clear`); the two rules and step (1) stay off until then.
+    **Built 2026-12-06** (`LayoutSettings::turns_without_growth`, on;
+    it acts only with the two rules, off by default): the half turns,
+    quarter turns and other faces chosen on plans without the growth.
+    Measured on the eight private towers against the defaults: the two
+    rules with it 4 093 → 4 120 joints whole (29 gained, 2 lost) at
+    7.5 % more processor time (before: 49 gained, 62 lost); with
+    `grown_clear` too 23 gained, 26 lost. A whole joint still lost: the
+    two rules and `grown_clear` stay off; the test that keeps a turn only
+    where it helps is open question 63.
   - **58, 59, 60** — each built behind its own setting, off by
     default, and measured; turned on only with no whole joint lost and
     within the speed rule (less than about a tenth more time).
