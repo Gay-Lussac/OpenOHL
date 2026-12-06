@@ -74,7 +74,8 @@ impl Stationing {
         for e in &self.equations {
             let last = *out.last().expect("one region");
             let at = e.back - last.offset;
-            if !(at > last.from) || !at.is_finite() || !e.ahead.is_finite() {
+            // (Not after the one before, or not a number: left out.)
+            if !at.is_finite() || !e.ahead.is_finite() || at <= last.from {
                 continue;
             }
             out.last_mut().expect("one region").to = at;
@@ -356,7 +357,7 @@ mod tests {
     #[test]
     fn mirroring_twice_gives_the_value_back() {
         for (l, x) in [
-            (1234.567_891, 100.1),
+            (1_234.567_891, 100.1),
             (987.654_321, 0.3),
             (3.0, 0.1),
             (10_000.123, 9_999.9),
