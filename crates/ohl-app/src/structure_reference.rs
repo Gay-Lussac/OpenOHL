@@ -22,7 +22,7 @@
 //! - **Checked** whenever the line comes from the project (an edit, its
 //!   undo, a library read again, the project opened: [`check`]), and for
 //!   each section's own case with the cases each section takes now
-//!   ([`own_cases`]: its display cases are saved with the line since
+//!   ([`conditions`]: its display cases are saved with the line since
 //!   2026-12-06, so changing one is an edit like any other); a state out
 //!   of date is never used, and the views and results say so. A structure
 //!   dragged makes it out of date until let go. A project of before

@@ -54,6 +54,10 @@ pub const OWN_CASE_NAME: &str = "Each section's own case (Sections table)";
 /// structures, the conditions' weather) and the calculation level.
 type From = (ReferenceFingerprint, u8);
 
+/// What the model is compared at: line version, libraries' revision,
+/// number of cases, the line's case.
+type Key = (u64, u64, usize, Option<usize>);
+
 /// A solve arriving: what it was made from, the answer.
 type Arriving = (From, Receiver<Result<ReferenceSolve, String>>);
 
@@ -70,7 +74,7 @@ pub struct OwnCase {
     /// What the model was last compared at (line version, libraries'
     /// revision, number of cases, line's case) and whether the solve was
     /// current then.
-    checked: Option<((u64, u64, usize, Option<usize>), bool)>,
+    checked: Option<(Key, bool)>,
     /// The solve under way.
     job: Option<(Arriving, Instant, ohl_core::budget::CancelToken)>,
     /// The conditions it was last asked with: what the notes list.
