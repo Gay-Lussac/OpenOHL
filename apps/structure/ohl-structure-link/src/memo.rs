@@ -443,6 +443,18 @@ pub(crate) type Ask<'a> = (
     PlanCtx,
 );
 
+/// A plan's work as [`warm_each`] asks it: the joint, the edge rule, the
+/// members left out, the least cuts and what the run tells the plan.
+pub(crate) type EachWork<'a> = dyn Fn(
+        &JointDetail,
+        EdgeRule<'_>,
+        &BTreeMap<String, String>,
+        &BTreeMap<String, (f64, String)>,
+        &PlanCtx,
+    ) -> JointPlan
+    + Sync
+    + 'a;
+
 /// The plans of `items` (each with its members left out and least cuts)
 /// worked out side by side and kept, those not kept yet (O44 L35,
 /// 2026-12-06: the clash rounds' plans of a round), for [`plan`] to find —
@@ -452,16 +464,7 @@ pub(crate) fn warm_each(
     s: &LayoutSettings,
     edge: SharedEdge<'_>,
     limit: usize,
-    work: &(
-         dyn Fn(
-        &JointDetail,
-        EdgeRule<'_>,
-        &BTreeMap<String, String>,
-        &BTreeMap<String, (f64, String)>,
-        &PlanCtx,
-    ) -> JointPlan
-             + Sync
-     ),
+    work: &EachWork<'_>,
 ) {
     let Some(mut plans) = KEPT.with(|k| {
         k.borrow_mut()

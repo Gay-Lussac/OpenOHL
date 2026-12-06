@@ -3521,13 +3521,7 @@ fn lay_out_once(
         // (Speed only, O44 L35, 2026-12-06.) The plans `replan` will be
         // asked for in a clash round, worked out side by side first: the
         // same plans (each a function of what it is given).
-        let warm_replans = |asks: &[(
-            &str,
-            &BTreeMap<String, String>,
-            &BTreeMap<String, (f64, String)>,
-            &BTreeSet<String>,
-            &BTreeSet<String>,
-        )]| {
+        let warm_replans = |asks: &[ReplanAsk<'_>]| {
             let edge = edge_rule(model);
             let g = guard.borrow();
             let items: Vec<crate::memo::Ask<'_>> = asks
@@ -5661,15 +5655,18 @@ type Replan<'a> = dyn Fn(
 /// [`Replan`]'s plans of several joints (each with its members left for a
 /// hand detail, least cuts, members tried on a plate and bolted directly)
 /// worked out side by side and kept for the run ([`crate::memo::warm_each`]).
-type WarmReplans<'a> = dyn Fn(
-        &[(
-            &str,
-            &BTreeMap<String, String>,
-            &BTreeMap<String, (f64, String)>,
-            &BTreeSet<String>,
-            &BTreeSet<String>,
-        )],
-    ) + 'a;
+type WarmReplans<'a> = dyn Fn(&[ReplanAsk<'_>]) + 'a;
+
+/// A joint's plan again as [`Replan`] is asked it: the joint, the members
+/// left for a hand detail with why, the least cuts, the members tried on a
+/// plate and those bolted directly.
+type ReplanAsk<'a> = (
+    &'a str,
+    &'a BTreeMap<String, String>,
+    &'a BTreeMap<String, (f64, String)>,
+    &'a BTreeSet<String>,
+    &'a BTreeSet<String>,
+);
 
 /// What [`write_rounds`] writes with.
 struct Rounds<'a> {
