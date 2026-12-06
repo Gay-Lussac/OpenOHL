@@ -7877,6 +7877,20 @@ only where it helps):
   tower laid out again), the rounds of writing 28 % (all on the main
   thread), the joints in detail 39 % (29 % side by side) and the plans
   24 % (18 % side by side).
+  The joints in detail kept in memory between rounds (question 2) were
+  built and measured: no gain, not kept.
+  **Decision (2026-12-06):** "Ok with recommendations" — on the three
+  questions the profile left:
+  1. The joints in detail kept between rounds gave no gain and are not
+     kept; a later attempt counts its hits and misses first.
+  2. The core looks a member's connection up by an index instead of going
+     through every connection (`StructureType::connection`,
+     `continuous_with`): speed only, the same results, with a test
+     comparing the index with the scan. To build.
+  3. Next for the clock time, in order: the L28 layout without the
+     far-out plates worked beside the first layout; then the guard's
+     plans and the clash rounds' replans worked side by side — each with
+     every written file the same byte for byte. To build.
 - Not built yet, J6's rest: built-up members arriving (as the end, not
   what it bolts onto), holding bolts onto a built-up member's angle (a
   plate on its outer face).

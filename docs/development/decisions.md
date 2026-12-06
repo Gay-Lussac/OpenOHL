@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-06 (decided: the joint layout run's next speed steps, each as recommended; L35)
+
+- **Decision (2026-12-06):** "Ok with recommendations" — on the three
+  questions the run's profile left (roadmap O44 L35):
+  1. **The joints in detail kept between rounds** (L35's question 2):
+     built and measured, no gain; not kept. A later attempt counts how
+     often a kept joint is used and how often it must be made again
+     first.
+  2. **The core's connection index**: the core looks a member's
+     connection up by an index instead of going through every connection
+     of the structure (`StructureType::connection`, `continuous_with`) —
+     speed only, the same results, with a test comparing the index's
+     answers with the scan's. A core change, approved. To build.
+  3. **Next for the clock time, in order**: the L28 layout without the
+     far-out plates worked beside the first layout (both from the same
+     text); then the guard's plans and the clash rounds' replans worked
+     side by side — each with every written file the same byte for byte.
+     To build.
+
 ## 2026-12-06 (decided: the joint layout's open question 62 as recommended; L34)
 
 - **Decision (2026-12-06):** "go ahead" — question 62 as recommended:

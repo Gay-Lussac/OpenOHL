@@ -1943,6 +1943,15 @@ Within the joints in detail worked out side by side, much of the time is
 spent looking up a member's connection or the plates at a joint by going
 through the file's lists, and in the clash checks.
 
+**The joints in detail kept between rounds** (each joint's detail kept
+within the run by the key of exactly what it reads, given again where
+that is unchanged) were built and measured: no gain on the eight towers;
+not kept. **Decision (2026-12-06):** "Ok with recommendations" — a later
+attempt counts its hits and misses first; next, the core's connection
+index, then the L28 layout without the far-out plates worked beside the
+first layout, then the guard's plans and the clash rounds' replans worked
+side by side.
+
 ## OHL-Design: hundreds of weather cases (2026-11-29)
 
 What an ordinary edit costs after it, with many weather cases
