@@ -1074,7 +1074,9 @@ impl<'a> ConnectionIndex<'a> {
         }
         let mut splices = std::collections::HashMap::with_capacity(t.splices.len());
         for (i, x) in t.splices.iter().enumerate() {
-            splices.entry((x.id.as_str(), x.joint.as_str())).or_insert(i);
+            splices
+                .entry((x.id.as_str(), x.joint.as_str()))
+                .or_insert(i);
         }
         Self {
             t,
@@ -1090,9 +1092,9 @@ impl<'a> ConnectionIndex<'a> {
 
     /// The connections of `member` at `joint`, in the file's order.
     fn ends_of(&self, member: &str, joint: &str) -> Vec<&'a TypeConnection> {
-        self.ends
-            .get(&(member, joint))
-            .map_or_else(Vec::new, |v| v.iter().map(|&i| &self.t.connections[i]).collect())
+        self.ends.get(&(member, joint)).map_or_else(Vec::new, |v| {
+            v.iter().map(|&i| &self.t.connections[i]).collect()
+        })
     }
 
     /// The first member `id`.
@@ -1199,7 +1201,9 @@ fn continuous_with_in<'a>(l: &impl Lookup<'a>, member: &str, joint: &str) -> Opt
     let onto = match l.connection(member, joint) {
         Some(c) if c.kind() == ConnectionKind::Continuous => c.onto.as_deref()?,
         Some(c) if c.kind.is_some() => return None,
-        _ => l.continuous_into(joint, member).map(|c| c.member.as_str())?,
+        _ => l
+            .continuous_into(joint, member)
+            .map(|c| c.member.as_str())?,
     };
     // The other end not saying otherwise.
     if let Some(o) = l.connection(onto, joint) {
@@ -1215,7 +1219,6 @@ fn continuous_with_in<'a>(l: &impl Lookup<'a>, member: &str, joint: &str) -> Opt
 }
 
 impl StructureType {
-
     /// The ends of checked members without a joint detail, as (member,
     /// joint), in the members' order (decided 2026-11-11: none, on a full
     /// design, is level 4, [`crate::Detail::Joints`]). An end has its
