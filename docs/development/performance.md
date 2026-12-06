@@ -2106,9 +2106,9 @@ the models read and their member-check plugins prepared, 8.1 s one after
 another (3.5 s the files, 4.6 s the plugins); the 71 condensations 1.3 s
 over the cores; the case's coupled solve 0.58 s; the fingerprint 0.6 s.
 
-## Each section's own case: one solve (O7, 2026-12-06)
+## Each section's own case: one solve
 
-The case "Each section's own case (Sections table)" in OHL-Design and
+Measured 2026-12-06 (O7). The case "Each section's own case (Sections table)" in OHL-Design and
 `ohl line --solve-reference "each section's own case"` take each
 section's own conditions (a display case, a display temperature: the
 Sections table) and solve them together: one structures' setup and one
