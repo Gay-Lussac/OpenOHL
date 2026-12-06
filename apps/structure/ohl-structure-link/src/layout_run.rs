@@ -1709,6 +1709,7 @@ fn lay_out_read(
 }
 
 /// [`lay_out_read`]'s work.
+#[allow(clippy::too_many_arguments)]
 fn lay_out_once(
     t: &StructureType,
     record: LayoutRecord,
