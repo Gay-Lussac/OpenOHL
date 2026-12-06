@@ -1184,6 +1184,20 @@ fn parts_last_round(
     // (Those given taken back already, then those this round takes back.)
     let mut back: Vec<String> = ask.settings.parts_not_turned.clone();
     let given = back.len();
+    // (O44 L34, question 62, [`LayoutSettings::parts_turn_first`]) Each
+    // candidate part's turn found first ([`parts_found`]): the round lays
+    // out again only the joints of the parts that would be turned.
+    let mut first_note = None;
+    if ask.settings.parts_turn_first && !cands.is_empty() {
+        let found = parts_found(&r0.text, ask, &joints_of(&cands), &back)?;
+        let n = cands.len();
+        cands.retain(|p| p.iter().any(|m| found.contains(m)));
+        first_note = Some(format!(
+            "the parts' turns found first (O44 L34, question 62): {} of {n} candidate part(s) \
+             would be {PART_TURNED}; only their joints laid out again",
+            cands.len()
+        ));
+    }
     for _ in 0..PART_ROUNDS {
         if cands.is_empty() {
             break;
@@ -1235,7 +1249,9 @@ fn parts_last_round(
             .map(|o| &o.joint)
             .collect();
         if worse.is_empty() {
-            return Ok(parts_merged(r0, r1, &turned));
+            let mut merged = parts_merged(r0, r1, &turned);
+            merged.notes.extend(first_note);
+            return Ok(merged);
         }
         // The turned parts with a piece at a joint below the floor: taken
         // back; none (the joints planned again otherwise): the round made
@@ -1264,6 +1280,7 @@ fn parts_last_round(
         cands = turned.into_iter().filter(|p| !blamed.contains(p)).collect();
     }
     let mut r0 = r0;
+    r0.notes.extend(first_note);
     if back.len() > given {
         r0.notes.push(format!(
             "parts {PART_NOT_TURNED} in the last round (a joint of their pieces below what the run \
@@ -1272,6 +1289,51 @@ fn parts_last_round(
         ));
     }
     Ok(r0)
+}
+
+/// (O44 L34, question 62, decided 2026-12-06: "go ahead") The parts'
+/// turns of the last round found first, on `text` (the file the run
+/// without the parts' turns wrote) at `joints` (the candidate parts'):
+/// the run's own turn choice made with the parts' turns on and the parts
+/// in `back` taken back, as far as the half turns — each part's one roll
+/// from its pieces' ends in detail (no plan), a part's turn refused where
+/// a joint of its pieces is planned with fewer ends, a part's half turn
+/// weighed on the plans of `joints` — and stopped there: no clash round,
+/// no writing, none of the run's later steps. The pieces of the parts it
+/// turns. A part it does not turn is not turned by the round either
+/// ([`parts_last_round`] then lays out only the joints of the parts it
+/// turns); the round itself decides again, on its own plans, which of
+/// those it keeps.
+fn parts_found(
+    text: &str,
+    ask: &RunAsk<'_>,
+    joints: &BTreeSet<String>,
+    back: &[String],
+) -> Result<BTreeSet<String>, String> {
+    let on = LayoutSettings {
+        one_part_together: true,
+        parts_not_turned: back.to_vec(),
+        ..ask.settings.clone()
+    };
+    let t = StructureType::parse(std::path::Path::new("structure.ohls"), text)
+        .map_err(|e| e.message)?;
+    let doc0: DocumentMut = text.parse().map_err(|e| format!("not TOML: {e}"))?;
+    let found = std::cell::RefCell::new(BTreeSet::new());
+    lay_out_once(
+        &t,
+        LayoutRecord::of(&t),
+        doc0,
+        &RunAsk {
+            settings: &on,
+            joints: Some(joints.clone()),
+            ..ask.clone()
+        },
+        (true, false),
+        std::time::Instant::now(),
+        false,
+        Some(&found),
+    )?;
+    Ok(found.into_inner())
 }
 
 /// The rounds [`parts_last_round`] makes at most before it keeps the run
@@ -1643,7 +1705,7 @@ fn lay_out_read(
     // The planner relaxed ([`plan_relaxed`]): planned, nothing written.
     relaxed: bool,
 ) -> Result<LayoutRun, String> {
-    lay_out_once(t, record, doc0, ask, (cut, count), start, relaxed)
+    lay_out_once(t, record, doc0, ask, (cut, count), start, relaxed, None)
 }
 
 /// [`lay_out_read`]'s work.
@@ -1655,6 +1717,10 @@ fn lay_out_once(
     (cut, count): (bool, bool),
     start: std::time::Instant,
     relaxed: bool,
+    // (O44 L34, question 62, [`parts_found`]) Only the parts' turns found:
+    // the pieces of the parts turned put here once the half turns are
+    // weighed, nothing written.
+    dry: Option<&std::cell::RefCell<BTreeSet<String>>>,
 ) -> Result<LayoutRun, String> {
     // The structure's default minimum bolt distances (third round,
     // 2026-11-18): for the ends' pitch and end distance not given and the
@@ -2910,6 +2976,27 @@ fn lay_out_once(
             }
         }
         // The plan with the turns as now chosen, where one made has them.
+        // (O44 L34, question 62) The parts' turns found: their pieces
+        // given, nothing planned further, nothing written.
+        if let Some(found) = dry {
+            found
+                .borrow_mut()
+                .extend(part_turned.iter().flat_map(|g| parts[*g].iter().cloned()));
+            return Ok(LayoutRun {
+                text: doc0.to_string(),
+                joints: Vec::new(),
+                clashes: (0, 0),
+                notes,
+                seconds: start.elapsed().as_secs_f64(),
+                in_line: Vec::new(),
+                splices: Vec::new(),
+                leg_rolls: Vec::new(),
+                weighed: Vec::new(),
+                solved: Vec::new(),
+                earlier: Vec::new(),
+                earlier_out: false,
+            });
+        }
         first = if !mirrored.is_empty() {
             mirror_plan.map(with_bent)
         } else if chosen.is_empty() && chosen_parts.is_empty() {

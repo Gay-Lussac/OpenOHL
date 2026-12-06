@@ -191,6 +191,13 @@ struct RunArgs {
     /// (about a fifth more run time measured).
     #[arg(long)]
     one_part_together: bool,
+    /// O44 L34 (question 62): with --one-part-together, each candidate
+    /// part's turn found first (no plan for the one roll, the half turns
+    /// weighed on plans, nothing written) and only the joints of the parts
+    /// that would be turned laid out again in the last round. Off by
+    /// default.
+    #[arg(long)]
+    parts_turn_first: bool,
     /// O44 L34 (question 54): a plate's outline is not kept clear of a
     /// member that laps the one the plate lies on (a leg's other piece
     /// nested in it or lapped onto it) in the plan, as before; the clash
@@ -391,6 +398,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         bent_holds: !a.no_bent_holds,
         one_part_kept: !a.no_one_part_kept,
         one_part_together: a.one_part_together,
+        parts_turn_first: a.parts_turn_first,
         lapped_clear: !a.no_lapped_clear,
         notch_plates: a.notch_plates,
         hold_shared: !a.no_hold_shared,
