@@ -590,7 +590,11 @@ review.
     opens the Edit tool's section; the new *LiDAR points: user guide ↗*
     opens [Editing LiDAR points](../user-guide/lidar-points.md#editing-lidar-points).
     *Recommendation*: the tools batch points the intro of this form at
-    the new section and the second button goes.
+    the new section and the second button goes. *Done (D5a): the intro
+    opens [Editing LiDAR points](../user-guide/lidar-points.md#editing-lidar-points)
+    (batch D4 had pointed it at the Edit tool's short
+    [Edit on a LiDAR point](../user-guide/tools-general.md#edit-on-a-lidar-point),
+    which links there); the second button is gone.*
 16. **Imported surfaces with overlapping triangles** are kept (two
     heights at one place). *Recommendation*:
     refuse or report overlapping triangles at import.
