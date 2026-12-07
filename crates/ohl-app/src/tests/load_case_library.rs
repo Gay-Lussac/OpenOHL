@@ -795,12 +795,10 @@ fn the_groups_window_takes_stations_as_shown() {
     h.run();
     h.get_by_label("New group").click();
     h.run();
-    let combo = || egui::accesskit::Role::ComboBox;
-    h.get_by_role_and_label(combo(), "any alignment")
-        .scroll_to_me();
+    // The alignment's list (no label: its value is the choice shown).
+    h.get_by_value("any alignment").scroll_to_me();
     h.run();
-    h.get_by_role_and_label(combo(), "any alignment")
-        .click_accesskit();
+    h.get_by_value("any alignment").click_accesskit();
     h.run_steps(2);
     h.get_by_label("Main route").click_accesskit();
     h.run_steps(2);
