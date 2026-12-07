@@ -272,3 +272,102 @@ those of the line it is made from): a library changed on one line leaves
 the others as they are, and a library change is undone like any other.
 When a merge or a change of line brings other library files, they are read
 again.
+
+### The Revisions, tags and reviews window
+
+![The Revisions, tags and reviews window on its History page: the user guide button; On project line main at a revision — nothing to commit, Refresh; the pages History, Changes, Merge, Reviews, Rights; the commit message and Commit; Project lines and tags with Work on it, protect and Delete…; New line at the last commit; Revisions with Diff, Tag…, New line from it… and Revert…](../images/project/versions-history.png)
+
+**Versions › Revisions, tags and reviews…** (also **Commit…** and
+**Changes since the last commit…**). At its top, every page:
+**Revisions, tags and reviews: user guide ↗** (the section of the page
+shown), then where you are — *On project line* ***name*** *at* ***revision***
+(or *no revision yet*), *— nothing to commit* or *— uncommitted:* what —
+and **Refresh** (read the history again). Then the five pages. Nothing in
+this window is computed but the **Engineering impact**; what each button
+writes into the project file is said in its row. It needs a project file
+(`.ohl`).
+
+#### The History page
+
+| Control | What it does, and what is kept |
+|---|---|
+| the message field, **Commit** | *Why: raised T12 by 3 m for the road crossing*: **Commit** records the line you work on and its library files as a revision of its project line, with you, the time and the message (greyed out without a message, or read-only). The working state is unchanged. |
+| **Project lines and tags** (a row each: kind, name, revision, *protected*, note) | The line you work on is *(current)*. **Work on it**: that line becomes the one you edit (nothing changes; your uncommitted work stays on its line). **protect** (admins): changed only by admins or approved reviews. **Delete…** (not on the line you work on; who may is [Who may do what](project-lines.md#who-may-do-what)): says what goes with it — uncommitted changes, open reviews — then **Delete** or **Cancel**; its revisions stay in the project (other lines and tags may hold them). |
+| the name field, **New line at the last commit** | A project line starting at the last revision of the line you work on (uncommitted changes not copied); you keep working on yours. |
+| **Revisions** (*n*; the newest 500 shown) | Newest first: ○ a revision, ◎ a merge (its parents on hover), its lines and tags, time, author, message. **Diff**: the Changes page against its first parent. **Tag…**: a name (*IFC rev B*) and a note, then **Tag**. **New line from it…**: the New project line window, at that revision. **Revert…**: the [Revert a revision](#merge-a-review-and-revert-a-revision) window (not on the first revision). |
+
+#### The Changes page
+
+![The Changes page: From and To, each typed or picked; Compare; what changed object by object and field by field; Engineering impact in the weather case shown](../images/project/versions-the-changes-page.png)
+
+| Control | Default | What it does |
+|---|---|---|
+| **From** (typed, or ▾: the lines and tags with a revision) | empty: the last commit of the line you work on | The older state: a project line, a tag or a revision id. |
+| **To** | empty: the working state | The newer state. |
+| **Compare** | | What changed, object by object and field by field (*was → is*), and the library files changed. Nothing is changed. |
+| **Engineering impact** | | Solves the sections touched on both sides in the weather case shown (*in "case"*): their sags, tensions and the clearances on the surface of the checks, before and after ([Engineering impact](#engineering-impact)). |
+
+#### The Merge page
+
+| Control | What it does, and what is kept |
+|---|---|
+| the note | What a merge does; *… has uncommitted changes: commit them first* in red with **Commit first** while the line you work on has uncommitted work (a merge is refused with it). |
+| **Changes of** (typed, or ▾), **Preview** | A project line, a tag or a revision. **Preview** works out the merge — nothing is changed: its heading **Bring changes of *name* into *your line***, the conflicts to settle (*keep this line's* / *take name's* / *keep both*, **Show** brings the views to the object), what it changes object by object, and **Engineering impact**. Previewing something else drops what you settled. |
+| the message field | *message (default: Merge … into …)*: the merge revision's message. |
+| **Merge** | Greyed out until every conflict is settled. Writes as **one unit** — all of it or nothing: the merged line as the working state of the line you work on (one entry in the operation log) and a **merge revision with two parents** (yours and the other's). When your line has no changes of its own since they parted, it is simply **moved forward** to the other's revision (no merge revision). Refused, nothing written, with uncommitted changes, an unsettled conflict, or a merged line that would not be valid (said, your choices kept). The other line is never changed. |
+
+#### The Reviews page
+
+| Control | What it does |
+|---|---|
+| **Submit** *line* **into** *target* (default *main*), reviewers (comma-separated, the project's users listed), *what to look at*, **Submit** | Asks the reviewers to look at the line's last revision before it goes into the target ([Reviews](#reviews)). |
+| *comment for approve / reject* | The comment written with the next **Approve** or **Reject**. |
+| a card per review | *#id line ➡ target (state) — author*, its note and the reviewers' notes. **Approve** / **Reject** (its reviewers, while open). **Merge…** (once approved): the [Merge a review](#merge-a-review-and-revert-a-revision) window. |
+
+#### The Rights page
+
+| Control | What it does |
+|---|---|
+| the grants (id, who, what, note), **Revoke** (admins) | Users without grants edit what their role allows; a user or role with grants edits only what one of them covers; admins are never limited ([Who may edit what](#who-may-edit-what)). |
+| **Who** (a user, *role:viewer*, *role:designer*), **kinds** (meta, route, alignment, alignment_point, structure, section, jumper, library), objects (*T12, structure:T13*; empty: any), area (*X,Y; X,Y; X,Y*; empty: anywhere), note, **Grant** (admins) | Makes a grant. An area that does not read is said in red and **Grant** is greyed out. |
+
+### Merge a review and Revert a revision
+
+![The Revert a revision window: its user guide button; the heading, what undoing the revision changes object by object, the conflicts where its objects were changed again since; Revert and Cancel](../images/project/revert-a-revision.png)
+
+Two windows of their own, opened by **Merge…** on an approved review and
+**Revert…** on a revision. **… : user guide ↗** at the top (this section),
+then as on the Merge page: the heading, the conflicts to settle, what it
+changes object by object, **Engineering impact**. **Merge** or **Revert**
+is greyed out until every conflict is settled (its reason on hover);
+**Cancel** changes nothing. Closing the window with choices made asks
+first: **Drop them and close** or **Keep settling**. A refusal is said in
+the window (*Not applied: …*) and your choices are kept.
+
+What each writes into the project file — every one as a unit, all of it
+or nothing:
+
+| | Merge a review | Revert a revision |
+|---|---|---|
+| Into | the review's **target** line, whichever line you work on | the line you work on |
+| What it is | the reviewed line's revision as approved, merged three-way into the target (as the Merge page; moved forward when the target has no changes of its own) | the revision's changes undone: its own state against its first parent's, merged three-way with the working state — what was changed since is kept |
+| Written | the target's working state (one log entry) and a **merge revision with two parents**, default message *Merge line into target (review #id)*; then the review is marked *merged* | the working state (one log entry) and a **new revision with one parent** (your line's last), message *Revert id: its message* |
+| Refused when | the target has uncommitted changes; the review is not approved (an admin may merge an open one); its line changed since the approval (*submit it again*); its target is gone; a protected target without an approval by somebody else than the one merging (admins excepted); a conflict unsettled; the merged line not valid | the line has uncommitted changes; the revision is the first (nothing before it); nothing to revert (its changes are not in the working state); a conflict unsettled; the line without it not valid |
+| Kept | every revision; the reviewed line as it is | every revision, the reverted one too: a revert is undone by reverting the revert |
+
+### The Operation log window
+
+![The Operation log window: its user guide button; the number of entries and what Reverse and Back to here do; the table #, time (UTC), user, kind, what, with Reverse and Back to here per row](../images/project/operation-log.png)
+
+**Versions › Operation log…**: every command made on the project, newest
+first (the newest 1000), each with its number, time (UTC), user, kind and
+what it did (a note, or the objects it touched), *(reversed by #n)* when
+it was. **Operation log: user guide ↗** at its top opens this section.
+
+| Control | Who | What it does |
+|---|---|---|
+| **Reverse** | admins | Undoes that one entry, anyone's, as a new entry. Refused for an entry of another project line (work on that line), for an import and a move into another coordinate system, for an entry reversed already, and when an object it changed was changed again since (undo those first). |
+| **Back to here** | admins | Brings the line back to its state just after that entry, as **one** new entry (undoable); the later entries still in effect are marked reversed by it. |
+
+Nothing is ever taken out of the log: a reverse is an entry of its own.
+Revisions are the named states between the entries (above).

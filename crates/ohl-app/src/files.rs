@@ -270,6 +270,22 @@ pub fn file_keys(ctx: &egui::Context, action: &mut Option<FileAction>) {
     });
 }
 
+/// The start page's section of the manual (its **Start page: user guide ↗**).
+pub const START_HELP: (&str, &str) = ("user-guide/project-windows", "the-start-page");
+
+/// The New project window's section of the manual.
+pub const NEW_PROJECT_HELP: (&str, &str) = ("user-guide/project-windows", "new-project");
+
+/// The section of the manual of File › New project from another program
+/// (and of the Project created window that follows it).
+pub const FROM_ANOTHER_PROGRAM_HELP: (&str, &str) = (
+    "user-guide/import-export",
+    "the-new-project-from-another-program-window",
+);
+
+/// The Unsaved changes window's section of the manual.
+pub const UNSAVED_HELP: (&str, &str) = ("user-guide/project-windows", "unsaved-changes");
+
 /// The start page (no file open): new, open, the recent files.
 pub fn start_page(ui: &mut egui::Ui, recent: &Recent, action: &mut Option<FileAction>) {
     ui.add_space(40.0);
@@ -342,6 +358,8 @@ pub fn start_page(ui: &mut egui::Ui, recent: &Recent, action: &mut Option<FileAc
                 ui.label(egui::RichText::new(p.display().to_string()).small().weak());
             }
         }
+        ui.add_space(20.0);
+        crate::help::guide_button(ui, "Start page", START_HELP);
     });
 }
 
@@ -441,6 +459,11 @@ impl ImportProjectWindow {
             .resizable(false)
             .default_width(520.0)
             .show(ctx, |ui| {
+                crate::help::guide_button(
+                    ui,
+                    "New project from another program",
+                    FROM_ANOTHER_PROGRAM_HELP,
+                );
                 if formats.is_empty() {
                     ui.colored_label(
                         ui.visuals().error_fg_color,
@@ -688,6 +711,7 @@ impl NewProject {
             .resizable(false)
             .default_width(560.0)
             .show(ctx, |ui| {
+                crate::help::guide_button(ui, "New project", NEW_PROJECT_HELP);
                 ui.label(egui::RichText::new("Start from").strong());
                 for t in [Template::Empty, Template::Starter] {
                     ui.radio_value(&mut self.template, t, t.name());

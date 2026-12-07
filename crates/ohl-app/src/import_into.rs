@@ -23,6 +23,9 @@ use ohl_io::projects::ImportedProject;
 
 use crate::app::Ready;
 
+/// The window's section of the manual.
+pub const HELP: (&str, &str) = ("user-guide/import-export", "into-an-existing-project");
+
 /// The window's state.
 #[derive(Default)]
 pub struct ImportInto {
@@ -154,6 +157,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &mut crate::plugins::
                 .max_height(body)
                 .auto_shrink([false, true])
                 .show(ui, |ui| {
+            crate::help::guide_button(ui, "Import another project into this one", HELP);
             ui.label(
                 egui::RichText::new(
                     "Another program's file (a project plugin reads it) brought into this \

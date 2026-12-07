@@ -522,6 +522,9 @@ impl Default for Console {
 /// How many output lines are kept.
 const MAX_LINES: usize = 5000;
 
+/// The Python console page's section of the manual.
+pub const HELP: (&str, &str) = ("user-guide/desktop-app", "python-console");
+
 impl Console {
     fn push(&mut self, line: Line) {
         if matches!(&line, Line::Out(t) | Line::Err(t) if t.is_empty()) {
@@ -648,6 +651,7 @@ impl Console {
     /// the Python plugins (`scripts`). Returns a script to run.
     pub fn ui(&mut self, ui: &mut egui::Ui, scripts: &[(String, PathBuf)]) -> Option<PathBuf> {
         let mut run: Option<PathBuf> = None;
+        crate::help::guide_button(ui, "Python console", HELP);
         ui.horizontal(|ui| {
             match version() {
                 Ok(v) => ui.label(

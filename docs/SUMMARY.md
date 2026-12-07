@@ -22,9 +22,11 @@
 
 # User guide
 
+- [Installing](user-guide/installing.md)
 - [Getting started](user-guide/getting-started.md)
 - [Glossary](user-guide/glossary.md)
 - [OHL-Design, the line application (ohl-design)](user-guide/desktop-app.md)
+  - [Start page, new projects and the window's pages](user-guide/project-windows.md)
   - [Structures in the wire solve (calculation level)](user-guide/calculation-level.md)
   - [Library editors](user-guide/library-editors.md)
   - [Colour tool](user-guide/colour-tool.md)
