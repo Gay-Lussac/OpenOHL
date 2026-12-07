@@ -598,10 +598,19 @@ impl Follow {
                     anchor: Anchor::Lidar { at: q, class },
                 };
                 let m = measure(model, lines_of, Kind::Distance, &[from, to], case_name);
+                // A structure: measured from its centre lines (decided
+                // 2026-12-06: said in the status; the note is the
+                // measurement's, kept with it).
+                let lines = matches!(subject, Subject::Structure(_));
                 self.status = format!(
-                    "{}: {} to {name} — click to keep, N: the closest spot",
+                    "{}: {} to {name}{} — click to keep, N: the closest spot",
                     subject.name(),
-                    m.label()
+                    m.label(),
+                    if lines {
+                        " (from the centre lines)"
+                    } else {
+                        ""
+                    }
                 );
                 self.live = Some(m);
             }

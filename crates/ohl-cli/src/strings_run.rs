@@ -103,6 +103,10 @@ pub fn run(a: &StringsArgs) -> Result<bool, String> {
         (report, change) = strings::envelope(report, check(true), level.level.number());
     }
     report.notes.splice(0..0, level.notes(&tally, change));
+    // No strength factor (decided 2026-12-06): said before the notes.
+    if let Some(w) = report.strength_warning(&set.string_rules) {
+        println!("  warning: {w}");
+    }
     for n in &report.notes {
         println!("  note: {n}");
     }
