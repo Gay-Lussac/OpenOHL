@@ -28,6 +28,7 @@
   - [Structures in the wire solve (calculation level)](user-guide/calculation-level.md)
   - [Library editors](user-guide/library-editors.md)
   - [Colour tool](user-guide/colour-tool.md)
+  - [Tables](user-guide/tables.md)
   - [Calculation options](user-guide/calculation-options.md)
   - [Default values](user-guide/default-values.md)
   - [Creep-Stretch and the bimetallic conductor model](user-guide/creep-and-bimetallic.md)
