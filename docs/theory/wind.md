@@ -68,6 +68,24 @@ direction from its first to its last point.
 
 A section entered against the line's direction takes the same wind as the
 same section entered along it: the wind is the line's, not the section's.
+Whether a section runs against the line is decided once for the whole
+section: its first to last wire point against the direction, at their
+middle, of **the alignment its spans are measured on** — each span on
+the first alignment holding both its structures (as its stations are
+measured), the section on the one holding the most of its spans (of as
+many, the first). Decided 2026-12-06: before, the nearest segment of any
+alignment was taken, and at a junction a section could take the side of
+a branch whose segment lay nearer to its middle than the alignment it
+runs along — so that wires on the same towers could take the wind from
+opposite sides (on the synthetic country of 12 000 pylons, 17 of 50 936
+one-span sections: their transverse loads cancelling the other phases'
+at the towers, and the phases of one span blown towards each other on
+the wire to wire swing arc; with the rule, the same tensions and sags,
+the swing and the loads on the side of the others). A section none of
+whose spans is on an alignment takes the
+nearest segment of every alignment, as before. A jumper's side is still
+taken from the nearest segment of every alignment (at a junction, that
+can be the other alignment's; an open question in the roadmap, O35).
 
 **Old angles.** Load case files up to version 6 and OHL-Structure count a
 structure-body angle the other way: from; 0° from the right, counted

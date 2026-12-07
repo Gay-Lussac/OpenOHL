@@ -1685,3 +1685,68 @@ fn the_weather_cases_table_opens_its_guide_and_theory() {
         assert!(said.contains(file), "{said}");
     }
 }
+
+/// Stations shown and typed in the Span objects table (roadmap O35): with
+/// a start station and an equation on the main alignment, a span point
+/// typed at a station is kept as the distance along the alignment and
+/// shown as the station typed; a station in a gap of the equations is
+/// refused and nothing changes.
+#[test]
+fn span_points_are_placed_by_the_stations_shown() {
+    use crate::tables::TableKind;
+    let model = synthetic_project("table-stations");
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1500.0, 950.0))
+        .build_eframe(|_| App::with_model(model, None));
+    harness.run();
+    set_cell(
+        &mut harness,
+        TableKind::Alignments,
+        "main",
+        "start station",
+        "10000",
+    );
+    set_cell(
+        &mut harness,
+        TableKind::Alignments,
+        "main",
+        "station equations",
+        "10200 = 10300",
+    );
+    apply_table(&mut harness, TableKind::Alignments, false).unwrap();
+    // L1 on S1's second span (T2–T3, 310 to 640 m from the main
+    // alignment's first point): at the station 10 500, 400 m along.
+    let key = "S1\tp\t0";
+    let at = |h: &mut Harness<'_, App>| {
+        let r = h.state_mut().ready().unwrap();
+        let s = r.model.line.sections.iter().find(|s| s.id == "S1").unwrap();
+        let rows = TableKind::SpanObjects.rows(&r.model, r.case);
+        let c = TableKind::SpanObjects.column("at");
+        (
+            s.span_points[0].at,
+            rows.iter().find(|x| x.key == key).unwrap().cells[c].clone(),
+        )
+    };
+    set_cell(
+        &mut harness,
+        TableKind::SpanObjects,
+        key,
+        "at",
+        "st. 10500 m",
+    );
+    apply_table(&mut harness, TableKind::SpanObjects, false).unwrap();
+    let (place, shown) = at(&mut harness);
+    assert_eq!(place.station(), Some(400.0), "{place:?}");
+    assert_eq!(shown, "st. 10500 m");
+    // In the gap (10 200 to 10 300): refused, nothing changes.
+    set_cell(
+        &mut harness,
+        TableKind::SpanObjects,
+        key,
+        "at",
+        "st. 10250 m",
+    );
+    let e = apply_table(&mut harness, TableKind::SpanObjects, false).unwrap_err();
+    assert!(e.contains("gap"), "{e}");
+    assert_eq!(at(&mut harness).0.station(), Some(400.0));
+}

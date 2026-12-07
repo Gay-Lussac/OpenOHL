@@ -1241,12 +1241,15 @@ fn applies_to_ui(
         .structures
         .iter()
         .map(|s| {
-            let at = facts
-                .get(&s.id)
-                .and_then(|f| f.stations.first())
-                .map_or("on no alignment".to_owned(), |(a, st)| {
-                    format!("{} m on {}", format_station(*st), alignment_name(a))
-                });
+            let at = facts.get(&s.id).and_then(|f| f.stations.first()).map_or(
+                "on no alignment".to_owned(),
+                |(a, st)| {
+                    // As shown along the alignment (its start station and
+                    // station equations).
+                    let shown = line.stationing_of(a).shown(*st);
+                    format!("{} m on {}", format_station(shown), alignment_name(a))
+                },
+            );
             let ty = s
                 .structure_type
                 .as_deref()

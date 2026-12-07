@@ -319,7 +319,12 @@ tab's status block and solves the placed structure on its moved feet
 - Stations and offsets are horizontal; offsets are positive to the right
   looking ahead. A route's line angle is positive turning right.
 - The wind side ("from the right") is taken looking ahead along the
-  nearest route segment ([Conventions](../theory/conventions.md)).
+  nearest route segment ([Conventions](../theory/conventions.md)); a
+  section's, along the nearest segment of the alignment its spans are
+  measured on (decided 2026-12-06, roadmap O35: `solve::measured_on`;
+  nothing stored changes). Stations shown and typed are the alignment's
+  stationing (`Stationing::shown`, `::typed`); every station kept is the
+  distance from its first point.
 
 ## The line (`ohl_line::Line`)
 

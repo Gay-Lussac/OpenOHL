@@ -541,14 +541,29 @@ fn surface_towards(p: &Pick, to: [f64; 3]) -> [f64; 3] {
     [0, 1, 2].map(|k| axis[k] + (to[k] - axis[k]) * w.radius / l)
 }
 
-/// The line's alignments: name and centreline (made once per line
-/// version: the readout and the live value ask every frame).
+/// The line's alignments: name, centreline and stationing (made once per
+/// line version: the readout and the live value ask every frame).
 #[derive(Debug, Clone, Default)]
 pub struct Centrelines {
     /// The line version they are of.
     version: Option<u64>,
-    /// Name and centreline of each alignment.
-    lines: Vec<(String, Vec<[f64; 3]>)>,
+    /// Name, centreline and stationing of each alignment.
+    lines: Vec<(String, Vec<[f64; 3]>, ohl_line::Stationing)>,
+}
+
+/// Where a point is along an alignment ([`Centrelines::station_of`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct OnAlignment {
+    /// The alignment's name (its id when it has none).
+    pub name: String,
+    /// The station shown (its start station and station equations), m.
+    pub station: f64,
+    /// The distance along it from its first point, m: differences along
+    /// it are taken of these (a station equation between two points makes
+    /// their stations' difference another number).
+    pub along: f64,
+    /// The offset, right of the direction of stationing positive, m.
+    pub offset: f64,
 }
 
 impl Centrelines {
@@ -564,9 +579,9 @@ impl Centrelines {
                 } else {
                     v.name.clone()
                 };
-                (name, v.centreline(&model.line))
+                (name, v.centreline(&model.line), v.stationing)
             })
-            .filter(|(_, c)| c.len() >= 2)
+            .filter(|(_, c, _)| c.len() >= 2)
             .collect();
         Self {
             version: Some(model.line_version),
@@ -582,14 +597,18 @@ impl Centrelines {
     }
 
     /// The station and offset of `p` on the nearest alignment (by its
-    /// offset): alignment name, station, offset (right of the direction
-    /// of stationing positive), m.
-    pub fn station_of(&self, p: [f64; 3]) -> Option<(String, f64, f64)> {
-        let mut best: Option<(String, f64, f64)> = None;
-        for (name, c) in &self.lines {
+    /// offset).
+    pub fn station_of(&self, p: [f64; 3]) -> Option<OnAlignment> {
+        let mut best: Option<OnAlignment> = None;
+        for (name, c, st) in &self.lines {
             let (s, o) = ohl_line::route::project(c, p);
-            if best.as_ref().is_none_or(|b| o.abs() < b.2.abs()) {
-                best = Some((name.clone(), s, o));
+            if best.as_ref().is_none_or(|b| o.abs() < b.offset.abs()) {
+                best = Some(OnAlignment {
+                    name: name.clone(),
+                    station: st.shown(s),
+                    along: s,
+                    offset: o,
+                });
             }
         }
         best
@@ -640,10 +659,10 @@ pub fn measure_with(
             rows.push(row("horizontal", h, "m"));
             rows.push(row("vertical (second − first)", d[2], "m"));
             if let (Some(sa), Some(sb)) = (lines.station_of(p), lines.station_of(q))
-                && sa.0 == sb.0
+                && sa.name == sb.name
             {
-                rows.push(row(&format!("along {}", sa.0), sb.1 - sa.1, "m"));
-                rows.push(row("across (offset change)", sb.2 - sa.2, "m"));
+                rows.push(row(&format!("along {}", sa.name), sb.along - sa.along, "m"));
+                rows.push(row("across (offset change)", sb.offset - sa.offset, "m"));
             }
             for (x, end) in [(a, "first"), (b, "second")] {
                 if let Some(w) = &x.wire {
@@ -739,28 +758,44 @@ pub fn measure_with(
             );
         }
         Kind::Stations => {
-            let ends: Vec<Option<(String, f64, f64)>> =
+            let ends: Vec<Option<OnAlignment>> =
                 picks.iter().map(|p| lines.station_of(p.at)).collect();
             for (k, e) in ends.iter().enumerate() {
                 let which = if k == 0 { "first" } else { "second" };
                 match e {
-                    Some((name, s, o)) => {
-                        rows.push(row(&format!("{which}: station on {name}"), *s, "m"));
-                        rows.push(row(&format!("{which}: offset"), *o, "m"));
+                    Some(e) => {
+                        rows.push(row(
+                            &format!("{which}: station on {}", e.name),
+                            e.station,
+                            "m",
+                        ));
+                        rows.push(row(&format!("{which}: offset"), e.offset, "m"));
                     }
                     None => notes.push(format!("{which}: no alignment")),
                 }
             }
             if let [Some(a), Some(b)] = &ends[..] {
-                if a.0 == b.0 {
-                    rows.insert(0, row(&format!("along {}", a.0), b.1 - a.1, "m"));
+                if a.name == b.name {
+                    rows.insert(0, row(&format!("along {}", a.name), b.along - a.along, "m"));
+                    if ((b.station - a.station) - (b.along - a.along)).abs() > 1e-6 {
+                        notes.push(
+                            "a station equation lies between them: the distance along the \
+                             alignment is not their stations' difference"
+                                .into(),
+                        );
+                    }
                 } else {
                     notes.push(format!(
                         "on two alignments ({} and {}): no station difference",
-                        a.0, b.0
+                        a.name, b.name
                     ));
                 }
             }
+            notes.push(
+                "stations as shown along the alignment: its start station and station \
+                 equations (Alignments table)"
+                    .into(),
+            );
             let (p, q) = (picks[0].at, picks[1].at);
             rows.push(row(
                 "straight, in plan",
@@ -1329,7 +1364,10 @@ impl Measuring {
     pub fn readout(&self) -> Option<String> {
         let h = self.hover.as_ref()?;
         let mut out = match self.lines.station_of(h.at) {
-            Some((name, s, o)) => format!("{name}: station {s:.2} m, offset {o:.2} m"),
+            Some(e) => format!(
+                "{}: station {:.2} m, offset {:.2} m",
+                e.name, e.station, e.offset
+            ),
             None => "no alignment".to_owned(),
         };
         out.push_str(&format!(", height {:.2} m — {}", h.at[2], h.what));
@@ -2189,11 +2227,54 @@ mod tests {
             .click(&m, Kind::Stations, "c", point(b.position))
             .unwrap();
         let r = &state.done[0];
-        if sa.0 == sb.0 {
-            assert!((r.rows[0].value - (sb.1 - sa.1)).abs() < 1e-9);
+        if sa.name == sb.name {
+            assert!((r.rows[0].value - (sb.along - sa.along)).abs() < 1e-9);
         }
         assert!(state.open && state.picks.is_empty() && state.live.is_none());
         assert!(r.text().contains('\t'));
+    }
+
+    /// Stations as shown (roadmap O35): with a start station and an
+    /// equation between two structures, each one's station is the one
+    /// shown; the difference along is the distance, and a note says that
+    /// it is not the stations' difference.
+    #[test]
+    fn stations_are_shown_with_the_start_station_and_equations() {
+        let mut m = crate::tests::synthetic();
+        let (a, b) = (m.line.structures[0].position, m.line.structures[1].position);
+        let plain = Centrelines::of(&m).station_of(a).unwrap();
+        let k = m
+            .line
+            .alignments
+            .iter()
+            .position(|x| x.name == plain.name || x.id == plain.name)
+            .unwrap();
+        let mid = 0.5
+            * (plain.along
+                + Centrelines::of(&m)
+                    .station_of(b)
+                    .filter(|e| e.name == plain.name)
+                    .unwrap()
+                    .along);
+        m.line.alignments[k].start_station = 10_000.0;
+        m.line.alignments[k].station_equations = vec![ohl_line::StationEquation {
+            back: 10_000.0 + mid,
+            ahead: 10_000.0 + mid + 100.0,
+        }];
+        let lines = Centrelines::of(&m);
+        let (sa, sb) = (lines.station_of(a).unwrap(), lines.station_of(b).unwrap());
+        assert!((sa.station - (sa.along + 10_000.0)).abs() < 1e-9, "{sa:?}");
+        assert!((sb.station - (sb.along + 10_100.0)).abs() < 1e-9, "{sb:?}");
+        let r = measure(&m, &lines, Kind::Stations, &[point(a), point(b)], "c");
+        assert!((r.rows[0].value - (sb.along - sa.along)).abs() < 1e-9);
+        assert!(
+            r.rows
+                .iter()
+                .any(|x| x.name.starts_with("first: station") && x.value == sa.station),
+            "{:?}",
+            r.rows
+        );
+        assert!(r.notes.iter().any(|n| n.contains("station equation")));
     }
 }
 

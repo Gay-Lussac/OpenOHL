@@ -475,16 +475,11 @@ fn whole_and_local_validation_equal_the_reference() {
                     .filter(|(id, side)| a.get(*id) != Some(side))
                     .map(|(id, _)| id.clone())
                     .collect();
-                if routes {
-                    assert_eq!(turned, differ, "seed {seed} step {step}: sides turned");
-                }
+                // (Every edit: the alignment a section's spans are
+                // measured on may change far from it, roadmap O35.)
+                assert_eq!(turned, differ, "seed {seed} step {step}: sides turned");
                 assert_eq!(
-                    crate::diff::sections_to_solve_again_local(
-                        &before,
-                        &after,
-                        &ia,
-                        routes.then_some(&turned)
-                    ),
+                    crate::diff::sections_to_solve_again_local(&before, &after, &ia, Some(&turned)),
                     crate::diff::sections_to_solve_again(&line, &after),
                     "seed {seed} step {step}: sections"
                 );

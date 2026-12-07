@@ -643,7 +643,18 @@ fn span_point_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, section: String, lab
     description(ui, &p.description);
     let mut rows = vec![
         ("span".to_owned(), (p.span + 1).to_string()),
-        ("place".to_owned(), p.at.text()),
+        (
+            "place".to_owned(),
+            crate::stations::place_text(
+                &line
+                    .sections
+                    .iter()
+                    .find(|s| s.id == section)
+                    .map(|s| crate::stations::of_span(line, &s.points, p.span))
+                    .unwrap_or_default(),
+                &p.at,
+            ),
+        ),
     ];
     if let Some((_, q)) = model
         .shape(&section, case)
