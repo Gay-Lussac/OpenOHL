@@ -218,7 +218,7 @@ Each page's Setup has the check windows' sections:
 
 **The current.** The Temperature, Step change and Clearance pages take
 the circuits' current either from the line — **each circuit's operating
-current**, the system's `current_a` (Line › Electrical systems, column
+current**, the system's `current_a` (Line › Sections › Electrical systems, column
 **A**: nothing typed twice) — or **typed** in the window (A rms per
 phase, every phase section in scope). A bundle shares it equally among
 its subconductors. A section whose system gives no current, or an earth

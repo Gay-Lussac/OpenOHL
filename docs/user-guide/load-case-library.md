@@ -24,7 +24,7 @@ shows the same file field by field, comments kept.
 
 *Sections 5 to 7 (section 4, Ice and wind on single spans, has no rule in this case: **Add a rule** above it).*
 
-![The end of the case: 8 Tags and description (tags example, description high wind, factored), and Applies to with "Taken by 7 of 7 structure(s)", a search field, All, None, Invert and the seven structures ticked, each "in no group: every case", and Add the 0 selected greyed below](../images/loads/load-case-library-3.png)
+![The end of the case: 8 Tags and description (tags example, description high wind, factored), and 9 Applies to with "Taken by 7 of 7 structure(s)", a search field, All, None, Invert and the seven structures ticked, each "in no group: every case", and Add the 0 selected greyed below](../images/loads/load-case-library-3.png)
 
 *Tags, description and **Applies to**: every structure of the example
 line takes the case (no group yet).*
@@ -41,7 +41,7 @@ line takes the case (no group yet).*
 | **Save** | Writes the form to the file — in a project, one change of the project, undone as one. Greyed while nothing changed. |
 | **Browse…** / **New file…** / **Export…** | Another file (in a project: copied in), a new empty file, a copy to share. |
 | **Form** / **Fields (expert)** | The form below, or the file's fields as written (comments kept). A file written from the form keeps no comments. |
-| **user guide ↗** | Opens this page. |
+| **Load cases library: user guide ↗** | Opens this page. |
 
 Why the file does not check is said above the case, in a box of its own
 height. The form writes the file with OpenOHL's own writer, at the
@@ -170,9 +170,9 @@ its plan) and on poles (ice). The wires' ice is the weather case's.
 | **Tags** | text, by commas | empty | What the case stands for (a code clause, a limit state). No effect on the loads. |
 | **Description** | text | empty | Free text: what the case is for. No effect on the loads. |
 
-### Applies to
+### 9 Applies to
 
-The ninth section (numbered *8* in the window at present). *Built, in
+The ninth section. *Built, in
 active development, not approved yet* (decided 2026-11-15: "manual
 should always be available where load cases rules are defined and on
 which pylon they apply with a list of them. Not per type but per

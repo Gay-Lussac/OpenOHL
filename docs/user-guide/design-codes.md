@@ -254,7 +254,7 @@ picked (invented values).*
 
 | Control | Unit | Default | Allowed | What it does — what changes |
 |---|---|---|---|---|
-| **user guide ↗** | | | | Opens this section. |
+| **Design code: user guide ↗** | | | | Opens this section. |
 | code (list) | a plugin | *— choose a code —* | the design-code plugins in use (File › Plugins › Plugin manager); one that does not load is greyed, its problem on hover | The code whose method computes the cases. Its version and description below. |
 | **user guide (plugin) ↗** | | | | The plugin's own pages on its cases and as a whole, when it ships them ([Help pages of a plugin](../development/plugins.md#help-pages)). |
 | **Parameter file…** | `.toml` | none chosen | any file | Your values from the standard you hold. Nothing is generated without one. |
@@ -287,7 +287,7 @@ read.
 
 | Control | Unit | Default | What it does — what changes |
 |---|---|---|---|
-| **user guide ↗** | | | Opens this section. |
+| **Presets of *plugin*: user guide ↗** | | | Opens this section. |
 | **Presets** / **Changes (n, w to look at)** | tab | Presets | The presets value by value, or the list of the values changed (the tab's title counts them, and those to look at). *reading the plugin…* with a spinner while the plugin is read. |
 | *Presets tab:* the presets (left) | | the first | The rule presets (rules), their weather cases and the sheet templates; click one to show its values. |
 | **Find** | text | empty | Shows only the values whose path or value contains the text. |

@@ -454,7 +454,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
         .show(ctx, |ui| {
             // The shared spacing (decided 2026-10-27).
             ui.spacing_mut().item_spacing = crate::check_help::ITEM_SPACING;
-            said = crate::help::guide_button_said(ui, crate::guides::MERGE_CASES);
+            said = crate::help::guide_button(ui, "Merge duplicate weather cases", crate::guides::MERGE_CASES);
             ui.label(
                 egui::RichText::new(
                     "Weather cases with the same weather (temperature, ice, wind and what \

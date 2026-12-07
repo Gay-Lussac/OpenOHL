@@ -160,7 +160,7 @@ The effect, in grey: a 300 m span of a 30 mm wire at 500 Pa — across
 
 | Button | What it does |
 |---|---|
-| **user guide ↗** | Opens this page. |
+| **Calculation options: user guide ↗** | Opens this page. |
 | **OK** | Keeps the line's choices: one command. Greyed while nothing changed or when the project is read-only (said in red). |
 | **Cancel** | Closes; the line's choices stay as they were (the reference state and the memory are taken at their own click). |
 

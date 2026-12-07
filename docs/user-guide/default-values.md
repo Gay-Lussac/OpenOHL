@@ -90,7 +90,7 @@ with the program's value.
 
 | Button | What it does |
 |---|---|
-| **user guide ↗** | Opens this page. |
+| **Default values: user guide ↗** | Opens this page. |
 | **Program's values** | Every row back to OpenOHL's value (greyed while they all are). Nothing is kept until OK. |
 | **Export…** | Writes the rows as they are in the window to a `.ohldef` file (TOML, one section per group above, every value with its unit and what it is): to use the same values in another project. |
 | **Import…** | Reads a `.ohldef` file into the window (a value out of range is refused, with the file and why); OK keeps them for the project. |

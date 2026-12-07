@@ -502,3 +502,59 @@ fn structure_windows_rendered_for_review() {
         .unwrap();
     }
 }
+
+/// New structure from a template: the string weights take 0 to 10⁶ N
+/// (decided 2026-12-06, the help review) — a negative one comes back to
+/// 0, a larger one to 10⁶ N — and the window says the range.
+#[test]
+fn the_template_window_s_string_weights_keep_their_range() {
+    let mut h = harness(typed_project("template-weights"));
+    {
+        let r = h.state_mut().ready().unwrap();
+        let mut b = crate::pylon_builder::PylonBuilder::new(&r.model);
+        // A template with earth wires (the shipped Barrel has them).
+        let k = (0..8)
+            .find(|&k| {
+                b.choose(&r.model, k);
+                b.current().is_some_and(|t| !t.earths.is_empty())
+            })
+            .expect("a template with earth wires");
+        b.choose(&r.model, k);
+        b.values.string_weight = -500.0;
+        b.values.earth_weight = 2e9;
+        r.pylon_builder = Some(b);
+    }
+    h.run();
+    h.run();
+    let b = h.state_mut().ready().unwrap().pylon_builder.as_ref().unwrap();
+    assert_eq!(b.values.string_weight, 0.0);
+    assert_eq!(b.values.earth_weight, crate::pylon_builder::STRING_WEIGHT_MAX);
+    h.get_by_label("each string; 0 to 1 000 kN");
+    h.get_by_label("each; 0 to 1 000 kN");
+}
+
+/// Spot structures: each number its own range (decided 2026-12-06, the
+/// help review) — the design tension and the step above 0, the ground
+/// clearance and the longest span 0 and more; values outside come back
+/// to the range's ends.
+#[test]
+fn spot_structures_numbers_keep_their_ranges() {
+    let mut h = harness(typed_project("spot-ranges"));
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.spot.open(&r.model);
+        r.spot.tension_kn = -5.0;
+        r.spot.clearance = -1.0;
+        r.spot.step = 0.0;
+        r.spot.max_span = 1e9;
+    }
+    h.run();
+    h.run();
+    let s = &h.state_mut().ready().unwrap().spot;
+    assert_eq!(s.tension_kn, *crate::spot::TENSION_RANGE.start());
+    assert!(s.tension_kn > 0.0);
+    assert_eq!(s.clearance, 0.0);
+    assert_eq!(s.step, *crate::spot::STEP_RANGE.start());
+    assert!(s.step > 0.0);
+    assert_eq!(s.max_span, *crate::spot::MAX_SPAN_RANGE.end());
+}

@@ -23,7 +23,7 @@ tells the phases apart.*
 
 | Control | Unit | Default | Allowed | What it does — what changes |
 |---|---|---|---|---|
-| **user guide ↗** | | | | Opens this page. |
+| **Wire colours from a plugin: user guide ↗** | | | | Opens this page. |
 | **plugin** | a plugin | the first in use offering wire colours or system styles | the plugins in use with the extension point `wire-colours` or `system-styles` (File › Plugins › Plugin manager) | The plugin asked. Another plugin: its answer is asked again. None in use: the window says so (in red) and shows nothing else. |
 | **Ask the plugin** | | | | Sends the line's circuits and phases (with their systems, voltages and frequencies) and its electrical systems to the plugin; a spinner and *asking…* while it answers. Nothing changes in the line. |
 | **Wires (sections)** — circuit, phase, system, sections, colour | | | | One row per circuit and phase: its system (*earthed* for earth wires), how many sections it has, and the colour suggested (a swatch and its code; *none* where the plugin gives none). |
