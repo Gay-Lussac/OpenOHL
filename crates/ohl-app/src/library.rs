@@ -1531,6 +1531,9 @@ impl LibraryPage {
                         "The file's fields as they are written (comments kept); the form \
                          rewrites the file with OpenOHL's writer (comments not kept)",
                     );
+                if let Some(said) = crate::help::guide_button(ui, crate::guides::LOAD_CASES) {
+                    self.message = Some(said);
+                }
             });
             if self.form_on {
                 self.form.sync(self.edited.text().unwrap_or_default());

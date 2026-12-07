@@ -108,7 +108,9 @@ pub(super) fn display_window(ctx: &egui::Context, r: &mut Ready) {
     let (mut apply, mut cancel) = (false, false);
     let window = tool_window(r, "display-cases", "Display weather cases");
     let panel = crate::dockable::Panel::DisplayCases;
+    let mut said = None;
     let shown = crate::dockable::show(ctx, panel, panel.name(), window, None, |ui| {
+        said = crate::help::guide_button(ui, crate::guides::DISPLAY_CASES);
         ui.radio_value(
             &mut w.mode,
             CasesShown::AllSections,
@@ -209,6 +211,9 @@ pub(super) fn display_window(ctx: &egui::Context, r: &mut Ready) {
     cancel |= shown == crate::dockable::Shown::Closed;
     apply |= ctx.input(|i| i.key_pressed(egui::Key::Enter));
     cancel |= ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    if said.is_some() {
+        r.status = said;
+    }
     if apply {
         let mut cases: Vec<usize> = (0..w.ticks.len()).filter(|k| w.ticks[*k]).collect();
         if cases.is_empty() {

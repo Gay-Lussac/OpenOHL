@@ -806,6 +806,9 @@ pub(super) fn tool_windows(
     {
         r.status = Some(("weather case groups saved".into(), false));
     }
+    if let Some(s) = r.case_groups.said.take() {
+        r.status = Some(s);
+    }
     if std::mem::take(&mut r.model.drawings_setting_changed) {
         r.drawings.load(&r.model);
     }

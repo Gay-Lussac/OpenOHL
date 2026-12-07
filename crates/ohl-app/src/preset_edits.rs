@@ -642,6 +642,7 @@ pub fn window(ctx: &egui::Context, r: &mut crate::app::Ready, plugins: &crate::p
     let mut open = true;
     let busy = r.rule_editor.presets.busy() || r.preset_editor.sheet_job.is_some();
     let preset_errors = r.rule_editor.presets.edit_errors.clone();
+    let mut said = None;
     egui::Window::new(format!("Presets of {plugin}"))
         .id(egui::Id::new("plugin-preset-editor"))
         .open(&mut open)
@@ -650,6 +651,7 @@ pub fn window(ctx: &egui::Context, r: &mut crate::app::Ready, plugins: &crate::p
         .show(ctx, |ui| {
             // The shared spacing (decided 2026-10-27).
             ui.spacing_mut().item_spacing = crate::check_help::ITEM_SPACING;
+            said = crate::help::guide_button(ui, crate::guides::PRESETS);
             let w = &mut r.preset_editor;
             ui.label(
                 egui::RichText::new(
@@ -706,6 +708,9 @@ pub fn window(ctx: &egui::Context, r: &mut crate::app::Ready, plugins: &crate::p
                 }
             }
         });
+    if said.is_some() {
+        r.status = said;
+    }
     if !open {
         r.preset_editor.open = false;
         r.preset_editor.typing = None;

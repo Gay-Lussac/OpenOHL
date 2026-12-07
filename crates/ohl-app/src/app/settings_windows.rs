@@ -54,12 +54,14 @@ pub(super) fn bimetallic_window(ctx: &egui::Context, r: &mut Ready) {
     }
     let (mut ok, mut cancel) = (false, false);
     let mut open = true;
+    let mut said = None;
     egui::Window::new("Bimetallic conductor model")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .default_width(520.0)
         .show(ctx, |ui| {
+            said = crate::help::guide_button(ui, crate::guides::BIMETALLIC);
             ui.label(
                 "The outer strands of a bimetallic conductor (e.g. aluminium over steel) expand \
                  more with heat than the core: above a transition temperature they carry no more \
@@ -151,6 +153,9 @@ pub(super) fn bimetallic_window(ctx: &egui::Context, r: &mut Ready) {
             });
         }
     }
+    if said.is_some() {
+        r.status = said;
+    }
     r.bimetallic_window = (open && !ok && !cancel).then_some(draft);
 }
 
@@ -172,6 +177,7 @@ pub(super) fn defaults_window(ctx: &egui::Context, r: &mut Ready) {
     };
     let (mut ok, mut cancel) = (false, false);
     let mut open = true;
+    let mut said = None;
     egui::Window::new("Default values")
         .open(&mut open)
         .collapsible(false)
@@ -180,6 +186,7 @@ pub(super) fn defaults_window(ctx: &egui::Context, r: &mut Ready) {
         .show(ctx, |ui| {
             // The shared spacing (decided 2026-10-27).
             ui.spacing_mut().item_spacing = crate::check_help::ITEM_SPACING;
+            said = crate::help::guide_button(ui, crate::guides::DEFAULT_VALUES);
             ui.label(
                 "What new objects start with in this project, and what the calculations take \
                  where an object, a cable, a weather or ambient case or a rule file gives no \
@@ -315,6 +322,9 @@ pub(super) fn defaults_window(ctx: &egui::Context, r: &mut Ready) {
             });
         }
     }
+    if said.is_some() {
+        r.status = said;
+    }
     if open && !ok && !cancel {
         r.defaults_window = Some((draft, message));
     }
@@ -355,12 +365,14 @@ pub(super) fn solver_window(ctx: &egui::Context, r: &mut Ready) {
     let jumpers = r.model.line.jumpers.len();
     let (mut ok, mut cancel) = (false, false);
     let mut open = true;
+    let mut said = None;
     egui::Window::new("Calculation options")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .default_width(560.0)
         .show(ctx, |ui| {
+            said = crate::help::guide_button(ui, crate::guides::CALCULATION_OPTIONS);
             // Scrolled, its OK and Cancel always in view (2026-11-15: the
             // window grew past a small screen).
             let tall = ui.ctx().content_rect().height() * 0.55;
@@ -666,6 +678,9 @@ pub(super) fn solver_window(ctx: &egui::Context, r: &mut Ready) {
             });
         }
     }
+    if said.is_some() {
+        r.status = said;
+    }
     r.solver_window = (open && !ok && !cancel).then_some(draft);
 }
 
@@ -679,12 +694,14 @@ pub(super) fn creep_stretch_window(ctx: &egui::Context, r: &mut Ready) {
     let names: Vec<String> = r.model.cases.iter().map(|c| c.case.name.clone()).collect();
     let (mut ok, mut cancel) = (false, false);
     let mut open = true;
+    let mut said = None;
     egui::Window::new("Creep-Stretch")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .default_width(520.0)
         .show(ctx, |ui| {
+            said = crate::help::guide_button(ui, crate::guides::CREEP_STRETCH);
             ui.strong("Weather case for final after creep");
             ui.label(
                 egui::RichText::new(
@@ -764,6 +781,9 @@ pub(super) fn creep_stretch_window(ctx: &egui::Context, r: &mut Ready) {
                 command,
             });
         }
+    }
+    if said.is_some() {
+        r.status = said;
     }
     r.creep_stretch_window = (open && !ok && !cancel).then_some(draft);
 }
