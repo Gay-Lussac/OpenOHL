@@ -465,7 +465,11 @@ fn whole_and_local_validation_equal_the_reference() {
                     .iter()
                     .map(|(of, id)| {
                         let at = ib.position(*of, id);
-                        (*of, id.clone(), at.and_then(|k| Some((ib.get(&line, *of, id)?, k))))
+                        (
+                            *of,
+                            id.clone(),
+                            at.and_then(|k| Some((ib.get(&line, *of, id)?, k))),
+                        )
                     })
                     .collect();
                 let places = crate::solve::views_may_change(
