@@ -8,6 +8,42 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-07 (built: the terrain windows' safe-side questions of the help review, as recommended; U16)
+
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — on questions 12, 13, 16 and 17 of the
+  [help review](help-review-2026-12-06.md#from-the-terrain-windows-batch-d5a),
+  each built as recommended (2026-12-07; roadmap U16):
+  1. **The ground in the clearance results (12).** Every result measured
+     to the ground names it above its table — *Ground: terrain surface
+     "…"*, *Ground of rule "…": …*, *Ground: survey file …*, *Ground:
+     LiDAR ground: lowest point per 1 m cell (…)* — the Vertical and
+     Radial clearances windows, the Clearances window of a rule file and
+     the command line's clearance runs. A ground built from LiDAR (when
+     the model opens, or a stored surface whose source says so) adds the
+     NOT ON THE SAFE SIDE note in full: the other points of each cell and
+     ground narrower than a cell left out, a clearance up to the points'
+     spread in a cell too large, a point rule on the ground classes or a
+     checked surface to make it safe. *Keep the ground shown* keeps a
+     LiDAR ground's source. Later (U16): a cell option *highest* or
+     *median* for a ground the checks use.
+  2. **The files' coordinate systems at a LAS/LAZ import (13).** Read
+     from the file (the LAS 1.4 WKT record, else the GeoTIFF keys) and
+     compared with the project's plan system and height datum: another
+     plan system refused with the reason, converted only when the two
+     share one datum (no datum shift: exact) and *Convert to the
+     project's system* is ticked (`--convert`); other heights refused
+     (never converted); none given imported with *coordinate system not
+     given in the file — taken as the project's* in the result and the
+     cloud's notes (`pointcloud_note`, an optional table). Surface and
+     survey imports, which carry no system, say the same.
+  3. **Overlapping triangles at a surface import (16).** Every pair that
+     overlaps in plan is counted, with a place; kept when the heights
+     agree within 1 cm there, refused when they differ by more.
+  4. **The LAS export's "only around the line" (17)** stays the
+     rectangle round the structures (never too little); the window's
+     note and the page say so.
+
 ## 2026-12-06 (decided: a full review of the help pages; the pattern and the inventory)
 
 - **Decision (2026-12-06):** "I would like to review all the help pages

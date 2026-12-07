@@ -3714,7 +3714,7 @@ are missing (`CREATE TABLE IF NOT EXISTS`):
 | Opened by | Its tables | Schema number |
 |---|---|---|
 | `ohl_session::Session::open` | `ols_meta`, `session_user`, `model_object`, `oplog`, `spatial_index`, `surface`, `vc_blob`, `vc_revision`, `vc_ref`, `edit_grant`, `vc_review`, `vc_review_note` | `ols_meta` `session_schema` = `6` (`ohl_session::SCHEMA_VERSION`) |
-| `ohl_pointcloud::Store::open` | `pointcloud`, `pointcloud_source`, `pointcloud_block`, `pointcloud_lod` (and `ols_meta`, if missing) | `ols_meta` `pointcloud_schema` = `2` |
+| `ohl_pointcloud::Store::open` | `pointcloud`, `pointcloud_source`, `pointcloud_block`, `pointcloud_lod` (and `ols_meta`, if missing); `pointcloud_note` made by the first note kept (2026-12-07) | `ols_meta` `pointcloud_schema` = `2` |
 | `ohl_background::Store::open` | `background_image`, `background_tile`, `background_drawing`, `background_layer` (2026-10-25) | none (tables only added) |
 
 The file is kept in SQLite's WAL journal mode: while a program has it
@@ -3905,6 +3905,8 @@ pointcloud_block  (id INTEGER PRIMARY KEY,
 pointcloud_lod    (block INTEGER NOT NULL REFERENCES pointcloud_block(id) ON DELETE CASCADE,
                    level INTEGER NOT NULL, count INTEGER NOT NULL, z1 INTEGER NOT NULL,
                    xyz BLOB NOT NULL, PRIMARY KEY (block, level))
+pointcloud_note   (cloud INTEGER NOT NULL REFERENCES pointcloud(id) ON DELETE CASCADE,
+                   note TEXT NOT NULL, added TEXT NOT NULL DEFAULT (datetime('now')))
 -- ohl-background
 background_image  (id INTEGER PRIMARY KEY, layer TEXT NOT NULL, name TEXT NOT NULL,
                    source TEXT NOT NULL, crs TEXT NOT NULL DEFAULT '',
@@ -4003,6 +4005,26 @@ background_drawing(name TEXT PRIMARY KEY, source TEXT NOT NULL, crs TEXT NOT NUL
   `ohl_pointcloud::codec` (integers relative to the chunk, byte planes
   shuffled, zstd). `pointcloud_lod`: the block's points of levels 1 to 3
   (about a 4th, 16th, 64th) and `z1`, its highest point.
+  `pointcloud_note` (2026-12-07, optional: made with the first note, so
+  files without it read as before and the schema number stays 2): what
+  an import warned about, kept with the cloud — a coordinate or height
+  system not given in the files, taken as the project's
+  (`Store::add_notes`, `Store::notes`; copied when the cloud is
+  reprojected; shown by `ohl pointcloud info` and the Import LAS/LAZ
+  window for an existing cloud). At a LAS/LAZ import the files' systems
+  (WKT record or GeoTIFF keys) are checked against the line's `crs` and
+  `height_datum` (`ohl_lidar::crs::check`): another refused, converted
+  within one datum when asked (`Store::import_tiles_moved`).
+- `surface` imports (`ohl_io::surfaces::import_into`, 2026-12-07): every
+  `Stored` carries its `notes` — *coordinate system not given in the
+  file — taken as the project's*, and triangles overlapping in plan
+  within 1 cm of each other; a surface whose overlapping triangles
+  differ by more than 1 cm (`OVERLAP_TOLERANCE`) is refused before
+  anything is stored (`Terrain::overlaps`). The stored `source` of a
+  surface built from LiDAR is `LiDAR classes …, c m cells, …`
+  (`ohl_lidar::lowest_per_cell_source`; also for the ground built when a
+  project opens, kept with *Keep the ground shown*): the clearance
+  results read its cell from it to name the ground.
 - `background_layer` (2026-10-25, roadmap O16): an image layer's kind,
   `orthophoto` or `map` (`ohl_background::LayerKind`); a layer without a
   row is an orthophoto. The route and situation plans and the sheets' key

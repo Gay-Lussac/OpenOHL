@@ -18,6 +18,8 @@
 //!   files): ground is chosen by role, so any classification works.
 //! - [`classify`]: ground and height-above-ground classes for points not
 //!   classified yet, and LAS/LAZ writing of the result.
+//! - [`crs`]: the coordinate systems a file names, checked against the
+//!   project's before an import.
 //!
 //! Cost: LAZ decompression dominates, roughly 5–10 million points per
 //! second; triangulation about 1 s per million points kept. Exit clauses: a
@@ -25,6 +27,7 @@
 
 pub mod classes;
 pub mod classify;
+pub mod crs;
 
 pub use classes::ClassScheme;
 
@@ -458,6 +461,48 @@ impl LowestPerCell {
     pub fn terrain(&self, max_edge: Option<f64>) -> Result<Terrain, TerrainError> {
         Terrain::from_xyz(&self.points, max_edge)
     }
+}
+
+/// What a ground of the lowest point per `cell` m leaves out, NOT ON THE
+/// SAFE SIDE, in words: said with every clearance measured to it (help
+/// review 2026-12-06, question 12).
+pub fn lowest_per_cell_note(cell: f64) -> String {
+    let c = format!("{cell:.2}");
+    let c = c.trim_end_matches('0').trim_end_matches('.');
+    format!(
+        "NOT ON THE SAFE SIDE: a ground built from LiDAR keeps the lowest ground-class point of \
+         each {c} m cell. Left out: the other points of each cell and ground narrower than a \
+         cell (a ridge, a kerb, an embankment's crest). Why it can be unsafe: the surface lies \
+         on the lower edge of the points, so a clearance to it can be larger than to the ground \
+         points by up to their spread in a cell. Safe: add a rule to the LiDAR points of the \
+         ground classes (a point rule reads every stored point), or import a terrain surface \
+         checked by the surveyor."
+    )
+}
+
+/// Where a surface of the lowest point per cell comes from, as a stored
+/// surface keeps it: "LiDAR classes 2, 1 m cells, sides ≤ 50 m, near the
+/// line" ([`cell_of_source`] reads the cell back).
+pub fn lowest_per_cell_source(classes: &[u8], cell: f64, max_edge: f64, near_line: bool) -> String {
+    format!(
+        "LiDAR classes {}, {} m cells, sides ≤ {} m{}",
+        classes
+            .iter()
+            .map(u8::to_string)
+            .collect::<Vec<_>>()
+            .join(", "),
+        cell,
+        max_edge,
+        if near_line { ", near the line" } else { "" }
+    )
+}
+
+/// The cell of a surface built from LiDAR, from its source
+/// ([`lowest_per_cell_source`]); none: not built so.
+pub fn cell_of_source(source: &str) -> Option<f64> {
+    let rest = source.strip_prefix("LiDAR classes")?;
+    rest.split(", ")
+        .find_map(|part| part.trim().strip_suffix(" m cells")?.trim().parse().ok())
 }
 
 /// What to keep from the point clouds.
