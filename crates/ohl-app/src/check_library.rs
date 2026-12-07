@@ -16,6 +16,10 @@ use ohl_session::reports::{self, CheckReport, ReportStatus};
 
 use crate::model::Model;
 
+/// The window's page and section of the manual, opened by its **Performed
+/// checks: user guide ↗** (help pages' pattern § 1).
+pub const HELP: (&str, &str) = ("user-guide/performed-checks", "performed-checks");
+
 /// A report's line state against now: its name, in words, unchanged.
 type Since = (String, String, bool);
 
@@ -85,6 +89,7 @@ impl CheckLibraryWindow {
     }
 
     fn contents(&mut self, ui: &mut egui::Ui, model: &Model, out: &mut Out) {
+        crate::help::guide_button(ui, "Performed checks", HELP);
         let editing = match &model.editing {
             Ok(e) => e,
             Err(e) => {
