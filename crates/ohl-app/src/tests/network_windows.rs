@@ -70,8 +70,17 @@ pub(super) fn opens(h: &mut Harness<'_, App>, title: &str, guide: (&str, &str)) 
     opened(&ctx, title, guide);
 }
 
-/// A bundle of the synthetic project's line `main` written beside it.
-fn bundle_of(r: &crate::app::Ready) -> PathBuf {
+/// A bundle of the synthetic project's line `main` written beside it
+/// (committed first: a bundle carries revisions).
+fn bundle_of(r: &mut crate::app::Ready) -> PathBuf {
+    r.model
+        .project_op(
+            "committed",
+            ohl_server::Op::Commit {
+                message: "start".into(),
+            },
+        )
+        .unwrap();
     let file = r.model.sources.file.with_extension("bundle.json");
     crate::offline_copy::export_to(&r.model, "main", &file).unwrap();
     file
@@ -195,7 +204,8 @@ fn controls(h: &Harness<'_, App>, rect: egui::Rect) -> String {
 /// the first of the button's containers at least 400 × 150 points.
 fn page_rect(h: &Harness<'_, App>, title: &str) -> Option<egui::Rect> {
     let ppp = h.ctx.pixels_per_point();
-    let n = h.query_by_label(&format!("{title}: user guide ↗"))?;
+    let label = format!("{title}: user guide ↗");
+    let n = h.query_by_label(&label)?;
     let mut a = n.accesskit_node();
     loop {
         a = a.parent()?;

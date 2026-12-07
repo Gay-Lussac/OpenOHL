@@ -41,7 +41,7 @@ personal invitation or your organisation's account.
 | User name | Your user name on the network — the one your invitation, or your organisation's account, is for. |
 | Sign in with your organisation | Asked of the server as soon as the invitation gives its address: *This network also takes your organisation's sign-in (provider)* with its button, or *This network takes invitations only*. While you sign in in the browser: *Finish signing in in your browser*; then *Signed in as …*. |
 | **Join with the invitation** / **Join with your sign-in** | Joins (Enter). Greyed while the invitation or the user name is missing, or while you sign in in the browser; its hover says why. |
-| **Cancel** | Closes the window (Escape); a sign-in in the browser under way is stopped. Nothing changes. |
+| **Cancel** (or the window's ✕) | Closes the window (Escape); a sign-in in the browser under way is stopped. Nothing changes. |
 
 **Good to know**:
 

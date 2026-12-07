@@ -240,7 +240,7 @@ groups) to keep them out. Your own connection is not let go here.
 | The sentence, **(?) more**, **User guide ↗** | | Whose connection goes; they may join again at once (disable the user to keep them out); **User guide ↗** opens this section. |
 | **Reason** | empty | Required: shown to the user and kept in the audit. |
 | **Let go** | | Closes that connection (greyed until a reason is typed: *Say why first*). The user's edits the server had not answered are not done. |
-| **Cancel** (Escape) | | Nothing happens. |
+| **Cancel** (Escape, or the window's ✕) | | Nothing happens. |
 
 ### Settings
 
@@ -262,7 +262,7 @@ the server checks the value and keeps the change in the audit).
 | The sentence, **(?) more**, **User guide ↗** | | Which network setting changes (kept in the database, in the audit; network admins only); **User guide ↗** opens this section. |
 | **Value** | the setting's value now (empty while it is the default) | Its new value. `backup_max_age_hours`: hours (24 by default) a backup may be old for a migration to start — a larger value lets a migration run on an older backup, so more work since that backup is at risk if the migration fails. The server checks the value and refuses one it cannot take. |
 | **Change** | | Sets it (greyed while empty: *A value first*). |
-| **Cancel** (Escape) | | Nothing changes. |
+| **Cancel** (Escape, or the window's ✕) | | Nothing changes. |
 
 ## Map
 
@@ -369,7 +369,7 @@ Each change goes through [what changes](#what-changes) first.
 | **Display name** | text | empty | optional | The name shown beside it. |
 | **Valid** | days | 90 | 1–3 650 | How long the invitation works; after it the user needs a new one (**Reissue invitation**) or the organisation's sign-in. |
 | **Invite** (Enter) | | | | Adds the user and makes the invitation; the [Invitation window](#the-invitation-window) shows it. Greyed until a name is typed (*A name first*). In the audit. |
-| **Cancel** (Escape) | | | | Nothing changes. |
+| **Cancel** (Escape, or the window's ✕) | | | | Nothing changes. |
 
 ### The Invitation window
 
@@ -381,7 +381,7 @@ Each change goes through [what changes](#what-changes) first.
 | The invitation | `ohl://…`, to select or copy. |
 | *Valid until DATE (UTC).* / *Valid until reissued.* | When it stops working. |
 | **Copy** | Puts it on the clipboard. |
-| **Close** (Escape) | Closes the window; the invitation cannot be shown again — reissue one if it was lost (the old one then stops working). |
+| **Close** (Escape, or the window's ✕) | Closes the window; the invitation cannot be shown again — reissue one if it was lost (the old one then stops working). |
 
 ### Identities
 
@@ -455,7 +455,7 @@ The window is titled **Change the rights**:
 | The count in bold, the notes | Who gains and who loses, counted; the notes. A spinner until the server answered. |
 | Per user: **+** each permission gained (green), **−** each lost (red), with its scope | Each user's gains and losses, in a box that scrolls. |
 | **Save** | Saves the change; the server decides again by your rights. Greyed until the answer came (*What changes comes first*). In the audit. A user whose rights changed is let go and joins again. |
-| **Cancel** (Escape) | Nothing changes. |
+| **Cancel** (Escape, or the window's ✕) | Nothing changes. |
 
 ## See as user
 
@@ -554,7 +554,7 @@ opens it.
 | **Name** | text | empty: the file's line's name | | The new line's name. |
 | **Twins within** | m | 0.5 | 0–50 | How near (in plan) a tower of the new line must be to another line's tower of the same type to be listed as its twin — likely one tower in two models. A larger distance lists more pairs; none is merged. |
 | **Import** | | | | Sends the file and imports it (progress at the bottom; the report on the Lines page). Greyed until a code is typed (*A code first*). In the audit. |
-| **Cancel** (Escape) | | | | Nothing is sent. |
+| **Cancel** (Escape, or the window's ✕) | | | | Nothing is sent. |
 
 What is kept, and what can be lost: the import adds a **new** line —
 no line already on the network is changed. The file's users join with
@@ -613,7 +613,7 @@ Every library change of the list above opens it (the left picture:
 | **Tag** and **Notes** | Release | empty | The release's name (`R2`, `2026-12…`; required) and what changed. |
 | **Note** | Grant, Withdraw, Lock / Unlock | empty | Kept in the audit (optional). |
 | **Grant**, **Refuse**, **Release**, **Withdraw**, **Restore**, **Lock** or **Unlock** | | | Carries it out. Greyed while what is required is empty (*Fill in what is asked*). |
-| **Cancel** (Escape) | | | Nothing changes. |
+| **Cancel** (Escape, or the window's ✕) | | | Nothing changes. |
 
 What changes for the lines: a **release** changes no line until its pins
 are updated; a **withdrawn** entry stays for the lines that use it, with
@@ -628,7 +628,7 @@ no new use; a **locked** kind takes no change until unlocked.
 | *Line L's library files moved to the latest releases.*, **(?) more**, **User guide ↗** | A proposal first, nothing saved; **User guide ↗** opens this section. |
 | The proposal (a box that scrolls) | Per kind from which release to which, the files and entries that change, those the line uses, the routes that go out of date, the line's own files kept. *Nothing to update.* when the pins are the latest. *You may not: WHY* in red when your rights do not allow it. |
 | **Update the pins** | Moves them as **one logged command of the line**; the routes using what changed are **marked out of date** (their results must be computed again). Greyed when there is nothing to update or it is not yours (*Nothing to update, or not yours to update*). |
-| **Cancel** (Escape) | Nothing changes. |
+| **Cancel** (Escape, or the window's ✕) | Nothing changes. |
 
 ## Audit
 

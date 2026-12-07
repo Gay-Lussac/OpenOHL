@@ -44,6 +44,7 @@ and opens it. Built, in active development (not approved yet).
 | Control | Unit | Default | Range | What it does — what changes |
 |---|---|---|---|---|
 | **Join a network: user guide ↗** | | | | Opens this section. |
+| **✕** (top right) | | | | Closes the window; nothing is opened or saved. |
 | **Your saved working sets**: a name, **Open**, **Delete** | | | | Only when you saved some. The name's hover says its line, its picks and when it was saved. **Open** opens it (the extent worked out again on the line as it is now). **Delete** removes the saved name and picks from the server **at once, without asking** — nothing of the line goes. |
 | **Line** | — | none | the network's lines you may see: *CODE — NAME (N structures)* | The line (model) the working set is on; a working set is on one line. Choosing another clears what was ticked and the route. |
 | **Whole routes** / **Station range** / **Structure to structure** / **Area** | — | Whole routes | | How you pick (below). |
@@ -109,7 +110,7 @@ meanwhile (your file says what it holds; the server compares).
 
 ### The Working set window
 
-![The Working set window: its user guide button, the line and the route picked, the grey note on edits, context and checks, the context's tiles kept, Add a route with the line's other routes and their Add this route buttons, and Save as with a name and Save](../images/user-guide/working-set-window.png)
+![The Working set window: its user guide button, the line and the route picked, the grey note on edits, context and checks, the context's tiles kept, Add a route (the example line has no other route), and Save as with its empty name and Save greyed](../images/user-guide/working-set-window.png)
 
 **What it does**: what you work on while joined to a network, a route of
 the same line added, the working set saved by name; and, when the
@@ -122,6 +123,7 @@ connection is lost. Built, in active development (not approved yet).
 | Control or line | What it shows or does |
 |---|---|
 | **Working set: user guide ↗** | Opens this section. |
+| **▼** and **✕** (title bar) | **▼** folds the window to its title; **✕** closes it — the working set stays open and joined; File › Working set… shows it again, and a lost connection opens it by itself. |
 | *disconnected: WHY* and **Join again** | Only when the connection was lost: your working set is read-only. **Join again** joins the network with the same working set (with your organisation's sign-in, renewed when older than 50 minutes; [Signing in](sign-in.md)); only what changed meanwhile comes — your file is kept, the server sends the differences. *joining again…* while it runs. |
 | *Line CODE* and a line per pick | What the working set holds, as the server follows it (*route L001*, *stations …*, *area …*). |
 | The grey note | Edits go to the server and come back as rows; the grey context is a drawing, never a result and never used by a check; checks run on what the working set holds ([Checks on a working set](#checks-on-a-working-set)). |
