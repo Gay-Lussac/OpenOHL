@@ -446,3 +446,129 @@ fn check_windows_rendered_for_review() {
         }
     }
 }
+
+/// The field windows as their user guide pages show them
+/// (`docs/images/fields/`): each window alone (cut out of the screen),
+/// every page's Setup from its top and at its bottom (the 2D profiles'
+/// with 4 Model opened), then the Results of a run of the 2D profiles
+/// with a limit given, at their top and with a profile's plot shown. On
+/// the synthetic line, the electric field on its default ground (the
+/// tiled floor); a cut at the first span's middle and a volume over it
+/// asked. With `OHL_SHOTS` naming a folder (made as `USER=tester`);
+/// without it (or a GPU), nothing.
+#[test]
+fn field_windows_rendered_for_the_user_guide() {
+    use crate::field_common::FieldPage;
+    let Some(dir) =
+        ohl_core::env::var_os("OHL_SHOTS").filter(|_| ohl_render::headless_device().is_ok())
+    else {
+        return;
+    };
+    assert_eq!(crate::files::user(), "tester", "made with USER=tester");
+    let dir = PathBuf::from(dir);
+    let size = egui::vec2(1300.0, 1000.0);
+    for (name, title) in [
+        ("magnetic-field", "Magnetic field"),
+        ("electric-field", "Electric field"),
+    ] {
+        let mut h = Harness::builder()
+            .with_size(size)
+            .wgpu()
+            .build_eframe(|cc| App::with_model(synthetic(), cc.wgpu_render_state.clone()));
+        h.run();
+        {
+            let r = h.state_mut().ready().unwrap();
+            let circuits = ohl_electrical::magnetic::circuits(&r.model.line);
+            let first = circuits[0].label();
+            // A cut at the first span's middle and its volume ticked.
+            fn ask<A>(
+                common: &mut crate::field_common::FieldShared<A>,
+                model: &crate::model::Model,
+            ) {
+                common.add_cut(model, 0, crate::span_pick::CutAt::Mid);
+                let spans = common.spans(model);
+                common.span_pick.volume.insert(spans[0].clone());
+            }
+            if name == "magnetic-field" {
+                r.magnetic_field.set_current(&first, 800.0);
+                r.magnetic_field.set_limit(Some(1.0));
+                r.magnetic_field.show(r.case);
+                ask(&mut r.magnetic_field.common, &r.model);
+            } else {
+                r.electric_field.set_voltage(&first, 400.0);
+                r.electric_field.set_limit(Some(5.0));
+                r.electric_field.show(r.case);
+                ask(&mut r.electric_field.common, &r.model);
+            }
+        }
+        h.run();
+        h.run_steps(4);
+        let shot = |h: &mut Harness<'_, App>, tag: &str| {
+            h.input_mut().events.push(egui::Event::PointerGone);
+            h.run_steps(2);
+            let image = h.render().unwrap();
+            let ppp = image.width() as f32 / size.x;
+            let image = match super::tool_shots::window_rect(h, title) {
+                Some(rect) => super::tool_shots::crop(&image, rect, ppp),
+                None => image,
+            };
+            image.save(dir.join(format!("{name}-{tag}.png"))).unwrap();
+        };
+        let window = window_rect(&h, title);
+        let body = egui::pos2(window.center().x, window.top() + 200.0);
+        for page in FieldPage::ALL {
+            set_page(h.state_mut().ready().unwrap(), name, page);
+            h.run_steps(4);
+            wheel(&mut h, body, 5000.0);
+            let tag = page.guide();
+            shot(&mut h, &format!("{tag}-setup"));
+            wheel(&mut h, body, -5000.0);
+            // 4 Model opened once it is in view (a click off the view is
+            // lost); it stays open on the pages after.
+            if page == FieldPage::Profiles
+                && let Some(m) = model_fold(&h)
+            {
+                m.click();
+                h.run_steps(6);
+                wheel(&mut h, body, -5000.0);
+            }
+            shot(&mut h, &format!("{tag}-bottom"));
+        }
+        set_page(h.state_mut().ready().unwrap(), name, FieldPage::Profiles);
+        h.run_steps(4);
+        wheel(&mut h, body, 5000.0);
+        h.query_all_by_label("Run")
+            .filter(|n| window.contains_rect(n.rect()))
+            .max_by(|a, b| a.rect().bottom().total_cmp(&b.rect().bottom()))
+            .expect("Run in its footer")
+            .click();
+        let started = std::time::Instant::now();
+        loop {
+            h.step();
+            let r = h.state_mut().ready().unwrap();
+            let done = if name == "magnetic-field" {
+                r.magnetic_field.common.job.result.is_some()
+            } else {
+                r.electric_field.common.job.result.is_some()
+            };
+            if done {
+                break;
+            }
+            assert!(
+                started.elapsed().as_secs() < 300,
+                "{name}: no result in 300 s"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        h.run_steps(6);
+        shot(&mut h, "results");
+        if let Some(b) = h
+            .query_all_by_label("Show plot")
+            .min_by(|a, b| a.rect().top().total_cmp(&b.rect().top()))
+        {
+            b.click();
+            h.run_steps(6);
+        }
+        shot(&mut h, "results-plot");
+    }
+}
