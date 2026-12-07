@@ -14,6 +14,11 @@ use eframe::egui;
 
 use crate::model::Model;
 
+/// The page and section the **Import LAS/LAZ: user guide ↗** opens.
+pub const IMPORT_HELP: (&str, &str) = ("user-guide/lidar-points", "import-laslaz");
+/// The page and section the **Export LAS/LAZ: user guide ↗** opens.
+pub const EXPORT_HELP: (&str, &str) = ("user-guide/lidar-points", "export-laslaz");
+
 /// The Import LAS/LAZ window.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ImportDialog {
@@ -184,6 +189,7 @@ impl ImportDialog {
             .collapsible(false)
             .resizable(false)
             .show(ctx, |ui| {
+                crate::help::guide_button(ui, "Import LAS/LAZ", IMPORT_HELP);
                 let (file, clouds) = match &project {
                     Ok(p) => p.clone(),
                     Err(e) => {
@@ -398,6 +404,7 @@ impl ExportDialog {
             .collapsible(false)
             .resizable(false)
             .show(ctx, |ui| {
+                crate::help::guide_button(ui, "Export LAS/LAZ", EXPORT_HELP);
                 let Some((file, name)) = crate::chunks::cloud_of(model) else {
                     crate::menu::error_label(ui, "no point cloud in this project");
                     return;
