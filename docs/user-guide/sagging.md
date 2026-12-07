@@ -70,7 +70,7 @@ the section **as stored**: in the blocks, initial state, bare, still air
 [calculation options](calculation-options.md#sections-in-the-blocks)
 say. Nothing is changed in the line.
 
-![The Sagging panel of the example line's first section, unfolded: its user guide button; conductor temperature off (15.0 °C, the stringing temperature); clipped in at off (15.0 °C, the sagging temperature: no offsets); stopwatch 3 waves; transit at the back support ticked, 3.00 m below it; Calculate; "At 15.0 °C over sheaves: each span its own H; clipped in at 15.0 °C" and the table of its four spans with length, rise, H, sag, level sag, inclined correction, sag per K, dynamometer back and ahead, stopwatch, transit angle, target below and clip offset](../images/settings/sagging-1.png)
+![The Sagging panel of the example line's first section, unfolded: its Sagging: user guide button; conductor temperature off (15.0 °C, the stringing temperature); clipped in at off (15.0 °C, the sagging temperature: no offsets); stopwatch 3 waves; transit at the back support ticked, 3.00 m below it; Calculate; "At 15.0 °C over sheaves: each span its own H; clipped in at 15.0 °C" and the table of its four spans with length, rise, H, sag, level sag, inclined correction, sag per K, dynamometer back and ahead, stopwatch, transit angle, target below and clip offset](../images/settings/sagging-1.png)
 
 *The example line's first section, calculated with a transit 3 m below
 each back support.*

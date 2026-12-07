@@ -153,6 +153,13 @@ const SHOTS: &[Shot] = &[
             if cs.load_cases.is_empty() {
                 cs.load_cases = vec!["glaze ice".into(), "high wind".into()];
             }
+            // A time at high temperature (invented values).
+            if cs.hot.is_empty() {
+                cs.hot = vec![ohl_line::condition::HotStage {
+                    temperature: 100.0,
+                    hours: 500.0,
+                }];
+            }
             r.creep_stretch_window = Some(cs);
         },
         pages: 1,
