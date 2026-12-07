@@ -49,10 +49,12 @@ second Escape frees it).
 **The Point coordinates window** opens when the click finds nothing to
 snap to:
 
-| Field | What it does |
-|---|---|
-| **E (m)**, **N (m)** | The point's easting and northing; where you clicked is offered. |
-| **height (m)** | Its height; the ground's there is offered. |
+| Control | Unit | Default | Allowed | What it does — and what it changes |
+|---|---|---|---|---|
+| **User guide ↗** | — | — | — | This section. |
+| **E (m)**, **N (m)** | m | where you clicked | numbers (`2'600'000` is read) | The point's easting and northing in the project's coordinates ([coordinates](../theory/conventions.md#coordinate-conventions)): the alignment's course, so its stations, line angles and every structure placed on it. |
+| **height (m)** | m | the ground's there | a number | Its height: an alignment point's own height is where a structure on it stands with **base on the ground** unticked. |
+| **Add the point** (Enter) / **Cancel** (Escape, ×) | — | — | — | Adds it to the points laid out / leaves it out (the points so far stay). |
 
 All three are needed, as numbers (an apostrophe as thousands separator,
 `2'600'000`, is read). Type other values to put the point elsewhere.
@@ -65,11 +67,14 @@ out so far stay, and the tool goes on.
 **The route window** (*New alignment: its route*): an alignment belongs
 to one route.
 
-| Field | What it does |
-|---|---|
-| (the count) | How many points, and how many of them are existing points (shared). |
-| the routes | One choice per route of the line. Chosen at first: the route you work on (View › Work on route), else the one route of the points it shares, else the line's only route. |
-| **+ New route** | A new route's name. With no route yet, a name is proposed: a line is a route first, then its alignments. A name already taken says so. |
+| Control | Unit | Default | Allowed | What it does — and what it changes |
+|---|---|---|---|---|
+| **User guide ↗** | — | — | — | This section. |
+| (the count) | — | — | — | How many points, and how many of them are existing points (shared). |
+| the routes | — | the route you work on (View › Work on route), else the one route of the points it shares, else the line's only route | one per route of the line | The route it belongs to: the route filters of the views and tables and the route's profile show it. |
+| **+ New route** | — | empty (with no route yet, a name is proposed) | a name not taken (a name taken says so) | A new route: a line is a route first, then its alignments. |
+| **Make the alignment** / **Create the route and the alignment** (Enter) | — | — | — | Makes it (and the new route) as one step. |
+| **Back** (Escape, ×) | — | — | — | Back to laying out the points, the points kept. |
 
 **Make the alignment** makes it on the route chosen; with a new route's
 name typed the button reads **Create the route and the alignment** and
@@ -107,11 +112,13 @@ nearest alignment between its two closest points.
 
 **The window**
 
-| Field | What it does |
-|---|---|
-| **tied under *structure* (it follows it)** | Shown when a structure was clicked: the point sits under it and follows it. Untick it to type the coordinates. |
-| **E (m)**, **N (m)**, **height (m)** | Where the point goes: those of what was clicked (on the ground, where you clicked and the ground's height). All three are needed. |
-| **connect it to the nearest alignment (between its two closest points)** | Ticked: the point is put into the nearest alignment, between its two closest points. Unticked (the default): it is on no alignment yet. |
+| Control | Unit | Default | Allowed | What it does — and what it changes |
+|---|---|---|---|---|
+| **User guide ↗** | — | — | — | This section. |
+| **tied under *structure* (it follows it)** (a structure clicked) | — | ticked | — | The point sits under the structure and follows it. Untick it to type the coordinates. |
+| **E (m)**, **N (m)**, **height (m)** | m | those of what was clicked (the ground: where you clicked, the ground's height) | numbers, all three needed | Where the point goes ([coordinates](../theory/conventions.md#coordinate-conventions)). |
+| **connect it to the nearest alignment (between its two closest points)** | — | unticked | — | Ticked: put into the nearest alignment between its two closest points — the alignment's course, stations and line angles change there. Unticked: on no alignment yet. |
+| **Add the point** / **Cancel** | — | — | the window takes no Enter | Adds it and selects it (one step) / leaves it out. |
 
 **Add the point** adds it and selects it; **Cancel** leaves it out. The
 window takes no Enter.
@@ -178,7 +185,17 @@ profile's title, the profile sheets (the
 station grid, the structures' stations, the station band, a sheet's
 range and title fields), the staking table and `ohl staking`, `ohl line
 --stations`, the stations table of the CSV and XLSX exports, the
-profile's CSV and XML exports — follow the alignment's stationing.
+profile's CSV and XML exports, the **Cross-section** window, the
+cut's title and the profile's *Cross-section here (station …)*, the
+**measuring tools** (the Stations tool and the readout), a span point
+placed by station (`st. 12520 m`) in the **Span objects** table, the Add
+span objects window and a span point's Properties, the **station bounds**
+of the Load cases per group window (on a chosen alignment) and the
+structures' stations in a load case's own list, the cuts' rows of the
+Magnetic and Electric field windows, the stations of **Spot structures**
+and `ohl magnetic` / `ohl electric --cut ALIGNMENT@STATION` (and the
+stations of `--forbid` for spotting) — follow the
+alignment's stationing.
 
 **How to use it**
 
@@ -212,10 +229,13 @@ What reversing changes, and what it does not:
 | Circuits without a start given | they run along the line from the end that comes first: their order may turn (nothing physical depends on it) |
 
 The sags, tensions and clearances are the same after reversing when the
-wind cases are mirrored (a test compares every span). A section's and a
-jumper's wind side is taken from the alignment **nearest** to them: on a
-line with several alignments, reversing one turns the side only where it
-is the nearest.
+wind cases are mirrored (a test compares every span). A section's wind
+side is taken from the alignment **its spans are measured on**
+(decided 2026-12-06, see [Wind on the line](../theory/wind.md)): on
+a line with several alignments, reversing one turns the side of the
+sections along it, not of those along another. A jumper's side is still
+taken from the alignment **nearest** to it: at a junction, reversing one
+alignment can turn the side of a jumper joining a section of the other.
 
 **Good to know**
 
@@ -223,17 +243,22 @@ is the nearest.
   distance from the alignment's first point: the start station and the
   equations change only what is shown and typed. Changing them moves
   nothing.
-- A station typed in a gap of the equations is refused (no place has
-  it); one in an overlap is its first place along the alignment.
+- A station typed in a gap of the equations is refused, saying why (no
+  place has it); one in an overlap is its first place along the
+  alignment. A station *dragged* across a gap goes on from its end.
+- The difference **along** the alignment (the Distance and Stations
+  measuring tools) is the distance, not the stations' difference: across
+  an equation the two differ, and the Stations tool says so.
 - An alignment **with station equations is not reversed**: take them
   off, reverse it, then give them again from its other end.
 - What is kept outside the line by station — a field window's cuts, a
   working set's station range, a sheet range typed in the Profile sheets
-  window — is not changed by reversing: look at them after.
+  window — is not changed by reversing: look at them after (moving them
+  with the alignment is a later item of the roadmap).
 - The line file is written as version 25 only when an alignment has a
   start station or an equation ([Line files](line-file.md)).
-- **Not yet**: the Cross-section window and the profile's
-  *Cross-section here*, the measuring tools, a span point typed by
-  station in the Span objects table (`st. 1520 m`) and the station bounds
-  of the Load cases per group window still show and take the distance
-  from the alignment's first point.
+- **Not yet**: the station range of a working set picked in File › Join
+  a network still takes the distance from the alignment's first point
+  (it is picked before the line is opened). The station bounds of a
+  group rule on *any alignment* are the distances from each alignment's
+  first point (each alignment has its own stationing).

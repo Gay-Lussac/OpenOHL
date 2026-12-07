@@ -1,0 +1,426 @@
+# Terrain, point clouds, coordinates and backgrounds
+
+How OpenOHL makes the ground the checks measure to, how it keeps and
+shows LiDAR points, how it moves coordinates between systems, where it
+puts background images, and how it draws the lines on the ground beside
+the line. The windows that set all this are described in the user guide:
+[Terrain surfaces (TIN)](../user-guide/terrain-surfaces.md),
+[Backgrounds](../user-guide/backgrounds.md),
+[Coordinate systems](../user-guide/coordinates.md),
+[LiDAR points](../user-guide/lidar-points.md) and
+[Lines on the ground beside the line](../user-guide/lines-on-the-ground.md).
+Labels **Conservative**, **Simplification** and **NOT ON THE SAFE SIDE**
+as in [Conventions](conventions.md#conservative-assumptions-and-simplifications).
+Built, in active development (not approved yet).
+
+## The terrain surface (TIN)
+
+The ground is a **triangulated irregular network** (TIN): points with a
+height, joined into triangles that do not overlap, seen from above
+(`ohl_terrain::Terrain`). Survey points and LiDAR ground points are
+triangulated by a **constrained Delaunay triangulation** (the
+[spade](https://crates.io/crates/spade) library): of all the ways to join
+the points, the one whose triangles' circumcircles hold no other point
+(the triangles as little slender as the points allow), keeping the
+breaklines as edges. A finished mesh (LandXML, OBJ, a terrain plugin) is
+used as it is, its triangles not changed.
+
+### Height between the points
+
+The ground height at a plan position \\( (x, y) \\) inside a triangle
+with corners \\( P_1, P_2, P_3 \\) is the plane through them:
+
+\\[ z(x, y) = \lambda_1 z_1 + \lambda_2 z_2 + \lambda_3 z_3 \\]
+
+with \\( \lambda_i \\) the barycentric coordinates of \\( (x, y) \\) in
+the triangle (\\( \lambda_1 + \lambda_2 + \lambda_3 = 1 \\), all
+\\( \ge 0 \\) inside). A profile along a segment has a point at **every
+edge it crosses**, with straight ground between them: the exact TIN, no
+sampling step (`Terrain::profile`). The clearance checks measure to the
+same planes ([Vertical and radial clearances](clearances.md#the-ground-under-the-arc)).
+
+- **NOT ON THE SAFE SIDE — the ground between the points.** What is left
+  out: the ground between the points the surface is made of; it is taken
+  as the planes of the triangles. Why it can be unsafe: a hump, a ridge,
+  an embankment or a wall foot between the points is higher than the
+  plane under it, so the clearance of a wire above it is smaller than
+  reported. What makes it safe: points dense enough for the ground (a
+  LiDAR survey gives several a square metre; a survey on foot takes the
+  breaks of slope), **breaklines** along ridges, ditches and road edges
+  ([below](#breaklines)), and point rules on the LiDAR classes of
+  objects that stand on the ground
+  ([Down to the ground](clearances.md#down-to-the-ground-a-wire-beside-a-tall-object)).
+
+### Breaklines
+
+Consecutive survey points (in file order) with the same non-empty
+breakline id are joined by edges the triangulation must keep
+(`Terrain::from_points`). Without them a triangle may cut across a ditch
+or the crest of an embankment, and the plane under the wire is lower
+than the crest. A breakline edge that would cross an earlier one is left
+out and counted in the output (it would make the surface fold). Points
+with the same \\( x \\) and \\( y \\) are merged: the first is kept.
+
+### The longest side
+
+With a **longest side** \\( L \\) (`max_edge`), every triangle with a
+side longer than \\( L \\) is left out after the triangulation
+(`Terrain::from_triangulation`): across a gap in the data — a lake, a
+building taken out of the ground classes, a strip not flown — there is
+then **no ground**, rather than a plane invented across it.
+
+![Ground points seen from above with a gap: with the longest side 50 m the long triangles across the gap are left out and there is no ground there; with 10 000 m the gap is spanned by long triangles](../images/terrain/longest-side.svg)
+
+- **Simplification:** a large \\( L \\) spans gaps with long planes; over
+  a gap with a hidden hump this is on the unsafe side for a clearance, as
+  above. A small \\( L \\) leaves holes: a wire over a hole has no ground
+  under it, and the clearance checks say so rather than pass it.
+
+### Outside the surface
+
+Outside its triangles (beyond the convex hull of the points, or in a
+hole) the surface has **no height**: no ground is extrapolated. The
+checks report the spans or pieces with no ground under them; the profile
+breaks the ground line there.
+
+## Ground from LiDAR
+
+When no terrain surface is active, or with **Build from LiDAR**, the
+ground is built from the LiDAR points of the **ground classes** — the
+classes the scheme gives the role `ground`, or those ticked in the
+window — (`ohl_lidar::LowestPerCell`, `surfaces::build_from_lidar`,
+`model::read_cloud`):
+
+1. every point of those classes within the corridor (or of the whole
+   cloud) is read from the stored blocks — never from the points the
+   view shows;
+2. the plan is cut into square cells of side \\( c \\) (default 1 m),
+   aligned to the coordinate origin: a point \\( (x, y) \\) falls into
+   cell \\( (\lfloor x/c \rfloor, \lfloor y/c \rfloor) \\);
+3. **the lowest point of each cell is kept**;
+4. the points kept are triangulated (Delaunay, no breaklines) with the
+   longest side \\( L \\) (default 50 m).
+
+### The lowest point of each cell
+
+![A cut through the ground: ground-class points scattered a little about the real ground, one point kept in each cell, the lowest; the surface through them lies a little below the highest points and loses a ridge narrower than a cell](../images/terrain/lowest-per-cell.svg)
+
+The lowest point is kept because ground classes hold points a little
+above the ground (low vegetation, objects the classification left in);
+the lowest is the most likely to be bare ground. On even ground the
+points kept lie on the ground and the surface follows it (points on a
+plane triangulate to that plane, whatever the cell).
+
+- **NOT ON THE SAFE SIDE — the lowest point of each cell.** What is left
+  out: the other ground-class points of each cell, and with them the
+  part of the ground that is higher than the lowest point: the scatter
+  of the points about the ground (the survey's noise, a few
+  centimetres), and ground features narrower than about two cells — a
+  narrow ridge, a kerb, an embankment crest between cells. Why it can be
+  unsafe: the surface lies on the lower edge of the points, so a wire's
+  vertical clearance to it is larger than to the higher points, by up to
+  the spread of the ground points within a cell. What makes it safe: a
+  smaller **cell** (a cell under the point spacing keeps every point),
+  a terrain surface checked by the surveyor imported instead, or a
+  clearance rule on the **ground-class points** themselves (a point
+  rule, which takes every stored point:
+  [Targets](clearances.md#targets-and-how-far-points-are-read)). Measured
+  on a real 25 km line (private data, checked locally): span clearances
+  to this ground matched those to a commercial program's TIN to a median
+  of 2 mm, 94 % of 930 spans within 10 cm.
+
+### The classes the ground is built from
+
+The window's tick list offers every class of the point cloud; by default
+those with the `ground` role in the class scheme
+([Class schemes](#class-schemes)). A class ticked that holds objects
+(buildings, vegetation) lifts the ground under them to their tops: on the
+safe side for a clearance to the ground, but the objects are then ground
+for every check, and a vertical clearance to them is taken as one to the
+ground's rule. A ground class left out leaves the ground lower there, or
+a hole.
+
+### Near the line
+
+**Near the line only** reads the points within a corridor of half width
+\\( w \\) — the model's LiDAR corridor, 60 m by default (`--corridor`) —
+of every span's chord in plan (`ohl_lidar::Corridor::along_spans`:
+points within \\( w \\) of a chord, round at the structures). Unticked,
+the whole cloud is read.
+
+![The line seen from above, structures joined by the spans' chords, a band of the corridor half width round every chord; the points inside it are read, those outside are not](../images/terrain/near-the-line.svg)
+
+A ground only near the line has no height farther out: a wire blown out
+beyond \\( w \\), a check reaching farther, or the lines on the ground
+beyond it find no ground there and say so.
+
+## Imported surfaces
+
+- **LandXML** (`.xml`): every `<Surface>` with `<Faces>`, its points read
+  as *northing easting elevation* (the LandXML order); triangles as given.
+- **OBJ** (`.obj`): `v x y z` (x east, y north, z up) and `f a b c …`
+  (polygons fanned into triangles).
+- **Survey points** (`.csv`, `.xyz`): triangulated as above, with their
+  breaklines and the option `max_edge`.
+- **Terrain plugins**: the triangles the plugin returns.
+
+The surface is taken in the project's coordinate system and height
+datum, as it is (no transformation; a file in another system has to be
+moved first). A finished mesh is checked only for finite coordinates and
+triangles that name existing points; triangles without area are dropped
+(`Terrain::from_mesh`). Triangles that overlap in plan (a mesh that is not
+one height per plan position, such as a bridge deck over the ground) are
+not refused: a height there is taken from one of them.
+
+## Which surface a check uses
+
+Each user chooses an **active** surface: it is their ground — drawn,
+used by the profile, by placing structures, and by the checks while the
+project names no surface for them. The project may name one surface the
+**checks** use, the same for everyone (`app.check_surface`); a rule may
+name a surface of its own ([Targets](clearances.md#targets-and-how-far-points-are-read)). With
+neither, the checks take each user's ground: two users with different
+active surfaces then get different clearances, so a project checked by
+several people should name the surface of the checks.
+
+## Point clouds
+
+### Coordinates on the cloud's scale
+
+A point cloud is stored in the project in blocks of one chunk (64 m
+square by default) and one class, its coordinates as integers of the
+cloud's **scale** (0.001 m) relative to the chunk
+([Point clouds](../user-guide/project.md#point-clouds)). A point
+imported from a LAS/LAZ file is rounded to the scale: within 0.5 mm of
+where the file put it. Exported again, it is written on the same scale:
+the same coordinates. The **chunk size** (8–1024 m) changes only how the
+points are grouped (how much a check or the view reads at a time), never
+a coordinate.
+
+The coordinate system given at the import is kept with the cloud as a
+label: **the points are not converted**. Files in another system than
+the project's land somewhere else; the import warns about each file
+lying far from the line (it is read anyway). Heights: see
+[Heights](#heights).
+
+### The share shown
+
+The 3D view draws a **share** of the cloud near the camera (default
+25 %; classes of up to 20 000 points always whole), thinned farther away
+by the [Level of detail](../user-guide/desktop-app.md#level-of-detail)
+table, or streamed under a point budget. This is **display only**: the
+ground, the checks, vegetation and the as-built wires read every stored
+point of the classes they need.
+
+![The share of points held near the camera, a quarter of it from 500 m, a twentieth from 1.5 km, nothing beyond 3 km](../images/terrain/survey-share.svg)
+
+A point not drawn cannot be clicked or snapped to
+([Clicking LiDAR points](../user-guide/desktop-app.md#level-of-detail)).
+
+### Changing points
+
+A point changed by the Edit tool (its coordinates, its class) is taken
+out of its block and put into the block of its new chunk and class,
+rounded to the scale (`change_points`,
+[Changing points](../user-guide/project.md#changing-points)). Undo puts
+every stored byte back. A point moved or reclassified changes what the
+checks find: the ground built from the cloud is built again, the
+clearance checks run again, the results computed from points (vegetation,
+as-built wires, the clearance windows) say they are out of date.
+
+### LAS export
+
+Points are written as LAS 1.4 point format 6 (classes 0–255; LAZ when
+the file ends in `.laz`), on the cloud's scale, with their class,
+intensity and return number and count as imported; colours, GPS times
+and extra bytes are not kept at import, so they are not written.
+**Only around the line** writes the points inside one north-up
+rectangle: the smallest rectangle round every structure of the line,
+grown by the margin on every side (`survey_io::line_area`).
+
+![The line's structures seen from above; the export rectangle is the structures' extent grown by the margin, not a band along the line](../images/terrain/export-area.svg)
+
+## Class schemes
+
+A class number means what the survey's specification says. A **class
+scheme** (`.ohlc`) names every class and gives it **roles**; every tool
+selects classes by role (`ground`, `vegetation`, `conductor`,
+`building`, …), so any classification works
+([Class schemes](../user-guide/terrain.md#class-schemes-ohlc)). A
+class's display colour is its own (`color`), else one from its roles, in
+this order: noise magenta, vegetation green, building, substation or
+tank red, water blue, conductor, wire or jumper yellow, railway or
+ropeway violet, road or bridge grey, structure, pole or insulator white,
+ground brown, any other blue-grey (`scene::role_color`). A colour
+changes nothing but the drawing; a **role** changes what the checks
+read: a scheme chosen for a project decides which points are ground,
+vegetation or wires for that user's checks.
+
+## Coordinate systems
+
+### Transformations
+
+A coordinate system is an EPSG code (its definition from the EPSG
+registry as a proj4 string) or a proj4 string (`ohl_crs`, the pure-Rust
+port [proj4rs](https://crates.io/crates/proj4rs)). A point goes from one
+system to another by
+
+1. the inverse projection of the first system: easting, northing →
+   longitude, latitude on its ellipsoid;
+2. the **datum shift**: to geocentric \\( X, Y, Z \\) on the first
+   ellipsoid, the seven-parameter Helmert transformation of its
+   definition (`+towgs84`: three shifts, three rotations, a scale) to
+   WGS84 and the inverse one to the second datum, back to longitude,
+   latitude on the second ellipsoid;
+3. the projection of the second system.
+
+Within one datum step 2 is empty. Datums whose official transformation
+uses a distortion grid (LV03 ↔ LV95, NAD27 ↔ NAD83) are approximated by
+their Helmert parameters only; the accuracy reached is in the user
+guide's [Accuracy](../user-guide/coordinates.md#accuracy).
+
+### Heights
+
+![A cut through the earth: the ellipsoid, the geoid above or below it, a point; H its height above the geoid, h above the ellipsoid, N = h − H the geoid height](../images/terrain/heights.svg)
+
+Lines, surveys and LiDAR are usually in **orthometric** heights
+\\( H \\) (above the geoid, a height system such as LN02 or LHN95); GNSS
+gives **ellipsoidal** heights \\( h = H + N \\), \\( N \\) the geoid
+height. By default heights are **kept**: \\( H \\) passes through a
+transformation unchanged, no geoid model applied. **Heights are
+ellipsoidal** passes them through the datum shift as \\( h \\) (the
+\\( Z \\) of step 2), for GNSS heights only.
+
+- **NOT ON THE SAFE SIDE — heights of another datum.** What is left out:
+  a conversion between height systems; every source's heights (line,
+  survey, terrain surface, point cloud) are taken as they are, and the
+  project's **height datum** is a label for the sheets, converting
+  nothing. Why it can be unsafe: a survey or a cloud in ellipsoidal
+  heights (or another height system) imported into a project in
+  orthometric heights puts the ground higher or lower by the difference
+  — tens of metres between ellipsoidal and orthometric heights, a few
+  decimetres between two national height systems — and a ground put too
+  low makes every clearance to it too large. What makes it safe: every
+  source in the same height system, checked when it is imported (the
+  structures' foundations on the ground, a known point compared).
+
+### Grid distances
+
+A projection keeps angles (the conformal ones used for lines) but not
+lengths: a distance in the grid is the true one on the ellipsoid times
+the projection's **scale factor** at that place (and the height's
+reduction to the ellipsoid). The same span is a few centimetres longer or
+shorter in another projection (82.206 m in LV95 is 82.183 m in UTM 32N).
+**Reproject project** moves every point; span lengths, and so sags and
+tensions, follow the new grid: check spans and stringing after.
+
+- **Simplification:** a span's length is its grid length in the project's
+  system, not its length on the ground (the scale factor and the height
+  reduction left out, a few hundred parts per million at most in a
+  national grid). It goes either way for a sag; for the conformal
+  national grids lines are designed in, the difference is a few
+  centimetres a kilometre.
+
+## Backgrounds
+
+### Where an image lies
+
+An orthophoto or map is placed by its **world file** or its GeoTIFF
+tags: north-up only (`ohl_background::georef`). A world file holds six
+numbers \\( A, D, B, E, C, F \\) (one per line): \\( A \\) the pixel
+width, \\( D, B \\) the rotation terms (must be 0: a rotated image is
+refused), \\( E \\) the pixel height (negative: rows go south),
+\\( C, F \\) the easting and northing of the centre of the upper-left
+pixel. The image's corner is then \\( (C - A/2,\ F - E/2) \\), and it
+spans \\( A \\) times its width east and \\( |E| \\) times its height
+south.
+
+![A north-up image's pixel grid: the centre of the upper-left pixel is C, F; A the pixel width, −E the pixel height; the six lines of the world file](../images/terrain/world-file.svg)
+
+The image is cut into JPEG tiles of 256 pixels with a zoom pyramid (each
+level half the last), drawn under the plan view: what is shown is the
+image, resampled by the tiles; **nothing is measured on it**, it is
+a background only.
+
+### DXF drawings
+
+A DXF drawing is read in its own coordinates (taken as the project's
+system and units), each entity at its own heights; nothing is draped on
+the ground and nothing is checked against it. Its levels of detail
+simplify its lines for the view only (0.2 m from 300 m, 1.5 m from
+2 km, by default).
+
+## Lines on the ground beside the line
+
+**View › Lines on the ground beside the line** draws, on each side, the
+outer edge of the band within a **distance** \\( d \\) of the line:
+display only, never a check, never written to a result
+(`crate::ground_lines`).
+
+![A line of three spans from above: the wires in still air and blown out from both sides; the line on the ground the distance beyond the outermost wire on each side, bulging where the span swings out, closed round the end; the option from the line's axis](../images/terrain/ground-lines-band.svg)
+
+### The band
+
+From the **outermost conductor** (the default): the line is taken as it
+is built — every span of every section between two structures (a span
+held by several sections, or by several weather cases, once with all
+their wires), whatever route, branch or alignment it is on, in its own
+direction. Along each span, across its own chord every 2 m, the line
+takes on each side the point farthest out that is still within \\( d \\)
+of a wire of that span (or of the jumpers at its ends; a jumper on a tap
+in a span counts with that span), in any weather case displayed and
+**both wind sides**: the outer edge of the band, so a span blown out by
+the wind bulges outward in its middle. Every subconductor of a bundle
+counts. From the **line's axis**: the same with the alignment instead of
+the wires (every leg of every alignment), the same in every weather case.
+
+The sides are followed from span to span round each structure: on the
+outer side of an angle the cross direction turns about the structure in
+steps of 5° and the line rounds the corner at \\( d \\); on the inner
+side — of an angle, or between a branch and the route it leaves — the
+lines of the spans cross and are cut off where they meet. **At an end**
+(a structure with one span: the last tower, a portal, a substation
+gantry) the line closes round it: 180° in steps of 5°, \\( d \\) beyond
+the ends of the wires and jumpers there (round a single wire's end,
+straight across between the outermost ones when there are several) —
+never nearer than \\( d \\) to a wire (decided 2026-10-22: a square end
+would leave the distance round the wires' ends unkept). Where a span
+holds no wire within \\( d \\) of its chord, the line is broken there.
+Last, whatever still lies within \\( d \\) of a wire of another span —
+another route beside or across, with *One envelope for all routes* — is
+cut off and the pieces are joined where they cut each other: the outer
+envelope, never crossing itself.
+
+- **Simplification:** between its points every 2 m the line is straight;
+  where a blown-out conductor curves sharply near its clamp, or round a
+  wire's end, it may come a few centimetres nearer than \\( d \\) (on a
+  circle of 10 m, 5 cm at most). The lines are a drawing, not a check:
+  a distance to keep is checked by the clearance windows.
+
+### Draped on the ground
+
+The plan line is draped on the active terrain surface (or the survey file
+given), with a point where it crosses each triangle edge, so it follows
+the TIN exactly; broken where it leaves the surface. Without a terrain
+surface it lies on the ground built from the LiDAR ground classes
+([above](#ground-from-lidar)) within the LiDAR corridor: the model's
+(60 m by default; the checks' ground), or a wider one of the lines' own
+(up to 200 m, built in the background, the checks' ground unchanged).
+Without either, the heights of the alignment's points, linear along it,
+every 2 m. Drawn 0.2 m above the ground in the 3D view so that the
+ground does not hide it.
+
+## Sources
+
+The methods here are standard computational geometry (the Delaunay
+triangulation, barycentric interpolation, the lower envelope of points
+per cell) and the published definitions of the file formats and
+coordinate systems: the ASPRS LAS specification (point formats,
+classes), the LandXML schema (surfaces), the world-file convention of
+georeferenced images, the EPSG registry and the proj4 definitions
+(projections, Helmert parameters). None of these documents is in the
+project's reference library yet, so no section or page is cited here
+(an open question of the [help review](../development/help-review-2026-12-06.md#open-questions)).
+The coordinate transformations are checked against swisstopo's official
+transformation service REFRAME (benchmark cases `benchmarks/crs/`,
+[Accuracy](../user-guide/coordinates.md#accuracy)).

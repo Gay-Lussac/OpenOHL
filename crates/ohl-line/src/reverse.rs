@@ -33,11 +33,15 @@
 //!   it) blows from the right of the new direction — the other side
 //!   physically. Weather cases are not part of the line; a case from the
 //!   right before is the case from the left after (the tests compare them
-//!   so). A section's and a jumper's side is that of the alignment nearest
-//!   to them ([`crate::solve::sections_against_the_line`],
-//!   [`Line::direction_at`]): with several alignments, reversing one
-//!   mirrors the side only where it is the nearest. The same holds for load cases relative to a structure's back and
-//!   ahead spans, and for the roles of circuits without a start given
+//!   so). A section's side is that of the alignment its spans are
+//!   measured on (decided 2026-12-06;
+//!   [`crate::solve::sections_against_the_line`]): reversing one
+//!   alignment mirrors the side of the sections measured on it, not of
+//!   those on another. A jumper's side is still that of the alignment
+//!   nearest to it ([`Line::direction_at`]): with several alignments,
+//!   reversing one mirrors it only where that one is the nearest. Load
+//!   cases relative to a structure's back and ahead spans are mirrored
+//!   the same way, and so are the roles of circuits without a start given
 //!   (they run along the line from their end that comes first; nothing
 //!   physical depends on them).
 //!
@@ -320,63 +324,150 @@ mod tests {
         assert!(line.reverse_alignment("nowhere").is_err());
     }
 
-    /// The solved wires are the same after reversing: every span's points,
-    /// tensions and sag, in still air and in a wind across the line (from
-    /// the right before, from the left after: the same side physically) —
-    /// so every clearance worked out from them is the same. Both
-    /// alignments are reversed: the wind's side of a section or a jumper
-    /// is that of the alignment nearest to it (the example's first
-    /// section takes it from the branch, whose segment is nearest to the
-    /// middle of its ends), so with one reversed a case from the right is
-    /// from the right of the one and from the left of the other.
-    #[test]
-    fn the_solved_wires_are_the_same_after_reversing() {
-        let (line, _) = example();
-        let mut rev = line.clone();
-        for a in line.alignments.iter().map(|a| a.id.clone()) {
-            rev.reverse_alignment(&a).unwrap();
+    /// Every span of the sections `which` (by id) the same in `a` and `b`
+    /// (10⁻⁶): its points, tensions and sag.
+    fn same_wires(
+        a: Vec<Result<crate::solve::SectionShape, crate::LineError>>,
+        b: Vec<Result<crate::solve::SectionShape, crate::LineError>>,
+        which: impl Fn(&str) -> bool,
+        case: &str,
+    ) -> usize {
+        assert_eq!(a.len(), b.len());
+        let mut compared = 0;
+        for (a, b) in a.into_iter().zip(b) {
+            let (a, b) = (a.unwrap(), b.unwrap());
+            assert_eq!(a.section, b.section);
+            if !which(&a.section) {
+                continue;
+            }
+            compared += 1;
+            assert_eq!(a.spans.len(), b.spans.len());
+            for (k, (x, y)) in a.spans.iter().zip(&b.spans).enumerate() {
+                let what = format!("{} span {k}, {case}", a.section);
+                assert!(
+                    (x.horizontal_tension - y.horizontal_tension).abs()
+                        <= 1e-6 * x.horizontal_tension.abs().max(1.0),
+                    "{what}: H {} vs {}",
+                    x.horizontal_tension,
+                    y.horizontal_tension
+                );
+                assert!(
+                    (x.max_tension - y.max_tension).abs() <= 1e-6 * x.max_tension.abs().max(1.0),
+                    "{what}"
+                );
+                assert!((x.sag - y.sag).abs() < 1e-6, "{what}: sag");
+                assert_eq!(x.points.len(), y.points.len(), "{what}");
+                for (p, q) in x.points.iter().zip(&y.points) {
+                    let d = (0..3).map(|i| (p[i] - q[i]).powi(2)).sum::<f64>().sqrt();
+                    assert!(d < 1e-6, "{what}: {p:?} vs {q:?}");
+                }
+            }
         }
-        assert_ne!(
-            crate::solve::sections_against_the_line(&line),
-            crate::solve::sections_against_the_line(&rev)
-        );
-        let lib = library();
+        compared
+    }
+
+    /// Still air, and a wind across the line from the right and from the
+    /// left.
+    fn cases() -> (WeatherCase, WeatherCase, WeatherCase) {
         let still = WeatherCase::still("still", Temperature::from_celsius(15.0));
         let mut right = WeatherCase::still("wind", Temperature::from_celsius(5.0));
         right.wind_pressure = Stress::from_pascals(500.0);
         right.wind_from = WindSide::Right;
         let mut left = right.clone();
         left.wind_from = WindSide::Left;
+        (still, right, left)
+    }
+
+    /// The solved wires are the same after reversing one alignment: every
+    /// span's points, tensions and sag, in still air and in a wind across
+    /// the line — so every clearance worked out from them is the same. A
+    /// section's wind side is that of the alignment its spans are measured
+    /// on (decided 2026-12-06): the sections measured on the alignment
+    /// reversed (the example's first two, along the main alignment, though
+    /// the branch's segment is nearer to the middle of their ends) take a
+    /// case from the right before as the case from the left after (the
+    /// same side physically) and turn their side; those on the branch keep
+    /// theirs and take the same case. The jumper at the junction is taken
+    /// off: a jumper's side is still that of the alignment nearest to it
+    /// (here the one reversed), so with it the branch's section takes the
+    /// jumper's wind from the other side (0.1 % in its tension; roadmap
+    /// O35).
+    #[test]
+    fn the_solved_wires_are_the_same_after_reversing_one_alignment() {
+        let (mut line, id) = example();
+        line.jumpers.clear();
+        let mut rev = line.clone();
+        rev.reverse_alignment(&id).unwrap();
+        let views = line.alignment_views();
+        let k = views.iter().position(|v| v.id == id).unwrap();
+        let holding = crate::solve::holding_of(&views);
+        let on_it: std::collections::BTreeSet<String> = line
+            .sections
+            .iter()
+            .filter(|s| crate::solve::measured_on(s, &holding) == Some(k))
+            .map(|s| s.id.clone())
+            .collect();
+        assert!(
+            !on_it.is_empty() && on_it.len() < line.sections.len(),
+            "{on_it:?}"
+        );
+        // The sides turn for those measured on it, and only for them.
+        let (a, b) = (
+            crate::solve::sections_against_the_line(&line),
+            crate::solve::sections_against_the_line(&rev),
+        );
+        for (s, side) in &a {
+            assert_eq!(b[s] != *side, on_it.contains(s), "{s}");
+        }
+        let lib = library();
+        let (still, right, left) = cases();
+        let solve = |l: &Line, c: &WeatherCase| crate::solve::solve_line(l, &lib, c);
+        let all = line.sections.len();
+        let n = same_wires(solve(&line, &still), solve(&rev, &still), |_| true, "still");
+        assert_eq!(n, all);
+        // From the right before: from the left after on the alignment
+        // reversed, from the right still on the other.
+        let n = same_wires(
+            solve(&line, &right),
+            solve(&rev, &left),
+            |s| on_it.contains(s),
+            "wind on the alignment reversed",
+        );
+        assert_eq!(n, on_it.len());
+        let n = same_wires(
+            solve(&line, &right),
+            solve(&rev, &right),
+            |s| !on_it.contains(s),
+            "wind on the other alignment",
+        );
+        assert_eq!(n, all - on_it.len());
+    }
+
+    /// Every alignment reversed: every section the same with the wind
+    /// mirrored.
+    #[test]
+    fn the_solved_wires_are_the_same_after_reversing_every_alignment() {
+        let (line, _) = example();
+        let mut rev = line.clone();
+        for a in line.alignments.iter().map(|a| a.id.clone()) {
+            rev.reverse_alignment(&a).unwrap();
+        }
+        let (a, b) = (
+            crate::solve::sections_against_the_line(&line),
+            crate::solve::sections_against_the_line(&rev),
+        );
+        assert!(a.iter().all(|(s, side)| b[s] != *side), "{a:?} {b:?}");
+        let lib = library();
+        let (still, right, left) = cases();
+        let all = line.sections.len();
         for (a_case, b_case) in [(&still, &still), (&right, &left)] {
-            let a = crate::solve::solve_line(&line, &lib, a_case);
-            let b = crate::solve::solve_line(&rev, &lib, b_case);
-            assert_eq!(a.len(), b.len());
-            for (a, b) in a.into_iter().zip(b) {
-                let (a, b) = (a.unwrap(), b.unwrap());
-                assert_eq!(a.section, b.section);
-                assert_eq!(a.spans.len(), b.spans.len());
-                for (k, (x, y)) in a.spans.iter().zip(&b.spans).enumerate() {
-                    let what = format!("{} span {k}, {}", a.section, a_case.name);
-                    assert!(
-                        (x.horizontal_tension - y.horizontal_tension).abs()
-                            <= 1e-6 * x.horizontal_tension.abs().max(1.0),
-                        "{what}: H {} vs {}",
-                        x.horizontal_tension,
-                        y.horizontal_tension
-                    );
-                    assert!(
-                        (x.max_tension - y.max_tension).abs()
-                            <= 1e-6 * x.max_tension.abs().max(1.0),
-                        "{what}"
-                    );
-                    assert!((x.sag - y.sag).abs() < 1e-6, "{what}: sag");
-                    assert_eq!(x.points.len(), y.points.len(), "{what}");
-                    for (p, q) in x.points.iter().zip(&y.points) {
-                        let d = (0..3).map(|i| (p[i] - q[i]).powi(2)).sum::<f64>().sqrt();
-                        assert!(d < 1e-6, "{what}: {p:?} vs {q:?}");
-                    }
-                }
-            }
+            let n = same_wires(
+                crate::solve::solve_line(&line, &lib, a_case),
+                crate::solve::solve_line(&rev, &lib, b_case),
+                |_| true,
+                &a_case.name,
+            );
+            assert_eq!(n, all);
         }
     }
 }

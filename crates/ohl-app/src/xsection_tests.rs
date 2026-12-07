@@ -320,6 +320,45 @@ fn a_structure_clicked_elsewhere_is_taken_by_the_window() {
     assert_eq!(d.structure.as_deref(), Some("T4"));
 }
 
+/// A cut's station as shown along its alignment (roadmap O35): with a
+/// start station 10 000 and an equation 10 100 = 10 200, the cut 155 m
+/// from the first point is at the station 10 255 (T3 at 640 m: 10 740),
+/// in its place text; the Cross-section window takes the station shown
+/// and refuses one in the gap.
+#[test]
+fn a_cut_shows_and_takes_the_station_shown() {
+    let mut m = synthetic();
+    let k = m
+        .line
+        .alignments
+        .iter()
+        .position(|a| a.id == "main")
+        .unwrap();
+    m.line.alignments[k].start_station = 10_000.0;
+    m.line.alignments[k].station_equations = vec![ohl_line::StationEquation {
+        back: 10_100.0,
+        ahead: 10_200.0,
+    }];
+    let mid = placed(&m, At::Station(155.0));
+    assert!((mid.station - 155.0).abs() < 1e-9);
+    assert!((mid.shown - 10_255.0).abs() < 1e-9, "{}", mid.shown);
+    let t3 = placed(&m, At::Structure("T3".into()));
+    assert!((t3.shown - 10_740.0).abs() < 1e-6, "{}", t3.shown);
+    let views = m.line.alignment_views();
+    let st = views
+        .iter()
+        .find(|v| v.id == "main")
+        .unwrap()
+        .stationing
+        .clone();
+    assert_eq!(crate::stations::typed(&st, 10_255.0, 1000.0), Ok(155.0));
+    assert!(
+        crate::stations::typed(&st, 10_150.0, 1000.0)
+            .unwrap_err()
+            .contains("gap")
+    );
+}
+
 /// Mid-span (station 155 m on the straight first leg): the plane is
 /// perpendicular to the alignment, looking east. At T3's station (640 m,
 /// the angle point; the legs run at 0° and 10°): along the bisector, 5°.

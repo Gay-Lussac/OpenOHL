@@ -321,12 +321,14 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plug
     let in_project = r.model.library_dir.is_some() && r.model.editing.is_ok();
     let w = &mut r.design_code;
     let mut open = true;
+    let mut said = None;
     egui::Window::new("Design code")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .default_width(560.0)
         .show(ctx, |ui| {
+            said = crate::help::guide_button(ui, "Design code", crate::guides::DESIGN_CODE);
             ui.label(
                 egui::RichText::new(
                     "Weather cases and load cases from a design-code plugin and your parameter \
@@ -458,6 +460,9 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plug
                     });
             }
         });
+    if said.is_some() {
+        r.status = said;
+    }
     if !open {
         r.design_code.open = false;
     }

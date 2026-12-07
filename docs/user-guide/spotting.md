@@ -2,7 +2,7 @@
 
 **Spotting** places the structures of a route: where they stand, which type and which extension. OpenOHL finds the placement that **costs least** while every span keeps its ground clearance and every structure stays within its allowable spans. The result is a proposal — a new line file — to check and refine; the model you work on is not changed.
 
-How it works is in the [theory manual](../theory/spotting.md).
+How it works is in the [theory manual](../theory/spotting.md); the window, setting by setting: [In the application](#in-the-application).
 
 ## What it needs
 
@@ -39,7 +39,7 @@ ohl spot examples/synthetic-line/synthetic-line-typed.ohl.json --route main \
 | `--clearance` | | Vertical ground clearance, m. |
 | `--step` | 10 m | Distance between candidate stations. A step giving more than 1 000 000 stations on the route is refused (a limit of the computation; give a larger step). |
 | `--max-span`, `--min-span` | twice the largest allowable wind span; 0 | Span limits, m. |
-| `--forbid FROM:TO` | | No structure between these stations (repeatable). |
+| `--forbid FROM:TO` | | No structure between these stations (repeatable), as shown along the route's alignment (its start station and station equations; a station in a gap of them refused). |
 | `--conductors` | the fewest attachments of a candidate | Wires per span priced per metre. |
 | `--seconds` | 300 | Stops after this long (and says so). |
 | `--out` | | Writes the proposal as a line file. |
@@ -56,11 +56,95 @@ It prints one row per structure (station, type, extension, line angle, span ahea
 Structures 157000.00 + spans 6000.00 + wire 9223.47 = 172223.47 EUR
 ```
 
-**The new line** has the route (its centreline as free alignment points), the structures `T1`, `T2`, … (typed, with their extension, on the ground, turned to the route — the bisector at alignment points), and one section for every attachment (set, phase) all chosen types have, strung to the design tension at the design temperature. The rest of the original line (its other routes, structures and sections) is not carried over; its name (with "(spotted)") and coordinate system are. Phases and electrical systems are for you to assign. Open it in the application or check it with `ohl line spotted.ohl.json --terrain … --clearance …`.
+The new line it writes: [The new line](#the-new-line).
 
 ## In the application
 
-Line › Structures › **Spot structures…** asks for the route, wire type, design tension and temperature, clearance, step, longest span and cost file (the project's first `.ohlcost` by default; next to a line file). It uses the model's terrain surface and structure types. **Run** (the window's footer, bottom left) runs in the background (**Stop** stops it); the proposal is listed with its costs, and **Save as line file…** writes it as a new line.
+*Built, in active development (not approved yet).* **Line › Structures ›
+Spot structures…** opens the **Spot structures** window: the least-cost
+structures along one route of the model, on the model's terrain surface,
+from its structure types and a cost file. It runs in the background and
+changes nothing: the proposal is listed with its costs and saved, when you
+ask, as a new line file. **Spot structures: user guide ↗** opens this
+section. The window floats, or docks as a panel with 📌, like the check
+windows.
+
+![The Spot structures window on the example line, before a run: the route main, the wire type, the design tension 20 kN at 80 °C, a ground clearance of 7 m, a step of 10 m, the longest span 0 (from the types), the example's invented cost file, and Run in the footer](../images/structures/spot-structures.png)
+
+*The window as it opens, on the example line with its invented cost file
+(`unit-costs.ohlcost`: no real prices).*
+
+### What each setting changes
+
+![Spotting on a profile: candidate stations every Step along the ground; structures at some of them, each a type and extension priced in the cost file; between two, the wire hangs as one catenary of the Design tension at the Design temperature; the Ground clearance kept under every span; no span longer than the Longest span](../images/structures/spotting-settings.svg)
+
+*What the settings act on (schematic): the wire between two candidate
+structures in the design condition, the ground clearance it must keep, the
+candidate stations and the longest span.*
+
+### The window, setting by setting
+
+Top to bottom. The settings are this window's, kept while OpenOHL runs (not
+in the project); a change does not run it again — press **Run**.
+
+| Setting | Unit | Default | Allowed | What it does — and what changes in the result | Theory |
+|---|---|---|---|---|---|
+| **Route** | — | the model's first route | the routes of the line | The alignment the structures are spotted along: stations are measured along its centreline, its turning points are **alignment points**, where a structure must stand at the line angle there. Another route: another profile, other structures. | [The problem](../theory/spotting.md#the-problem) |
+| **Wire type** | — | the first section's wire type | the wire library's types | The wire strung on the proposal: its weight per metre (at the design temperature) makes the catenary with the design tension, its price per metre (cost file) the wire's cost. A heavier wire sags more: shorter spans or taller structures. | [The wire and the clearance](../theory/spotting.md#the-wire-and-the-clearance) |
+| **Design tension** | kN | 20 | 0.1 – 10 000 (above 0) | The wire's **horizontal tension in the design (maximum sag) condition**, the same in every span. Higher: a flatter catenary, so longer spans keep the clearance — fewer structures. | [The wire and the clearance](../theory/spotting.md#the-wire-and-the-clearance) |
+| **Design temperature** | °C | 80 | 0 – 1 000 000 | The temperature of that condition (still air). The spotted line's sections are strung to the design tension at it; the wire's weight per metre is taken at it (the weight is conserved: per metre a little lighter when hot). Changes the proposal only through that weight. | [The proposal as a line](../theory/spotting.md#the-proposal-as-a-line) |
+| **Ground clearance** | m | 7 | 0 – 100 | The smallest **vertical** distance from the wire to the ground anywhere in a span. Larger: shorter spans, taller extensions or more structures. The regulation's value is yours to give (none is offered). | [The wire and the clearance](../theory/spotting.md#the-wire-and-the-clearance) |
+| **Step** | m | 10 | 0.1 – 1 000 (above 0; at most 1 000 000 stations on the route) | The distance between **candidate stations**, from the start of the route; the alignment points and the two ends are always candidates. Smaller: more places to stand (a placement at least as cheap), more time (the time grows with the square of the stations within a span). | [The problem](../theory/spotting.md#the-problem), [Cost](../theory/spotting.md#cost) |
+| **Longest span** | m | 0 | 0 – 10 000 | No span longer than this. 0: twice the largest allowable wind span of the candidate types (their first line angle), or 1 000 m where no type gives allowable spans. Shorter: more structures, quicker. | [The problem](../theory/spotting.md#the-problem) |
+| **Cost file** — **Choose…** | `.ohlcost` | the project's first cost file (next to a line file: the first there) | a [cost file](bom-and-cost.md#cost-files-ohlcost) | The prices: every structure type and extension with a supply price is a **candidate** (supply + foundation + erection), each span's stringing labour (`labour.per_span`), the wire's price and stringing per metre. A type without a price is not offered. | [The problem](../theory/spotting.md#the-problem) |
+| **Save as line file…** | `.ohl.json` | — | after a run | Writes the proposal as a new line ([below](#the-new-line)); to open, import or check it. Greyed out until a proposal is listed. | — |
+| **Run** / **Stop** (footer) | — | — | — | Runs from the model as it is now (its line and ground), in the background; **Stop** ends it (no placement then). A run longer than 5 minutes or 500 million states stops and says so. | [Cost](../theory/spotting.md#cost) |
+
+Not offered in the window (the command line's only, [above](#from-the-command-line)):
+the shortest span (0 here), forbidden zones, the number of wires priced per
+metre (here the fewest attachments of a candidate type) and the time limit.
+
+### The results
+
+The proposal, one row per structure from the start of the route:
+
+| Column | Unit | What |
+|---|---|---|
+| **#** | — | The structure's number along the route (T1, T2, … in the saved line). |
+| **station m** | m | Its station along the route's centreline. |
+| **type**, **ext** | — | The candidate chosen: its structure type and extension (empty: the base). |
+| **angle °** | ° | The line angle there (0 between alignment points). |
+| **span m** | m | The span ahead, horizontal (empty at the last structure). |
+| **clearance m** | m | The smallest vertical clearance of the span ahead: the least of the wire minus the ground over every piece of the profile ([how it is found](../theory/spotting.md#the-wire-and-the-clearance)). |
+
+Under the table: the number of structures and the **total cost** with its
+parts (structures, spans, wire) in the cost file's currency; the candidate
+stations, the states the calculation went through and its time; then the
+**notes** — what was assumed or left out, such as a type without a price,
+a wire type without a price, and the marks **NOT ON THE SAFE SIDE**: one
+catenary for every span and holes in the terrain bridged in a straight line
+([theory](../theory/spotting.md#the-wire-and-the-clearance)). When the line
+or the ground change after a run, the results say *out of date* with what
+changed, and offer to run again.
+
+What it refuses, said in the window: no ground (import survey data or a
+surface first), no structure types, no cost file, a route the terrain does
+not cover end to end, no priced type, no dead-end type among the candidates
+(needed at both ends), no candidate allowed at an alignment point's angle,
+and no chain of spans that keeps every limit (try a smaller step, longer
+spans, taller extensions or more types).
+
+![The Spot structures window after a run on the example line: five structures along the route with their stations, types, line angles, spans and smallest clearances, the total cost with its parts, and the notes](../images/structures/spot-structures-results.png)
+
+*A proposal on the example line (invented prices).*
+
+The **new line** it saves is described [below](#the-new-line); check it with
+the clearance checks before going on — the proposal keeps the clearance in
+one design condition only ([Limits of this first version](#limits-of-this-first-version)).
+
+### The new line
+
+It has the route (its centreline as free alignment points), the structures `T1`, `T2`, … (typed, with their extension, on the ground, turned to the route — the bisector at alignment points), and one section for every attachment (set, phase) all chosen types have, strung to the design tension at the design temperature. The rest of the original line (its other routes, structures and sections) is not carried over; its name (with "(spotted)") and coordinate system are. Phases and electrical systems are for you to assign. Open it in the application or check it with `ohl line spotted.ohl.json --terrain … --clearance …`.
 
 ## Limits of this first version
 

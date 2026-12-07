@@ -727,6 +727,21 @@ fn sections_get_a_target_sag_in_their_display_case() {
         "max temperature; glaze ice",
     );
     apply_table(&mut harness, TableKind::Sections, false).unwrap();
+    // The first display case is the section's own conditions, drawn from
+    // the case "Each section's own case" (decided 2026-12-06), solved in
+    // the background.
+    let own_current = |h: &mut Harness<'_, App>| {
+        let t = std::time::Instant::now();
+        loop {
+            h.step();
+            if h.state_mut().ready().unwrap().model.own_solve().is_some() {
+                return;
+            }
+            assert!(t.elapsed().as_secs() < 120, "not solved in 120 s");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+    };
+    own_current(&mut harness);
     {
         let r = harness.state_mut().ready().unwrap();
         let ice = r
@@ -735,8 +750,14 @@ fn sections_get_a_target_sag_in_their_display_case() {
             .iter()
             .position(|c| c.case.name == "glaze ice")
             .unwrap();
-        assert_eq!(r.model.section_cases("S1", 0), vec![hot, ice]);
-        assert_eq!(r.model.section_case("S1", 0), hot);
+        let own = crate::own_case::OWN_CASE;
+        assert_eq!(r.model.section_cases("S1", 0), vec![own, ice]);
+        assert_eq!(r.model.section_case("S1", 0), own);
+        assert_eq!(
+            r.model.weather_of(own, "S1").unwrap().name,
+            "max temperature"
+        );
+        let _ = hot;
         assert_eq!(r.model.section_cases("S3", 0), vec![0]);
         let shown = r.model.shapes_shown(0);
         assert_eq!(shown.iter().filter(|x| x.section == "S1").count(), 2);
@@ -745,6 +766,7 @@ fn sections_get_a_target_sag_in_their_display_case() {
     }
     set_cell(&mut harness, TableKind::Sections, "S1", "max sag m", "12");
     apply_table(&mut harness, TableKind::Sections, false).unwrap();
+    own_current(&mut harness);
     let r = harness.state_mut().ready().unwrap();
     let sag = r
         .model
@@ -1661,5 +1683,124 @@ fn the_weather_cases_table_opens_its_guide_and_theory() {
         assert!(!error, "{said}");
         let file = page.rsplit('/').next().unwrap();
         assert!(said.contains(file), "{said}");
+    }
+}
+
+/// Stations shown and typed in the Span objects table (roadmap O35): with
+/// a start station and an equation on the main alignment, a span point
+/// typed at a station is kept as the distance along the alignment and
+/// shown as the station typed; a station in a gap of the equations is
+/// refused and nothing changes.
+#[test]
+fn span_points_are_placed_by_the_stations_shown() {
+    use crate::tables::TableKind;
+    let model = synthetic_project("table-stations");
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1500.0, 950.0))
+        .build_eframe(|_| App::with_model(model, None));
+    harness.run();
+    set_cell(
+        &mut harness,
+        TableKind::Alignments,
+        "main",
+        "start station",
+        "10000",
+    );
+    set_cell(
+        &mut harness,
+        TableKind::Alignments,
+        "main",
+        "station equations",
+        "10200 = 10300",
+    );
+    apply_table(&mut harness, TableKind::Alignments, false).unwrap();
+    // L1 on S1's second span (T2–T3, 310 to 640 m from the main
+    // alignment's first point): at the station 10 500, 400 m along.
+    let key = "S1\tp\t0";
+    let at = |h: &mut Harness<'_, App>| {
+        let r = h.state_mut().ready().unwrap();
+        let s = r.model.line.sections.iter().find(|s| s.id == "S1").unwrap();
+        let rows = TableKind::SpanObjects.rows(&r.model, r.case);
+        let c = TableKind::SpanObjects.column("at");
+        (
+            s.span_points[0].at,
+            rows.iter().find(|x| x.key == key).unwrap().cells[c].clone(),
+        )
+    };
+    set_cell(
+        &mut harness,
+        TableKind::SpanObjects,
+        key,
+        "at",
+        "st. 10500 m",
+    );
+    apply_table(&mut harness, TableKind::SpanObjects, false).unwrap();
+    let (place, shown) = at(&mut harness);
+    assert_eq!(place.station(), Some(400.0), "{place:?}");
+    assert_eq!(shown, "st. 10500 m");
+    // In the gap (10 200 to 10 300): refused, nothing changes.
+    set_cell(
+        &mut harness,
+        TableKind::SpanObjects,
+        key,
+        "at",
+        "st. 10250 m",
+    );
+    let e = apply_table(&mut harness, TableKind::SpanObjects, false).unwrap_err();
+    assert!(e.contains("gap"), "{e}");
+    assert_eq!(at(&mut harness).0.station(), Some(400.0));
+}
+
+/// Each object's window opens its own section of the manual (help pages'
+/// pattern § 1, help review batch D4): opened by Edit, the Edit tool's
+/// subsection of that object, where its every field is explained; a new
+/// object's window, its tool's section. Every section is a heading of its
+/// page.
+#[test]
+fn each_object_window_opens_its_own_section() {
+    use crate::editors::EDIT_GUIDE;
+    use crate::tools::Tool;
+    let model = synthetic_project("object-window-guides");
+    let jumper = model.line.jumpers[0].id.clone();
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .build_eframe(|_| App::with_model(model, None));
+    harness.run();
+    let owned = |(page, anchor): (&str, &str)| (page.to_owned(), anchor.to_owned());
+    let span = Selection::Span {
+        section: "S1".into(),
+        span: 0,
+    };
+    let point = Selection::AlignmentPoint { id: "P2".into() };
+    let t7 = || Selection::Structure("T7".into());
+    let cases: [(Tool, Selection, (String, String)); 6] = [
+        (Tool::Edit, string_at("T2", 1), owned(EDIT_GUIDE[0])),
+        (Tool::Edit, span, owned(EDIT_GUIDE[1])),
+        (Tool::Edit, Selection::Jumper(jumper), owned(EDIT_GUIDE[2])),
+        (Tool::Edit, point, owned(EDIT_GUIDE[3])),
+        (
+            Tool::AddString,
+            t7(),
+            crate::tool_ui::guide(Tool::AddString),
+        ),
+        (Tool::AddPost, t7(), crate::tool_ui::guide(Tool::AddPost)),
+    ];
+    for (tool, target, want) in cases {
+        let what = format!("{tool:?} on {target:?}");
+        use_tool(&mut harness, tool, target, None);
+        let r = harness.state_mut().ready().unwrap();
+        let form = r
+            .editor
+            .take()
+            .unwrap_or_else(|| panic!("{what}: no window ({:?})", r.status));
+        assert_eq!(form.guide(), want, "{what}");
+        harness.run();
+    }
+    for (page, anchor) in EDIT_GUIDE {
+        let text = std::fs::read_to_string(root().join(format!("docs/{page}.md"))).unwrap();
+        assert!(
+            ohl_ui::tool_window::has_heading(&text, anchor),
+            "{page}: no heading for {anchor}"
+        );
     }
 }

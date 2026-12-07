@@ -53,7 +53,7 @@ structure from a template…** builds your own.
 </details>
 
 Read more: [Editing › Add a structure](../user-guide/desktop-app.md#editing),
-[Structure picker](../user-guide/desktop-app.md#structure-picker),
+[Structure picker](../user-guide/structure-picker.md),
 [Structure templates](../user-guide/structure-library.md#structure-templates-ohlpt).
 
 Next: [4. The set numbers](04-strings.md).

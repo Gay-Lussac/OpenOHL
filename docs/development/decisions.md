@@ -44,6 +44,290 @@ of Parts A, B and C).
   laid out at their joints. The code is as before; the two rules stay off
   by default; a guard for the growth is open question 64.
 
+## 2026-12-06 (decided: the safe-side questions of the help review in the string checks, ice shedding and the measuring tools)
+
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — on the help review's questions 8–10 and the
+  measuring tools' marks, each built as recommended:
+  1. **String checks: a strength factor.** A string's axial force was
+     compared with its maximum load as given, a post's loads with its
+     ratings; EN 50341-1:2001, 10.7 (p. 132) asks a partial factor
+     \\( \gamma_M \ge 2.0 \\) on the insulator's specified mechanical
+     failing load. **Built 2026-12-06**: a rule's optional **strength
+     factor** (`strength_factor` in `[[string_rule]]`, at least 1; the
+     window's *Strength factor — ratings divided by*) divides every
+     force rating — maximum load, a post's cantilever, compression and
+     tension ratings, the compression a string may take before it fails
+     for uplift; *From* says *string / 2*. Without one the results say,
+     above the table, *NOT ON THE SAFE SIDE — no strength factor ("rule"):
+     the loads are compared with the strings' and posts' ratings as given
+     (factor 1) …*; `ohl strings` prints it as a warning; the CSV gains
+     `strength_factor`. A rule file with a factor is written as version
+     2, one without as before (old files read the same). No value
+     changes on the example line (it gives no ratings, and no rule a
+     factor); with a factor of 2 every load limit halves.
+  2. **Ice shedding: the neighbouring spans.** **Built 2026-12-06**: each
+     jumping span is paired with the other wires of the spans sharing
+     one of its structures too, listed where the jump brings them closer
+     by 1 mm or more (where it does not, their closest place stays at
+     the shared structure, as iced — counted in the notes, and those
+     closer than required already as iced counted apart: a clearance
+     between the wires at the structure, for the clearance checks
+     between wires). Every result says
+     *NOT ON THE SAFE SIDE: … not against another line's wires, the
+     jumpers or the structures …* (`ice_shedding::NOT_MEASURED_NOTE`).
+     On the example line with its two rules: 16 rows → 30. Every span
+     shedding adds 12 (the line solved bare, the strings swing, so the
+     jumped wires leave their iced ends and the next spans' wires near
+     each shared structure come up to 0.3 m closer); one span shedding
+     adds 2. Four of the new rows fail (two per rule): the branch S3
+     leaves T3 1.2 m from S2's wire, and its first span against S2's
+     spans next to T3 is 1.47 and 1.71 m apart as iced, 1.35 and 1.61 m
+     after the jump, 2 m required — pairs not checked before, so
+     `ohl ice-shedding` on the example now exits with status 1. The
+     notes count 18 and 8 pairs left out (two of each closer than
+     required already as iced).
+  3. **Ice shedding: the rebound factor 2** kept when a rule gives none;
+     a rule with the factor 2 says in the notes that it is the default
+     and what it is (`ice_shedding::default_factor_note`).
+  4. **Measuring tools.** (a) **Clearance at a point**, the values along
+     the span: **built 2026-12-06** as the vertical and radial clearance
+     checks measure them (`ohl_clearance::checks::ground_check` with a
+     distance of 0: every subconductor, the vertical at every edge of the
+     ground's triangles under each piece, the shortest every 0.5 m with
+     its sampling bound, less the wire's radius as solved and the
+     polyline's bound); before, the bundle's axis at the solved points.
+     On the example line (S1's first span, a single wire, no ice) the
+     smallest vertical along the span is 18.584 m, 1.8 mm below the old
+     18.585 m (between the solved points and the polyline's bound); the
+     shortest 18.578 m. With an invented four-wire bundle of 0.4 m
+     spacing it is 18.384 m — 0.202 m below the old way, the lowest
+     subconductor 0.2 m below the axis. (b) **Wire to object** to a structure: the row is
+     *shortest distance to the centre lines* with the NOT ON THE SAFE
+     SIDE note (half a member's or insulator's width left out; the
+     internal clearance checks for design values); a distance from a
+     point of a structure's lines (Follow and snap) carries the note too.
+     (c) **Wire to wire**: its result says *NOT ON THE SAFE SIDE (small)*
+     and points to the radial clearance checks.
+  5. The desktop app's page said the strings' limits are not checked by
+     OpenOHL: corrected (String checks compares them).
+  Tests: `strings::tests::the_strength_factor_divides_every_rating`,
+  `tests::check_rows::string_checks_say_when_no_strength_factor_is_applied`,
+  `ice_shedding::tests::the_neighbouring_spans_wires_are_paired`,
+  `measure::wire_tests::clearance_along_the_span_takes_every_subconductor`
+  and the notes in `measure::wire_tests::wire_tools`.
+  ([theory › string checks](../theory/string-checks.md#load),
+  [theory › post insulators](../theory/post-insulators.md#its-ratings-checked),
+  [theory › ice shedding](../theory/ice-shedding.md#the-clearance),
+  [theory › measurements](../theory/measurements.md#clearance-at-a-point))
+
+## 2026-12-06 (decided: a full review of the help pages; the pattern and the inventory)
+
+- **Decision (2026-12-06):** "I would like to review all the help pages
+  … to ensure it really describes everything in detail on the page it's
+  on … explains clearly and with illustration what happens for every
+  parameter … and have the theory follow. This applies for any other
+  place." The goal is a complete manual of the three applications.
+  **Built 2026-12-06**: the pattern every window's page follows,
+  [Help pages](help-pages.md); the inventory of the 175 windows against
+  it with the manual's proposed structure and the batches,
+  [Help review (2026-12-06)](help-review-2026-12-06.md). Help wiring:
+  the Plan set window opens its own section *Plan sets* (it opened the
+  plans' section above it); the link check also checks every page and
+  section pair written in the applications' code. Open questions 1–7
+  of the review.
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — on the small points the help review found in
+  OHL-Design, each built as recommended (2026-12-06; roadmap U14):
+  1. One help button form: every window's **Title: user guide ↗**
+     (`help::guide_button`, which also gives the status line what it
+     opened); the plain *user guide ↗* of the settings windows is gone.
+  2. New structure from a template: the string and earth wire string
+     weights take 0 to 1 000 kN (10⁶ N), said beside the fields.
+  3. Spot structures: each number its own range — design tension
+     0.1–10 000 kN, ground clearance 0–100 m, step 0.1–1 000 m, longest
+     span 0–10 000 m (the design temperature unchanged here).
+  4. Weather case groups: picked as one in the checks' case lists (the
+     removed Loads for structures menu no longer named).
+  5. Creep-Stretch shows and edits the time at high temperature
+     (`creep_stretch.hot`): rows of hours at a temperature, at most 100;
+     a row that cannot be counted greys OK.
+  6. The load case form's *Applies to* is numbered 9.
+  7. The electric field's results header names the ground the run took:
+     the tiled floor or a plane under each point.
+  8. The menu path *Line › Sections › Electrical systems* everywhere.
+  9. The field windows' jumper settings say NOT ON THE SAFE SIDE in full
+     (what is left out, why, what makes it safe).
+  10. Structures FE theory: the load factors on components carry the
+      full NOT ON THE SAFE SIDE mark, as the structure loads pages.
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — for the batches of the help review: each batch
+  builds its pages to the pattern with its recommendations; what is
+  very critical is asked first.
+
+## 2026-12-06 (decided: the clearance windows' three safe-side notes, as recommended; O6, clearances)
+
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — on the three gaps the review of the clearance
+  windows' help found, each built as recommended:
+  1. **Ignore LiDAR points farther than below a rule's distance**
+     (Vertical and Radial clearances): points between the distance
+     \\( D \\) and what a rule needs were left out silently. **Built
+     2026-12-06**: the need of each point rule is its largest distance
+     at the wires' voltages and altitude (`zone::search_needed`;
+     measured vertically also the zone's width on each side, a screen
+     every height); the search margin is not part of it (it only adds
+     points that cannot break a rule). Where \\( D \\) is below the
+     largest need, the window says it in orange under the setting
+     (before Run, the altitude term at the line's highest structure
+     point: `zone::search_short`, `zone::line_top`) and the results add
+     *NOT ON THE SAFE SIDE: LiDAR points farther than D m from the wires
+     ignored, below the c m that "rule" asks: the points between D m and
+     c m from the wires are not compared, so a nearer obstacle there is
+     not reported. Set Ignore LiDAR points farther than to at least c m,
+     or untick it.* (each wire checked at its own highest point,
+     `zone::check_zones`); \\( D \\) is never changed. At \\( D = c \\)
+     nothing is said (a point at the rule's distance does not break it).
+  2. **Internal clearances: a reach shorter than the body.** **Built
+     2026-12-06**: per structure and rule, from each conductor's solved
+     clamp in each case, where the farthest point of the structure's
+     members in plan \\( r_{\max} \\) and the required distance \\( c \\)
+     together exceed the reach — *NOT ON THE SAFE SIDE: T3: members up
+     to 14.20 m from a conductor's clamp in plan, which with the required
+     3.50 m is more than the reach of "rule" (15 m): the conductor beyond
+     the reach is not checked, so it can come nearer to those members
+     than required without being reported; a reach of at least 17.7 m
+     covers them* (`internal::reach_short`). Changed from the
+     recommendation's "farther than the reach", with the reason: a member
+     within the reach but nearer to its end than the required distance
+     can still be nearer than required to the unchecked wire beyond it,
+     so the required distance is added (measured: the boundary test).
+  3. **The centre-line note in full**: *NOT ON THE SAFE SIDE: T3: 12 of
+     340 members measured to their centre lines, their size not counted,
+     so the real distances can be smaller; give their sections a
+     profile* (the counts kept).
+  Tests: each note at its boundary (`zone::tests::
+  search_distance_below_a_rules_distance`, `internal::tests::
+  the_reach_shorter_than_the_body`, the example line's centre-line
+  note). No file format or interface change.
+  ([theory › clearances](../theory/clearances.md#targets-and-how-far-points-are-read),
+  [theory › internal clearances](../theory/internal-clearances.md#the-reach-along-a-span))
+
+## 2026-12-06 (decided: one weather case taking its conditions from the Sections table; O7)
+
+- **Decision (2026-12-06):** "Ok with recommendations, go ahead but i
+  would rather not have the 117 cases just for 1 scan" — given after a
+  scanned line was imported with a conductor temperature per section
+  (117 different values over 589 sections), each made into a weather
+  case of its own and solved as a whole-line case in the per-section
+  view. It decides: **one special case, "Each section's own case
+  (Sections table)"**, solved once for the whole line with each section
+  in its own conditions; the per-section view draws every section from
+  that one solve; the sections' display settings saved with the line
+  (line file); **no weather case per section's temperature** — the
+  Sections table carries a section's display temperature itself (its
+  conductor temperature), with its display cases by name.
+- **Decision (2026-12-06):** "i would like to have the solve and keep
+  based on this. we might also need to be able to set conditions on the
+  pylons for this but this part comes later (wind, sun, temperature,
+  etc... ) to make sure the structures themself match the
+  displacements" — Solve and keep's reference "Each section's own case"
+  is this case's solve (one set of conditions, one solver: the kept
+  state and the drawn case come from the same solve). Conditions on the
+  structures themselves (wind on the structure, sun, steel temperature)
+  are a later item of roadmap O7, not built now.
+- **Built (in active development, not approved yet):** line file
+  version 26 — each section's `display_cases` (weather case names, the
+  first counts) and `display_temperature_c`, written only when set
+  (version 25 or older without them: 25 with an alignment's start
+  station or station equations, O35 below, each feature its own
+  version); the Sections table edits both
+  (columns *display cases*, *display °C*) as logged, undoable commands;
+  an older project's kept reference state gives them back once when the
+  line is read (logged). A section's own conditions
+  (`Section::own_conditions`, `ohl_loads::reference::section_conditions`):
+  its first display case, else still air without ice; its conductor
+  temperature replaced by the display temperature when set; a section
+  with neither, or naming no weather case, takes the line's case and is
+  listed. The case "Each section's own case (Sections table)" (one entry
+  in the case lists and View › Display weather cases) is one
+  `solve_reference_each_section` in the background with the jumpers each
+  in its end's section's case, kept by fingerprint and level; Solve and
+  keep keeps that solve when it is current; `ohl … --solve-reference
+  "each section's own case" --keep-reference USER` keeps the state in a
+  project (one logged command). The display fields are left out of the
+  line's fingerprint (a display change does not put single-case states
+  out of date; the each-section state's own fingerprint covers them).
+
+## 2026-12-06 (decided: O35's questions as recommended; the stations shown everywhere, a section's wind side from its own alignment; O35)
+
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — on the four questions O35 left (roadmap O35):
+  1. **The stations shown everywhere** a distance along an alignment
+     was shown or typed. **Built 2026-12-06**: the Cross-section window
+     (its title, its place, the station typed in the Cross-section dialog
+     with the range shown) and the profile's *Cross-section here*; the
+     Distance and Stations measuring tools (the station as shown on each
+     end, the difference along it as the distance, an equation between
+     them said); the Span objects table's and the properties' span point
+     places (`st. 10 500 m`) and the span tool's station field; the Load
+     cases per group window's station bounds; a structure's station in
+     the load case form's own list; the field windows' cut rows; the
+     spotting result; `ohl electrical magnetic|electric|fields --cut
+     ALIGNMENT@STATION` and `ohl spot --forbid` (typed as shown) and
+     their reports. Every station kept stays the distance from the
+     alignment's first point; a station typed in a gap of the equations
+     is refused, saying why (`ohl_app::stations`, on
+     `Stationing::typed`); dragged across a gap it goes on from the gap's
+     end. Left: the station range of a working set picked in File › Join
+     a network (picked before the line is opened) and the station bounds
+     of a group rule on *any alignment* (each alignment its own
+     stationing) stay distances, said in the guide. Tests: a span point
+     typed by station (and refused in the gap), the groups window's
+     bounds typed as shown (and refused in the gap), a cut's station
+     shown and typed, the measuring tools' stations, `ohl_app::stations`.
+  2. **Reversing an alignment with station equations** stays refused.
+  3. **A section's wind side from the alignment its spans are
+     measured on** (a core change of the wire solve, approved). **Built
+     2026-12-06** (`solve::measured_on`): each span on the first
+     alignment holding both its structures (as its stations are
+     measured), the section on the one holding most of its spans (of as
+     many, the first); its side against that alignment's nearest segment
+     to the middle of its end points; a section with no span on an
+     alignment, the nearest segment of every alignment as before. The
+     kept sides of an open line (`Sides::update`) work the alignments
+     out again after every edit of a structure, a section or a route
+     (a structure moved off an alignment changes the alignment of
+     sections far from it) and report every section whose side turned;
+     the line differences (`diff.rs`) compare the sides then too.
+     **Results**: the bundled example lines, `synthetic-line-v2` and the
+     synthetic countries of 400 and 600 pylons: no section changes. The
+     synthetic country of 12 000 pylons (seed 1): 17 of 50 936 sections
+     turn, all from "against" to "along" — phases of circuits whose other
+     phases on the same towers were already along: before, wires on the
+     same towers took the wind from opposite sides. All 17 are one-span
+     sections; solved in the example weather's windy cases (high wind,
+     rime ice + wind) their tensions and sags are the same (0.00 %, 0 mm)
+     and their swing and transverse loads turn to the other side: the
+     span's middle 4.6 to 15.9 m from where it was, the force at an
+     attachment differing by 4.0 to 6.4 kN (of 28 to 65 kN). **Safe
+     side:** the towers' transverse loads of those phases now add up with
+     the others' instead of cancelling them (larger, as a wind gives);
+     the wire to wire swing arc no longer blows phases of one span towards
+     each other (before: smaller clearances than any one wind gives, an
+     error, not a margin); a wire's clearance to anything else is checked
+     from both sides as before.
+     Reversing one alignment of the example line now turns the side of
+     the sections along it only (the test reverses one alignment and
+     every alignment). A jumper's side is still that of the nearest
+     alignment (a new open question in the roadmap, O35). Speed: working
+     the alignments out takes 10 ms on a country of 600 pylons and 0.22 s
+     on one of 12 000, now once after each structure or section edit of
+     an open line as well (before, only after a route edit).
+  4. **Settings kept outside the line by station** (the field windows'
+     cuts, a working set's range): not moved by reversing, said in the
+     guide; moving them is a later item of the roadmap (O35).
+
 ## 2026-12-06 (stations: an alignment's start station, station equations and an alignment reversed; O35)
 
 - **Decision (2026-11-14):** quick wins — an alignment's start station

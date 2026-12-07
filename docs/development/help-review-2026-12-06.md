@@ -1,0 +1,588 @@
+# Help review (2026-12-06): every window against the help-page pattern
+
+The inventory for the full review of the manual: every window, table,
+dialog, panel and tool window of **OHL-Design**, **OHL-Structure** and
+**OHL-Server**, found from the code, with the page its help opens and how
+far that page follows [Help pages](help-pages.md). The goal is a complete
+manual of the software that people can use. The batches at the end
+rework the pages; this page is updated as they land. Built, in active
+development (not approved yet).
+
+## The manual's structure (proposal)
+
+What a reader needs, in the order they need it:
+
+1. **Getting started** — what OpenOHL is and its status
+   ([Introduction](../introduction.md)); **installing** it (the release
+   archives, or building from the sources); the **first project**
+   ([tutorial part 1](../tutorial/index.md)); finding one's way around the
+   window (menus, quick bar, pages, hotbar).
+2. **Workflows, from start to finish** — one chapter per stage, each
+   step linking to the reference section of the window it uses:
+   - *OHL-Design*: project and ground (terrain, LiDAR, backgrounds,
+     coordinates) → route and alignments → structures (types, placing,
+     strings, spotting) → wires and sagging (weather cases, stringing,
+     sag-tension, calculation settings) → checks (clearances, fields,
+     analyses) → loads for the structures → drawings and exports
+     (profile sheets, plans, staking table, bill of materials, files) →
+     saving, versions, project lines, working on a network.
+   - *OHL-Structure*: the model (points and strings, body, generators,
+     pole, extensions) → loads (load cases, the line's loads) → analysis
+     (FE results, flexibility) → members (choose the members, outline)
+     → joints (lay out, practice, review, Detail view) → weight and
+     exports.
+   - *OHL-Server*: deploying a network's server → the admin app → signing
+     in, working sets, offline work.
+3. **Reference** — one page, or one section, per window, following the
+   [pattern](help-pages.md), grouped as the menus are: OHL-Design (File,
+   Edit, View, Line, Checks, Plans & sheets, Versions, Help; the tools;
+   the tables; the library editors), OHL-Structure (File, Edit, View,
+   Geometry, Body, Design, Loads, Results, Help; its tools), OHL-Server
+   (its pages). The file formats (line file, wire, weather, load case,
+   structure, section, sheet template, project, XML schema) in a part of
+   their own.
+4. **Theory manual** — one page per method, a section per parameter
+   group (as now), each linked from the windows' sections.
+5. **Glossary** — and an index of the windows by title.
+
+### Compared with the manual as it is
+
+- **Getting started**: [Getting started](../user-guide/getting-started.md)
+  starts from the sources (`cargo run`, the macOS start scripts) —
+  **no page on installing a release** (the disk image, the command-line
+  archive). The tutorial's chapter 0 says the same.
+- **Workflows**: the tutorial covers OHL-Design from a new project to
+  checks, loads and saving (chapters 1–10). **Missing**: a chapter on the
+  ground beyond the starter template (LiDAR, TIN, backgrounds,
+  coordinates); **drawings and exports** (profile sheets, plans,
+  staking table, bill of materials — no tutorial chapter); the
+  **OHL-Structure workflow** (chapter 9 only computes loads: no model,
+  members or joints); the **network** workflow. The general pages
+  ([OHL-Design](../user-guide/desktop-app.md), 1 084 lines;
+  [OHL-Structure](../user-guide/structure-app.md), 2 138 lines) mix
+  workflow, reference and design notes.
+- **Reference**: 63 of the 175 windows have a help entry: 22 of
+  OHL-Design's open a page of their own (the check windows reworked since
+  2026-11-12, the plans and sheets, the network windows), the tool
+  windows their tool's section, OHL-Structure's joint and member windows
+  their pages, the admin app its page. The rest are described in a
+  paragraph of a general page, in a cell of the menu table, by their file
+  keys only, or not at all (list below).
+- **Pages with no window** (they stay, as reference or workflow): the
+  file formats ([line file](../user-guide/line-file.md),
+  [wire library](../user-guide/wire-library.md),
+  [weather](../user-guide/weather.md), [loads](../user-guide/loads.md),
+  [structure library](../user-guide/structure-library.md),
+  [section library](../user-guide/section-library.md),
+  [structure load cases](../user-guide/structure-load-cases.md),
+  [sheet templates](../user-guide/sheet-templates.md),
+  [project file](../user-guide/project.md), [XML schema](../schema/ohl-line.md));
+  the concept pages ([calculation level](../user-guide/calculation-level.md),
+  [how load cases reach a structure](../user-guide/load-cases-to-structures.md),
+  [shared towers](../user-guide/shared-towers.md),
+  [design codes](../user-guide/design-codes.md)); the command-line and
+  deployment pages ([network commands](../user-guide/network-commands.md),
+  [server deployment](../user-guide/server-deployment.md)).
+- **Windows with no section of their own**: Join two conductor paths
+  (not described anywhere); Default values, Angles around structures,
+  Wire colours from a plugin (only a cell of the menu table);
+  Creep-Stretch, Bimetallic conductor model, the library editors, the
+  load case form, String builder, New structure from a template
+  (described by their file keys, not as windows); Merge duplicate
+  weather cases, Presets of a plugin, Performed checks, Display weather
+  cases, Sagging, Spot structures, Plugin manager, Python console,
+  Operation log, Customize the quick bar, Join a server, Host this
+  project, People and Roles (a paragraph or less); Thermal rating, Line
+  parameters, Buildings (fields), Ice shedding, As-built wires, String
+  checks (a section of a general page, no page of their own); the
+  terrain, background, coordinate-system and LAS windows (sections of
+  Terrain and Coordinates); the tables (one row each of a summary table,
+  except Weather cases); OHL-Structure's panels (Points & strings to
+  Weight & quantities: sections of the one OHL-Structure page, no help
+  entry), Continuous members (opens the whole Joint details section),
+  Libraries, Plugin manager, Export options, Load cases from a design
+  code.
+- **Orphan pages**: none — every page under `docs/` is in the book's
+  summary.
+- **Order**: the user guide's summary lists file formats, windows and
+  concepts side by side (OHL-Structure between the structure library and
+  the section library; Terrain after it; Coordinates and Import near the
+  end). Proposed: the five parts above, the reference in menu order.
+
+## How the table was made
+
+- **Windows**: from the code — `egui::Window::new` titles, the docked
+  panels (`dockable::Panel`), the pages (`Tab`), the tables
+  (`TableKind`), the tools (`Tool`), the editor forms, the check windows,
+  OHL-Structure's `Panel` and windows, OHL-Server's pages and windows.
+  Small confirmations are grouped with the window they belong to.
+- **Help opens**: the page and section the window's help entry opens in
+  the code (`help::open_section`, `GUIDE`, `tool_ui::guide`,
+  `TableKind::guide`, `help::tool_intro`). *none*: the window has no help
+  entry; *Documented at* is then where the manual describes it.
+- **Controls** (~): counted from the code of the window — `checkbox`,
+  `DragValue`, `ComboBox`, `radio_value`, `selectable_value`, text
+  fields, tick lists and scope pickers, the rule tables, the requirement
+  fields, OHL-Structure's table cells; a table's editable columns. A
+  widget drawn in a loop counts once; controls drawn by shared helpers
+  may be missed. **Labels named on the page**: of the control labels
+  found next to them in the code, how many appear in the section the help
+  opens (first three words, case ignored) — a lower bound of "named and
+  explained"; reading the section decides the rest.
+- **Screenshot**: a PNG in that section (*stale?*: the window's code
+  changed more than 30 days after the picture). **Illustration**: two or
+  more drawings (SVG) — *yes*; one drawing or several pictures —
+  *partly*. **Theory linked**: links into `docs/theory/` in the section;
+  **controls with theory** (~) is at most that number.
+- **Result columns**: the `check_ui::Col` columns (a table's derived
+  columns) whose name appears in the section.
+- **Size** to fix: S (an hour or so), M (half a day), L (a day or more),
+  from the controls and result columns to describe and what is missing
+  (no page, no help entry, no picture, no drawing, no theory link).
+  *pilot*: the electric and magnetic field pages, reworked first;
+  *taken*: the clearance windows' batch, already started.
+
+## OHL-Design
+
+
+### Electrical fields, lightning, thermal
+
+| Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Magnetic field | Checks › Electrical › Magnetic field… | [magnetic-field](../user-guide/magnetic-field.md) | same | ~40 | 11 of 11 | yes | yes | 3 link(s) | ~3 | — | pilot batch (in progress) | pilot |
+| Electric field | Checks › Electrical › Electric field… | [electric-field](../user-guide/electric-field.md) | same | ~31 | 9 of 10 | yes | yes | 7 link(s) | ~7 | — | pilot batch (in progress) | pilot |
+| Buildings (fields) | Checks › Electrical › Buildings (fields)… | [building-fields](../user-guide/building-fields.md) | same | ~14 | 6 of 6 | yes | partly | 2 link(s) | ~2 | 6 of 6 | D1: own page, help entry, Setup and Results pictures, drawing of the cuts and places, every control and column in a table, links to the field theories | done (D1) |
+| Line parameters | Checks › Electrical › Line parameters… | [line-parameters](../user-guide/line-parameters.md) | same | ~9 | 5 of 5 | yes | yes | 6 link(s) | ~6 | 12 of 12 | D1: own page, help entry, two pictures, drawing of the rows, every setting with unit, default, range and effect, every column with its theory | done (D1) |
+| Lightning shielding | Checks › Electrical › Lightning shielding… | [lightning-shielding](../user-guide/lightning-shielding.md) | same | ~4 | 2 of 2 | yes | yes | 1 link(s) | ~1 | 9 of 9 | D1: Setup and Results pictures added; page already to the pattern | done (D1) |
+| Thermal rating | Checks › Thermal rating… | [thermal-rating](../user-guide/thermal-rating.md) | same | ~25 | 8 of 8 | yes | partly | 5 link(s) | ~5 | 23 of 23 | D1: own page (four pages of the window), help entry per page, seven pictures, drawing of the four pages, every setting and column; theory marks completed (what makes it safe), EN 50341-1 5.4.2.2.1 cited | done (D1) |
+
+### Clearances and safety volumes
+
+| Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Vertical clearances | Checks › Ground clearances › Vertical clearances… | [vertical-clearances](../user-guide/vertical-clearances.md) | same | ~22 | 9 of 10 | no | yes | 5 link(s) | ~5 | 7 of 8 | 1 result columns unexplained; no screenshot | taken |
+| Radial clearances | Checks › Ground clearances › Radial clearances… | [radial-clearances](../user-guide/radial-clearances.md) | same | ~22 | 8 of 10 | no | yes | 4 link(s) | ~4 | 7 of 8 | 1 result columns unexplained; no screenshot | taken |
+| Clearances (wire clearances) | Checks › Wire clearances › Show results; quick bar ✔ | [wire-clearances](../user-guide/wire-clearances.md) | same | ~5 | 2 of 2 | no | yes | 3 link(s) | ~3 | 9 of 9 | no screenshot | taken |
+| Internal clearances | Checks › Internal clearances… | [internal-clearances](../user-guide/internal-clearances.md) | same | ~16 | 5 of 8 | no | yes | 3 link(s) | ~3 | 9 of 9 | no screenshot | taken |
+| Safety volumes | Checks › Safety volumes… | [safety-volumes](../user-guide/safety-volumes.md) | same | ~20 | 3 of 4 | no | yes | 4 link(s) | ~4 | 7 of 7 | no screenshot | taken |
+| Distance between conductors | Checks › (check plugin) › Distance between conductors… | [distance-between-conductors](../user-guide/distance-between-conductors.md) | same | ~14 | 2 of 3 | no | partly | 1 link(s) | ~1 | 29 of 30 | 1 result columns unexplained; no screenshot | taken |
+| Under unequal wind | Checks › (check plugin) › …under unequal wind… | [distance-between-conductors](../user-guide/distance-between-conductors.md) | same | ~14 | 2 of 3 | no | partly | 1 link(s) | ~1 | 29 of 30 | 1 result columns unexplained; no screenshot | taken |
+
+### Analyses and other checks
+
+| Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Galloping ellipses | Checks › Galloping ellipses… | [galloping](../user-guide/galloping.md) | same | ~1 | 1 of 1 | yes | yes | 2 link(s) | ~1 | 8 of 8 | D1: Setup and Results pictures added; settings are the parameter file (described) | done (D1) |
+| Ice shedding | Checks › Ice shedding… | [ice-shedding](../user-guide/ice-shedding.md) | same | ~13 | 8 of 8 | yes | yes | 5 link(s) | ~5 | 11 of 11 | D1: own page, help entry, two pictures, drawing of the jump, every rule field and column; same-span pairing marked NOT ON THE SAFE SIDE | done (D1) |
+| Wire tensions | Checks › Wire tensions… | [wire-tensions](../user-guide/wire-tensions.md) | same | ~6 | 3 of 3 | yes | yes | 4 link(s) | ~4 | 7 of 7 | D1: Setup and Results pictures added; page already to the pattern | done (D1) |
+| String checks | Checks › String checks… | [string-checks](../user-guide/string-checks.md) | same | ~11 | 7 of 7 | yes | partly | 6 link(s) | ~6 | 10 of 10 | D1: own page and theory page, help entry, two pictures, drawing, every rule field and column; no strength factor marked NOT ON THE SAFE SIDE (EN 50341-1 10.7) | done (D1) |
+| Vegetation and danger trees | Checks › Vegetation… | [vegetation](../user-guide/vegetation.md) | same | ~18 | 3 of 4 | yes | yes | 2 link(s) | ~2 | 8 of 8 | D1: Setup and Results pictures added; settings in the field tables (rendered controls checked) | done (D1) |
+| As-built wires | Checks › As-built wires… | [as-built-wires](../user-guide/as-built-wires.md) | same | ~6 | 5 of 5 | yes | partly | 2 link(s) | ~2 | 8 of 8 | D1: own page, help entry, two pictures, drawing of the fit, every setting and column | done (D1) |
+| Performed checks | Checks › Performed checks… | [performed-checks](../user-guide/performed-checks.md) | same | ~11 | 3 of 3 | yes | no | none | ~0 | 8 of 8 | D1: own page, help entry, picture, every control and column; no theory: no calculation; no drawing of the effect; no theory link | done (D1) |
+| Plugin check windows (generic) | Checks › (plugin submenu) › (check)… | none | [analyses#distance-between-conductors-in-the-span-check-plugins](../user-guide/analyses.md#distance-between-conductors-in-the-span-check-plugins) | ~0 | — | no | no | none | ~0 | — | D1: no window of its own: the known checks open the Distance between conductors windows (their page); unknown checks greyed (said in Analyses); no help link; no screenshot | done (D1) |
+
+### Loads, weather, sagging, calculation settings
+
+| Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Structure loads | Checks › Compute structure loads | [structure-loads-window](../user-guide/structure-loads-window.md) | same | ~21 | 9 of 9 | yes | partly | 4 link(s) | ~4 | 14 of 14 | D2: Setup and Results pictures, a table per section and for the footer, both result tables explained, theory page Structure loads from load cases | done (D2) |
+| Load cases per group | Line › Structures › Load cases per group… | [load-cases-per-group](../user-guide/load-cases-per-group.md) | same | ~9 | — | yes | partly | 1 link(s) | ~1 | — | D2: picture of a group, drawing of the union of groups, theory link; labels drawn by helpers (counted ~, all named in its sections) | done (D2) |
+| Load cases library (load case form) | Line › Structures › Load cases… | [load-case-library](../user-guide/load-case-library.md) | same | ~27 | 8 of 8 | yes | partly | 11 link(s) | ~11 | — | D2: own page (Load cases library), help entry, every section a table of its controls, three pictures, drawing, theory page with EN 50341-1 sources | done (D2) |
+| Weather case groups | Line › Criteria › Weather case groups… | [weather-case-groups#weather-case-groups](../user-guide/weather-case-groups.md#weather-case-groups) | same | ~4 | 2 of 2 | yes | no | 1 link(s) | ~1 | — | D2: own section, help entry, picture, every control in a table, theory link; no drawing: a group is a list for picking and changes no result; no drawing of the effect | done (D2) |
+| Merge duplicate weather cases | Line › Criteria › Merge duplicate weather cases… | [weather-case-groups#merge-duplicate-weather-cases](../user-guide/weather-case-groups.md#merge-duplicate-weather-cases) | same | ~3 | — | yes | no | 1 link(s) | ~1 | — | D2: own section, help entry, picture, every control in a table, what follows a merge; no drawing: renames only | done (D2) |
+| Display weather cases | View › Display weather cases… | [weather-case-groups#display-weather-cases](../user-guide/weather-case-groups.md#display-weather-cases) | same | ~3 | 3 of 3 | yes | partly | 3 link(s) | ~3 | — | D2: own section, help entry, picture, drawing of the mirrored wind | done (D2) |
+| Creep-Stretch | Line › Criteria › Creep-Stretch… | [creep-and-bimetallic#creep-stretch](../user-guide/creep-and-bimetallic.md#creep-stretch) | same | ~5 | 3 of 3 | yes | partly | 2 link(s) | ~2 | — | D2: own section, help entry, picture, drawing of the two final states, theory links | done (D2) |
+| Bimetallic conductor model | Line › Criteria › Bimetallic conductor model… | [creep-and-bimetallic#bimetallic-conductor-model](../user-guide/creep-and-bimetallic.md#bimetallic-conductor-model) | same | ~3 | 1 of 1 | yes | partly | 2 link(s) | ~2 | — | D2: own section, help entry, picture, drawing of the three models (benchmark values), marks | done (D2) |
+| Calculation options | Line › Criteria › Calculation options… | [calculation-options](../user-guide/calculation-options.md) | same | ~12 | 6 of 6 | yes | partly | 9 link(s) | ~9 | — | D2: own page, help entry, three pictures, drawing of four choices, a table per group with times and safe-side marks | done (D2) |
+| Default values | Line › Criteria › Default values… | [default-values](../user-guide/default-values.md) | same | ~1 | — | yes | no | 9 link(s) | ~1 | — | D2: own page, help entry, pictures, every row (16) in a table with unit, default, range, effect and theory (rows drawn by a helper: counted ~1) | done (D2) |
+| Design code | Line › Criteria › Design code… | [design-codes#the-design-code-window](../user-guide/design-codes.md#the-design-code-window) | same | ~2 | — | yes | no | 1 link(s) | ~1 | — | D2: own section, help entry, picture, every control in a table, theory link on the factors; no drawing: it writes files | done (D2) |
+| Presets of a plugin | Plugin manager › Presets… | [design-codes#presets-of-a-plugin](../user-guide/design-codes.md#presets-of-a-plugin) | same | ~6 | 3 of 3 | yes | no | 2 link(s) | ~2 | — | D2: own section, help entry, picture, both tabs in a table, theory links on a rule distance; no drawing: values only; no drawing of the effect | done (D2) |
+| Sagging (Properties of a section) | select a section › Properties | [sagging#the-sagging-panel](../user-guide/sagging.md#the-sagging-panel) | same | ~5 | 1 of 1 | yes | partly | 1 link(s) | ~1 | — | D2: own section, help entry, picture, every control and every column in a table, transit drawing | done (D2) |
+| Wire colours from a plugin | Line › Sections › Wire colours from a plugin… | [wire-colours](../user-guide/wire-colours.md) | same | ~7 | 1 of 1 | yes | partly | 1 link(s) | ~1 | — | D2: own page, help entry, picture, drawing of the line codes, every control in a table | done (D2) |
+
+### Structures, spotting, libraries
+
+| Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Staking table | Line › Structures › Staking table… | [staking-table#staking-table](../user-guide/staking-table.md#staking-table) | same | ~2 | 2 of 2 | yes | partly | none | ~0 | 26 of 26 | complete (own page, pictures) | M |
+| Spot structures | Line › Structures › Spot structures… | [spotting#in-the-application](../user-guide/spotting.md#in-the-application) | same | 11 (rendered) | 11 of 11 | yes (before and after a run) | yes | 4 link(s) | 8 of 11 | 7 of 7 | complete (D3): every setting with unit, default, range and theory; result columns, totals and notes; the new line | M |
+| Angles around structures | Line › Structures › Angles around structures… | [angles-around-structures](../user-guide/angles-around-structures.md#angles-around-structures) | same | 8 (rendered) | 8 of 8 | yes | yes | 1 link(s) | 1 of 8 | — | complete (D3): own page; nothing computed changes (said, with the formula) | S |
+| New structure from a template | Edit › Tools › New structure from a template… | [new-structure-from-a-template](../user-guide/new-structure-from-a-template.md#new-structure-from-a-template) | same | 18 (rendered; + *a type built before…* when there are some) | 18 of 18 | yes | yes | 2 link(s) | 2 of 18 | — | complete (D3): own page; what blocks Save; what it builds | M |
+| Structure editor (pylon editor page) | a structure without a type › Edit; a type's Structure view | [structure-screen](../user-guide/structure-screen.md#the-structure-screen) | same | 19 tools (rendered) + table columns (~26) | all | yes (a type; the Structure editor) | yes | 5 link(s) | ~6 | — | complete (D3): own page (moved from the desktop page), every tool and table column with unit and range; drag rules, Edit window, OHL-Structure, a type opened alone | L |
+| String builder | Edit › String builder…; String library table | [string-builder](../user-guide/string-builder.md#string-builder) | same | 33 kinds (rendered 40) | 33 of 33 | yes (2) | yes | 2 link(s) | ~4 | — | complete (D3): own page; presets and fittings, every field with range; what the shapes change | L |
+| Put the project's strings in a library | Line › Structures › Put the project's strings in a library… | [structure-library#put-the-projects-strings-in-a-library](../user-guide/structure-library.md#put-the-projects-strings-in-a-library) | same | 4 (rendered) | 4 of 4 | yes | no (nothing geometric) | 1 link(s) | ~1 | — | complete (D3) | S |
+| Structure picker | type button of Add structure / Edit; Structures table | [structure-picker](../user-guide/structure-picker.md#structure-picker) | same | 9 kinds (rendered) | 9 of 9 | yes | no (it only chooses) | none (nothing computed) | — | 9 of 9 | complete (D3): own page (moved from the desktop page) | M |
+| Library editors (Wires, Insulators, Structure library, Weather cases) | Libraries › … | [library-editors](../user-guide/library-editors.md) (a section per library) | same | ~31 kinds (rendered per page) | all; fields by the file pages | yes (4) | no (the wire's graph is in the screenshot) | 8 link(s) | wire model, behaviour, graph | — | complete (D3): own page with a section per library; header controls, wire model and bimetallic choices, the graph, the structure views; the load case form stays with D2 | M |
+| Bill of materials: wires | Plans & sheets › Bill of materials › Wires… | [bom-and-cost#in-the-application](../user-guide/bom-and-cost.md#in-the-application) | same | 13 (rendered 9 + Options 2, Run again, Full report) | 13 of 13 | yes | yes | 3 link(s) | ~3 | 27 of 27 | complete (D3): controls, the totals' columns and notes; cut and order lengths drawn | M |
+| Join two conductor paths | Add jumper between two paths | [join-conductor-paths](../user-guide/join-conductor-paths.md#join-two-conductor-paths) | same | 9 (rendered, both steps) | 9 of 9 | yes (both steps) | yes | 1 link(s) | — | — | complete (D3): own page (it was described nowhere) | M |
+| Colour tool | any colour cell or colour button | [colour-tool](../user-guide/colour-tool.md#colour-tool) | same | ~30 kinds (rendered 49) | all | yes | yes (the wheel) | none (nothing computed: said) | — | — | complete (D3): own page (moved from the desktop page) | M |
+
+### Tools and their windows
+
+| Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Inventory — tools | E; quick bar | [tools#the-inventory](../user-guide/tools.md#the-inventory) | same | 2 + 26 tool tiles (rendered) | all | yes | no (nothing geometric) | none (nothing computed) | — | — | complete (D4): a table of its parts, every tool linked to its section | S |
+| Editor: structure (Add structure / Edit on a structure) | tool Add structure, Edit | [tools-structures#add-structure](../user-guide/tools-structures.md#add-structure) (Placement… too) | same | 19 (rendered; 23 as post support) | 19 of 19 | yes (2) | yes | 4 link(s) | 6 of 19 | — | complete (D4): every control with unit, default, range and effect; drawing of the base, height adjustment and orientation; post support and foot movements; Edit on a structure is the structure screen (D3) | L |
+| Editor: string (Add string / Add post insulator / Edit) | tools Add string, Add post insulator, Edit | [tools-structures#add-string](../user-guide/tools-structures.md#add-string); Edit: [tools-general#edit-on-a-string](../user-guide/tools-general.md#edit-on-a-string) | same | 27 (Edit, rendered); 29 (Add string); 30 (Add post insulator) | 27 of 27; 29 of 29; 30 of 30 | yes (3) | yes (string angles, post shapes) | 10 link(s) | ~10 | — | complete (D4): every control with unit, default, range and effect; Edit opens its own section (wiring fixed); the limits are compared by String checks (the page said not checked) | L |
+| Editor: section (String wire / Edit on a section) | tool String wire, Edit | [tools-wires#string-wire](../user-guide/tools-wires.md#string-wire); Edit: [tools-general#edit-on-a-section-a-span](../user-guide/tools-general.md#edit-on-a-section-a-span) | same | 21 (rendered; + sag span, unstressed lengths per span when shown) | 21 of 21 | yes | yes (stringing and status) | 8 link(s) | 9 of 21 | — | complete (D4): every control with unit, default, range and effect; what a new section copies; Edit opens its own section (wiring fixed) | L |
+| Editor: jumper (Add jumper / Edit) | tool Add jumper, Edit | [tools-wires#add-jumper](../user-guide/tools-wires.md#add-jumper); Edit: [tools-general#edit-on-a-jumper](../user-guide/tools-general.md#edit-on-a-jumper) | same | 17 (rendered; + clamp rows per clamp) | 17 of 17 | yes | yes (given by, exit angle) | 9 link(s) | 9 of 17 | — | complete (D4): every control with unit, default, range and effect; Edit opens its own section (wiring fixed) | L |
+| Editor: alignment point (Edit) | tool Edit on an alignment point | [tools-general#edit-on-an-alignment-point](../user-guide/tools-general.md#edit-on-an-alignment-point) | same | 12 (rendered) | 12 of 12 | yes | no (coordinates only) | 1 link(s) | 1 of 12 | — | complete (D4); Edit opens its own section (wiring fixed) | S |
+| Editor: span point, spacer (Add on span / Edit) | tool Add on span, Edit | [tools-wires#add-on-span](../user-guide/tools-wires.md#add-on-span); Edit: [tools-general#edit-on-a-span-point](../user-guide/tools-general.md#edit-on-a-span-point), [#edit-on-a-spacer](../user-guide/tools-general.md#edit-on-a-spacer) | same | 13 (Add on span, rendered; 21 with an object and advanced; spread +3); spacer 11 (code) | all | yes (2) | yes (placing on a span) | 9 link(s) | ~9 | — | complete (D4): every control with unit, default, range and effect; spacer table; Edit opens its own sections (wiring fixed) | M |
+| Move structure | tool Move structure (M) | [tools-structures#move-structure](../user-guide/tools-structures.md#move-structure) | same | 7 (rendered) | 7 of 7 | yes | no (a move in plan) | 2 link(s) | 2 of 7 | — | complete (D4) | S |
+| Replace structure | tool Replace structure | [tools-structures#replace-structure](../user-guide/tools-structures.md#replace-structure) | same | 9 (rendered: a choice per wire point and point) | all; both tables' columns | yes | no | 1 link(s) | ~1 | 7 of 7 | complete (D4) | S |
+| Link attachment point / Move attachment point | tools Link, Move attachment point | [tools-structures#link-attachment-point](../user-guide/tools-structures.md#link-attachment-point), [#move-attachment-point](../user-guide/tools-structures.md#move-attachment-point) | same | 5 / 7 (rendered) | 5 of 5; 7 of 7 | yes (2, new) | yes (offset and moment arm) | 1 link(s) | 1 of 5 | — | complete (D4): screenshots of both windows | S |
+| Delete … ? (confirmations) | tool Delete, Delete key | [tools-general#delete](../user-guide/tools-general.md#delete) | same | 3 (rendered: Delete all); alignment point 7, spread 3, span point 2 (code) | all | yes | no (nothing geometric) | none (nothing computed) | — | — | complete (D4): a table of the four windows' controls | S |
+| Go to structure | G | [tools-general#go-to-structure](../user-guide/tools-general.md#go-to-structure) | same | 4 (rendered) | 4 of 4 | yes | no | none (nothing computed) | — | — | complete (D4) | S |
+| New alignment / Add alignment point | tools New alignment, Add alignment point | [tools-alignments#new-alignment](../user-guide/tools-alignments.md#new-alignment) | same | 7 + 7 / 7 (rendered) | all | yes (3) | partly | 3 link(s) | 3 of 21 | — | complete (D4) | S |
+| Measurements panel | Edit › Tools › Measurements panel | [tools-measure#the-measurements-panel](../user-guide/tools-measure.md#the-measurements-panel) | same | 12 (rendered, one measurement) | 12 of 12 | yes | yes (what the tools give) | 1 link(s) per tool | — | every row of every tool | complete (D4): result rows per tool with unit and theory; the copy format | S |
+| Measurement / note (edit window) | tool Edit on a kept measurement or note | [tools-general#edit-on-a-kept-measurement-or-a-note](../user-guide/tools-general.md#edit-on-a-kept-measurement-or-a-note) | same | 5 (rendered) | 5 of 5 | yes (new) | no | 1 link(s) | 1 of 5 | — | complete (D4) | S |
+| Note | tool Note | [tools-measure#note](../user-guide/tools-measure.md#note) | same | 4 (rendered) | 4 of 4 | yes | no | none (nothing computed) | — | — | complete (D4) | S |
+| Follow and snap | tool Follow and snap | [tools-measure#follow-and-snap](../user-guide/tools-measure.md#follow-and-snap) | same | 4 (rendered, no point cloud) + a tick per class | all | yes | no | 2 link(s) | 1 of 4 | the measurement as Distance | complete (D4): theory section; NOT ON THE SAFE SIDE for a structure taken as centre lines | S |
+| Measuring tools (Distance … Angle between points) | tools of the Measure theme (no window) | [tools-measure#how-the-measuring-tools-work](../user-guide/tools-measure.md#how-the-measuring-tools-work) | same | — (no window) | — | panel screenshot | yes | 16 link(s) | — | every row of the seven tools | complete (D4): new theory page Measurements, a section per tool; NOT ON THE SAFE SIDE marked for the along-the-span clearance values, wire to wire on bundles, wire to object (centre lines) | S |
+
+### Terrain, survey data, coordinates
+
+| Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Terrain surfaces (TIN) | Line › Terrain › Terrain surfaces (TIN)…; File › Import | none | [terrain#terrain-surfaces-in-the-project](../user-guide/terrain.md#terrain-surfaces-in-the-project) | ~13 | 3 of 7 | no | no | none | ~0 | — | no help link; 4 of 7 labels not on the page; no screenshot; no drawing of the effect; no theory link | L |
+| Import orthophotos or maps | Line › Terrain › Backgrounds | none | [terrain#backgrounds-orthophotos-maps-and-drawings](../user-guide/terrain.md#backgrounds-orthophotos-maps-and-drawings) | ~4 | 2 of 2 | no | no | none | ~0 | — | no help link; no screenshot; no drawing of the effect; no theory link | M |
+| Import DXF drawing | Line › Terrain › Backgrounds | none | [terrain#backgrounds-orthophotos-maps-and-drawings](../user-guide/terrain.md#backgrounds-orthophotos-maps-and-drawings) | ~1 | 1 of 1 | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Remove backgrounds | Line › Terrain › Backgrounds | none | [terrain#backgrounds-orthophotos-maps-and-drawings](../user-guide/terrain.md#backgrounds-orthophotos-maps-and-drawings) | ~3 | 1 of 2 | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Coordinate system: define | Line › Terrain › Coordinate system › Define… | none | [coordinates#in-the-desktop-application-line--terrain--coordinate-system](../user-guide/coordinates.md#in-the-desktop-application-line--terrain--coordinate-system) | ~6 | 3 of 3 | no | no | none | ~0 | — | no help link; no screenshot; no drawing of the effect; no theory link | M |
+| Coordinate system calculator | Line › Terrain › Coordinate system › calculator… | none | [coordinates#in-the-desktop-application-line--terrain--coordinate-system](../user-guide/coordinates.md#in-the-desktop-application-line--terrain--coordinate-system) | ~3 | 1 of 1 | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Reproject project | Line › Terrain › Coordinate system | none | [coordinates#in-the-desktop-application-line--terrain--coordinate-system](../user-guide/coordinates.md#in-the-desktop-application-line--terrain--coordinate-system) | ~1 | 1 of 1 | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Import LAS/LAZ | File › Import › LiDAR points (LAS/LAZ)… | none | [project#point-clouds](../user-guide/project.md#point-clouds) | ~5 | 0 of 4 | no | no | none | ~0 | — | no help link; 4 of 4 labels not on the page; no screenshot; no drawing of the effect; no theory link | M |
+| Export LAS/LAZ | File › Export › LiDAR points (LAS/LAZ)… | none | [project#point-clouds](../user-guide/project.md#point-clouds) | ~6 | 0 of 1 | no | no | none | ~0 | — | no help link; no screenshot; no drawing of the effect; no theory link | M |
+| Survey data display options | Line › Terrain › Survey data › display options… | none | [desktop-app#level-of-detail](../user-guide/desktop-app.md#level-of-detail) | ~4 | 0 of 2 | no | no | none | ~0 | — | no help link; no screenshot; no drawing of the effect; no theory link | M |
+| Class colours | Line › Terrain › Survey data › Class colours… | none | [analyses#lidar-classification](../user-guide/analyses.md#lidar-classification) | ~0 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
+| LiDAR point editing | tool Edit on a LiDAR point | none | [tools-general#edit-on-a-lidar-point](../user-guide/tools-general.md#edit-on-a-lidar-point) | ~4 | — | no | no | none | ~0 | — | no help link; no screenshot; no drawing of the effect; no theory link | M |
+| Lines on the ground (gauge lines) | View › Lines on the ground | none | [desktop-app#lines-on-the-ground-beside-the-line](../user-guide/desktop-app.md#lines-on-the-ground-beside-the-line) | ~11 | 8 of 8 | no | no | none | ~0 | — | no help link; no screenshot; no drawing of the effect; no theory link | M |
+
+### Plan, profile, drawings and sheets
+
+| Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Profile sheets | Plans & sheets › Profile sheets… | [profile-sheets](../user-guide/profile-sheets.md) | same | ~80 | 22 of 22 | no | yes | 2 link(s) | ~2 | — | own page; about a third of the settings named; folded sections short; no screenshot | L |
+| Sheet preview | Profile sheets › Preview | none | [drawings#sheet-preview](../user-guide/drawings.md#sheet-preview) | ~2 | 0 of 1 | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Route plan | Plans & sheets › Route plan… | [route-plan](../user-guide/route-plan.md) | same | ~16 | 9 of 9 | no | yes | none | ~0 | — | no screenshot; no theory link | M |
+| Situation plans / Phase plan | Plans & sheets › Situation plans…, Phase plan… | [drawings#plans-route-plan-situation-plans-phase-plan](../user-guide/drawings.md#plans-route-plan-situation-plans-phase-plan) | same | ~16 | 9 of 9 | no | partly | none | ~0 | — | share the plans section of Drawings; no screenshot; no theory link | M |
+| Plan set | Plans & sheets › Plan set… | [drawings#plan-sets](../user-guide/drawings.md#plan-sets) | same | ~16 | 6 of 9 | no | partly | none | ~0 | — | opened the wrong section (fixed: Plan sets); no screenshot; no theory link | M |
+| Cross-section (dialog and view) | View › Cross-section… (C) | [desktop-app#cross-section-view](../user-guide/desktop-app.md#cross-section-view) | same | ~14 | 8 of 9 | no | no | none | ~0 | — | no screenshot; no drawing of the effect; no theory link | M |
+| Plan / Profile / 3D views (options strips) | View › Pages | none | [desktop-app#views](../user-guide/desktop-app.md#views) | ~3 | 0 of 1 | no | no | none | ~0 | — | no help link; no screenshot | S |
+
+### Tables
+
+| Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Structures table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~18 | 16 of 18 | no | no | 1 link(s) | ~1 | 3 of 3 | no help link; no screenshot | M |
+| Sections table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~21 | 18 of 21 | no | no | 1 link(s) | ~1 | — | no help link; no screenshot | M |
+| Strings table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~13 | 8 of 13 | no | no | 1 link(s) | ~1 | 4 of 4 | no help link; no screenshot | M |
+| String library table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~20 | 19 of 20 | no | no | 1 link(s) | ~1 | 3 of 3 | no help link; no screenshot | M |
+| String shapes table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~13 | 13 of 13 | no | no | 1 link(s) | ~1 | 1 of 1 | no help link; no screenshot | M |
+| Jumpers table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~15 | 9 of 15 | no | no | 1 link(s) | ~1 | 1 of 1 | no help link; no screenshot | M |
+| Electrical systems table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~14 | 13 of 14 | no | no | 1 link(s) | ~1 | 1 of 1 | no help link; no screenshot | M |
+| Conductor paths table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~5 | 5 of 5 | no | no | 1 link(s) | ~1 | 4 of 4 | no help link; no screenshot | M |
+| Circuits table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~5 | 5 of 5 | no | no | 1 link(s) | ~1 | 3 of 3 | no help link; no screenshot | S |
+| Routes table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~3 | 3 of 3 | no | no | 1 link(s) | ~1 | 3 of 3 | no help link; no screenshot | S |
+| Alignments table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~7 | 5 of 7 | no | no | 1 link(s) | ~1 | 1 of 1 | no help link; no screenshot | M |
+| Alignment points table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~7 | 7 of 7 | no | no | 1 link(s) | ~1 | 2 of 2 | no help link; no screenshot | M |
+| Weather cases table | Tables menu / quick bar | [weather-cases-window](../user-guide/weather-cases-window.md) | same | ~13 | 13 of 13 | no | no | 11 link(s) | ~11 | — | complete (own page); no screenshot | M |
+| Spacers table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~7 | 5 of 7 | no | no | 1 link(s) | ~1 | 4 of 5 | no help link; 1 result columns unexplained; no screenshot | M |
+| Span points and loads table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~11 | 8 of 11 | no | no | 1 link(s) | ~1 | 3 of 3 | no help link; no screenshot | M |
+| Point and spread load types table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~13 | 8 of 13 | no | no | 1 link(s) | ~1 | 2 of 2 | no help link; no screenshot | M |
+
+### Project, files, import and export, pages
+
+| Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Start page | no project open | none | [getting-started#ohl-design-the-line-application](../user-guide/getting-started.md#ohl-design-the-line-application) | ~0 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
+| New project | File › New project… | none | [getting-started#ohl-design-the-line-application](../user-guide/getting-started.md#ohl-design-the-line-application) | ~5 | 1 of 4 | no | no | none | ~0 | — | no help link; 3 of 4 labels not on the page; no screenshot | M |
+| New project: first steps | after New project | none | [desktop-app#starting-from-nothing](../user-guide/desktop-app.md#starting-from-nothing) | ~2 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
+| New project from another program | File › New project from another program… | none | [import-export#projects-from-other-programs](../user-guide/import-export.md#projects-from-other-programs) | ~3 | 0 of 2 | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Import into the line / Export the line (plugin formats) | File › Import › Into the line…; File › Export › The line… | none | [import-export](../user-guide/import-export.md) | ~3 | 1 of 1 | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Import another project into this one | File › Import › Another project into this one… | none | [import-export#import](../user-guide/import-export.md#import) | ~17 | 0 of 3 | no | no | none | ~0 | — | no help link; 3 of 3 labels not on the page; no screenshot | M |
+| Join routes from another project | File › Import › Join routes from another project… | [join-routes#the-join-routes-window](../user-guide/join-routes.md#the-join-routes-window) | same | ~4 | 2 of 2 | yes | no | none | ~0 | — | — | S |
+| Plugin manager | File › Plugins › Plugin manager… | none | [desktop-app#plugins](../user-guide/desktop-app.md#plugins) | ~1 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Python console | File › Plugins › Python console | none | [desktop-app#python-console](../user-guide/desktop-app.md#python-console) | ~2 | 0 of 2 | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Operation log | Edit › Operation log | none | [project#undo-redo-rollback-users](../user-guide/project.md#undo-redo-rollback-users) | ~0 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Customize the quick bar | View › Customize the quick bar… | none | [desktop-app#menus-quick-bar-and-pages](../user-guide/desktop-app.md#menus-quick-bar-and-pages) | ~0 | — | no | no | 4 link(s) | ~0 | — | no help link; no screenshot | S |
+| Controls | Help › Controls › (page) | none | [desktop-app#controls](../user-guide/desktop-app.md#controls) | ~3 | 0 of 1 | no | no | none | ~0 | — | no help link; no screenshot | S |
+| About / Unsaved changes / Project created | Help › About; closing; after New | none | [desktop-app#menus-quick-bar-and-pages](../user-guide/desktop-app.md#menus-quick-bar-and-pages) | ~0 | — | no | no | 4 link(s) | ~0 | — | no help link; no screenshot | S |
+| Properties page | View › Properties | none | [desktop-app#editing](../user-guide/desktop-app.md#editing) | ~8 | 2 of 3 | no | no | 1 link(s) | ~1 | — | no help link; no screenshot | M |
+| Model page (layers) | View › Pages › Advanced › Model | none | [desktop-app#views](../user-guide/desktop-app.md#views) | ~1 | 1 of 1 | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Level of detail page | View › Pages › Advanced › Level of detail | none | [desktop-app#level-of-detail](../user-guide/desktop-app.md#level-of-detail) | ~4 | 1 of 2 | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Next steps page | Help › Next steps; View › Next steps | none | [desktop-app#starting-from-nothing](../user-guide/desktop-app.md#starting-from-nothing) | ~0 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
+
+### Versions and project lines
+
+| Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Revisions, tags and reviews | Versions menu | none | [versions#in-the-desktop-app](../user-guide/versions.md#in-the-desktop-app) | ~0 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Merge a review / Revert a revision | Revisions window › Merge… / Revert | none | [versions#merging-and-conflicts](../user-guide/versions.md#merging-and-conflicts) | ~25 | 2 of 8 | no | no | none | ~0 | — | no help link; 6 of 8 labels not on the page; no screenshot | L |
+| Project lines windows (new, submit, rename, delete, description) | Versions › Project lines | none | [project-lines#the-project-lines-window](../user-guide/project-lines.md#the-project-lines-window) | ~11 | 3 of 4 | no | no | none | ~0 | — | no help link; no screenshot | M |
+| Working tree | Versions › Working tree | none | [project-lines#the-working-tree](../user-guide/project-lines.md#the-working-tree) | ~3 | 1 of 3 | no | no | none | ~0 | — | no help link; 2 of 3 labels not on the page; no screenshot | S |
+
+### Server and network (desktop side)
+
+| Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Join a server | File › Join a server… | none | [server#joining](../user-guide/server.md#joining) | ~2 | 2 of 2 | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Host this project | File › Host… | none | [server#hosting](../user-guide/server.md#hosting) | ~9 | 3 of 4 | no | no | none | ~0 | — | no help link; no screenshot | M |
+| People / Roles pages | View › People, Roles | none | [server#roles](../user-guide/server.md#roles) | ~5 | 0 of 3 | no | no | none | ~0 | — | no help link; 3 of 3 labels not on the page; no screenshot | M |
+| Sign in to a network | File › Join a network… › Sign in | [sign-in#sign-in-to-a-network](../user-guide/sign-in.md#sign-in-to-a-network) | same | ~2 | 1 of 1 | yes | no | none | ~0 | — | — | S |
+| Join a network | File › Join a network… | none | [working-set#picking-a-working-set](../user-guide/working-set.md#picking-a-working-set) | ~13 | 9 of 9 | yes | no | none | ~0 | — | no help link | M |
+| Working set | File › Working set… | none | [working-set#working-in-it](../user-guide/working-set.md#working-in-it) | ~1 | 1 of 1 | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Offline working set | File › Working set… › Offline | [offline-working-set#the-offline-working-set-window](../user-guide/offline-working-set.md#the-offline-working-set-window) | same | ~14 | 8 of 8 | yes | partly | none | ~0 | — | — | M |
+| Import bundle | File › Import › bundle | none | [offline-working-set](../user-guide/offline-working-set.md) | ~1 | 1 of 1 | yes | partly | none | ~0 | — | no help link | S |
+
+## OHL-Structure
+
+
+### Geometry
+
+| Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| New structure | File › New structure… | none | [structure-app#starting-it](../user-guide/structure-app.md#starting-it) | ~6 | 2 of 2 | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Points & strings | Geometry menu | none | [structure-app#the-window](../user-guide/structure-app.md#the-window) | ~28 | 1 of 4 | no | no | none | ~0 | — | no help link; 3 of 4 labels not on the page; no screenshot | L |
+| Wire points & sets | Geometry menu | none | [structure-app#the-window](../user-guide/structure-app.md#the-window) | ~6 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Structure fields | Geometry menu | none | [structure-app#the-window](../user-guide/structure-app.md#the-window) | ~4 | 1 of 2 | no | no | none | ~0 | — | no help link; no screenshot | S |
+
+### Body
+
+| Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Joints | Body menu | none | [structure-app#the-body-panels](../user-guide/structure-app.md#the-body-panels) | ~2 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Members / Groups | Body menu | none | [structure-app#the-body-panels](../user-guide/structure-app.md#the-body-panels) | ~12 | 1 of 2 | no | no | none | ~0 | — | no help link; no screenshot | M |
+| Generators | Body menu | none | [structure-app#the-body-panels](../user-guide/structure-app.md#the-body-panels) | ~17 | 1 of 2 | no | no | none | ~0 | — | no help link; no screenshot | M |
+| Pole / Pole design | Body / Design menu | none | [structure-app#poles-and-extensions](../user-guide/structure-app.md#poles-and-extensions) | ~14 | — | no | no | none | ~0 | — | no help link; no screenshot | M |
+| Extensions | Body menu | none | [structure-app#poles-and-extensions](../user-guide/structure-app.md#poles-and-extensions) | ~12 | 2 of 2 | no | no | none | ~0 | — | no help link; no screenshot | M |
+
+### Design and members
+
+| Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Supports / Member cross-sections | Design menu | none | [structure-app#the-window](../user-guide/structure-app.md#the-window) | ~23 | 1 of 2 | no | no | none | ~0 | — | no help link; no screenshot; no drawing of the effect; no theory link | L |
+| Cross-sections & materials | Design menu | none | [section-library](../user-guide/section-library.md) | ~10 | 0 of 2 | no | no | 1 link(s) | ~1 | — | no help link; no screenshot; no drawing of the effect | M |
+| Inspector | View › Inspector | none | [structure-app#the-window](../user-guide/structure-app.md#the-window) | ~19 | 0 of 2 | no | no | none | ~0 | — | no help link; no screenshot; no drawing of the effect; no theory link | L |
+| To do (level) | View › To do | none | [structure-app#the-window](../user-guide/structure-app.md#the-window) | ~0 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Choose the members | Design › Choose the members… | [member-sizing#choose-the-members](../user-guide/member-sizing.md#choose-the-members) | same | ~4 | 2 of 2 | yes | partly | 2 link(s) | ~2 | — | — | S |
+| Create the members from the outline | Design › Create the members from the outline… | [outline-members#create-the-members-from-the-outline](../user-guide/outline-members.md#create-the-members-from-the-outline) | same | ~10 | 5 of 6 | yes | partly | 2 link(s) | ~2 | — | — | S |
+| Continuous members | Design › Continuous members… | [structure-app#joint-details-towers](../user-guide/structure-app.md#joint-details-towers) | same | ~1 | — | yes | yes | 7 link(s) | ~1 | — | opens the whole Joint details section (750 lines): no section of its own | S |
+| Weight & quantities | Design menu | [structure-app#weight--quantities](../user-guide/structure-app.md#weight--quantities) | same | ~1 | 1 of 1 | yes | no | 1 link(s) | ~1 | — | — | S |
+
+### Joints and the Detail view
+
+| Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Orient angles | Design › Orient angles… | [joint-layout#orient-angles](../user-guide/joint-layout.md#orient-angles) | same | ~7 | 3 of 3 | yes | no | none | ~0 | — | no drawing of the effect; no theory link | M |
+| Bolt grade | Design › Bolt grade… | [bolt-grade#bolt-grade](../user-guide/bolt-grade.md#bolt-grade) | same | ~7 | 0 of 2 | yes | partly | 1 link(s) | ~1 | — | — | S |
+| Lay out joints | Design › Lay out joints… | [joint-layout#lay-out-joints](../user-guide/joint-layout.md#lay-out-joints) | same | ~27 | 11 of 11 | yes | partly | 24 link(s) | ~24 | — | complete (many pictures, theory) | M |
+| Detailing practice | Design › Detailing practice… | [detailing-practice#detailing-practice](../user-guide/detailing-practice.md#detailing-practice) | same | ~20 | 12 of 12 | yes | partly | 3 link(s) | ~3 | — | nearly complete | M |
+| Review the joints left | Design › Review the joints left… | [joint-review#review-the-joints-left](../user-guide/joint-review.md#review-the-joints-left) | same | ~6 | 2 of 2 | yes | partly | 1 link(s) | ~1 | — | — | S |
+| Solve the clashes | Joint details › Solve the clashes | [joint-layout#solve-the-clashes](../user-guide/joint-layout.md#solve-the-clashes) | same | ~1 | — | yes | no | none | ~0 | — | — | S |
+| Apply this joint's detail to similar joints | Joint details › Apply… | [joint-layout#apply-this-joints-detail-to-similar-joints](../user-guide/joint-layout.md#apply-this-joints-detail-to-similar-joints) | same | ~1 | 1 of 1 | yes | no | 1 link(s) | ~1 | — | — | S |
+| Joint details | Design menu; Detail view | none | [structure-app#joint-details-towers](../user-guide/structure-app.md#joint-details-towers) | ~6 | 5 of 5 | yes | yes | 7 link(s) | ~6 | — | no help link | S |
+| Member details | Design menu | none | [structure-app#joint-details-towers](../user-guide/structure-app.md#joint-details-towers) | ~2 | 1 of 1 | yes | yes | 7 link(s) | ~2 | — | no help link | S |
+| Detail view (close-up, face, member flat) | Joint details › Detail view | none | [structure-tools](../user-guide/structure-tools.md) | ~6 | 0 of 2 | yes | partly | none | ~0 | — | no help link; no theory link | M |
+| Detail view tools (gauge line, edit…) | Detail view hotbar | [structure-tools](../user-guide/structure-tools.md) | same | ~21 | 3 of 8 | yes | partly | none | ~0 | — | 5 of 8 labels not on the page; no theory link | L |
+| 3D view tools (inventory, link, move point, delete) | E; hotbar | [structure-tools](../user-guide/structure-tools.md) | same | ~5 | 3 of 3 | yes | partly | none | ~0 | — | no theory link | S |
+
+### Loads
+
+| Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Load case editor | Loads menu | none | [structure-app#load-cases](../user-guide/structure-app.md#load-cases) | ~21 | 5 of 5 | no | no | 3 link(s) | ~3 | — | no help link; no screenshot; no drawing of the effect | M |
+| Load table | Loads menu | none | [structure-app#load-cases](../user-guide/structure-app.md#load-cases) | ~1 | — | no | no | 3 link(s) | ~1 | — | no help link; no screenshot | S |
+| Line loads | Loads menu | none | [structure-app#the-lines-links-from-ohl-design](../user-guide/structure-app.md#the-lines-links-from-ohl-design) | ~0 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Store in the structure file | Loads › Store the line's cases… | none | [structure-app#the-lines-load-cases-the-library](../user-guide/structure-app.md#the-lines-load-cases-the-library) | ~1 | — | no | no | 1 link(s) | ~1 | — | no help link; no screenshot | S |
+| Load cases from a design code | Plugins › … | none | [structure-app#plugins](../user-guide/structure-app.md#plugins) | ~3 | 1 of 2 | no | no | none | ~0 | — | no help link; no screenshot | S |
+
+### Results
+
+| Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| FE results | Results menu | none | [structure-app#results](../user-guide/structure-app.md#results) | ~15 | 8 of 9 | no | no | none | ~0 | — | no help link; no screenshot; no drawing of the effect; no theory link | M |
+
+### Files, libraries, plugins
+
+| Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Libraries | File › Import | none | [structure-app#libraries](../user-guide/structure-app.md#libraries) | ~0 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Plugin manager | File › Plugins | none | [structure-app#plugins](../user-guide/structure-app.md#plugins) | ~1 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Export options | File › Export › Export options… | none | [structure-app#export](../user-guide/structure-app.md#export) | ~0 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
+| About / Delete / Unsaved changes | Help › About; Delete; closing | none | none | ~0 | — | no | no | none | ~0 | — | no help link; no page | M |
+
+## OHL-Server
+
+
+### The admin app
+
+| Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Start (host or connect) | start of the app | [ohl-server#ohl-server-the-admin-app](../user-guide/ohl-server.md#ohl-server-the-admin-app) | same | ~4 | 4 of 4 | yes | partly | none | ~0 | — | complete | S |
+| Pages (overview, users and groups, roles, sessions, log, audit…) | left list of pages | [ohl-server](../user-guide/ohl-server.md) | same | ~25 | 14 of 14 | yes | partly | none | ~0 | — | — | M |
+| Change the rights / Invite a user / Let a connection go / Invitation | pages › buttons | [ohl-server#users-and-groups](../user-guide/ohl-server.md#users-and-groups) | same | ~5 | 2 of 5 | yes | partly | none | ~0 | — | 3 of 5 labels not on the page | S |
+| Pages: libraries, lines, settings, identities, map | left list of pages | [ohl-server](../user-guide/ohl-server.md) | same | ~15 | 7 of 8 | yes | partly | none | ~0 | — | — | M |
+| Library change / Update pins / Import a line / Change a setting | pages › buttons | [ohl-server#libraries](../user-guide/ohl-server.md#libraries) | same | ~8 | 3 of 7 | yes | partly | none | ~0 | — | 4 of 7 labels not on the page | M |
+| Connection | Connect mode | [ohl-server#connect-mode](../user-guide/ohl-server.md#connect-mode) | same | ~0 | — | no | no | none | ~0 | — | no screenshot | S |
+
+## Totals
+
+| | Windows | Controls (~) | Labels found / named on the page | Help entry | Screenshot | Illustrated | Theory linked | Result columns explained |
+|---|---|---|---|---|---|---|---|---|
+| OHL-Design | 130 (16 of them tables) | 1 221 | 566 / 430 | 44 | 26 | 21 | 48 | 293 of 314 |
+| OHL-Structure | 39 | 320 | 95 / 72 | 13 | 16 | 12 | 15 | — |
+| OHL-Server | 6 | 57 | 38 / 30 | 6 | 5 | 5 | — | — |
+
+The pages that exist name most of the labels found; what is missing is
+mostly **the help entry itself** (112 windows have none), **the window's
+picture** (128 have none at the section), **drawings of the parameters'
+effect** outside the check windows, and **per-control units, defaults,
+ranges and theory links** in the general pages and the tables.
+
+## Proposed batches
+
+Each batch takes its windows to the [pattern](help-pages.md): a section
+per window (a page where it is large), its picture, every control and
+result column, drawings where the effect is physical or geometric, the
+theory sections that follow. Points: S = 1, M = 3, L = 6.
+
+| Batch | Windows | Points |
+|---|---|---|
+| *Pilot* | Electric field, Magnetic field (and their theory pages) | in progress |
+| *Taken* | Vertical, Radial, Internal and Wire clearances, Safety volumes, Distance between conductors (and under unequal wind) | started |
+| **D1** Electrical (the rest), thermal and analyses | Buildings (fields), Line parameters, Lightning shielding, Thermal rating; Galloping ellipses, Ice shedding, Wire tensions, String checks, Vegetation, As-built wires, Performed checks, plugin check windows | 31 |
+| **D2** Loads, weather, sagging, calculation settings | Structure loads, Load cases per group, the load case library, Weather case groups, Merge duplicate weather cases, Display weather cases, Creep-Stretch, Bimetallic conductor model, Calculation options, Default values, Design code, Presets of a plugin, Sagging, Wire colours from a plugin | 37 |
+| **D3** Structures, spotting, libraries | Staking table, Spot structures, Angles around structures, New structure from a template, the structure editor page, String builder, Put the project's strings in a library, Structure picker, the library editors, Bill of materials: wires, Join two conductor paths, Colour tool | 38 |
+| **D4** Tools and the editor | the inventory, the editor's forms (structure, string, section, jumper, alignment point, span point and spacer), Move and Replace structure, Link and Move attachment point, the delete confirmations, Go to structure, New alignment, the Measurements panel, Note, Follow and snap, the measuring tools | 40 |
+| **D5** Terrain, plan and profile, drawings | Terrain surfaces, the background windows, the coordinate-system windows, LAS import and export, Survey data display options, Class colours, LiDAR editing, Lines on the ground; Profile sheets, Sheet preview, Route plan, Situation and Phase plans, Plan set, Cross-section, the views' strips | 52 |
+| **D6** Tables | the 16 tables: a page with a section per table, every column with its unit and meaning, a user guide ↗ per table | 44 |
+| **D7** Project, files, versions | Start page, New project (and its first steps, from another program), Import and export, Import another project, Join routes, Plugin manager, Python console, Operation log, Customize the quick bar, Controls, About, Properties, Model, Level of detail, Next steps; Revisions, Merge and Revert, the project-line windows, Working tree | 34 |
+| **S1** OHL-Structure: model and design | New structure, Points & strings, Wire points & sets, Structure fields, Joints, Members and Groups, Generators, Pole and Pole design, Extensions, Supports and Member cross-sections, Cross-sections & materials, Inspector, To do, Choose the members, Create the members from the outline, Continuous members, Weight & quantities | 42 |
+| **S2** OHL-Structure: joints, loads, results, files | Orient angles, Bolt grade, Lay out joints, Detailing practice, Review the joints left, Solve the clashes, Apply to similar joints, Joint details, Member details, the Detail view and its tools, the 3D view's tools; Load case editor, Load table, Line loads, Store in the structure file, Load cases from a design code; FE results; Libraries, Plugin manager, Export options | 41 |
+| **V1** Network, both sides | OHL-Design: Join a server, Host this project, People and Roles, Sign in, Join a network, Working set, Offline working set, Import bundle; OHL-Server: its start, pages and windows | 28 |
+
+D5 is the largest (Profile sheets alone is L); it may be split into
+terrain (32) and drawings (20) if two can run at once.
+
+## Help wiring bugs found
+
+| Where | Bug | Fixed |
+|---|---|---|
+| Plans & sheets › Plan set… | Its *How it works: user guide ↗* opened the plans' section of Drawings instead of its own section *Plan sets* | yes: `PlansWindow::guide`, test `each_plan_window_opens_its_section_of_the_manual` |
+| Every `("user-guide/…", "anchor")` pair and `open_section("user-guide/…", "anchor")` in the three applications | Not checked by the link check (only `help::heading` in files with a `GUIDE` was) — all 31 resolve today | guarded: `tools/check_doc_links.py` checks them now |
+| Edit on a string, a section, a jumper, an alignment point, a span point, a spacer, a LiDAR point (D4) | Their *user guide ↗* opened the general section *Edit* (or the Add tool's section) instead of the window's own subsection | yes: `Form::guide`, test `each_object_window_opens_its_own_section` |
+
+No other help entry opens a page or section that does not exist: the
+check windows', the tools', the joint windows' and the admin app's are
+tested by their own tests; the rest were checked once by hand for this
+review.
+
+## Open questions
+
+1. **A help entry for every window.** 112 windows have none. Adding a
+   *user guide ↗* (the tool window's intro, the export form's intro, a
+   check section's button, a table's button, a panel's (?)) is a change
+   of the windows, not of the pages. *Recommendation*: yes — each batch
+   adds the entry with its page, using the existing helpers, one test per
+   window that the section exists.
+2. **"Drawings of every measure and rule: Help › User guide › Check
+   windows."** (under *How it is computed* of every check window) points
+   at the general sections on how check windows are laid out, not at
+   drawings. *Recommendation*: say "this window's user guide page" (a
+   text change in `check_ui::how_computed`), in batch D1. *Done (D1).*
+3. **Continuous members** opens the whole *Joint details (towers)*
+   section (750 lines). *Recommendation*: a section *Continuous members*
+   of its own (batch S2) and the window's anchor moved to it, with a
+   test.
+4. **The tables**: only Weather cases has its own page and its user guide
+   ↗ and theory ↗ buttons. *Recommendation*: one page *Tables* with a
+   section per table (batch D6) and `TableKind::guide` for every table.
+5. **Installing**: there is no page on installing a release.
+   *Recommendation*: a page *Installing* at the top of the user guide
+   (the release archives and what they hold, building from the sources),
+   in batch D7.
+6. **OHL-Structure's page** (2 138 lines) holds the window, every panel
+   and the joint details. *Recommendation*: split it by menu area
+   (Geometry, Body, Design, Loads, Results, Joint details) in batches S1
+   and S2, the panels' help entries opening their sections.
+7. **Counting**: the control counts here are from the code's widgets
+   (~). *Recommendation*: each batch lists its windows' controls from the
+   window as rendered (the accessibility tree of the window in a test, as
+   the check windows' screenshot test opens them) and checks each against
+   the page.
+8. **SAFETY — String checks without a strength factor (D1).** A string's
+   axial force in the weather case is compared with its `max_load` as
+   given; EN 50341-1:2001, 10.7 (p. 132) asks for a material factor
+   γM ≥ 2.0 on the insulator's failing load, and the posts' ratings are
+   compared the same way. Marked NOT ON THE SAFE SIDE in the theory and
+   on the page; the results say nothing. *Recommendation*: a note above
+   every string check result while no factor is applied, and a strength
+   factor on the ratings per rule (a design-code plugin's preset may set
+   it; empty: 1, said). *Done (2026-12-06), as recommended:* a rule's
+   **Strength factor** (`strength_factor`) divides every rating; without
+   one the results say *NOT ON THE SAFE SIDE — no strength factor* above
+   the table ([decision log](decisions.md)).
+9. **SAFETY — Ice shedding pairs only wires of the same span (D1).** A
+   jump towards the next span's wires near a structure, or another
+   line's, is not measured. Marked NOT ON THE SAFE SIDE in the theory and
+   on the page. *Recommendation*: a note in the results, then the pairs
+   extended to the wires of the neighbouring spans within the jump's
+   reach of the structure. *Done (2026-12-06), as recommended:* the
+   neighbouring spans' wires paired where the jump brings them closer;
+   another line's wires, the jumpers and the structures said NOT ON THE
+   SAFE SIDE in every result.
+10. **Ice shedding's rebound factor (D1).** The old Analyses text said
+    `factor` is required with no value built in; the code takes 2 when
+    none is given (the undamped upper bound, marked conservative). The
+    pages now say what the code does. *Recommendation*: keep the default
+    (it is on the safe side for the method) and say it in the results'
+    notes when the rule gives none. *Done (2026-12-06), as recommended:*
+    a rule with the factor 2 says it is the default in the notes (a rule
+    file does not keep whether 2 was typed or taken by default).
+11. **Plugin check windows (D1).** A plugin's check opens a window only
+    for the two checks OpenOHL measures for (the Distance between
+    conductors windows, which have their page); the others are listed
+    greyed. *Recommendation*: no generic page until a third kind of
+    plugin check exists; Analyses says it.
+
+### From the terrain windows (batch D5a)
+
+12. **SAFETY — the LiDAR ground is the lowest point of each cell.**
+   *Build from LiDAR* and the ground built when a model opens keep the
+   lowest ground-class point of each 1 m cell; the clearances to that
+   surface are larger than to the points above it, by up to the points'
+   spread in a cell, and ridges narrower than a cell are lost (NOT ON THE
+   SAFE SIDE, [theory](../theory/terrain.md#the-lowest-point-of-each-cell)).
+   The clearance results do not say which ground they measured to.
+   *Recommendation*: the clearance results name the ground (TIN by name,
+   or "LiDAR ground: lowest per 1 m cell") and, for a LiDAR-built ground,
+   say NOT ON THE SAFE SIDE with a hint to add a point rule on the ground
+   classes; later, a cell option *highest* or *median* for a check ground.
+13. **SAFETY — heights and coordinates are not converted on import.**
+   The point cloud's coordinate system is kept as a label; LAS/LAZ,
+   survey and TIN files are taken as they are, and the project's height
+   datum converts nothing. A cloud in ellipsoidal heights in a project in
+   heights above the geoid puts the ground tens of metres off (too low:
+   every clearance too large); a file in another horizontal system lands
+   elsewhere (warned only when far from the line). *Recommendation*: at
+   import, read the file's horizontal and vertical systems (LAS 1.4 WKT
+   record) and refuse or convert when they differ from the project's,
+   warning when the file names none.
+14. **Sources of the terrain theory.** The ASPRS LAS 1.4 specification,
+    the LandXML schema, the world-file convention and the EPSG / IOGP
+    guidance notes are not in the reference library, so the theory
+    cites no section or page. *Recommendation*: add them to
+    local-data/documents and cite sections in the theory.
+15. **Two help entries in the LiDAR point window.** The tool form's intro
+    opens the Edit tool's section; the new *LiDAR points: user guide ↗*
+    opens [Editing LiDAR points](../user-guide/lidar-points.md#editing-lidar-points).
+    *Recommendation*: the tools batch points the intro of this form at
+    the new section and the second button goes.
+16. **Imported surfaces with overlapping triangles** are kept (two
+    heights at one place). *Recommendation*:
+    refuse or report overlapping triangles at import.
+17. **"Only around the line" of the LAS export** is the rectangle round
+    the structures, not a band along the spans: an angled line exports
+    far more than needed. *Recommendation*: keep it (simple and never
+    too little), say it in the window's note.

@@ -110,83 +110,13 @@ parameter file and what is not on the safe side: its own page,
 
 ## Ice shedding: the conductor jump when the ice drops
 
-*Built 2026-11-02, in active development (not approved yet); roadmap
-O13, the simplified method.* When the ice falls off a span at once, the
-wire jumps upwards and may come close to the wire above it. The check
-raises each span of the wires a rule names from its iced position by the
-rule's **rebound factor** k times its **static rise** (the bare position
-at rest less the iced one), and measures the clearance from the jumped
-wire to every other wire of the same span (phase to phase, phase to
-earth wire), the other wires keeping their ice. The method, its
-assumptions and the sources: [Ice shedding](../theory/ice-shedding.md).
-
-```bash
-ohl ice-shedding synthetic-line.ohl.json --weather weather-cases.ohlwc \
-    --rules ice-shedding-rules.ohlr --csv ice-shedding.csv
-```
-
-```text
-rule                     case             section  span other     rise m  jump m before m  after m  required status
-Every span               glaze ice        S1          2 S2          1.32    2.64    11.30    11.00      2.00 pass
-One span                 glaze ice        S2          2 S1          6.60   13.21    11.30    11.31      2.00 pass
-```
-
-A row per rule, iced case and span that sheds: how far the wire rises
-when its ice drops, the jump (the rise times the rule's factor), its
-distance to the nearest other wire before and after, and the rule's
-required distance.
-
-The rules are tables of a rule file (`.ohlr`), beside or instead of its
-clearance rules:
-
-```toml
-[[ice_shedding_rule]]
-name = "One span sheds"
-cases = ["glaze ice"]       # the iced cases (none: every case with ice)
-# bare = "-5 °C bare"       # the bare case (default: the iced case without its ice)
-# shedding = "all"          # one (default) or all
-# calculation = "creep-fe"  # how the wires are solved (default: each section's own)
-factor = 2.0                # the rebound factor k — optional, 2 by default (an upper
-                            # bound from mechanics, to be decided; give a published one)
-distance = "2 m"            # or { by_voltage = [[110, "1 m"], [245, "2 m"]] }
-# pair_voltage = "higher"   # higher (default), sum or difference
-# targets = { circuits = ["North"] }   # the wires that shed (default: every wire)
-```
-
-- `factor` is required: no value is built in. Take it from the published
-  method you design to and check how it defines the factor — here it
-  multiplies the static rise from the iced to the bare position at rest
-  (k = 1: the bare wire at rest).
-- `shedding = "one"` (default): each span sheds alone, the others keep
-  their ice; the span's iced horizontal tension is held, which gives the
-  largest rise (conservative). `"all"`: every span of the wire sheds; the
-  line is solved in the bare case too and the tension drops, so the rise
-  is smaller. The time: one solve per iced case, one more per bare case
-  with `"all"`.
-- A weather case without ice is skipped (a rule naming none with ice
-  says so).
-
-The output lists per rule, iced case, span and other wire of the span:
-the largest rise, the jump (k × rise), the clearance before (both iced)
-and after the jump, the required distance and pass or fail, the smallest
-margin first; exit status 0 when every clearance is kept, 1 when one is
-not, 2 on an error. CSV columns: rule, case, bare case, section, span,
-`from_structure`, `to_structure`, other section, other span,
-`other_from_structure`, `other_to_structure` (each span's first and last
-structure in the line's direction, 2026-12-02), factor, rise, jump,
-before, after, required, margin, status, where (fraction of the span),
-the closest points.
-
-In the desktop app: **Checks › Ice shedding…** — the rules in *3 Rules*
-(kept in the project as `<line>.ice-shedding-rules.ohlr`; a design-code
-plugin's preset brings its ice shedding rules), the wires that shed in
-*2 Scope*, then **Run**. The Results tab lists every pair; a row clicked
-selects its span, drawn in its iced case. The 3D view's layer *Ice
-shedding (jumped wires)* draws each jumped span (red where a clearance
-after the jump is short, else orange) and the shortest distance of each
-failing pair while the window is open. **Save in Performed checks** keeps
-the run with the project line ([The library of performed
-checks](#the-library-of-performed-checks)).
+*Built, in active development (not approved yet); roadmap O13, the
+simplified method.* When the ice falls off a span at once, the wire jumps
+upwards and may come close to the wire above it: **Checks › Ice
+shedding…** and `ohl ice-shedding`. The window setting by setting, the
+results, the rule file and the command line:
+[Ice shedding](ice-shedding.md); the method, its assumptions and the
+sources: [theory › Ice shedding](../theory/ice-shedding.md).
 
 ## Blowout and the right of way
 
@@ -239,7 +169,10 @@ between phase spacers, the swing under unequal wind); the required
 distance comes from a **check plugin** in use (File › Plugins › Plugin
 manager), whose entries in the Checks menu open the two windows
 **Distance between conductors…** and **Distance between conductors under
-unequal wind…**. Without such a plugin they are not in the menu.
+unequal wind…**. Without such a plugin they are not in the menu. A
+plugin's check this version of OpenOHL does not measure for is listed in
+its submenu greyed, its hover saying so; the plugin's other checks still
+open.
 
 Both windows — what they measure and how, every setting with its default,
 effect and time, the results, what is on the safe side — are explained on
@@ -258,21 +191,11 @@ wind](distance-between-conductors.md#under-unequal-wind-how-it-is-measured)).
 
 ## The library of performed checks
 
-**Checks › Performed checks…** (a window like the check's, floating
-first, docked with its 📌) lists the checks saved on the project line you work on: name, check, when, by whom, **status** (draft,
-checked, approved — chosen in the list), the **line** (unchanged, or
-what changed since: e.g. "1 structure changed"), the result and a
-**note** (double-click to write it; double-click the name to rename).
-Filter by text, check and status. **Open** shows the report in its
-check's window; **Export…** writes it to a file (`.ohlcr`), **Import…**
-reads one onto this line (a report of the same name is replaced after
-you confirm); **Delete…** asks first.
-
-Reports are kept with the project line (its branch in
-[Versions](versions.md)): a line made from another takes its reports,
-commits, merges and bundles carry them, and each change to a report is
-an edit like any other (undo brings it back). Saving a report needs a
-project and a designer's rights.
+**Checks › Performed checks…** lists the check runs saved on the
+project line you work on — name, check, when, by whom, status, what
+changed on the line since, result and note — and opens, exports, imports,
+renames and deletes them. Every control and column:
+[Performed checks](performed-checks.md).
 
 ## LiDAR classification
 
@@ -486,116 +409,20 @@ cloud kept in a project: `ohl lidar fit-wires line.ohl.json --pointcloud
 project.ohl#scan --csv as-built.csv` (a row per span: section, span, its
 `from_structure` and `to_structure` since 2026-12-02, then the fit).
 
-For each span: a catenary fitted to the points of the wire classes
-(`--role`, default `conductor` and `shield_wire`) near the span's vertical
-plane (`--lateral`, 1 m) and its modelled wire (`--vertical`, 3 m) — the
-model solved in still air at `--temperature` (15 °C) — then the fitted sag
-against the model's, the height difference at mid-span and at the low
-point, the fit's RMS, and the **conductor temperature at the survey**: the
-temperature at which the model's span sags as surveyed
-(`--min-temperature`, `--max-temperature`; `--no-temperature` to skip).
-Sections with creep or load conditions need their weather cases:
-`--weather`.
-
-Desktop app: **Checks › As-built wires…** (spans named from 1 in its
-table since 2026-10-27; Run greyed without a point cloud, saying where
-to import one). Its *3 Model*, folded (2026-10-31), has a labelled row
-each: **Model temperature** (the still-air case compared with), **Points
-across** and **Points up or down** (how far from the modelled wire a
-LiDAR point may lie to be fitted) and **Survey temperature** (estimated
-from the model's sag at each temperature: longer runs) and **Structures**
-(*as deflected in the reference case (when current)*, ticked by default:
-while the line has a current [reference state of the
-structures](calculation-level.md#the-reference-state-of-the-structures),
-the model's attachment points are those of the structures solved in the
-reference case — with the survey day's weather as reference case, the
-model matches the scan; unticked, or no current state: the structures as
-drawn; the results say which), each with a line saying what it changes.
-On the command line `ohl lidar fit-wires … --structure-reference
-ignore` compares with the structures as drawn (default `use`; the
-line's state is checked against the `--weather` file's cases, not used
-without them, said).
+*Built, in active development (not approved yet).* **Checks › As-built
+wires…** and `ohl lidar fit-wires`: every setting, column and option:
+[As-built wires](as-built-wires.md); the fit and the temperature:
+[theory › As-built wires](../theory/lidar-analysis.md#as-built-wires).
 
 ## Electrical: line parameters
 
-*Built, in active development, not approved yet* (roadmap O18, 2026-10-27).
-The series impedance with earth return and the capacitance of every
-circuit, from the wires where they hang in a weather case — the same
-geometry as the mechanical design. Methods, assumptions and validation:
-[Line parameters](../theory/line-parameters.md).
-
-**What it needs:** the sections' systems and phases (Line › Electrical
-systems; sections of no system are taken as earthed earth wires), the
-wire types' electrical data (`[cable.electrical]`: AC resistance, geometric
-mean radius — see [Wire library](wire-library.md#electrical-data-cableelectrical)),
-and the line's **electrical settings**:
-
-| Setting | Default | Meaning |
-|---|---|---|
-| Soil resistivity | none: **100 Ω·m assumed**, said with every result | homogeneous earth along the line, Ω·m |
-| Earth return | Carson's series | or the complex depth, or Carson's first terms ("modified Carson") |
-| Height in a span | the solved wire's average | or the attachment height minus 2/3 of the sag |
-
-**In OHL-Design:** Checks › Electrical › **Line parameters…**. The
-settings in *3 Model* (folded) are the line's (each change one undoable
-command, kept in the project). Choose the weather case in *2 Scope* (the wires as
-solved in it; its temperature is the conductors' for the resistances; it
-was in the footer until 2026-10-27) and **Run**; the results open in the
-Results tab. The table gives per circuit the positive and zero sequence
-R, X (Ω/km) and B (µS/km) of the ideally transposed line and the totals.
-The **totals are over the wires' length** (2026-11-11; column **Wire
-[km]** beside the horizontal **Length [km]**): along each wire as solved
-in the weather case, its sag and slope in — more than over the
-horizontal length by the sag (0.1–0.3 %) and by the slope (1.5 % on 10°,
-6.4 % on 20°), which the totals lacked before. The values per kilometre
-are per kilometre of wire and do not change with it; a note says so.
-The CSV has both lengths
-(`length_km`, and `wire_length_km` as its last column);
-the + button shows the circuit's stretches (consecutive spans with the same
-sections). Hover a circuit to see how much its sequences couple as built
-(a line not transposed). The coupling rows give the zero sequence mutual
-impedance between circuits sharing spans. A missing value is "-" (a
-circuit without three phases, the coupling's own sequences); the notes
-are folded above the table; a row clicked selects the spans of its
-circuit's sections (a stretch: its own; a coupling: both circuits').
-**Export CSV…** writes the rows shown, **Full report (CSV)…** the
-table with the notes, as `ohl electrical` does. The results are marked out of date when the line
-changes, like the other checks.
-
-**On the command line:**
-
-```text
-ohl electrical parameters LINE.ohl.json|PROJECT.ohl
-    [--weather CASES.ohlwc --case NAME | --temperature 20]
-    [--height solved|mean] [--soil OHM_M]
-    [--earth carson_series|complex_depth|carson_first_terms]
-    [--terrain FILE | --surface NAME]
-    [--section ID]… [--matrices] [--cross-sections] [--csv OUT.csv]
-    [--library WIRES.ohlw]
-```
-
-Without a weather case the wires hang in still air at `--temperature`
-(20 °C by default). `--height`, `--soil` and `--earth` override the
-line's settings for this run (`mean` is the two-thirds rule).
-`--terrain` (a terrain file) or `--surface` (a terrain surface of the
-project, `ohl surface list`) gives the ground under the spans; without
-one the ground is straight between the structures' feet, which over a
-valley lies above the wires: such a span's wires are left out, said in the
-notes, and the circuit's totals are short of it (the note says so too).
-`--section` keeps only the stretches holding those sections;
-`--matrices` prints each circuit's phase matrices per km (R + jX, and C in
-nF/km); `--cross-sections` every span's wires (offset to the right of the
-line, height above the ground). Try it on the synthetic example:
-
-```text
-ohl electrical parameters examples/electrical/double-circuit.ohl.json \
-    --library examples/electrical/wires.ohlw --cross-sections
-```
-
-Not yet: other lines in the corridor, soil resistivity along the route,
-a transposition plan, the terrain in the window (the ground is taken
-straight between the structures' feet there) and the point cloud's ground,
-audible noise (roadmap O18). The magnetic and electric fields: below.
+*Built, in active development (not approved yet).* **Checks ›
+Electrical › Line parameters…** and `ohl electrical parameters`: the
+series impedance with earth return and the shunt capacitance of every
+circuit, from the wires where they hang in a weather case. The window
+setting by setting, the results column by column and the command line:
+[Line parameters](line-parameters.md); the methods:
+[theory › Line parameters](../theory/line-parameters.md).
 
 ## Electrical: magnetic field
 
@@ -678,7 +505,9 @@ without `@` takes the span's lowest point; none: every span's.
 `--grid` adds a grid on a horizontal plane over a span (to draw isolines
 elsewhere). `--cut` computes a vertical cut across the line **at a
 station of an alignment** (2026-10-31; e.g. `--cut main@150`, `m` after
-the station allowed): its plane perpendicular to the alignment, at an
+the station allowed; the station as shown along the alignment, with its
+start station and station equations, a station in a gap of them refused
+— 2026-12-06): its plane perpendicular to the alignment, at an
 angle point along the bisector — where OHL-Design's cross-section panel
 at that station lies —, ± `--width`, from the ground to `--above` over
 the highest wire; its points in the CSV as `cut` rows. The span it
@@ -978,50 +807,8 @@ plugin's field presets (above).
 ## Electrical: buildings near the line (fields)
 
 <a id="buildings-fields"></a>Checks › Electrical › **Buildings
-(fields)…** (2026-11-02, reworked 2026-11-03; built, in active
-development, not approved yet): finds the buildings near the line and
-**sets up the field windows** with them; the fields are run there, not
-in this window (decided 2026-11-03). A plugin with field presets ([the
-building-cuts plugin](#building-cuts), or your own) finds the buildings
-and gives the cuts across the line at each of them and the places of
-sensitive use.
-
-- **Scope**: the whole line; the weather case the wires hang in when the
-  field plan names none.
-- **Survey data**:
-  - the **point cloud's classes** (those in the cloud, else the class
-    scheme's), each with two ticks: **buildings** and **ground**. Until
-    you tick, the classes of the plugin's roles (its manifest, e.g. the
-    scheme's building and ground classes) are ticked; **The plugin's
-    classes** goes back to them;
-  - the **survey file's codes** (its `code` column), each with the same
-    two ticks; the codes ticked are handed to the plugin with its survey
-    points and set its `building_codes` and `ground_codes`.
-- **Presets**:
-  - **Plugin** (those in use with field presets, File › Plugins ›
-    Plugin manager…) and its **preset** (empty: its first).
-  - **Parameters**: the plugin's own, as a form made from its template —
-    each key with its value, the comment above it as its help, a key
-    left out by default with a box to set it; **Reset to the plugin's**
-    goes back to its template.
-  - **Field plan**: a [field plan template](#field-plan-templates) of the
-    project (library kind `field-plans`): its limits and weather case go
-    to the field windows. **New** opens the template's text (every key
-    with its default) in the window, checked as you type; **Save into
-    the project** keeps it; **Edit** opens the one chosen.
-
-**Run** (bottom left) only finds the buildings. **Results**: the
-buildings found — id, area, ground, height, its cuts and places — and the
-notes (what the plugin read and found). **Set up the field tools** hands
-the preset's cuts and places to the **Magnetic field** and **Electric
-field** windows and opens them, with the plan's limits and weather case;
-each window shows them on its *Buildings* row (**Clear** removes them)
-and runs them with its own cuts and points (2D runs; the preset's
-isolines added). Choose the currents, voltages and everything else
-there, and run. The window's setup is kept in the project for the
-project line worked on, the preset in each field window's. Without a
-point cloud the survey codes alone give the buildings (said).
-
-The plugin's own report (tables, drawings, plan files) is written by
-`ohl electrical fields --preset-plugin` ([above](#both-fields)); the
-window no longer writes it.
+(fields)…** (built, in active development, not approved yet): finds the
+buildings near the line by a plugin with field presets ([the building-cuts
+plugin](#building-cuts), or your own) and sets up the field windows with
+their cuts and places of sensitive use; the fields are run there. Every
+setting and column: [Buildings (fields)](building-fields.md).

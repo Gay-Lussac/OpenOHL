@@ -38,6 +38,10 @@ const WINDOW: &str = "line-parameters-window";
 /// What its results are computed from ([`crate::revision`]).
 pub(crate) const USES: crate::revision::Uses = crate::revision::Uses::LINE;
 
+/// The window's page and section of the manual, opened by its **Line parameters:
+/// user guide ↗** (help pages' pattern § 1).
+pub const HELP: (&str, &str) = ("user-guide/line-parameters", "line-parameters");
+
 /// What the window asks of the app.
 #[derive(Default)]
 pub struct Out {
@@ -155,6 +159,7 @@ impl LineParametersWindow {
                 );
                 match tab {
                     check_ui::Tab::Setup => help::body(ui, WINDOW, |ui| {
+                        crate::help::guide_button(ui, "Line parameters", HELP);
                         check_ui::section(ui, 1, "What it checks", None);
                         help::explain(
                             ui,

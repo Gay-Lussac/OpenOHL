@@ -154,33 +154,43 @@ At the top, the span (its horizontal length, and its structures'
 stations when they stand on one alignment) or the jumper (its length,
 its ends' distance apart).
 
-| Field | What it does |
-|---|---|
-| **point** / **object** / **spread** | A bare point; a point with its object; or a spread load between two new points (spans only). A point first. |
-| **place by** | How its place is written: **fraction** of the span's horizontal length (a jumper's length), **distance** from the back structure (a jumper's first clamp), **station** (a span whose structures stand on one alignment) or **length along it** (a jumper). Distance at first on a span, fraction on a jumper. |
-| **regular spacing** | Points or objects repeated from a first place to a last, every **spacing** (50 m at first); the number of places is shown. |
-| **at** / **first** / **start** | The place (where you clicked, to 0.1 m). |
-| **last** / **end** | The last of regular points, or a spread's end (10 m on at first). |
-| **spacing** | The distance between regular points, m. |
-| **label** | The point's label (a spread: its first point's); the next free one is offered. |
-| **description** | Free text. |
+![Where Add on span puts a point: on a span from the back structure to the ahead structure, a point placed by a fraction of the span's horizontal length, by a distance from the back structure, or by a station of the alignment; regular spacing repeats points from the first to the last every spacing; a spread is a load in N per metre between its start and its end](../images/tools/span-place.svg)
+
+*How a place on a span is given; regular points; a spread.*
+
+| Control | Unit | Default | Allowed | What it does — and what it changes |
+|---|---|---|---|---|
+| **User guide ↗** | — | — | — | This section. |
+| **point** / **object** / **spread** | — | point | spread only on a span, and not when editing | A bare point (a spacer's or a spread's end; a clamp can be put on it later); a point with its object; or a spread load between two new points. |
+| **place by** | — | distance on a span, fraction on a jumper | **fraction**, **distance**, **station** (a span whose structures stand on one alignment; else greyed) or **length along it** (a jumper) | How the place is written (drawing above); the place itself is kept when switching. |
+| **regular spacing** | — | unticked | not for a spread, not when editing | Points or objects repeated from **first** to **last**, every **spacing**; the number of places is shown under the fields. |
+| **at** / **first** / **start** | —, m, m, `st.` m | where you clicked, to 0.1 m | fraction 0 – 1; distance 0 – the span's horizontal length; length along 0 – the jumper's length; a station inside the span (refused, saying why, in a gap of the station equations) | The place: where the object's weight, ice and wind act on the wire, so the sag under it and the clearance there ([point loads](../theory/sagtension.md#point-and-distributed-loads), [FE](../theory/wirefe.md#point-loads-marker-balls-and-other-bodies)). |
+| **last** / **end** | as above | 10 m on from the first | as above | The last regular point, or the spread's end. |
+| **spacing** | m | 50 | 0.1 or more | The distance between regular points. |
+| **label** | — | the next free (`P1`…; a spread: its first point's) | unique on the section (jumper) | The point's name: spreads, spacers and taps name it. |
+| **description** | — | empty | free text | |
 
 For a **spread**:
 
-| Field | What it does |
-|---|---|
-| **template** | A spread template of the object library, or *own values*. |
-| **load** | Downward, N per metre of conductor (10 N/m at first). |
-| **load on** | **the whole bundle** (its subconductors share it) or **each subconductor** (the bundle carries the load × the bundle). On a bundle, the **whole bundle**'s load per metre is shown. |
+| Control | Unit | Default | Allowed | What it does — and what it changes |
+|---|---|---|---|---|
+| **template** | — | *own values* | the object library's spread templates | Fills in the load and what it is on. |
+| **load** | N/m | 10 | any (downward positive) | Downward, per metre of conductor between its start and end: the sag of the span and the tension of the section grow ([theory](../theory/sagtension.md#point-and-distributed-loads)). A value changed makes it *own values*. |
+| **load on** | — | the whole bundle | **the whole bundle**, **each subconductor** | Shared by the subconductors, or on each (the bundle carries the load × the bundle); on a bundle the **whole bundle**'s load per metre is shown. |
 
-For an **object**:
+For an **object** ([The objects](../theory/line-objects.md#the-objects)):
 
-| Field | What it does |
-|---|---|
-| **template** | One of the object library's point templates (marker balls, a light, a bird diverter, a weight, a tap clamp, a spacer clamp; typical values, to check), or *own values*. The first body template is offered. On a jumper, no spacer clamp (spacers join span points). |
-| **weight** | The whole bundle's, N — or one object's when *per subconductor* is ticked. |
-| **per subconductor** | Ticked: one on each subconductor of the bundle — drawn on each, its weight, ice and wind counted once per subconductor (the wind on each, without shielding: on the safe side). Not ticked: one object for the whole bundle. On a bundle, the **whole bundle**'s weight is shown (e.g. *120.0 N (4 × 30.0 N)*). The tap and spacer clamp templates come ticked. |
-| **advanced: kind, shape and sizes, drag** | Ticked: **kind** (**body**, hanging on the wire; **tap clamp**, a jumper starts there — on a span point or a jumper point; **spacer clamp**, an interphase spacer's end — on a span point only; **clamp (either)** — a hinge, forces only: see [Tap clamp or spacer clamp](../theory/line-objects.md#tap-clamp-or-spacer-clamp)), **shape** (point, sphere, cylinder — along the wire, across the line or vertical —, box, or given wind and ice areas) with its sizes, **drag** (its coefficient; 1: none given) and, for a clamp, its **clamp length**. A value changed from the template makes it *own values*. |
+| Control | Unit | Default | Allowed | What it does — and what it changes |
+|---|---|---|---|---|
+| **template** | — | the first body template | the object library's point templates (marker balls, a light, a bird diverter, a weight, a tap clamp, a spacer clamp: typical values, to check), or *own values*; on a jumper no spacer clamp | Fills in its weight, shape, sizes, drag and kind. |
+| **weight** | N | the template's | 0 or more | The whole bundle's — or one object's when *per subconductor* is ticked: the wire sags more under it. |
+| **per subconductor** | — | the template's (the clamps ticked) | — | Ticked: one on each subconductor — drawn on each, its weight, ice and wind counted once per subconductor (the wind on each without shielding: on the safe side, [On a bundle](../theory/line-objects.md#on-a-bundle)). Unticked: one for the whole bundle; on a bundle the **whole bundle**'s weight is shown (e.g. *120.0 N (4 × 30.0 N)*). |
+| **advanced: kind, shape and sizes, drag** | — | unticked | — | Shows the fields below. A value changed from the template makes it *own values*. |
+| **kind** | — | the template's | **body** (hangs on the wire); **tap clamp** (a jumper starts there); **spacer clamp** (an interphase spacer's end, span points only); **clamp (either)** | A clamp is a hinge, forces only ([Tap clamp or spacer clamp](../theory/line-objects.md#tap-clamp-or-spacer-clamp)). |
+| **shape** and its sizes | m, m² | the template's (switching: sphere 0.6; cylinder 0.25 × 0.6, along; box 0.3 × 0.2 × 0.4; areas 0.1 m² wind, 0.2 m² ice) | point, sphere (**diameter**), cylinder (**diameter**, **length**, **axis**: along the wire, across the line, vertical), box (**along**, **across**, **height**), areas (**wind area**, **ice surface**); sizes 0 – 100 | The area the wind blows on and the surface ice grows on ([wind](../theory/wind.md#strings-objects-spacers-jumpers-posts)): larger, more swing and sag in wind and ice. |
+| **drag** | — | 1 (none given) | 0.01 – 5 | The drag coefficient on its wind area. |
+| **clamp length** (clamp (either)) | m | 0 | 0 – 5 | The length of the clamp: the wire is straight through it. |
+| **Apply** (Enter) / **Cancel** (Escape) | — | — | refused, with the reason, while a value is wrong | One step, however many points it adds. |
 
 **Good to know**
 

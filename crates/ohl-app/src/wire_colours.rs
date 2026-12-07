@@ -285,11 +285,17 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plug
     let editable = r.model.can_edit();
     let mut open = true;
     let mut apply: Option<Apply> = None;
+    let mut said = None;
     egui::Window::new("Wire colours from a plugin")
         .id(egui::Id::new("wire-colours-from-plugin"))
         .open(&mut open)
         .default_width(600.0)
         .show(ctx, |ui| {
+            said = crate::help::guide_button(
+                ui,
+                "Wire colours from a plugin",
+                crate::guides::WIRE_COLOURS,
+            );
             ui.label(
                 egui::RichText::new(
                     "A plugin suggests a colour for each circuit and phase, and for each \
@@ -477,6 +483,9 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plug
                 }
             }
         });
+    if said.is_some() {
+        r.status = said;
+    }
     if !open {
         r.wire_colours.open = false;
     }

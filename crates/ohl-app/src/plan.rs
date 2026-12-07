@@ -733,7 +733,9 @@ impl PlanView {
                 {
                     why = Some(format!(
                         "{section} not solved in {}: {} — drawn dashed: {}",
-                        model.cases[k_case].case.name, drawn.reason, drawn.from
+                        model.case_name(k_case),
+                        drawn.reason,
+                        drawn.from
                     ));
                 }
                 let (w, col) = if selected {

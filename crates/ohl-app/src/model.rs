@@ -731,12 +731,12 @@ pub struct Model {
     /// state ([`crate::line_status`]) is read again when it, or
     /// `line_version`, changes.
     pub project_version: u64,
-    /// Sections drawn in their own weather cases (indices; the first one
-    /// is reported and picked), instead of the cases shown (Sections table).
-    pub display_cases: std::collections::BTreeMap<String, Vec<usize>>,
     /// The weather cases shown for the whole line (Display weather cases;
     /// empty: the case passed to the views).
     pub shown_cases: Vec<usize>,
+    /// The case "Each section's own case (Sections table)": solved once,
+    /// drawn by the per-section view ([`crate::own_case`]).
+    pub own: crate::own_case::OwnCase,
     /// The weather case of the copy clicked last, where several are drawn
     /// and it is not the one shown (highlighted in the views and the
     /// properties); `None`: the case shown.
@@ -1425,7 +1425,20 @@ pub struct ModelKept {
     /// once per reading of the libraries and when one changed on the
     /// disk, not at every edit).
     pub reference_part: ReferencePart,
+    /// The sections' display cases as indices of the weather cases, by
+    /// the line's version and the number of cases
+    /// ([`Model::display_cases`]).
+    display_cases: crate::kept::Kept<(u64, usize), std::sync::Arc<DisplayCases>>,
+    /// The sections with conditions of their own, by the line's version
+    /// and the number of cases ([`Model::has_own_conditions`]).
+    pub own_sections:
+        crate::kept::Kept<(u64, usize), std::sync::Arc<std::collections::BTreeSet<String>>>,
 }
+
+/// The sections' display cases as indices of the model's weather cases
+/// (section id → indices, the first first; names not among the cases left
+/// out: [`Model::display_unknown`]).
+pub type DisplayCases = std::collections::BTreeMap<String, Vec<usize>>;
 
 /// The reference fingerprint's structures' part with the libraries'
 /// revision it was kept for ([`ModelKept::reference_part`]).
@@ -1483,6 +1496,112 @@ impl Model {
             *m = Some((self.line_version, r.clone()));
         }
         r
+    }
+
+    /// The sections' display cases as indices of the weather cases (the
+    /// names saved with the line, [`ohl_line::Section::display_cases`];
+    /// decided 2026-12-06), kept by the line's version and the number of
+    /// cases (a merge or a new weather case file changes the line's
+    /// version too).
+    pub fn display_cases(&self) -> std::sync::Arc<DisplayCases> {
+        self.kept
+            .display_cases
+            .get((self.line_version, self.cases.len()), || {
+                std::sync::Arc::new(
+                    self.line
+                        .sections
+                        .iter()
+                        .filter_map(|s| {
+                            let ks: Vec<usize> = s
+                                .display_cases
+                                .iter()
+                                .filter_map(|n| self.cases.iter().position(|c| c.case.name == *n))
+                                .collect();
+                            (!ks.is_empty()).then(|| (s.id.clone(), ks))
+                        })
+                        .collect(),
+                )
+            })
+    }
+
+    /// Section `id`'s display settings (saved with the line, decided
+    /// 2026-12-06): its display cases by name and its display temperature
+    /// (°C), as one logged, undoable command — on a model without a
+    /// project to edit, on its line in memory only (gone when the line is
+    /// read again). What was done, or why not. (The Sections table edits
+    /// them through the section's editor; this is the tests' way.)
+    #[cfg(test)]
+    pub fn set_display(
+        &mut self,
+        id: &str,
+        cases: Vec<String>,
+        temperature: Option<f64>,
+    ) -> Result<String, String> {
+        if self.can_edit().is_ok() {
+            let mut s = self
+                .stored_line()
+                .and_then(|l| l.sections.iter().find(|s| s.id == id))
+                .ok_or_else(|| format!("no section {id}"))?
+                .clone();
+            s.display_cases = cases;
+            s.display_temperature_c = temperature;
+            let value = serde_json::to_value(&s).map_err(|e| e.to_string())?;
+            return self
+                .apply(
+                    &format!("section {id}: display settings"),
+                    ohl_session::Command::Put {
+                        kind: ohl_session::Kind::Section,
+                        id: id.to_owned(),
+                        value,
+                        ord: None,
+                    },
+                )
+                .map_err(|e| e.to_string());
+        }
+        let s = self
+            .line
+            .sections
+            .iter_mut()
+            .find(|s| s.id == id)
+            .ok_or_else(|| format!("no section {id}"))?;
+        s.display_cases = cases;
+        s.display_temperature_c = temperature;
+        self.line_version += 1;
+        crate::structure_reference::recheck(self);
+        Ok(format!(
+            "section {id}: display settings (in memory: no project to edit)"
+        ))
+    }
+
+    /// [`Model::set_display`] by the weather cases' indices (one out of
+    /// range: a name that is none of them), no display temperature.
+    #[cfg(test)]
+    pub fn display_at(&mut self, id: &str, ks: &[usize]) {
+        let names = ks
+            .iter()
+            .map(|&k| {
+                self.cases
+                    .get(k)
+                    .map_or_else(|| format!("no case {k}"), |c| c.case.name.clone())
+            })
+            .collect();
+        self.set_display(id, names, None).unwrap();
+    }
+
+    /// The sections' display case names not among the weather cases:
+    /// (section, name), in the line's order — listed where they are used,
+    /// nothing put in their place.
+    pub fn display_unknown(&self) -> Vec<(String, String)> {
+        self.line
+            .sections
+            .iter()
+            .flat_map(|s| {
+                s.display_cases
+                    .iter()
+                    .filter(|n| !self.cases.iter().any(|c| c.case.name == **n))
+                    .map(|n| (s.id.clone(), n.clone()))
+            })
+            .collect()
     }
 
     /// The line's alignments with the structures on them
@@ -2049,19 +2168,50 @@ impl Model {
                 .filter(|k| *k < self.cases.len())
                 .collect()
         };
+        // Each section's own: the case "Each section's own case" for a
+        // section with conditions of its own (its first display case, or a
+        // display temperature), then its further display cases (decided
+        // 2026-12-06: the first is no longer asked as a whole-line solve).
         let own = match self.cases_shown {
             CasesShown::AllSections => Vec::new(),
-            CasesShown::PerSection => self
-                .display_cases
-                .get(section)
-                .map(valid)
-                .unwrap_or_default(),
+            CasesShown::PerSection => {
+                let ks = self
+                    .display_cases()
+                    .get(section)
+                    .map(valid)
+                    .unwrap_or_default();
+                if self.has_own_conditions(section) {
+                    let first_known = self
+                        .line
+                        .sections
+                        .iter()
+                        .find(|s| s.id == section)
+                        .is_some_and(|s| !s.display_cases.is_empty());
+                    std::iter::once(crate::own_case::OWN_CASE)
+                        .chain(ks.into_iter().skip(usize::from(first_known)))
+                        .collect()
+                } else {
+                    ks
+                }
+            }
         };
         if !own.is_empty() {
             return own;
         }
         let shown = valid(&self.shown_cases);
         if shown.is_empty() { vec![case] } else { shown }
+    }
+
+    /// The line's case: the first weather case shown for the whole line
+    /// (else the first case) — the case the sections without conditions
+    /// of their own take in "Each section's own case (Sections table)";
+    /// none without weather cases.
+    pub fn line_case(&self) -> Option<usize> {
+        self.shown_cases
+            .iter()
+            .copied()
+            .find(|k| *k < self.cases.len())
+            .or_else(|| (!self.cases.is_empty()).then_some(0))
     }
 
     /// The weather cases shown for the whole line (at least one).
@@ -2139,7 +2289,7 @@ impl Model {
     /// else its shape in another weather case solved, else the straight
     /// chords between its wire points. None: solved (or not a section).
     pub fn unsolved_drawn(&self, section: &str, k: usize, side: usize) -> Option<UnsolvedDrawn> {
-        let solved = self.cases.get(k)?.drawn().nth(side)?;
+        let solved = self.solved(k)?.drawn().nth(side)?;
         let reason = solved
             .unsolved
             .iter()
@@ -2192,8 +2342,7 @@ impl Model {
 
     /// Section `section` as shown (its display case, else `case`).
     pub fn shape(&self, section: &str, case: usize) -> Option<&SectionShape> {
-        self.cases
-            .get(self.section_case(section, case))?
+        self.solved(self.section_case(section, case))?
             .shapes
             .iter()
             .find(|s| s.section == section)
@@ -2221,6 +2370,7 @@ impl Model {
     /// one source wind, from 90° and from 270°, both shown: each drawn
     /// once, decided 2026-11-16).
     pub fn mirror_wanted(&self, k: usize) -> bool {
+        // (The case "Each section's own case" has no mirror.)
         let Some(c) = self.cases.get(k) else {
             return false;
         };
@@ -2266,7 +2416,7 @@ impl Model {
         let mut out = Vec::new();
         for s in &self.line.sections {
             for k in self.section_cases(&s.id, case) {
-                let Some(c) = self.cases.get(k) else {
+                let Some(c) = self.solved(k) else {
                     continue;
                 };
                 let sides = by_case.entry(k).or_insert_with(|| {
@@ -2293,7 +2443,7 @@ impl Model {
         let mut out = Vec::new();
         for s in &self.line.sections {
             for k in self.section_cases(&s.id, case) {
-                let Some(c) = self.cases.get(k) else {
+                let Some(c) = self.solved(k) else {
                     continue;
                 };
                 for side in 0..c.drawn().count() {
@@ -2397,11 +2547,6 @@ impl Model {
         self.cases = cases.into_iter().map(Solved::pending).collect();
         self.line = line;
         self.now_in_step(false);
-        // Its reference state of each section's own case: the display
-        // cases it was solved in given back, and checked with them.
-        if crate::structure_reference::restore_own_cases(self) > 0 {
-            crate::structure_reference::display_cases_changed(self);
-        }
         Ok(())
     }
 
@@ -2614,7 +2759,10 @@ impl Model {
             .reference
             .as_ref()
             .is_some_and(|r| r.each_section)
-            .then(|| crate::structure_reference::own_cases(self));
+            .then(|| {
+                let line_case = self.line_case().and_then(|k| cases.get(k));
+                crate::structure_reference::conditions_of(&line, &cases, line_case)
+            });
         crate::structure_reference::check_kept(
             &mut line,
             &library,
@@ -3209,8 +3357,8 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         routes_cache: Default::default(),
         kept: Default::default(),
         editing,
-        display_cases: Default::default(),
         shown_cases: vec![0],
+        own: Default::default(),
         selection_case: None,
         result_case: None,
         selected_also: Vec::new(),
@@ -3247,8 +3395,11 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
     // The line is the session's resolved: in step (O42).
     model.now_in_step(false);
     // The sections' display cases of a reference state of each section's
-    // own case (not saved with the project): taken back from its state.
-    crate::structure_reference::restore_own_cases(&mut model);
+    // own case kept by a project of before 2026-12-06 (not saved with the
+    // line then): written into the sections once (one logged command).
+    if let Some(said) = crate::structure_reference::restore_own_cases(&mut model) {
+        model.log.push(said);
+    }
     // The project lines this user showed (those that still exist).
     for name in shown_lines {
         if model

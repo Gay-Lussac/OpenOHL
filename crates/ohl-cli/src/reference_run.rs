@@ -11,7 +11,14 @@
 //! checkable is never used — said. `ohl line --solve-reference CASE`
 //! solves one (at calculation level 3, or 4 when the line's setting or
 //! `--structures-as` is full) for the run, and `--save-reference
-//! FILE` writes the line with it.
+//! FILE` writes the line with it. `--solve-reference "each section's own
+//! case"` solves the reference of that name (decided 2026-12-06: each
+//! section in its own conditions from the Sections table — its first
+//! display case, else still air without ice, its conductor temperature
+//! replaced by its display temperature; a section with neither refused,
+//! listed), and `--keep-reference USER` keeps the state solved in the
+//! project (one logged, undoable command as USER), as Solve and keep does
+//! in OHL-Design.
 
 use std::path::Path;
 use std::sync::Mutex;
@@ -97,6 +104,14 @@ pub(crate) fn check(
     print_note(line);
 }
 
+/// Whether `case` names the reference of each section's own case
+/// (`"each section's own case"`, any letter case; the name of the window's
+/// choice too).
+pub(crate) fn is_each_section(case: &str) -> bool {
+    let c = case.trim().to_lowercase();
+    c == ohl_loads::reference::EACH_SECTION_CASE || c == "each section's own case (sections table)"
+}
+
 /// Prints the line's reference note.
 fn print_note(line: &Line) {
     if let Some(n) = line.reference_note() {
@@ -120,24 +135,51 @@ pub(crate) fn solve(
     case: &str,
     use_it: bool,
     save: Option<&Path>,
+    keep: Option<(&Path, &str)>,
 ) -> Result<(), String> {
-    let solved = ohl_loads::reference::solve_reference(
-        line,
-        library,
-        types,
-        sections,
-        weather,
-        case,
-        &ohl_wirefe::default_fe_budget(),
-        None,
-        None,
-    )
+    let each = is_each_section(case);
+    let mut weather = weather.to_vec();
+    let solved = if each {
+        // Each section in its own conditions (the Sections table's, saved
+        // with the line): no line's case for the sections without — they
+        // are refused, listed.
+        let own = ohl_loads::reference::section_conditions(line, &weather, None);
+        for note in own.notes() {
+            println!("note: {note}");
+        }
+        weather.clone_from(&own.weather);
+        ohl_loads::reference::solve_reference_each_section(
+            line,
+            library,
+            types,
+            sections,
+            &own.weather,
+            &own.own,
+            &ohl_wirefe::default_fe_budget(),
+            None,
+            None,
+        )
+    } else {
+        ohl_loads::reference::solve_reference(
+            line,
+            library,
+            types,
+            sections,
+            &weather,
+            case,
+            &ohl_wirefe::default_fe_budget(),
+            None,
+            None,
+        )
+    }
     .map_err(|e| format!("reference case \"{case}\": {e}"))?;
+    let weather = &weather[..];
     let s = &solved.state;
     println!(
-        "reference case \"{case}\" solved at calculation level {} in {:.1?} (structures set up \
+        "reference {} solved at calculation level {} in {:.1?} (structures set up \
          {:.1?}, coupled solve {:.1?} in {} passes; deflected bodies {:.1?}): {} points of {} \
          structures moved, {} structures as drawn",
+        s.named(),
         s.level,
         solved.setup + solved.solve + solved.drawing,
         solved.setup,
@@ -175,8 +217,25 @@ pub(crate) fn solve(
     for f in &solved.bodies_failed {
         println!("  body not drawn deflected: {f}");
     }
-    let mut reference = StructureReference::new(case);
+    let mut reference = if each {
+        StructureReference::each_section()
+    } else {
+        StructureReference::new(case)
+    };
     reference.state = Some(solved.state);
+    if let Some((project, user)) = keep {
+        let mut session = ohl_session::Session::open(project)
+            .map_err(|e| format!("{}: {e}", project.display()))?;
+        let command = session.reference_command(Some(reference.clone()));
+        let applied = session
+            .apply(user, command)
+            .map_err(|e| format!("{}: {e}", project.display()))?;
+        println!(
+            "reference state kept in {} (log entry {}, as {user}; undo it like any edit)",
+            project.display(),
+            applied.seq
+        );
+    }
     line.reference = Some(reference);
     if let Some(path) = save {
         std::fs::write(path, line.to_json()).map_err(|e| format!("{}: {e}", path.display()))?;

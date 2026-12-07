@@ -87,8 +87,12 @@ pub use ohl_line::route::{AT_VERTEX, Plane, direction_at, plan_length};
 pub struct Placed {
     /// Its plane.
     pub plane: Plane,
-    /// Its station on the alignment (a structure's: where it projects).
+    /// Its station on the alignment (a structure's: where it projects):
+    /// the distance from the alignment's first point, m.
     pub station: f64,
+    /// That station as shown (the alignment's start station and station
+    /// equations, [`ohl_line::Stationing::shown`]), m.
+    pub shown: f64,
     /// The alignment's length, m.
     pub length: f64,
     /// At an angle point of the alignment (a station cut along the
@@ -118,6 +122,7 @@ pub fn place(
             Ok(Placed {
                 plane: p.plane,
                 station: p.station,
+                shown: view.stationing.shown(p.station),
                 length: p.length,
                 angle_point: p.angle_point,
             })
@@ -143,6 +148,7 @@ pub fn place(
                     ahead,
                 },
                 station,
+                shown: view.stationing.shown(station),
                 length,
                 angle_point: false,
             })
@@ -292,7 +298,7 @@ pub fn contents(model: &Model, case: usize, plane: &Plane, depth: f64, width: f6
         let color = crate::scene::rgb(&line.section_color(sec));
         let label = wire_label(sec);
         for k in model.section_cases(&sec.id, case) {
-            let Some(c) = model.cases.get(k) else {
+            let Some(c) = model.solved(k) else {
                 continue;
             };
             for solved in c.drawn() {
@@ -812,13 +818,15 @@ impl CutView {
         })
     }
 
-    /// Where the cut is, in words: "structure T3" or "station 0+155.0".
+    /// Where the cut is, in words: "structure T3" or "station 0+155.0"
+    /// (as shown along the alignment; not placed: the distance from its
+    /// first point).
     pub fn place_text(&self) -> String {
         match &self.spec.at {
             At::Structure(id) => format!("structure {id}"),
             At::Station(s) => format!(
                 "station {}",
-                ohl_drawing::format_station(self.placed.as_ref().map_or(*s, |p| p.station))
+                ohl_drawing::format_station(self.placed.as_ref().map_or(*s, |p| p.shown))
             ),
         }
     }
@@ -1349,11 +1357,11 @@ fn panel_ui(
     let at = match &view.spec.at {
         At::Structure(id) => format!(
             "structure {id} (station {})",
-            ohl_drawing::format_station(placed.station)
+            ohl_drawing::format_station(placed.shown)
         ),
         At::Station(_) => format!(
             "station {}{}",
-            ohl_drawing::format_station(placed.station),
+            ohl_drawing::format_station(placed.shown),
             if placed.angle_point {
                 " (alignment point: along the bisector)"
             } else {
@@ -1623,8 +1631,12 @@ pub struct Dialog {
     pub at_structure: bool,
     /// The alignment of the station.
     pub alignment: String,
-    /// The station typed, m.
+    /// The station typed: the distance from the alignment's first point
+    /// (shown and typed as the station shown, [`crate::stations`]), m.
     pub station: f64,
+    /// Why the station last typed was refused (in a gap of the station
+    /// equations).
+    pub station_error: Option<String>,
     /// The structure chosen.
     pub structure: Option<String>,
     /// The search text of the structure list.
@@ -1669,6 +1681,7 @@ impl Dialog {
             at_structure: false,
             alignment,
             station: 0.0,
+            station_error: None,
             structure: None,
             search: String::new(),
             depth: DEFAULT_DEPTH,
@@ -1808,33 +1821,33 @@ pub fn dialog_ui(
             ui.end_row();
             if !d.at_structure {
                 ui.label("Station");
-                let length = views
-                    .iter()
-                    .find(|v| v.id == d.alignment)
-                    .map_or(0.0, |v| plan_length(&v.centreline(line)));
+                let view = views.iter().find(|v| v.id == d.alignment);
+                let length = view.map_or(0.0, |v| plan_length(&v.centreline(line)));
+                let st = view.map(|v| v.stationing.clone()).unwrap_or_default();
                 ui.horizontal(|ui| {
-                    crate::style::field(
-                        ui,
-                        egui::DragValue::new(&mut d.station)
-                            .range(0.0..=length.max(0.0))
-                            .speed(1.0)
-                            .max_decimals(2)
-                            .suffix(" m"),
-                    )
-                    .on_hover_text(
-                        "From the alignment's start; the plane is perpendicular to the \
-                         alignment there (at an alignment point: along the bisector)",
-                    );
+                    crate::stations::field(ui, &mut d.station, &st, length, &mut d.station_error)
+                        .on_hover_text(
+                            "As shown along the alignment (its start station and station \
+                             equations, Alignments table); the plane is perpendicular to the \
+                             alignment there (at an alignment point: along the bisector). A \
+                             station in a gap of the equations is refused",
+                        );
                     ui.label(
                         egui::RichText::new(format!(
-                            "{} of {}",
-                            ohl_drawing::format_station(d.station),
-                            ohl_drawing::format_station(length)
+                            "{} (from {} to {})",
+                            crate::stations::text(&st, d.station),
+                            crate::stations::text(&st, 0.0),
+                            crate::stations::text(&st, length)
                         ))
                         .weak(),
                     );
                 });
                 ui.end_row();
+                if let Some(e) = &d.station_error {
+                    ui.label("");
+                    ui.colored_label(ui.visuals().error_fg_color, e);
+                    ui.end_row();
+                }
             }
             ui.label("Depth ±");
             crate::style::field(

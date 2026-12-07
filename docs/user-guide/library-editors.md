@@ -1,0 +1,163 @@
+# Library editors
+
+*Built, in active development (not approved yet).* The **Structures**,
+**Sections** and **Criteria** menus of OHL-Design open a page for each
+library the line reads: the **wire library** (`.ohlw`), the **insulator
+library** (`.ohli` assemblies), the **structure library** (`.ohls` structure
+types), the **weather cases** (`.ohlwc`) and the **load cases** (`.ohllc`).
+Each page edits the library's files field by field, checked as you type;
+**Save** writes them into the project and the line follows. The button at
+the top of each page (*Wires library: user guide ↗*, *Insulators library:
+user guide ↗*, …) opens that library's section below.
+
+![The Wires library page on the example line: its user guide button, the file chosen, Save, Browse…, New file…, Export…, the line saying what the model reads; on the left Add, Duplicate, Delete and the wire types; on the right the wire type's model, the Bimetallic conductor tick, the behaviour above the transition, what the model needs with Add them, and its fields with their units — id, name, kind, source, diameter, mass per length, rated tensile strength, the outer strands' and the core's area, modulus, thermal expansion and strands](../images/structures/library-wires.png)
+
+*The Wires library on the example's wire file (typical published values,
+not for design).*
+
+## The page, control by control
+
+The same on every library page, left to right along the top.
+
+| Control | Default | What it does |
+|---|---|---|
+| ***Library*: user guide ↗** | — | Opens this library's section of this page. |
+| the **file** list | the file the model reads | The library's files (in a project: the project's own; else the files given, next to the line, or the default folders). Choosing one opens it. Greyed out while there are changes: **Save** or **Discard** first. *choose a file…* when none is open. |
+| **Save** | — | Writes the file (greyed out without changes, or while the file does not read: the error is shown under the line). In a project the file goes into the project. After saving the model reads its libraries again, resolves the structure types and solves every weather case: what uses the library follows. |
+| **Discard** (with changes) | — | Drops the changes: the file as saved. ***** unsaved** beside it; a page with changes shows * on its tab and does not close. |
+| **Browse…** | — | A `.ohlw` / `.ohli` / `.ohls` / `.ohlwc` / `.ohllc` file from anywhere on the computer; in a project it is copied into the project. While the library is empty it starts at the examples shipped with OpenOHL (`libraries/cables`, `libraries/insulators`, the starter template's structure types, weather and load cases: **invented or typical values, not for design**). |
+| **New file…** | — | A new file from a template, under the name chosen (in a project: in the project). |
+| **Export…** (without changes) | — | Writes a copy of the file open where you choose: to share it, or to compare it with other data. **File › Export › Libraries…** writes them all. |
+| **Use for the model** (a file the model does not read yet) | — | The model reads this file: the wire library or the weather or load case file itself; the folder of an insulator or structure type file. The model is solved again. A wire library without every wire type the line uses is refused (the wire types missing are named) and the model keeps its own. |
+| the line under the buttons | — | What the model reads (*the project's own files (kept in the project; Export… to share one)*, else the folder), and that values are written with their units. |
+| **Add**, **Duplicate**, **Delete** (wires, weather cases) | — | The items of the file, listed on the left: a new one from the template, a copy of the one selected, or the one selected removed. A click on an item opens its fields. Under the list, the file's own fields (its `format`, `version`, `name`). |
+| each **field** | as written in the file | Shown as written, with its units (`"28.1 mm"`, `"55 GPa"`, `"-5 °C"`); numbers and lists as TOML (`23e-6`, `["clearance", "loads"]`). A table of fields (a wire's `outer`, `core`) is edited inline. Hover the name for what it means. |
+| **🗑** beside a field | — | Removes the field. Greyed out for the fields the item or its model needs. |
+| **add a field…** | — | Offers the fields of that kind not yet given, each with an example and its meaning. |
+
+The file is checked as you type with the library's own reader; the error
+is shown under the line and **Save** waits until the file reads. Comments
+and the file's layout are kept. An empty library says so on its page
+(*The wires library is empty.*), with **Browse…** and **New file…**; where
+a wire type is chosen (a section's or a jumper's window) and the wire
+library is empty, the window says so with **Open the wires library**; the
+Structure loads page without a load case file says so with **Open the
+Load cases library**.
+
+**A project keeps its libraries.** The wire library, the structure types,
+the insulator assemblies, the weather and load case files, the structure
+models (`.ohlfe`) and poles (`.ohlp`), the cross-section library
+(`.ohlsec`: [Cross-section library](section-library.md)), the bolt
+libraries (`.ohlb`: [Structure library](structure-library.md)), the
+clearance rules (`.ohlr`), galloping parameters (`.ohlg`), thermal ambient
+cases (`.ohlta`) and unit costs (`.ohlcost`) are stored in the project file
+(`.ohl`), so the project alone is everything needed to open it elsewhere.
+Opened the first time, each kind the project does not hold yet is copied
+into it from where it was read (the files given, next to the project, or
+the default folders; structure models and poles from the structure
+folder, the bolt libraries from the `Bolts/` folder in the structure
+folder, the cross-section library from the `Sections/` folder next to the
+project, else the `.ohlsec` files next to it — never the shipped example;
+the others from next to the project); the line's structure checks (**fe**)
+use the project's cross-section library, and the project's bolt libraries
+are written to `Bolts/` beside the structure types, where OHL-Structure
+(**Edit…** on a structure) and the structure checks read a structure's
+bolts — a bolt library imported there in OHL-Structure goes into the
+project; a library given on the command line (`--library`, `--structures`,
+`--insulators`; `--weather` adds its file) replaces the project's. Every
+save of a library page or of the weather case table goes into the project.
+**File › Export › Libraries…** writes them all as files into a folder (a
+folder per kind; structure models, poles and the bolt libraries — in
+`structures/Bolts/` — with the structure types, so the exported
+`structures` folder opens in OHL-Structure with its bolts). A user who may
+not change the project (a viewer) reads the libraries from their files as
+before. (The model reads working copies in a temporary folder; the
+project is what is kept.)
+
+## The wire library
+
+**Structures › Wires library** (`.ohlw`): the wire types — their
+diameter, mass, strength, the outer strands' and the core's area, modulus
+and expansion, the stress-strain and creep curves, the electrical data.
+Every field and its meaning: [Wire library files](wire-library.md).
+
+A wire type, on the right of its list, starts with three controls of its
+own:
+
+| Control | Default | Allowed | What it does — and what it changes |
+|---|---|---|---|
+| **model** | the file's `model` (a new wire type: Nonlinear) | **Nonlinear** (polynomials for the initial and creep behaviour of the outer and core materials), **Linear elastic, permanent stretch due to creep proportional to the creep weather case tension**, **Linear elastic, permanent stretch due to creep given as a temperature increase** | How the wire stretches under tension, temperature and time ([Wire models](wire-library.md#wire-models); theory: [Non-linear stress-strain and creep](../theory/sagtension.md#non-linear-stress-strain-and-creep), [Change of state](../theory/sagtension.md#change-of-state)). Choosing one adds the fields it needs (the outer and core curves with their creep curves, or the creep temperature shift and its tension) with **example values** to replace by the data sheet's; fields it does not use are hidden (kept in the file). Every sag and tension of the wire changes with it. |
+| **Bimetallic conductor (outer strands and a core)** | ticked when the file has a core | — | A core with its own data (steel, a composite). Unticked, the core goes. |
+| **above the transition** (bimetallic) | the line's choice | **The line's choice** (Line › Criteria › Bimetallic conductor model), **Outer strands do not take compression at high temperature (bird cage)**, **Outer strands can go into compression at high temperature**, **Gap type** (the knee point is each section's stringing temperature; above it the core alone; valid only for conductors installed on the core) | What the outer strands do above the temperature where they stop carrying tension: the hot sags change ([Bimetallic wires above the knee point](../theory/sagtension.md#bimetallic-wires-above-the-knee-point), [Gap-type conductors](../theory/sagtension.md#gap-type-conductors)). A virtual stress is the actual stress × A_o / A_t (outer strands' area over the total area). |
+| *this model needs: …* **Add them** | — | — | Adds the fields the model needs and the file lacks, with example values. |
+
+Under the fields: **Tension against strain** — the wire's curves drawn
+from the file as edited (what each curve is: [The
+graph](wire-library.md#the-graph)).
+
+| Control | Unit | Default | Allowed | What it does |
+|---|---|---|---|---|
+| **at** | °C | the curves' reference temperature | −60 – 250 | The temperature the curves are drawn at (the thermal strain shifts them). Only the drawing changes. |
+| **reference** | — | — | — | Back to the curves' reference temperature. |
+
+A wire type that does not read is *not drawn*, with why.
+
+## The insulator library
+
+**Structures › Insulators library** (`.ohli`): the insulator assemblies the
+strings name — kind (suspension, strain, V, post), length, weight, wind
+area, stiffness, limits, the volumes on the string. One file per assembly;
+the file list chooses it; its fields as above. Every field: [Insulator
+assemblies](structure-library.md#insulator-assemblies-ohli); the volumes
+are built in the [String builder](string-builder.md); the project's strings
+written inline are taken into the library with [Put the project's strings
+in a library](structure-library.md#put-the-projects-strings-in-a-library).
+A string naming an assembly takes its weight, wind area and stiffness from
+it ([Strings hanging from strings](../theory/wirefe.md#strings-hanging-from-strings),
+[Sections: sagging and clamping](../theory/wirefe.md#sections-sagging-and-clamping)).
+
+![The Insulators library page on the example's two invented assemblies with volumes: the file chosen, the assembly's fields — format, version, id, name, kind, source, length, weight, axial stiffness, wind area, twist —, add a field… and its shape list (6)](../images/structures/library-insulators.png)
+
+## The structure library
+
+**Structures › Structure library** (`.ohls`): the structure types. One file
+per type; two views of it, chosen at the top:
+
+| Control | Default | What it does |
+|---|---|---|
+| **Fields** | on | The file's fields (format, version, id, name, kind, source, …) and below them its **point**, **wire**, **string** and **attachment** lists (opened with ▸: add, duplicate, remove). What is edited in OHL-Structure is named (*Also in the file, edited in OHL-Structure: capacity, wind, analysis, material, section, node, member, load, load_case, extension*). |
+| **Structure** | — | The [structure screen](structure-screen.md): the tables of attachment points, strings, wire points and sets on the left, the structure in 3D on the right. |
+| **Open this type in OHL-Structure…** (Fields; greyed out with changes) | — | Opens the type in [OHL-Structure](structure-app.md), its own window, for its body and design (joints, members, sections, materials, generators, the pole, extensions, load cases). Saved there, the line follows. The type alone, without loads: for a placed structure's loads use **Open in OHL-Structure…** on that structure. |
+
+![The Structure library page on the example's ext-02 type, Fields chosen: the file's fields with their 🗑, add a field…, the note naming what is edited in OHL-Structure, and the point, wire, string and attachment lists](../images/structures/library-structures.png)
+
+Every field and how a type is placed in the line: [Structure
+types](structure-library.md#structure-types-ohls); its detail level:
+[Detail levels](structure-library.md#detail-levels).
+
+## The weather case library
+
+**Criteria › Weather cases library** (`.ohlwc`): the weather cases the line
+is solved in — temperature, wind, ice, their tags. The list on the left
+holds the cases (**Add**, **Duplicate**, **Delete**); under it the file's
+own fields. Every field: [Weather cases](weather.md); how a case loads a
+wire: [Weather loads](../theory/sagtension.md#weather-loads), [Weather
+cases in the calculations](../theory/sagtension.md#weather-cases-in-the-calculations).
+
+![The Weather cases library page on the example's file: the cases everyday, max temperature, glaze ice, rime ice + wind and high wind; the file's own fields format, version and name; the case selected with its name, tags and temperature, and add a field…](../images/structures/library-weather-cases.png)
+
+Weather cases are the model's case file, not a library of the project: the
+Weather cases table (Line › Criteria) edits the same file. Without a case
+file (the default 15 °C case), make one here (**New file…**) and choose
+**Use for the model**.
+
+## The load case library
+
+**Criteria › Load cases library** (`.ohllc`): the load cases the structure
+loads are computed in. Two views: **Form** (each case in plain sections —
+its weather, the wires removed or broken, the wind, ice and snow on the
+structures, its factors) and **Fields (expert)** (the file's fields as
+written, comments kept; the form rewrites the file with OpenOHL's writer,
+comments not kept). Its **Load cases library: user guide ↗** opens its own
+page, setting by setting: [The Load cases library](load-case-library.md); every field: [Load case
+files](loads.md#load-case-files-ohllc).

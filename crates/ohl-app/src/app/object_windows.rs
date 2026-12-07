@@ -21,6 +21,13 @@ pub struct DisplayWindow {
 /// sides (decided 2026-11-16: no side to choose; [`crate::model::as_shown`],
 /// [`crate::model::mirror_case`]). Apply (Enter) shows them; display only
 /// — this user's choice.
+/// The page and section the Angles around structures window's **user
+/// guide ↗** opens.
+pub const ANGLES_HELP: (&str, &str) = (
+    "user-guide/angles-around-structures",
+    "angles-around-structures",
+);
+
 /// Line › Structures › Angles around structures: which angle means ahead. Angles
 /// in plan around a structure turn clockwise seen from above.
 pub(super) fn angles_window(ctx: &egui::Context, r: &mut Ready) {
@@ -34,6 +41,7 @@ pub(super) fn angles_window(ctx: &egui::Context, r: &mut Ready) {
         .collapsible(false)
         .resizable(false)
         .show(ctx, |ui| {
+            crate::help::guide_button(ui, "Angles around structures", ANGLES_HELP);
             ui.label(
                 "Angles in plan around a structure — the direction of a string, the compass of \
                  the structure window — turn clockwise seen from above. Which angle means ahead \
@@ -108,7 +116,9 @@ pub(super) fn display_window(ctx: &egui::Context, r: &mut Ready) {
     let (mut apply, mut cancel) = (false, false);
     let window = tool_window(r, "display-cases", "Display weather cases");
     let panel = crate::dockable::Panel::DisplayCases;
+    let mut said = None;
     let shown = crate::dockable::show(ctx, panel, panel.name(), window, None, |ui| {
+        said = crate::help::guide_button(ui, "Display weather cases", crate::guides::DISPLAY_CASES);
         ui.radio_value(
             &mut w.mode,
             CasesShown::AllSections,
@@ -140,14 +150,42 @@ pub(super) fn display_window(ctx: &egui::Context, r: &mut Ready) {
                 });
             });
         });
-        ui.radio_value(
-            &mut w.mode,
-            CasesShown::PerSection,
-            "Each section's display weather case (Sections table)",
-        )
-        .on_hover_text(
-            "Sections without one: the cases ticked above (the first one when none is ticked)",
-        );
+        ui.horizontal(|ui| {
+            ui.radio_value(
+                &mut w.mode,
+                CasesShown::PerSection,
+                crate::own_case::OWN_CASE_NAME,
+            )
+            .on_hover_text(
+                "Each section in its own conditions from the Sections table, all in one \
+                     solve; sections without: the cases ticked above (the first one when none \
+                     is ticked)",
+            );
+            crate::check_help::question(ui, crate::own_case::HELP);
+        });
+        if w.mode == CasesShown::PerSection {
+            let own = &r.model.own;
+            let said = if let Some(t) = own.solving_for() {
+                format!("being solved… {:.0} s", t.as_secs_f64())
+            } else if let Some(e) = &own.error {
+                format!("not solved: {e}")
+            } else if own.solved.ready {
+                format!(
+                    "solved in {:.1} s; {} different case(s) over {} sections",
+                    own.seconds,
+                    own.conditions.different(),
+                    r.model.line.sections.len()
+                )
+            } else {
+                "solved when shown".to_owned()
+            };
+            ui.indent("own-case", |ui| {
+                ui.label(egui::RichText::new(said).small().weak());
+                for note in own.conditions.notes() {
+                    ui.label(egui::RichText::new(note).small().weak());
+                }
+            });
+        }
         ui.separator();
         ui.label(
             egui::RichText::new(
@@ -181,6 +219,9 @@ pub(super) fn display_window(ctx: &egui::Context, r: &mut Ready) {
     cancel |= shown == crate::dockable::Shown::Closed;
     apply |= ctx.input(|i| i.key_pressed(egui::Key::Enter));
     cancel |= ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    if said.is_some() {
+        r.status = said;
+    }
     if apply {
         let mut cases: Vec<usize> = (0..w.ticks.len()).filter(|k| w.ticks[*k]).collect();
         if cases.is_empty() {

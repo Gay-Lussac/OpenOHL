@@ -10,6 +10,53 @@ clearances](../user-guide/desktop-app.md#vertical-and-radial-clearances)
 and [`ohl zones`](../user-guide/terrain.md#vertical-and-radial-clearances-without-the-window-ohl-zones).
 Every clearance is to the conductor's surface ([Clearance](../user-guide/terrain.md#clearance)).
 
+## The weather cases and the solve
+
+*The windows' rules' **Weather cases** and **Calculation**, **Solved
+by** (5 Model) and **Use local conditions** (the footer).*
+
+A rule names the weather cases it applies in (names, `*` and `?`
+wildcards; none: every case of the project). A run solves each case some
+rule names, and only those, as the rest of OHL-Design solves the line
+([Sag-tension](sagtension.md)): each section by its own calculation (a
+wire condition — initial, after creep, after load, maximum sag — and a
+method, ruling span or finite elements), unless the rule gives its own
+**Calculation** or the window **Solved by** one method for every
+section; the rule's calculation wins over the window's method, which
+wins over the section's own. Each case is solved once per calculation
+the rules ask, each distinct case once ([Shared solves](#shared-solves)).
+**Use local conditions** puts the structures' local wind, snow and ice
+factors on their spans before the solve
+([Local conditions](../user-guide/weather.md#local-conditions)).
+
+**Which cases to name is the design code's.** The program names none and
+holds no value of its own; the cases a code asks for are, e.g.:
+
+- EN 50341-1:2001, 5.4.2.2.1 (p. 82): "All vertical clearances shall be
+  based on the maximum continuous service temperature"; 5.4.2.2.2 and
+  5.4.2.2.4 (pp. 82–83): the ice load and combined wind and ice as the
+  national annex defines them; 5.4.2.2.3 (p. 83): three wind cases —
+  still air, the three-year wind and the fifty-year wind — and the
+  external clearances to be met from still air up to the design wind
+  load (hence every position between: the swing arc or the steps);
+- the Swiss LeV (SR 734.31), Art. 34 para. 1: the ground clearances of
+  Annex 3 both at the largest sag and with the wind's swing; Art. 47
+  para. 1: the largest sag at a conductor temperature of 40 °C, or at
+  0 °C with an evenly spread additional load of at least 20 N/m without
+  wind.
+
+**NOT ON THE SAFE SIDE — the structures rigid.** The wire solve holds
+every structure rigid: what is left out is the structure giving under
+the wires' pull (its flexibility, levels 3 and 4 of the calculation
+level). A structure that bends towards a span lets that span's wires hang
+lower, so a clearance below them can be smaller than shown. The wire
+tensions, string checks and structure loads take the calculation level;
+the clearance checks do not yet, and every result says so (on a line at
+level 3 or 4 naming that level). Safe: keep a margin on the distances of
+the spans next to flexible structures, or check those spans with the
+structures' deflection in hand ([Structure flexibility in the line
+solve](structure-flexibility.md)).
+
 ## The two measures
 
 - **Vertical**: a target (a LiDAR point, the ground) within the zone's
@@ -170,6 +217,90 @@ exactly as to the surface of the checks. A name the project does not
 hold is noted and its rule is not checked: never passed silently. The
 thermal limit refuses to run instead ([Thermal
 rating](thermal.md#maximum-operating-temperature-from-clearance)).
+
+## Targets and how far points are read
+
+*A rule's **Targets**, the windows' **Ignore LiDAR points farther than …
+m from the wires** (5 Model) and the time limit before Run.*
+
+A rule's targets are the ground — the terrain surface of the checks, or
+a TIN layer of the project by name — and/or the LiDAR points of its
+classes (`roles`: the classes of the class scheme with that role). The
+points are read again from the point cloud for every run, only those of
+the rules' classes within each rule's **reach** of the wires:
+
+\\[ \text{reach} = \min\big(\max(c_{\max} + s_m,\ w_{\max}),\ D\big) \\]
+
+with \\( c_{\max} \\) the rule's largest distance at its wires' voltages
+(and altitude), \\( s_m \\) the search margin (5 m, the line's
+`clearance_search_margin`), \\( w_{\max} \\) the widest zone or screen
+band of the rule, and \\( D \\) the window's **Ignore LiDAR points
+farther than** (none: no cap). Every wire position and the swing band
+count (`zone::run_zone_check`, the parts' index).
+
+- **Within the reach** every point of the classes is compared: a smaller
+  \\( D \\) never changes a clearance it reaches.
+- **NOT ON THE SAFE SIDE — a distance \\( D \\) below a rule's distance.**
+  What is left out: the points between \\( D \\) and \\( c_{\max} \\)
+  from the wires (measured vertically, also those beside the wire beyond
+  \\( D \\) in a zone wider than it: the need is
+  \\( \max(c_{\max}, w_{\max}) \\); a screen reports every height, so
+  any \\( D \\) leaves some out). Why it can be unsafe: a point there is
+  nearer than the rule asks and is not found, so a nearer obstacle is not
+  reported. What makes it safe: \\( D \\ge c_{\max} \\) (and
+  \\( \ge w_{\max} \\) vertically), or no \\( D \\); the search
+  margin only adds points that cannot break a rule, so it is not needed
+  for this. **Said** (decided 2026-12-06): in orange under the setting
+  before Run (\\( c_{\max} \\) at the line's voltages, its altitude term
+  at the line's highest structure point) and as a note in the results
+  (\\( c_{\max} \\) of each wire checked at its own highest point), the
+  largest need and its rule named (`zone::search_short`,
+  `zone::search_note`); \\( D \\) is kept as given.
+- **NOT ON THE SAFE SIDE — only what was scanned** (radial and vertical
+  point rules): the distance is to the points the cloud holds; a part of
+  an object the scan missed (a wall, a roof edge, a thin object) is not
+  measured and can be nearer. Safe: draw such objects, or check them on
+  site; for tall objects below a vertical rule, *down to the ground*
+  ([above](#down-to-the-ground-a-wire-beside-a-tall-object)).
+- **Exit clause**: a run stops at its time limit, 900 s and 20 s more per
+  million LiDAR points of the rules' classes (`zone_run::time_limit`),
+  said before Run and when it is reached; Stop frees the window at once,
+  the previous results kept.
+
+## The rule's distance
+
+*A rule's **Distance** and **Voltages**: one distance, **Table by
+voltage** or **Base + per kV**.*
+
+The distance \\( c \\) a rule asks for at a wire of nominal voltage
+\\( U \\) (kV; 0 for an earthed wire):
+
+- **One distance**: \\( c \\);
+- **Table by voltage**: rows \\( (U_i, c_i) \\) "up to \\( U_i \\)": the
+  first row whose \\( U_i \ge U \\); a wire whose voltage is above the
+  last row stops the run before any check, naming the rule (never a
+  silent pass);
+- **Base + per kV**: \\( c = c_0 + k\,(U - U_0) \\) above \\( U_0 \\)
+  (`above_kv`), else \\( c_0 \\);
+
+then grown with the altitude where the rule says so
+([below](#distances-growing-with-the-altitude)). The clearance found is
+to the conductor's surface; a finding is a clearance below \\( c \\).
+**Voltages** narrows the wires a rule takes (none ticked: every wire, each
+at its own voltage).
+
+The program holds **no distance of its own**: the user gives each from
+the regulation. The forms follow how codes give them, e.g. EN
+50341-1:2001 composes an external clearance of the electrical distance
+\\( D_{el} \\) (5.3.5, p. 76; Table 5.5, p. 80) and a further distance
+for persons and vehicles — Table 5.4.4 (p. 85): 5 m + \\( D_{el} \\) to
+the ground in open country —, and the Swiss LeV, Annex 3, a base plus
+0.01 m per kV of nominal voltage (e.g. 7 m + s vertically over the
+ground for a regular high-voltage line, s = 0.01 m per kV): **Base + per
+kV** with \\( U_0 = 0 \\). The vertical windows' and the radial windows'
+distances are two rules, as the codes distinguish the vertical and the
+direct (shortest) distance (EN 50341-1, 5.4.1, p. 81; LeV, Annex 3:
+*Vertikalabstand*, *Direktabstand*).
 
 ## Distances growing with the altitude
 
@@ -374,6 +505,26 @@ Two options, alone or together:
   it. Exact: a solve at each pressure (the steps, at the pressures they
   solve).
 
+### The wind settings in short
+
+The windows' wind controls (Vertical, Radial and Wire clearances, Safety
+volumes) and what each one is above:
+
+| Control | Symbol, default | What it is | Label |
+|---|---|---|---|
+| **swing arc** | on (Wire clearances: off) | the band about the attachment axis between still air and the blowouts, with its levels | Conservative (measured) with the default levels; Simplification: the rigid swing |
+| **wind stepped**, **step** | \\( \Delta p \\) = 50 Pa | still air and \\( p_k = k\,\Delta p \\) up to the case's \\( P \\), each solved; at most 200 steps a side (the step made larger beyond) | exact at the pressures solved, blind between |
+| **from** | both sides | the wind from the left (the wires blown to the right), from the right, or both, looking ahead along the line; a case with its own direction: that direction and its mirror about the line | — |
+| **band level every** | \\( s \\) = 200 Pa | \\( n = \lceil P/s \rceil - 1 \\) levels a side at \\( k\,P/(n+1) \\), each a whole 10 Pa; 0: none | 0 or \\( s > \\) 200 Pa: NOT ON THE SAFE SIDE (said) |
+| **band margin** | \\( m \\) = 0.15 m | every distance to a span's band less \\( m \\) | Conservative; below 0.15 m less safe (said) |
+| **jumper band margin** | \\( m_j \\) = 0 m | every distance to a jumper's band less \\( m_j \\) | at 0 m NOT ON THE SAFE SIDE (said) |
+
+![Left, in plan: a wind from the left blows the wire to the right, looking ahead along the line; middle, the wind steps at 0, Δp, 2Δp … up to the case's pressure; right, the swing arc covering every angle between still air and the blowouts](../images/clearances/wind-choice.svg)
+
+![Two cuts square to a span's axis: left, the band of still air and the blowouts only, the wire between lying outside it; right, with band levels the band holds it, widened by the band margin m](../images/clearances/band-levels.svg)
+
+*The sides, the steps and the arc; and why the band has levels (schematic).*
+
 ### The radial distance to the arc
 
 As for the danger trees: the point \\( q \\) projected on the axis at
@@ -537,11 +688,38 @@ a step from one of them: each wire is taken that much thicker. The rigid
 swing is not the wire's solved position at the pressures between; each
 wire is also taken thicker by its **band margin**, as for the ground
 (spans: the measured worst excess of the intermediate pressures plus an
-allowance; jumpers: the user's, 0 by default — a Simplification on the
-user's responsibility). Both are taken off every clearance.
+allowance; jumpers: the user's, 0 by default). Both are taken off every
+clearance.
 
-**Not covered.** A rule's case pairs are not swung (each case at its full
-wind). Wires of other lines are not on this arc.
+**NOT ON THE SAFE SIDE — jumpers at a jumper band margin of 0 m** (the
+default; said in the results and under the wind before Run). What is left
+out: the jumper's positions between its solved ones. Why it can be unsafe:
+a jumper does not follow the rigid swing between its blowouts — on the
+example line its 10 Pa steps lie up to 0.18 m outside its band with the
+default levels (more on a real line, see
+[Wind positions](#wind-positions)), so a pair with a jumper can come
+closer than found. What makes it safe: a jumper band margin that holds
+your jumpers, or the wind steps (each position solved exactly).
+
+**NOT ON THE SAFE SIDE — case pairs at their full wind only.** What is
+left out: a rule's case pairs are not swung nor stepped (each case at its
+full wind). Why it can be unsafe: two wires in two cases may come closest
+at a pressure between. What makes it safe: a weather case of its own at
+the pressure where the pair comes closest, or a rule without the pair
+that the swing checks. Said with the arc or the steps on.
+
+**Not covered.** Wires of other lines are not on this arc
+(`ohl line --other-line` checks them at the cases' positions).
+
+**Sources.** EN 50341-1:2001, 5.4.3 and Table 5.4.3 (p. 84): the
+clearances *within the span*, phase to phase \( D_{pp} \) and phase to
+earth wire \( D_{el} \), in still air at the maximum conductor
+temperature and with ice; under wind other than the extreme wind reduced
+by a factor \( k_1 \), and under the extreme wind \( D_{50Hz} \); \( k_1 \)
+and the wind are left to the national annexes; its NOTE allows
+approximation methods for similar conductors in still air. 5.4.2.2.3
+(p. 83) names the wind cases. The window checks the distances and cases
+your rules give; no value is built in.
 
 ## Arc or steps: speed and quality
 

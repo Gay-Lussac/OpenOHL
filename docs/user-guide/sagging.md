@@ -58,15 +58,60 @@ beyond its curves' range (`max_strain` in the [wire library](wire-library.md)).
 
 ## In the app
 
-Open a section's window (the **Edit** tool and a click on one of its spans): the section
-window has a **Sagging** panel (folded). Give the conductor temperature
-(off: the stringing temperature), the temperature at clipping in (off: the
-sagging temperature), the number of waves and, optionally, a transit this
-far below each span's back support; **Calculate** gives the table of the
-section as stored (its spans between the clamps at stringing, in the
-blocks as the calculation options say). The table scrolls; a transit
-that cannot see the wire (above it, or a tangent beyond the far support)
-says why on hover.
+Open a section's window (the **Edit** tool and a click on one of its
+spans): the section window has a **Sagging** panel (folded), described
+next.
+
+## The Sagging panel
+
+*Built, in active development (not approved yet).* The sagging table of
+the section **as stored**: in the blocks, initial state, bare, still air
+— its spans between the clamps at stringing, in the blocks as the
+[calculation options](calculation-options.md#sections-in-the-blocks)
+say. Nothing is changed in the line.
+
+![The Sagging panel of the example line's first section, unfolded: its Sagging: user guide button; conductor temperature off (15.0 °C, the stringing temperature); clipped in at off (15.0 °C, the sagging temperature: no offsets); stopwatch 3 waves; transit at the back support ticked, 3.00 m below it; Calculate; "At 15.0 °C over sheaves: each span its own H; clipped in at 15.0 °C" and the table of its four spans with length, rise, H, sag, level sag, inclined correction, sag per K, dynamometer back and ahead, stopwatch, transit angle, target below and clip offset](../images/settings/sagging-1.png)
+
+*The example line's first section, calculated with a transit 3 m below
+each back support.*
+
+![A level span of sag D: the instrument a below the back support, its line of sight tangent to the wire, the target b below the ahead support; for a parabola √a + √b = 2√D](../images/theory/transit.svg)
+
+*The transit: the angle of sight tangent to the wire and the target
+below the ahead support ([theory](../theory/sagtension.md#sagging-outputs)).*
+
+| Control | Unit | Default | Allowed | What it does — what changes | Theory |
+|---|---|---|---|---|---|
+| **Sagging: user guide ↗** | | | | Opens this section; the panel says what was opened. | |
+| **conductor temperature** (tick, value) | °C | off: the stringing temperature (shown in grey) | any | The conductor's temperature when sagged. Warmer: larger sags, lower H, longer stopwatch times. | [Sagging outputs](../theory/sagtension.md#sagging-outputs) |
+| **clipped in at** (tick, value) | °C | off: the sagging temperature (no offsets) | any | The temperature when the section is clipped in: the clipping offsets. At the sagging temperature they are zero. | [Clipping offsets](../theory/sagtension.md#sagging-outputs) |
+| **stopwatch** | waves | 3 | 1 – 10 | The return time of this many waves (the *stopwatch* column). More waves: a longer time, read more precisely. | [Sagging outputs](../theory/sagtension.md#sagging-outputs) |
+| **transit at the back support,** (tick) **… m below it** | m | off; 3.00 when ticked | 0 – 100 | An instrument this far below each span's back support: the *transit* and *target below* columns. A transit that cannot see the wire (above it, or a tangent beyond the far support) says why on hover. | [Sagging outputs](../theory/sagtension.md#sagging-outputs) |
+| **Calculate** | | | | The table of the section as stored, at the values above. | |
+
+The line above the table says the state: *At 15.0 °C over sheaves: each
+span its own H; clipped in at 15.0 °C* (simplified: *H = … kN in every
+span (simplified: equal H)*). The columns:
+
+| Column | Unit | Meaning |
+|---|---|---|
+| span | | the span's number in the section |
+| length | m | horizontal span length |
+| rise | m | the ahead support's height above the back support |
+| H | kN | the span's horizontal tension (over sheaves each span's own) |
+| sag | m | vertical distance from the chord, where the wire is parallel to it |
+| level sag | m | the sag of a level span of the same length, tension and load (a level-span chart) |
+| incl. corr. | m | sag − level sag |
+| sag per K | m | the change of the sag per kelvin of conductor temperature |
+| dyno back / dyno ahead | kN | the tension a dynamometer reads at the back or ahead clamp |
+| stopwatch | s | the return time of the waves given |
+| transit | ° | the angle of sight tangent to the wire, above the horizontal (negative: below) |
+| target below | m | where to set the target, below the ahead clamp |
+| clip offset | m | at the structure ahead, along the unstressed wire, positive into the next span |
+
+The note under the table repeats the definitions. The table scrolls.
+What each output means and its formula: [What is given](#what-is-given)
+above and the [theory](../theory/sagtension.md#sagging-outputs).
 
 ## From the command line
 

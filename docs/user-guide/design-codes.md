@@ -242,6 +242,76 @@ Load cases from a design code…** writes the wind factors into the section
 library the structure reads when the files are written (the tick), and
 says when the code gives none.
 
+## The Design code window
+
+*Built, in active development (not approved yet).* **Line › Criteria ›
+Design code…** in OHL-Design: the steps above, in one window.
+
+![The Design code window with the test plugin code-presets chosen: its Design code: user guide button, the grey sentence that OpenOHL ships no code tables, the plugin list showing code-presets with its version and description, Parameter file… with my-parameters.toml, Save the plugin's template…, Files code-presets with where the files go, and Generate](../images/settings/design-code-1.png)
+
+*The test plugin `plugins/tests/code-presets` chosen, a parameter file
+picked (invented values).*
+
+| Control | Unit | Default | Allowed | What it does — what changes |
+|---|---|---|---|---|
+| **Design code: user guide ↗** | | | | Opens this section. |
+| code (list) | a plugin | *— choose a code —* | the design-code plugins in use (File › Plugins › Plugin manager); one that does not load is greyed, its problem on hover | The code whose method computes the cases. Its version and description below. |
+| **user guide (plugin) ↗** | | | | The plugin's own pages on its cases and as a whole, when it ships them ([Help pages of a plugin](../development/plugins.md#help-pages)). |
+| **Parameter file…** | `.toml` | none chosen | any file | Your values from the standard you hold. Nothing is generated without one. |
+| **Save the plugin's template…** | `.toml` | *<files>-parameters.toml* | | A parameter file to start from: its schema in comments, **every value an invented placeholder** — replace them all. |
+| **Files** | name | the plugin's name | a file name | The names of the weather case (`.ohlwc`) and load case (`.ohllc`) files written — in the project's libraries, or next to a line file. **A file of that name is replaced.** |
+| **Generate** | | | greyed without a code and a parameter file | Runs the code on the parameter file: the weather cases (matched to yours by weather first: one with the same weather is yours, the others added), the load cases, the clearance presets, the wind factors for structures. The model then uses them (the weather cases solved, Structure loads taking the load cases). A spinner while it runs; the window then says what was written and how many cases were already yours. |
+| **Notes of the code** | | | | What the plugin computed, assumed or left out — read them: a case it leaves out is not checked. |
+
+**What changes in the results:** the project's weather and load cases
+(and so every check that takes them), the rule presets offered in the
+check windows and the structures' wind factors. **The values are only
+as good as the parameter file**: the program does not judge them, and
+the generated factors act as the load cases' factors do — on whole
+components ([Load factors](../theory/structure-loads.md#load-factors), with
+its NOT ON THE SAFE SIDE mark).
+
+## Presets of a plugin
+
+*Built, in active development (not approved yet).* **File › Plugins ›
+Plugin manager › Presets…** (on a design-code plugin, or one with sheet
+templates, that is turned on; 2026-10-25) opens the window **Presets of
+<plugin>**: the plugin's rule presets, their weather cases and its sheet
+templates, **value by value**. A value changed here is **kept in this
+project** (the plugin is not changed) and taken wherever the presets are
+read.
+
+![The Presets of code-presets window: its Presets of code-presets: user guide button, the grey sentence on where the values are taken, the tabs Presets and Changes, on the left the presets of the test plugin, on the right Find, only the values changed and the values of the preset chosen with their value in this project and the plugin's](../images/settings/presets-1.png)
+
+*The test plugin's presets (invented values).*
+
+| Control | Unit | Default | What it does — what changes |
+|---|---|---|---|
+| **Presets of *plugin*: user guide ↗** | | | Opens this section. |
+| **Presets** / **Changes (n, w to look at)** | tab | Presets | The presets value by value, or the list of the values changed (the tab's title counts them, and those to look at). *reading the plugin…* with a spinner while the plugin is read. |
+| *Presets tab:* the presets (left) | | the first | The rule presets (rules), their weather cases and the sheet templates; click one to show its values. |
+| **Find** | text | empty | Shows only the values whose path or value contains the text. |
+| **only the values changed** | tick | off | Shows only the values this project changed. |
+| value grid: **value** · **in this project** · **the plugin's** · **Reset** | | the plugin's values | Each value by its path (the keys, a rule by its name). Type a value and leave the field: it is kept in this project — a text typed without quotes, anything else as TOML (`7.5`, `{ base = "6 m", per_kv = "0.01 m" }`). A changed value shows the plugin's beside it and **Reset** (back to the plugin's). Each change is one step of Edit › Undo. |
+| *Changes tab:* **Save as CSV…** | `.csv` | | Every change, for the record of a check's basis. |
+| **Reset all** | | | Every value back to the plugin's. |
+| changes grid: **preset** · **value** · **the plugin's** · **this project's** · **status** · **note** · **×** | | | One row per value changed. *Status*: **applied**; **applied — the plugin's value changed since, now …** (a newer plugin gives another value than the one the change was made from: still applied, to look at); **not applied: the preset has no such value (any more)** or **not applied: …** why (the value is not one). **Note**: why the value was changed (yours). The preset's name shows it in the Presets tab; **×** resets it. |
+
+**Where the project's values are taken:** the Rule presets and the
+check windows' preset lists (a preset says how many of its values the
+project changed), when a preset is **loaded into a rule file** (rule
+files loaded before keep their values: load the preset again to take a
+change), and the sheets drawn with the template. Kept in the project's
+library (`plugin-preset-edits/<plugin>.toml`, one file per plugin). Read
+only, the values are shown, not changed.
+
+**Check every value against the regulation you work to** (the window
+says so too): a value changed here changes the clearances and other
+checks that take the preset, and the plugin's own notes may not know of
+the change. How a rule's distance is used in the checks:
+[The rule's distance](../theory/clearances.md#the-rules-distance) and
+[Distances growing with the altitude](../theory/clearances.md#distances-growing-with-the-altitude).
+
 ## What is not generated yet
 
 Every plugin says in its notes what it leaves out. In this first version:

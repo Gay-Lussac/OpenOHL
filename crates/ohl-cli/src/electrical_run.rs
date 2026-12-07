@@ -171,7 +171,9 @@ pub struct FieldCommonArgs {
     /// perpendicular to the alignment, at an angle point along the
     /// bisector, as OHL-Design's cross-section panels; --width to either
     /// side, from the ground to --above over the highest wire; an
-    /// optional label after # (carried to the results). The older
+    /// optional label after # (carried to the results). The station as
+    /// shown along the alignment (its start station and station equations;
+    /// one in a gap of the equations is refused). The older
     /// FROM:TO[@FRACTION] (a span's place; its lowest point without @) is
     /// converted to the alignment station of that place, said.
     /// Repeatable.
@@ -1263,8 +1265,12 @@ struct Places {
     width: f64,
 }
 
-/// The places asked, `width` to either side unless --width says.
-fn places(c: &FieldCommonArgs, width: f64) -> Result<Places, String> {
+/// The places asked, `width` to either side unless --width says. A cut's
+/// station is as shown along its alignment of `line` (its start station
+/// and station equations, roadmap O35): the distance from the alignment's
+/// first point is what the run takes; a station in a gap of the equations
+/// is refused.
+fn places(c: &FieldCommonArgs, width: f64, line: &ohl_line::Line) -> Result<Places, String> {
     let width = c.width.unwrap_or(width);
     use ohl_electrical::magnetic::{self, StationSpec};
     let mut stations = Vec::new();
@@ -1274,7 +1280,13 @@ fn places(c: &FieldCommonArgs, width: f64) -> Result<Places, String> {
     }
     let mut cuts = Vec::new();
     for text in &c.cut {
-        let (at, label) = cut_arg(text)?;
+        let (mut at, label) = cut_arg(text)?;
+        if let magnetic::CutAt::Station { alignment, station } = &mut at {
+            *station = line
+                .stationing_of(alignment)
+                .typed(*station)
+                .map_err(|e| format!("--cut {text}: {e}"))?;
+        }
         cuts.push(magnetic::CutSpec {
             at,
             width,
@@ -1600,7 +1612,7 @@ fn magnetic(a: &MagneticArgs) -> Result<(), String> {
     let Some((currents, sources, ends)) = currents(&a.magnetic, &line, &library)? else {
         return Ok(());
     };
-    let p = places(&a.common, ohl_electrical::magnetic::WIDTH)?;
+    let p = places(&a.common, ohl_electrical::magnetic::WIDTH, &line)?;
     let mut levels = levels(&a.level, !p.volumes.is_empty(), "--level µT")?;
     let mut limit = a.limit;
     if let Some(plan) = &plan {
@@ -1659,7 +1671,7 @@ fn electric(a: &ElectricArgs) -> Result<(), String> {
     use ohl_electrical::electric;
     let plan = read_plan(&a.common)?;
     let (line, library, case, per) = load_case(&a.common, plan.as_ref())?;
-    let p = places(&a.common, ohl_electrical::electric::WIDTH)?;
+    let p = places(&a.common, ohl_electrical::electric::WIDTH, &line)?;
     let mut levels = levels(&a.level, !p.volumes.is_empty(), "--level kV/m")?;
     let mut limit = a.limit;
     if let Some(plan) = &plan {
@@ -1725,8 +1737,8 @@ fn fields(a: &FieldsArgs) -> Result<(), String> {
     };
     // Each field its own reach to either side (the magnetic field's
     // wider), unless --width says.
-    let p = places(&a.common, magnetic::WIDTH)?;
-    let pe = places(&a.common, electric::WIDTH)?;
+    let p = places(&a.common, magnetic::WIDTH, &line)?;
+    let pe = places(&a.common, electric::WIDTH, &line)?;
     let volumes = !p.volumes.is_empty();
     let mut levels_ut = levels(&a.level_ut, volumes, "--level-ut µT")?;
     let mut levels_kv_m = levels(&a.level_kv_m, volumes, "--level-kv-m kV/m")?;
@@ -1820,13 +1832,16 @@ fn not_computed(notes: &[&Vec<String>]) -> Result<(), String> {
     }
 }
 
-/// A cut's line of the summary: its label, alignment station (said when
-/// it was given as a span's place), span, grid and largest value.
+/// A cut's line of the summary: its label, alignment station (as shown
+/// along the alignment of `line`; said when it was given as a span's
+/// place), span, grid and largest value.
 fn cut_line(
+    line: &ohl_line::Line,
     spec: Option<&ohl_electrical::magnetic::CutSpec>,
     c: &ohl_electrical::magnetic::FieldCut,
     unit: &str,
 ) -> String {
+    let station = line.stationing_of(&c.alignment).shown(c.station);
     let v = &c.values;
     let max = v.values.iter().copied().fold(0.0, f64::max);
     let converted = match spec.map(|s| &s.at) {
@@ -1834,7 +1849,7 @@ fn cut_line(
             " (given as {from}:{to}{}: converted to {}@{:.2}, cuts are placed on the alignment)",
             fraction.map_or(String::new(), |f| format!("@{f}")),
             c.alignment,
-            c.station
+            station
         ),
         _ => String::new(),
     };
@@ -1842,7 +1857,7 @@ fn cut_line(
         "cut {}{}@{:.1}{}{converted}: span {}–{} at {:.1} m, {} × {} points ({} m apart), max {max:.3} {unit}",
         c.label.as_ref().map_or(String::new(), |l| format!("{l} ")),
         c.alignment,
-        c.station,
+        station,
         if c.angle_point {
             " (angle point: along the bisector)"
         } else {
@@ -1990,7 +2005,7 @@ fn print_magnetic(
     for (k, c) in m.cuts.iter().enumerate() {
         println!(
             "{}; {} pieces{}",
-            cut_line(settings.cuts.get(k), c, "µT"),
+            cut_line(&s.line, settings.cuts.get(k), c, "µT"),
             c.pieces,
             left(&c.left_out)
         );
@@ -2085,7 +2100,7 @@ fn print_electric(
         }
     }
     for (k, c) in m.cuts.iter().enumerate() {
-        println!("{}", cut_line(settings.cuts.get(k), c, "kV/m"));
+        println!("{}", cut_line(&s.line, settings.cuts.get(k), c, "kV/m"));
     }
     for vol in &m.volumes {
         let v = &vol.values;
@@ -2145,7 +2160,8 @@ fn span_at(text: &str, flag: &str) -> Result<(String, String, Option<f64>), Stri
 }
 
 /// `--cut ALIGNMENT@STATION[#LABEL]` (a station in m, `m` after it
-/// allowed); the older `FROM:TO[@FRACTION][#LABEL]` (a `:` before the
+/// allowed; as shown along the alignment, [`places`] takes it to the
+/// distance); the older `FROM:TO[@FRACTION][#LABEL]` (a `:` before the
 /// `@`) as a span's place, converted by the run to its alignment station.
 fn cut_arg(text: &str) -> Result<(ohl_electrical::magnetic::CutAt, Option<String>), String> {
     use ohl_electrical::magnetic::CutAt;
