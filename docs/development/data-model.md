@@ -534,7 +534,7 @@ A structure without a type holds its own `points`, `wires`, `strings` and `membe
 | `InsulatorString.compression` | f64? | N | compression it may take (then two-way, flagged beyond); none: tension only | — |
 | `InsulatorString.max_load` | f64? | N | version 6: the tension it is rated for — **not checked** by OpenOHL (`StringLimits`, `InsulatorString::limits`); none: not given; a resolved line fills it from its assembly's `max_load` where none is given | — |
 | `InsulatorString.post`, `.hinged`, `.cantilever_load`, `.exit_angle_deg`, `.exit_direction_deg` | bool, bool, f64?, f64?, f64? | —, —, N, °, ° | line file version 17 (2026-11-14, decided; written only by a line with one, `BEFORE_POST_VERSION` 16): a **post insulator** — standing on its `top` (its base, a structure point; refused on a wire point). **`hinged`** (a braced post): a member of its assembly both ways (the solver's `Member::compression` its rating, else unlimited), refused without another string at its wire point; its weight and wind the solve's, as a string's; `Structure::any_post_at` finds it (its clamp's exit direction). A hinged post whose assembly's strings all stand on the structure and hold its wire point with their bases on one line **pivots** (2026-11-15, decided; `post::pivots`, `solve::pivot_axis`): in a section's middle its holder is `solve::Shape::Pivot` — a free node held by the bars and the clamped wire, swinging until the spans' pulls balance; while a section in the blocks shares its length it is turned back to where it is given to point (`solve::pivot_back`); holding jumpers only, it is solved together with them (decided 2026-11-15: `post::jumper_pivots` → `JumperPivot`, `post::settle_turn`, `jumper::couple_pivots`; the jumpers re-solved with their end on the turned clamp through `jumper::TapContext::moved` → `MovedEnd` `point`, `at`, `axis`, `turn`; the result on `jumper::JumperShape::pivots` → `post::PivotTurn` `structure`, `set`, `wire`, `post`, `turn_deg`, `clamp`, `axis`, `radius`, `hinge_moment`, `stuck`; its members' forces and the hinge's force and moment at its base from `post::hinged_post_loads` → `HingedMember` `label`, `top`, `at`, `force`, `on_top`; none stored); holding nothing it is free, its loads not computed (`post::free_hinged_posts`, `free_hinged_notes`); notes with every load case: `post::pivoting_notes`, `jumper_held_hinged_notes` (its hinge: frictionless, NOT ON THE SAFE SIDE for the longitudinal load; or its friction). **`hinge_friction_nm`** (f64?, N·m, line file version 19, decided 2026-11-15; a hinged post's, ≥ 0; none: frictionless): stick and slip about its axis — in a section `solve::with_hinge_friction` (`Holder::friction`, `Built::hinges` → `HingeHold`; `SectionShape::hinges` → `solve::HingeState` `post`, `base`, `moment`, `stuck`, `turn_deg`; the hinge's force and moment on the structure in `solve::Support::moment` and the post base's force), with jumpers `settle_turn`'s friction. **Fixed** (not hinged): holding its `wire` point alone (refused: another string at it, `strain`) rigidly: the solver fixes the wire point where the post puts it (`Structure::post_at`, `Structure::moving_component`: the wire point moves with nothing; `solve::holders_of`'s fixed holder labelled with the **base** point, at the top), its load reported as the base's with the lever top − base. Set from a library post on resolve (its ratings taken where the string gives none: `cantilever_load`; its `compression_load` into `compression`), or from its structure type's string (`TypeString::post` and the rest, structure file version 13, 2026-11-15: `PlacedString` carries them, `Line::resolve` copies them, the exit direction in the structure's axes as the type's). `exit_angle_deg` (−90…90, none: level) and `exit_direction_deg` (structure axes, 0 ahead, 90 right; none: towards the jumper's other end as given, else ahead): the direction its clamp holds a jumper ending there in, fixed to the structure (`jumper::post_direction`, the rod's clamped end) — a post's only. The swing length of the distance between conductors is 0 at a post (`phase_distance::lk_of`) |
-| `InsulatorString.max_swing_deg`, `.max_swing_across_deg`, `.max_swing_along_deg` | f64? | ° | version 6: the swings it may take (from straight down any direction; across; along the line), 0–180 — not checked; none: not given; filled from its assembly's on resolve. Reported with the solved string (`solve::StringState::{limits, swing}`, `jumper::JumperStringShape::{limits, swing}`; `ohl_line::swing(orientation, top, bottom) -> Swing {total_deg, across_deg, along_deg}`) and `Line::string_limits(structure, label)` | — |
+| `InsulatorString.max_swing_deg`, `.max_swing_across_deg`, `.max_swing_along_deg` | f64? | ° | version 6: the swings it may take (from straight down any direction; across; along the line), 0–180 — checked by the string check (`ohl_clearance::strings`, since 2026-10-24), not by the solve; none: not given; filled from its assembly's on resolve. Reported with the solved string (`solve::StringState::{limits, swing}`, `jumper::JumperStringShape::{limits, swing}`; `ohl_line::swing(orientation, top, bottom) -> Swing {total_deg, across_deg, along_deg}`) and `Line::string_limits(structure, label)` | — |
 | `InsulatorString.strain` | bool | — | a strain (dead-end) string, else suspension: its set is a strain point | — |
 | `InsulatorString.description` | string | — | free text | — |
 | `InsulatorString.shapes` | `[StringShape]` | m | line file **8** (2026-10-25, roadmap O6): its own volumes, each replacing its assembly's shape of the same name or added (`StringVolumes::with_overrides`; one overridden as `insulated` is not checked); the keys of an `.ohli` `[[shape]]` in SI numbers. `Line::to_json` writes version 8 only when a string has some, else 7 (`BEFORE_SHAPES_VERSION`); a torus among them (`kind = "torus"`, `tube`, 2026-10-31): version 12; OHL XML: `<shape …/>` children of `<string>` (attribute `tube`) | — |
@@ -1856,7 +1856,12 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   `ohl_clearance::ice_shedding::check` (what to solve:
   `ice_shedding::solves`): `IceSheddingReport { rows:
   Vec<IceSheddingRow>, jumped: Vec<JumpedSpan>, notes }` (serde), a row
-  per jumping span, other wire of its span, rule and iced case (`rule`,
+  per jumping span, other wire of its span — or, since 2026-12-06, of a
+  neighbouring span (one structure shared, another section) where the
+  jump brings the two closer by `NEXT_CLOSER` (1 mm) or more
+  (`check_spans` returns `Checked` = rows, jumped spans and `[left out,
+  of them closer than required already as iced]` for the neighbouring
+  pairs, said in a note) —, rule and iced case (`rule`,
   `case`, `bare`, `calculation`, `section`, `span`, `other`,
   `other_span` — spans from 0 —, `rise`, `jump`, `before`, `after`,
   `required` m, `kv`, `at` fraction, `points` the closest points), the
@@ -1864,7 +1869,10 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   `section`, `span`, `points`, `short`). Its CSV `rule, case, bare_case,
   section, span, other_section, other_span, factor, rise_m, jump_m,
   before_m, after_m, required_m, margin_m, status, at_fraction, x, y, z,
-  other_x, other_y, other_z` (spans from 1); `ohl ice-shedding`. The app
+  other_x, other_y, other_z` (spans from 1); `ohl ice-shedding`. Every
+  report's notes start with `ice_shedding::NOT_MEASURED_NOTE` (another
+  line, the jumpers and the structures not measured) and say a rule
+  using the default factor (`default_factor_note`), since 2026-12-06. The app
   keeps the window's rules in `<model>.ice-shedding-rules.ohlr`; the 3D
   layer `Layer::IceShedding` (`ice_shedding::scene`); the panel
   `Panel::IceShedding`.
@@ -1925,7 +1933,20 @@ writes one back). Full reference: [Terrain and clearances](../user-guide/terrain
   fixed post's cantilever load (`PostLoad::cantilever`, its bending at
   its base over its length), compression and tension (`max_load`), each
   against its rating where given; a hinged post's compression from its
-  solved force, and no uplift row for any post.
+  solved force, and no uplift row for any post. Since 2026-12-06
+  (additive) a string rule's optional `strength_factor`
+  (`StringRule::strength_factor: Option<f64>`, at least 1;
+  `StringRule::factor()` 1 when none): every force limit — `max_load`,
+  a post's cantilever, compression and tension ratings, a string's
+  `compression` for uplift — is the rating divided by it
+  (`StringRow::limit` holds the divided limit, `usage` = value × γM /
+  rating); `StringReport::strength_warning(rules)` gives the *NOT ON
+  THE SAFE SIDE — no strength factor* text while a rule without one has
+  a force row (the window shows it above the results, `ohl strings`
+  prints it as a warning); the CSV gains `strength_factor` after
+  `limit_from` (the factor of a force row, empty for the others). A rule
+  file with a strength factor is written as **version 2**
+  (`RuleSet::written_version`), one without as before.
 - **Internal clearance rules** (2026-10-25, additive): a rule file may
   hold optional `[[internal_rule]]` tables — `name`, `cases` (patterns;
   none: every case), `voltages` (kV of the parts' sections; none: every
@@ -3714,7 +3735,7 @@ are missing (`CREATE TABLE IF NOT EXISTS`):
 | Opened by | Its tables | Schema number |
 |---|---|---|
 | `ohl_session::Session::open` | `ols_meta`, `session_user`, `model_object`, `oplog`, `spatial_index`, `surface`, `vc_blob`, `vc_revision`, `vc_ref`, `edit_grant`, `vc_review`, `vc_review_note` | `ols_meta` `session_schema` = `6` (`ohl_session::SCHEMA_VERSION`) |
-| `ohl_pointcloud::Store::open` | `pointcloud`, `pointcloud_source`, `pointcloud_block`, `pointcloud_lod` (and `ols_meta`, if missing) | `ols_meta` `pointcloud_schema` = `2` |
+| `ohl_pointcloud::Store::open` | `pointcloud`, `pointcloud_source`, `pointcloud_block`, `pointcloud_lod` (and `ols_meta`, if missing); `pointcloud_note` made by the first note kept (2026-12-07) | `ols_meta` `pointcloud_schema` = `2` |
 | `ohl_background::Store::open` | `background_image`, `background_tile`, `background_drawing`, `background_layer` (2026-10-25) | none (tables only added) |
 
 The file is kept in SQLite's WAL journal mode: while a program has it
@@ -3905,6 +3926,8 @@ pointcloud_block  (id INTEGER PRIMARY KEY,
 pointcloud_lod    (block INTEGER NOT NULL REFERENCES pointcloud_block(id) ON DELETE CASCADE,
                    level INTEGER NOT NULL, count INTEGER NOT NULL, z1 INTEGER NOT NULL,
                    xyz BLOB NOT NULL, PRIMARY KEY (block, level))
+pointcloud_note   (cloud INTEGER NOT NULL REFERENCES pointcloud(id) ON DELETE CASCADE,
+                   note TEXT NOT NULL, added TEXT NOT NULL DEFAULT (datetime('now')))
 -- ohl-background
 background_image  (id INTEGER PRIMARY KEY, layer TEXT NOT NULL, name TEXT NOT NULL,
                    source TEXT NOT NULL, crs TEXT NOT NULL DEFAULT '',
@@ -4003,6 +4026,26 @@ background_drawing(name TEXT PRIMARY KEY, source TEXT NOT NULL, crs TEXT NOT NUL
   `ohl_pointcloud::codec` (integers relative to the chunk, byte planes
   shuffled, zstd). `pointcloud_lod`: the block's points of levels 1 to 3
   (about a 4th, 16th, 64th) and `z1`, its highest point.
+  `pointcloud_note` (2026-12-07, optional: made with the first note, so
+  files without it read as before and the schema number stays 2): what
+  an import warned about, kept with the cloud — a coordinate or height
+  system not given in the files, taken as the project's
+  (`Store::add_notes`, `Store::notes`; copied when the cloud is
+  reprojected; shown by `ohl pointcloud info` and the Import LAS/LAZ
+  window for an existing cloud). At a LAS/LAZ import the files' systems
+  (WKT record or GeoTIFF keys) are checked against the line's `crs` and
+  `height_datum` (`ohl_lidar::crs::check`): another refused, converted
+  within one datum when asked (`Store::import_tiles_moved`).
+- `surface` imports (`ohl_io::surfaces::import_into`, 2026-12-07): every
+  `Stored` carries its `notes` — *coordinate system not given in the
+  file — taken as the project's*, and triangles overlapping in plan
+  within 1 cm of each other; a surface whose overlapping triangles
+  differ by more than 1 cm (`OVERLAP_TOLERANCE`) is refused before
+  anything is stored (`Terrain::overlaps`). The stored `source` of a
+  surface built from LiDAR is `LiDAR classes …, c m cells, …`
+  (`ohl_lidar::lowest_per_cell_source`; also for the ground built when a
+  project opens, kept with *Keep the ground shown*): the clearance
+  results read its cell from it to name the ground.
 - `background_layer` (2026-10-25, roadmap O16): an image layer's kind,
   `orthophoto` or `map` (`ohl_background::LayerKind`); a layer without a
   row is an orthophoto. The route and situation plans and the sheets' key

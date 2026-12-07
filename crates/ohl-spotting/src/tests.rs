@@ -423,6 +423,7 @@ fn spots_the_synthetic_main_route() {
         cable: "acsr-drake-26-7".into(),
         horizontal_tension: 20_000.0,
         temperature: 80.0,
+        weather: None,
         clearance: 7.0,
         step: 20.0,
         max_span: Some(450.0),
@@ -430,7 +431,7 @@ fn spots_the_synthetic_main_route() {
         forbidden: Vec::new(),
         conductors: None,
     };
-    let rp = route::route_problem(
+    let mut rp = route::route_problem(
         &line,
         &terrain,
         &types,
@@ -441,6 +442,16 @@ fn spots_the_synthetic_main_route() {
     )
     .unwrap();
     assert_eq!(rp.problem.required.len(), 1);
+    // Still air at 80 °C: the bare wire's weight at that temperature, as
+    // before the design condition could be a weather case.
+    let drake = cables.get("acsr-drake-26-7").unwrap();
+    assert_eq!(
+        rp.problem.weight,
+        drake
+            .weight_at(ohl_core::units::Temperature::from_celsius(80.0))
+            .si()
+    );
+    assert!(rp.notes.iter().any(|n| n == route::ONE_CONDITION_NOTE));
     assert!((rp.problem.required[0].station - 640.0).abs() < 1e-6);
     // The one catenary for every span said, not on the safe side.
     assert!(
@@ -466,8 +477,13 @@ fn spots_the_synthetic_main_route() {
     }
     assert!(r.spans.iter().all(|s| s.clearance >= 7.0 - 1e-9), "{text}");
 
-    let spotted = route::spotted_line(&line, &rp, &r, &types, &options);
+    let spotted = route::spotted_line(&line, &mut rp, &r, &types, &cables, &options).unwrap();
     assert_eq!(spotted.structures.len(), r.structures.len());
+    // Strung to the design tension at the design temperature.
+    assert_eq!(
+        spotted.sections[0].stringing,
+        ohl_line::Stringing::tension(20_000.0, 80.0)
+    );
     assert!(!spotted.sections.is_empty());
     let resolved = spotted.resolve(&types, &insulators).unwrap();
     let hot =
@@ -483,4 +499,101 @@ fn spots_the_synthetic_main_route() {
         }
     }
     assert!(lowest > 7.0 - 1.5, "{lowest}\n{text}");
+}
+
+/// The design condition as an iced weather case (decided 2026-12-06): the
+/// catenary carries the wire's weight and its ice, the sections are strung
+/// in still air at the case's temperature to the tension that gives the
+/// design tension in the ice (said, not on the safe side), the saved line
+/// solved in that case comes back to about the design tension; a design
+/// temperature below 0 °C is taken, one below −50 °C refused.
+#[test]
+fn an_iced_design_condition_is_spotted_with_its_ice() {
+    use ohl_core::units::{Density, Length, Temperature};
+    use std::path::Path;
+    let ex = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/synthetic-line");
+    let line = ohl_line::Line::load(&ex.join("synthetic-line-typed.ohl.json")).unwrap();
+    let terrain = ohl_terrain::Terrain::load(&ex.join("synthetic-survey.csv")).unwrap();
+    let types = ohl_structures::StructureLibrary::load_dir(&ex.join("Structures")).unwrap();
+    let insulators = ohl_structures::InsulatorLibrary::default();
+    let cables = ohl_cables::Library::load(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/cables"),
+    )
+    .unwrap();
+    let cost = ohl_bom::CostData::load(&ex.join("unit-costs.ohlcost")).unwrap();
+    let mut ice = ohl_weather::WeatherCase::still("glaze ice", Temperature::from_celsius(-5.0));
+    ice.ice_thickness = Length::from_si(0.0127);
+    ice.ice_density = Some(Density::from_kilograms_per_cubic_meter(913.0));
+    let options = route::RouteOptions {
+        route: "main".into(),
+        cable: "acsr-drake-26-7".into(),
+        horizontal_tension: 30_000.0,
+        temperature: 80.0,
+        weather: Some(ice.clone()),
+        clearance: 7.0,
+        step: 20.0,
+        max_span: Some(450.0),
+        min_span: 50.0,
+        forbidden: Vec::new(),
+        conductors: None,
+    };
+    let problem = |o: &route::RouteOptions| {
+        route::route_problem(&line, &terrain, &types, &insulators, &cables, &cost, o)
+    };
+    let mut rp = problem(&options).unwrap();
+    let drake = cables.get("acsr-drake-26-7").unwrap();
+    let bare = drake.weight_at(Temperature::from_celsius(-5.0)).si();
+    let iced = ice.wire_load(drake.diameter, drake.weight_at(ice.temperature));
+    assert_eq!(rp.problem.weight, iced.vertical.si());
+    assert!(rp.problem.weight > 1.5 * bare, "{}", rp.problem.weight);
+    assert!(
+        rp.notes
+            .iter()
+            .any(|n| n.starts_with("design condition: weather case glaze ice")),
+        "{:?}",
+        rp.notes
+    );
+    let r = spot(&rp.problem, &default_budget()).unwrap();
+    assert!(r.spans.iter().all(|s| s.clearance >= 7.0 - 1e-9));
+    let spotted = route::spotted_line(&line, &mut rp, &r, &types, &cables, &options).unwrap();
+    let ohl_line::Stringing::Tension {
+        horizontal_tension,
+        temperature,
+        ..
+    } = spotted.sections[0].stringing
+    else {
+        panic!("{:?}", spotted.sections[0].stringing)
+    };
+    assert_eq!(temperature, -5.0);
+    assert!(
+        horizontal_tension < 30_000.0 && horizontal_tension > 10_000.0,
+        "{horizontal_tension}"
+    );
+    assert!(
+        rp.notes
+            .iter()
+            .any(|n| n.starts_with("NOT ON THE SAFE SIDE: strung to")),
+        "{:?}",
+        rp.notes
+    );
+    // Solved as a line in the ice: about the design tension.
+    let resolved = spotted.resolve(&types, &insulators).unwrap();
+    for shape in ohl_line::solve::solve_line(&resolved, &cables, &ice) {
+        for span in shape.unwrap().spans {
+            let h = span.horizontal_tension;
+            assert!((h - 30_000.0).abs() < 0.05 * 30_000.0, "{h}");
+        }
+    }
+    // The temperatures taken: −50 to 250 °C.
+    let at = |t: f64| route::RouteOptions {
+        temperature: t,
+        weather: None,
+        ..options.clone()
+    };
+    assert!(problem(&at(-20.0)).is_ok());
+    assert!(problem(&at(250.0)).is_ok());
+    for t in [-60.0, 260.0] {
+        let e = problem(&at(t)).unwrap_err();
+        assert!(e.contains("give -50 to 250 °C"), "{e}");
+    }
 }

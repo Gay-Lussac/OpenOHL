@@ -8,6 +8,206 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-07 (decided: a jumper's wind side and the alignments kept between edits, as recommended; O35)
+
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — on O35's two open questions:
+  1. **A jumper's wind side** from the sections it joins, not from the
+     nearest segment of every alignment: the line's direction at its
+     middle on the alignment its first section is measured on (the
+     section at its first end, else at its other end; a tap: the section
+     it hangs on), as a section's since 2026-12-06. **Built
+     2026-12-07** (`Line::jumper_direction`), in the jumper solve (taut,
+     rigid, flexible, riser strings, the estimate kept between edits)
+     and the wind on the strings holding a jumper in the structure
+     loads. A jumper joining no section measured on an alignment keeps
+     the nearest segment. Measured on the example lines and the
+     synthetic countries of 400, 600 (seeds 1 to 5) and 12 000 pylons,
+     each jumper solved with the sections it joins in the windy cases,
+     from both sides: no force changes except on the country of 12 000
+     pylons, where 7 of 43 041 jumpers turn to the other side and 6 take
+     a direction 89° away (at junctions, a branch's segment nearer). The
+     largest force over both wind sides rises for 13 jumpers (end forces
+     +4 to +76 N) and 32 clamps of the sections they join (+0.5 to
+     +42 N), and falls for none; one side alone can be smaller after (up
+     to 164 N at a jumper end), its other side the larger — the jumper
+     now blown from the side of the wires it joins. Test: reversing the
+     example's main alignment no longer turns the jumper at the junction,
+     and the branch's sections solve the same with it.
+  2. **The alignments worked out after every edit** (0.22 s on the
+     country of 12 000 pylons): skipped when no section's structures and
+     no structure's place or routes changed (a tension, a wire type, a
+     jumper edited), the alignments each section is measured on kept.
+     **Built 2026-12-07** (`solve::views_may_change`, in the edits of an
+     open line): on the country of 12 000 pylons (50 936 sections) a
+     tension edit's wind sides brought up to date in 2–4 µs instead of
+     0.24 s (the check 5–31 µs); a structure moved 1 m still works them
+     out again (0.24 s), the same as from scratch. Tests: the random edits
+     of the line's checks compare the alignments kept with those worked
+     out again whenever the edit is skipped; a structure's routes edited
+     works them out again, a section's tension does not, both the same
+     as from scratch.
+
+## 2026-12-07 (decided: the spotting's design condition and the example's creep case, as recommended; O33)
+
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — on two safe-side findings of the help review:
+  1. **Spot structures' design condition** (roadmap O33): it was always
+     the bare wire in still air, its temperature taken from 0 °C up, so
+     an iced largest-sag case (EN 50341-1:2001, 5.4.2.2.2, pp. 82–83)
+     could not be given and, where ice sags more, the clearance found was
+     too large. **Built 2026-12-07**: the design temperature from −50 to
+     250 °C (window, `ohl spot --temperature`, and refused outside by
+     the spotting itself); the design condition may be one of the
+     model's weather cases (the window's *Design condition*; `ohl spot
+     --weather FILE --case NAME`): its temperature, its ice (the
+     catenary's load the wire's weight plus the ice) and its wind (the
+     resultant with it, the whole sag taken as vertical: conservative,
+     said with the swing angle). The default stays still air at 80 °C:
+     the proposals of earlier runs are unchanged (test: the load per
+     metre the bare wire's at 80 °C, the same stringing). With ice or
+     wind, the new line is strung in still air at the case's temperature
+     to the tension that gives the design tension in the case (the spots'
+     spans as one tension section, linear elastic; NOT ON THE SAFE SIDE,
+     said with the value); test: an iced case on the example's main
+     route, the saved line solved in that case within 5 % of the design
+     tension. Every spotted route's notes now say the design condition
+     and that the clearance is kept in this one condition only, the
+     saved line to be checked in all its weather cases (Vertical
+     clearances). User guide and theory to the help pattern, with a
+     drawing of the design condition.
+  2. **The example line's structure loads not solved in ice**: its load
+     case *ice* is "glaze ice after creep", but the example lines named
+     no creep weather case (Criteria › Creep-Stretch), so every section
+     failed after creep and no structure was checked in ice — the
+     example's data, not a solver failure or a reporting error (the
+     Usage page said so, and why on the Loads page). **Built
+     2026-12-07**: both example lines name `everyday` as their creep
+     case (`creep_stretch`, allowed since version 6: the files stay
+     version 6). No validated result changes: only results after creep
+     appear where there were none (the validation cases and the
+     synthetic countries do not read the example); the tests of a
+     section not solved after creep take the case away themselves. The
+     two digests of the example lines' CSVs (the wind-direction
+     regression test) are taken again: the points and spans the same
+     byte for byte, the ice case's 13 load rows added and its 7 usage
+     rows computed, every other row the same.
+     The example's structure usage in ice is now checked (its invented
+     capacities over 100 % at all seven structures).
+
+## 2026-12-06 (decided: the safe-side questions of the help review in the string checks, ice shedding and the measuring tools)
+
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — on the help review's questions 8–10 and the
+  measuring tools' marks, each built as recommended:
+  1. **String checks: a strength factor.** A string's axial force was
+     compared with its maximum load as given, a post's loads with its
+     ratings; EN 50341-1:2001, 10.7 (p. 132) asks a partial factor
+     \\( \gamma_M \ge 2.0 \\) on the insulator's specified mechanical
+     failing load. **Built 2026-12-06**: a rule's optional **strength
+     factor** (`strength_factor` in `[[string_rule]]`, at least 1; the
+     window's *Strength factor — ratings divided by*) divides every
+     force rating — maximum load, a post's cantilever, compression and
+     tension ratings, the compression a string may take before it fails
+     for uplift; *From* says *string / 2*. Without one the results say,
+     above the table, *NOT ON THE SAFE SIDE — no strength factor ("rule"):
+     the loads are compared with the strings' and posts' ratings as given
+     (factor 1) …*; `ohl strings` prints it as a warning; the CSV gains
+     `strength_factor`. A rule file with a factor is written as version
+     2, one without as before (old files read the same). No value
+     changes on the example line (it gives no ratings, and no rule a
+     factor); with a factor of 2 every load limit halves.
+  2. **Ice shedding: the neighbouring spans.** **Built 2026-12-06**: each
+     jumping span is paired with the other wires of the spans sharing
+     one of its structures too, listed where the jump brings them closer
+     by 1 mm or more (where it does not, their closest place stays at
+     the shared structure, as iced — counted in the notes, and those
+     closer than required already as iced counted apart: a clearance
+     between the wires at the structure, for the clearance checks
+     between wires). Every result says
+     *NOT ON THE SAFE SIDE: … not against another line's wires, the
+     jumpers or the structures …* (`ice_shedding::NOT_MEASURED_NOTE`).
+     On the example line with its two rules: 16 rows → 30. Every span
+     shedding adds 12 (the line solved bare, the strings swing, so the
+     jumped wires leave their iced ends and the next spans' wires near
+     each shared structure come up to 0.3 m closer); one span shedding
+     adds 2. Four of the new rows fail (two per rule): the branch S3
+     leaves T3 1.2 m from S2's wire, and its first span against S2's
+     spans next to T3 is 1.47 and 1.71 m apart as iced, 1.35 and 1.61 m
+     after the jump, 2 m required — pairs not checked before, so
+     `ohl ice-shedding` on the example now exits with status 1. The
+     notes count 18 and 8 pairs left out (two of each closer than
+     required already as iced).
+  3. **Ice shedding: the rebound factor 2** kept when a rule gives none;
+     a rule with the factor 2 says in the notes that it is the default
+     and what it is (`ice_shedding::default_factor_note`).
+  4. **Measuring tools.** (a) **Clearance at a point**, the values along
+     the span: **built 2026-12-06** as the vertical and radial clearance
+     checks measure them (`ohl_clearance::checks::ground_check` with a
+     distance of 0: every subconductor, the vertical at every edge of the
+     ground's triangles under each piece, the shortest every 0.5 m with
+     its sampling bound, less the wire's radius as solved and the
+     polyline's bound); before, the bundle's axis at the solved points.
+     On the example line (S1's first span, a single wire, no ice) the
+     smallest vertical along the span is 18.584 m, 1.8 mm below the old
+     18.585 m (between the solved points and the polyline's bound); the
+     shortest 18.578 m. With an invented four-wire bundle of 0.4 m
+     spacing it is 18.384 m — 0.202 m below the old way, the lowest
+     subconductor 0.2 m below the axis. (b) **Wire to object** to a structure: the row is
+     *shortest distance to the centre lines* with the NOT ON THE SAFE
+     SIDE note (half a member's or insulator's width left out; the
+     internal clearance checks for design values); a distance from a
+     point of a structure's lines (Follow and snap) carries the note too.
+     (c) **Wire to wire**: its result says *NOT ON THE SAFE SIDE (small)*
+     and points to the radial clearance checks.
+  5. The desktop app's page said the strings' limits are not checked by
+     OpenOHL: corrected (String checks compares them).
+  Tests: `strings::tests::the_strength_factor_divides_every_rating`,
+  `tests::check_rows::string_checks_say_when_no_strength_factor_is_applied`,
+  `ice_shedding::tests::the_neighbouring_spans_wires_are_paired`,
+  `measure::wire_tests::clearance_along_the_span_takes_every_subconductor`
+  and the notes in `measure::wire_tests::wire_tools`.
+  ([theory › string checks](../theory/string-checks.md#load),
+  [theory › post insulators](../theory/post-insulators.md#its-ratings-checked),
+  [theory › ice shedding](../theory/ice-shedding.md#the-clearance),
+  [theory › measurements](../theory/measurements.md#clearance-at-a-point))
+
+## 2026-12-07 (built: the terrain windows' safe-side questions of the help review, as recommended; U16)
+
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — on questions 12, 13, 16 and 17 of the
+  [help review](help-review-2026-12-06.md#from-the-terrain-windows-batch-d5a),
+  each built as recommended (2026-12-07; roadmap U16):
+  1. **The ground in the clearance results (12).** Every result measured
+     to the ground names it above its table — *Ground: terrain surface
+     "…"*, *Ground of rule "…": …*, *Ground: survey file …*, *Ground:
+     LiDAR ground: lowest point per 1 m cell (…)* — the Vertical and
+     Radial clearances windows, the Clearances window of a rule file and
+     the command line's clearance runs. A ground built from LiDAR (when
+     the model opens, or a stored surface whose source says so) adds the
+     NOT ON THE SAFE SIDE note in full: the other points of each cell and
+     ground narrower than a cell left out, a clearance up to the points'
+     spread in a cell too large, a point rule on the ground classes or a
+     checked surface to make it safe. *Keep the ground shown* keeps a
+     LiDAR ground's source. Later (U16): a cell option *highest* or
+     *median* for a ground the checks use.
+  2. **The files' coordinate systems at a LAS/LAZ import (13).** Read
+     from the file (the LAS 1.4 WKT record, else the GeoTIFF keys) and
+     compared with the project's plan system and height datum: another
+     plan system refused with the reason, converted only when the two
+     share one datum (no datum shift: exact) and *Convert to the
+     project's system* is ticked (`--convert`); other heights refused
+     (never converted); none given imported with *coordinate system not
+     given in the file — taken as the project's* in the result and the
+     cloud's notes (`pointcloud_note`, an optional table). Surface and
+     survey imports, which carry no system, say the same.
+  3. **Overlapping triangles at a surface import (16).** Every pair that
+     overlaps in plan is counted, with a place; kept when the heights
+     agree within 1 cm there, refused when they differ by more.
+  4. **The LAS export's "only around the line" (17)** stays the
+     rectangle round the structures (never too little); the window's
+     note and the page say so.
+
 ## 2026-12-06 (decided: a full review of the help pages; the pattern and the inventory)
 
 - **Decision (2026-12-06):** "I would like to review all the help pages
@@ -23,6 +223,30 @@ of Parts A, B and C).
   plans' section above it); the link check also checks every page and
   section pair written in the applications' code. Open questions 1–7
   of the review.
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — on the small points the help review found in
+  OHL-Design, each built as recommended (2026-12-06; roadmap U14):
+  1. One help button form: every window's **Title: user guide ↗**
+     (`help::guide_button`, which also gives the status line what it
+     opened); the plain *user guide ↗* of the settings windows is gone.
+  2. New structure from a template: the string and earth wire string
+     weights take 0 to 1 000 kN (10⁶ N), said beside the fields.
+  3. Spot structures: each number its own range — design tension
+     0.1–10 000 kN, ground clearance 0–100 m, step 0.1–1 000 m, longest
+     span 0–10 000 m (the design temperature unchanged here).
+  4. Weather case groups: picked as one in the checks' case lists (the
+     removed Loads for structures menu no longer named).
+  5. Creep-Stretch shows and edits the time at high temperature
+     (`creep_stretch.hot`): rows of hours at a temperature, at most 100;
+     a row that cannot be counted greys OK.
+  6. The load case form's *Applies to* is numbered 9.
+  7. The electric field's results header names the ground the run took:
+     the tiled floor or a plane under each point.
+  8. The menu path *Line › Sections › Electrical systems* everywhere.
+  9. The field windows' jumper settings say NOT ON THE SAFE SIDE in full
+     (what is left out, why, what makes it safe).
+  10. Structures FE theory: the load factors on components carry the
+      full NOT ON THE SAFE SIDE mark, as the structure loads pages.
 - **Decision (2026-12-06):** "Unless it's very critical go ahead with
   recommendations" — for the batches of the help review: each batch
   builds its pages to the pattern with its recommendations; what is

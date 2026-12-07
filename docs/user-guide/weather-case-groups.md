@@ -21,13 +21,13 @@ shedding, vegetation, distance between conductors, the rule editor). It
 changes no calculation: each case it adds is solved as any case
 ([Weather cases in the calculations](../theory/sagtension.md#weather-cases-in-the-calculations)).
 
-![The Weather case groups window: its user guide button, the sentence on what a group is, a group "Group 1" with its Name field and Remove button, its Description, and Cases (2) unfolded with every weather case of the example line as a tick, glaze ice and rime ice + wind ticked; New group and Save below](../images/settings/weather-case-groups-1.png)
+![The Weather case groups window: its Weather case groups: user guide button, the sentence on what a group is (picked as one in the checks' case lists), a group "Group 1" with its Name field and Remove button, its Description, and Cases (2) unfolded with every weather case of the example line as a tick, glaze ice and rime ice + wind ticked; New group and Save below](../images/settings/weather-case-groups-1.png)
 
 *A new group with two of the example line's cases ticked.*
 
 | Control | Unit | Default | Allowed | What it does | Theory |
 |---|---|---|---|---|---|
-| **user guide ↗** | | | | Opens this section. | |
+| **Weather case groups: user guide ↗** | | | | Opens this section. | |
 | **Name** (per group) | text | *Group n* | unique in the file, not empty | The name on the group's button in the checks' case lists. | — |
 | **Remove** (per group) | | | | Takes the group away (when saved). Its cases stay. | — |
 | **Description** (per group) | text | empty | any | Shown on the button's hover, with the cases it adds. | — |
@@ -53,14 +53,14 @@ instead**. One change, undone as one. Use it after joining projects or
 generating cases from a design code, when the same weather came in under
 two names.
 
-![The Merge duplicate weather cases window: its user guide button, the grey sentence on what a merge does, one group ticked "keep everyday" with "merges "everyday (copy)"", and Merge at the bottom](../images/settings/merge-cases-1.png)
+![The Merge duplicate weather cases window: its Merge duplicate weather cases: user guide button, the grey sentence on what a merge does, one group ticked "keep everyday" with "merges "everyday (copy)"", and Merge at the bottom](../images/settings/merge-cases-1.png)
 
 *One group found: the everyday case and a copy of it under another name
 (the picture's own copy, made for it).*
 
 | Control | Unit | Default | Allowed | What it does | Theory |
 |---|---|---|---|---|---|
-| **user guide ↗** | | | | Opens this section. | |
+| **Merge duplicate weather cases: user guide ↗** | | | | Opens this section. | |
 | tick (per group) | | ticked | | The group is merged on **Merge**; unticked, it is left as it is. | — |
 | **keep** (per group) | a case of the group | its first case in the project's order | the group's cases | The case that stays; the others (*merges "…"*) are merged into it. | — |
 | **Merge** | | | | Merges the ticked groups: one command. The window then says what was merged and which other files were changed, and finds the groups again. Greyed when no group is ticked or the project is read-only. | — |
@@ -103,7 +103,7 @@ shown, side by side. **Display only, and yours**: no result, rule or
 file changes; the first case shown is the one the views report, check
 and click.
 
-![The Display weather cases window: its user guide button, "The same weather cases for every section" chosen with the example line's cases as ticks in a box (everyday ticked), All and None, then "Each section's own case (Sections table)" with its (?), the grey notes on the wind and on what is shown, Apply and Cancel](../images/settings/display-weather-cases-1.png)
+![The Display weather cases window: its Display weather cases: user guide button, "The same weather cases for every section" chosen with the example line's cases as ticks in a box (everyday ticked), All and None, then "Each section's own case (Sections table)" with its (?), the grey notes on the wind and on what is shown, Apply and Cancel](../images/settings/display-weather-cases-1.png)
 
 *The window as it opens: the same cases for every section, the everyday
 case ticked.*
@@ -111,7 +111,7 @@ case ticked.*
 | Control | Unit | Default | Allowed | What it does | Theory |
 |---|---|---|---|---|---|
 | **📌 Dock as a panel** (title bar) | | floating | | Makes the window a tab of the main window; **⬈ Float** a window again ([Tool windows as panels](desktop-app.md#menus-quick-bar-and-pages)). | — |
-| **user guide ↗** | | | | Opens this section. | |
+| **Display weather cases: user guide ↗** | | | | Opens this section. | |
 | **The same weather cases for every section** | choice | chosen | | Every section drawn in the cases ticked below. The Sections table is not changed. | — |
 | case ticks (in a box) | ticks | the cases shown now | the project's weather cases; none ticked: the first case | The cases drawn. Each named with its wind as shown (e.g. a case at an angle), its summary on hover. More cases: more drawn, and each needs its solve (done when first shown). | [Weather cases in the calculations](../theory/sagtension.md#weather-cases-in-the-calculations) |
 | **All** / **None** | | | | Ticks every case, or none. | — |

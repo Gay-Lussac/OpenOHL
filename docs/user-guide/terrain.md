@@ -407,6 +407,7 @@ swing = true                   # the strings' own swing limits (default true)
 uplift = true                  # suspension strings going slack (default true)
 max_swing_across_deg = 55.0    # optional: the rule's own swing limits, degrees
 # max_swing_deg, max_swing_along_deg likewise
+strength_factor = 2.0          # optional: every rating divided by it (none: 1)
 ```
 
 | Key | Meaning |
@@ -420,6 +421,7 @@ max_swing_across_deg = 55.0    # optional: the rule's own swing limits, degrees
 | `swing` | its swing as solved against **its own** swing limits (`max_swing`, `max_swing_across`, `max_swing_along`), where it has them |
 | `max_swing_deg`, `max_swing_across_deg`, `max_swing_along_deg` | the rule's own limits (above 0°, at most 180°): from straight down, across and along the line (either side), checked for every string the rule takes; each limit given (the string's and the rule's) is its own row |
 | `uplift` | a suspension string that **goes slack** (pushed while it takes tension only) or, one that may push (`compression` given), pushed beyond that limit — not the geometry: some strings hang upside down by design |
+| `strength_factor` | (2026-12-06, optional, at least 1) the partial factor γM on the strings' and posts' mechanical ratings: every load limit — `max_load`, a post's `cantilever_load`, `compression` and tension, the `compression` a string may take for `uplift` — is the rating divided by it. None: 1, the ratings as given, and every result says *NOT ON THE SAFE SIDE — no strength factor* (EN 50341-1:2001, 10.7 asks at least 2.0 on the failing load; [theory](../theory/string-checks.md#load)). A file with it is written as version 2 (an older program refuses the key) |
 
 No limit is built in: the strings' are yours, the rules' a design
 code's or yours (the examples' are invented).
@@ -436,8 +438,11 @@ prints every limit of every string in each weather case of a rule —
 rule, case, string, check, value, limit, usage %, pass or FAIL —
 failures first, then the largest usage, and writes them as CSV with
 `--csv` (`rule, case, structure, string, kind, section, point, measure,
-limit_from, value, limit, unit, usage_pct, status, x, y, z`, the point
-the string's wire point). Exit status 0: every string within its
+limit_from, strength_factor, value, limit, unit, usage_pct, status, x, y,
+z`, the point the string's wire point; `strength_factor` the factor a
+load row's rating was divided by, 1.0 without one, empty for the
+other rows). A rule without a strength factor is said first, as a
+warning (*NOT ON THE SAFE SIDE — no strength factor …*). Exit status 0: every string within its
 limits, 1: some beyond, 2: an error (a rule file without string rules
 too).
 
@@ -470,7 +475,7 @@ distance_wind = "1.2 m"        # optional: in the cases with wind (invented)
 | `name` | for the reports |
 | `cases` | weather case names (`*` `?` wildcards); none: every case |
 | `voltages` | the nominal voltages of the parts' sections, kV; none: every electrified part (earth wires are never checked) |
-| `insulation` | optional (2026-11-11; rule file version 2, written only when a rule has it): `"low"` or `"high"` — the rule takes only the parts of the systems of that **insulation level** (Line › Electrical systems, column *insulation*; a system that gives none is **high**). Without the key the rule takes every part, as before. A table with a low and a high row per voltage is two rules, one for each level (below). Every rule that takes a part gives its own row, as before — there is no precedence among rules. A circuit that only rules of the other level would take is **not checked**, and the results say so, once per circuit: "NOT CHECKED, NOT ON THE SAFE SIDE: no internal rule for <circuit> (insulation high)". The results name the condition with the rule: `Phase to steel (insulation low)` |
+| `insulation` | optional (2026-11-11; rule file version 2, written only when a rule has it): `"low"` or `"high"` — the rule takes only the parts of the systems of that **insulation level** (Line › Sections › Electrical systems, column *insulation*; a system that gives none is **high**). Without the key the rule takes every part, as before. A table with a low and a high row per voltage is two rules, one for each level (below). Every rule that takes a part gives its own row, as before — there is no precedence among rules. A circuit that only rules of the other level would take is **not checked**, and the results say so, once per circuit: "NOT CHECKED, NOT ON THE SAFE SIDE: no internal rule for <circuit> (insulation high)". The results name the condition with the rule: `Phase to steel (insulation low)` |
 | `distance` | the distance to keep, required: a distance, a table by voltage or a formula, as the clearance rules' `vertical` / `radial`; a part whose voltage the table does not reach is not checked (a note says so) |
 | `conductors` | each span's conductor from its clamp at the structure out to `reach` (in plan along the solved wire), as solved in the case (the strings' swing included); a bundle subconductor by subconductor |
 | `jumpers` | each jumper with an end on the structure, as solved |

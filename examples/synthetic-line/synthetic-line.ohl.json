@@ -661,5 +661,8 @@
         }
       ]
     }
-  ]
+  ],
+  "creep_stretch": {
+    "creep_case": "everyday"
+  }
 }

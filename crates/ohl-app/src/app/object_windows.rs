@@ -118,7 +118,7 @@ pub(super) fn display_window(ctx: &egui::Context, r: &mut Ready) {
     let panel = crate::dockable::Panel::DisplayCases;
     let mut said = None;
     let shown = crate::dockable::show(ctx, panel, panel.name(), window, None, |ui| {
-        said = crate::help::guide_button_said(ui, crate::guides::DISPLAY_CASES);
+        said = crate::help::guide_button(ui, "Display weather cases", crate::guides::DISPLAY_CASES);
         ui.radio_value(
             &mut w.mode,
             CasesShown::AllSections,

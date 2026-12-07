@@ -3431,8 +3431,10 @@ fn loads_of(
                 let d = towards.iter().map(|v| v * v).sum::<f64>().sqrt();
                 let mut f = towards.map(|v| if d > 0.0 { v / d * x.force } else { 0.0 });
                 f[2] -= string.weight / 2.0;
-                // Half the wind on the string, across the line.
-                let ahead = line.direction_at([x.top[0], x.top[1]]);
+                // Half the wind on the string, across the line from the
+                // jumper's side (roadmap O35: the alignment of the
+                // sections it joins).
+                let ahead = line.jumper_direction(j, [x.top[0], x.top[1]]);
                 if let Some([tx, ty]) = w
                     .oblique()
                     .and_then(|_| line.bisected_direction_at([x.top[0], x.top[1]]))

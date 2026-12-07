@@ -445,6 +445,44 @@ fn surfaces_are_stored_under_free_names() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A surface import says the file names no coordinate system (help
+/// review 2026-12-06, Q13), reports triangles overlapping in plan at the
+/// same heights and refuses those more than 1 cm apart (Q16).
+#[test]
+fn surface_imports_warn_and_refuse_overlaps() {
+    use crate::surfaces::{NOT_GIVEN, WhenTaken, import_into};
+    let dir = std::env::temp_dir().join(format!("ohl-io-overlaps-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let s = ohl_session::Session::open(&dir.join("p.ohl")).unwrap();
+    s.set_user("ann", "ann", ohl_session::Role::Admin).unwrap();
+    let mut r = Registry::with_builtin();
+    let o = Options::new();
+    let square = "v 0 0 0\nv 10 0 0\nv 10 10 0\nv 0 10 0\nf 1 2 3\nf 1 3 4\n";
+    let mut import = |name: &str, text: &str| {
+        let file = dir.join(format!("{name}.obj"));
+        std::fs::write(&file, text).unwrap();
+        import_into(&mut r, &file, None, &o, &s, "ann", None, WhenTaken::Rename)
+    };
+    // One height per place: only the coordinate system said.
+    let one = import("one", square).unwrap();
+    assert_eq!(one[0].notes, vec![NOT_GIVEN.to_owned()]);
+    // A triangle given twice: kept, said.
+    let twice = import("twice", &format!("{square}f 1 2 3\n")).unwrap();
+    assert_eq!(twice[0].notes.len(), 2, "{:?}", twice[0].notes);
+    assert!(twice[0].notes[1].contains("overlap in plan") && twice[0].notes[1].contains("kept"));
+    // A deck 6 m above: refused, nothing stored.
+    let before = s.surfaces().unwrap().len();
+    let e = import(
+        "deck",
+        &format!("{square}v 2 2 6\nv 8 2 6\nv 5 8 6\nf 5 6 7\n"),
+    )
+    .unwrap_err();
+    assert!(e.contains("not imported") && e.contains("6.000 m"), "{e}");
+    assert_eq!(s.surfaces().unwrap().len(), before);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The example terrain plugin (ESRI ASCII grid) once built: its format
 /// next to the built-in ones; a point per cell, no data left out.
 #[test]
