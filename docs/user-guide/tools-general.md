@@ -79,7 +79,7 @@ points…** in its Properties), and frees the mouse:
   type…** (saves it as a structure type of the library).
 
 The screen is explained in [The structure
-screen](desktop-app.md#the-structure-screen). Its body and design are
+screen](structure-screen.md). Its body and design are
 edited in OHL-Structure (**Open … in OHL-Structure…** at the top of the
 screen). Where the structure stands — its type, extension, height
 adjustment, position, orientation — is changed in **Properties ›

@@ -36,7 +36,7 @@ points with it.
 | Field | What it does |
 |---|---|
 | **id** | Its name; the next after the line's last structure is offered (`T7` → `T8`). |
-| **type** (?) | A structure type of the library: the button opens the [structure picker](desktop-app.md#structure-picker), where the extension can be chosen too. Offered at first: the type of the nearest structure. *(none: points given here)*: a structure without a type, whose attachment points you give below and whose strings you add with Add string. |
+| **type** (?) | A structure type of the library: the button opens the [structure picker](structure-picker.md), where the extension can be chosen too. Offered at first: the type of the nearest structure. *(none: points given here)*: a structure without a type, whose attachment points you give below and whose strings you add with Add string. |
 | **extension** | *(base)* or one of the type's extensions (shown when the type has some). |
 | **height adjustment** | How far the type's feet stand above the ground, m (foundations; may be negative). |
 | **description** | Free text. |
@@ -127,7 +127,7 @@ type, showing it there live before you apply.
   (the status bar says by whom).
 - A structure tied to an alignment point takes the point along.
 - With a structure's screen open, Move structure held also drags its
-  points in the 3D view: see [The structure screen](desktop-app.md#the-structure-screen).
+  points in the 3D view: see [The structure screen](structure-screen.md).
 - **Undo**: the move is one step; Edit › Undo (⌘Z) takes it back.
 
 ## Replace structure

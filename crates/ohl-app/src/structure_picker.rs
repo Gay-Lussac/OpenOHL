@@ -27,6 +27,9 @@ use ohl_structures::structures::StructureKind;
 
 use crate::model::Model;
 
+/// The page and section its **Structure picker: user guide ↗** opens.
+pub const HELP: (&str, &str) = ("user-guide/structure-picker", "structure-picker");
+
 /// What the picker ends with.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Outcome {
@@ -488,6 +491,8 @@ impl Picker {
         let mut filter = Self::filter(ui.ctx());
         let used = used(model);
         ui.horizontal(|ui| {
+            crate::help::guide_button(ui, "Structure picker", HELP);
+            ui.separator();
             ui.label("Filter");
             let edit = ui.add(
                 egui::TextEdit::singleline(&mut filter)

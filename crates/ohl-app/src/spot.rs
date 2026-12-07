@@ -21,6 +21,9 @@ use crate::model::Model;
 /// What its results are computed from ([`crate::revision`]).
 pub(crate) const USES: crate::revision::Uses = crate::revision::Uses::LINE_GROUND;
 
+/// The page and section its **Spot structures: user guide ↗** opens.
+pub const HELP: (&str, &str) = ("user-guide/spotting", "in-the-application");
+
 type Answer = Result<(RouteProblem, Spotting, ohl_line::Line), String>;
 
 /// The Spot structures window.
@@ -233,6 +236,7 @@ impl SpotWindow {
             .small()
             .weak(),
         );
+        crate::help::guide_button(ui, "Spot structures", HELP);
         egui::Grid::new("spot-inputs")
             .num_columns(2)
             .spacing(help::GRID_SPACING)

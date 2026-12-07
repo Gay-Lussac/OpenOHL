@@ -327,7 +327,7 @@ structure of the line uses the same profiles: when the project opens
 without one, the `.ohlsec` files of the `Sections/` folder next to it
 (else those next to it) are copied in — never the shipped example — and
 exported with the other libraries (see [Library
-editors](desktop-app.md#library-editors)). For a line file the `Sections/`
+editors](library-editors.md)). For a line file the `Sections/`
 folder (else the files next to it) is read directly. `ohl line` and `ohl
 structures fe` take `--sections <file|folder>`; `ohl line` reads the
 `Sections/` folder next to the line by default.
