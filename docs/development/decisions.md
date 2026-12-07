@@ -8,6 +8,49 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-07 (decided: the spotting's design condition and the example's creep case, as recommended; O33)
+
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — on two safe-side findings of the help review:
+  1. **Spot structures' design condition** (roadmap O33): it was always
+     the bare wire in still air, its temperature taken from 0 °C up, so
+     an iced largest-sag case (EN 50341-1:2001, 5.4.2.2.2, pp. 82–83)
+     could not be given and, where ice sags more, the clearance found was
+     too large. **Built 2026-12-07**: the design temperature from −50 to
+     250 °C (window, `ohl spot --temperature`, and refused outside by
+     the spotting itself); the design condition may be one of the
+     model's weather cases (the window's *Design condition*; `ohl spot
+     --weather FILE --case NAME`): its temperature, its ice (the
+     catenary's load the wire's weight plus the ice) and its wind (the
+     resultant with it, the whole sag taken as vertical: conservative,
+     said with the swing angle). The default stays still air at 80 °C:
+     the proposals of earlier runs are unchanged (test: the load per
+     metre the bare wire's at 80 °C, the same stringing). With ice or
+     wind, the new line is strung in still air at the case's temperature
+     to the tension that gives the design tension in the case (the spots'
+     spans as one tension section, linear elastic; NOT ON THE SAFE SIDE,
+     said with the value); test: an iced case on the example's main
+     route, the saved line solved in that case within 5 % of the design
+     tension. Every spotted route's notes now say the design condition
+     and that the clearance is kept in this one condition only, the
+     saved line to be checked in all its weather cases (Vertical
+     clearances). User guide and theory to the help pattern, with a
+     drawing of the design condition.
+  2. **The example line's structure loads not solved in ice**: its load
+     case *ice* is "glaze ice after creep", but the example lines named
+     no creep weather case (Criteria › Creep-Stretch), so every section
+     failed after creep and no structure was checked in ice — the
+     example's data, not a solver failure or a reporting error (the
+     Usage page said so, and why on the Loads page). **Built
+     2026-12-07**: both example lines name `everyday` as their creep
+     case (`creep_stretch`, allowed since version 6: the files stay
+     version 6). No validated result changes: only results after creep
+     appear where there were none (the validation cases and the
+     synthetic countries do not read the example); the tests of a
+     section not solved after creep take the case away themselves.
+     The example's structure usage in ice is now checked (its invented
+     capacities over 100 % at all seven structures).
+
 ## 2026-12-06 (decided: a full review of the help pages; the pattern and the inventory)
 
 - **Decision (2026-12-06):** "I would like to review all the help pages

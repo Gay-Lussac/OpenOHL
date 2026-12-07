@@ -16,8 +16,6 @@ ohl-structures.workspace = true
 ohl-terrain.workspace = true
 ohl-sagtension.workspace = true
 ohl-bom.workspace = true
-
-[dev-dependencies]
 ohl-weather.workspace = true
 
 [lints]

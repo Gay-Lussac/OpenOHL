@@ -15,7 +15,10 @@ use super::*;
 fn sections_are_calculated_after_creep_or_load_as_chosen() {
     use crate::tables::TableKind;
     use ohl_line::condition::{Calculation, CreepStretch};
-    let model = synthetic_project("calculation");
+    // (The example names a creep case: none here, to choose one.)
+    let model = synthetic_project_with("calculation", |l| {
+        l.creep_stretch = Default::default();
+    });
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1500.0, 950.0))
         .build_eframe(|_| App::with_model(model, None));
