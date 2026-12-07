@@ -160,6 +160,10 @@ changes; only the warnings (*NOT ON THE SAFE SIDE …*, a band margin
 below 0.15 m), what blocks **Run** and the solves a windy case needs stay
 written under the fields. The units are in the labels.
 
+![The Vegetation window, Setup tab: 1 What it checks, 2 Scope, 3 Rules for grow-in and fall-in, 4 Model folded, 5 Colours, the Run footer](../images/analyses/vegetation-setup.png)
+
+*The window as it opens (Setup tab), on the synthetic example line with its example LiDAR tile, a required clearance of 8 m.*
+
 ### 1 What it checks
 
 The question in short, with **How it is computed** folded below it (the
@@ -180,7 +184,7 @@ Fewer circuits, sections or cases: fewer solves, a faster run.
 
 ### 3 Rules
 
-**Preset ▾**: the vegetation presets of the design-code plugins turned
+**Preset ▾** (*Choose a preset…*): the vegetation presets of the design-code plugins turned
 on. Chosen, it is previewed — every value it sets and, for each of its
 weather cases, whether your case of the same weather is used or a new one
 created ([A preset's weather cases](design-codes.md#a-presets-weather-cases)).
@@ -249,6 +253,10 @@ off the views, reopening it (or a saved run) draws them again.
   no weather case ticked, no circuit in scope.
 - **Run** and **Stop**: the check runs in the background (an hour at
   most); Stop keeps the previous results.
+
+![The Vegetation window, Results tab after a run: the verdict, the notes and the table of vegetation points too close](../images/analyses/vegetation-results.png)
+
+*The Results tab after a run on the synthetic example line with its example LiDAR tile, a required clearance of 8 m.*
 
 ## Every value you can set
 

@@ -1,0 +1,148 @@
+# String checks
+
+*Built, in active development (not approved yet).* **Checks › String
+checks…** in OHL-Design: every insulator string as solved in the weather
+cases of its rules — its load against its maximum load, its swing against
+its swing limits, a suspension string's uplift, and a post insulator's
+ratings. This page explains the window setting by setting; its **String
+checks: user guide ↗** opens it. How each value is found:
+[theory › String checks](../theory/string-checks.md).
+
+## What it answers
+
+**Does every string stay within its limits in every weather case of the
+rules?** Run solves the line in each weather case the rules name and takes
+every string as solved, at every point of the sections of each rule's
+kind and voltages. No limit is built in: they are the strings' own (the
+string's, else its library entry's — [String limits](structure-library.md#string-limits))
+and the rules' swing limits.
+
+![Three strings: one swung across the line by the wind, its axial force along it; one swung along the line; a suspension string pulled upwards by its wires, slack](../images/analyses/string-checks.svg)
+
+*What is checked: the axial force against the maximum load, the swing
+across and along the line against the limits, and a suspension string
+going slack (uplift).*
+
+![The String checks window, Setup tab: 1 What it checks, 2 Scope with the circuits, routes and sections, 3 Rules with the default rule "the strings' own limits" and its fields, the Run footer with Use local conditions](../images/analyses/string-checks-setup.png)
+
+*The window as it opens (Setup tab), on the synthetic example line.*
+
+**What it needs:** the strings' limits (Strings table: max load, max
+swing, max across, max along; or the string library's), the weather
+cases the rules name. A string without a maximum load is not checked for
+its load, one without swing limits not for its own swing — the notes
+count them.
+
+## The window, setting by setting
+
+### 1 What it checks
+
+The question in short, the longer text in its **(?)**, and **How it is
+computed** with the drawing. **String checks: user guide ↗** opens this
+page.
+
+### 2 Scope
+
+**Circuits**, **Routes** and **Sections** (the shared picker:
+[The scope of a check](desktop-app.md#the-scope-of-a-check)): which
+sections' strings are checked. Each rule narrows it further by its own
+strings, voltages and weather cases (*3 Rules*).
+
+### 3 Rules
+
+The shared rule table ([The rule table](desktop-app.md#the-rule-table)):
+one row per rule with its **Checks** and **Strings** in the last columns,
+**Add rule**, **Duplicate**, **Remove**, **Move up**, **Move down**, **Preset** (the design-code plugins'
+presets holding string rules, then the project's) with **Merge** or
+**Replace**, **Import…** and **Export…** of a rule file. The window starts
+with one rule, **the strings' own limits**: every case, every string,
+every voltage, load, own swing and uplift ticked, no swing limit of its
+own. Every change is kept at once in the project as
+`<model>.string-rules.ohlr`. The selected rule's fields:
+
+| Field | Unit | Default | Range | What it does — what changes in the result | Theory |
+|---|---|---|---|---|---|
+| **Weather cases** | — | every case (none ticked) | a tick menu of the line's cases and case groups | the cases solved and checked: a row per string, check and case. More cases: more rows, the worst first | [Weather cases](../theory/sagtension.md#weather-cases-in-the-calculations) |
+| **Calculation** | — | each section's own | the calculation menu (initial, creep, load, …) | which state of the wires the strings are taken in: after creep the sags are larger, the strings' loads slightly smaller | [Weather cases](../theory/sagtension.md#weather-cases-in-the-calculations) |
+| **Strings** | — | every string | every string; suspension strings; strain strings (dead ends) | which strings the rule checks: a dead end is a string flagged strain, or the one holding the clamp at a section's end | [Kinds](../theory/string-checks.md#which-strings) |
+| **Voltages** | kV | every voltage (none ticked) | the line's voltages; 0 kV: the earth wires | only the strings of sections of these voltages | — |
+| **Checks** — **load** | — | on | on / off | each string's axial force against its maximum load; with it, each post insulator's ratings | [Load](../theory/string-checks.md#load) |
+| **Checks** — **own swing** | — | on | on / off | each string's swing against its own swing limits (from vertical, across, along — those given) | [Swing](../theory/string-checks.md#swing) |
+| **Checks** — **uplift** | — | on | on / off | a suspension string going slack, or pushed beyond the compression it may take | [Uplift](../theory/string-checks.md#uplift) |
+| **Rule's swing limits** — **vertical**, **across**, **along** | ° | off; ticked: 45° | above 0 to 180 | a limit of the rule's own, checked for every string of the rule besides its own limits (a row each, *From* = rule). A smaller limit: more failures | [Swing](../theory/string-checks.md#swing) |
+
+A rule that checks nothing, or a swing limit outside its range, stops the
+run (said in the footer).
+
+### The footer
+
+The line saying what a run will do (the cases, the strings), **Use local
+conditions** ([Local conditions](weather.md#local-conditions): the
+structures' **wind static** and **wire ice** factors on the spans next
+to them), **Run** and
+**Stop** ([The Run footer](desktop-app.md#check-windows-the-run-footer)).
+
+## The results
+
+![The String checks window, Results tab after a run: the verdict, the notes folded, the table of strings with kind, rule, case, check, value, limit, from, usage and verdict](../images/analyses/string-checks-results.png)
+
+*The Results tab after a run on the synthetic example line.*
+
+The **verdict** first: every string within its limits, or the number of
+limits exceeded and the worst (clicked, it selects the structure). The
+**notes**, folded: the strings without a maximum load or swing limits,
+the posts without ratings, a rule none of whose cases is solved, and at
+calculation level 3 the level, the structures taken rigid and the largest
+change against rigid
+([Structures in the wire solve](calculation-level.md)). Then the table
+(the shared one: [The results table everywhere](desktop-app.md#the-results-table-everywhere)),
+failures first, then the largest usage; grouped by rule, case, string or
+check at will; a row clicked selects its structure. The strings beyond a
+limit (none: the worst) are marked at their wire points in the 3D view,
+the plan and the profile while the window is open.
+
+| Column | Unit | What it is |
+|---|---|---|
+| **String** | — | the structure and the string (`T3 L1`) |
+| **Kind** | — | *suspension* or *strain* |
+| **Rule** | — | the rule's name |
+| **Case** | — | the weather case (with its calculation where not the sections') |
+| **Check** | — | *load*, *swing from vertical*, *swing across the line*, *swing along the line*, *uplift*, *post cantilever load*, *post compression* |
+| **Value** | kN or ° | the axial force, the swing, or for uplift the axial force (negative: pushed) |
+| **Limit** | kN or ° | the limit; for uplift *hangs*, *slack* or *pushed* |
+| **From** | — | where the limit comes from: *string* (its own or its library entry's) or *rule* |
+| **Usage [%]** | % | value / limit (none for uplift) |
+| **Verdict** | — | *pass* or *fail* |
+
+**Export CSV…** writes the rows shown (`string-checks-table.csv`);
+**Full report (CSV)…** (`string-checks.csv`) every row with every field —
+section, point, forces in N, the point — as `ohl strings` writes it. The
+results are marked *out of date* when the line changes
+([Results out of date](desktop-app.md#results-out-of-date)).
+
+## What is assumed
+
+- **NOT ON THE SAFE SIDE — no strength factor.** The loads are the
+  weather case's as solved, compared with the maximum load as given. A
+  design code asks for a partial factor on the insulator's failing load
+  (EN 50341-1:2001, 10.7: at least 2.0 on the specified mechanical
+  load); OpenOHL does not apply it. Give the maximum load already
+  divided by the factor your code asks for (or a design-code plugin's
+  preset whose weather cases carry the factors) — see
+  [theory › Load](../theory/string-checks.md#load).
+- The swing at calculation level 3 is measured from the moved top in the
+  structure's axes as drawn, the structure's tilt left out (said in the
+  notes).
+
+## Without the window
+
+```text
+ohl strings LINE.ohl.json|PROJECT.ohl --rules RULES.ohlr
+    --weather CASES.ohlwc [--case NAME]… [--tag TAG]…
+    [--csv OUT.csv] [--structures-as rigid|linear|full]
+    [--library WIRES.ohlw] [--structures DIR] [--insulators DIR]
+```
+
+Exit status 0: every string within its limits; 1: some beyond; 2: an
+error. The rule file's `[[string_rule]]` tables:
+[String rules](terrain.md#string-rules-string_rule).

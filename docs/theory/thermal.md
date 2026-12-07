@@ -5,6 +5,10 @@ IEEE Std 738-2012 and CIGRE Technical Brochures 601 (2014) and 207 (2002).
 Clause and equation numbers below refer to those documents; the text of the
 standards is not reproduced.
 
+In OHL-Design: Checks › Thermal rating… — its four pages, setting by
+setting: [Thermal rating](../user-guide/thermal-rating.md); the ambient
+case file and the command line: [Thermal rating (.ohlta)](../user-guide/thermal.md).
+
 ## Heat balance
 
 Per unit length of conductor, with a uniform conductor temperature
@@ -167,7 +171,7 @@ cool, so leaving them out gives a lower ampacity and a higher temperature.
 Exact: the cooling of the actual rain and corona, which design practice
 does not count on.
 
-**Simplification:** one uniform temperature in the conductor. The core of a
+**Simplification, not on the safe side:** one uniform temperature in the conductor. The core of a
 heavily loaded conductor is hotter than its surface; the sag follows the
 mean (or the core) temperature, the cooling the surface's. Rated at a
 surface temperature, the core runs hotter and the sag is larger than at
@@ -177,20 +181,29 @@ sections carrying current, and with every rating of a wire type in `ohl
 thermal` (*NOT ON THE SAFE SIDE: one uniform temperature in the
 conductor …*).
 Exact: the radial temperature difference (TB 601 section 4, IEEE 738
-clause 4.5).
+clause 4.5). What makes it safe: a maximum temperature on the Ampacity
+page lowered by the core–surface difference the methods give for the
+current (a few degrees for most conductors, more for large ones at high
+current).
 
-**Simplification:** magnetic heating of steel cores beyond what the AC
+**Simplification, not on the safe side:** magnetic heating of steel cores beyond what the AC
 resistance holds is left out: for a steel-cored conductor at high current
 the real heating can be higher (unsafe). **Said where it applies**
 (2026-11-08): the sections of ACSR and ACSS conductors named above the
 results (and the rating of such a wire type in `ohl thermal`). Exact:
 the magnetic heating added to the Joule heating, or AC resistances that
-hold it.
+hold it. What makes it safe: give the wire type an AC resistance at the
+rating temperature that includes the core's magnetic losses (the
+manufacturer's or TB 601's value for the current), or keep a margin on
+the rating of such conductors.
 
-**Simplification:** the temperature is the same along each section. Where
+**Simplification, not on the safe side:** the temperature is the same along each section. Where
 the wind is sheltered (a valley, trees) the conductor is hotter locally
 (unsafe there). Said above the results with the uniform temperature
-(2026-11-08). Exact: a weather case per span.
+(2026-11-08). Exact: a weather case per span. What makes it safe: an
+ambient case with the lowest wind and the highest air temperature met
+along the section (the sheltered spans'), which then governs the whole
+section.
 
 ## Maximum operating temperature from clearance
 
@@ -206,6 +219,12 @@ its temperature changed, and checked by the rules that apply to that case
    range*);
 3. bisection between the last temperature that passed and the first that
    failed until they are 0.5 °C apart; the limit is the one that passed.
+
+Why a temperature limit: EN 50341-1:2001, 5.4.2.2.1 (p. 83) bases all
+vertical clearances on the conductors' maximum continuous service
+temperature; the limit found here is the highest such temperature the
+line as built allows. The window's settings (range, scan step,
+tolerance): [Thermal rating › Clearance](../user-guide/thermal-rating.md#clearance).
 
 ![The governing clearance falling with the conductor temperature; steps of 10 degrees until a check fails, then a bisection to 0.5 degrees, the limit the last temperature that passed](../images/theory/temperature-limit.svg)
 

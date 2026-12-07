@@ -30,6 +30,10 @@ use crate::model::Model;
 /// What its results are computed from ([`crate::revision`]).
 pub(crate) const USES: crate::revision::Uses = crate::revision::Uses::ALL;
 
+/// The window's page and section of the manual, opened by its **Buildings (fields):
+/// user guide ↗** (help pages' pattern § 1).
+pub const HELP: (&str, &str) = ("user-guide/building-fields", "buildings-fields");
+
 /// The project setting the window's setup is kept in, per project line.
 pub const SETTING: &str = "app.building_fields";
 
@@ -344,6 +348,7 @@ impl BuildingFieldsWindow {
     }
 
     fn setup_ui(&mut self, ui: &mut egui::Ui, model: &Model, plugins: &[(String, PathBuf)]) {
+        crate::help::guide_button(ui, "Buildings (fields)", HELP);
         check_ui::section(ui, 1, "What it does", None);
         help::explain(
             ui,

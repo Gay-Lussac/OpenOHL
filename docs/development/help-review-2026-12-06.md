@@ -151,10 +151,10 @@ What a reader needs, in the order they need it:
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Magnetic field | Checks › Electrical › Magnetic field… | [magnetic-field](../user-guide/magnetic-field.md) | same | ~40 | 11 of 11 | yes | yes | 3 link(s) | ~3 | — | pilot batch (in progress) | pilot |
 | Electric field | Checks › Electrical › Electric field… | [electric-field](../user-guide/electric-field.md) | same | ~31 | 9 of 10 | yes | yes | 7 link(s) | ~7 | — | pilot batch (in progress) | pilot |
-| Buildings (fields) | Checks › Electrical › Buildings (fields)… | none | [analyses#electrical-buildings-near-the-line-fields](../user-guide/analyses.md#electrical-buildings-near-the-line-fields) | ~14 | 6 of 6 | no | no | none | ~0 | 6 of 6 | no page of its own (a section of Analyses); building table and results not shown; no help link; no screenshot; no drawing of the effect; no theory link | M |
-| Line parameters | Checks › Electrical › Line parameters… | none | [analyses#electrical-line-parameters](../user-guide/analyses.md#electrical-line-parameters) | ~9 | 5 of 5 | no | no | 1 link(s) | ~1 | 4 of 12 | no page of its own; most result columns not explained; no help link; 8 result columns unexplained; no screenshot; no drawing of the effect | M |
-| Lightning shielding | Checks › Electrical › Lightning shielding… | [lightning-shielding](../user-guide/lightning-shielding.md) | same | ~4 | 2 of 2 | no | yes | 1 link(s) | ~1 | 9 of 9 | rules come from the rule file (fields in its table); window picture missing; no screenshot | S |
-| Thermal rating | Checks › Thermal rating… | none | [thermal#desktop-application](../user-guide/thermal.md#desktop-application) | ~25 | 8 of 8 | no | no | none | ~0 | 22 of 23 | four pages (ampacity, temperature, step, clearance) described in one short section; no drawing, no theory link at the section; no help link; 1 result columns unexplained; no screenshot; no drawing of the effect; no theory link | L |
+| Buildings (fields) | Checks › Electrical › Buildings (fields)… | [building-fields](../user-guide/building-fields.md) | same | ~14 | 6 of 6 | yes | partly | 2 link(s) | ~2 | 6 of 6 | D1: own page, help entry, Setup and Results pictures, drawing of the cuts and places, every control and column in a table, links to the field theories | done (D1) |
+| Line parameters | Checks › Electrical › Line parameters… | [line-parameters](../user-guide/line-parameters.md) | same | ~9 | 5 of 5 | yes | yes | 6 link(s) | ~6 | 12 of 12 | D1: own page, help entry, two pictures, drawing of the rows, every setting with unit, default, range and effect, every column with its theory | done (D1) |
+| Lightning shielding | Checks › Electrical › Lightning shielding… | [lightning-shielding](../user-guide/lightning-shielding.md) | same | ~4 | 2 of 2 | yes | yes | 1 link(s) | ~1 | 9 of 9 | D1: Setup and Results pictures added; page already to the pattern | done (D1) |
+| Thermal rating | Checks › Thermal rating… | [thermal-rating](../user-guide/thermal-rating.md) | same | ~25 | 8 of 8 | yes | partly | 5 link(s) | ~5 | 23 of 23 | D1: own page (four pages of the window), help entry per page, seven pictures, drawing of the four pages, every setting and column; theory marks completed (what makes it safe), EN 50341-1 5.4.2.2.1 cited | done (D1) |
 
 ### Clearances and safety volumes
 
@@ -172,14 +172,14 @@ What a reader needs, in the order they need it:
 
 | Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Galloping ellipses | Checks › Galloping ellipses… | [galloping](../user-guide/galloping.md) | same | ~1 | 1 of 1 | no | yes | 2 link(s) | ~1 | 8 of 8 | settings are the parameter file (described); window picture missing; no screenshot | S |
-| Ice shedding | Checks › Ice shedding… | none | [analyses#ice-shedding-the-conductor-jump-when-the-ice-drops](../user-guide/analyses.md#ice-shedding-the-conductor-jump-when-the-ice-drops) | ~13 | 8 of 8 | no | no | 1 link(s) | ~1 | 10 of 11 | no page of its own (a section of Analyses), no drawing of the jump; no help link; 1 result columns unexplained; no screenshot; no drawing of the effect | M |
-| Wire tensions | Checks › Wire tensions… | [wire-tensions](../user-guide/wire-tensions.md) | same | ~6 | 3 of 3 | no | yes | 4 link(s) | ~4 | 7 of 7 | window picture missing; no screenshot | S |
-| String checks | Checks › String checks… | none | [structure-library#insulator-assemblies-ohli](../user-guide/structure-library.md#insulator-assemblies-ohli) | ~11 | 3 of 7 | no | no | 5 link(s) | ~5 | 8 of 10 | no page of its own (limits described under insulator assemblies); no help link; 4 of 7 labels not on the page; 2 result columns unexplained; no screenshot; no drawing of the effect | M |
-| Vegetation and danger trees | Checks › Vegetation… | [vegetation](../user-guide/vegetation.md) | same | ~18 | 3 of 4 | no | yes | 2 link(s) | ~2 | 8 of 8 | window picture missing; many settings named only in the field table; no screenshot | M |
-| As-built wires | Checks › As-built wires… | none | [analyses#as-built-wires](../user-guide/analyses.md#as-built-wires) | ~6 | 3 of 5 | no | no | none | ~0 | 7 of 8 | no page of its own; fit settings not explained; no help link; 1 result columns unexplained; no screenshot; no drawing of the effect; no theory link | M |
-| Performed checks | Checks › Performed checks… | none | [analyses#the-library-of-performed-checks](../user-guide/analyses.md#the-library-of-performed-checks) | ~11 | 3 of 3 | no | no | none | ~0 | 8 of 8 | no page of its own (18 lines); no help link; no screenshot; no drawing of the effect; no theory link | M |
-| Plugin check windows (generic) | Checks › (plugin submenu) › (check)… | none | [design-codes#in-the-desktop-application](../user-guide/design-codes.md#in-the-desktop-application) | ~0 | — | no | no | none | ~0 | — | each plugin declares its own page (plugin help); the frame is not described; no help link; no screenshot | S |
+| Galloping ellipses | Checks › Galloping ellipses… | [galloping](../user-guide/galloping.md) | same | ~1 | 1 of 1 | yes | yes | 2 link(s) | ~1 | 8 of 8 | D1: Setup and Results pictures added; settings are the parameter file (described) | done (D1) |
+| Ice shedding | Checks › Ice shedding… | [ice-shedding](../user-guide/ice-shedding.md) | same | ~13 | 8 of 8 | yes | yes | 5 link(s) | ~5 | 11 of 11 | D1: own page, help entry, two pictures, drawing of the jump, every rule field and column; same-span pairing marked NOT ON THE SAFE SIDE | done (D1) |
+| Wire tensions | Checks › Wire tensions… | [wire-tensions](../user-guide/wire-tensions.md) | same | ~6 | 3 of 3 | yes | yes | 4 link(s) | ~4 | 7 of 7 | D1: Setup and Results pictures added; page already to the pattern | done (D1) |
+| String checks | Checks › String checks… | [string-checks](../user-guide/string-checks.md) | same | ~11 | 7 of 7 | yes | partly | 6 link(s) | ~6 | 10 of 10 | D1: own page and theory page, help entry, two pictures, drawing, every rule field and column; no strength factor marked NOT ON THE SAFE SIDE (EN 50341-1 10.7) | done (D1) |
+| Vegetation and danger trees | Checks › Vegetation… | [vegetation](../user-guide/vegetation.md) | same | ~18 | 3 of 4 | yes | yes | 2 link(s) | ~2 | 8 of 8 | D1: Setup and Results pictures added; settings in the field tables (rendered controls checked) | done (D1) |
+| As-built wires | Checks › As-built wires… | [as-built-wires](../user-guide/as-built-wires.md) | same | ~6 | 5 of 5 | yes | partly | 2 link(s) | ~2 | 8 of 8 | D1: own page, help entry, two pictures, drawing of the fit, every setting and column | done (D1) |
+| Performed checks | Checks › Performed checks… | [performed-checks](../user-guide/performed-checks.md) | same | ~11 | 3 of 3 | yes | no | none | ~0 | 8 of 8 | D1: own page, help entry, picture, every control and column; no theory: no calculation; no drawing of the effect; no theory link | done (D1) |
+| Plugin check windows (generic) | Checks › (plugin submenu) › (check)… | none | [analyses#distance-between-conductors-in-the-span-check-plugins](../user-guide/analyses.md#distance-between-conductors-in-the-span-check-plugins) | ~0 | — | no | no | none | ~0 | — | D1: no window of its own: the known checks open the Distance between conductors windows (their page); unknown checks greyed (said in Analyses); no help link; no screenshot | done (D1) |
 
 ### Loads, weather, sagging, calculation settings
 
@@ -221,24 +221,24 @@ What a reader needs, in the order they need it:
 
 | Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Inventory — tools | E; quick bar | [tools#the-inventory](../user-guide/tools.md#the-inventory) | same | ~0 | — | yes | no | none | ~0 | — | complete | S |
-| Editor: structure (Add structure / Edit on a structure) | tool Add structure, Edit | [tools-structures#add-structure](../user-guide/tools-structures.md#add-structure) | same | ~31 | 1 of 6 | yes | no | none | ~0 | — | field tables at Add structure and Edit on a structure (labels drawn by grid helpers, counted ~); defaults, ranges and theory links missing; 5 of 6 labels not on the page | L |
-| Editor: string (Add string / Add post insulator / Edit) | tools Add string, Add post insulator, Edit | [tools-structures#add-string](../user-guide/tools-structures.md#add-string) | same | ~41 | 0 of 9 | yes | no | none | ~0 | — | field tables at Add string, Add post insulator and Edit on a string; defaults, ranges and theory links missing; 9 of 9 labels not on the page | L |
-| Editor: section (String wire / Edit on a section) | tool String wire, Edit | [tools-wires#string-wire](../user-guide/tools-wires.md#string-wire) | same | ~32 | 0 of 1 | yes | no | none | ~0 | — | field table at Edit on a section (String wire links to it); defaults, ranges and theory links (sag-tension) missing | L |
-| Editor: jumper (Add jumper / Edit) | tool Add jumper, Edit | [tools-wires#add-jumper](../user-guide/tools-wires.md#add-jumper) | same | ~24 | 1 of 8 | yes | no | none | ~0 | — | field table at Edit on a jumper; defaults, ranges and theory links (jumpers) missing; 7 of 8 labels not on the page | L |
-| Editor: alignment point (Edit) | tool Edit on an alignment point | [tools-general#edit-on-an-alignment-point](../user-guide/tools-general.md#edit-on-an-alignment-point) | same | ~8 | 0 of 2 | yes | no | none | ~0 | — | — | M |
-| Editor: span point, spacer (Add on span / Edit) | tool Add on span, Edit | [tools-wires#add-on-span](../user-guide/tools-wires.md#add-on-span) | same | ~4 | — | yes | no | 1 link(s) | ~1 | — | — | S |
-| Move structure | tool Move structure (M) | [tools-structures#move-structure](../user-guide/tools-structures.md#move-structure) | same | ~2 | 1 of 1 | yes | no | none | ~0 | — | — | S |
-| Replace structure | tool Replace structure | [tools-structures#replace-structure](../user-guide/tools-structures.md#replace-structure) | same | ~5 | 0 of 1 | yes | no | none | ~0 | — | — | S |
-| Link attachment point / Move attachment point | tools Link, Move attachment point | [tools-structures#link-attachment-point](../user-guide/tools-structures.md#link-attachment-point) | same | ~2 | — | no | no | none | ~0 | — | no screenshot | S |
-| Delete … ? (confirmations) | tool Delete, Delete key | [tools-general#delete](../user-guide/tools-general.md#delete) | same | ~1 | — | yes | no | none | ~0 | — | — | S |
-| Go to structure | G | [tools-general#go-to-structure](../user-guide/tools-general.md#go-to-structure) | same | ~2 | 2 of 2 | yes | no | none | ~0 | — | — | S |
-| New alignment / Add alignment point | tools New alignment, Add alignment point | [tools-alignments#new-alignment](../user-guide/tools-alignments.md#new-alignment) | same | ~6 | 1 of 1 | yes | partly | none | ~0 | — | — | S |
-| Measurements panel | Edit › Tools › Measurements panel | [tools-measure#the-measurements-panel](../user-guide/tools-measure.md#the-measurements-panel) | same | ~0 | — | yes | no | none | ~0 | — | — | S |
-| Measurement / note (edit window) | tool Edit on a kept measurement or note | [tools-general#edit-on-a-kept-measurement-or-a-note](../user-guide/tools-general.md#edit-on-a-kept-measurement-or-a-note) | same | ~1 | 1 of 1 | no | no | none | ~0 | — | no screenshot | S |
-| Note | tool Note | [tools-measure#note](../user-guide/tools-measure.md#note) | same | ~3 | 0 of 2 | yes | no | none | ~0 | — | — | S |
-| Follow and snap | tool Follow and snap | [tools-measure#follow-and-snap](../user-guide/tools-measure.md#follow-and-snap) | same | ~2 | 1 of 1 | yes | no | none | ~0 | — | — | S |
-| Measuring tools (Distance … Angle between points) | tools of the Measure theme (no window) | [tools-measure#how-the-measuring-tools-work](../user-guide/tools-measure.md#how-the-measuring-tools-work) | same | ~0 | — | no | no | none | ~0 | — | no window; one section per tool (tested); no screenshot | S |
+| Inventory — tools | E; quick bar | [tools#the-inventory](../user-guide/tools.md#the-inventory) | same | 2 + 26 tool tiles (rendered) | all | yes | no (nothing geometric) | none (nothing computed) | — | — | complete (D4): a table of its parts, every tool linked to its section | S |
+| Editor: structure (Add structure / Edit on a structure) | tool Add structure, Edit | [tools-structures#add-structure](../user-guide/tools-structures.md#add-structure) (Placement… too) | same | 19 (rendered; 23 as post support) | 19 of 19 | yes (2) | yes | 4 link(s) | 6 of 19 | — | complete (D4): every control with unit, default, range and effect; drawing of the base, height adjustment and orientation; post support and foot movements; Edit on a structure is the structure screen (D3) | L |
+| Editor: string (Add string / Add post insulator / Edit) | tools Add string, Add post insulator, Edit | [tools-structures#add-string](../user-guide/tools-structures.md#add-string); Edit: [tools-general#edit-on-a-string](../user-guide/tools-general.md#edit-on-a-string) | same | 27 (Edit, rendered); 29 (Add string); 30 (Add post insulator) | 27 of 27; 29 of 29; 30 of 30 | yes (3) | yes (string angles, post shapes) | 10 link(s) | ~10 | — | complete (D4): every control with unit, default, range and effect; Edit opens its own section (wiring fixed); the limits are compared by String checks (the page said not checked) | L |
+| Editor: section (String wire / Edit on a section) | tool String wire, Edit | [tools-wires#string-wire](../user-guide/tools-wires.md#string-wire); Edit: [tools-general#edit-on-a-section-a-span](../user-guide/tools-general.md#edit-on-a-section-a-span) | same | 21 (rendered; + sag span, unstressed lengths per span when shown) | 21 of 21 | yes | yes (stringing and status) | 8 link(s) | 9 of 21 | — | complete (D4): every control with unit, default, range and effect; what a new section copies; Edit opens its own section (wiring fixed) | L |
+| Editor: jumper (Add jumper / Edit) | tool Add jumper, Edit | [tools-wires#add-jumper](../user-guide/tools-wires.md#add-jumper); Edit: [tools-general#edit-on-a-jumper](../user-guide/tools-general.md#edit-on-a-jumper) | same | 17 (rendered; + clamp rows per clamp) | 17 of 17 | yes | yes (given by, exit angle) | 9 link(s) | 9 of 17 | — | complete (D4): every control with unit, default, range and effect; Edit opens its own section (wiring fixed) | L |
+| Editor: alignment point (Edit) | tool Edit on an alignment point | [tools-general#edit-on-an-alignment-point](../user-guide/tools-general.md#edit-on-an-alignment-point) | same | 12 (rendered) | 12 of 12 | yes | no (coordinates only) | 1 link(s) | 1 of 12 | — | complete (D4); Edit opens its own section (wiring fixed) | S |
+| Editor: span point, spacer (Add on span / Edit) | tool Add on span, Edit | [tools-wires#add-on-span](../user-guide/tools-wires.md#add-on-span); Edit: [tools-general#edit-on-a-span-point](../user-guide/tools-general.md#edit-on-a-span-point), [#edit-on-a-spacer](../user-guide/tools-general.md#edit-on-a-spacer) | same | 13 (Add on span, rendered; 21 with an object and advanced; spread +3); spacer 11 (code) | all | yes (2) | yes (placing on a span) | 9 link(s) | ~9 | — | complete (D4): every control with unit, default, range and effect; spacer table; Edit opens its own sections (wiring fixed) | M |
+| Move structure | tool Move structure (M) | [tools-structures#move-structure](../user-guide/tools-structures.md#move-structure) | same | 7 (rendered) | 7 of 7 | yes | no (a move in plan) | 2 link(s) | 2 of 7 | — | complete (D4) | S |
+| Replace structure | tool Replace structure | [tools-structures#replace-structure](../user-guide/tools-structures.md#replace-structure) | same | 9 (rendered: a choice per wire point and point) | all; both tables' columns | yes | no | 1 link(s) | ~1 | 7 of 7 | complete (D4) | S |
+| Link attachment point / Move attachment point | tools Link, Move attachment point | [tools-structures#link-attachment-point](../user-guide/tools-structures.md#link-attachment-point), [#move-attachment-point](../user-guide/tools-structures.md#move-attachment-point) | same | 5 / 7 (rendered) | 5 of 5; 7 of 7 | yes (2, new) | yes (offset and moment arm) | 1 link(s) | 1 of 5 | — | complete (D4): screenshots of both windows | S |
+| Delete … ? (confirmations) | tool Delete, Delete key | [tools-general#delete](../user-guide/tools-general.md#delete) | same | 3 (rendered: Delete all); alignment point 7, spread 3, span point 2 (code) | all | yes | no (nothing geometric) | none (nothing computed) | — | — | complete (D4): a table of the four windows' controls | S |
+| Go to structure | G | [tools-general#go-to-structure](../user-guide/tools-general.md#go-to-structure) | same | 4 (rendered) | 4 of 4 | yes | no | none (nothing computed) | — | — | complete (D4) | S |
+| New alignment / Add alignment point | tools New alignment, Add alignment point | [tools-alignments#new-alignment](../user-guide/tools-alignments.md#new-alignment) | same | 7 + 7 / 7 (rendered) | all | yes (3) | partly | 3 link(s) | 3 of 21 | — | complete (D4) | S |
+| Measurements panel | Edit › Tools › Measurements panel | [tools-measure#the-measurements-panel](../user-guide/tools-measure.md#the-measurements-panel) | same | 12 (rendered, one measurement) | 12 of 12 | yes | yes (what the tools give) | 1 link(s) per tool | — | every row of every tool | complete (D4): result rows per tool with unit and theory; the copy format | S |
+| Measurement / note (edit window) | tool Edit on a kept measurement or note | [tools-general#edit-on-a-kept-measurement-or-a-note](../user-guide/tools-general.md#edit-on-a-kept-measurement-or-a-note) | same | 5 (rendered) | 5 of 5 | yes (new) | no | 1 link(s) | 1 of 5 | — | complete (D4) | S |
+| Note | tool Note | [tools-measure#note](../user-guide/tools-measure.md#note) | same | 4 (rendered) | 4 of 4 | yes | no | none (nothing computed) | — | — | complete (D4) | S |
+| Follow and snap | tool Follow and snap | [tools-measure#follow-and-snap](../user-guide/tools-measure.md#follow-and-snap) | same | 4 (rendered, no point cloud) + a tick per class | all | yes | no | 2 link(s) | 1 of 4 | the measurement as Distance | complete (D4): theory section; NOT ON THE SAFE SIDE for a structure taken as centre lines | S |
+| Measuring tools (Distance … Angle between points) | tools of the Measure theme (no window) | [tools-measure#how-the-measuring-tools-work](../user-guide/tools-measure.md#how-the-measuring-tools-work) | same | — (no window) | — | panel screenshot | yes | 16 link(s) | — | every row of the seven tools | complete (D4): new theory page Measurements, a section per tool; NOT ON THE SAFE SIDE marked for the along-the-span clearance values, wire to wire on bundles, wire to object (centre lines) | S |
 
 ### Terrain, survey data, coordinates
 
@@ -471,6 +471,7 @@ terrain (32) and drawings (20) if two can run at once.
 |---|---|---|
 | Plans & sheets › Plan set… | Its *How it works: user guide ↗* opened the plans' section of Drawings instead of its own section *Plan sets* | yes: `PlansWindow::guide`, test `each_plan_window_opens_its_section_of_the_manual` |
 | Every `("user-guide/…", "anchor")` pair and `open_section("user-guide/…", "anchor")` in the three applications | Not checked by the link check (only `help::heading` in files with a `GUIDE` was) — all 31 resolve today | guarded: `tools/check_doc_links.py` checks them now |
+| Edit on a string, a section, a jumper, an alignment point, a span point, a spacer, a LiDAR point (D4) | Their *user guide ↗* opened the general section *Edit* (or the Add tool's section) instead of the window's own subsection | yes: `Form::guide`, test `each_object_window_opens_its_own_section` |
 
 No other help entry opens a page or section that does not exist: the
 check windows', the tools', the joint windows' and the admin app's are
@@ -489,7 +490,7 @@ review.
    windows."** (under *How it is computed* of every check window) points
    at the general sections on how check windows are laid out, not at
    drawings. *Recommendation*: say "this window's user guide page" (a
-   text change in `check_ui::how_computed`), in batch D1.
+   text change in `check_ui::how_computed`), in batch D1. *Done (D1).*
 3. **Continuous members** opens the whole *Joint details (towers)*
    section (750 lines). *Recommendation*: a section *Continuous members*
    of its own (batch S2) and the window's anchor moved to it, with a
@@ -510,3 +511,29 @@ review.
    window as rendered (the accessibility tree of the window in a test, as
    the check windows' screenshot test opens them) and checks each against
    the page.
+8. **SAFETY — String checks without a strength factor (D1).** A string's
+   axial force in the weather case is compared with its `max_load` as
+   given; EN 50341-1:2001, 10.7 (p. 132) asks for a material factor
+   γM ≥ 2.0 on the insulator's failing load, and the posts' ratings are
+   compared the same way. Marked NOT ON THE SAFE SIDE in the theory and
+   on the page; the results say nothing. *Recommendation*: a note above
+   every string check result while no factor is applied, and a strength
+   factor on the ratings per rule (a design-code plugin's preset may set
+   it; empty: 1, said).
+9. **SAFETY — Ice shedding pairs only wires of the same span (D1).** A
+   jump towards the next span's wires near a structure, or another
+   line's, is not measured. Marked NOT ON THE SAFE SIDE in the theory and
+   on the page. *Recommendation*: a note in the results, then the pairs
+   extended to the wires of the neighbouring spans within the jump's
+   reach of the structure.
+10. **Ice shedding's rebound factor (D1).** The old Analyses text said
+    `factor` is required with no value built in; the code takes 2 when
+    none is given (the undamped upper bound, marked conservative). The
+    pages now say what the code does. *Recommendation*: keep the default
+    (it is on the safe side for the method) and say it in the results'
+    notes when the rule gives none.
+11. **Plugin check windows (D1).** A plugin's check opens a window only
+    for the two checks OpenOHL measures for (the Distance between
+    conductors windows, which have their page); the others are listed
+    greyed. *Recommendation*: no generic page until a third kind of
+    plugin check exists; Analyses says it.
