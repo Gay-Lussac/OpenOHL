@@ -2662,3 +2662,65 @@ fn the_turns_are_weighed_without_the_growth() {
          otherwise"
     );
 }
+
+/// (O44 L34, question 64, [`LayoutSettings::grown_weighed`]) The run's
+/// guard on the growth of the two rules of (b): on by default, and while
+/// both rules are off (the default) the run writes the same with it on or
+/// off. The plan it falls back to (`PlanCtx::no_grown`) is, at every joint
+/// of the invented tower, the plan with both rules off. With both rules
+/// on, the run with the guard is the same run after run (printed: the
+/// joints whole with the guard on and off).
+#[test]
+fn the_growth_is_weighed_by_the_runs_guard() {
+    assert!(LayoutSettings::default().grown_weighed);
+    let text = tall();
+    let with = |rules: bool, weighed: bool| LayoutSettings {
+        hold_grown_wide: rules,
+        short_grown: rules,
+        grown_weighed: weighed,
+        ..settings()
+    };
+    assert_eq!(
+        run(&text, &with(false, true), None, false).text,
+        run(&text, &with(false, false), None, false).text
+    );
+    let laid = run(&text, &settings(), None, false).text;
+    let d = joint_details(&laid, &library(), &Default::default()).unwrap();
+    let mut grown = 0;
+    for j in &d.joints {
+        let plan = |no_grown: bool, s: &LayoutSettings| {
+            crate::joint_layout::plan_joint_ctx(
+                j,
+                s,
+                &|_, _| None,
+                &BTreeMap::new(),
+                &BTreeMap::new(),
+                crate::joint_layout::NODE_LIMIT,
+                &crate::joint_layout::PlanCtx {
+                    no_grown,
+                    ..Default::default()
+                },
+            )
+        };
+        let without = plan(true, &with(true, true));
+        assert_eq!(without, plan(false, &with(false, true)), "{}", j.id);
+        let rules = plan(false, &with(true, true));
+        if rules
+            .notes
+            .iter()
+            .any(|n| n.contains(crate::joint_layout::GROWN_NOTE))
+        {
+            grown += 1;
+        }
+    }
+    let on = run(&text, &with(true, true), None, false);
+    assert_eq!(run(&text, &with(true, true), None, false).text, on.text);
+    let off = run(&text, &with(true, false), None, false);
+    let whole = |r: &crate::LayoutRun| r.joints.iter().filter(|o| o.whole()).count();
+    eprintln!(
+        "grown_weighed on the invented tower with the two rules: {grown} joint(s) with a grown \
+         plate; joints whole {} with the guard, {} without",
+        whole(&on),
+        whole(&off)
+    );
+}

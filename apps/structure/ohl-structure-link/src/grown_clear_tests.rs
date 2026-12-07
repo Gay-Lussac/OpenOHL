@@ -49,7 +49,32 @@ fn a_way_grows_as_far_as_it_stays_clear() {
 /// joint planned without the two rules changes with the setting alone.
 #[test]
 fn a_plate_grown_where_it_is_clear_is_planned_as_before() {
-    let text = K.replacen(
+    let text = grown_joint();
+    let d = joint_details(&text, &library(), &Default::default()).unwrap();
+    let j = d.joint("N2").unwrap().clone();
+    let rules = plan_joint(&j, &settings(true, false), &|_, _| None);
+    let clear = plan_joint(&j, &settings(true, true), &|_, _| None);
+    assert_eq!(rules.plates.len(), 1, "{:?}", rules.hand);
+    let hold = clear.plates[0].hold.as_ref().expect("held");
+    assert_eq!(hold.points.len(), 8, "{hold:?}");
+    assert!(
+        clear.notes.iter().any(|n| n.contains("grown along it")),
+        "{:?}",
+        clear.notes
+    );
+    assert!(!clear.notes.iter().any(|n| n.contains(GROWN_NOT_CLEAR)));
+    assert_eq!(format!("{rules:?}"), format!("{clear:?}"));
+    // Without the two rules the setting changes nothing.
+    let plain = plan_joint(&j, &settings(false, false), &|_, _| None);
+    let alone = plan_joint(&j, &settings(false, true), &|_, _| None);
+    assert_eq!(format!("{plain:?}"), format!("{alone:?}"));
+}
+
+/// The joint of [`a_plate_grown_where_it_is_clear_is_planned_as_before`]:
+/// the invented K brace with six-bolt diagonals, the leg running on through
+/// the joint and a member of two angles arriving from below.
+fn grown_joint() -> String {
+    K.replacen(
         "design = { class = \"bracing\" }",
         "design = { class = \"bracing\", bolts = { diameter = \"16 mm\", count = 6 } }",
         1,
@@ -76,23 +101,42 @@ design = { class = "redundant" }
 member = "B1"
 joint = "N2"
 cut = "200 mm"
-"#;
+"#
+}
+
+/// (O44 L34, question 64, [`LayoutSettings::grown_weighed`]) The plan the
+/// run's guard on the growth falls back to at a joint with a plate grown
+/// along its member (`PlanCtx::no_grown`) is the plan without the two rules
+/// of question 41 (b); the plan with them says the growth
+/// ([`crate::joint_layout::GROWN_NOTE`]), the word the guard asks by.
+#[test]
+fn the_guards_plan_without_the_growth_is_the_plan_without_the_two_rules() {
+    let text = grown_joint();
     let d = joint_details(&text, &library(), &Default::default()).unwrap();
-    let j = d.joint("N2").unwrap().clone();
-    let rules = plan_joint(&j, &settings(true, false), &|_, _| None);
-    let clear = plan_joint(&j, &settings(true, true), &|_, _| None);
-    assert_eq!(rules.plates.len(), 1, "{:?}", rules.hand);
-    let hold = clear.plates[0].hold.as_ref().expect("held");
-    assert_eq!(hold.points.len(), 8, "{hold:?}");
+    let j = d.joint("N2").unwrap();
+    let plan = |no_grown: bool, s: &LayoutSettings| {
+        crate::joint_layout::plan_joint_ctx(
+            j,
+            s,
+            &|_, _| None,
+            &std::collections::BTreeMap::new(),
+            &std::collections::BTreeMap::new(),
+            crate::joint_layout::NODE_LIMIT,
+            &crate::joint_layout::PlanCtx {
+                no_grown,
+                ..Default::default()
+            },
+        )
+    };
+    let with = plan(false, &settings(true, false));
     assert!(
-        clear.notes.iter().any(|n| n.contains("grown along it")),
+        with.notes
+            .iter()
+            .any(|n| n.contains(crate::joint_layout::GROWN_NOTE)),
         "{:?}",
-        clear.notes
+        with.notes
     );
-    assert!(!clear.notes.iter().any(|n| n.contains(GROWN_NOT_CLEAR)));
-    assert_eq!(format!("{rules:?}"), format!("{clear:?}"));
-    // Without the two rules the setting changes nothing.
-    let plain = plan_joint(&j, &settings(false, false), &|_, _| None);
-    let alone = plan_joint(&j, &settings(false, true), &|_, _| None);
-    assert_eq!(format!("{plain:?}"), format!("{alone:?}"));
+    let without = plan(true, &settings(true, false));
+    assert_eq!(without, plan(false, &settings(false, false)));
+    assert_eq!(without, plan(true, &settings(false, false)));
 }

@@ -440,6 +440,18 @@ pub struct LayoutSettings {
     /// by default; it changes nothing while both rules are off (the
     /// default). Off: the turns weighed with the grown plates, as before.
     pub turns_without_growth: bool,
+    /// O44 L34 (question 64, decided 2026-12-07): a joint written with a
+    /// plate grown by [`LayoutSettings::hold_grown_wide`] or
+    /// [`LayoutSettings::short_grown`] is weighed, after the checks after
+    /// writing, against its plan without the two rules — laid out with
+    /// fewer ends, or as many on more plates, it is planned again without
+    /// them (`PlanCtx::no_grown`), and should that then lay out less than
+    /// the rules did, with them again and kept so (never a third try). As
+    /// the run's guards weigh the plates between a built-up member's angles
+    /// (L15, L16), the lap first and decision 31's holding bolts. On by
+    /// default; it changes nothing while both rules are off (the default).
+    /// Off: the growth weighed in the plan only, as before.
+    pub grown_weighed: bool,
     /// O44 L34 (open question 41 (b), its first step): a plate grown for
     /// its holding bolts by [`LayoutSettings::hold_grown_wide`] or
     /// [`LayoutSettings::short_grown`] grows **only as far as its outline
@@ -1333,6 +1345,7 @@ impl Default for LayoutSettings {
             hold_grown_wide: false,
             short_grown: false,
             turns_without_growth: true,
+            grown_weighed: true,
             grown_clear: false,
             as_drawn: true,
             partner_bolts: true,
@@ -1436,6 +1449,7 @@ impl LayoutSettings {
             hold_grown_wide: false,
             short_grown: false,
             turns_without_growth: false,
+            grown_weighed: false,
             grown_clear: false,
             gusset_practice: false,
             bent_built_up: false,
@@ -3740,6 +3754,12 @@ pub(crate) fn clear_reach(reach: f64, mut clear: impl FnMut(f64) -> bool) -> Opt
 /// (O44 L34, [`LayoutSettings::grown_clear`]) Said where a plate grown by
 /// question 41 (b)'s two rules finds no way along its member that stays
 /// clear.
+/// (O44 L34, question 64) Said in a plan wherever a plate is grown along
+/// the member it lies on for its holding bolts (laid out or refused so):
+/// the run's guard on the growth of question 41 (b)'s two rules weighs
+/// only such joints ([`LayoutSettings::grown_weighed`]).
+pub(crate) const GROWN_NOTE: &str = "grown along";
+
 pub const GROWN_NOT_CLEAR: &str = "grown only where its outline stays clear, L34 question 41 (b)";
 
 /// [`hold_flat`] with the plate as planned, or (`grow`) grown along the
@@ -4642,6 +4662,11 @@ pub(crate) struct PlanCtx {
     /// on such a plate running into another part after writing, a plate
     /// found held by nothing as written).
     pub no_built: bool,
+    /// Planned without the growth of question 41 (b)'s two rules (O44 L34,
+    /// question 64, [`LayoutSettings::grown_weighed`]): the run's guard
+    /// found the joint laid out with fewer ends after writing with a plate
+    /// grown by them than without, or as many on more plates.
+    pub no_grown: bool,
     /// (O44 L34, decision 23) Member → (thickness, m; why): the plate that
     /// member's end lies on is at least that thick — asked by the checks
     /// with the load cases' forces after a run
@@ -4772,8 +4797,12 @@ fn plan_joint_ctx_work(
     // (L34, decision 31) Without the holding bolts of a plate on a
     // built-up member's angle.
     let built_off = ctx.no_built && s.built_up_holds;
-    let s = if l11_off || between_off || level_off || lap_off || built_off {
+    // (L34, question 64) Without the growth of question 41 (b)'s two rules.
+    let grown_off = ctx.no_grown && (s.hold_grown_wide || s.short_grown);
+    let s = if l11_off || between_off || level_off || lap_off || built_off || grown_off {
         plain = LayoutSettings {
+            hold_grown_wide: s.hold_grown_wide && !grown_off,
+            short_grown: s.short_grown && !grown_off,
             lap_first: s.lap_first && !lap_off,
             built_up_holds: s.built_up_holds && !built_off,
             plate_shift: s.plate_shift && !l11_off,
