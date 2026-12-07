@@ -137,8 +137,9 @@ pub(super) fn solve_sections_cased(
         jumpers: Some(jumpers.clone()),
         ..carried(base)
     };
-    // Which sections run against the line: the routes made once.
-    let views = line.alignment_views();
+    // Which sections run against the line: the routes made once (the
+    // lookups' own, so that the structures each holds are kept too).
+    let views = line.views();
     let all: Vec<(usize, &Section, bool)> = line
         .sections
         .iter()
