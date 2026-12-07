@@ -47,6 +47,10 @@ use toml_edit::DocumentMut;
 /// (`ohl-structure-edit`): one implementation for both.
 pub use ohl_structure_edit::{Geometry, Handle, Removal, geometry};
 
+/// The page and section the structure screen's **Structure screen: user
+/// guide ↗** opens (a type's Structure page and the Structure editor).
+pub const HELP: (&str, &str) = ("user-guide/structure-screen", "the-structure-screen");
+
 /// The label of the button opening the structure application.
 pub const EDIT_IN_APP: &str = "Open this type in OHL-Structure…";
 
@@ -375,6 +379,8 @@ impl Workspace {
         // The level, worked out from the content; the basics it holds; the
         // body (drawn only) and the structure application for it.
         ui.horizontal_wrapped(|ui| {
+            crate::help::guide_button(ui, "Structure screen", HELP);
+            ui.separator();
             let d = t.detail();
             let level = ui.strong(format!("Level {} — {}", d.level(), d.name()));
             // Provisional bolts hold a tower at level 3 (decided

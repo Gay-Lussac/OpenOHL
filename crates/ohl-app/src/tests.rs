@@ -51,6 +51,7 @@ mod strings_colours;
 mod strings_picking;
 mod structure_loads_window;
 mod structure_reference;
+mod structure_windows;
 mod structures_menus;
 mod thermal_pages;
 mod tool_shots;

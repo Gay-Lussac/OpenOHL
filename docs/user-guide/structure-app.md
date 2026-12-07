@@ -54,7 +54,7 @@ opens it.
 
 From the line application, **Open in OHL-Structure…** on a structure (in its properties)
 and **Open this type in OHL-Structure…** (on the [structure
-screen](desktop-app.md#the-structure-screen), the Structure library page
+screen](structure-screen.md), the Structure library page
 and the Structures table) start it on the structure's file; saved here,
 the line follows. From a placed structure's properties it also hands
 over that place's loads ([below](#started-for-a-placed-structure)). A

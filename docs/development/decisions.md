@@ -23,6 +23,10 @@ of Parts A, B and C).
   plans' section above it); the link check also checks every page and
   section pair written in the applications' code. Open questions 1–7
   of the review.
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — for the batches of the help review: each batch
+  builds its pages to the pattern with its recommendations; what is
+  very critical is asked first.
 
 ## 2026-12-06 (decided: one weather case taking its conditions from the Sections table; O7)
 
