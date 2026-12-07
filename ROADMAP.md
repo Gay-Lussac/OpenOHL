@@ -6362,6 +6362,14 @@ only where it helps):
     joints → 397 at 167, processor time 7.5 % more. A whole joint is
     still lost: the two rules stay off (open question 63). No file
     format, check, core, interface or plugin rule changed.
+  - [x] (2026-12-07) **A plate bent by an end's few degrees on a
+    built-up member's angle (question 60)** — in active development, not
+    approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-plate-bent-by-an-ends-few-degrees-on-a-built-up-members-angle-question-60);
+    `LayoutSettings::tilted_built_up_holds`, **on**). Its flat, carrying
+    only the bent plate, held by bolts of its own through the angle the
+    end faces: joints whole 4 093 → 4 122 (29 gained, none lost) at
+    2.6 % more processor time. Questions 59 and 58 not built yet.
   - [x] (2026-12-07) **The test that keeps a turn, read without the
     growth (question 63)** — built and measured, **not kept**
     ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-test-that-keeps-a-turn-read-without-the-growth-question-63)):
@@ -7862,6 +7870,24 @@ only where it helps):
       > its own setting, off by default, and measured; turned on only
       > with no whole joint lost and within the speed rule. For the part
       > after the speed part (L35).
+
+      **Built 2026-12-07, on by default after the measurement**
+      (`LayoutSettings::tilted_built_up_holds`; `ohl-structure-layout run
+      --no-tilted-built-up-holds` gives the run before;
+      [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-plate-bent-by-an-ends-few-degrees-on-a-built-up-members-angle-question-60)).
+      Counted first: every one of the 186 ends' members is a built-up
+      member of angles the joint details know; the words come from plans
+      made without the plates on such an angle (J6's comparison, the
+      run's guard), and with them the ends were left because the plate's
+      flat, carrying only the bent plate, got no bolts of its own. Now such
+      a flat is held by bolts through the angle its first end faces, named
+      in the file (version 36's `angle`), with decision 31's NOT ON THE
+      SAFE SIDE note on the stitch bolts. Measured on the eight private
+      towers against the defaults in one sitting: joints whole 4 093 →
+      4 122 (**29 gained, none lost**), 134 joints better and 8 worse, ends
+      laid out 14 361 → 14 524, the ends left with those words 186 → 71,
+      processor time 2.6 % more — on by default. No check, core, interface
+      or plugin rule and no file format changed.
   61. **A built-up end straddling the flange itself** (asked
       2026-12-05): instead of a gusset on the flange's face, the flange
       of what the end bolts onto lies in the gap between the end's two

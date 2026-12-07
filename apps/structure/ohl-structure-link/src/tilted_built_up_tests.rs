@@ -210,10 +210,10 @@ fn a_tilted_end_on_a_built_up_angle_gets_a_held_bent_plate() {
     assert!(laid > 0, "no tilted end laid out on a held plate");
 }
 
-/// The rule is an input of the plan: off, the joints are as before; the
-/// settings differ.
+/// The rule is on by default and an input of the plan (the settings with
+/// it on and off differ).
 #[test]
-fn the_tilted_holds_off_plan_as_before() {
-    assert!(!LayoutSettings::default().tilted_built_up_holds);
+fn the_tilted_holds_are_on_by_default() {
+    assert!(LayoutSettings::default().tilted_built_up_holds);
     assert_ne!(settings(true), settings(false));
 }

@@ -242,12 +242,12 @@ struct RunArgs {
     /// lie parallel to the flange it bolts onto is left for a hand detail.
     #[arg(long)]
     no_astride_face: bool,
-    /// O44 L34 (question 60; measured, off by default): a plate on an angle
-    /// of a built-up member carrying only plates bent from it by an end's
-    /// few degrees (or welded to it) held by bolts of its own through the
-    /// angle the first such end faces.
+    /// O44 L34 (question 60, on by default): no bolts of its own for a
+    /// plate on an angle of a built-up member carrying only plates bent
+    /// from it by an end's few degrees (or welded to it) — as before, such
+    /// an end left for a hand detail.
     #[arg(long)]
-    tilted_built_up_holds: bool,
+    no_tilted_built_up_holds: bool,
     /// O44 L34 (measured, off by default): a plate grown along the member
     /// it lies on for its holding bolts may be wider than the plate as
     /// planned where the bolts are — past the flange's heel on an outer
@@ -418,7 +418,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         gusset_practice: !a.no_gusset_practice,
         bent_built_up: !a.no_bent_built_up,
         astride_face: !a.no_astride_face,
-        tilted_built_up_holds: a.tilted_built_up_holds,
+        tilted_built_up_holds: !a.no_tilted_built_up_holds,
         hold_grown_wide: a.hold_grown_wide,
         short_grown: a.short_grown,
         turns_without_growth: !a.turns_with_growth,
