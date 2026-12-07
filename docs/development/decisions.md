@@ -8,6 +8,22 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-06 (decided: a full review of the help pages; the pattern and the inventory)
+
+- **Decision (2026-12-06):** "I would like to review all the help pages
+  … to ensure it really describes everything in detail on the page it's
+  on … explains clearly and with illustration what happens for every
+  parameter … and have the theory follow. This applies for any other
+  place." The goal is a complete manual of the three applications.
+  **Built 2026-12-06**: the pattern every window's page follows,
+  [Help pages](help-pages.md); the inventory of the 175 windows against
+  it with the manual's proposed structure and the batches,
+  [Help review (2026-12-06)](help-review-2026-12-06.md). Help wiring:
+  the Plan set window opens its own section *Plan sets* (it opened the
+  plans' section above it); the link check also checks every page and
+  section pair written in the applications' code. Open questions 1–7
+  of the review.
+
 ## 2026-12-06 (decided: one weather case taking its conditions from the Sections table; O7)
 
 - **Decision (2026-12-06):** "Ok with recommendations, go ahead but i
