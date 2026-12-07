@@ -339,10 +339,11 @@ const SHOTS: &[Shot] = &[
         project: synthetic_project,
         open: |h| {
             let r = h.state_mut().ready().unwrap();
-            let mut w = crate::backgrounds::DrawingImport::default();
-            w.file = Some(PathBuf::from("/data/cadastre/cadastre.dxf"));
-            w.name = "cadastre".into();
-            r.backgrounds.drawing = Some(w);
+            r.backgrounds.drawing = Some(crate::backgrounds::DrawingImport {
+                file: Some(PathBuf::from("/data/cadastre/cadastre.dxf")),
+                name: "cadastre".into(),
+                ..Default::default()
+            });
         },
         around: &[],
     },
