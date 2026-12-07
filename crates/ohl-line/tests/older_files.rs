@@ -13,10 +13,13 @@ fn version_2_examples_read_as_the_current_ones() {
     let here = Path::new(env!("CARGO_MANIFEST_DIR"));
     for f in ["synthetic-line", "synthetic-line-typed", "crossing-line"] {
         let old = ohl_line::Line::load(&here.join(format!("tests/data/{f}-v2.ohl.json"))).unwrap();
-        let new =
+        let mut new =
             ohl_line::Line::load(&here.join(format!("../../examples/synthetic-line/{f}.ohl.json")))
                 .unwrap();
         assert_eq!(new.version, ohl_line::LINE_FILE_VERSION, "{f}");
+        // The creep case the example lines name since 2026-12-07
+        // (`creep_stretch`, version 6), which version 2 did not have.
+        new.creep_stretch = Default::default();
         assert_eq!(old, new, "{f}");
     }
 }

@@ -19,7 +19,7 @@ Spotting chooses positions, types and heights of the structures along a route so
 
 ## The wire and the clearance
 
-In the design (maximum sag) condition the wire is a catenary of horizontal tension \\( H \\) and weight \\( w \\) per metre, parameter \\( C = H/w \\), between the wire points \\( z_i = g(s_i) + h_k \\) and \\( z_j = g(s_j) + h_l \\) ([Sag-tension](sagtension.md)). Between two consecutive profile points the ground is a straight line of slope \\( m \\), and the wire minus the ground is convex, so its least value on that piece is where the wire's slope equals \\( m \\):
+In the design (maximum sag) condition the wire is a catenary of horizontal tension \\( H \\) and load \\( w \\) per metre ([The design condition](#the-design-condition)), parameter \\( C = H/w \\), between the wire points \\( z_i = g(s_i) + h_k \\) and \\( z_j = g(s_j) + h_l \\) ([Sag-tension](sagtension.md)). Between two consecutive profile points the ground is a straight line of slope \\( m \\), and the wire minus the ground is convex, so its least value on that piece is where the wire's slope equals \\( m \\):
 
 \\[ x^* = x_{low} + C \operatorname{asinh} m, \\]
 
@@ -31,17 +31,95 @@ clamped to the piece. The smallest clearance of the span is the least of these v
 
 **Conservative:** the wire hangs from the lowest wire point of each candidate (\\( h_k \\)): higher wires of the same structure clear the ground by more. Exact: each wire from its own point.
 
-**NOT ON THE SAFE SIDE — one catenary for every span.** *Left out:* the spans' own tensions, the outer phases and the wind — one catenary of the given \\( H \\) and \\( w \\) is taken for every span (the ruling-span idea), in the vertical plane over the route's centreline, in still air. *Why it can be unsafe:* real spans differ in tension with their lengths, the outer phases hang beside the centreline over side slopes, and wind swings the wires; each can lower the clearance below the one found. *What makes it safe:* the placement solved and checked as a line ([Sag-tension](sagtension.md), [Terrain and ground clearance](../user-guide/terrain.md)), which is what a spotted route is for next. **Said** in every spotted route's notes (*NOT ON THE SAFE SIDE: one catenary of the given tension for every span …*, 2026-11-08).
+**NOT ON THE SAFE SIDE — one catenary for every span.** *Left out:* the spans' own tensions, the outer phases and the wind — one catenary of the given \\( H \\) and \\( w \\) is taken for every span (the ruling-span idea), in the vertical plane over the route's centreline, not swung aside. *Why it can be unsafe:* real spans differ in tension with their lengths, the outer phases hang beside the centreline over side slopes, and wind swings the wires; each can lower the clearance below the one found. *What makes it safe:* the placement solved and checked as a line ([Sag-tension](sagtension.md), [Terrain and ground clearance](../user-guide/terrain.md)), which is what a spotted route is for next. **Said** in every spotted route's notes (*NOT ON THE SAFE SIDE: one catenary of the given tension for every span …*, 2026-11-08).
 
 **NOT ON THE SAFE SIDE — holes in the terrain.** *Left out:* the ground in a hole of the terrain along the route — it is bridged in a straight line. *Why it can be unsafe:* a hollow is then filled (safe), but a hump in the hole is missed, and the clearance over it is smaller than the one found. *What makes it safe:* terrain without holes along the route (more survey data, or a surface that covers it). **Said** in the notes (*NOT ON THE SAFE SIDE: n hole(s) … bridged*).
 
+## The design condition
+
+The clearance is kept in **one design condition** (the window's *Design
+condition* and *Design temperature*, `--weather`/`--case` and
+`--temperature`): still air at a temperature \\( t \\) from −50 to 250 °C,
+or a weather case with its temperature, ice and wind. The wire's load per
+metre in it:
+
+\\[ w = \sqrt{(w_c + w_{ice})^2 + w_{wind}^2}, \\]
+
+with \\( w_c \\) the wire's own weight per metre at \\( t \\) (conserved as
+it lengthens, [The wire's own weight is conserved](sagtension.md#the-wires-own-weight-is-conserved)),
+\\( w_{ice} \\) the case's ice per metre and \\( w_{wind} \\) its wind pressure
+times the iced diameter, as every solve takes them
+([Weather loads](sagtension.md#weather-loads)). In still air
+\\( w = w_c \\), as before. **Decision (2026-12-06):** "Unless it's very
+critical go ahead with recommendations" — the design condition may be one
+of the weather cases, ice and wind included; the default is unchanged.
+
+The design condition must be the one of the **largest sag**. EN 50341-1:2001
+bases the vertical clearances on the maximum conductor temperature
+(5.4.2.2.1, p. 82) and asks for the ice load of the clearances too
+(5.4.2.2.2, "Ice load for determination of electrical clearance",
+pp. 82–83), its value from each country's rules; the external clearances
+hold from still air to the three-year wind without ice (5.4.2.2.3, p. 83).
+Where ice sags more than the hottest case, give the iced case.
+
+![One span over the ground: the wire in still air at the design temperature, and below it the same span with the design tension in an iced weather case, sagging more and keeping less clearance; on the right, looking along the line, a wire swung by the wind by its swing angle, its whole sag taken as vertical instead of the sag times the cosine of the angle](../images/structures/spotting-design-condition.svg)
+
+*The design condition (schematic).*
+
+**Conservative — the wind.** With wind, the catenary carries the resultant
+\\( w \\) and its whole sag is taken as **vertical**. A wire swung by the
+wind hangs in a plane turned by its swing angle
+\\( \theta = \arctan\big(w_{wind} / (w_c + w_{ice})\big) \\): its vertical
+sag is about the sag times \\( \cos\theta \\), smaller. *Exact:* the swung
+plane's vertical part (and the wire moved aside over the ground across the
+line, which the vertical-plane profile cannot hold: see *one catenary for
+every span* above). **Said** in the notes with the angle (*Conservative:
+with the wind of the design condition …*).
+
+**One condition only.** The spotting keeps the clearance in the design
+condition and in no other weather case. **Said** in every spotted route's
+notes (*the ground clearance is kept in this one design condition only:
+check the saved line in all its weather cases (Vertical clearances)*); the
+[vertical clearances](../user-guide/vertical-clearances.md) of the saved
+line in all its weather cases are the clearance of the line.
+
 ## The proposal as a line
 
-The design condition is a **horizontal tension** \\( H \\) at a **temperature** \\( t \\) in still air (the window's *Design tension* and *Design temperature*, `--tension` and `--temperature`). The wire's weight per metre is taken at \\( t \\): its own weight is conserved as it lengthens, so per metre it is \\( w_{20}\\,e^{-\alpha (t - t_{ref})} \\) ([The wire's own weight is conserved](sagtension.md#the-wires-own-weight-is-conserved)) — a hotter design condition gives a slightly lighter wire per metre and so a slightly flatter catenary for the same \\( H \\). The catenaries above are drawn with that \\( w \\).
+The placement found is written as a line: the route's centreline, the structures (typed, with their extension, turned to the route — the bisector at alignment points) and one section per attachment that every chosen type has, each **strung in still air at the design condition's temperature** \\( t \\) (its stringing condition). Solved as a line, every other weather case follows from that condition by the change of state ([Change of state](sagtension.md#change-of-state)), span by span with the real span lengths and the strings' swing ([Finite-element wire systems](wirefe.md#sections-sagging-and-clamping)).
 
-The placement found is written as a line: the route's centreline, the structures (typed, with their extension, turned to the route — the bisector at alignment points) and one section per attachment that every chosen type has, each **strung to \\( H \\) at \\( t \\)** (its stringing condition). Solved as a line, every other weather case follows from that condition by the change of state ([Change of state](sagtension.md#change-of-state)), span by span with the real span lengths and the strings' swing ([Finite-element wire systems](wirefe.md#sections-sagging-and-clamping)).
+- **Still air**: strung to the design tension \\( H \\) at \\( t \\).
+- **With ice or wind**: strung to the tension \\( H_t \\) at \\( t \\), bare
+  wire, that gives \\( H \\) in the design condition — the spotted spans
+  (between the lowest wire points of their structures) taken as **one
+  tension section** in the blocks, the same horizontal tension in every
+  span, linear elastic: the unstressed length of the section at \\( H \\)
+  under \\( w \\), then the tension of that length under \\( w_c \\) at the
+  same temperature ([Tension sections](sagtension.md#tension-sections)).
+  \\( H_t < H \\): the ice and wind add tension.
 
-**NOT ON THE SAFE SIDE** when \\( H \\) and \\( t \\) are not the condition of the **largest sag**. *Left out:* every other weather case — the spotting keeps the clearance in this one condition only. *Why it can be unsafe:* a hotter or an iced case sags more than the design condition given, and the ground clearance found is then larger than the line has. *What makes it safe:* where the largest sag is the hot case — the maximum conductor temperature (EN 50341-1:2001, 5.4.2.2.1 "Maximum conductor temperature", p. 82) — give its horizontal tension and temperature. The design condition is the **bare wire in still air** at 0 °C or warmer (the window takes no temperature below 0 °C): an iced case (5.4.2.2.2, pp. 82–83) cannot be given, its ice weight is left out, so where ice sags more the clearance found is too large. In every case check the saved line with the [vertical clearances](../user-guide/vertical-clearances.md) in all its weather cases before going on: that check, not the spotting, is the clearance of the line.
+**NOT ON THE SAFE SIDE — the stringing worked back from the design
+condition.** *Left out:* the line's own solve in that step — the
+spotted spans are one tension section, linear elastic, every span at one
+tension. *Why it can be unsafe:* the saved line is solved with its wire's
+stress-strain curves and creep, the strings' swing and each span's own
+tension; in the design condition it can then have a smaller tension than
+\\( H \\) and a larger sag than the spotting took. *What makes it safe:* the
+saved line checked with the [vertical clearances](../user-guide/vertical-clearances.md)
+in all its weather cases. **Said** in the notes with the tension
+(*NOT ON THE SAFE SIDE: strung to … kN at … °C in still air, the tension
+giving the design tension …*).
+
+**NOT ON THE SAFE SIDE** when the design condition is not the condition of
+the **largest sag**. *Left out:* every other weather case — the spotting
+keeps the clearance in this one condition only. *Why it can be unsafe:* a
+hotter or an iced case sags more than the design condition given, and the
+ground clearance found is then larger than the line has. *What makes it
+safe:* the design condition of the largest sag — the hot case at the
+maximum conductor temperature (EN 50341-1:2001, 5.4.2.2.1, p. 82) or the
+iced case (5.4.2.2.2, pp. 82–83), whichever sags more; and in every case
+the saved line checked with the [vertical clearances](../user-guide/vertical-clearances.md)
+in all its weather cases before going on: that check, not the spotting, is
+the clearance of the line.
 
 ## Dynamic programming
 

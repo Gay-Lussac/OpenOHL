@@ -8,6 +8,93 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-07 (decided: a jumper's wind side and the alignments kept between edits, as recommended; O35)
+
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — on O35's two open questions:
+  1. **A jumper's wind side** from the sections it joins, not from the
+     nearest segment of every alignment: the line's direction at its
+     middle on the alignment its first section is measured on (the
+     section at its first end, else at its other end; a tap: the section
+     it hangs on), as a section's since 2026-12-06. **Built
+     2026-12-07** (`Line::jumper_direction`), in the jumper solve (taut,
+     rigid, flexible, riser strings, the estimate kept between edits)
+     and the wind on the strings holding a jumper in the structure
+     loads. A jumper joining no section measured on an alignment keeps
+     the nearest segment. Measured on the example lines and the
+     synthetic countries of 400, 600 (seeds 1 to 5) and 12 000 pylons,
+     each jumper solved with the sections it joins in the windy cases,
+     from both sides: no force changes except on the country of 12 000
+     pylons, where 7 of 43 041 jumpers turn to the other side and 6 take
+     a direction 89° away (at junctions, a branch's segment nearer). The
+     largest force over both wind sides rises for 13 jumpers (end forces
+     +4 to +76 N) and 32 clamps of the sections they join (+0.5 to
+     +42 N), and falls for none; one side alone can be smaller after (up
+     to 164 N at a jumper end), its other side the larger — the jumper
+     now blown from the side of the wires it joins. Test: reversing the
+     example's main alignment no longer turns the jumper at the junction,
+     and the branch's sections solve the same with it.
+  2. **The alignments worked out after every edit** (0.22 s on the
+     country of 12 000 pylons): skipped when no section's structures and
+     no structure's place or routes changed (a tension, a wire type, a
+     jumper edited), the alignments each section is measured on kept.
+     **Built 2026-12-07** (`solve::views_may_change`, in the edits of an
+     open line): on the country of 12 000 pylons (50 936 sections) a
+     tension edit's wind sides brought up to date in 2–4 µs instead of
+     0.24 s (the check 5–31 µs); a structure moved 1 m still works them
+     out again (0.24 s), the same as from scratch. Tests: the random edits
+     of the line's checks compare the alignments kept with those worked
+     out again whenever the edit is skipped; a structure's routes edited
+     works them out again, a section's tension does not, both the same
+     as from scratch.
+
+## 2026-12-07 (decided: the spotting's design condition and the example's creep case, as recommended; O33)
+
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — on two safe-side findings of the help review:
+  1. **Spot structures' design condition** (roadmap O33): it was always
+     the bare wire in still air, its temperature taken from 0 °C up, so
+     an iced largest-sag case (EN 50341-1:2001, 5.4.2.2.2, pp. 82–83)
+     could not be given and, where ice sags more, the clearance found was
+     too large. **Built 2026-12-07**: the design temperature from −50 to
+     250 °C (window, `ohl spot --temperature`, and refused outside by
+     the spotting itself); the design condition may be one of the
+     model's weather cases (the window's *Design condition*; `ohl spot
+     --weather FILE --case NAME`): its temperature, its ice (the
+     catenary's load the wire's weight plus the ice) and its wind (the
+     resultant with it, the whole sag taken as vertical: conservative,
+     said with the swing angle). The default stays still air at 80 °C:
+     the proposals of earlier runs are unchanged (test: the load per
+     metre the bare wire's at 80 °C, the same stringing). With ice or
+     wind, the new line is strung in still air at the case's temperature
+     to the tension that gives the design tension in the case (the spots'
+     spans as one tension section, linear elastic; NOT ON THE SAFE SIDE,
+     said with the value); test: an iced case on the example's main
+     route, the saved line solved in that case within 5 % of the design
+     tension. Every spotted route's notes now say the design condition
+     and that the clearance is kept in this one condition only, the
+     saved line to be checked in all its weather cases (Vertical
+     clearances). User guide and theory to the help pattern, with a
+     drawing of the design condition.
+  2. **The example line's structure loads not solved in ice**: its load
+     case *ice* is "glaze ice after creep", but the example lines named
+     no creep weather case (Criteria › Creep-Stretch), so every section
+     failed after creep and no structure was checked in ice — the
+     example's data, not a solver failure or a reporting error (the
+     Usage page said so, and why on the Loads page). **Built
+     2026-12-07**: both example lines name `everyday` as their creep
+     case (`creep_stretch`, allowed since version 6: the files stay
+     version 6). No validated result changes: only results after creep
+     appear where there were none (the validation cases and the
+     synthetic countries do not read the example); the tests of a
+     section not solved after creep take the case away themselves. The
+     two digests of the example lines' CSVs (the wind-direction
+     regression test) are taken again: the points and spans the same
+     byte for byte, the ice case's 13 load rows added and its 7 usage
+     rows computed, every other row the same.
+     The example's structure usage in ice is now checked (its invented
+     capacities over 100 % at all seven structures).
+
 ## 2026-12-06 (decided: the safe-side questions of the help review in the string checks, ice shedding and the measuring tools)
 
 - **Decision (2026-12-06):** "Unless it's very critical go ahead with

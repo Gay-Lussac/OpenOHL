@@ -78,10 +78,18 @@ pub struct SpotArgs {
     /// condition, kN.
     #[arg(long)]
     tension: f64,
-    /// Temperature of that condition, °C (the spotted sections are strung
-    /// to the tension at it, in still air).
-    #[arg(long, default_value_t = 80.0)]
+    /// Temperature of that condition, °C, -50 to 250 (the spotted
+    /// sections are strung to the tension at it, in still air); not read
+    /// with --case (the case's temperature is).
+    #[arg(long, default_value_t = 80.0, allow_hyphen_values = true)]
     temperature: f64,
+    /// Weather case file (.ohlwc) holding the design condition (--case).
+    #[arg(long, requires = "case")]
+    weather: Option<PathBuf>,
+    /// The design condition as a weather case of --weather: its
+    /// temperature, ice and wind (default: still air at --temperature).
+    #[arg(long, requires = "weather")]
+    case: Option<String>,
     /// Smallest vertical ground clearance, m.
     #[arg(long)]
     clearance: f64,
@@ -229,11 +237,22 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
             Ok([at(a)?, at(b)?])
         })
         .collect::<Result<Vec<_>, String>>()?;
+    let weather = match (&args.weather, &args.case) {
+        (Some(path), Some(name)) => Some(
+            ohl_weather::WeatherCases::load(path)?
+                .select(std::slice::from_ref(name), &[])?
+                .into_iter()
+                .next()
+                .ok_or_else(|| format!("--case {name}: no such weather case"))?,
+        ),
+        _ => None,
+    };
     let options = ohl_spotting::route::RouteOptions {
         route,
         cable: args.cable.clone(),
         horizontal_tension: args.tension * 1000.0,
         temperature: args.temperature,
+        weather,
         clearance: args.clearance,
         step: args.step,
         max_span: args.max_span,
@@ -241,7 +260,7 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
         forbidden,
         conductors: args.conductors,
     };
-    let rp = ohl_spotting::route::route_problem(
+    let mut rp = ohl_spotting::route::route_problem(
         &line, &terrain, &types, &ins, &library, &cost, &options,
     )?;
     println!(
@@ -253,12 +272,15 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
     );
     let budget = ohl_spotting::default_budget().time_limit(Duration::from_secs(args.seconds));
     let result = ohl_spotting::spot(&rp.problem, &budget).map_err(|e| e.to_string())?;
+    // The stringing (and its note, with ice or wind in the design
+    // condition) before the report.
+    let spotted =
+        ohl_spotting::route::spotted_line(&line, &mut rp, &result, &types, &library, &options)?;
     print!(
         "{}",
         ohl_spotting::route::report(&rp, &result, &cost.currency)
     );
     if let Some(path) = &args.out {
-        let spotted = ohl_spotting::route::spotted_line(&line, &rp, &result, &types, &options);
         spotted
             .resolve(&types, &ins)
             .map_err(|e| format!("the spotted line: {e}"))?;

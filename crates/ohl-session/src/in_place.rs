@@ -823,7 +823,16 @@ impl Session {
         if let Some(kept) = &mut self.sides {
             j.sides = true;
             let index = self.index.as_ref().expect("put back above");
-            let turned = kept.update(&self.line, index, &moved, routes);
+            // (The alignments worked out again only when an edit may
+            // change the structures they hold: roadmap O35.)
+            let places = ohl_line::solve::views_may_change(
+                &self.line,
+                index,
+                before
+                    .iter()
+                    .map(|(of, id, x)| (*of, id.as_str(), x.as_ref().map(|(o, k)| (o, *k)))),
+            );
+            let turned = kept.update(&self.line, index, &moved, routes, places);
             sides = Some(turned);
         }
         Ok(Some(LineChange {
