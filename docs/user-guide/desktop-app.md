@@ -109,7 +109,9 @@ is left alone), or **View › Cross-section…**, to open the
 **Cross-section** window:
 
 - **At a station**: the **alignment** (by default the first of the route
-  the profile shows) and the **station** on it (m from its start);
+  the profile shows) and the **station** on it, as shown along it (its
+  start station and station equations, [Stations](tools-alignments.md#stations-start-station-station-equations-reversing-an-alignment);
+  one in a gap of the equations is refused, saying why);
 - **At a structure**: pick it in the list (the search field filters it
   as you type) or click it in any view while the window is open;
 - **Depth ±** (default **±10 m**): half the thickness of the slab along
@@ -454,7 +456,7 @@ alignment and its height. The tool click (a click with the tool held) picks:
 |---|---|---|
 | **Distance** | two points | the distance, its horizontal and vertical parts, along and across the alignment, its bearing and elevation angle |
 | **Height above ground** | one point | its height above the project's ground surface (the one the checks use) straight under it; the point's and the ground's heights |
-| **Stations** | two points | each one's station and offset on the nearest alignment, the difference along it (both on one alignment), the straight distance in plan |
+| **Stations** | two points | each one's station (as shown: the alignment's start station and equations) and offset on the nearest alignment, the difference along it (both on one alignment: the distance, said when an equation lies between them), the straight distance in plan |
 | **Wire to wire** | two wires (spans or jumpers) | the shortest distance between the two spans as solved — every segment of one against every segment of the other, exact on the solved wires — to their surfaces, between their axes, its horizontal and vertical parts, the angle from the vertical |
 | **Clearance at a point** | a wire | at the point clicked: the vertical clearance to the ground and the shortest distance to the ground surface (every triangle that can be nearer than the ground straight under it, exact); on the click also the smallest vertical and the smallest shortest along its span, at its solved points (a bundle's subconductors not apart there — simplification). A measurement, not a check: no rule, no limit |
 | **Wire to object** | a wire, then a structure or a point | the shortest distance from the whole span to the structure's lines (its members, else its stick drawing, and its strings) or to the point (a LiDAR or survey point, the ground), to the wire's surface |

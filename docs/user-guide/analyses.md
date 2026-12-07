@@ -678,7 +678,9 @@ without `@` takes the span's lowest point; none: every span's.
 `--grid` adds a grid on a horizontal plane over a span (to draw isolines
 elsewhere). `--cut` computes a vertical cut across the line **at a
 station of an alignment** (2026-10-31; e.g. `--cut main@150`, `m` after
-the station allowed): its plane perpendicular to the alignment, at an
+the station allowed; the station as shown along the alignment, with its
+start station and station equations, a station in a gap of them refused
+— 2026-12-06): its plane perpendicular to the alignment, at an
 angle point along the bisector — where OHL-Design's cross-section panel
 at that station lies —, ± `--width`, from the ground to `--above` over
 the highest wire; its points in the CSV as `cut` rows. The span it

@@ -39,7 +39,7 @@ ohl spot examples/synthetic-line/synthetic-line-typed.ohl.json --route main \
 | `--clearance` | | Vertical ground clearance, m. |
 | `--step` | 10 m | Distance between candidate stations. A step giving more than 1 000 000 stations on the route is refused (a limit of the computation; give a larger step). |
 | `--max-span`, `--min-span` | twice the largest allowable wind span; 0 | Span limits, m. |
-| `--forbid FROM:TO` | | No structure between these stations (repeatable). |
+| `--forbid FROM:TO` | | No structure between these stations (repeatable), as shown along the route's alignment (its start station and station equations; a station in a gap of them refused). |
 | `--conductors` | the fewest attachments of a candidate | Wires per span priced per metre. |
 | `--seconds` | 300 | Stops after this long (and says so). |
 | `--out` | | Writes the proposal as a line file. |
