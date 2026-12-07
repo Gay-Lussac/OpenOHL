@@ -111,7 +111,7 @@ pub(crate) struct Journal {
 struct LineChange {
     /// The line's objects made again, as they were.
     before: Vec<(Of, String, Option<Item>)>,
-    /// The sections whose wind side turned, when routes changed.
+    /// The sections whose wind side turned (the wind sides kept).
     sides: Option<BTreeSet<String>>,
     /// The objects whose index entry may differ.
     placed: BTreeSet<(Kind, String)>,
@@ -720,7 +720,7 @@ impl Session {
         // The sections whose ends may move (their wind side worked out
         // again): changed, or through a structure changed.
         let mut moved: BTreeSet<String> = BTreeSet::new();
-        let mut moved_by = |index: &LineIndex| {
+        let moved_by = |moved: &mut BTreeSet<String>, index: &LineIndex| {
             for (of, id) in &made {
                 match of {
                     Of::Section => {
@@ -733,8 +733,11 @@ impl Session {
                 }
             }
         };
-        moved_by(index);
-        if routes && self.sides.is_none() {
+        moved_by(&mut moved, index);
+        // (A section's side is that of the alignment its spans are
+        // measured on, roadmap O35: a structure or section changed may
+        // turn sections far from it.)
+        if (routes || !moved.is_empty()) && self.sides.is_none() {
             self.sides = Some(ohl_line::solve::Sides::of(&self.line));
         }
         let mut scope = Scope::of_change(&self.line, index, &made);
@@ -812,7 +815,7 @@ impl Session {
         scope.merge(Scope::of_change(line, &index, &made));
         placed.extend(placed_by(line, &index, &made));
         let checked = line.validate_local(&index, &scope);
-        moved_by(&index);
+        moved_by(&mut moved, &index);
         self.index = Some(index);
         checked.map_err(|e| refused(e.to_string()))?;
         // The wind sides kept (when kept): those that may turn worked out.
@@ -821,7 +824,7 @@ impl Session {
             j.sides = true;
             let index = self.index.as_ref().expect("put back above");
             let turned = kept.update(&self.line, index, &moved, routes);
-            sides = routes.then_some(turned);
+            sides = Some(turned);
         }
         Ok(Some(LineChange {
             before: before

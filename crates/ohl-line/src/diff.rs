@@ -75,10 +75,15 @@ impl Differences {
             || ours.systems != other.systems
             || ours.condition_cases != other.condition_cases;
         // The routes give each section its wind's side: those whose side
-        // differs.
+        // differs. The alignment a section's spans are measured on (its
+        // side's, roadmap O35) depends on the structures and spans too: a
+        // structure moved off an alignment takes off the run of towers
+        // reached through it, sections far from the edit among them.
         let sides: std::collections::BTreeSet<String> = if ours.routes != other.routes
             || ours.alignments != other.alignments
             || ours.alignment_points != other.alignment_points
+            || ours.structures != other.structures
+            || ours.sections != other.sections
         {
             let a = crate::solve::sections_against_the_line(ours);
             crate::solve::sections_against_the_line(other)
