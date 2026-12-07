@@ -38,16 +38,26 @@ fn ohl_ice_shedding_writes_every_pair_and_says_which_fail() {
     let csv = dir.join("i.csv");
     let out = run(&ex.join("ice-shedding-rules.ohlr"), Some(&csv));
     let text = String::from_utf8_lossy(&out.stdout);
-    // S1 and S2 hang side by side 11 m apart: every clearance kept.
-    assert_eq!(out.status.code(), Some(0), "{text}");
+    // S1 and S2 hang side by side 11 m apart: their clearances kept;
+    // the branch S3 leaves T3 1.2 m from S2's wire, so its first span
+    // against S2's next to T3 (a neighbouring span, since 2026-12-06) is
+    // below 2 m already as iced and the jump brings it closer: status 1.
+    assert_eq!(out.status.code(), Some(1), "{text}");
     let table = std::fs::read_to_string(&csv).unwrap();
     let rows: Vec<Vec<&str>> = table
         .lines()
         .skip(1)
         .map(|r| r.split(',').collect())
         .collect();
-    // Four spans of S1 and S2, each against the other, by two rules.
-    assert_eq!(rows.len(), 16, "{table}");
+    // Four spans of S1 and S2, each against the other, by two rules (16),
+    // and the neighbouring spans' wires the jump brings closer (14).
+    assert_eq!(rows.len(), 30, "{table}");
+    let fails: Vec<&Vec<&str>> = rows.iter().filter(|r| r[18] == "fail").collect();
+    assert_eq!(fails.len(), 4, "{table}");
+    assert!(
+        fails.iter().all(|r| r[3] == "S3" && r[7] == "S2"),
+        "{table}"
+    );
     // The smallest margin first.
     let margin = |r: &Vec<&str>| r[17].parse::<f64>().unwrap();
     assert!(rows.windows(2).all(|w| margin(&w[0]) <= margin(&w[1])));

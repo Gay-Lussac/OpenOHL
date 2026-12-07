@@ -91,6 +91,83 @@ of Parts A, B and C).
      The example's structure usage in ice is now checked (its invented
      capacities over 100 % at all seven structures).
 
+## 2026-12-06 (decided: the safe-side questions of the help review in the string checks, ice shedding and the measuring tools)
+
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — on the help review's questions 8–10 and the
+  measuring tools' marks, each built as recommended:
+  1. **String checks: a strength factor.** A string's axial force was
+     compared with its maximum load as given, a post's loads with its
+     ratings; EN 50341-1:2001, 10.7 (p. 132) asks a partial factor
+     \\( \gamma_M \ge 2.0 \\) on the insulator's specified mechanical
+     failing load. **Built 2026-12-06**: a rule's optional **strength
+     factor** (`strength_factor` in `[[string_rule]]`, at least 1; the
+     window's *Strength factor — ratings divided by*) divides every
+     force rating — maximum load, a post's cantilever, compression and
+     tension ratings, the compression a string may take before it fails
+     for uplift; *From* says *string / 2*. Without one the results say,
+     above the table, *NOT ON THE SAFE SIDE — no strength factor ("rule"):
+     the loads are compared with the strings' and posts' ratings as given
+     (factor 1) …*; `ohl strings` prints it as a warning; the CSV gains
+     `strength_factor`. A rule file with a factor is written as version
+     2, one without as before (old files read the same). No value
+     changes on the example line (it gives no ratings, and no rule a
+     factor); with a factor of 2 every load limit halves.
+  2. **Ice shedding: the neighbouring spans.** **Built 2026-12-06**: each
+     jumping span is paired with the other wires of the spans sharing
+     one of its structures too, listed where the jump brings them closer
+     by 1 mm or more (where it does not, their closest place stays at
+     the shared structure, as iced — counted in the notes, and those
+     closer than required already as iced counted apart: a clearance
+     between the wires at the structure, for the clearance checks
+     between wires). Every result says
+     *NOT ON THE SAFE SIDE: … not against another line's wires, the
+     jumpers or the structures …* (`ice_shedding::NOT_MEASURED_NOTE`).
+     On the example line with its two rules: 16 rows → 30. Every span
+     shedding adds 12 (the line solved bare, the strings swing, so the
+     jumped wires leave their iced ends and the next spans' wires near
+     each shared structure come up to 0.3 m closer); one span shedding
+     adds 2. Four of the new rows fail (two per rule): the branch S3
+     leaves T3 1.2 m from S2's wire, and its first span against S2's
+     spans next to T3 is 1.47 and 1.71 m apart as iced, 1.35 and 1.61 m
+     after the jump, 2 m required — pairs not checked before, so
+     `ohl ice-shedding` on the example now exits with status 1. The
+     notes count 18 and 8 pairs left out (two of each closer than
+     required already as iced).
+  3. **Ice shedding: the rebound factor 2** kept when a rule gives none;
+     a rule with the factor 2 says in the notes that it is the default
+     and what it is (`ice_shedding::default_factor_note`).
+  4. **Measuring tools.** (a) **Clearance at a point**, the values along
+     the span: **built 2026-12-06** as the vertical and radial clearance
+     checks measure them (`ohl_clearance::checks::ground_check` with a
+     distance of 0: every subconductor, the vertical at every edge of the
+     ground's triangles under each piece, the shortest every 0.5 m with
+     its sampling bound, less the wire's radius as solved and the
+     polyline's bound); before, the bundle's axis at the solved points.
+     On the example line (S1's first span, a single wire, no ice) the
+     smallest vertical along the span is 18.584 m, 1.8 mm below the old
+     18.585 m (between the solved points and the polyline's bound); the
+     shortest 18.578 m. With an invented four-wire bundle of 0.4 m
+     spacing it is 18.384 m — 0.202 m below the old way, the lowest
+     subconductor 0.2 m below the axis. (b) **Wire to object** to a structure: the row is
+     *shortest distance to the centre lines* with the NOT ON THE SAFE
+     SIDE note (half a member's or insulator's width left out; the
+     internal clearance checks for design values); a distance from a
+     point of a structure's lines (Follow and snap) carries the note too.
+     (c) **Wire to wire**: its result says *NOT ON THE SAFE SIDE (small)*
+     and points to the radial clearance checks.
+  5. The desktop app's page said the strings' limits are not checked by
+     OpenOHL: corrected (String checks compares them).
+  Tests: `strings::tests::the_strength_factor_divides_every_rating`,
+  `tests::check_rows::string_checks_say_when_no_strength_factor_is_applied`,
+  `ice_shedding::tests::the_neighbouring_spans_wires_are_paired`,
+  `measure::wire_tests::clearance_along_the_span_takes_every_subconductor`
+  and the notes in `measure::wire_tests::wire_tools`.
+  ([theory › string checks](../theory/string-checks.md#load),
+  [theory › post insulators](../theory/post-insulators.md#its-ratings-checked),
+  [theory › ice shedding](../theory/ice-shedding.md#the-clearance),
+  [theory › measurements](../theory/measurements.md#clearance-at-a-point))
+
 ## 2026-12-06 (decided: a full review of the help pages; the pattern and the inventory)
 
 - **Decision (2026-12-06):** "I would like to review all the help pages

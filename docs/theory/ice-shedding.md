@@ -38,7 +38,10 @@ conservative assumption, not a published factor.** A rule may give its
 own `factor`; a published one must be read with its own definition
 (what it multiplies — here the static rise between the iced and the
 bare position at rest, both with the same supports) before it is typed
-in. The repository's examples use the default.
+in. The repository's examples use the default. **Decision (2026-12-06):**
+"Unless it's very critical go ahead with recommendations" — the default
+2 is kept, and every result of a rule using it says so in its notes
+(*rebound factor 2 — the value used when a rule gives none …*).
 
 ### Sources
 
@@ -115,9 +118,22 @@ wind).
 ## The clearance
 
 Each span that jumps is paired with every **other wire hanging between
-the same two structures** (other phases, other circuits, earth wires).
-The other wires **keep their ice**: they stay where the iced case puts
-them.
+the same two structures** (other phases, other circuits, earth wires),
+and with every other wire of a **neighbouring span** — a span sharing
+one structure with it (the next span's phases and earth wires near that
+structure; another section's: the same wire's next span is its own
+continuation). A neighbouring span's wire is listed when the jump
+brings the two closer than before, by 1 mm or more (below that, the
+polylines' precision: at the shared structure the jumped wire leaves
+its end, so a wire there is brought closer by microns); where it does
+not, their closest place is at the shared structure, where the rise is nil, so the distance is the wires' as
+iced, not the jump's — such pairs are counted in the notes, not listed,
+and those closer than required already as iced are counted apart: a
+clearance between the wires at the structure, which the clearance
+checks between wires measure
+(**Decision (2026-12-06):** "Unless it's very critical go ahead with
+recommendations"). The other wires **keep their ice**: they stay where
+the iced case puts them.
 
 **Conservative assumption:** a wire above that sheds as well would rise
 too; kept iced, it stays lowest and closest.
@@ -138,21 +154,23 @@ subconductor's radius) all round. Exact: each subconductor's surface.
 point; between its points it is straight, as the iced wire's (its
 polyline bound is the iced wire's).
 
-**Simplification, NOT ON THE SAFE SIDE:** only wires between the same two
-structures are paired. What is left out: a jump towards a wire of the
-next span near a structure (where the spans' wires meet at the strings
-or jumpers), or towards a wire of another line. Why it can be unsafe: a
-jumping wire near a structure may come closer to such a wire than to any
-wire of its own span, and that clearance is never measured. What makes
-it safe: no check of OpenOHL measures it yet (the internal and wire
-clearances take the wires in the weather cases, not jumped); where a
-wire of the next span or of another line is near, check the jump listed
-for the span (*Jump [m]* in the results, the largest along the span) by
-hand against that wire's distance.
+**Simplification, NOT ON THE SAFE SIDE:** only the wires of the span
+and of its two neighbouring spans are paired (said in the notes of
+every result). What is left out: a jump towards a wire of another line,
+towards a jumper, or towards the structures (a crossarm above, the
+strings). Why it can be unsafe: a jumping wire may come closer to one of
+them than to any wire paired, and that clearance is never measured (the
+internal and wire clearances take the wires in the weather cases, not
+jumped; another line is not in the model). What makes it safe: where
+one of them is near, check the jump listed for the span (*Jump [m]* in
+the results, the largest along the span) by hand against its distance.
+Near a structure the rise is small (nil at the clamp), so the jump there
+is a fraction of *Jump [m]*: taking the whole is conservative.
 
 Cost: per span and other wire, the segment pairs of the two polylines
 (boxes leave out those farther than the closest found); one step of the
-exit clause (`Budget`) per pair.
+exit clause (`Budget`) per pair. The neighbouring spans about triple the
+pairs (each measured before and after the jump).
 
 ## Validation
 
@@ -167,6 +185,11 @@ numbers:
   tension held: the rise at mid-span
   \\( 1000(\cosh 0.2 - 1) - 2000(\cosh 0.1 - 1) = 10.059 \\) m (the
   parabola's 10.033 m), none at the ends.
+- `the_neighbouring_spans_wires_are_paired`: a wire of the next span
+  reaching back over the jumping span (an angle structure) paired —
+  before 4 m at the shared structure, after 2 m at mid-span
+  (\\( k = 3 \\), a 16 \\( t(1-t) \\) m rise); one leaving the shared
+  structure not listed (3 m before and after), counted.
 - `jump_against_the_wire_above_by_hand`: two wires of one span 6 m apart
   vertically, a 4 m rise and \\( k = 1.25 \\): the clearance after the
   jump \\( 6 - 5 = 1 \\) m at mid-span; before, \\( 6/\sqrt{1 + 0.0975^2} \\)
