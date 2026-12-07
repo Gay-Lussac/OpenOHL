@@ -8,6 +8,54 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-06 (decided: the clearance windows' three safe-side notes, as recommended; O6, clearances)
+
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — on the three gaps the review of the clearance
+  windows' help found, each built as recommended:
+  1. **Ignore LiDAR points farther than below a rule's distance**
+     (Vertical and Radial clearances): points between the distance
+     \\( D \\) and what a rule needs were left out silently. **Built
+     2026-12-06**: the need of each point rule is its largest distance
+     at the wires' voltages and altitude (`zone::search_needed`;
+     measured vertically also the zone's width on each side, a screen
+     every height); the search margin is not part of it (it only adds
+     points that cannot break a rule). Where \\( D \\) is below the
+     largest need, the window says it in orange under the setting
+     (before Run, the altitude term at the line's highest structure
+     point: `zone::search_short`, `zone::line_top`) and the results add
+     *NOT ON THE SAFE SIDE: LiDAR points farther than D m from the wires
+     ignored, below the c m that "rule" asks: the points between D m and
+     c m from the wires are not compared, so a nearer obstacle there is
+     not reported. Set Ignore LiDAR points farther than to at least c m,
+     or untick it.* (each wire checked at its own highest point,
+     `zone::check_zones`); \\( D \\) is never changed. At \\( D = c \\)
+     nothing is said (a point at the rule's distance does not break it).
+  2. **Internal clearances: a reach shorter than the body.** **Built
+     2026-12-06**: per structure and rule, from each conductor's solved
+     clamp in each case, where the farthest point of the structure's
+     members in plan \\( r_{\max} \\) and the required distance \\( c \\)
+     together exceed the reach — *NOT ON THE SAFE SIDE: T3: members up
+     to 14.20 m from a conductor's clamp in plan, which with the required
+     3.50 m is more than the reach of "rule" (15 m): the conductor beyond
+     the reach is not checked, so it can come nearer to those members
+     than required without being reported; a reach of at least 17.7 m
+     covers them* (`internal::reach_short`). Changed from the
+     recommendation's "farther than the reach", with the reason: a member
+     within the reach but nearer to its end than the required distance
+     can still be nearer than required to the unchecked wire beyond it,
+     so the required distance is added (measured: the boundary test).
+  3. **The centre-line note in full**: *NOT ON THE SAFE SIDE: T3: 12 of
+     340 members measured to their centre lines, their size not counted,
+     so the real distances can be smaller; give their sections a
+     profile* (the counts kept).
+  Tests: each note at its boundary (`zone::tests::
+  search_distance_below_a_rules_distance`, `internal::tests::
+  the_reach_shorter_than_the_body`, the example line's centre-line
+  note). No file format or interface change.
+  ([theory › clearances](../theory/clearances.md#targets-and-how-far-points-are-read),
+  [theory › internal clearances](../theory/internal-clearances.md#the-reach-along-a-span))
+
 ## 2026-12-06 (decided: one weather case taking its conditions from the Sections table; O7)
 
 - **Decision (2026-12-06):** "Ok with recommendations, go ahead but i

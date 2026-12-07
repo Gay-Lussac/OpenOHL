@@ -261,12 +261,23 @@ own voltages and weather cases besides (*2 Rules*).
 | Control | Unit | Default | Range | What it does — and what changes in the results | Time | Theory |
 |---|---|---|---|---|---|---|
 | **Solved by** | — | each section's calculation | each section's calculation, finite elements (FE), ruling span (RS) | every section by this method for this check (each keeps its cable condition: initial, after creep …); a rule's own *Calculation* wins | finite elements are slower than ruling span | [The weather cases and the solve](../theory/clearances.md#the-weather-cases-and-the-solve) |
-| **Ignore LiDAR points farther than … m from the wires** | m | unticked (as far as the rules reach); 30 m when ticked | 0.5–500 | points farther from every wire position (and swing band) are not read nor compared; within the distance never a different clearance — keep it above the rules' largest distance | fewer points read: faster | [Targets and how far points are read](../theory/clearances.md#targets-and-how-far-points-are-read) |
+| **Ignore LiDAR points farther than … m from the wires** | m | unticked (as far as the rules reach); 30 m when ticked | 0.5–500 | points farther from every wire position (and swing band) are not read nor compared; within the distance never a different clearance — keep it at or above the rules' largest distance and the zone's width: below either, NOT ON THE SAFE SIDE, said under it and in the results' notes (the distance kept as given) | fewer points read: faster | [Targets and how far points are read](../theory/clearances.md#targets-and-how-far-points-are-read) |
 
 ![A cut at a span: the wire's positions and swing band, and the distance around them within which the LiDAR points are read; points inside are read and compared, points outside are not read](../images/clearances/search-distance.svg)
 
 *Ignore LiDAR points farther than … m: only the points within the
 distance of the wire's positions are read.*
+
+Below what a rule of LiDAR classes needs — its largest distance at the
+line's voltages (and, before Run, its altitude term at the line's highest
+point; the run takes each wire's own highest point) or the zone's width
+on each side, whichever is larger (a screen: every height) — the window
+writes in orange under the setting, and the results' notes repeat it:
+*NOT ON THE SAFE SIDE: LiDAR points farther than D m from the wires
+ignored, below the c m that "rule" asks: the points between D m and c m
+from the wires are not compared, so a nearer obstacle there is not
+reported. Set Ignore LiDAR points farther than to at least c m, or untick
+it.* The distance is never changed for you ([theory](../theory/clearances.md#targets-and-how-far-points-are-read)).
 
 ### The footer
 

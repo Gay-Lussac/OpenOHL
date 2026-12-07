@@ -1389,6 +1389,28 @@ pub fn check_zones(
         .collect();
     report.notes.extend(crate::rules::beside_notes(&point_defs));
     drop(point_defs);
+    // Ignore LiDAR points farther than below what a rule needs (decided
+    // 2026-12-06): NOT ON THE SAFE SIDE, said once with the largest need.
+    if targets.points.is_some()
+        && let Some(search) = zone.search
+    {
+        let mut short: Option<(f64, &str)> = None;
+        for p in &parts {
+            if !matches!(p.def.target, Target::Points { .. }) {
+                continue;
+            }
+            let wires = p.wires.iter().chain(p.arcs.iter().map(|&a| &arcs[a].wire));
+            for w in wires {
+                let needed = search_needed(&p.def, &w.required(&p.def));
+                if needed > search && short.is_none_or(|s| needed > s.0) {
+                    short = Some((needed, p.def.name.as_str()));
+                }
+            }
+        }
+        if let Some((needed, name)) = short {
+            report.notes.push(search_note(search, needed, name));
+        }
+    }
     let groups_n = spans.len();
     // Points: one pass for every point rule.
     let mut wanted = [false; 256];
@@ -1903,6 +1925,107 @@ pub fn voltages_text(voltages: &[f64]) -> String {
     }
 }
 
+/// How far from a wire the LiDAR points of point rule `rule` must be read
+/// for every point that can break it to be compared, m, with `required`
+/// what the rule asks of the wire ([`Wire::required`]): its largest
+/// distance (a screen: every height, [`crate::rules::SCREEN_DISTANCE`])
+/// and, measured vertically, the zone's half width in plan (a screen's
+/// band) — the reach of [`check_zones`] without the search margin, which
+/// only adds points that cannot break the rule.
+pub fn search_needed(rule: &Rule, required: &crate::rules::Required) -> f64 {
+    let mut needed = required.largest();
+    if rule.vertical.is_some() {
+        needed = needed.max(required.band.unwrap_or(rule.vertical_band));
+    }
+    needed
+}
+
+/// A length in metres as the notes write it: at most two decimals,
+/// trailing zeros left out ("30", "12.5", "7.33").
+fn metres(x: f64) -> String {
+    let t = format!("{x:.2}");
+    t.trim_end_matches('0').trim_end_matches('.').to_owned()
+}
+
+/// What the window and the results say when **Ignore LiDAR points farther
+/// than** (`search`, m) is below what rule `name` needs (`needed`, m:
+/// [`search_needed`]; decided 2026-12-06): NOT ON THE SAFE SIDE, the
+/// points between the two distances are not compared. The setting is kept
+/// as the user gave it.
+pub fn search_note(search: f64, needed: f64, name: &str) -> String {
+    // Rounded up: the distance that covers it.
+    let cover = (needed * 100.0 - 1e-6).ceil() / 100.0;
+    let screen = if needed >= crate::rules::SCREEN_DISTANCE {
+        " (a screen: every point of its band at any height)"
+    } else {
+        ""
+    };
+    format!(
+        "NOT ON THE SAFE SIDE: LiDAR points farther than {} m from the wires ignored, below the \
+         {} m that \"{name}\"{screen} asks: the points between {} m and {} m from the wires are \
+         not compared, so a nearer obstacle there is not reported. Set Ignore LiDAR points \
+         farther than to at least {} m, or untick it.",
+        metres(search),
+        metres(needed),
+        metres(search),
+        metres(needed),
+        metres(cover)
+    )
+}
+
+/// The highest point of `line`'s structures, m (their origins, points and
+/// wire points; 0 without any): where a rule's altitude term is largest —
+/// for the window's warning before a run ([`search_short`]; a run takes
+/// each wire's own highest point).
+pub fn line_top(line: &Line) -> f64 {
+    line.structures
+        .iter()
+        .flat_map(|s| {
+            std::iter::once(s.position[2])
+                .chain(s.points.iter().map(|p| p.position[2]))
+                .chain(s.wires.iter().map(|w| w.position[2]))
+        })
+        .fold(None, |a: Option<f64>, z| Some(a.map_or(z, |a| a.max(z))))
+        .unwrap_or(0.0)
+}
+
+/// Whether the window's **Ignore LiDAR points farther than** is below what
+/// a point rule of `rules` needs ([`search_needed`] at the line's
+/// `voltages` and the height `top`, m: [`line_top`]): the largest need and
+/// its rule's name, else `None` (no distance set, or every need within
+/// it). Said beside the setting before Run ([`search_note`]).
+pub fn search_short(
+    zone: &Zone,
+    rules: &[ZoneRule],
+    voltages: &[f64],
+    top: f64,
+) -> Option<(f64, String)> {
+    let search = zone.search?;
+    let kvs: Vec<f64> = if voltages.is_empty() {
+        vec![0.0]
+    } else {
+        voltages.to_vec()
+    };
+    let mut short: Option<(f64, String)> = None;
+    for rule in rules.iter().filter(|r| !r.classes.is_empty()) {
+        for def in rule.to_rules(zone) {
+            if !matches!(def.target, Target::Points { .. }) {
+                continue;
+            }
+            for &kv in &kvs {
+                if !def.checks_voltage(Some(kv)) {
+                    continue;
+                }
+                let needed = search_needed(&def, &def.required(Some(kv), top));
+                if needed > search && short.as_ref().is_none_or(|s| needed > s.0) {
+                    short = Some((needed, def.name.clone()));
+                }
+            }
+        }
+    }
+    short
+}
+
 /// Whether a rule checks jumpers.
 pub fn jumpers_needed(rules: &[ZoneRule]) -> bool {
     rules.iter().any(|r| r.wires != Wires::Sections)
@@ -2063,6 +2186,99 @@ mod tests {
                 (p, 5 + (next() * 2.0) as u8)
             })
             .collect()
+    }
+
+    /// Ignore LiDAR points farther than below a rule's distance (decided
+    /// 2026-12-06): the results' NOT ON THE SAFE SIDE note just below the
+    /// rule's 5 m, none at 5 m exactly nor without a distance, radially
+    /// and vertically; vertically a zone wider than the distance counts
+    /// too; the window's warning before Run by the same boundary (the
+    /// altitude term at the line's highest point); the setting kept.
+    #[test]
+    fn search_distance_below_a_rules_distance() {
+        let still = WeatherCase::still("still", Temperature::from_celsius(15.0));
+        let m = s1_middle(&still);
+        let under = [m[0], m[1], m[2] - 3.0];
+        let wind = WindSteps::default();
+        let rules = [rule(5.0, &[5])];
+        let notes = |zone: Zone| -> Vec<String> {
+            let (_, r) = check(&zone, &rules, std::slice::from_ref(&still), &wind, &[under]);
+            r.notes
+                .into_iter()
+                .filter(|n| n.contains("LiDAR points farther than"))
+                .collect()
+        };
+        assert_eq!(
+            search_note(4.99, 5.0, "r"),
+            "NOT ON THE SAFE SIDE: LiDAR points farther than 4.99 m from the wires ignored, \
+             below the 5 m that \"r\" asks: the points between 4.99 m and 5 m from the wires \
+             are not compared, so a nearer obstacle there is not reported. Set Ignore LiDAR \
+             points farther than to at least 5 m, or untick it."
+        );
+        let (line, _) = example();
+        let voltages = line_voltages(&line);
+        let top = line_top(&line);
+        assert!(top > 400.0, "{top}");
+        for measure in [Measure::Radial, Measure::Vertical] {
+            let at = |search| Zone {
+                search,
+                ..Zone::new(measure)
+            };
+            assert!(notes(at(None)).is_empty());
+            assert!(notes(at(Some(5.0))).is_empty());
+            assert_eq!(notes(at(Some(4.99))), vec![search_note(4.99, 5.0, "r")]);
+            let short = |search| search_short(&at(search), &rules, &voltages, top);
+            assert_eq!(short(None), None);
+            assert_eq!(short(Some(5.0)), None);
+            assert_eq!(short(Some(4.99)), Some((5.0, "r".to_owned())));
+        }
+        // Vertically, a zone wider than the distance: its width.
+        let wide = Zone {
+            width: 6.0,
+            search: Some(5.5),
+            ..Zone::new(Measure::Vertical)
+        };
+        assert_eq!(notes(wide), vec![search_note(5.5, 6.0, "r")]);
+        assert_eq!(
+            search_short(&wide, &rules, &voltages, top),
+            Some((6.0, "r".to_owned()))
+        );
+        let radial = Zone {
+            search: Some(1.0),
+            ..Zone::new(Measure::Radial)
+        };
+        // No point rule (the ground only): nothing to say.
+        let ground = [ZoneRule {
+            ground: true,
+            ..rule(5.0, &[])
+        }];
+        assert_eq!(search_short(&radial, &ground, &voltages, top), None);
+        // The altitude term, before Run at the line's highest point.
+        let high = [ZoneRule {
+            altitude: Some(crate::rules::Altitude {
+                from: 0.0,
+                per_1000_m: 0.1,
+            }),
+            ..rule(5.0, &[5])
+        }];
+        let need = 5.0 * (1.0 + 0.1 * (top.max(0.0) / 1000.0));
+        let five = Zone {
+            search: Some(5.0),
+            ..Zone::new(Measure::Radial)
+        };
+        assert_eq!(
+            search_short(&five, &high, &voltages, top),
+            Some((need, "r".to_owned()))
+        );
+        // The run: by each wire's own highest point, below the line's.
+        let said = {
+            let (_, r) = check(&five, &high, std::slice::from_ref(&still), &wind, &[under]);
+            r.notes
+                .into_iter()
+                .filter(|n| n.contains("LiDAR points farther than"))
+                .count()
+        };
+        assert_eq!(said, 1);
     }
 
     /// Speed work of 2026-10-27, results unchanged: the cells listing a
