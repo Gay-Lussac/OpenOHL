@@ -83,9 +83,28 @@ at the towers, and the phases of one span blown towards each other on
 the wire to wire swing arc; with the rule, the same tensions and sags,
 the swing and the loads on the side of the others). A section none of
 whose spans is on an alignment takes the
-nearest segment of every alignment, as before. A jumper's side is still
-taken from the nearest segment of every alignment (at a junction, that
-can be the other alignment's; an open question in the roadmap, O35).
+nearest segment of every alignment, as before.
+
+**A jumper's side** follows the sections it joins (decided 2026-12-06,
+built 2026-12-07): the line's direction at the jumper's middle on the
+alignment **its first section is measured on** — the section at its
+first end, else (none there, or none measured on an alignment) the one
+at its other end; a tap takes the section of the span or jumper it
+hangs on. Its wind, its riser strings' wind and the wind on the strings
+holding it are taken from that side. A jumper joining no section
+measured on an alignment takes the nearest segment of every alignment,
+as before. Before, every jumper took the nearest segment of every
+alignment: at a junction it could take the side of the other alignment
+and be blown from the side opposite to the sections it joins. On the
+example lines and the synthetic countries of 400 and 600 pylons no
+force changes; on the country of 12 000 pylons 7 of 43 041 jumpers
+turn to the other side and 6 more take a direction 89° away (at a
+junction, where the branch's segment lay nearer). The largest force
+over both wind sides then rises for 13 jumpers (end forces +4 to
++76 N, in high wind and rime ice + wind) and 32 clamps of the sections
+they join (+0.5 to +42 N) and falls for none: one side's force can be
+smaller after (up to 164 N at a jumper end), the other side's then
+being the larger.
 
 **Old angles.** Load case files up to version 6 and OHL-Structure count a
 structure-body angle the other way: from; 0° from the right, counted

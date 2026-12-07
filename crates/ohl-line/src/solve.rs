@@ -4957,6 +4957,42 @@ fn against_the_line(line: &Line, section: &Section) -> bool {
     against_in(line, section, &line.views())
 }
 
+impl Line {
+    /// The line's direction a jumper's wind is taken across at `at` (plan;
+    /// its middle): that of the alignment the sections it joins are
+    /// measured on ([`measured_on`]; roadmap O35, decided 2026-12-06), at
+    /// its segment nearest to `at` — its `from` end's section (through a
+    /// wire point, or the one a tap hangs on), else, that one on none, its
+    /// `to` end's (of two on different alignments, the first). None of
+    /// them on an alignment, or that alignment without a segment: the
+    /// nearest segment of every alignment ([`Line::direction_at`]), as
+    /// before. The sections joined take the same side
+    /// ([`sections_against_the_line`]).
+    pub fn jumper_direction(&self, jumper: &crate::Jumper, at: [f64; 2]) -> Option<[f64; 2]> {
+        let views = self.views();
+        self.jumper_direction_in(&views, &self.holding_in(&views), jumper, at)
+    }
+
+    /// [`Self::jumper_direction`] on the routes `views` and their holding
+    /// ([`holding_of`]), made once for many jumpers.
+    pub(crate) fn jumper_direction_in(
+        &self,
+        views: &[crate::route::AlignmentView],
+        holding: &Holding,
+        jumper: &crate::Jumper,
+        at: [f64; 2],
+    ) -> Option<[f64; 2]> {
+        let on = |end: &crate::JumperEnd| {
+            self.end_section(end, 0)
+                .and_then(|s| measured_on(s, holding))
+        };
+        on(&jumper.from)
+            .or_else(|| on(&jumper.to))
+            .and_then(|k| direction_on(views, k, at))
+            .or_else(|| self.direction_at_in(views, at))
+    }
+}
+
 /// Solves one section (it need not be the line's own: a section being
 /// edited) with the default exit clauses; its cable from `library`.
 pub fn solve_one(
