@@ -1055,6 +1055,17 @@ pub struct LayoutSettings {
     /// over the toe. Onto a plate only, as every end astride a gusset. Off:
     /// as before (such an end left, "no single angle").
     pub astride_face: bool,
+    /// O44 L34, question 60 (decided 2026-12-05, built 2026-12-07): **a
+    /// plate bent by an end's few degrees on a built-up member's angle**.
+    /// A plate on the outer face of an angle of a built-up member that
+    /// carries no end lying flat on it — only plates bent from it by the
+    /// few degrees its ends lie off, or welded to it — gets bolts of its own
+    /// through the angle the first such end faces (`[plate.leg_bolts]`
+    /// `angle`, structure file version 36), as decision 31's plate (the
+    /// stitch bolts between the member's angles not checked, said). **Off
+    /// by default** (measured). Off: as before (no bolts of its own: "bolts
+    /// onto one of its angles not given yet", the end left).
+    pub tilted_built_up_holds: bool,
     /// O44 L34 step 3 (decision 7 of 2026-11-28: a plate's
     /// holding bolts *"at least the members' bolts on the larger side"*; a
     /// plate that cannot get them is not planned). On by default since it
@@ -1381,6 +1392,7 @@ impl Default for LayoutSettings {
             gusset_practice: true,
             bent_built_up: true,
             astride_face: true,
+            tilted_built_up_holds: false,
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,
             pull_flat: PULL_FLAT_START,
@@ -1426,6 +1438,7 @@ impl LayoutSettings {
             gusset_practice: false,
             bent_built_up: false,
             astride_face: false,
+            tilted_built_up_holds: false,
             plate_free_ratio: 0.0,
             plate_least: 0.0,
             own_plane_welded: true,
@@ -3794,6 +3807,19 @@ fn hold_flat_as(
     // on the plate: a flat carrying only plates bent from it or welded to
     // it has none) — before, and elsewhere: none (`[plate.leg_bolts]`
     // named a single angle's leg only).
+    // (O44 L34, question 60, [`LayoutSettings::tilted_built_up_holds`]) A
+    // flat on such an angle carrying no end lying flat on it, only plates
+    // bent from it or welded to it: the angle its first end faces, as the
+    // joint details seat that end (its holding bolts name it).
+    let tilted_angle = if s.tilted_built_up_holds && s.built_up_holds && flats.is_empty() {
+        let h = j.arrivals.iter().find(|a| a.member == x0.host);
+        let a = j.arrivals.iter().find(|a| a.member == x0.member);
+        h.zip(a)
+            .and_then(|(h, a)| crate::joints::facing_part(a, h))
+            .map(|(k, _)| k as u32 + 1)
+    } else {
+        None
+    };
     if !flat.between
         && j.arrivals
             .iter()
@@ -3801,7 +3827,9 @@ fn hold_flat_as(
             .and_then(|h| h.profile.as_ref())
             .is_some_and(|q| {
                 q.angle.is_none()
-                    && !(s.built_up_holds && !q.part_angles.is_empty() && !flats.is_empty())
+                    && !(s.built_up_holds
+                        && !q.part_angles.is_empty()
+                        && (!flats.is_empty() || tilted_angle.is_some()))
             })
     {
         notes.push(format!(
@@ -4330,7 +4358,7 @@ fn hold_flat_as(
     flat.hold = Some(HoldPlan {
         member: x0.host.clone(),
         leg,
-        angle: None,
+        angle: if flat.between { None } else { tilted_angle },
         bolt: BoltArea {
             from: from_words,
             ..bolt
