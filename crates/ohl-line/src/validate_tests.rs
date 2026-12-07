@@ -459,7 +459,30 @@ fn whole_and_local_validation_equal_the_reference() {
                         _ => {}
                     }
                 }
-                let turned = sides.update(&after, &ia, &moved, routes);
+                // The alignments worked out again only when the edit may
+                // change the structures they hold (roadmap O35).
+                let was: Vec<Before> = changed
+                    .iter()
+                    .map(|(of, id)| {
+                        let at = ib.position(*of, id);
+                        (*of, id.clone(), at.and_then(|k| Some((ib.get(&line, *of, id)?, k))))
+                    })
+                    .collect();
+                let places = crate::solve::views_may_change(
+                    &after,
+                    &ia,
+                    was.iter()
+                        .map(|(of, id, x)| (*of, id.as_str(), x.as_ref().map(|(o, k)| (o, *k)))),
+                );
+                if !places && !routes {
+                    // Then no section's alignment changed.
+                    assert_eq!(
+                        measured_alignments(&line),
+                        measured_alignments(&after),
+                        "seed {seed} step {step}: the alignments the sections are measured on"
+                    );
+                }
+                let turned = sides.update(&after, &ia, &moved, routes, places);
                 let again = crate::solve::Sides::of(&after);
                 assert_eq!(
                     sides.against(),
@@ -535,4 +558,60 @@ fn the_index_follows_edits_made_through_it() {
         index.insert(&mut line, o, at);
         assert_eq!(index, LineIndex::of(&line));
     }
+}
+
+/// An object changed as it was before the edit: its kind, its id, and
+/// itself with its place in the list (none when it was not there).
+type Before = (Of, String, Option<(Item, usize)>);
+
+/// The alignment each section of `line` is measured on (by id).
+fn measured_alignments(line: &Line) -> std::collections::BTreeMap<String, Option<usize>> {
+    let holding = crate::solve::holding_of(&line.alignment_views());
+    line.sections
+        .iter()
+        .map(|s| (s.id.clone(), crate::solve::measured_on(s, &holding)))
+        .collect()
+}
+
+/// The kept wind sides (roadmap O35): after a tension edit no section's
+/// alignment can change and they are brought up to date without working
+/// the alignments out again; after a structure given other routes (a
+/// place edit) the alignments are worked out again — a section's
+/// alignment changes — and the sides are those worked out from scratch.
+#[test]
+fn kept_sides_work_the_alignments_out_again_after_a_place_edit_only() {
+    let line = Line::load(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples/synthetic-line/synthetic-line-typed.ohl.json"),
+    )
+    .unwrap();
+    let index = LineIndex::of(&line);
+    let mut sides = crate::solve::Sides::of(&line);
+    // A tension edit: no place changed.
+    let mut tension = line.clone();
+    let k = index.position(Of::Section, "S1").unwrap();
+    tension.sections[k].stringing = Stringing::tension(30_000.0, 15.0);
+    let was = index.get(&line, Of::Section, "S1").unwrap();
+    let places =
+        crate::solve::views_may_change(&tension, &index, [(Of::Section, "S1", Some((&was, k)))]);
+    assert!(!places);
+    let moved: std::collections::BTreeSet<String> = ["S1".to_owned()].into();
+    sides.update(&tension, &index, &moved, false, places);
+    assert_eq!(sides.against(), crate::solve::Sides::of(&tension).against());
+    // T6 given the main route only: the branch's section S3 is measured
+    // on another alignment (or none) and worked out again.
+    let mut place = tension.clone();
+    let ks = index.position(Of::Structure, "T6").unwrap();
+    place.structures[ks].routes = vec!["main".into()];
+    let was = index.get(&tension, Of::Structure, "T6").unwrap();
+    let places =
+        crate::solve::views_may_change(&place, &index, [(Of::Structure, "T6", Some((&was, ks)))]);
+    assert!(places);
+    assert_ne!(measured_alignments(&tension), measured_alignments(&place));
+    let moved: std::collections::BTreeSet<String> = index
+        .referrers_of(Of::Structure, "T6", Of::Section)
+        .cloned()
+        .collect();
+    sides.update(&place, &index, &moved, false, places);
+    assert_eq!(sides.against(), crate::solve::Sides::of(&place).against());
 }

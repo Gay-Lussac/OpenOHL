@@ -8,6 +8,46 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-07 (decided: a jumper's wind side and the alignments kept between edits, as recommended; O35)
+
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — on O35's two open questions:
+  1. **A jumper's wind side** from the sections it joins, not from the
+     nearest segment of every alignment: the line's direction at its
+     middle on the alignment its first section is measured on (the
+     section at its first end, else at its other end; a tap: the section
+     it hangs on), as a section's since 2026-12-06. **Built
+     2026-12-07** (`Line::jumper_direction`), in the jumper solve (taut,
+     rigid, flexible, riser strings, the estimate kept between edits)
+     and the wind on the strings holding a jumper in the structure
+     loads. A jumper joining no section measured on an alignment keeps
+     the nearest segment. Measured on the example lines and the
+     synthetic countries of 400, 600 (seeds 1 to 5) and 12 000 pylons,
+     each jumper solved with the sections it joins in the windy cases,
+     from both sides: no force changes except on the country of 12 000
+     pylons, where 7 of 43 041 jumpers turn to the other side and 6 take
+     a direction 89° away (at junctions, a branch's segment nearer). The
+     largest force over both wind sides rises for 13 jumpers (end forces
+     +4 to +76 N) and 32 clamps of the sections they join (+0.5 to
+     +42 N), and falls for none; one side alone can be smaller after (up
+     to 164 N at a jumper end), its other side the larger — the jumper
+     now blown from the side of the wires it joins. Test: reversing the
+     example's main alignment no longer turns the jumper at the junction,
+     and the branch's sections solve the same with it.
+  2. **The alignments worked out after every edit** (0.22 s on the
+     country of 12 000 pylons): skipped when no section's structures and
+     no structure's place or routes changed (a tension, a wire type, a
+     jumper edited), the alignments each section is measured on kept.
+     **Built 2026-12-07** (`solve::views_may_change`, in the edits of an
+     open line): on the country of 12 000 pylons (50 936 sections) a
+     tension edit's wind sides brought up to date in 2–4 µs instead of
+     0.24 s (the check 5–31 µs); a structure moved 1 m still works them
+     out again (0.24 s), the same as from scratch. Tests: the random edits
+     of the line's checks compare the alignments kept with those worked
+     out again whenever the edit is skipped; a structure's routes edited
+     works them out again, a section's tension does not, both the same
+     as from scratch.
+
 ## 2026-12-07 (decided: the spotting's design condition and the example's creep case, as recommended; O33)
 
 - **Decision (2026-12-06):** "Unless it's very critical go ahead with
