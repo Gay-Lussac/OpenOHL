@@ -8,6 +8,33 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-06 (decided: the FE model's connections read by an index, and the joint layout's open question 63, each as recommended; L35, L34)
+
+- **Decision (2026-12-06):** "Ok with recommendations" — on the
+  question the joint layout's speed steps left (roadmap O44 L35): the
+  FE model (`ohl-structures-fe`) reads a structure file's connections
+  into its members' ends (`member_ends::read_connections`) by looking
+  each connection's member, joint, plate and splice up in an index of
+  their names instead of going through the model's lists for every
+  connection. A core change, speed only: the same results, with a test
+  comparing the reading by the index with the reading by going through
+  the lists; measured on the eight private towers (processor and clock
+  time, every written file the same). **Built 2026-12-07**: the model's
+  members and joints and the file's plates and splices indexed by their
+  names once per reading, each answer the first in the lists' order (no
+  file format change); a test reads 400 generated structures and the
+  bundled examples both ways and compares the whole models. Measured:
+  every written file the same byte for byte, the structure checks the
+  same, the run's processor time 1.6 % less, its clock time the same.
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — open question 63 as recommended: the test that keeps
+  a member's turn only where an end of it is laid out reads the plans
+  without the growth of question 41 (b)'s two rules too, as the turns
+  are now weighed; measured; the two rules (`hold_grown_wide`,
+  `short_grown`) turned on by default, with `turns_without_growth`, only
+  if then no whole joint is lost against the defaults and the time stays
+  within a tenth; `grown_clear` stays off.
+
 ## 2026-12-06 (stations: an alignment's start station, station equations and an alignment reversed; O35)
 
 - **Decision (2026-11-14):** quick wins — an alignment's start station

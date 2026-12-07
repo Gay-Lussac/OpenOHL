@@ -7940,6 +7940,12 @@ only where it helps):
       the two rules turned on with `turns_without_growth` only if then no
       whole joint is lost and the time stays within a tenth; `grown_clear`
       stays off.
+      > **Decision (2026-12-06):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended: the test reads the plans
+      > without the growth too; measured; the two rules on by default with
+      > `turns_without_growth` only if no whole joint is lost against the
+      > defaults and the time stays within a tenth; `grown_clear` stays
+      > off.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not
@@ -8027,6 +8033,23 @@ only where it helps):
   second layout beside the first +2.5 % processor, −12.9 % clock; the
   guard's and clash rounds' plans side by side about +2 % processor, −5 %
   clock.
+
+  **The FE model's connections read by an index.** The profile also
+  showed the FE model (`ohl-structures-fe`), built for the joints in
+  detail, going through its members and joints for every connection it
+  reads (`member_ends::read_connections`).
+  **Decision (2026-12-06):** "Ok with recommendations" — a core change,
+  speed only: the connections' members, joints, plates and splices looked
+  up by an index instead, the same results, with a test comparing the
+  index with going through the lists; measured on the eight towers.
+  **Built 2026-12-07** (in active development, not approved yet;
+  [measured](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/performance.md#the-fe-models-connections-read-by-an-index-2026-12-07)):
+  an index of the model's members and joints and the file's plates and
+  splices by their names, each answer the first in the lists' order; a
+  test reads 400 generated structures and the bundled examples both ways
+  and compares the whole models. Every written file the same byte for
+  byte, the structure checks the same; the run's processor time 1.6 %
+  less (2 627 → 2 585 s), its clock time the same.
 - Not built yet, J6's rest: built-up members arriving (as the end, not
   what it bolts onto), holding bolts onto a built-up member's angle (a
   plate on its outer face).
