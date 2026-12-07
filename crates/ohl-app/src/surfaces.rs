@@ -106,6 +106,17 @@ pub fn names(model: &Model) -> Vec<String> {
         .collect()
 }
 
+/// Where a stored surface comes from (its `source`: a file, "LiDAR
+/// classes …"); none when the project has no such surface.
+pub fn source_of(model: &Model, name: &str) -> Option<String> {
+    session(model)?
+        .surfaces()
+        .ok()?
+        .into_iter()
+        .find(|s| s.name == name)
+        .map(|s| s.source)
+}
+
 /// The project's session (editing, or kept read-only).
 fn session(model: &Model) -> Option<&ohl_session::Session> {
     match &model.editing {
@@ -318,7 +329,10 @@ impl SurfacesWindow {
             && let Some(r) = plugins.surfaces_stored.take()
         {
             self.importing = false;
-            self.stored(model, r);
+            match r {
+                Ok((names, notes)) => self.stored_noting(model, Ok(names), &notes),
+                Err(e) => self.stored(model, Err(e)),
+            }
         }
         let mut keep = Vec::new();
         for (what, t, rx) in std::mem::take(&mut self.jobs) {
@@ -375,9 +389,24 @@ impl SurfacesWindow {
     /// shown (this user's choice, remembered for the file: a project made
     /// again at the same place) is read in at once.
     fn stored(&mut self, model: &mut Model, r: Result<Vec<String>, String>) {
+        self.stored_noting(model, r, &[]);
+    }
+
+    /// [`Self::stored`], with what the import warns about said under it.
+    fn stored_noting(
+        &mut self,
+        model: &mut Model,
+        r: Result<Vec<String>, String>,
+        notes: &[String],
+    ) {
         match r {
             Ok(names) => {
-                self.status = Some((format!("kept in the project: {}", names.join(", ")), false));
+                let mut said = format!("kept in the project: {}", names.join(", "));
+                for n in notes {
+                    said.push_str("\n⚠ ");
+                    said.push_str(n);
+                }
+                self.status = Some((said, false));
                 // The model's session sees what another connection wrote.
                 self.refresh(model);
                 match model.surface_settings.active.clone() {
@@ -1008,7 +1037,16 @@ impl SurfacesWindow {
                 let Some(g) = model.ground.clone() else {
                     return false;
                 };
-                let source = if model.ground_source.is_empty() {
+                // A ground built from LiDAR keeps saying so (the checks
+                // name it, help review 2026-12-06, Q12).
+                let source = if model.ground_source.is_empty() && model.ground_from_lidar {
+                    crate::check_ground::lidar_source(
+                        &model.scheme.codes_with_role("ground"),
+                        LidarBuild::default().cell,
+                        LidarBuild::default().max_edge,
+                        true,
+                    )
+                } else if model.ground_source.is_empty() {
                     "the ground shown".to_owned()
                 } else {
                     model.ground_source.clone()
@@ -1108,20 +1146,7 @@ fn build_from_lidar(
     let t = points
         .terrain(Some(build.max_edge))
         .map_err(|e| e.to_string())?;
-    let source = format!(
-        "LiDAR classes {}, {} m cells, sides ≤ {} m{}",
-        ground
-            .iter()
-            .map(u8::to_string)
-            .collect::<Vec<_>>()
-            .join(", "),
-        cell,
-        build.max_edge,
-        if corridor.is_some() {
-            ", near the line"
-        } else {
-            ""
-        }
-    );
+    let source =
+        crate::check_ground::lidar_source(&ground, cell, build.max_edge, corridor.is_some());
     keep(project, user, build.name.trim(), &source, &t)
 }

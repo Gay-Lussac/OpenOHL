@@ -212,18 +212,26 @@ ohl line example.ohl --pointcloud example.ohl --temperature 80 \
 ```
 
 ```text
+warning: synthetic-lidar.las: coordinate system not given in the file — taken as the project's
 imported 38984 points from 1 tiles into "lidar" in example.ohl; cloud now 38984 points
 "lidar": 38984 points, 64 m chunks, scale 0.001 m — classes: ASPRS LAS 1.4 standard classes
+  note: synthetic-lidar.las: coordinate system not given in the file — taken as the project's
     2        29884  Ground                                           ground
     5         2160  High vegetation                                  vegetation
    14         5760  Wire - conductor (phase)                         conductor
 ```
 
+The invented tile names no coordinate system: it is taken as the
+project's, said at the import and kept with the cloud (its notes). A
+file naming another system than the project's line is refused; within
+one datum `--convert` converts it; other heights are always refused
+([The files' coordinate systems](lidar-points.md#the-files-coordinate-systems)).
+
 In general:
 
 ```bash
 ohl pointcloud import TILES_DIR --into project.ohl --name lidar-2025 \
-  --classes classes.ohlc --crs EPSG:2056
+  --classes classes.ohlc --crs EPSG:2056 [--convert]
 ohl pointcloud info project.ohl
 ohl pointcloud export project.ohl --out survey.laz          # every point
 ohl pointcloud export project.ohl --out wires.las --classes 14,15 \

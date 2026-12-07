@@ -159,6 +159,9 @@ pub fn run(command: SurfaceCommand) -> Result<(), String> {
                     "  {}: {} points, {} triangles",
                     t.name, t.points, t.triangles
                 );
+                for n in &t.notes {
+                    eprintln!("warning: {}: {n}", t.name);
+                }
             }
             println!("stored in {} in {:.1?}", into.display(), started.elapsed());
             Ok(())
