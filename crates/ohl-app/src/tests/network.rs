@@ -301,7 +301,12 @@ fn signing_in_to_a_local_network() {
             .as_ref()
             .is_some_and(|w| w.joined_network())
     });
-    assert!(harness.query_by_label_contains("Join a network").is_some());
+    // (Its title and its user guide button both say "Join a network".)
+    assert!(
+        harness
+            .query_by_label("Join a network: user guide ↗")
+            .is_some()
+    );
     // Escape closes the sign-in window, nothing changes.
     let mut w = crate::network_window::JoinNetworkWindow::new("tester".into());
     w.sign_in.invitation = invitation;
