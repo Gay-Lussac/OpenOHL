@@ -4707,7 +4707,7 @@ impl Sides {
 
 /// Whether an edit may change which structures the alignments hold
 /// ([`Line::alignment_views`]), and so the alignment a section's spans are
-/// measured on ([`measured_on`]): `before` gives each object the edit
+/// measured on (`measured_on`): `before` gives each object the edit
 /// changed as it was — its kind, id, the object and its place in its list
 /// (none: added) — and `line`, indexed by `index`, is the line after it.
 /// A route, alignment or alignment point changed; a structure added,
@@ -5024,7 +5024,7 @@ fn against_the_line(line: &Line, section: &Section) -> bool {
 impl Line {
     /// The line's direction a jumper's wind is taken across at `at` (plan;
     /// its middle): that of the alignment the sections it joins are
-    /// measured on ([`measured_on`]; roadmap O35, decided 2026-12-06), at
+    /// measured on (`measured_on`; roadmap O35, decided 2026-12-06), at
     /// its segment nearest to `at` — its `from` end's section (through a
     /// wire point, or the one a tap hangs on), else, that one on none, its
     /// `to` end's (of two on different alignments, the first). None of
