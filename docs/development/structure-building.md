@@ -601,7 +601,7 @@ Each phase is a deliverable of its own, checked and committed.
    cross-section and kind per group written on each member (no `[[group]]`
    table); the Generators panel (preview, Apply = one undo step),
    group column and filter, Shift + click in tables, Design › Groups
-   ([user guide](../user-guide/structure-app.md#the-body-panels)). *Poles
+   ([user guide](../user-guide/structure-body.md#generators)). *Poles
    and extensions built*: the `[pole]` table (`ohl_structures::pole`:
    outline by height, round or polygonal, the level 3 fields of a
    `.ohlp`), `detail()` looking at it, the pole check reading it through
@@ -615,7 +615,7 @@ Each phase is a deliverable of its own, checked and committed.
    **Design › Pole** (a hollow cross-section of the cross-section library next to
    the file, or the wall typed) and **Body › Extensions** (the piece by
    hand or built in one go, legs, the view standing on an extension)
-   ([user guide](../user-guide/structure-app.md#poles-and-extensions)).
+   ([user guide](../user-guide/structure-body.md#pole)).
    *Built* (U4): the FE results panel solving on an extension, the pole
    check in it, wind bands raised by an extension.
 4. **Load-case recipes**: `[[load_case]]` (format version 3), evaluation

@@ -8,7 +8,7 @@ tower's self-weight instead of the members' steel × the dead-load factor.
 The code: `ohl_bom::structure` (the rules, checked by hand on invented
 parts), `ohl_structure_link::structure_quantities` and
 `counted_self_weight` (the counting and the switch); how to use it:
-[OHL-Structure › Weight & quantities](../user-guide/structure-app.md#weight--quantities).
+[OHL-Structure › Weight & quantities](../user-guide/structure-design.md#weight--quantities).
 
 ## Why
 
