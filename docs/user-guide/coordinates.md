@@ -89,7 +89,7 @@ Converts points between two systems; the project changes in no way.
 
 ## Reproject project
 
-![The Reproject project window: From the project's system, To EPSG:32632 chosen in the picker, the new project file's name, the note on heights and grid distances, Reproject into the new project and Cancel](../images/terrain/reproject-project.png)
+![The Reproject project window: From the project's system (EPSG:2056), To EPSG:32632 chosen in the picker, the new project file's name, the note on heights and grid distances, Reproject into the new project and Cancel](../images/terrain/reproject-project.png)
 
 Moves the whole project into another (projected) system and writes it as
 a **new project file**; the project you are in is not changed.
