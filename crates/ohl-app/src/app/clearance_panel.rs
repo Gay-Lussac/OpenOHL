@@ -775,6 +775,18 @@ pub(super) fn start_clearance_check(ctx: &egui::Context, r: &mut Ready) {
         .filter(|s| worked.as_ref().is_none_or(|w| w.contains(&s.id)))
         .map(|s| s.id.clone())
         .collect();
+    // The ground of the ground rules, named in the results (help review
+    // 2026-12-06, Q12).
+    r.clearances.ground_notes = match &r.clearances.rules {
+        Some(Ok(rules)) => crate::check_ground::notes(
+            m,
+            rules
+                .iter()
+                .filter(|r| r.target == ohl_clearance::Target::Ground)
+                .map(|r| (r.name.as_str(), r.surface.as_deref())),
+        ),
+        _ => Vec::new(),
+    };
     r.clearances.start(ctx, |rules| crate::clearance::Input {
         // The surfaces the ground rules name (read on the check's thread).
         surfaces: crate::model::NamedSurfaces::of(
@@ -1454,6 +1466,8 @@ fn clearance_results(ui: &mut egui::Ui, r: &mut Ready) {
             for t in &rep.not_all_checked {
                 ui.colored_label(ui.visuals().error_fg_color, egui::RichText::new(t).small());
             }
+            // The ground measured to (2026-12-07).
+            crate::check_ground::show(ui, &rep.notes);
             for t in &rep.neighbours {
                 if t.starts_with("They may be stale") {
                     ui.colored_label(ui.visuals().warn_fg_color, egui::RichText::new(t).small());

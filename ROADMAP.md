@@ -1381,6 +1381,19 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   Applies to*; the electric field's header naming the ground used; the
   menu path *Line › Sections › Electrical systems*; the jumpers' and
   the component load factors' NOT ON THE SAFE SIDE marks in full.
+- **U16. Terrain safe-side points of the help review** (questions 12,
+  13, 16, 17 of batch D5a; decided 2026-12-06 as recommended). *Done
+  2026-12-07 (built, in active development, not approved yet):* the
+  clearance results name their ground and say NOT ON THE SAFE SIDE for
+  a ground of the lowest LiDAR point per cell; LAS/LAZ imports read the
+  files' coordinate systems and refuse another (converted only within
+  one datum, when asked), warning when a file names none (kept in the
+  cloud's notes); surface imports warn the same, report overlapping
+  triangles and refuse those more than 1 cm apart; the LAS export's
+  rectangle said in its window. **Left:** a cell option *highest* or
+  *median* for a ground the checks use (the lowest point per cell stays
+  the default, said NOT ON THE SAFE SIDE); reading a LandXML file's own
+  coordinate system (`CoordinateSystem`) instead of the warning.
 - *Done and taken out:* U10, named terrain surfaces in the thermal limit
   (2026-10-23); U12, the old `ols` names no longer read (2026-10-26; the
   on-disk and protocol names `ols_meta`, ALPN `ols/2` and the storage ids

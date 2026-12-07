@@ -30,6 +30,8 @@ use std::fmt;
 
 use proj4rs::Proj;
 
+pub mod wkt;
+
 /// A coordinate reference system.
 #[derive(Clone)]
 pub struct Crs {
@@ -370,6 +372,37 @@ pub fn from_prj(text: &str) -> Result<String, String> {
         })
 }
 
+/// The datum part of a proj4 definition: the keys that place its
+/// ellipsoid on the earth (`+datum`, `+ellps`, `+a`, `+b`, `+rf`, `+R`,
+/// `+towgs84`, `+nadgrids`, `+pm`), sorted.
+fn datum_keys(proj4: &str) -> Vec<String> {
+    const KEYS: [&str; 9] = [
+        "datum", "ellps", "a", "b", "rf", "R", "towgs84", "nadgrids", "pm",
+    ];
+    let mut out: Vec<String> = proj4
+        .split_whitespace()
+        .filter_map(|t| {
+            let t = t.strip_prefix('+')?;
+            let key = t.split('=').next()?;
+            KEYS.contains(&key).then(|| t.to_owned())
+        })
+        .collect();
+    out.sort();
+    out
+}
+
+/// Whether a [`Transformation`] between `a` and `b` is a change of
+/// projection within one datum: both definitions place the same
+/// ellipsoid the same way (the same `+datum` / `+ellps` / `+towgs84` …,
+/// no distortion grid), so no datum shift is applied and the result is
+/// exact to the millimetre (the projections' formulas only). A pair that
+/// needs a datum shift (Helmert parameters, an approximation for some
+/// datums) is not one.
+pub fn same_datum(a: &Crs, b: &Crs) -> bool {
+    let (ka, kb) = (datum_keys(&a.definition), datum_keys(&b.definition));
+    !ka.is_empty() && ka == kb && !ka.iter().any(|k| k.starts_with("nadgrids"))
+}
+
 /// What happens to heights.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Heights {
@@ -704,6 +737,25 @@ mod tests {
         // Geocentric systems are not offered.
         assert!(search("").iter().all(|k| !k.geocentric));
         assert!(codes("no such system at all").is_empty());
+    }
+
+    /// A change of projection within one datum is exact; a datum shift
+    /// is not taken as one.
+    #[test]
+    fn same_datum_pairs() {
+        let p = |s: &str| Crs::parse(s).unwrap();
+        // UTM 32N and WGS 84 longitude-latitude: one datum.
+        assert!(same_datum(&p("EPSG:32632"), &p("EPSG:4326")));
+        assert!(same_datum(&p("EPSG:2056"), &p("EPSG:2056")));
+        // LV95 and UTM 32N: a datum shift.
+        assert!(!same_datum(&p("EPSG:2056"), &p("EPSG:32632")));
+        // The same ellipsoid placed differently (another towgs84): not one.
+        assert!(!same_datum(
+            &p("+proj=tmerc +ellps=bessel +towgs84=1,2,3"),
+            &p("+proj=tmerc +ellps=bessel +towgs84=1,2,4")
+        ));
+        // No datum at all in either: not known to be one.
+        assert!(!same_datum(&p("+proj=tmerc"), &p("+proj=tmerc +k=1")));
     }
 
     #[test]

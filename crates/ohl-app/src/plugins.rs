@@ -152,11 +152,15 @@ pub struct SurfaceImport {
     pub name: Option<String>,
 }
 
+/// The surfaces an import kept (their names, and what the import warns
+/// about as "name: note"), or why none.
+pub type SurfacesKept = Result<(Vec<String>, Vec<String>), String>;
+
 enum Reply {
     Formats(Formats),
     Exported(Result<String, String>),
     Imported(Result<Box<ohl_line::Line>, String>),
-    SurfacesStored(Result<Vec<String>, String>),
+    SurfacesStored(SurfacesKept),
     ProjectCreated(Result<(PathBuf, Vec<String>), String>),
     ProjectRead(Result<Box<ohl_io::projects::ImportedProject>, String>),
 }
@@ -237,8 +241,9 @@ impl Worker {
 }
 
 /// Reads a surface file and keeps its surfaces in the project (names made
-/// unique: " (2)"…); their names.
-fn store_surfaces(r: &mut ohl_io::Registry, job: &SurfaceImport) -> Result<Vec<String>, String> {
+/// unique: " (2)"…); their names, and what the import warns about
+/// ("name: note").
+fn store_surfaces(r: &mut ohl_io::Registry, job: &SurfaceImport) -> SurfacesKept {
     let session = ohl_session::Session::open(&job.project).map_err(|e| e.to_string())?;
     let stored = ohl_io::surfaces::import_into(
         r,
@@ -250,7 +255,11 @@ fn store_surfaces(r: &mut ohl_io::Registry, job: &SurfaceImport) -> Result<Vec<S
         job.name.as_deref(),
         ohl_io::surfaces::WhenTaken::Rename,
     )?;
-    Ok(stored.into_iter().map(|s| s.name).collect())
+    let notes = stored
+        .iter()
+        .flat_map(|s| s.notes.iter().map(move |n| format!("{}: {n}", s.name)))
+        .collect();
+    Ok((stored.into_iter().map(|s| s.name).collect(), notes))
 }
 
 /// Reads another program's file into a new project (line and library
@@ -419,7 +428,7 @@ pub struct Plugins {
     /// The formats asked of the worker, not come yet.
     reloading: bool,
     /// The surfaces an import kept (taken by the surface manager).
-    pub surfaces_stored: Option<Result<Vec<String>, String>>,
+    pub surfaces_stored: Option<SurfacesKept>,
     /// A project being created from another program's file.
     pub creating: bool,
     /// The project created (its file and the reader's notes), or why not.
