@@ -55,6 +55,23 @@ Hover a tool in the inventory for what a click with it does. **Edit ›
 Tools** lists the same tools in the same order, a line between the
 themes; choosing one there holds it.
 
+**The window, part by part**
+
+| Part | What it does |
+|---|---|
+| **User guide ↗** | This section. |
+| **General**: [Select](tools-general.md#select), [Edit](tools-general.md#edit), [Delete](tools-general.md#delete), [Go to structure](tools-general.md#go-to-structure) | Pick, change, delete; bring the views to a structure. |
+| **Alignments**: [New alignment](tools-alignments.md#new-alignment), [Add alignment point](tools-alignments.md#add-alignment-point), [Edit alignment](tools-alignments.md#edit-alignment) | Lay out and change the alignments. |
+| **Structures**: [Add structure](tools-structures.md#add-structure), [Move structure](tools-structures.md#move-structure), [Replace structure](tools-structures.md#replace-structure), [Link attachment point](tools-structures.md#link-attachment-point), [Move attachment point](tools-structures.md#move-attachment-point), [Add string](tools-structures.md#add-string), [Add post insulator](tools-structures.md#add-post-insulator) | Place, move and replace structures; their points and strings. |
+| **Wires**: [String wire](tools-wires.md#string-wire), [Add jumper](tools-wires.md#add-jumper), [Add on span](tools-wires.md#add-on-span) | Sections, jumpers, points and objects on the wires. |
+| **Measure**: [Distance](tools-measure.md#distance), [Height above ground](tools-measure.md#height-above-ground), [Stations](tools-measure.md#stations), [Wire to wire](tools-measure.md#wire-to-wire), [Clearance at a point](tools-measure.md#clearance-at-a-point), [Wire to object](tools-measure.md#wire-to-object), [Angle between points](tools-measure.md#angle-between-points), [Follow and snap](tools-measure.md#follow-and-snap), [Note](tools-measure.md#note) | Measure the line as drawn; write notes. |
+| each tool (its icon and name) | Drag it onto a slot of the hotbar; hover it for what a click with it does. |
+| the frame around the tools | Drop a slot here to empty it. |
+| **×** (or **E**, **Escape**) | Closes the window. |
+
+The inventory changes nothing in the project: the hotbar is yours
+(kept between runs).
+
 ## Using a tool
 
 1. Hold the tool (a slot, a key, Edit › Tools).
