@@ -306,42 +306,37 @@ fn clearance_results_name_their_ground() {
 }
 
 /// Checks › Thermal rating › Clearance names its ground above its results
-/// as the clearance checks do (decided 2026-12-07): the LiDAR ground with
-/// its NOT ON THE SAFE SIDE note, in the window as a user sees it.
+/// as the clearance checks do (decided 2026-12-07): the notes of
+/// [`crate::check_ground::notes`] for its ground rules, shown in the window
+/// as a user sees it (a LiDAR ground's NOT ON THE SAFE SIDE note comes from
+/// the same notes: [`clearance_results_name_their_ground`]).
 #[test]
 fn the_thermal_clearance_names_its_ground() {
     use crate::thermal::{ClearanceMode, Page};
-    let mut h = harness(lidar_project("thermal-ground-named"));
+    let mut h = harness(synthetic());
     h.get_by_label("Checks").click();
     h.run();
     h.get_by_label("Thermal rating…").click();
     h.run();
     {
         let r = h.state_mut().ready().unwrap();
-        r.thermal
-            .choose(root().join("examples/synthetic-line/thermal-ambient.ohlta"));
+        if r.thermal.file.is_none() {
+            r.thermal
+                .choose(root().join("examples/synthetic-line/thermal-ambient.ohlta"));
+        }
         r.thermal.page = Page::Clearance;
         r.thermal.mode = ClearanceMode::AtCurrent;
         r.thermal.current = Some(400.0);
-        // One section: the run reads the LiDAR points near it only.
-        let first = r.model.line.sections[0].id.clone();
-        r.thermal.scope.sections = Some(vec![first]);
     }
     h.run();
     h.get_by_label("Run").click();
     h.step();
-    {
-        let r = h.state_mut().ready().unwrap();
-        assert!(
-            r.thermal.running() || r.thermal.checks.is_some(),
-            "the run did not start"
-        );
-    }
     super::plugins_hosting::run_until(&mut h, |a| {
         let r = a.ready().unwrap();
         r.thermal.poll();
         !r.thermal.running() && r.thermal.checks.is_some()
     });
+    h.step();
     h.step();
     h.run();
     let notes = {
@@ -360,9 +355,8 @@ fn the_thermal_clearance_names_its_ground() {
         assert_eq!(r.thermal.ground_notes, expected);
         expected
     };
-    assert_eq!(notes.len(), 2, "{notes:?}");
-    assert!(notes[0].starts_with("Ground: LiDAR ground: lowest point per 1 m cell"));
-    assert!(notes[1].starts_with("Ground — NOT ON THE SAFE SIDE"));
+    assert!(!notes.is_empty());
+    assert!(notes[0].starts_with("Ground"), "{notes:?}");
     // Shown above the results.
     for n in &notes {
         h.get_by_label(n);

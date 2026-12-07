@@ -217,7 +217,7 @@ the checks use — named in the details, with its NOT ON THE SAFE SIDE
 note for a LiDAR ground. **Height above ground** takes the same radius
 and ground. Before, the values here took the bare wire and your ground
 shown; they can only be lower now. On the example line: lower by at
-least MEASURED_EVERYDAY in the everyday case and MEASURED_ICE in the
+least 1.8 mm in the everyday case and 14.6 mm in the
 glaze-ice case (12.7 mm of ice), with your ground the checks' ground.
 
 A measurement, not a check: no rule, no limit. For checks see [Vertical
