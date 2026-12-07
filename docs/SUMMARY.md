@@ -141,6 +141,7 @@
 - [Galloping ellipses and blowout](theory/galloping.md)
 - [Ice shedding: the conductor jump](theory/ice-shedding.md)
 - [LiDAR analyses](theory/lidar-analysis.md)
+- [Measurements](theory/measurements.md)
 - [Safety volumes](theory/safety-volumes.md)
 - [Plan and profile drawings](theory/drawings.md)
 - [Vertical and radial clearances](theory/clearances.md)

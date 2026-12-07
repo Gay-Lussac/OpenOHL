@@ -6,8 +6,10 @@
 //! pages of the user guide and their review, decided 2026-11-14): with
 //! `OHL_RENDER_PNG` naming a folder (and a GPU), each tool used on the
 //! synthetic line as a click would, its window saved as a PNG
-//! (`tool-<name>.png`; `OHL_RENDER_ONLY` a comma list of names). Made as
-//! `USER=tester`. Without it, the test does nothing.
+//! (`tool-<name>.png`; `OHL_RENDER_ONLY` a comma list of names), and
+//! beside it `tool-<name>.txt`, every accessibility node in the window
+//! (its controls as rendered). Made as `USER=tester`. Without it, the
+//! test does nothing.
 
 use super::*;
 
@@ -225,7 +227,72 @@ const SHOTS: &[Shot] = &[
             h.run();
         },
     },
+    // The help review's batch D4 (2026-12-06): the windows without a
+    // picture yet.
+    Shot {
+        name: "link-point",
+        title: "Link A1 of T2 to joint L10B",
+        // L10B made an attach joint (as the link tests do), 4 m and more
+        // from A1: the window asks how.
+        open: |h| {
+            use_tool(h, Tool::Link, attachment("T2", "A1"), None);
+            h.state_mut().ready().unwrap().link_to_joint("L10B");
+            h.run();
+        },
+    },
+    Shot {
+        name: "move-point",
+        title: "Move A1 of T2 to joint A2",
+        open: |h| {
+            use_tool(h, Tool::MovePoint, attachment("T2", "A1"), None);
+            h.state_mut().ready().unwrap().link_to_joint("A2");
+            h.run();
+        },
+    },
+    Shot {
+        name: "edit-span-point",
+        title: "Point L1 of S1",
+        open: |h| {
+            let p = Selection::SpanPoint {
+                section: "S1".into(),
+                label: "L1".into(),
+            };
+            use_tool(h, Tool::Edit, p, None);
+        },
+    },
+    Shot {
+        name: "edit-measurement",
+        title: "Distance tester",
+        // A distance measured and kept, its window opened by Edit (the
+        // Measurements panel closed).
+        open: |h| {
+            for id in ["T2", "T3"] {
+                let p = at(h, id);
+                use_tool(
+                    h,
+                    Tool::MeasureDistance,
+                    Selection::Structure(id.into()),
+                    Some(p),
+                );
+            }
+            h.get_by_label("Keep").click();
+            h.run_steps(6);
+            let r = h.state_mut().ready().unwrap();
+            r.measuring.open = false;
+            let id = r.measuring.kept.first().expect("kept").ann.id.clone();
+            r.measuring.edit(&id);
+            h.run();
+        },
+    },
 ];
+
+/// Attachment point `label` of structure `structure`.
+fn attachment(structure: &str, label: &str) -> Selection {
+    Selection::Point {
+        structure: structure.into(),
+        label: label.into(),
+    }
+}
 
 /// The window whose title holds `title`: of the nodes so named,
 /// the largest (the window, not its title bar).
@@ -270,10 +337,20 @@ fn tool_windows_rendered_for_review() {
         // Edit on a typed structure opens its type in the Structure
         // library: the Structure editor of an untyped one is shown.
         let name = format!("tool-shots-{}", shot.name);
-        let model = if shot.name == "edit-structure" {
-            synthetic_project(&name)
-        } else {
-            typed_project(&name)
+        let model = match shot.name {
+            "edit-structure" | "edit-span-point" | "edit-measurement" => synthetic_project(&name),
+            // Joint L10B of type-02 an attach joint (only attach joints
+            // take a link), as the link tests make it.
+            "link-point" => typed_project_with(&name, |dir| {
+                let p = dir.join("type-02.ohls");
+                let text = std::fs::read_to_string(&p).unwrap().replacen(
+                    "id = \"L10B\"\n",
+                    "id = \"L10B\"\nkind = \"attach\"\n",
+                    1,
+                );
+                std::fs::write(&p, text).unwrap();
+            }),
+            _ => typed_project(&name),
         };
         let mut harness = Harness::builder()
             .with_size(egui::vec2(1300.0, 900.0))
@@ -291,9 +368,19 @@ fn tool_windows_rendered_for_review() {
         let ppp = image.width() as f32 / 1300.0;
         // The window alone; a page docked in the layout (the Structure
         // editor): the whole screen.
-        match window_rect(&harness, shot.title).filter(|r| r.area() > 20_000.0) {
+        let rect = window_rect(&harness, shot.title).filter(|r| r.area() > 20_000.0);
+        match rect {
             Some(rect) => save(format!("tool-{}.png", shot.name), &crop(&image, rect, ppp)),
             None => save(format!("tool-{}.png", shot.name), &image),
         }
+        // Beside it, every accessibility node in the window (role, label,
+        // value): its controls counted from the window as rendered (the
+        // help review's question 7).
+        let nodes = super::help_shots::nodes(&harness, rect.unwrap_or(egui::Rect::EVERYTHING));
+        std::fs::write(
+            dir.join(format!("tool-{}.txt", shot.name)),
+            format!("{}\n{nodes}", shot.title),
+        )
+        .unwrap();
     }
 }
