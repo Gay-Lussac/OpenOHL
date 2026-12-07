@@ -175,6 +175,8 @@
 - [Measuring tools and annotations (proposal)](development/measuring-tools-spec.md)
 - [Check pages: design guidelines](development/check-pages.md)
 - [Tool pages: design guidelines](development/tool-pages.md)
+- [Help pages: what every window's page must say](development/help-pages.md)
+  - [Help review (2026-12-06)](development/help-review-2026-12-06.md)
 - [Structure detail levels in checks](development/structure-detail.md)
 - [Building structures, levels 1 to 3](development/structure-building.md)
 - [Structure application crates](development/structure-app.md)

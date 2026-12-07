@@ -61,3 +61,12 @@ in the user guide, follow [Tool pages: design guidelines](tool-pages.md)
 **User guide ↗** button, a visible (?) where help was only on hover, one
 button row (the action first, Cancel last), Escape cancels, a deletion
 takes no Enter, a section per tool named as the tool.
+
+## Help pages
+
+What the page a window's help button opens must say — every control in
+the window's order with its unit, default, range, effect (illustrated)
+and theory link, every result column, a screenshot — is in
+[Help pages](help-pages.md) (decided 2026-12-06), for every window of the
+three applications; the state of each window:
+[Help review (2026-12-06)](help-review-2026-12-06.md).
