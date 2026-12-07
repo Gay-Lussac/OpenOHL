@@ -87,7 +87,11 @@ of Parts A, B and C).
      version 6). No validated result changes: only results after creep
      appear where there were none (the validation cases and the
      synthetic countries do not read the example); the tests of a
-     section not solved after creep take the case away themselves.
+     section not solved after creep take the case away themselves. The
+     two digests of the example lines' CSVs (the wind-direction
+     regression test) are taken again: the points and spans the same
+     byte for byte, the ice case's 13 load rows added and its 7 usage
+     rows computed, every other row the same.
      The example's structure usage in ice is now checked (its invented
      capacities over 100 % at all seven structures).
 
