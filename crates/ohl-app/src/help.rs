@@ -237,6 +237,7 @@ pub fn guide_button(
 
 /// What the **`title`: user guide ↗** ([`guide_button`]) opened last: the
 /// page and its section, or why it did not open; `None` before a click.
+#[cfg_attr(not(test), allow(dead_code))] // read by the windows' tests
 pub fn guide_outcome(ctx: &egui::Context, title: &str) -> Option<Result<String, String>> {
     ctx.data(|d| d.get_temp::<Result<String, String>>(guide_id(title)))
 }
