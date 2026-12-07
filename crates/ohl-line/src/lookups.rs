@@ -52,6 +52,7 @@ pub(crate) struct Lookups {
     ids: OnceLock<Ids>,
     views: OnceLock<Arc<Vec<AlignmentView>>>,
     route_grid: OnceLock<crate::route::RouteGrid>,
+    holding: OnceLock<Arc<crate::solve::Holding>>,
     local_wind: OnceLock<bool>,
     end_loads: Mutex<Vec<(String, Arc<JumperLoadMap>)>>,
     end_loads_on: Mutex<Vec<(String, Arc<JumperLoadMap>)>>,
@@ -142,6 +143,21 @@ impl Lookups {
         self.route_grid
             .get_or_init(|| crate::route::RouteGrid::of(own))
             .nearest(at)
+    }
+
+    /// The route views holding each structure ([`crate::solve::holding_of`])
+    /// when `views` are these lookups' route views; none otherwise (made
+    /// then).
+    pub(crate) fn holding(&self, views: &[AlignmentView]) -> Option<Arc<crate::solve::Holding>> {
+        let own = self.views.get()?;
+        if !std::ptr::eq(own.as_slice(), views) {
+            return None;
+        }
+        Some(
+            self.holding
+                .get_or_init(|| Arc::new(crate::solve::holding_of(own)))
+                .clone(),
+        )
     }
 
     /// The line's route views ([`Line::alignment_views`]).
@@ -241,6 +257,7 @@ pub fn indexed<R>(line: &Line, library: Option<&ohl_cables::Library>, f: impl Fn
         ids: OnceLock::new(),
         views: OnceLock::new(),
         route_grid: OnceLock::new(),
+        holding: OnceLock::new(),
         local_wind: OnceLock::new(),
         end_loads: Mutex::new(Vec::new()),
         end_loads_on: Mutex::new(Vec::new()),

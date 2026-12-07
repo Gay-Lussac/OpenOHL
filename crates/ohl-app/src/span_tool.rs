@@ -51,8 +51,12 @@ pub struct SpanForm {
     pub horizontal: f64,
     /// A jumper's length, m.
     pub length: f64,
-    /// Its structures' stations, if they stand on one alignment (spans).
+    /// Its structures' stations, if they stand on one alignment (spans):
+    /// distances from the alignment's first point.
     pub stations: Option<(f64, f64)>,
+    /// How that alignment's stations are shown (its start station and
+    /// station equations): a station is shown and typed so.
+    pub stationing: ohl_line::Stationing,
     /// What is added.
     pub what: SpanWhat,
     /// How its places are written.
@@ -87,6 +91,9 @@ pub struct SpanForm {
     pub library: ObjectLibrary,
     /// An existing point changed (its label), instead of points added.
     pub editing: Option<String>,
+    /// Why the station last typed was refused (in a gap of the station
+    /// equations).
+    pub station_error: Option<String>,
 }
 
 impl SpanForm {
@@ -106,6 +113,7 @@ impl SpanForm {
             horizontal,
             length: horizontal,
             stations: None,
+            stationing: ohl_line::Stationing::default(),
             what: SpanWhat::Point,
             by: PlaceBy::Distance,
             from,
@@ -122,6 +130,7 @@ impl SpanForm {
             bundle: 1,
             library,
             editing: None,
+            station_error: None,
         }
     }
 
@@ -290,6 +299,7 @@ impl SpanForm {
             span,
             bundle: s.bundle.max(1),
             stations: line.span_stations(&w[0].structure, &w[1].structure),
+            stationing: line.span_stationing(&w[0].structure, &w[1].structure),
             ..Self::base(model, horizontal, from, &taken)
         })
     }
@@ -548,8 +558,9 @@ fn next_label(taken: &[String], prefix: &str) -> String {
 }
 
 /// A distance (m from the back structure) shown and edited the way
-/// places are given.
-fn place_value(ui: &mut egui::Ui, f: &SpanForm, d: &mut f64) {
+/// places are given. A station typed: whether it was taken (refused in a
+/// gap of the station equations, saying why).
+fn place_value(ui: &mut egui::Ui, f: &SpanForm, d: &mut f64) -> Option<Result<(), String>> {
     let h = f.horizontal.max(1e-9);
     let drag = |ui: &mut egui::Ui,
                 x: &mut f64,
@@ -582,16 +593,34 @@ fn place_value(ui: &mut egui::Ui, f: &SpanForm, d: &mut f64) {
             }
         }
         (PlaceBy::Station, Some((a, b))) => {
+            // As shown along the alignment (its start station and
+            // equations); dragged across a gap of the equations: to its
+            // end; typed in one: refused, the distance as it was.
             let (lo, hi) = (a.min(b), a.max(b));
-            let mut x = a + *d / h * (b - a);
-            if drag(ui, &mut x, 0.1, lo..=hi, "st. ", " m") && (b - a).abs() > 1e-9 {
-                *d = (x - a) / (b - a) * h;
+            let st = &f.stationing;
+            let mut x = st.shown(a + *d / h * (b - a));
+            let r = crate::style::field(
+                ui,
+                egui::DragValue::new(&mut x)
+                    .speed(0.1)
+                    .max_decimals(4)
+                    .prefix("st. ")
+                    .suffix(" m"),
+            );
+            if r.changed() && (b - a).abs() > 1e-9 {
+                let along = if r.dragged() {
+                    Ok(crate::stations::dragged(st, x, f64::INFINITY))
+                } else {
+                    st.typed(x)
+                };
+                return Some(along.map(|s| *d = (s.clamp(lo, hi) - a) / (b - a) * h));
             }
         }
         _ => {
             drag(ui, d, 0.1, 0.0..=f.horizontal, "", " m");
         }
     }
+    None
 }
 
 /// An object's values: a template of `library` or its own, one on each
@@ -901,6 +930,8 @@ pub fn span_ui(ui: &mut egui::Ui, f: &mut SpanForm) {
     }
     let mut from = f.from;
     let mut to = f.to;
+    // A station typed (taken, or refused in a gap of the equations).
+    let mut took: Vec<Result<(), String>> = Vec::new();
     egui::Grid::new("span-form").num_columns(2).show(ui, |ui| {
         let two = f.what == SpanWhat::Spread || f.regular;
         ui.label(match (f.what, two) {
@@ -908,7 +939,7 @@ pub fn span_ui(ui: &mut egui::Ui, f: &mut SpanForm) {
             (_, true) => "first",
             _ => "at",
         });
-        place_value(ui, f, &mut from);
+        took.extend(place_value(ui, f, &mut from));
         ui.end_row();
         if two {
             ui.label(if f.what == SpanWhat::Spread {
@@ -916,7 +947,7 @@ pub fn span_ui(ui: &mut egui::Ui, f: &mut SpanForm) {
             } else {
                 "last"
             });
-            place_value(ui, f, &mut to);
+            took.extend(place_value(ui, f, &mut to));
             ui.end_row();
         }
         if f.regular && f.what != SpanWhat::Spread {
@@ -1018,6 +1049,12 @@ pub fn span_ui(ui: &mut egui::Ui, f: &mut SpanForm) {
         }
     });
     (f.from, f.to) = (from, to);
+    for t in took {
+        f.station_error = t.err();
+    }
+    if let Some(e) = &f.station_error {
+        ui.colored_label(ui.visuals().error_fg_color, e);
+    }
     if f.what == SpanWhat::Load {
         let library = f.library.clone();
         let on_jumper = f.jumper.is_some();

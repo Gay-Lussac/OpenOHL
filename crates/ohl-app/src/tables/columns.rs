@@ -568,7 +568,7 @@ pub(super) const SPAN_OBJECTS: &[Column] = &[
         "at",
         110.0,
         Yes,
-        "a point on a span: a fraction (0.25), a distance from the back structure (120 m) or a station (st. 1520 m); on a jumper: a fraction, a length along it (3 m along) or a distance from its from clamp (2.5 m); a spread: the point it starts at",
+        "a point on a span: a fraction (0.25), a distance from the back structure (120 m) or a station as shown along the span's alignment (st. 1520 m: its start station and equations; one in a gap of the equations is refused); on a jumper: a fraction, a length along it (3 m along) or a distance from its from clamp (2.5 m); a spread: the point it starts at",
     ),
     ("end", 80.0, Yes, "a spread: the point it ends at"),
     (

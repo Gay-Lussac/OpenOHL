@@ -980,24 +980,53 @@ station on it mirrored, structures, sections and jumpers unchanged — one
 change, one undo; reversed twice, the same file byte for byte; the
 solved sags, tensions and wire shapes the same with the wind cases
 mirrored (tests). An alignment with equations is not reversed.
-> **Open question (2026-12-06):** the Cross-section window and the
-> profile's *Cross-section here*, the measuring tools, a span point typed
-> by station in the Span objects table and the station bounds of the Load
-> cases per group window still show and take distances from the first
-> point. **Recommended:** the same stations shown there, next.
-> **Open question (2026-12-06):** reversing an alignment with station
-> equations — refused today. **Recommended:** keep it refused (the
-> equations are given again from the other end) unless asked for.
-> **Open question (2026-12-06):** a section's wind side comes from the
-> alignment nearest to the middle of its end points; at a junction that
-> can be another alignment than the one it runs along (the example
-> line's first section takes the branch's). **Recommended:** take the
-> side from the alignment the section's spans are measured on, a core
-> change of the wire solve, to be asked first.
-> **Open question (2026-12-06):** settings kept outside the line by
-> station (the field windows' cuts, a working set's range) are not moved
-> when an alignment is reversed. **Recommended:** say so after reversing
-> (as now in the guide), move them later if wanted.
+> ~~**Open questions (2026-12-06):** (1) the places still showing and
+> taking distances from the first point; (2) reversing an alignment with
+> station equations; (3) a section's wind side from the nearest
+> alignment, at a junction another than the one it runs along; (4) the
+> settings kept outside the line by station not moved by reversing.~~
+> **Decision (2026-12-06):** "Unless it's very critical go ahead with
+> recommendations" — all four as recommended.
+
+**Built 2026-12-06** (in active development, not approved yet; the
+[decision log](docs/development/decisions.md)):
+(1) the stations shown and typed in the Cross-section window and the
+profile's *Cross-section here*, the Distance and Stations measuring
+tools, the span point places of the Span objects table, the properties
+and the span tool, the station bounds of the Load cases per group
+window, a structure's station in a load case's own list, the field
+windows' cut rows, the spotting result, `ohl electrical magnetic|electric|fields
+--cut` and `ohl spot --forbid`; a station in a gap refused, saying why.
+Left as distances (said in the guide): a working set's station range in
+File › Join a network, and a group rule's station bounds on *any
+alignment*. (2) Reversing an alignment with equations stays refused.
+(3) A section's wind side from **the alignment its spans are measured
+on** (`solve::measured_on`): no section of the example lines or of the
+synthetic countries of 400 and 600 pylons changes; on the country of
+12 000 pylons 17 of 50 936 sections turn — phases whose other phases on
+the same towers already took the wind from the other side. All 17 are one-span sections: tensions and sags the same, the swing
+and transverse loads on the other side (the span's middle 4.6 to 15.9 m
+from where it was, an attachment force 4.0 to 6.4 kN different, in high
+wind and rime ice + wind) — the towers' transverse loads now add up
+instead of cancelling, and phases of one span no longer blow towards each
+other on the wire to wire swing arc.
+(4) Settings kept by station outside the line, moved with a reversed
+alignment: a later item (below).
+> **Open question (2026-12-06):** a jumper's wind side is still taken
+> from the nearest segment of every alignment: at a junction, reversing
+> one alignment turns the side of a jumper joining a section of the
+> other (the example line's jumper at the junction: 0.1 % in the
+> branch's tension). **Recommended:** take a jumper's side from the
+> alignment of the sections it joins (the first section's measured
+> alignment), as for sections — a core change of the wire solve.
+> **Open question (2026-12-06):** working the alignments out after
+> every structure or section edit of an open line costs 0.22 s on the
+> synthetic country of 12 000 pylons (10 ms on 600). **Recommended:**
+> skip it when no section's structures nor any structure's place
+> changed (a tension or a wire type edited), measured on the country.
+- [ ] Later: the settings kept outside the line by station (the field
+  windows' cuts, a working set's range, a sheet range) moved with a
+  reversed alignment, when wanted.
 
 ### O36. Distribution and joint use
 Messenger wires with cables lashed to them (the ice on each cable),

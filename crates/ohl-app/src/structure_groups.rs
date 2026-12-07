@@ -1142,24 +1142,31 @@ impl GroupsWindow {
                 }
             }
         });
-        // Bounds: from–to, empty for none.
+        // Bounds: from–to, empty for none; shown as `show` gives a value
+        // kept, typed back through `take` (the stations: as shown along the
+        // rule's alignment, roadmap O35).
+        type Show<'a> = &'a dyn Fn(f64) -> f64;
+        type Take<'a> = &'a dyn Fn(f64) -> Result<f64, String>;
+        let plain: (Show<'_>, Take<'_>, &str) = (&|v| v, &|v| Ok(v), "");
         let bounds = |ui: &mut egui::Ui,
                       this: &mut Self,
                       what: &str,
                       unit: &str,
                       from: Option<f64>,
                       to: Option<f64>,
-                      set: fn(&mut GroupRules, Option<f64>, Option<f64>)|
+                      set: fn(&mut GroupRules, Option<f64>, Option<f64>),
+                      (show, take, note): (Show<'_>, Take<'_>, &str)|
          -> Option<(String, Command)> {
             let mut out = None;
             ui.horizontal(|ui| {
                 ui.label(what);
-                let hover = format!("{what}, {unit}: empty for no bound; the bound is included");
+                let hover =
+                    format!("{what}, {unit}: empty for no bound; the bound is included{note}");
                 let a = this.field(
                     ui,
                     format!("{what}/from/{}", this.picked),
                     &format!("from {unit}"),
-                    &bound_text(from),
+                    &bound_text(from.map(show)),
                     70.0,
                     &hover,
                 );
@@ -1167,22 +1174,27 @@ impl GroupsWindow {
                     ui,
                     format!("{what}/to/{}", this.picked),
                     &format!("to {unit}"),
-                    &bound_text(to),
+                    &bound_text(to.map(show)),
                     70.0,
                     &hover,
                 );
+                let read = |t: &str| parse_bound(t).and_then(|v| v.map(take).transpose());
                 let typed = match (a, b) {
                     (None, None) => None,
                     (a, b) => Some((
-                        a.map_or(Ok(from), |t| parse_bound(&t)),
-                        b.map_or(Ok(to), |t| parse_bound(&t)),
+                        a.map_or(Ok(from), |t| read(&t)),
+                        b.map_or(Ok(to), |t| read(&t)),
                     )),
                 };
                 match typed {
                     Some((Ok(f), Ok(t))) => {
                         out = this.change_picked(
                             model,
-                            &format!("{what} {}–{}", bound_text(f), bound_text(t)),
+                            &format!(
+                                "{what} {}–{}",
+                                bound_text(f.map(show)),
+                                bound_text(t.map(show))
+                            ),
                             |x| set(&mut x.rules, f, t),
                         );
                     }
@@ -1205,6 +1217,7 @@ impl GroupsWindow {
                 r.angle_from_deg = f;
                 r.angle_to_deg = t;
             },
+            plain,
         ) {
             out = Some(c);
         }
@@ -1248,6 +1261,21 @@ impl GroupsWindow {
                 x.rules.alignment = c;
             });
         }
+        // The stations as shown along the rule's alignment (its start
+        // station and equations); kept as the distances from its first
+        // point. On any alignment: those distances on each.
+        let st = rules
+            .alignment
+            .as_deref()
+            .map(|id| model.line.stationing_of(id))
+            .unwrap_or_default();
+        let (show, take) = (|v: f64| st.shown(v), |v: f64| st.typed(v));
+        let note = if rules.alignment.is_some() {
+            "; as shown along the alignment (its start station and station equations, \
+             Alignments table): a station in a gap of the equations is refused"
+        } else {
+            "; on any alignment: the distance from each alignment's first point"
+        };
         if let Some(c) = bounds(
             ui,
             self,
@@ -1259,6 +1287,7 @@ impl GroupsWindow {
                 r.station_from = f;
                 r.station_to = t;
             },
+            (&show, &take, note),
         ) {
             out = Some(c);
         }
@@ -1286,6 +1315,7 @@ impl GroupsWindow {
                 r.elevation_from = f;
                 r.elevation_to = t;
             },
+            plain,
         ) {
             out = Some(c);
         }

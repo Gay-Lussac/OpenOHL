@@ -4429,28 +4429,37 @@ fn core_branch(
 }
 
 /// Per section of `line` (by id), whether it runs against the line's
-/// direction (its first to last wire point against the line's direction
-/// at their middle, the routes made once): the sections
-/// solved with the wind's side swapped. A section whose answer differs
-/// between two versions of a line is solved again (its wind's side).
+/// direction (its first to last wire point against the direction, at
+/// their middle, of the alignment its spans are measured on
+/// (each span on the first alignment holding both its structures, the
+/// section on the one holding most of its spans), the routes made once):
+/// the sections solved with the wind's side swapped. A section whose
+/// answer differs between two versions of a line is solved again (its
+/// wind's side).
 ///
-/// The same answer as asking [`Line::direction_at`] for every section,
-/// found through a grid of the routes' segments (country server, phase 3:
-/// the whole line's sections against thousands of segments were seconds):
-/// the nearest segment is the same one (the first of the nearest in the
-/// routes' order), its distance worked out the same way.
+/// The same answer as asking each section's alignment for its nearest
+/// segment, found through a grid of the routes' segments (country server,
+/// phase 3: the whole line's sections against thousands of segments were
+/// seconds): the nearest segment of the alignment is the same one (the
+/// first of the nearest in its order), its distance worked out the same
+/// way.
 pub fn sections_against_the_line(line: &Line) -> std::collections::BTreeMap<String, bool> {
     Sides::of(line).against()
 }
 
 /// One section's wind side: whether it runs against the line, the middle
-/// of its ends (none: an end not found) and its distance to the nearest
-/// segment of the routes (infinite: none).
+/// of its ends (none: an end not found), its distance to the segment its
+/// side is taken from (infinite: none), the alignment its spans are
+/// measured on ([`measured_on`]) and whether the side is taken from it
+/// (else, it having no segment or none being given, from the nearest
+/// segment of every alignment).
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct SideOf {
     against: bool,
     mid: Option<[f64; 2]>,
     dist: f64,
+    on: Option<usize>,
+    from_on: bool,
 }
 
 /// The wind sides of a line's sections ([`sections_against_the_line`]),
@@ -4479,6 +4488,8 @@ impl Sides {
 
     /// The sides of every section of `line`.
     pub fn of(line: &Line) -> Self {
+        let views = line.views();
+        let holding = line.holding_in(&views);
         let mut sides = Self {
             grid: SegmentGrid::of(line),
             of: Default::default(),
@@ -4495,7 +4506,8 @@ impl Sides {
             |p: &crate::SectionPoint| structures.get(p.structure.as_str())?.wire_at_set(p.set);
         for s in &line.sections {
             let ends = (|| Some((wire(s.points.first()?)?, wire(s.points.last()?)?)))();
-            let side = sides.side_of(ends.map(|(a, b)| (a.position, b.position)));
+            let on = measured_on(s, &holding);
+            let side = sides.side_of(ends.map(|(a, b)| (a.position, b.position)), on);
             // (Of an id given twice, the last: as a map of them keeps it.)
             sides.remove(&s.id);
             sides.put(&s.id, side);
@@ -4511,25 +4523,35 @@ impl Sides {
             .collect()
     }
 
-    fn side_of(&self, ends: Option<(crate::Point, crate::Point)>) -> SideOf {
+    /// The side of a section with wire ends `ends`, its spans measured on
+    /// alignment `on` ([`measured_on`]).
+    fn side_of(&self, ends: Option<(crate::Point, crate::Point)>, on: Option<usize>) -> SideOf {
         let Some((a, b)) = ends else {
             return SideOf {
                 against: false,
                 mid: None,
                 dist: f64::INFINITY,
+                on,
+                from_on: false,
             };
         };
         let mid = [0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])];
-        match self.grid.nearest(mid) {
+        let own = on.and_then(|k| self.grid.nearest(mid, Some(k)));
+        let from_on = own.is_some();
+        match own.or_else(|| self.grid.nearest(mid, None)) {
             Some((dist, d)) => SideOf {
                 against: (b[0] - a[0]) * d[0] + (b[1] - a[1]) * d[1] < 0.0,
                 mid: Some(mid),
                 dist,
+                on,
+                from_on,
             },
             None => SideOf {
                 against: false,
                 mid: Some(mid),
                 dist: f64::INFINITY,
+                on,
+                from_on,
             },
         }
     }
@@ -4574,6 +4596,12 @@ impl Sides {
     /// deleted or through a structure changed) and, when `routes`, routes,
     /// alignments or alignment points. Gives the sections of `line` whose
     /// side differs from before (or that are new).
+    ///
+    /// The alignment a section's spans are measured on
+    /// can change for sections far from the edit (a structure moved off an
+    /// alignment takes off the run of towers reached through it: roadmap
+    /// O35): after any such edit the route views are made again and every
+    /// section whose alignment differs is worked out again.
     pub fn update(
         &mut self,
         line: &Line,
@@ -4584,7 +4612,24 @@ impl Sides {
         type Key = ((usize, usize), [u64; 2], [u64; 2]);
         let key = |s: &Segment| -> Key { (s.0, s.1.map(f64::to_bits), s.2.map(f64::to_bits)) };
         let mut todo = moved.clone();
+        let mut holding: Option<std::sync::Arc<Holding>> = None;
+        if routes || !moved.is_empty() {
+            let h = holding.insert(line.holding_in(&line.views()));
+            for s in &line.sections {
+                let on = measured_on(s, h);
+                if self.of.get(&s.id).is_none_or(|x| x.on != on) {
+                    todo.insert(s.id.clone());
+                }
+            }
+        }
         if routes {
+            // Those whose alignment had no segment: it may have now.
+            todo.extend(
+                self.of
+                    .iter()
+                    .filter(|(_, x)| x.on.is_some() && !x.from_on)
+                    .map(|(id, _)| id.clone()),
+            );
             let grid = SegmentGrid::of(line);
             let old: std::collections::HashSet<Key> = self.grid.segments.iter().map(key).collect();
             let new: std::collections::HashSet<Key> = grid.segments.iter().map(key).collect();
@@ -4633,7 +4678,8 @@ impl Sides {
                     index.wire_point(line, s.points.last()?)?.position,
                 ))
             })();
-            let side = self.side_of(ends);
+            let h = holding.get_or_insert_with(|| line.holding_in(&line.views()));
+            let side = self.side_of(ends, measured_on(s, h));
             if old.map(|o| o.against) != Some(side.against) {
                 out.insert(id.clone());
             }
@@ -4711,8 +4757,9 @@ impl SegmentGrid {
 
     /// The distance to the nearest segment to `at` and its direction (the
     /// first in the routes' order of those nearest), as
-    /// `Line::direction_at_in`.
-    fn nearest(&self, at: [f64; 2]) -> Option<(f64, [f64; 2])> {
+    /// `Line::direction_at_in`; with `only`, of that alignment's segments
+    /// alone (as [`direction_on`]).
+    fn nearest(&self, at: [f64; 2], only: Option<usize>) -> Option<(f64, [f64; 2])> {
         if self.segments.is_empty() {
             return None;
         }
@@ -4740,6 +4787,9 @@ impl SegmentGrid {
                     }
                     for &n in self.cells.get(&(x, y)).into_iter().flatten() {
                         let (order, w0, [dx, dy], len2, _) = self.segments[n as usize];
+                        if only.is_some_and(|k| order.0 != k) {
+                            continue;
+                        }
                         let t =
                             (((at[0] - w0[0]) * dx + (at[1] - w0[1]) * dy) / len2).clamp(0.0, 1.0);
                         let dist = (at[0] - w0[0] - t * dx).hypot(at[1] - w0[1] - t * dy);
@@ -4786,8 +4836,100 @@ pub(crate) fn sections_against_the_line_reference(
         .collect()
 }
 
+/// The route views holding each structure, by structure id: their
+/// indices in the views ([`Line::alignment_views`]), in order.
+pub(crate) type Holding = std::collections::HashMap<String, Vec<usize>>;
+
+/// [`Holding`] of the route views `views`.
+pub(crate) fn holding_of(views: &[crate::route::AlignmentView]) -> Holding {
+    let mut out = Holding::new();
+    for (k, v) in views.iter().enumerate() {
+        for s in &v.structures {
+            let ks = out.entry(s.clone()).or_default();
+            if ks.last() != Some(&k) {
+                ks.push(k);
+            }
+        }
+    }
+    out
+}
+
+impl Line {
+    /// [`holding_of`] the route views `views`: kept while a solve's lookups
+    /// are open and `views` are theirs ([`crate::lookups`]), else made now.
+    pub(crate) fn holding_in(
+        &self,
+        views: &[crate::route::AlignmentView],
+    ) -> std::sync::Arc<Holding> {
+        if let Some(Some(h)) = crate::lookups::with(self, |l| l.holding(views)) {
+            return h;
+        }
+        std::sync::Arc::new(holding_of(views))
+    }
+}
+
+/// The alignment a section's spans are measured on (its index in the route
+/// views; roadmap O35, decided 2026-12-06): each span on the first
+/// alignment holding both its structures, as [`Line::span_stations`]
+/// measures it; the section on the alignment holding the most of its
+/// spans (of as many, the first in the line's order). None when no
+/// alignment holds a span of it.
+pub(crate) fn measured_on(section: &Section, holding: &Holding) -> Option<usize> {
+    let mut count: Vec<(usize, usize)> = Vec::new();
+    for w in section.points.windows(2) {
+        let (a, b) = (w[0].structure.as_str(), w[1].structure.as_str());
+        if a == b {
+            continue;
+        }
+        let (Some(ka), Some(kb)) = (holding.get(a), holding.get(b)) else {
+            continue;
+        };
+        // (Both in order: the first in both.)
+        let Some(&k) = ka.iter().find(|k| kb.contains(k)) else {
+            continue;
+        };
+        match count.iter_mut().find(|c| c.0 == k) {
+            Some(c) => c.1 += 1,
+            None => count.push((k, 1)),
+        }
+    }
+    count
+        .into_iter()
+        .max_by(|x, y| x.1.cmp(&y.1).then(y.0.cmp(&x.0)))
+        .map(|c| c.0)
+}
+
+/// The unit direction ahead of the segment of route view `views[k]`
+/// nearest to `at` (plan; the first of the nearest in its order); none:
+/// no such view or no segment.
+fn direction_on(views: &[crate::route::AlignmentView], k: usize, at: [f64; 2]) -> Option<[f64; 2]> {
+    let mut best: Option<(f64, [f64; 2])> = None;
+    for w in crate::route::positions(&views.get(k)?.alignment).windows(2) {
+        let (dx, dy) = (w[1][0] - w[0][0], w[1][1] - w[0][1]);
+        let len2 = dx * dx + dy * dy;
+        if len2 <= 0.0 {
+            continue;
+        }
+        let len = len2.sqrt();
+        let t = (((at[0] - w[0][0]) * dx + (at[1] - w[0][1]) * dy) / len2).clamp(0.0, 1.0);
+        let dist = (at[0] - w[0][0] - t * dx).hypot(at[1] - w[0][1] - t * dy);
+        if best.is_none_or(|b| dist < b.0) {
+            best = Some((dist, [dx / len, dy / len]));
+        }
+    }
+    best.map(|b| b.1)
+}
+
 /// [`against_the_line`] on the routes `views` ([`Line::alignment_views`]
 /// made once for many sections).
+///
+/// The direction is that of the alignment the section's spans are
+/// measured on ([`measured_on`]; decided 2026-12-06, roadmap O35), at its
+/// segment nearest to the middle of the section's ends: at a junction a
+/// section takes the side of the alignment it runs along, not that of a
+/// branch nearer to its middle. A section none of whose spans is on an
+/// alignment (or whose alignment has no segment) takes the nearest
+/// segment of every alignment ([`Line::direction_at_in`]), as before.
 pub(crate) fn against_in(
     line: &Line,
     section: &Section,
@@ -4802,24 +4944,17 @@ pub(crate) fn against_in(
     };
     let (a, b) = (a.position, b.position);
     let mid = [0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])];
-    line.direction_at_in(views, mid)
+    measured_on(section, &line.holding_in(views))
+        .and_then(|k| direction_on(views, k, mid))
+        .or_else(|| line.direction_at_in(views, mid))
         .is_some_and(|d| (b[0] - a[0]) * d[0] + (b[1] - a[1]) * d[1] < 0.0)
 }
 
 /// Whether a section's points run against the line's direction (its first
-/// to last wire point, against the line's direction at their middle).
+/// to last wire point, against the direction at their middle of the
+/// alignment its spans are measured on: [`against_in`]).
 fn against_the_line(line: &Line, section: &Section) -> bool {
-    let ends = (section.points.first(), section.points.last());
-    let (Some(a), Some(b)) = ends else {
-        return false;
-    };
-    let (Some(a), Some(b)) = (line.wire_point(a), line.wire_point(b)) else {
-        return false;
-    };
-    let (a, b) = (a.position, b.position);
-    let mid = [0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])];
-    line.direction_at(mid)
-        .is_some_and(|d| (b[0] - a[0]) * d[0] + (b[1] - a[1]) * d[1] < 0.0)
+    against_in(line, section, &line.views())
 }
 
 /// Solves one section (it need not be the line's own: a section being

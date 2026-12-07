@@ -118,6 +118,75 @@ of Parts A, B and C).
   line's fingerprint (a display change does not put single-case states
   out of date; the each-section state's own fingerprint covers them).
 
+## 2026-12-06 (decided: O35's questions as recommended; the stations shown everywhere, a section's wind side from its own alignment; O35)
+
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — on the four questions O35 left (roadmap O35):
+  1. **The stations shown everywhere** a distance along an alignment
+     was shown or typed. **Built 2026-12-06**: the Cross-section window
+     (its title, its place, the station typed in the Cross-section dialog
+     with the range shown) and the profile's *Cross-section here*; the
+     Distance and Stations measuring tools (the station as shown on each
+     end, the difference along it as the distance, an equation between
+     them said); the Span objects table's and the properties' span point
+     places (`st. 10 500 m`) and the span tool's station field; the Load
+     cases per group window's station bounds; a structure's station in
+     the load case form's own list; the field windows' cut rows; the
+     spotting result; `ohl electrical magnetic|electric|fields --cut
+     ALIGNMENT@STATION` and `ohl spot --forbid` (typed as shown) and
+     their reports. Every station kept stays the distance from the
+     alignment's first point; a station typed in a gap of the equations
+     is refused, saying why (`ohl_app::stations`, on
+     `Stationing::typed`); dragged across a gap it goes on from the gap's
+     end. Left: the station range of a working set picked in File › Join
+     a network (picked before the line is opened) and the station bounds
+     of a group rule on *any alignment* (each alignment its own
+     stationing) stay distances, said in the guide. Tests: a span point
+     typed by station (and refused in the gap), the groups window's
+     bounds typed as shown (and refused in the gap), a cut's station
+     shown and typed, the measuring tools' stations, `ohl_app::stations`.
+  2. **Reversing an alignment with station equations** stays refused.
+  3. **A section's wind side from the alignment its spans are
+     measured on** (a core change of the wire solve, approved). **Built
+     2026-12-06** (`solve::measured_on`): each span on the first
+     alignment holding both its structures (as its stations are
+     measured), the section on the one holding most of its spans (of as
+     many, the first); its side against that alignment's nearest segment
+     to the middle of its end points; a section with no span on an
+     alignment, the nearest segment of every alignment as before. The
+     kept sides of an open line (`Sides::update`) work the alignments
+     out again after every edit of a structure, a section or a route
+     (a structure moved off an alignment changes the alignment of
+     sections far from it) and report every section whose side turned;
+     the line differences (`diff.rs`) compare the sides then too.
+     **Results**: the bundled example lines, `synthetic-line-v2` and the
+     synthetic countries of 400 and 600 pylons: no section changes. The
+     synthetic country of 12 000 pylons (seed 1): 17 of 50 936 sections
+     turn, all from "against" to "along" — phases of circuits whose other
+     phases on the same towers were already along: before, wires on the
+     same towers took the wind from opposite sides. All 17 are one-span
+     sections; solved in the example weather's windy cases (high wind,
+     rime ice + wind) their tensions and sags are the same (0.00 %, 0 mm)
+     and their swing and transverse loads turn to the other side: the
+     span's middle 4.6 to 15.9 m from where it was, the force at an
+     attachment differing by 4.0 to 6.4 kN (of 28 to 65 kN). **Safe
+     side:** the towers' transverse loads of those phases now add up with
+     the others' instead of cancelling them (larger, as a wind gives);
+     the wire to wire swing arc no longer blows phases of one span towards
+     each other (before: smaller clearances than any one wind gives, an
+     error, not a margin); a wire's clearance to anything else is checked
+     from both sides as before.
+     Reversing one alignment of the example line now turns the side of
+     the sections along it only (the test reverses one alignment and
+     every alignment). A jumper's side is still that of the nearest
+     alignment (a new open question in the roadmap, O35). Speed: working
+     the alignments out takes 10 ms on a country of 600 pylons and 0.22 s
+     on one of 12 000, now once after each structure or section edit of
+     an open line as well (before, only after a route edit).
+  4. **Settings kept outside the line by station** (the field windows'
+     cuts, a working set's range): not moved by reversing, said in the
+     guide; moving them is a later item of the roadmap (O35).
+
 ## 2026-12-06 (stations: an alignment's start station, station equations and an alignment reversed; O35)
 
 - **Decision (2026-11-14):** quick wins — an alignment's start station
