@@ -9,6 +9,59 @@ Several people work on one project at the same time, like players on a game serv
 
 The project file stays on the hosting computer. The port must be reachable over UDP from the others' computers (firewall, port forwarding over the internet).
 
+### The Host this project window
+
+![The Host this project window: its user guide button, the sentence on the invitation and the project file, then Port (UDP) 4433, Users the project does not know "join as viewers", Web client unticked with its port 8443 greyed, Connections at most 256, Per address at most 8, and the Start hosting button](../images/user-guide/host-this-project.png)
+
+**What it does**: starts a server on the open project file, inside
+OHL-Design, and joins it as you — like everyone else, through the
+server. Others join with the invitations the [People page](#the-people-page)
+shows. Built, in active development (not approved yet).
+
+**How to use it**:
+
+1. Open the project file (`.ohl`; File › Open). File › **Host this
+   project…** is greyed for another file ("A project file (.ohl) can be
+   hosted").
+2. Set the port and who may join (below), then **Start hosting**.
+3. A small window *Starting the server* says *copying the project for
+   this application…*; then the project opens again, as the server's
+   copy, joined as you. View › **People** shows *hosting on ADDRESS as
+   YOU (role)* and the invitations to hand out.
+
+**The window**, top to bottom:
+
+| Control | Unit | Default | Range | What it does — what changes |
+|---|---|---|---|---|
+| **Host this project: user guide ↗** | | | | Opens this section. |
+| **Port (UDP)** | — | 4433 | 0–65535 | The UDP port the server listens on, on every network of this computer (address `0.0.0.0`: the window has no address field; `ohl serve --bind` has). **0**: any free port, the one taken is in the invitation. The invitations name it: a change after they were handed out needs new ones. |
+| **Users the project does not know** | — | join as viewers | join as viewers, join as designers, are refused | What happens to a name the project has no user of, joining with the **general** invitation: it is **added to the project's users** with this role — written in the project file, so from then on it is a user of the project and joins only with its own personal invitation — or it is refused (*NAME is not a user of this project*). At most 200 names are added in one run of the server; a name that looks like a user's (letter case, `0`/`o`, look-alike letters) is refused ([Limits against misuse](#limits-against-misuse)). |
+| **Web client** | tick | off | | Also serves the [web client](#web-client) (browsers, a viewer only), over HTTPS with the server's self-signed certificate: browsers warn once. The People page then shows its link. |
+| (the web client's port) | — | 8443 | 0–65535 | Its TCP port; greyed until **Web client** is ticked; **0**: any free port. |
+| **Connections at most** | connections | 256 | 1–4096 | Application connections at once; more wait for a free one. |
+| **Per address at most** | connections | 8 | 1–1024 | Connections of one address that have not joined yet — this computer's own too. Behind a reverse proxy every user comes from it: raise this ([Limits against misuse](#limits-against-misuse)). |
+| **Start hosting** | | | | Starts the server and joins it. When it cannot (the port taken, for example), the reason is shown in red above the button: change the setting and press it again. |
+
+The same on the command line: `ohl serve PROJECT.ohl` (above; its
+`--bind`, `--newcomers`, `--web`, `--max-connections`,
+`--max-per-address`).
+
+**What is kept, and what can be lost**:
+
+- The project file stays here, and **every edit the server confirms —
+  anyone's — is written to it at once**. Before the server starts, what
+  you had open is written through to the file.
+- **File › Stop hosting** ends the server: every user is let go (their
+  copies turn read-only, *disconnected*) and the project file opens here
+  again, as an ordinary project. **Opening or closing a file, a new
+  project or quitting OHL-Design while hosting stops the server the same
+  way, without asking whether to let the others go**: stop hosting first,
+  once they know.
+- An edit someone sent that the server had not confirmed when it stopped
+  is in nobody's copy and not in the file: they make it again.
+- Nothing is computed here: the window has no theory page; the rules it
+  follows are [ADR-0005](../adr/0005-collaboration-session-model.md)'s.
+
 ## Invitations
 
 An invitation looks like `ohl://192.168.1.20:4433/3f2a9c1b07de/80854a…` (the address, an access code, and the fingerprint of the server's certificate). The connection is encrypted (QUIC, TLS 1.3), and the application only talks to the server whose certificate matches the fingerprint.
@@ -29,6 +82,51 @@ Where the codes come from (since 2026-10-26):
 
 File › **Join a server…** (also on the start page): the invitation and your user name. The project is copied to this computer (with its point clouds; a progress bar shows the transfer), then opened like any project. From then on it follows everyone's edits.
 
+### The Join a server window
+
+![The Join a server window: its user guide button, the Invitation field holding an example invitation ohl://192.0.2.20:4433/…, the User name tester, the sentence on the copy and on newcomers, and the Join button](../images/user-guide/join-a-server.png)
+
+**What it does**: joins a project someone hosts (a project file's
+server: File › Host this project, or `ohl serve`). For a network's
+server use **File › Join a network…** instead
+([Signing in to a network](sign-in.md)). Built, in active development
+(not approved yet).
+
+**How to use it**:
+
+1. File › **Join a server…** (or **Join a server…** on the start page).
+2. Paste the **invitation** the host gave you and check your **user
+   name**.
+3. **Join**. *connecting…*, then *receiving the project: x of y MB*; the
+   project opens. View › **People** says *joined ADDRESS as YOU (role)*.
+
+**The window**, top to bottom:
+
+| Control | Unit | Default | Range | What it does — what changes |
+|---|---|---|---|---|
+| **Join a server: user guide ↗** | | | | Opens this section. |
+| **Invitation (from the person hosting the project)** | text | empty (*ohl://host:port/code/fingerprint* in grey) | an `ohl://` invitation | The server's address, your access code and the fingerprint of the server's certificate ([Invitations](#invitations)): only that server is talked to. A personal invitation joins as the user it is for, the general one as a newcomer. |
+| **User name** | text | your computer's login name | not empty | Your name in the project. With a personal invitation: the name it was made for. With the general invitation: a name the project does not know — you join with the newcomers' role the host chose, and are then a user of the project ([Host this project](#the-host-this-project-window)). |
+| **Join** | | | | Joins. While it runs, a spinner and the bytes received; the button comes back with the reason in red when it fails: *give a user name*, a malformed invitation, *NAME is a user of this project: join with your personal invitation (ask the host)*, *NAME is not a user of this project* (the host refuses newcomers), a wrong access code (the address then waits 1 s, 2 s, 4 s … before the next try), no answer. |
+
+**What is kept, and what can be lost**:
+
+- The copy is kept in OHL-Design's own folder of joined projects (one
+  file per server address and user name) and **replaced at every join**
+  to the same server under the same name. Every edit goes to the server
+  and shows only once it confirmed it, so the copy holds nothing the
+  server does not have — but **do not work in that file offline** (File
+  › Open): the next join overwrites it. To carry offline work back, use
+  a copy of the project and a bundle ([Offline work](versions.md#offline-work)).
+- **If the connection drops**, the project turns read-only (*disconnected:
+  … (read-only)* on the People page): join again (this window) to go on;
+  the whole project is copied again. An edit you made that the server had
+  not confirmed when the connection dropped is not in the new copy: look,
+  and make it again.
+- What you **display** (layers, surfaces shown, LiDAR classes) is
+  remembered on your computer, never sent ([Working together](#working-together)).
+- Nothing is computed here: no theory page.
+
 ## Working together
 
 - **Edits** work as usual: each is sent to the server, which applies it or refuses it (the reason shows in the status bar). Others' edits appear between frames, and the sections they touch are solved again.
@@ -39,6 +137,36 @@ File › **Join a server…** (also on the start page): the invitation and your 
 - **Project settings** (the surface of the checks, the drawing settings of a project line): changed by a designer whose edits no edit right limits (on a protected project line, by an admin), sent to everyone, and written in the server's log (who changed which setting). A setting never holds a path of one computer: the server refuses such a value, and the copy of the project a joining user receives keeps only the file name (e.g. of the weather case file used last).
 - **Versions** (Versions › Revisions, tags and reviews…): commits, branches, merges, reviews and edit rights go through the server too, and every replica keeps the same history. Every user works on their own project line (Versions › Project lines): edits go to it, and others see them when they work on or show that line. See [Project lines and stages](project-lines.md) and [Versions, branches and reviews](versions.md).
 - Libraries and project lines also go through the server. What each person **displays** is their own: the surface used as the ground and the others shown, the LiDAR classes hidden, the share of points, the layers — remembered on their computer, never sent to the server. Importing terrain surfaces and point clouds is done on the hosting computer.
+
+## The People page
+
+![The People page of a project hosted on this computer: its user guide button, "hosting on 127.0.0.1:… as tester (admin)", the general Invitation with Copy, Personal invitation for carla with Copy it, then the table of the users connected — tester (you), admin; bob, viewer, with a role list — and their selection and what they edit](../images/user-guide/people-page.png)
+
+**What it does**: who is connected to the project's server, with their
+role, their selection and what they hold; the invitations to hand out;
+and, for admins, the roles of the others. View › **People** (tick to
+open). Not joined, it says *Not connected to a server. File › Host this
+project, or File › Join a server.* Built, in active development (not
+approved yet).
+
+**The page**, top to bottom:
+
+| Control or line | What it shows or does |
+|---|---|
+| **People: user guide ↗** | Opens this section. |
+| *hosting on ADDRESS as YOU (role)* / *joined ADDRESS as YOU (role)* | How you are connected, and your role. In red: *disconnected: WHY (read-only)* — the project is read-only until you join again. |
+| **Invitation** and **Copy** | The **general** invitation: for people the project does not know (they join as newcomers, with the newcomers' role). **Copy** puts it on the clipboard. |
+| **Web client** and **Copy** | Only when hosting with **Web client** ticked: the browsers' link for newcomers ([Web client](#web-client)). |
+| **Personal invitation for** (a name), **Copy it**, **Copy web link** | Only on the hosting computer (it holds the server's key): type a user's name, **Copy it** copies that user's personal invitation — the only one they may join with once they are a user of the project — and **Copy web link** (only with the web client) the browsers' link for them. Both greyed while the name is empty. Hand them out like passwords: whoever holds one joins as that user. |
+| **user** | Each user connected; yours marked *(you)*. |
+| **role** | Their role. **An admin** sees a list beside every other user — *viewer*, *designer*, *admin*: choosing one changes that user's role at once, as an edit through the server (in the operation log, sent to everyone; the user's rights change at once). Nobody changes their own role here. |
+| **selection** | What they have selected. |
+| **editing** | What they hold: a structure in their Move window ([soft locks](#working-together)). |
+| **Go to** | Looks where they look (3D view and plan). |
+
+**Who may do what** is the [Roles page](#the-roles-page)'s table;
+the server checks every edit against it. Others are drawn in the plan
+view as a diamond with their name.
 
 ## Web client
 
@@ -533,6 +661,32 @@ may narrow a designer further (by kind, object or area).
 
 The table is the program's (`ohl_session::ROLE_ABILITIES`); a test keeps
 it in step with the checks.
+
+### The Roles page
+
+![The Roles page: its user guide button, the sentence on roles and edit grants, the three roles with their one-line summaries — Admin marked (you) — and the table of what each may do, with ticks for viewer, designer and admin](../images/user-guide/roles-page.png)
+
+**What it does**: shows the table above as the program has it — what a
+viewer, a designer and an admin may do — with **your own role marked
+*(you)***. View › **Roles** (tick to open). It reads only; roles are
+changed on the [People page](#the-people-page) (admins). Built, in active
+development (not approved yet).
+
+| Line | What it shows |
+|---|---|
+| **Roles: user guide ↗** | Opens this section. |
+| **Viewer**, **Designer**, **Admin** | Each role and what it is for: *Looks at the project: reads everything, changes nothing.* — *Designs the line: edits, versions and reviews others' work.* — *Runs the project: everything a designer does, plus users, protection and roll-backs.* Your role carries *(you)* (none when the project does not name you). |
+| **May** and its columns | Each ability, ✔ for the roles that may (a role may everything the roles left of it may), — for those that may not; the hover says it again. |
+
+Good to know:
+
+- The table holds for a **project file** — opened, hosted or joined. A
+  designer's edits may be narrowed further by **edit grants** (by kind,
+  object or area; Versions › Revisions, tags and reviews…, edit rights),
+  which the table does not show.
+- **On a network's server** the rights are the network's roles and
+  assignments ([Rights on a network](#rights-on-a-network-phase-7-in-active-development));
+  the page still shows the project file's three roles.
 
 ## Limits against misuse
 

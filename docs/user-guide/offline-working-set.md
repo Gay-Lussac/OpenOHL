@@ -54,22 +54,24 @@ branch of the network.
 work**, **2 Check offline**, **3 Make the bundle**, **4 Bring the work
 back**; a click changes the step):
 
-| Step | Field | What it does |
-|---|---|---|
-| 1 | Your working set | The line and what you picked, as the network follows it. |
-| 1 | Reach (m) | How far around your working set the neighbours are taken: **500 m** by default, at most 10 000 m. A check made offline that reaches further says NOT ALL CHECKED. A larger reach makes a larger file. |
-| 1 | File | Where the offline working set is written (a project file, `.ohl`). **An existing file is never replaced** (it may hold work): choose another name. |
-| 2 | Which check | **Clearances between wires** (by rule), **Magnetic field** (with the lines near), **Electric field** (with the lines near solved together; since 2026-11-25) or **Loads and usage of shared towers** (each tower under each line's cases, the worst kept, and its usage on every line's loads by your line's structure types; the usage since 2026-11-25). |
-| 2 | Weather case | The case of your line the wires are solved in (clearances, fields). |
-| 2 | Rules | Clearances: the clearance rules' file (`.ohlr`). |
-| 2 | Distance (m), Current (A), Limit (µT) | Field: how far from your line (500 m by default, at most 2 000 m); the current of every circuit (empty: each line's own); a limit to compare with (empty: none). |
-| 2 | Distance (m), Limit (kV/m) | Electric field: how far from your line's wires the other lines are taken in, solved together with it (500 m by default, at most 2 000 m; a larger distance puts more wires in each profile's system and takes longer — 0.4–7.2 s per working set of four sections at 500 m on the synthetic country); a limit to compare with (empty: none). Every line at its systems' highest operating voltage, else the nominal (NOT ON THE SAFE SIDE, said). |
-| 2 | Towers | Loads: the shared towers to check, separated by commas (empty: every shared tower of your working set). |
-| 3 | Bundle | Where the bundle is written (by default beside the open file, with the extension `.bundle`). An existing file is never replaced. |
-| 4 | Bundle | The bundle step 3 made. |
-| 4 | Branch | The new branch's name (empty: `offline-USER-N-K`, from your name and the export). |
-| | **Export** / **Check** / **Make the bundle** / **Bring back** | The step's action. Greyed while something is missing or another step is under way; its hover says why. |
-| | **Cancel** | Closes the window (Escape). While the window waits for the server, the answer still comes: the status line says what the server did (an export recorded then writes no file: export again). |
+| Step | Field | Unit | Default | Range | What it does — what changes | Theory |
+|---|---|---|---|---|---|---|
+| | The sentence, **(?) more** and **User guide ↗** | | | | What the window is for; **(?)** and *more* say the four steps in one paragraph; **User guide ↗** opens this section. | |
+| | **1 Export for offline work** … **4 Bring the work back** | — | the step of the menu entry | | Changes the step shown; nothing runs until the step's button is pressed. | |
+| 1 | Your working set | | | | The line and what you picked, as the network follows it. | |
+| 1 | Reach (m) | m | 500 | 1–10 000 | How far around your working set the neighbours are taken. A check made offline that reaches further says NOT ALL CHECKED. A larger reach makes a larger file and a longer export. | [The reach of each check](../theory/scoped-checks.md#the-reach-of-each-check) |
+| 1 | File and **Choose…** | path | *LINE-offline.ohl* | a new file | Where the offline working set is written (a project file, `.ohl`). **An existing file is never replaced** (it may hold work): choose another name. | |
+| 2 | Which check | — | Clearances between wires | four | **Clearances between wires** (by rule), **Magnetic field** (with the lines near), **Electric field** (with the lines near solved together; since 2026-11-25) or **Loads and usage of shared towers** (each tower under each line's cases, the worst kept, and its usage on every line's loads by your line's structure types; the usage since 2026-11-25). | [Clearances](../theory/scoped-checks.md#clearances-between-wires), [magnetic](../theory/scoped-checks.md#magnetic-field), [electric](../theory/scoped-checks.md#electric-field), [loads](../theory/scoped-checks.md#loads-on-shared-towers) |
+| 2 | Weather case | — | none: choose | your line's cases | The case of your line the wires are solved in (clearances, fields). | |
+| 2 | Rules and **Choose…** | path | none | a `.ohlr` file | Clearances: the clearance rules' file the network checks with. | [Clearance rules](../theory/clearances.md#the-rules-distance) |
+| 2 | Distance (m), Current (A), Limit (µT) | m, A, µT | 500, empty, empty | 1–2 000; ≥ 0; ≥ 0 | Magnetic field: how far from your line the lines near are taken in; the current of every circuit (empty: each line's own); a limit to compare with (empty: none). A larger distance takes in more lines. | [Magnetic field with the lines near](../theory/scoped-checks.md#magnetic-field) |
+| 2 | Distance (m), Limit (kV/m) | m, kV/m | 500, empty | 1–2 000; ≥ 0 | Electric field: how far from your line's wires the other lines are taken in, solved together with it (a larger distance puts more wires in each profile's system and takes longer — 0.4–7.2 s per working set of four sections at 500 m on the synthetic country); a limit to compare with (empty: none). Every line at its systems' highest operating voltage, else the nominal (NOT ON THE SAFE SIDE, said). | [Electric field with the lines near](../theory/scoped-checks.md#electric-field) |
+| 2 | Towers | — | empty | ids, commas between | Loads: the shared towers to check (empty: every shared tower of your working set). | [Loads on shared towers](../theory/scoped-checks.md#loads-on-shared-towers) |
+| 3 | Bundle and **Choose…** | path | beside the open file, `.bundle` | a new file | Where the bundle is written. An existing file is never replaced. | |
+| 4 | Bundle and **Choose…** | path | none | the file step 3 made | The bundle to bring back. | |
+| 4 | Branch | text | empty: `offline-USER-N-K` | a free branch name | The new branch's name (from your name and the export when empty). | |
+| | **Export** / **Check** / **Make the bundle** / **Bring back** | | | | The step's action. Greyed while something is missing or another step is under way; its hover says why. | |
+| | **Cancel** | | | | Closes the window (Escape). While the window waits for the server, the answer still comes: the status line says what the server did (an export recorded then writes no file: export again). | |
 
 Enter does not run a step (each talks to the server or writes a file):
 press the button.
@@ -200,3 +202,59 @@ window).
   in its revisions, not in a bundle.
 - On a network's working set while joined, the check windows still say
   that its neighbours are not pulled in (run the check on the network).
+
+## The Import bundle window
+
+![The Import bundle window: its user guide button, the bundle file named with its project line main, its revisions and its last revision, the field "as project line" holding "main (imported 1)", and the buttons Import and Cancel](../images/user-guide/import-bundle.png)
+
+**What it does**: reads a **bundle** — a project line's committed
+revisions and their contents, written by **Versions › Offline copy ›
+Export line as bundle…** in another copy of the project (or by `ohl
+project bundle --export`) — into this project file, as a project line of
+the name you choose. It is for **project files** carried between copies,
+not for a network (the network's steps are the Offline working set
+window's, above). Built, in active development (not approved yet).
+
+**How to use it**:
+
+1. In the other copy: commit, then **Versions › Offline copy › Export
+   line as bundle…** (uncommitted changes are not in the bundle; the
+   status line says so).
+2. Here: **Versions › Offline copy › Import bundle…** and pick the file
+   (`.json`; any name is read). The window opens on it; a file that is
+   not a bundle is said in the status line (*not a bundle*), and no
+   window opens.
+3. Check the name under **as project line**, then **Import**. The report
+   says what was added.
+4. Take its changes into the line you work on: **Versions › Bring in
+   changes…**, from the imported line ([Project lines](project-lines.md)).
+
+**The window**, top to bottom:
+
+| Control or line | Unit | Default | What it does — what changes |
+|---|---|---|---|
+| **Import bundle: user guide ↗** | | | Opens this section. |
+| *FILE: project line NAME with N revision(s), up to REVISION.* | | | What the bundle holds: its line, how many revisions, its last one. |
+| **as project line** | text | the bundle's line name; when that is the line you work on, the first free *NAME (imported K)* | The project line the bundle's revisions end on here. **A new name** makes a new line at the bundle's last revision. **The name of a line of this project** moves that line forward to it — only when its last revision is in the bundle's history. |
+| **Import** | | | Imports (greyed while the name is empty). The bundle's contents are checked against their hashes first; then everything is written, or nothing. |
+| **Cancel** | | | Closes the window; nothing changes. |
+| The report (a box that scrolls) | | | *Project line NAME made at REVISION* (or *moved forward to*), *(the bundle of line B)*, how many revisions were new and how many the project had already, how long it took, and that **the line you work on is not changed**. Refused: the reason in red, with **Back** (to try another name) and **Close**. |
+
+**What is kept, and what can be lost — nothing here overwrites work**:
+
+- **The line you work on is never moved** by an import (*"NAME" is the
+  current branch: import under another name and merge it*); its default
+  name avoids it.
+- **A line is only moved forward**: refused when it has revisions the
+  bundle lacks (*import under another name and merge*), when it has
+  uncommitted changes (*import under another name and bring it in*), or
+  when the name is a tag. Your work there stays as it was.
+- A bundle whose contents do not match their hashes is refused whole
+  (*does not match its hash*).
+- **Who may**: designers and admins ([Roles](server.md#the-roles-page));
+  for a viewer the entry is greyed (*Read-only: designers and admins
+  import*). On a project **joined on a server** it is greyed too: the
+  bundle is imported into the server's project file with `ohl project
+  bundle`, then everyone has it.
+- Nothing is computed here: no theory page. The same on the command
+  line: [Offline work](versions.md#offline-work).
