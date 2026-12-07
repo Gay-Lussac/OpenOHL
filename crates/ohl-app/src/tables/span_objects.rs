@@ -211,7 +211,14 @@ pub(super) fn span_object_rows(model: &Model) -> Vec<Row> {
                 [
                     point_kind(p.object.as_ref()),
                     p.label.clone(),
-                    p.at.text(),
+                    // (A station: as shown along the span's alignment.)
+                    match p.at.station() {
+                        Some(_) => crate::stations::place_text(
+                            &crate::stations::of_span(&model.line, &s.points, p.span),
+                            &p.at,
+                        ),
+                        None => p.at.text(),
+                    },
                     String::new(),
                 ],
                 object_cells(p.object.as_ref()),
@@ -443,11 +450,22 @@ pub(super) fn span_object_commands<'a>(
             'p' => {
                 take_section(&mut sections, &id)?;
                 let s = sections.get_mut(&id).expect("taken");
-                let p = s
+                let span = s
                     .span_points
-                    .get_mut(k)
-                    .ok_or_else(|| format!("{name}: gone"))?;
-                p.at = parse_place(&c.get(4)).map_err(|e| format!("{name}: {e}"))?;
+                    .get(k)
+                    .ok_or_else(|| format!("{name}: gone"))?
+                    .span;
+                let st = crate::stations::of_span(stored, &s.points, span);
+                let p = s.span_points.get_mut(k).expect("found above");
+                // A station typed is as shown along the span's alignment
+                // (its start station and equations): the distance kept;
+                // the place as shown, unchanged, keeps its value.
+                let text = c.get(4);
+                if text.trim() != crate::stations::place_text(&st, &p.at) {
+                    p.at = parse_place(&text)
+                        .and_then(|at| crate::stations::place_typed(&st, at))
+                        .map_err(|e| format!("{name}: {e}"))?;
+                }
                 if let Some(o) = &mut p.object {
                     object_from_cells(o, &c, &name)?;
                     let each = parse_load_on(&c.get(13)).map_err(|e| format!("{name}: {e}"))?;
@@ -633,7 +651,9 @@ pub(super) fn span_object_commands<'a>(
 }
 
 /// A place on a span as written in the table ([`ohl_line::SpanPlace::text`]):
-/// `0.25`, `120 m` or `st. 1520 m`.
+/// `0.25`, `120 m` or `st. 1520 m` (a station as typed: as shown along
+/// the span's alignment, [`crate::stations::place_typed`] gives the
+/// distance kept).
 pub(super) fn parse_place(text: &str) -> Result<ohl_line::SpanPlace, String> {
     let t = text.trim();
     let number = |s: &str| {

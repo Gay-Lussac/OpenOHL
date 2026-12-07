@@ -94,7 +94,8 @@ pub struct SpotArgs {
     /// Shortest span, m.
     #[arg(long, default_value_t = 0.0)]
     min_span: f64,
-    /// No structure between these stations, FROM:TO in m (repeatable).
+    /// No structure between these stations, FROM:TO in m, as shown along
+    /// the route (its start station and station equations; repeatable).
     #[arg(long)]
     forbid: Vec<String>,
     /// Wires per span priced per metre (default: the fewest attachments
@@ -215,6 +216,19 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
     let library = cables(args.library.as_ref())?;
     let cost = ohl_bom::CostData::load(&args.cost)?;
     let terrain = ohl_terrain::Terrain::load(&args.terrain).map_err(|e| e.to_string())?;
+    // Stations as shown along the route (its start station and
+    // equations): the distances taken; one in a gap of the equations is
+    // refused.
+    let st = line.stationing_of(&route);
+    let forbidden = args
+        .forbid
+        .iter()
+        .map(|f| {
+            let [a, b] = range(f)?;
+            let at = |x: f64| st.typed(x).map_err(|e| format!("--forbid {f}: {e}"));
+            Ok([at(a)?, at(b)?])
+        })
+        .collect::<Result<Vec<_>, String>>()?;
     let options = ohl_spotting::route::RouteOptions {
         route,
         cable: args.cable.clone(),
@@ -224,11 +238,7 @@ pub fn spot(args: &SpotArgs) -> Result<(), String> {
         step: args.step,
         max_span: args.max_span,
         min_span: args.min_span,
-        forbidden: args
-            .forbid
-            .iter()
-            .map(|f| range(f))
-            .collect::<Result<_, _>>()?,
+        forbidden,
         conductors: args.conductors,
     };
     let rp = ohl_spotting::route::route_problem(

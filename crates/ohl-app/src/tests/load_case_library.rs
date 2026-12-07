@@ -763,3 +763,88 @@ fn the_groups_window_takes_a_ground_elevation_rule() {
     h.run();
     assert_eq!(groups(&mut h)[0].rules.elevation_from, None);
 }
+
+/// The station bounds as shown along the rule's alignment (roadmap O35):
+/// with the main alignment starting at 10 000 and an equation 10 200 =
+/// 10 300, a bound typed 10 500 is kept as 400 m from its first point (T3
+/// at 640 m is in, T2 at 310 m is not); a bound in the equation's gap is
+/// refused, saying why, and nothing changes.
+#[test]
+fn the_groups_window_takes_stations_as_shown() {
+    use super::objects::{apply_table, set_cell};
+    use crate::tables::TableKind;
+    let mut model = typed_project("lc-groups-stations");
+    model.sources.load_cases = Some(root().join("examples/synthetic-line/load-cases.ohllc"));
+    let mut h = app(model);
+    set_cell(
+        &mut h,
+        TableKind::Alignments,
+        "main",
+        "start station",
+        "10000",
+    );
+    set_cell(
+        &mut h,
+        TableKind::Alignments,
+        "main",
+        "station equations",
+        "10200 = 10300",
+    );
+    apply_table(&mut h, TableKind::Alignments, false).unwrap();
+    h.state_mut().ready().unwrap().structure_groups.open = true;
+    h.run();
+    h.get_by_label("New group").click();
+    h.run();
+    let combo = || egui::accesskit::Role::ComboBox;
+    h.get_by_role_and_label(combo(), "any alignment")
+        .scroll_to_me();
+    h.run();
+    h.get_by_role_and_label(combo(), "any alignment")
+        .click_accesskit();
+    h.run_steps(2);
+    h.get_by_label("Main route").click_accesskit();
+    h.run_steps(2);
+    assert_eq!(groups(&mut h)[0].rules.alignment.as_deref(), Some("main"));
+    let input = || egui::accesskit::Role::TextInput;
+    // The first "from m" and "to m" are the station's.
+    let type_in = |h: &mut Harness<'_, App>, label: &str, text: &str| {
+        h.get_all_by_role_and_label(input(), label)
+            .next()
+            .unwrap()
+            .scroll_to_me();
+        h.run();
+        h.get_all_by_role_and_label(input(), label)
+            .next()
+            .unwrap()
+            .focus();
+        h.run();
+        h.get_all_by_role_and_label(input(), label)
+            .next()
+            .unwrap()
+            .type_text(text);
+        h.run();
+        press(h, egui::Key::Enter, egui::Modifiers::NONE);
+        h.run();
+    };
+    type_in(&mut h, "from m", "10500");
+    assert_eq!(groups(&mut h)[0].rules.station_from, Some(400.0));
+    {
+        let r = h.state_mut().ready().unwrap();
+        let members = r.model.line.case_sets().members(0).to_vec();
+        assert!(members.contains(&"T3".to_owned()), "{members:?}");
+        assert!(!members.contains(&"T2".to_owned()), "{members:?}");
+    }
+    type_in(&mut h, "to m", "10250");
+    assert_eq!(groups(&mut h)[0].rules.station_to, None);
+    let error = h
+        .state_mut()
+        .ready()
+        .unwrap()
+        .structure_groups
+        .error
+        .clone();
+    assert!(
+        error.as_deref().is_some_and(|e| e.contains("gap")),
+        "{error:?}"
+    );
+}

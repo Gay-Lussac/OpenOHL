@@ -1109,6 +1109,11 @@ pub(super) fn context_menu_window(ctx: &egui::Context, r: &mut Ready) {
     }
     let editable = r.model.can_edit().is_ok();
     let held = r.hotbar.tool();
+    // The profile's place as the station shown along its alignment.
+    let cut_shown = menu
+        .cut
+        .as_ref()
+        .map(|(a, s)| r.model.line.stationing_of(a).shown(*s));
     enum Choice {
         Properties,
         ZoomTo,
@@ -1178,7 +1183,7 @@ pub(super) fn context_menu_window(ctx: &egui::Context, r: &mut Ready) {
                     && ui
                         .button(format!(
                             "Cross-section here (station {})",
-                            ohl_drawing::format_station(*station)
+                            ohl_drawing::format_station(cut_shown.unwrap_or(*station))
                         ))
                         .on_hover_text(
                             "A cut across the line at this station, perpendicular to the \
