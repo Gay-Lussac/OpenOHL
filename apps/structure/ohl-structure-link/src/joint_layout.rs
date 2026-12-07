@@ -1062,9 +1062,11 @@ pub struct LayoutSettings {
     /// few degrees its ends lie off, or welded to it — gets bolts of its own
     /// through the angle the first such end faces (`[plate.leg_bolts]`
     /// `angle`, structure file version 36), as decision 31's plate (the
-    /// stitch bolts between the member's angles not checked, said). **Off
-    /// by default** (measured). Off: as before (no bolts of its own: "bolts
-    /// onto one of its angles not given yet", the end left).
+    /// stitch bolts between the member's angles not checked, said). **On
+    /// by default** (measured on eight private towers: 29 joints whole
+    /// gained, none lost, 2.6 % more processor time). Off: as before (no
+    /// bolts of its own: "bolts onto one of its angles not given yet", the
+    /// end left).
     pub tilted_built_up_holds: bool,
     /// O44 L34 step 3 (decision 7 of 2026-11-28: a plate's
     /// holding bolts *"at least the members' bolts on the larger side"*; a
@@ -1392,7 +1394,7 @@ impl Default for LayoutSettings {
             gusset_practice: true,
             bent_built_up: true,
             astride_face: true,
-            tilted_built_up_holds: false,
+            tilted_built_up_holds: true,
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,
             pull_flat: PULL_FLAT_START,

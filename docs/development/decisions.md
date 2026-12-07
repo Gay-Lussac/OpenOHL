@@ -159,6 +159,14 @@ of Parts A, B and C).
   - **58, 59, 60** — each built behind its own setting, off by
     default, and measured; turned on only with no whole joint lost and
     within the speed rule (less than about a tenth more time).
+    **Built 2026-12-07, 60** (`LayoutSettings::tilted_built_up_holds`):
+    a plate's flat on an angle of a built-up member carrying only the
+    plate bent from it by an end's few degrees held by bolts of its own
+    through the angle that end faces (named in the file, version 36's
+    `angle`; decision 31's NOT ON THE SAFE SIDE note on the stitch bolts).
+    Measured on the eight private towers: joints whole 4 093 → 4 122 (29
+    gained, none lost) at 2.6 % more processor time — **on by default**.
+    59 and 58 not built yet.
   - **57 and 61** — not built (counted: 2 joints and none).
   - **A speed part next (L35)**, before 41 (b) and 58 to 60: the run
     profiled first, the joints in detail kept in memory between rounds
