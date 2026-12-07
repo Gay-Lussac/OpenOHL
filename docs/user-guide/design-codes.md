@@ -247,14 +247,14 @@ says when the code gives none.
 *Built, in active development (not approved yet).* **Line › Criteria ›
 Design code…** in OHL-Design: the steps above, in one window.
 
-![The Design code window with the test plugin code-presets chosen: its user guide button, the grey sentence that OpenOHL ships no code tables, the plugin list showing code-presets with its version and description, Parameter file… with my-parameters.toml, Save the plugin's template…, Files code-presets with where the files go, and Generate](../images/settings/design-code-1.png)
+![The Design code window with the test plugin code-presets chosen: its Design code: user guide button, the grey sentence that OpenOHL ships no code tables, the plugin list showing code-presets with its version and description, Parameter file… with my-parameters.toml, Save the plugin's template…, Files code-presets with where the files go, and Generate](../images/settings/design-code-1.png)
 
 *The test plugin `plugins/tests/code-presets` chosen, a parameter file
 picked (invented values).*
 
 | Control | Unit | Default | Allowed | What it does — what changes |
 |---|---|---|---|---|
-| **user guide ↗** | | | | Opens this section. |
+| **Design code: user guide ↗** | | | | Opens this section. |
 | code (list) | a plugin | *— choose a code —* | the design-code plugins in use (File › Plugins › Plugin manager); one that does not load is greyed, its problem on hover | The code whose method computes the cases. Its version and description below. |
 | **user guide (plugin) ↗** | | | | The plugin's own pages on its cases and as a whole, when it ships them ([Help pages of a plugin](../development/plugins.md#help-pages)). |
 | **Parameter file…** | `.toml` | none chosen | any file | Your values from the standard you hold. Nothing is generated without one. |
@@ -281,13 +281,13 @@ templates, **value by value**. A value changed here is **kept in this
 project** (the plugin is not changed) and taken wherever the presets are
 read.
 
-![The Presets of code-presets window: its user guide button, the grey sentence on where the values are taken, the tabs Presets and Changes, on the left the presets of the test plugin, on the right Find, only the values changed and the values of the preset chosen with their value in this project and the plugin's](../images/settings/presets-1.png)
+![The Presets of code-presets window: its Presets of code-presets: user guide button, the grey sentence on where the values are taken, the tabs Presets and Changes, on the left the presets of the test plugin, on the right Find, only the values changed and the values of the preset chosen with their value in this project and the plugin's](../images/settings/presets-1.png)
 
 *The test plugin's presets (invented values).*
 
 | Control | Unit | Default | What it does — what changes |
 |---|---|---|---|
-| **user guide ↗** | | | Opens this section. |
+| **Presets of *plugin*: user guide ↗** | | | Opens this section. |
 | **Presets** / **Changes (n, w to look at)** | tab | Presets | The presets value by value, or the list of the values changed (the tab's title counts them, and those to look at). *reading the plugin…* with a spinner while the plugin is read. |
 | *Presets tab:* the presets (left) | | the first | The rule presets (rules), their weather cases and the sheet templates; click one to show its values. |
 | **Find** | text | empty | Shows only the values whose path or value contains the text. |

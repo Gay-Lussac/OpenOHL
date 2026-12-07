@@ -15,7 +15,7 @@ The window scrolls; its OK and Cancel stay in view. Under each choice,
 in grey, its **effect and its time**, measured on the example line or on
 this computer ([Settings explain their effect](calculation-level.md#its-time-and-its-effect-beside-each-choice)).
 
-![The Calculation options window: its user guide button; Jumpers on the clamps with An estimate (default) chosen and The jumper's own pull, the grey line on the jumpers of this line and the time measured; Jumpers on taps with The full loop (default); Ice and wind on the wires with Per stretched metre (default, exact) chosen; Sections in the blocks beginning; OK greyed and Cancel](../images/settings/calculation-options-1.png)
+![The Calculation options window: its Calculation options: user guide button; Jumpers on the clamps with An estimate (default) chosen and The jumper's own pull, the grey line on the jumpers of this line and the time measured; Jumpers on taps with The full loop (default); Ice and wind on the wires with Per stretched metre (default, exact) chosen; Sections in the blocks beginning; OK greyed and Cancel](../images/settings/calculation-options-1.png)
 
 *The window as it opens: every choice at its default.*
 
@@ -160,7 +160,7 @@ The effect, in grey: a 300 m span of a 30 mm wire at 500 Pa — across
 
 | Button | What it does |
 |---|---|
-| **user guide ↗** | Opens this page. |
+| **Calculation options: user guide ↗** | Opens this page. |
 | **OK** | Keeps the line's choices: one command. Greyed while nothing changed or when the project is read-only (said in red). |
 | **Cancel** | Closes; the line's choices stay as they were (the reference state and the memory are taken at their own click). |
 

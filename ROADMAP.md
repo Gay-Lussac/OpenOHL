@@ -1334,6 +1334,14 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   checks take (to look at); a plugin's own column for the insulation
   level stays until the plugin interface passes the core's value (O23.4).
   The version-management points of that plan: Part C, O47.
+  *Done 2026-12-06 (the help review's small points, built as
+  recommended, see the decision log):* one form of the user guide
+  button in every window; ranges for the template window's string
+  weights and for each number of Spot structures; the time at high
+  temperature in the Creep-Stretch window; the load case form's *9
+  Applies to*; the electric field's header naming the ground used; the
+  menu path *Line › Sections › Electrical systems*; the jumpers' and
+  the component load factors' NOT ON THE SAFE SIDE marks in full.
 - *Done and taken out:* U10, named terrain surfaces in the thermal limit
   (2026-10-23); U12, the old `ols` names no longer read (2026-10-26; the
   on-disk and protocol names `ols_meta`, ALPN `ols/2` and the storage ids
