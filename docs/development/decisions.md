@@ -21,8 +21,8 @@ of Parts A, B and C).
      the ground), named in the details with its NOT ON THE SAFE SIDE
      note for a LiDAR ground. Before, the bare wire's radius at the
      solved point and the ground shown: the values can only be lower
-     now. On the example line at least MEASURED_EVERYDAY lower in the
-     everyday case and MEASURED_ICE in the glaze-ice case. Test
+     now. On the example line at least 1.8 mm lower in the
+     everyday case and 14.6 mm in the glaze-ice case. Test
      `measure::wire_tests::clearance_here_as_the_checks` (both cases,
      the values here never above along the span, a check ground 1 m
      higher lowers them by 1 m).

@@ -144,8 +144,8 @@ and the checks' ground, named in the details. Exact at the point, but
 for the bound taken off in full (**Conservative**). Before 2026-12-07
 they took the bare wire's radius, none of the bound and the ground shown
 — higher by those, never lower; on the example line
-(`examples/synthetic-line`) at least MEASURED_EVERYDAY lower in the
-everyday case and MEASURED_ICE in the glaze-ice case (12.7 mm of ice).
+(`examples/synthetic-line`) at least 1.8 mm lower in the
+everyday case and 14.6 mm in the glaze-ice case (12.7 mm of ice).
 
 Along the whole span (on the click; decided
 2026-12-06: as the clearance checks measure it):
