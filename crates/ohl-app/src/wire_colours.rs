@@ -291,7 +291,11 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plug
         .open(&mut open)
         .default_width(600.0)
         .show(ctx, |ui| {
-            said = crate::help::guide_button(ui, "Wire colours from a plugin", crate::guides::WIRE_COLOURS);
+            said = crate::help::guide_button(
+                ui,
+                "Wire colours from a plugin",
+                crate::guides::WIRE_COLOURS,
+            );
             ui.label(
                 egui::RichText::new(
                     "A plugin suggests a colour for each circuit and phase, and for each \

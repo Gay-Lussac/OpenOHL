@@ -205,11 +205,7 @@ pub fn open_section(page: &str, anchor: &str) -> Result<String, String> {
 /// shown under it until the next click; what it opened, or why not, is
 /// kept ([`guide_outcome`]). When clicked: the same for a window's
 /// status line, as `(text, error)`; `None` otherwise.
-pub fn guide_button(
-    ui: &mut egui::Ui,
-    title: &str,
-    guide: (&str, &str),
-) -> Option<(String, bool)> {
+pub fn guide_button(ui: &mut egui::Ui, title: &str, guide: (&str, &str)) -> Option<(String, bool)> {
     let id = guide_id(title);
     let mut said = None;
     if ui
