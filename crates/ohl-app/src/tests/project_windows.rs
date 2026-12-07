@@ -107,7 +107,9 @@ fn windows() -> Vec<(&'static str, Open, (&'static str, &'static str))> {
         ),
         (
             "New project: first steps",
-            |h| h.state_mut().ready().unwrap().first_steps = Some(("route 1".into(), String::new())),
+            |h| {
+                h.state_mut().ready().unwrap().first_steps = Some(("route 1".into(), String::new()))
+            },
             crate::app::FIRST_STEPS_HELP,
         ),
         (
