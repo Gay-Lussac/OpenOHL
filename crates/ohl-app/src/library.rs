@@ -535,6 +535,18 @@ impl LibraryKind {
         LibraryKind::LoadCases,
     ];
 
+    /// The page and section its page's **… library: user guide ↗** opens
+    /// (the library editors' page, a section per kind).
+    pub fn help(self) -> (&'static str, &'static str) {
+        match self {
+            LibraryKind::Cables => ("user-guide/library-editors", "the-wire-library"),
+            LibraryKind::Insulators => ("user-guide/library-editors", "the-insulator-library"),
+            LibraryKind::StructureTypes => ("user-guide/library-editors", "the-structure-library"),
+            LibraryKind::WeatherCases => ("user-guide/library-editors", "the-weather-case-library"),
+            LibraryKind::LoadCases => ("user-guide/library-editors", "the-load-case-library"),
+        }
+    }
+
     /// Its name in menus: its title and "library" (once).
     pub fn library_name(self) -> String {
         let t = self.title();
@@ -1327,6 +1339,8 @@ impl LibraryPage {
         let mut action = None;
         let kind = self.kind;
         ui.horizontal_wrapped(|ui| {
+            crate::help::guide_button(ui, &kind.library_name(), kind.help());
+            ui.separator();
             let name = |p: &Path| {
                 p.file_name()
                     .map_or(String::new(), |n| n.to_string_lossy().into_owned())

@@ -84,11 +84,66 @@ Prices are numbers ≥ 0; the same type, insulator or wire type may be priced on
 
 ## In the application
 
+*Built, in active development (not approved yet).* Plans & sheets ›
+**Bill of materials › Wires…** opens the window **Bill of materials:
+wires**; **Bill of materials: user guide ↗** in it opens this section.
+
+![The window Bill of materials: wires on the example line priced with its example cost file: the cost file, Choose…, No prices, Export CSV…, Options; the table's search, Group by and Export CSV…; rows wire and stringing for the conductor and the jumper, with quantity, unit, Order (nothing added), unit price and amount, and the spans; under the table the spans between structures, the total and the notes — cut lengths, no stringing allowance set, jumpers as one piece](../images/structures/bom-wires.png)
+
+*The example's own cost file (invented prices): no stringing allowance,
+so the order lengths say nothing added.*
+
+![A strain section of three spans between two strain structures: the cut length per wire is the sum of the spans' unstressed lengths at the stringing condition; the order length per wire adds the allowance percentage of it and a tail at each end; at the strain structure a jumper, one piece, or two halves overlapping by the jumper overlap, each half half of the jumper's order length; with a drum length, consecutive sections run on through a strain structure from one drum while the chain fits, a tail at its two ends only](../images/structures/order-length.svg)
+
+*What the window adds up: cut lengths of the spans; beside them the order
+lengths with the cost file's allowance; the jumpers' halves; the drums.*
+
+### The window, control by control
+
+| Control | Default | What it does — and what it changes |
+|---|---|---|
+| **Bill of materials: user guide ↗** | — | Opens this section. |
+| **Cost file:** *name* | the project's first `.ohlcost` (copied in from next to the project when it opens), else the first next to the line file; *— none: quantities only —* without one | The unit costs the items are priced with ([Cost files](#cost-files-ohlcost)); its `[order]` gives the stringing allowance, the jumper overlap and the drum lengths. |
+| **Choose…** | — | Picks another `.ohlcost` file; the bill is computed again. |
+| **No prices** (with a cost file) | — | Drops the cost file: quantities only (no prices, no order lengths, no drums). |
+| **Export CSV…** | — | Writes the bill (`bill-of-materials-wires.csv`): every row and the total. Greyed out until the bill is computed. |
+| **Options** › **Lengths per section** | off | The [wire lengths per section](#wire-lengths-per-section) instead of the totals. The menu stays open on a tick. Unticks *Drums*. |
+| **Options** › **Drums** | off | The [drum proposal](#the-drum-proposal) instead of the totals. Unticks *Lengths per section*. Without a maximum length for any wire type it says where to give one. |
+| the banner *Out of date: … changed since this run* and **Run again** | — | After an edit the bill shown is of the line as it was: **Run again** computes it from the line as it is now (as **Run**). |
+| **Search** | empty | Keeps the rows with the text in any cell (*5 of 5 rows shown*). |
+| **Group by** | none | Groups the rows by a column (*Wire type*, *Role*, *Category* …): which sections go onto the same drums. |
+| the table's **Export CSV…** | — | Writes the rows shown. |
+| a **column title** | the line's order | Sorts by it (again: the other way). |
+| a **row** (per section, drums) | — | Selects the section's spans (or the jumper; a drum: the spans of the sections on it and the jumpers a chain runs through) and brings the views to it. |
+| **Full report (CSV)…** (per section, drums) | — | Every section and jumper and the totals (`ohl bom --wires-csv`), or one row per piece on its drum (`ohl bom --drums-csv`). |
+| **Run** (bottom left) | — | Computes the bill again from the line as it is, in the background; the model is not changed. |
+
+### The totals
+
+| Column | Unit | What |
+|---|---|---|
+| **Category** | — | `wire` (the supply) or `stringing` (the labour per metre, and per span). |
+| **Item** | — | The wire type and its role: *(conductor)*, *(earth wire)*, *(wire)*, *(jumper)*; *spans* for the stringing per span. |
+| **Quantity** | m, spans | The **cut (unstressed) length** of every span at its section's stringing condition, times the subconductors ([What is counted](#what-is-counted)); the spans between structures. |
+| **Unit** | — | Of the quantity. |
+| **Order [m]** | m | The order length with the cost file's [stringing allowance](#the-stringing-allowance); *nothing added* without one. |
+| **Unit price [cur]**, **Amount [cur]** | the cost file's currency | The cost file's price per unit, and quantity × price (by the order length with `price_by_order_length = true`). Empty with *No prices*. |
+
+Under the table: the **spans between structures**, the **total**, the items
+**without a price** (named), and the notes — *cut (unstressed) lengths*,
+whether an allowance is set, *jumpers as one piece* without a jumper
+overlap, sections that could not be solved (their chords used, shorter
+than the wire).
+
+### What it says, and how
+
 Plans & sheets › **Bill of materials › Wires…** opens a window with the wires' part of the bill — the categories `wire` and `stringing` — its total and its items without a price. Structures, insulators and hardware are counted by `ohl bom` only: the application does not offer them yet. The project's first `.ohlcost` file (copied in from next to the project when it opens), or the first next to a line file, is used; **Choose…** picks another, **No prices** shows quantities only. It is computed in the background from the line as it is (the model is not changed); **Run** (the window's footer, bottom left) after edits. **Export CSV…** writes the table.
 
 The table shows the **total length** per wire type and role. **Options › Lengths per section** (a tick; the menu stays open) shows the [wire lengths per section](#wire-lengths-per-section) instead: one row per section and jumper with its first and last structure, wire type, role, spans, wires, the cut length per wire and the section's total, the temperature and the method. Sort by any column and **Group by** *Wire type* (or *Role*) to see which sections go onto the same drums; the totals per wire type and role stay under the table. A row clicked selects the section's spans (or the jumper) and brings the views to it. The table's **Export CSV…** writes the rows shown; **Full report (CSV)…** writes every section and jumper and the totals, as `ohl bom --wires-csv` does. Untick to go back to the totals.
 
 Both tables have the **order lengths** (*Order [m]* in the totals; *Order per wire [m]* and *Order total [m]* per section): with a [stringing allowance](#order-lengths-and-drums) in the cost file, the lengths to order; without one they say *nothing added*. **Options › Drums** (a tick; the menu stays open; it unticks *Lengths per section* and the other way round) shows the [drum proposal](#the-drum-proposal): one row per drum — its number, wire type, drum length, what is on it (a section's wire, a chain of sections *S1–S3 wire 1 (through T4, T7)* with the strain structures it runs through without a cut, a jumper's *half 1/2*), the length used and the spare, *joint* where a wire is cut into pieces in a span — grouped by wire type, with the drum lengths and where they come from, the cuts at strain structures and why, the joints and the wire types without a maximum length under the table. A drum's row selects the spans of the sections on it (and the jumpers a chain runs through). *Lengths per section* also has a jumper's *Overlap [m]* and *Pieces per wire* ([two overlapping halves](#jumpers-in-two-overlapping-halves)). **Full report (CSV)…** writes one row per piece, as `ohl bom --drums-csv` does. Without a maximum length for any wire type the option says where to give one.
+
+How the cut lengths come about — a section's unstressed length at its stringing condition, conserved by every later case — is in the theory manual: [Sag-tension › the unstressed length](../theory/sagtension.md) and [Finite-element wire systems › Sections: sagging and clamping](../theory/wirefe.md#sections-sagging-and-clamping); the jumpers' slack: [Jumpers](../theory/jumpers.md).
 
 ## Wire lengths per section
 

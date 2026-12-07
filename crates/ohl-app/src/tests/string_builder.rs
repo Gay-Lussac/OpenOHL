@@ -11,7 +11,7 @@ use super::*;
 /// INVENTED assembly with volumes (its length and weight those of the
 /// strings), its string library a copy in the project's folder (never the
 /// example's files).
-fn project_with_assemblies(name: &str) -> model::Model {
+pub(crate) fn project_with_assemblies(name: &str) -> model::Model {
     let ex = root().join("examples/synthetic-line");
     let dir = std::env::temp_dir().join(format!("ohl-app-{}-{name}", std::process::id()));
     std::fs::remove_dir_all(&dir).ok();

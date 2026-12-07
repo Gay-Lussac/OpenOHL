@@ -1,0 +1,504 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! The structures', spotting and library windows against their help
+//! (the help review's batch D3, decided 2026-12-06: "Unless it's very
+//! critical go ahead with recommendations"): every window's **Title:
+//! user guide ↗** opens its own page at a section that is a heading of
+//! it; with `OHL_RENDER_PNG` naming a folder (and a GPU) each window is
+//! rendered as a user sees it (`<name>.png`, the window alone; a page
+//! docked in the layout: the whole screen) with the controls it shows,
+//! read from its accessibility tree (`<name>-controls.txt`: role and
+//! label), to count them against the page (`OHL_RENDER_ONLY` a comma
+//! list of names). Made as `USER=tester`.
+
+use super::*;
+
+use egui::accesskit::Role;
+use egui_kittest::kittest::NodeT;
+
+use crate::library::LibraryKind;
+use crate::tools::Tool;
+
+/// The anchors of the headings of the manual's page `page` (mdBook's:
+/// lower case, spaces as `-`, punctuation dropped).
+fn anchors_of(page: &str) -> Vec<String> {
+    std::fs::read_to_string(root().join(format!("docs/{page}.md")))
+        .unwrap()
+        .lines()
+        .filter_map(|l| l.strip_prefix('#'))
+        .map(|h| {
+            h.trim_start_matches('#')
+                .trim()
+                .to_lowercase()
+                .chars()
+                .filter_map(|c| match c {
+                    ' ' => Some('-'),
+                    c if c.is_alphanumeric() || c == '-' || c == '_' => Some(c),
+                    _ => None,
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// Clicks **`title`: user guide ↗** in `h`: it opens page `guide.0` at
+/// section `guide.1`, a heading of that page.
+fn opens(h: &mut Harness<'_, App>, title: &str, guide: (&str, &str)) {
+    let label = format!("{title}: user guide ↗");
+    h.get_by_label(&label).scroll_to_me();
+    h.run();
+    h.get_by_label(&label).click();
+    h.run();
+    let said = crate::help::guide_outcome(&h.ctx, title)
+        .expect("clicked")
+        .unwrap_or_else(|e| panic!("{title}: {e}"));
+    let name = guide.0.rsplit('/').next().unwrap();
+    assert!(said.contains(name), "{title}: {said}");
+    assert!(said.contains(guide.1), "{title}: {said}");
+    let anchors = anchors_of(guide.0);
+    assert!(
+        anchors.iter().any(|a| a == guide.1),
+        "{title}: #{} not a heading of {}: {anchors:?}",
+        guide.1,
+        guide.0
+    );
+}
+
+fn harness(model: model::Model) -> Harness<'static, App> {
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1500.0, 950.0))
+        .build_eframe(|_| App::with_model(model, None));
+    h.run();
+    h
+}
+
+/// A point on the ground beside the line between structures `a` and
+/// `b`, `side` metres off it.
+fn ground_by(h: &mut Harness<'_, App>, a: &str, b: &str, side: f64) -> [f64; 3] {
+    let r = h.state_mut().ready().unwrap();
+    let pa = r.model.line.structure(a).unwrap().position;
+    let pb = r.model.line.structure(b).unwrap().position;
+    let (dx, dy) = (pb[0] - pa[0], pb[1] - pa[1]);
+    let n = dx.hypot(dy).max(1e-9);
+    let (x, y) = (
+        (pa[0] + pb[0]) / 2.0 - dy / n * side,
+        (pa[1] + pb[1]) / 2.0 + dx / n * side,
+    );
+    let z = r.model.ground_at(x, y).unwrap_or(pa[2]);
+    [x, y, z]
+}
+
+/// The Add structure window, then the structure picker over it.
+fn open_picker(h: &mut Harness<'_, App>) {
+    let p = ground_by(h, "T4", "T5", 40.0);
+    use_tool(h, Tool::AddStructure, Selection::None, Some(p));
+    h.run();
+    h.state_mut().ready().unwrap().structure_picker = Some(crate::structure_picker::Picker::new(
+        "Structure type — T9",
+        Some("type-02"),
+        None,
+        true,
+        true,
+    ));
+    h.run();
+    h.run();
+}
+
+/// A jumper between S1 (L1) and S2 (L2) at T5, applied: the Join two
+/// conductor paths window, its first step.
+fn open_join(h: &mut Harness<'_, App>) {
+    use_tool(h, Tool::AddJumper, string_at("T5", 1), None);
+    use_tool(h, Tool::AddJumper, string_at("T5", 11), None);
+    h.run();
+    h.get_by_label("Apply").click();
+    h.run();
+    h.run();
+}
+
+/// The Systems table's first colour cell clicked: the colour tool.
+fn open_colour_tool(h: &mut Harness<'_, App>) {
+    h.state_mut().ready().unwrap().open_page = Some((
+        crate::app::Tab::Table(crate::tables::TableKind::Systems),
+        None,
+    ));
+    h.run();
+    h.run();
+    h.query_all_by_label("colour tool")
+        .next()
+        .expect("a colour cell")
+        .click();
+    h.run();
+}
+
+/// The library page of `kind` in front.
+fn open_library(h: &mut Harness<'_, App>, kind: LibraryKind) {
+    h.state_mut().ready().unwrap().open_page = Some((crate::app::Tab::Library(kind), None));
+    h.run();
+    h.run();
+}
+
+/// Spot structures, Angles around structures, New structure from a
+/// template, the structure screen, the String builder, the structure
+/// picker, the Bill of materials: wires, Join two conductor paths and
+/// the colour tool each open their own page of the manual, at their own
+/// section.
+#[test]
+fn each_window_opens_its_own_page() {
+    let mut h = harness(typed_project("help-d3-windows"));
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.spot.open(&r.model);
+    }
+    h.run();
+    opens(&mut h, "Spot structures", crate::spot::HELP);
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.spot.open = false;
+        r.angles_window = Some(0.0);
+    }
+    h.run();
+    opens(&mut h, "Angles around structures", crate::app::ANGLES_HELP);
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.angles_window = None;
+        r.pylon_builder = Some(crate::pylon_builder::PylonBuilder::new(&r.model));
+    }
+    h.run();
+    opens(
+        &mut h,
+        "New structure from a template",
+        crate::pylon_builder::HELP,
+    );
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.pylon_builder = None;
+        r.string_builder.open_on("");
+    }
+    h.run();
+    h.run();
+    opens(&mut h, "String builder", crate::string_builder::HELP);
+    h.state_mut().ready().unwrap().string_builder.open = false;
+    h.run();
+    open_picker(&mut h);
+    opens(&mut h, "Structure picker", crate::structure_picker::HELP);
+
+    let mut h = harness(synthetic_project("help-d3-untyped"));
+    use_tool(&mut h, Tool::Edit, Selection::Structure("T2".into()), None);
+    h.run();
+    h.run();
+    opens(&mut h, "Structure screen", crate::type_workspace::HELP);
+    {
+        let ctx = h.ctx.clone();
+        let r = h.state_mut().ready().unwrap();
+        r.bom.open(&r.model, &ctx);
+    }
+    let t0 = std::time::Instant::now();
+    while h.state_mut().ready().unwrap().bom.running() {
+        assert!(t0.elapsed().as_secs() < 120, "no bill in 120 s");
+        h.step();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    h.run_steps(4);
+    opens(&mut h, "Bill of materials", crate::bom::HELP);
+    h.state_mut().ready().unwrap().bom.open = false;
+    h.run();
+    open_colour_tool(&mut h);
+    opens(&mut h, "Colour tool", crate::color_tool::HELP);
+
+    let mut h = harness(synthetic_project("help-d3-join"));
+    open_join(&mut h);
+    opens(
+        &mut h,
+        "Join two conductor paths",
+        crate::circuit_join::HELP,
+    );
+    h.get_by_label("Continue").click();
+    h.run();
+    opens(
+        &mut h,
+        "Join two conductor paths",
+        crate::circuit_join::HELP,
+    );
+}
+
+/// Each library page (Wires, Insulators, Structure library, Weather
+/// cases, Load cases) opens its own section of the library editors'
+/// page.
+#[test]
+fn each_library_page_opens_its_section() {
+    let mut h = harness(typed_project("help-d3-libraries"));
+    for kind in LibraryKind::ALL {
+        open_library(&mut h, kind);
+        opens(&mut h, &kind.library_name(), kind.help());
+    }
+}
+
+/// A window to render: its name, the window's title (or its start;
+/// `None`: a page, the whole screen), the project and how it is opened.
+/// The typed example read from its folder with the survey under it and
+/// the cost file next to it (for Spot structures and the bill of
+/// materials; nothing is written there).
+fn surveyed_example(_name: &str) -> model::Model {
+    let ex = root().join("examples/synthetic-line");
+    model::load(
+        Sources {
+            file: ex.join("synthetic-line-typed.ohl.json"),
+            library: Some(root().join("libraries/cables")),
+            structures: Some(ex.join("Structures")),
+            terrain: Some(ex.join("synthetic-survey.csv")),
+            point_budget: 1000,
+            corridor: 60.0,
+            user: Some("tester".into()),
+            ..Sources::default()
+        },
+        &|_| {},
+    )
+    .unwrap()
+}
+
+struct Shot {
+    name: &'static str,
+    title: Option<&'static str>,
+    project: fn(&str) -> model::Model,
+    open: fn(&mut Harness<'_, App>),
+}
+
+const SHOTS: &[Shot] = &[
+    Shot {
+        name: "spot-structures",
+        title: Some("Spot structures"),
+        project: surveyed_example,
+        open: |h| {
+            let r = h.state_mut().ready().unwrap();
+            r.spot.open(&r.model);
+        },
+    },
+    Shot {
+        name: "spot-structures-results",
+        title: Some("Spot structures"),
+        project: surveyed_example,
+        open: |h| {
+            {
+                let r = h.state_mut().ready().unwrap();
+                r.spot.open(&r.model);
+                let ctx = h.ctx.clone();
+                let r = h.state_mut().ready().unwrap();
+                r.spot.start(&r.model, &ctx);
+            }
+            let t0 = std::time::Instant::now();
+            while h.state_mut().ready().unwrap().spot.running() {
+                assert!(t0.elapsed().as_secs() < 300, "no proposal in 300 s");
+                h.step();
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+        },
+    },
+    Shot {
+        name: "angles-around-structures",
+        title: Some("Angles around structures"),
+        project: typed_project,
+        open: |h| h.state_mut().ready().unwrap().angles_window = Some(0.0),
+    },
+    Shot {
+        name: "new-structure-from-a-template",
+        title: Some("New structure from a template"),
+        project: typed_project,
+        open: |h| {
+            let r = h.state_mut().ready().unwrap();
+            r.pylon_builder = Some(crate::pylon_builder::PylonBuilder::new(&r.model));
+        },
+    },
+    Shot {
+        name: "structure-editor",
+        title: None,
+        project: synthetic_project,
+        open: |h| use_tool(h, Tool::Edit, Selection::Structure("T2".into()), None),
+    },
+    Shot {
+        name: "structure-screen-type",
+        title: None,
+        project: typed_project,
+        open: |h| {
+            open_library(h, LibraryKind::StructureTypes);
+            let r = h.state_mut().ready().unwrap();
+            let page = r.libraries.get_mut(&LibraryKind::StructureTypes).unwrap();
+            page.workspace.on = true;
+        },
+    },
+    Shot {
+        name: "string-builder",
+        title: Some("String builder"),
+        project: super::string_builder::project_with_assemblies,
+        open: |h| {
+            let r = h.state_mut().ready().unwrap();
+            r.string_builder.open_on("invented-ii-volumes");
+        },
+    },
+    Shot {
+        name: "string-builder-preset",
+        title: Some("String builder"),
+        project: super::string_builder::project_with_assemblies,
+        open: |h| {
+            let r = h.state_mut().ready().unwrap();
+            r.string_builder.open_on("invented-i-volumes");
+            h.run();
+            h.get_by_label("I string").click();
+        },
+    },
+    Shot {
+        name: "structure-picker",
+        title: Some("Structure type — T9"),
+        project: typed_project,
+        open: open_picker,
+    },
+    Shot {
+        name: "library-wires",
+        title: None,
+        project: typed_project,
+        open: |h| open_library(h, LibraryKind::Cables),
+    },
+    Shot {
+        name: "library-insulators",
+        title: None,
+        project: super::string_builder::project_with_assemblies,
+        open: |h| open_library(h, LibraryKind::Insulators),
+    },
+    Shot {
+        name: "library-structures",
+        title: None,
+        project: typed_project,
+        open: |h| open_library(h, LibraryKind::StructureTypes),
+    },
+    Shot {
+        name: "library-weather-cases",
+        title: None,
+        project: typed_project,
+        open: |h| open_library(h, LibraryKind::WeatherCases),
+    },
+    Shot {
+        name: "bom-wires",
+        title: Some("Bill of materials: wires"),
+        project: surveyed_example,
+        open: |h| {
+            let ctx = h.ctx.clone();
+            let r = h.state_mut().ready().unwrap();
+            r.bom.open(&r.model, &ctx);
+            let t0 = std::time::Instant::now();
+            while h.state_mut().ready().unwrap().bom.running() {
+                assert!(t0.elapsed().as_secs() < 120, "no bill in 120 s");
+                h.step();
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+        },
+    },
+    Shot {
+        name: "join-conductor-paths",
+        title: Some("Different conductor paths"),
+        project: synthetic_project,
+        open: open_join,
+    },
+    Shot {
+        name: "join-conductor-paths-choose",
+        title: Some("Join two conductor paths"),
+        project: synthetic_project,
+        open: |h| {
+            open_join(h);
+            h.get_by_label("Continue").click();
+        },
+    },
+    Shot {
+        name: "colour-tool",
+        title: Some("Colour — "),
+        project: synthetic_project,
+        open: open_colour_tool,
+    },
+    Shot {
+        name: "put-strings-in-a-library",
+        title: Some("Put the project's strings in a library"),
+        project: typed_project,
+        open: |h| h.state_mut().ready().unwrap().open_string_library(),
+    },
+];
+
+/// The roles of the controls a user works.
+const CONTROLS: [Role; 9] = [
+    Role::Button,
+    Role::CheckBox,
+    Role::RadioButton,
+    Role::ComboBox,
+    Role::TextInput,
+    Role::SpinButton,
+    Role::Slider,
+    Role::Tab,
+    Role::Link,
+];
+
+/// The controls inside `rect`, top to bottom, as `role: label` lines.
+fn controls(h: &Harness<'_, App>, rect: egui::Rect) -> String {
+    let mut found: Vec<(f32, f32, String)> = Vec::new();
+    for role in CONTROLS {
+        for n in h.query_all_by_role(role) {
+            let r = n.rect();
+            if !rect.expand(2.0).contains_rect(r) {
+                continue;
+            }
+            let a = n.accesskit_node();
+            let label = a.label().unwrap_or_default();
+            let value = a.value().map(|v| format!(" = {v}")).unwrap_or_default();
+            found.push((r.top(), r.left(), format!("{role:?}: {label}{value}")));
+        }
+    }
+    found.sort_by(|a, b| (a.0, a.1).partial_cmp(&(b.0, b.1)).unwrap());
+    found.into_iter().map(|f| f.2 + "\n").collect()
+}
+
+/// Every window of the batch as a PNG and its controls in
+/// `OHL_RENDER_PNG` (made as `USER=tester`).
+#[test]
+fn structure_windows_rendered_for_review() {
+    let Some(dir) =
+        ohl_core::env::var_os("OHL_RENDER_PNG").filter(|_| ohl_render::headless_device().is_ok())
+    else {
+        return;
+    };
+    assert_eq!(crate::files::user(), "tester", "made with USER=tester");
+    let dir = PathBuf::from(dir);
+    let only = ohl_core::env::var_os("OHL_RENDER_ONLY").map(|s| s.to_string_lossy().into_owned());
+    for shot in SHOTS {
+        if only
+            .as_deref()
+            .is_some_and(|o| !o.split(',').any(|x| x == shot.name))
+        {
+            continue;
+        }
+        let name = format!("d3-shots-{}", shot.name);
+        let model = (shot.project)(&name);
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(1400.0, 950.0))
+            .wgpu()
+            .build_eframe(|cc| App::with_model(model, cc.wgpu_render_state.clone()));
+        harness.run();
+        (shot.open)(&mut harness);
+        harness.run_steps(8);
+        let image = harness.render().unwrap();
+        let ppp = image.width() as f32 / 1400.0;
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1400.0, 950.0));
+        let rect = shot
+            .title
+            .and_then(|t| super::tool_shots::window_rect(&harness, t))
+            .filter(|r| r.area() > 20_000.0);
+        let (image, rect) = match rect {
+            Some(r) => (super::tool_shots::crop(&image, r, ppp), r),
+            None => (image, screen),
+        };
+        let path = dir.join(format!("{}.png", shot.name));
+        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
+        std::fs::write(
+            dir.join(format!("{}-controls.txt", shot.name)),
+            controls(&harness, rect),
+        )
+        .unwrap();
+    }
+}

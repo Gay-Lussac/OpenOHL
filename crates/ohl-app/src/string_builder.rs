@@ -40,6 +40,9 @@ use crate::model::Model;
 /// The window's id (its body and footer).
 const WINDOW: &str = "string-builder";
 
+/// The page and section its **String builder: user guide ↗** opens.
+pub const HELP: (&str, &str) = ("user-guide/string-builder", "string-builder");
+
 /// The colours of the electrical states, as the 3D view draws the volumes
 /// (`crate::scene`): grounded grey, electrified orange, insulated pale.
 pub fn state_colour(state: ElectricalState) -> egui::Color32 {
@@ -573,6 +576,7 @@ impl StringBuilder {
     /// The setup: the assembly, presets and fittings, the shapes, the
     /// selected shape's fields; the preview beside.
     fn body(&mut self, ui: &mut egui::Ui, model: &Model) {
+        crate::help::guide_button(ui, "String builder", HELP);
         help::explain(
             ui,
             "An insulator assembly's volumes built from basic shapes, each grounded, electrified \
