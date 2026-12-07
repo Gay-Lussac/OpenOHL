@@ -6501,6 +6501,20 @@ only where it helps):
     at 5.1 % more processor time — the turns it keeps are written with
     the growth all the same. The code as before; the two rules stay off
     (open question 64: a guard for the growth).
+  - [x] (2026-12-08) **The guard for the growth (question 64)** — in
+    active development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-guard-for-the-growth-question-64);
+    `LayoutSettings::grown_weighed`, on, acting only with
+    `hold_grown_wide` / `short_grown`, both off by default — the
+    defaults' files the same byte for byte). A joint written with a
+    grown plate laying out fewer ends than its plan without the growth,
+    or as many on more plates, planned again without it. With the two
+    rules against the defaults: joints whole 4 122 → 4 149 (29 gained, 2
+    lost — as without the guard), 286 joints better and 35 worse (51
+    without it), processor time 19.6 % more (9.0 % without it). Question
+    63's reading with the guard: 29 gained, 39 lost, not kept. A whole
+    joint is still lost and the time above a tenth: the two rules stay
+    off. No file format, check, core, interface or plugin rule changed.
   - [x] (2026-12-05) **Question 41 (b), first step: a grown plate kept
     to the side that is clear** — in active development, not approved
     yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-grown-plate-kept-to-the-side-that-is-clear-question-41-b-first-step);
@@ -8128,6 +8142,30 @@ only where it helps):
       default, measured with the two rules; the two rules turned on only
       if then no whole joint is lost against the defaults and the time
       stays within a tenth.
+      > **Decision (2026-12-07):** *"go ahead with recommendations"* — as
+      > recommended: a guard for the growth of question 41 (b)'s two rules
+      > as the run's guards for L15, L20, the lap and decision 31 are
+      > built (its own sets in the guard, the joint planned without the
+      > growth told by what the run tells its plan); the two rules
+      > measured again with it and turned on by default only if then no
+      > whole joint is lost against the defaults and the time stays within
+      > a tenth (the rule of question 63).
+
+      **Built and measured 2026-12-08**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-guard-for-the-growth-question-64);
+      `LayoutSettings::grown_weighed`, on; it acts only with the two
+      rules; `--grown-unweighed` weighs the growth in the plan only):
+      the guard's own sets, `PlanCtx::no_grown` (the plan with both rules
+      off), the last of the run's guards in a pass. Measured on the eight
+      private towers with the two rules, against the defaults (4 122
+      whole) in one sitting: without the guard 4 149 (29 gained, 2 lost),
+      9.0 % more processor time; with it 4 149 (29 gained, **2 lost**),
+      19.6 % more — 19 joints better and 2 worse than without it, none
+      whole more; with question 63's reading as well 4 112 (29 gained, 39
+      lost). The two joints lost (one joint of an arm and its mirror
+      image) lose a member's turn of decision 20 before any guard weighs
+      them. A whole joint is still lost and the time is above a tenth:
+      the two rules stay off; question 63's reading is not kept.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not

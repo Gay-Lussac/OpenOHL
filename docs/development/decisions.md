@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-07 (decided: the joint layout's open question 64, as recommended; L34)
+
+- **Decision (2026-12-07):** "go ahead with recommendations" — open
+  question 64 as recommended: a guard for the growth of question 41 (b)'s
+  two rules (`hold_grown_wide`, `short_grown`) as the run's guards for
+  L15, L20, the lap and decision 31 — a joint the two rules change that
+  lays out fewer ends after writing than its plan without them, or as
+  many on more plates, planned again without them; the two rules
+  measured again with it and turned on by default only if then no whole
+  joint is lost against the defaults and the time stays within a tenth
+  (the rule of question 63). **Built 2026-12-08** (in active development,
+  not approved yet; `LayoutSettings::grown_weighed`, on, acting only with
+  the two rules; `PlanCtx::no_grown`; no file format change). Measured on
+  the eight private towers with the two rules, against the defaults in
+  one sitting: joints whole 4 122 → 4 149 (29 gained, 2 lost, as without
+  the guard), 19 joints better and 2 worse than without the guard,
+  processor time 19.6 % more (9.0 % without the guard); with question 63's
+  reading as well 29 gained and 39 lost (not kept). The two rules stay
+  off by default.
+
 ## 2026-12-07 (decided: a jumper's wind side and the alignments kept between edits, as recommended; O35)
 
 - **Decision (2026-12-06):** "Unless it's very critical go ahead with
