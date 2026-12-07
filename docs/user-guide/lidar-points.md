@@ -19,7 +19,7 @@ development (not approved yet).
 
 ## Import LAS/LAZ
 
-![The Import LAS/LAZ window: Choose files and Choose a folder, the files chosen, the point cloud to import into, its coordinate system with Choose…, the chunk size, the class scheme with Choose…, the note that a new point cloud is made, and Import](../images/terrain/import-las.png)
+![The Import LAS/LAZ window: Choose files and Choose a folder, the files chosen, the point cloud to import into, its coordinate system with Choose…, the chunk size, the class scheme with Choose…, Convert to the project's system unticked, the note that a new point cloud is made, and Import](../images/terrain/import-las.png)
 
 Points are imported into a project only (a line file says *point clouds
 are imported into a project (.ohl)*), by a user who may edit it. The
@@ -81,7 +81,7 @@ scheme: ground, vegetation, building…
 
 ## Export LAS/LAZ
 
-![The Export LAS/LAZ window: every class or only the classes shown, the whole survey or only around the line with its margin beyond the structures, the class scheme next to it ticked, the note on the format, and Choose where and export](../images/terrain/export-las.png)
+![The Export LAS/LAZ window: every class or only the classes shown, the whole survey or only around the line with its margin beyond the structures, the class scheme next to it ticked, the note on the format and on the area written, and Choose where and export](../images/terrain/export-las.png)
 
 | Control | Unit | Default | Range | What it does, and what changes |
 |---|---|---|---|---|
