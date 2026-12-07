@@ -212,10 +212,23 @@ fn each_ground_window_opens_its_own_page() {
         h.run();
         opens(&mut h, title, guide);
     }
-    // The Edit tool on a LiDAR point: its window.
+    // The Edit tool on a LiDAR point: its window's one help entry, the
+    // intro's User guide ↗, opens the LiDAR page's section on editing
+    // points (help review question 15: no second button).
     let mut h = harness(lidar_project("help-d5a-point"));
     edit_a_point(&mut h);
-    opens(&mut h, "LiDAR points", crate::lidar_edit::HELP);
+    assert!(h.query_by_label("LiDAR points: user guide ↗").is_none());
+    let form = h
+        .state_mut()
+        .ready()
+        .unwrap()
+        .editor
+        .take()
+        .expect("its window");
+    let guide = crate::lidar_edit::HELP;
+    assert_eq!(form.guide(), (guide.0.to_owned(), guide.1.to_owned()));
+    assert!(anchors_of(guide.0).iter().any(|a| a == guide.1));
+    h.run();
     // Line › Terrain › Backgrounds (a menu that stays open).
     let mut h = harness(super::backgrounds_lines::project_with_backgrounds(
         "help-d5a-backgrounds",
@@ -245,12 +258,15 @@ fn the_lines_on_the_ground_menu_opens_its_page() {
 }
 
 /// A window to render: its name, the window's title (or its start), the
-/// project and how it is opened.
+/// project and how it is opened; for a menu, the labels of the items
+/// that opened it (their menus shown beside it, the pointer kept on the
+/// last).
 struct Shot {
     name: &'static str,
     title: &'static str,
     project: fn(&str) -> model::Model,
     open: fn(&mut Harness<'_, App>),
+    around: &'static [&'static str],
 }
 
 /// Runs `h` until `done` or 180 s.
@@ -298,6 +314,7 @@ const SHOTS: &[Shot] = &[
         title: "Terrain surfaces (TIN)",
         project: lidar_project,
         open: surfaces_filled,
+        around: &[],
     },
     Shot {
         name: "import-orthophotos",
@@ -314,6 +331,7 @@ const SHOTS: &[Shot] = &[
             w.layer = "Orthophoto 2024".into();
             r.backgrounds.images = Some(w);
         },
+        around: &[],
     },
     Shot {
         name: "import-dxf",
@@ -326,6 +344,7 @@ const SHOTS: &[Shot] = &[
             w.name = "cadastre".into();
             r.backgrounds.drawing = Some(w);
         },
+        around: &[],
     },
     Shot {
         name: "remove-backgrounds",
@@ -336,6 +355,7 @@ const SHOTS: &[Shot] = &[
             h.run();
             h.query_all_by_label("Remove…").next().unwrap().click();
         },
+        around: &[],
     },
     Shot {
         name: "backgrounds-menu",
@@ -346,6 +366,7 @@ const SHOTS: &[Shot] = &[
             h.get_by_label("Backgrounds ⏵").hover();
             h.run();
         },
+        around: &["Terrain ⏵", "Backgrounds ⏵"],
     },
     Shot {
         name: "coordinate-system-define",
@@ -360,6 +381,7 @@ const SHOTS: &[Shot] = &[
             d.datum_epsg = "5728".into();
             r.crs.define = Some(d);
         },
+        around: &[],
     },
     Shot {
         name: "coordinate-system-calculator",
@@ -374,6 +396,7 @@ const SHOTS: &[Shot] = &[
             c.compute();
             r.crs.calculator = Some(c);
         },
+        around: &[],
     },
     Shot {
         name: "reproject-project",
@@ -381,12 +404,16 @@ const SHOTS: &[Shot] = &[
         project: synthetic_project,
         open: |h| {
             let r = h.state_mut().ready().unwrap();
+            // A project in a system defined (the example's is local):
+            // the window as it is used.
+            r.model.line.crs = "EPSG:2056".into();
             let mut rp = crate::crs::Reproject::new();
             rp.to = crate::crs::Picker::new("EPSG:32632");
             rp.to.filter = "UTM 32N".into();
             rp.path = "/projects/example EPSG 32632.ohl".into();
             r.crs.reproject = Some(rp);
         },
+        around: &[],
     },
     Shot {
         name: "import-las",
@@ -402,12 +429,14 @@ const SHOTS: &[Shot] = &[
             d.crs = "EPSG:2056".into();
             r.survey_import = Some(d);
         },
+        around: &[],
     },
     Shot {
         name: "export-las",
         title: "Export LAS/LAZ",
         project: lidar_project,
         open: |h| h.state_mut().ready().unwrap().survey_export = Some(Default::default()),
+        around: &[],
     },
     Shot {
         name: "survey-data-display-options",
@@ -420,6 +449,7 @@ const SHOTS: &[Shot] = &[
             d.hidden.insert(3);
             r.survey_window = Some(d);
         },
+        around: &[],
     },
     Shot {
         name: "class-colours",
@@ -432,12 +462,14 @@ const SHOTS: &[Shot] = &[
                 .class_window
                 .get_or_insert_with(Default::default);
         },
+        around: &[],
     },
     Shot {
         name: "lidar-point",
         title: "LiDAR point",
         project: lidar_project,
         open: edit_a_point,
+        around: &[],
     },
     Shot {
         name: "lines-on-the-ground",
@@ -455,6 +487,7 @@ const SHOTS: &[Shot] = &[
                 .hover();
             h.run();
         },
+        around: &["Lines on the ground beside the line ⏵"],
     },
 ];
 
@@ -471,37 +504,73 @@ const CONTROLS: [Role; 9] = [
     Role::Link,
 ];
 
-/// The controls inside `rect`, top to bottom, as `role: label` lines.
-fn controls(h: &Harness<'_, App>, rect: egui::Rect) -> String {
-    let mut found: Vec<(f32, f32, String)> = Vec::new();
+/// The controls of `areas` (a window's or menus' nodes; the whole screen:
+/// every control), area by area and top to bottom in each, as
+/// `role: label` lines.
+fn controls(h: &Harness<'_, App>, areas: &[egui::Rect]) -> String {
+    let same =
+        |a: egui::Rect, b: egui::Rect| (a.min - b.min).length() + (a.max - b.max).length() < 2.0;
+    let mut found: Vec<(usize, f32, f32, String)> = Vec::new();
     for role in CONTROLS {
         for n in h.query_all_by_role(role) {
             let r = n.rect();
-            if !rect.expand(2.0).contains_rect(r) {
-                continue;
+            // In the area: one of its ancestors is the area's node (not
+            // a control of the views drawn under a window).
+            let mut up = n.parent();
+            let mut k = None;
+            while let Some(p) = up {
+                if let Some(i) = rect_of(&p).and_then(|m| areas.iter().position(|a| same(*a, m))) {
+                    k = Some(i);
+                    break;
+                }
+                up = p.parent();
             }
+            let Some(k) = k.or_else(|| (areas == [screen()]).then_some(0)) else {
+                continue;
+            };
             let a = n.accesskit_node();
             let label = a.label().unwrap_or_default();
             let value = a.value().map(|v| format!(" = {v}")).unwrap_or_default();
-            found.push((r.top(), r.left(), format!("{role:?}: {label}{value}")));
+            found.push((k, r.top(), r.left(), format!("{role:?}: {label}{value}")));
         }
     }
-    found.sort_by(|a, b| (a.0, a.1).partial_cmp(&(b.0, b.1)).unwrap());
-    found.into_iter().map(|f| f.2 + "\n").collect()
+    found.sort_by(|a, b| (a.0, a.1, a.2).partial_cmp(&(b.0, b.1, b.2)).unwrap());
+    found.into_iter().map(|f| f.3 + "\n").collect()
 }
 
-/// The menu (popup) holding the control labelled `inside`: the smallest
-/// node larger than it that contains it.
+/// `n`'s rect, if it has one (the tree's root has none).
+fn rect_of(n: &egui_kittest::Node<'_>) -> Option<egui::Rect> {
+    n.accesskit_node().bounding_box().map(|_| n.rect())
+}
+
+/// The screen rendered (points).
+fn screen() -> egui::Rect {
+    egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1400.0, 950.0))
+}
+
+/// The menu (popup) holding the control labelled `inside`: the largest of
+/// its ancestors that holds it and is smaller than the screen.
 fn menu_rect(h: &Harness<'_, App>, inside: &str) -> Option<egui::Rect> {
-    let r = h.query_all_by_label(inside).next()?.rect();
-    h.query_all(egui_kittest::kittest::By::new())
-        .map(|n| n.rect())
-        .filter(|m| m.contains_rect(r) && m.height() > 150.0 && m.width() < 900.0)
-        .min_by(|a, b| a.area().total_cmp(&b.area()))
+    let n = h.query_all_by_label(inside).next()?;
+    let r = n.rect();
+    let mut best: Option<egui::Rect> = None;
+    let mut up = n.parent();
+    while let Some(p) = up {
+        let Some(m) = rect_of(&p) else {
+            up = p.parent();
+            continue;
+        };
+        if m.contains_rect(r) && m.width() < 900.0 && m.height() < 900.0 && m.area() > r.area() {
+            best = Some(best.map_or(m, |b| if m.area() > b.area() { m } else { b }));
+        }
+        up = p.parent();
+    }
+    best
 }
 
 /// Every window of the batch as a PNG and its controls in
-/// `OHL_RENDER_PNG` (made as `USER=tester`).
+/// `OHL_RENDER_PNG` (made as `USER=tester`); a menu with the menus that
+/// opened it, cut to them.
 #[test]
 fn ground_windows_rendered_for_review() {
     let Some(dir) =
@@ -528,23 +597,40 @@ fn ground_windows_rendered_for_review() {
         harness.run();
         (shot.open)(&mut harness);
         harness.run_steps(8);
-        harness.event(egui::Event::PointerGone);
+        // A window without the pointer's hover; a menu with the pointer
+        // on the item that opened it (moved away, it closes).
+        if shot.around.is_empty() {
+            harness.event(egui::Event::PointerGone);
+        }
         harness.run_steps(2);
         let image = harness.render().unwrap();
         let ppp = image.width() as f32 / 1400.0;
-        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1400.0, 950.0));
-        let rect = super::tool_shots::window_rect(&harness, shot.title)
-            .filter(|r| r.area() > 20_000.0)
-            .or_else(|| menu_rect(&harness, shot.title));
-        let (image, rect) = match rect {
-            Some(r) => (super::tool_shots::crop(&image, r, ppp), r),
-            None => (image, screen),
+        let areas: Vec<egui::Rect> = if shot.around.is_empty() {
+            let window = super::tool_shots::window_rect(&harness, shot.title)
+                .filter(|r| r.area() > 20_000.0)
+                .or_else(|| menu_rect(&harness, shot.title));
+            vec![window.unwrap_or_else(screen)]
+        } else {
+            shot.around
+                .iter()
+                .chain([&shot.title])
+                .map(|l| {
+                    menu_rect(&harness, l)
+                        .unwrap_or_else(|| panic!("{}: no menu holding {l}", shot.name))
+                })
+                .collect()
+        };
+        let all = areas.iter().fold(areas[0], |u, a| u.union(*a));
+        let image = if all == screen() {
+            image
+        } else {
+            super::tool_shots::crop(&image, all, ppp)
         };
         let path = dir.join(format!("{}.png", shot.name));
         crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
         std::fs::write(
             dir.join(format!("{}-controls.txt", shot.name)),
-            controls(&harness, rect),
+            controls(&harness, &areas),
         )
         .unwrap();
     }
