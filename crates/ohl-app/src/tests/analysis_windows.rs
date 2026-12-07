@@ -179,7 +179,7 @@ fn example_cloud(name: &str) -> model::Model {
     ohl_lidar::for_each_record(&[tile], None, &budget, |p| points.push(*p)).unwrap();
     ohl_pointcloud::Store::open(&file)
         .unwrap()
-        .import_points("scan", "", None, 64.0, 0.001, points.into_iter(), &budget)
+        .import_points("scan", "", None, 64.0, 0.001, points, &budget)
         .unwrap();
     crate::lidar_tests::load(&file)
 }
