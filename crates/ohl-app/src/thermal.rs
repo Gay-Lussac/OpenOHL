@@ -80,6 +80,17 @@ impl Page {
         }
     }
 
+    /// Its page and section of the manual, opened by the window's
+    /// **Thermal rating: user guide ↗** (help pages' pattern § 1).
+    pub fn help(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Ampacity => ("user-guide/thermal-rating", "ampacity"),
+            Self::Temperature => ("user-guide/thermal-rating", "temperature-at-a-current"),
+            Self::Step => ("user-guide/thermal-rating", "step-change"),
+            Self::Clearance => ("user-guide/thermal-rating", "clearance"),
+        }
+    }
+
     /// What it computes, on hover of its name.
     fn hover(self) -> &'static str {
         match self {
@@ -982,6 +993,7 @@ fn page_ui(
 /// it checks (and how), 2 Scope, 3 What to compute, 4 Model (folded).
 fn setup(ui: &mut egui::Ui, w: &mut ThermalWindow, model: &Model) {
     let page = w.page;
+    crate::help::guide_button(ui, "Thermal rating", page.help());
     check_ui::section(ui, 1, "What it checks", None);
     what_it_checks(ui, w);
     ui.separator();

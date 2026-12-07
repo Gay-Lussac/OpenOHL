@@ -189,91 +189,9 @@ the file).
 
 ## Desktop application
 
-**Checks › Thermal rating…** opens a window of **four pages**, chosen at
-its top (decided 2026-11-04: each a check window of its own, with its
-**Setup** and **Results** tabs and its footer):
-
-| Page | What it computes | When |
-|---|---|---|
-| **Ampacity** | the current each section may carry at a maximum conductor temperature, per ambient case | at once |
-| **Temperature at a current** | the steady conductor temperature of each section at its circuit's current, per ambient case | at once |
-| **Step change** | the conductor temperature over time after the current steps from one value to another | at once |
-| **Clearance** | the highest temperature the ground and point clearances allow, or the clearances at the temperature the current gives | on **Run** |
-
-Each page's Setup has the check windows' sections:
-
-- **1 What it checks** — in short, and *How it is computed* with its
-  drawings (the heat balance; the step of current; the span sagging down
-  to the clearance rule as it heats).
-- **2 Scope** — the **circuits, routes and sections** (the same tick
-  menus as the other checks, shared by the four pages); the **ambient
-  cases**: the project's `.ohlta` file (next to a line file) is taken at
-  once, *Choose…* for another, each case in a few words below; on the
-  Clearance page the **weather case heated**.
-- **3 What to compute** — the page's own inputs (below), every one with
-  its effect on the results on hover.
-- **4 Model**, folded, where a page has modelling settings: the Step
-  change's **time step**, the clearance limit's **scan step** and
-  **tolerance** — with the time of the last run on hover.
-
-**The current.** The Temperature, Step change and Clearance pages take
-the circuits' current either from the line — **each circuit's operating
-current**, the system's `current_a` (Line › Electrical systems, column
-**A**: nothing typed twice) — or **typed** in the window (A rms per
-phase, every phase section in scope). A bundle shares it equally among
-its subconductors. A section whose system gives no current, or an earth
-wire, has no result (said on hover).
-
-**Ampacity** — Method (IEEE 738-2012, CIGRE TB 601 or TB 207) and the
-**maximum temperature**: the table shows per section its wire type, its
-bundle and the ampacity per phase in every ambient case (hover a value for
-one subconductor's current and the heat terms).
-
-**Temperature at a current** — Method and the current: per section the
-current, the steady temperature in each ambient case (the heat terms on
-hover) and the hottest.
-
-**Step change** — Method, one **ambient case**, the current **from**
-(before the step, steady) and **to** (the current, from the line or
-typed), the **duration** and a table row **every** so many seconds: one
-curve per wire type, bundle and current (sections alike heat alike), each
-said in a line — the temperature before, after the duration, steady, and
-when it reaches the Ampacity page's maximum temperature —, plotted
-(temperature over time, the maximum temperature dashed, the values under
-the pointer on hover) and listed (values above the maximum temperature in
-the error colour; Export CSV).
-
-**Clearance** — **Find** *the clearance limit* or *the clearance at the
-current*:
-
-- *The clearance limit*: the **range** searched (and Model: scan step,
-  tolerance). Run searches each section's clearance-limited temperature
-  in the background: the table gives per section the limit, the
-  governing clearance just above it and the ampacity at the limit per
-  ambient case.
-- *The clearance at the current*: Method, the current and the **ambient
-  case** — *the hottest of each section* (the default) or one. Run
-  solves each section once at its temperature and checks it: the table
-  gives per section the current, the ambient case and temperature, the
-  least clearance against its requirement, the margin, **pass** or
-  **fail** and the governing rule, span and measure (*Only violations*
-  on by default), with a verdict line above it.
-
-The rules are the ground and point rules of the rule file chosen under
-Checks › Wire clearances, against the ground and LiDAR points of the
-checks. **Run** (the footer, bottom left; greyed with the reason without
-a rule file, a section in scope or, at the current, an ambient case file)
-runs in the background with a progress bar (**Stop** stops it). Before
-Run the footer says what it will do and about how long, from the last
-run ("clearance limit of 3 sections — about 4 s (from the last
-search)"). The clearances found are **drawn in the views** (a red line
-from the wire to the ground or point; at the current the failing ones,
-else the least margins) while the window is open, dimmed when the result
-is out of date; a changed model, current, ambient case, method, weather
-case or range shows the *Out of date* banner with *Run again*.
-
-The other pages compute as the setup changes (well under a millisecond
-per section; the footer says how long the last took). A row clicked in a
-section's table selects its spans and brings the views to them.
-
-Nothing in the model changes.
+**Checks › Thermal rating…** opens a window of **four pages** —
+**Ampacity**, **Temperature at a current**, **Step change** and
+**Clearance** —, each a check window of its own with its **Setup** and
+**Results** tabs and its footer. Every page setting by setting, the
+results column by column and what is on the safe side:
+[Thermal rating](thermal-rating.md). Nothing in the model changes.
