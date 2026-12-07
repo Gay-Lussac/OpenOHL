@@ -70,7 +70,7 @@ the section **as stored**: in the blocks, initial state, bare, still air
 [calculation options](calculation-options.md#sections-in-the-blocks)
 say. Nothing is changed in the line.
 
-![The Sagging panel of the example line's first section, unfolded: its user guide button; conductor temperature off (15.0 °C, the stringing temperature); clipped in at off (15.0 °C, the sagging temperature: no offsets); stopwatch 3 waves; transit at the back support ticked, 3.00 m below it; Calculate; "At 15.0 °C over sheaves: each span its own H; clipped in at 15.0 °C" and the table of its four spans with length, rise, H, sag, level sag, inclined correction, sag per K, dynamometer back and ahead, stopwatch, transit angle, target below and clip offset](../images/settings/sagging-1.png)
+![The Sagging panel of the example line's first section, unfolded: its Sagging: user guide button; conductor temperature off (15.0 °C, the stringing temperature); clipped in at off (15.0 °C, the sagging temperature: no offsets); stopwatch 3 waves; transit at the back support ticked, 3.00 m below it; Calculate; "At 15.0 °C over sheaves: each span its own H; clipped in at 15.0 °C" and the table of its four spans with length, rise, H, sag, level sag, inclined correction, sag per K, dynamometer back and ahead, stopwatch, transit angle, target below and clip offset](../images/settings/sagging-1.png)
 
 *The example line's first section, calculated with a transit 3 m below
 each back support.*
@@ -82,7 +82,7 @@ below the ahead support ([theory](../theory/sagtension.md#sagging-outputs)).*
 
 | Control | Unit | Default | Allowed | What it does — what changes | Theory |
 |---|---|---|---|---|---|
-| **user guide ↗** | | | | Opens this section; the panel says what was opened. | |
+| **Sagging: user guide ↗** | | | | Opens this section; the panel says what was opened. | |
 | **conductor temperature** (tick, value) | °C | off: the stringing temperature (shown in grey) | any | The conductor's temperature when sagged. Warmer: larger sags, lower H, longer stopwatch times. | [Sagging outputs](../theory/sagtension.md#sagging-outputs) |
 | **clipped in at** (tick, value) | °C | off: the sagging temperature (no offsets) | any | The temperature when the section is clipped in: the clipping offsets. At the sagging temperature they are zero. | [Clipping offsets](../theory/sagtension.md#sagging-outputs) |
 | **stopwatch** | waves | 3 | 1 – 10 | The return time of this many waves (the *stopwatch* column). More waves: a longer time, read more precisely. | [Sagging outputs](../theory/sagtension.md#sagging-outputs) |

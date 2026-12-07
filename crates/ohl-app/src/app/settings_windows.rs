@@ -61,7 +61,11 @@ pub(super) fn bimetallic_window(ctx: &egui::Context, r: &mut Ready) {
         .resizable(false)
         .default_width(520.0)
         .show(ctx, |ui| {
-            said = crate::help::guide_button_said(ui, crate::guides::BIMETALLIC);
+            said = crate::help::guide_button(
+                ui,
+                "Bimetallic conductor model",
+                crate::guides::BIMETALLIC,
+            );
             ui.label(
                 "The outer strands of a bimetallic conductor (e.g. aluminium over steel) expand \
                  more with heat than the core: above a transition temperature they carry no more \
@@ -186,7 +190,7 @@ pub(super) fn defaults_window(ctx: &egui::Context, r: &mut Ready) {
         .show(ctx, |ui| {
             // The shared spacing (decided 2026-10-27).
             ui.spacing_mut().item_spacing = crate::check_help::ITEM_SPACING;
-            said = crate::help::guide_button_said(ui, crate::guides::DEFAULT_VALUES);
+            said = crate::help::guide_button(ui, "Default values", crate::guides::DEFAULT_VALUES);
             ui.label(
                 "What new objects start with in this project, and what the calculations take \
                  where an object, a cable, a weather or ambient case or a rule file gives no \
@@ -372,7 +376,11 @@ pub(super) fn solver_window(ctx: &egui::Context, r: &mut Ready) {
         .resizable(false)
         .default_width(560.0)
         .show(ctx, |ui| {
-            said = crate::help::guide_button_said(ui, crate::guides::CALCULATION_OPTIONS);
+            said = crate::help::guide_button(
+                ui,
+                "Calculation options",
+                crate::guides::CALCULATION_OPTIONS,
+            );
             // Scrolled, its OK and Cancel always in view (2026-11-15: the
             // window grew past a small screen).
             let tall = ui.ctx().content_rect().height() * 0.55;
@@ -701,7 +709,7 @@ pub(super) fn creep_stretch_window(ctx: &egui::Context, r: &mut Ready) {
         .resizable(false)
         .default_width(520.0)
         .show(ctx, |ui| {
-            said = crate::help::guide_button_said(ui, crate::guides::CREEP_STRETCH);
+            said = crate::help::guide_button(ui, "Creep-Stretch", crate::guides::CREEP_STRETCH);
             ui.strong("Weather case for final after creep");
             ui.label(
                 egui::RichText::new(
@@ -757,13 +765,21 @@ pub(super) fn creep_stretch_window(ctx: &egui::Context, r: &mut Ready) {
             {
                 draft.load_cases.push(n.clone());
             }
+            hot_stages_ui(ui, &mut draft);
             ui.separator();
+            let hot_problem = draft.hot_problem();
+            if let Some(why) = &hot_problem {
+                crate::menu::error_label(ui, why);
+            }
             if let Err(why) = r.model.can_edit() {
                 crate::menu::error_label(ui, format!("read-only: {why}"));
             }
             ui.horizontal(|ui| {
                 ok = ui
-                    .add_enabled(r.model.can_edit().is_ok(), egui::Button::new("OK"))
+                    .add_enabled(
+                        r.model.can_edit().is_ok() && hot_problem.is_none(),
+                        egui::Button::new("OK"),
+                    )
                     .clicked();
                 cancel = ui.button("Cancel").clicked();
             });
@@ -786,6 +802,74 @@ pub(super) fn creep_stretch_window(ctx: &egui::Context, r: &mut Ready) {
         r.status = said;
     }
     r.creep_stretch_window = (open && !ok && !cancel).then_some(draft);
+}
+
+/// The Creep-Stretch window's **Time at high temperature** (the line's
+/// `creep_stretch.hot`, shown in the window since 2026-12-06, the help
+/// review): a row per stage, hours at a conductor temperature, **🗑**
+/// removing it, **+ Add a time at high temperature** (at most
+/// [`ohl_line::condition::HOT_STAGES`] rows). Values outside the ranges
+/// read from a file are kept as they are (and said, OK greyed).
+fn hot_stages_ui(ui: &mut egui::Ui, draft: &mut ohl_line::condition::CreepStretch) {
+    use ohl_line::condition::{HOT_STAGES, HotStage};
+    ui.add_space(10.0);
+    ui.strong("Time at high temperature");
+    ui.label(
+        egui::RichText::new(
+            "Hours the wires spend at a high conductor temperature: the wire types giving a \
+             law of creep at elevated temperature are longer after creep (larger sags after \
+             creep, in every weather case). A wire type without a law: not counted, said. \
+             Counted by rising temperature, whatever the order here.",
+        )
+        .small()
+        .weak(),
+    );
+    let mut remove = None;
+    egui::Grid::new("hot-stages").striped(true).show(ui, |ui| {
+        for (k, s) in draft.hot.iter_mut().enumerate() {
+            ui.label(format!("{}", k + 1));
+            crate::style::field(
+                ui,
+                egui::DragValue::new(&mut s.hours)
+                    .speed(10.0)
+                    .range(0.001..=1e7)
+                    .clamp_existing_to_range(false)
+                    .suffix(" h"),
+            )
+            .on_hover_text("Hours at that temperature (above 0)");
+            ui.label("at");
+            crate::style::field(
+                ui,
+                egui::DragValue::new(&mut s.temperature)
+                    .speed(1.0)
+                    .range(-273.0..=1000.0)
+                    .clamp_existing_to_range(false)
+                    .suffix(" °C"),
+            )
+            .on_hover_text("The conductor temperature, °C");
+            if ui.small_button("🗑").on_hover_text("Remove").clicked() {
+                remove = Some(k);
+            }
+            ui.end_row();
+        }
+    });
+    if let Some(k) = remove {
+        draft.hot.remove(k);
+    }
+    let full = draft.hot.len() >= HOT_STAGES;
+    if ui
+        .add_enabled(!full, egui::Button::new("+ Add a time at high temperature"))
+        .on_disabled_hover_text(format!("At most {HOT_STAGES} rows"))
+        .clicked()
+    {
+        // The next row 50 °C above the hottest so far (the first: 100 h
+        // at 100 °C), to be typed over.
+        let hottest = draft.hot.iter().map(|s| s.temperature).reduce(f64::max);
+        draft.hot.push(HotStage {
+            temperature: hottest.map_or(100.0, |t| t + 50.0),
+            hours: 100.0,
+        });
+    }
 }
 
 /// The Operation log window's section of the manual.
@@ -904,6 +988,10 @@ pub(super) const SURVEY_GROUPS: [(&str, &[&str]); 6] = [
 /// Height of the class list of the survey window, points (it scrolls).
 pub(super) const SURVEY_LIST_HEIGHT: f32 = 340.0;
 
+/// The page and section the **Survey data display options: user guide ↗**
+/// opens.
+pub const SURVEY_HELP: (&str, &str) = ("user-guide/lidar-points", "survey-data-display-options");
+
 /// What the "Survey data display options" window changes, kept there
 /// until applied: reloading the points at every tick lagged, and a drag
 /// over several classes missed some of them.
@@ -956,6 +1044,7 @@ pub(super) fn survey_window(ctx: &egui::Context, r: &mut Ready) {
         .show(ctx, |ui| {
             // The shared spacing (decided 2026-10-27).
             ui.spacing_mut().item_spacing = crate::check_help::ITEM_SPACING;
+            crate::help::guide_button(ui, "Survey data display options", SURVEY_HELP);
             ui.horizontal(|ui| {
                 ui.label("Classes shown:");
                 if ui.button("All").clicked() {

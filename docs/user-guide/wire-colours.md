@@ -12,7 +12,7 @@ ticked, as one command (Edit › Undo takes it back). The plugins'
 interface: [Wire colour presets](../development/plugins.md#wire-colour-presets)
 and [System styles](../development/plugins.md#system-styles).
 
-![The Wire colours from a plugin window with the test plugin wire-colours: its user guide button, the grey sentence on what a plugin suggests, plugin wire-colours with Ask the plugin; Wires (sections) with circuit, phase, system, sections and colour: Branch L1 earthed with an orange swatch #ff8000, Example 1 L1 and L2 on the 220 kV example system with none (no colour suggested); no Electrical systems table and no ticks for systems or angles, as this plugin suggests none; the tick the wires' colours, for sections without a colour; 1 section change colour, 0 systems change; Apply](../images/settings/wire-colours-1.png)
+![The Wire colours from a plugin window with the test plugin wire-colours: its Wire colours from a plugin: user guide button, the grey sentence on what a plugin suggests, plugin wire-colours with Ask the plugin; Wires (sections) with circuit, phase, system, sections and colour: Branch L1 earthed with an orange swatch #ff8000, Example 1 L1 and L2 on the 220 kV example system with none (no colour suggested); no Electrical systems table and no ticks for systems or angles, as this plugin suggests none; the tick the wires' colours, for sections without a colour; 1 section change colour, 0 systems change; Apply](../images/settings/wire-colours-1.png)
 
 *The test plugin's suggestions for the example line (invented colours). It suggests no systems: their table and their two ticks show only for a plugin that does.*
 
@@ -23,7 +23,7 @@ tells the phases apart.*
 
 | Control | Unit | Default | Allowed | What it does — what changes |
 |---|---|---|---|---|
-| **user guide ↗** | | | | Opens this page. |
+| **Wire colours from a plugin: user guide ↗** | | | | Opens this page. |
 | **plugin** | a plugin | the first in use offering wire colours or system styles | the plugins in use with the extension point `wire-colours` or `system-styles` (File › Plugins › Plugin manager) | The plugin asked. Another plugin: its answer is asked again. None in use: the window says so (in red) and shows nothing else. |
 | **Ask the plugin** | | | | Sends the line's circuits and phases (with their systems, voltages and frequencies) and its electrical systems to the plugin; a spinner and *asking…* while it answers. Nothing changes in the line. |
 | **Wires (sections)** — circuit, phase, system, sections, colour | | | | One row per circuit and phase: its system (*earthed* for earth wires), how many sections it has, and the colour suggested (a swatch and its code; *none* where the plugin gives none). |

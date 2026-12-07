@@ -519,21 +519,70 @@ review.
    on the page; the results say nothing. *Recommendation*: a note above
    every string check result while no factor is applied, and a strength
    factor on the ratings per rule (a design-code plugin's preset may set
-   it; empty: 1, said).
+   it; empty: 1, said). *Done (2026-12-06), as recommended:* a rule's
+   **Strength factor** (`strength_factor`) divides every rating; without
+   one the results say *NOT ON THE SAFE SIDE — no strength factor* above
+   the table ([decision log](decisions.md)).
 9. **SAFETY — Ice shedding pairs only wires of the same span (D1).** A
    jump towards the next span's wires near a structure, or another
    line's, is not measured. Marked NOT ON THE SAFE SIDE in the theory and
    on the page. *Recommendation*: a note in the results, then the pairs
    extended to the wires of the neighbouring spans within the jump's
-   reach of the structure.
+   reach of the structure. *Done (2026-12-06), as recommended:* the
+   neighbouring spans' wires paired where the jump brings them closer;
+   another line's wires, the jumpers and the structures said NOT ON THE
+   SAFE SIDE in every result.
 10. **Ice shedding's rebound factor (D1).** The old Analyses text said
     `factor` is required with no value built in; the code takes 2 when
     none is given (the undamped upper bound, marked conservative). The
     pages now say what the code does. *Recommendation*: keep the default
     (it is on the safe side for the method) and say it in the results'
-    notes when the rule gives none.
+    notes when the rule gives none. *Done (2026-12-06), as recommended:*
+    a rule with the factor 2 says it is the default in the notes (a rule
+    file does not keep whether 2 was typed or taken by default).
 11. **Plugin check windows (D1).** A plugin's check opens a window only
     for the two checks OpenOHL measures for (the Distance between
     conductors windows, which have their page); the others are listed
     greyed. *Recommendation*: no generic page until a third kind of
     plugin check exists; Analyses says it.
+
+### From the terrain windows (batch D5a)
+
+12. **SAFETY — the LiDAR ground is the lowest point of each cell.**
+   *Build from LiDAR* and the ground built when a model opens keep the
+   lowest ground-class point of each 1 m cell; the clearances to that
+   surface are larger than to the points above it, by up to the points'
+   spread in a cell, and ridges narrower than a cell are lost (NOT ON THE
+   SAFE SIDE, [theory](../theory/terrain.md#the-lowest-point-of-each-cell)).
+   The clearance results do not say which ground they measured to.
+   *Recommendation*: the clearance results name the ground (TIN by name,
+   or "LiDAR ground: lowest per 1 m cell") and, for a LiDAR-built ground,
+   say NOT ON THE SAFE SIDE with a hint to add a point rule on the ground
+   classes; later, a cell option *highest* or *median* for a check ground.
+13. **SAFETY — heights and coordinates are not converted on import.**
+   The point cloud's coordinate system is kept as a label; LAS/LAZ,
+   survey and TIN files are taken as they are, and the project's height
+   datum converts nothing. A cloud in ellipsoidal heights in a project in
+   heights above the geoid puts the ground tens of metres off (too low:
+   every clearance too large); a file in another horizontal system lands
+   elsewhere (warned only when far from the line). *Recommendation*: at
+   import, read the file's horizontal and vertical systems (LAS 1.4 WKT
+   record) and refuse or convert when they differ from the project's,
+   warning when the file names none.
+14. **Sources of the terrain theory.** The ASPRS LAS 1.4 specification,
+    the LandXML schema, the world-file convention and the EPSG / IOGP
+    guidance notes are not in the reference library, so the theory
+    cites no section or page. *Recommendation*: add them to
+    local-data/documents and cite sections in the theory.
+15. **Two help entries in the LiDAR point window.** The tool form's intro
+    opens the Edit tool's section; the new *LiDAR points: user guide ↗*
+    opens [Editing LiDAR points](../user-guide/lidar-points.md#editing-lidar-points).
+    *Recommendation*: the tools batch points the intro of this form at
+    the new section and the second button goes.
+16. **Imported surfaces with overlapping triangles** are kept (two
+    heights at one place). *Recommendation*:
+    refuse or report overlapping triangles at import.
+17. **"Only around the line" of the LAS export** is the rectangle round
+    the structures, not a band along the spans: an angled line exports
+    far more than needed. *Recommendation*: keep it (simple and never
+    too little), say it in the window's note.

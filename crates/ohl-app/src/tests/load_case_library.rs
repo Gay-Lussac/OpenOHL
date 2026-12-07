@@ -560,7 +560,7 @@ fn a_renamed_load_case_follows_into_the_groups_and_undoes_as_one() {
     assert!(crate::load_case_sets::cell(&sets, &t1, Some(&all)).contains("NOT CHECKED"));
 }
 
-/// The Load cases form's **8 Applies to** (decided 2026-11-15: "manual
+/// The Load cases form's **9 Applies to** (decided 2026-11-15: "manual
 /// should always be available where load cases rules are defined and on
 /// which pylon they apply with a list of them. Not per type but per
 /// position"): every structure listed with how it gets the case; ticking
@@ -594,6 +594,9 @@ fn the_applies_to_list_ticks_structures_one_command_each() {
     // The list: T2 (suspension: everyday only) does not take wind, T3 (a
     // dead end) takes it by the rule, T6 (in no group) every case.
     h.get_by_label_contains("Taken by 5 of 7 structure(s)");
+    // Numbered after 8 Tags and description (2026-12-06, the help review).
+    h.get_by_label("8  Tags and description");
+    h.get_by_label("9  Applies to");
     // A row by its structure (an alignment's name may hold "T3 · " too).
     macro_rules! node {
         ($id:expr, $act:ident) => {{

@@ -32,26 +32,40 @@ end. A jumper's helping strings are not checked yet.
 
 The string's **axial force** \\( N \\) as solved — the tension along it
 in the solve — against its **maximum
-load** \\( N_{max} \\) (`max_load`; a string of two legs: each leg's):
+load** \\( N_{max} \\) (`max_load`; a string of two legs: each leg's)
+divided by the rule's **strength factor** \\( \gamma_M \\)
+(`strength_factor`; none: 1):
 
-\\[ \text{usage} = \frac{N}{N_{max}}, \qquad \text{pass: } N \le N_{max} \\]
+\\[ N_{lim} = \frac{N_{max}}{\gamma_M}, \qquad \text{usage} = \frac{N}{N_{lim}} = \frac{\gamma_M N}{N_{max}}, \qquad \text{pass: } N \le N_{lim} \\]
 
-A string without a maximum load is not checked for its load (the notes
-count them).
+The **Limit** shown is \\( N_{lim} \\); *From* says *string / 2* for
+\\( \gamma_M = 2 \\). The same factor divides every force rating the rule
+checks: a post's cantilever, compression and tension ratings, and the
+compression a suspension string may take before it fails for uplift
+(**Decision (2026-12-06):** "Unless it's very critical go ahead
+with recommendations"; optional data, a design-code
+plugin's preset may set it; at least 1). A string without a maximum
+load is not checked for its load (the notes count them).
 
-**NOT ON THE SAFE SIDE — no strength factor.** \\( N \\) is the weather
-case's load as solved: unfactored unless the weather case itself carries
-the code's load factors. \\( N_{max} \\) is compared as given. EN
-50341-1:2001, 10.7 (*Mechanical requirements*, p. 132) applies a partial
-factor for the material \\( \gamma_M \\) of at least 2.0 to the
-insulator's specified mechanical failing load (empirical approach). What
-is left out: that factor. Why it can be unsafe: given the specified
-mechanical load as `max_load`, a string loaded to 100 % passes at half
-the margin the code asks for. What makes it safe: give `max_load` as the
-failing load divided by the factor your code asks for (for EN 50341-1,
-the specified mechanical load / 2.0), or use a design-code plugin whose
-weather cases carry the factors on the loads. The same holds for the
-post insulators' ratings
+**NOT ON THE SAFE SIDE — a rule without a strength factor.** \\( N \\) is
+the weather case's load as solved: unfactored unless the weather case
+itself carries the code's load factors. Without a strength factor
+\\( N_{max} \\) is compared as given. EN 50341-1:2001, 10.7 (*Mechanical
+requirements*, p. 132) applies a partial factor for the material
+\\( \gamma_M \\) of at least 2.0 to the insulator's specified mechanical
+(or electro-mechanical) failing load (empirical approach; a higher
+value may be specified in the project specification; with the general
+approach the national annexes may give other values, lower ones too).
+*What is left out:* that factor. *Why it can be unsafe:* given the
+specified mechanical failing load as `max_load`, a string loaded to
+100 % passes with no margin against its failing load, where the code
+asks for twice that load before it fails. Every result says so above
+the table (*NOT ON THE SAFE SIDE — no strength factor (…)*, naming the
+rules; `ohl strings` prints it as a warning). *What makes it safe:* give
+the rule its strength factor (for EN 50341-1, 2.0 or the project's), or
+`max_load` already divided by it, or use a design-code plugin whose
+preset sets the factor or whose weather cases carry the factors on the
+loads. The same holds for the post insulators' ratings
 ([Post insulators › Its ratings checked](post-insulators.md#its-ratings-checked)).
 
 **Post insulators** (with *load*): a fixed post's cantilever load (the
@@ -111,5 +125,11 @@ check's purpose is the strings' loads against their resistance.
 
 Unit tests in `crates/ohl-clearance` (`strings`): load, swing and
 uplift on an example line, the voltages taken by each section, string
-rules read from a rule file, a post checked against its ratings; the
-window's tests in `crates/ohl-app` (`string_checks`).
+rules read from a rule file, a post checked against its ratings, the
+strength factor dividing every rating (`the_strength_factor_divides_every_rating`:
+a string rated 1.5 times its load passes without a factor and fails
+with 2.0, the post's cantilever likewise, the swing rows unchanged, the
+warning only without a factor); the window's tests in `crates/ohl-app`
+(`string_checks`, and `string_checks_say_when_no_strength_factor_is_applied`:
+the warning above the results, gone with a factor of 2, the limits
+halved).

@@ -113,7 +113,9 @@ checks](clearances.md#the-two-measures), which take every subconductor
 of a bundle; or read the **between
 the axes** value less the two bundles' radii (half the spacing plus the
 wire's radius, for a two-wire bundle; the circle through the
-subconductors' axes plus the wire's radius, in general).
+subconductors' axes plus the wire's radius, in general). Since
+2026-12-06 the result's details say so with every Wire to wire
+measurement.
 
 ## Clearance at a point
 
@@ -126,26 +128,35 @@ At the point clicked:
   (no farther triangle can be nearer), the closest point on a triangle
   found exactly — less the radius; the smallest over the subconductors.
 
-Exact at the point. Along the whole span (on the click):
+Exact at the point. Along the whole span (on the click; decided
+2026-12-06: as the clearance checks measure it):
 
-- **smallest vertical along the span** and **smallest shortest along
-  the span**: the same two values at each of the span's solved points,
-  taken on the wire's **axis** less its radius, the smallest kept.
+- **smallest vertical along the span**: the lowest subconductor of each
+  piece of the solved wire (measured vertically on the sloping piece),
+  at every place where the piece crosses an edge of the ground's
+  triangles in plan and at its ends — the highest ground under a
+  straight piece is at one of them, so the smallest is exact for the
+  straight pieces — less the wire's radius;
+- **smallest shortest along the span**: every subconductor sampled every
+  \\( s \le 0.5 \\) m along each piece, each sample's nearest point of
+  the ground surface found exactly; the smallest sample distance
+  \\( D \\) lowered to \\( \sqrt{D^2 - (s/2)^2} \\), a lower bound of
+  the distance from the straight piece
+  ([Clearance](../user-guide/terrain.md#clearance)), less
+  the wire's radius.
 
-**NOT ON THE SAFE SIDE — the values along the span.** *What is left
-out:* (1) a bundle's subconductors are not taken apart along the span:
-the axis is used; (2) only the solved points are measured, not the wire
-between them. *Why it can be unsafe:* (1) the lowest subconductor of a
-bundle hangs below its axis by up to half the bundle's height (for a
-four-wire bundle of 0.4 m spacing, about 0.2 m; turned or in wind, as it
-lies), so the value can be larger than the true clearance by that much;
-(2) between two points the wire can come nearer to a ground that rises
-between them. The details say "a bundle's subconductors not apart —
-simplification". *What makes it safe:* use the values **here** at the
-lowest point of the span (they take every subconductor), or the
-[vertical](../user-guide/vertical-clearances.md) and
-[radial clearance](../user-guide/radial-clearances.md) checks, which
-take every subconductor and the whole span with their search distances.
+Both less, besides, the most the wire lies off its solved polyline (the
+solver's bound), so the curve between two solved points is covered:
+the values are those of the [vertical](../user-guide/vertical-clearances.md)
+and [radial clearance](../user-guide/radial-clearances.md) checks with
+a distance of 0 (`ohl_clearance::checks::ground_check`). The wire's
+radius is the one **as solved**: iced in a case with ice (the values
+**here** take the bare wire's — said in the details when they differ).
+**Conservative:** the polyline's bound is taken off in full, and the
+shortest's sampling bound. Before 2026-12-06 the values along the span
+were taken on the bundle's axis at the solved points only — up to half
+the bundle's height plus what lies between the points too high; they
+can only be lower now, never higher.
 
 ## Wire to object
 
@@ -168,7 +179,10 @@ sheds); the bundle's subconductors are taken apart only at the closest
 point, as in [Wire to wire](#wire-to-wire). *What makes it safe:* take
 off half the member's width (the insulator's shed radius) by hand, or
 use the [internal clearance checks](internal-clearances.md), which
-measure to the members' and fittings' outlines.
+measure to the members' and fittings' outlines. Since 2026-12-06 the row
+to a structure is named **shortest distance to the centre lines** and
+the details carry this note (so does a distance from a point of a
+structure's lines, as Follow and snap measures it).
 
 ## Angle between points
 

@@ -474,6 +474,16 @@ pub fn default_path(file: &Path, spec: &str) -> PathBuf {
     file.with_file_name(format!("{stem} {tag}.ohl"))
 }
 
+/// The page and section the **Coordinate system: user guide ↗** (Define…)
+/// opens.
+pub const DEFINE_HELP: (&str, &str) = ("user-guide/coordinates", "coordinate-system-define");
+/// The page and section the **Coordinate system calculator: user guide ↗**
+/// opens.
+pub const CALCULATOR_HELP: (&str, &str) =
+    ("user-guide/coordinates", "coordinate-system-calculator");
+/// The page and section the **Reproject project: user guide ↗** opens.
+pub const REPROJECT_HELP: (&str, &str) = ("user-guide/coordinates", "reproject-project");
+
 /// The coordinate system windows and the reprojection running.
 #[derive(Debug, Default)]
 pub struct Windows {
@@ -518,6 +528,7 @@ impl Windows {
                          (imports and exports in other systems, longitude and latitude, \
                          reprojecting).",
                     );
+                    crate::help::guide_button(ui, "Coordinate system", DEFINE_HELP);
                     ui.label(format!("Now: {}", ohl_crs::describe(&model.line.crs)));
                     ui.label(format!(
                         "Height datum now: {}",
@@ -613,6 +624,7 @@ impl Windows {
                 .open(&mut open)
                 .default_width(760.0)
                 .show(ctx, |ui| {
+                    crate::help::guide_button(ui, "Coordinate system calculator", CALCULATOR_HELP);
                     let before = (
                         c.from.spec.clone(),
                         c.to.spec.clone(),
@@ -698,6 +710,7 @@ impl Windows {
                          is not changed. Orthophotos are left out: import them again in the new \
                          system.",
                     );
+                    crate::help::guide_button(ui, "Reproject project", REPROJECT_HELP);
                     ui.label(format!("From: {}", ohl_crs::describe(&model.line.crs)));
                     if from.is_err() {
                         ui.colored_label(
