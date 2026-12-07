@@ -442,6 +442,11 @@ pub struct SectionForm {
     pub calculation: ohl_line::condition::Calculation,
     /// Its weather case groups ([`ohl_line::Section::weather_groups`]).
     pub weather_groups: Vec<String>,
+    /// Its display cases, by name ([`ohl_line::Section::display_cases`]).
+    pub display_cases: Vec<String>,
+    /// Its display temperature, °C
+    /// ([`ohl_line::Section::display_temperature_c`]).
+    pub display_temperature_c: Option<f64>,
     /// Its local winds ([`ohl_line::Section::wind_factors`]).
     pub wind_factors: Vec<ohl_line::SpanWind>,
     /// Its local ice ([`ohl_line::Section::ice_factors`]).
@@ -598,8 +603,9 @@ impl Form {
         extra: &mut FormExtra<'_>,
     ) -> Option<Outcome> {
         let mut out = None;
-        let (what, more, tool) = self.intro();
-        crate::tool_ui::intro_of(ui, what, more, tool);
+        let (what, more, _) = self.intro();
+        let (page, anchor) = self.guide();
+        crate::tool_ui::intro(ui, what, more, (&page, &anchor));
         match self {
             Form::Structure(f) => {
                 if structure_ui(ui, f, model, extra) {
@@ -636,6 +642,27 @@ impl Form {
             None => {}
         }
         out
+    }
+
+    /// The manual's section of this window (page, anchor): an object's
+    /// window opened by Edit (or Properties) its own subsection of the
+    /// Edit tool, where its every field is explained (help pages' pattern
+    /// § 1: the section a window opens describes that window); a new
+    /// object's window its tool's section.
+    pub fn guide(&self) -> (String, String) {
+        let edit = |anchor: &str| ("user-guide/tools-general".to_owned(), anchor.to_owned());
+        match self {
+            // Properties › Placement…: the Add structure window's fields.
+            Form::Structure(f) if !f.new => crate::tool_ui::guide(crate::tools::Tool::AddStructure),
+            Form::String(f) if !f.new => edit(EDIT_GUIDE[0].1),
+            Form::Section(f) if !f.new => edit(EDIT_GUIDE[1].1),
+            Form::Jumper(f) if !f.new => edit(EDIT_GUIDE[2].1),
+            Form::Alignment(_) => edit(EDIT_GUIDE[3].1),
+            Form::Span(f) if f.editing.is_some() => edit(EDIT_GUIDE[4].1),
+            Form::Spacer(_) => edit(EDIT_GUIDE[5].1),
+            Form::Points(_) => edit(EDIT_GUIDE[6].1),
+            _ => crate::tool_ui::guide(self.intro().2),
+        }
     }
 
     /// The window's opening sentence, its longer help and the tool whose
@@ -747,6 +774,19 @@ impl Form {
         }
     }
 }
+
+/// The Edit tool's subsections of the objects' windows (page, anchor),
+/// in [`Form::guide`]'s order: a string's, a section's, a jumper's, an
+/// alignment point's, a span point's, a spacer's, a LiDAR point's.
+pub(crate) const EDIT_GUIDE: [(&str, &str); 7] = [
+    ("user-guide/tools-general", "edit-on-a-string"),
+    ("user-guide/tools-general", "edit-on-a-section-a-span"),
+    ("user-guide/tools-general", "edit-on-a-jumper"),
+    ("user-guide/tools-general", "edit-on-an-alignment-point"),
+    ("user-guide/tools-general", "edit-on-a-span-point"),
+    ("user-guide/tools-general", "edit-on-a-spacer"),
+    ("user-guide/tools-general", "edit-on-a-lidar-point"),
+];
 
 /// What a post insulator is (the Add post insulator window's help).
 pub(crate) const POST_HELP: &str = "A post insulator stands on a point of the structure — its \

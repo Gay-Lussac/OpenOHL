@@ -12,6 +12,11 @@ on the measuring tools: [Measuring](desktop-app.md#measuring).
 
 ## How the measuring tools work
 
+![What the measuring tools give: a distance with its horizontal and vertical parts, its bearing in plan from grid north and its elevation angle; a height above ground from the bottom of the wire's lowest subconductor; each point's station and offset (positive to the right) on an alignment; the angle at the second of three points; a wire measured to its surface](../images/tools/measure-tools.svg)
+
+*What the measuring tools give; how each value is computed:
+[Measurements](../theory/measurements.md).*
+
 1. Hold a measuring tool (the inventory, or Edit › Tools › Measure).
 2. Point in the 3D view or a cross-section: the point under the cursor
    is **marked and named** before you click (a wire, a structure, a LiDAR
@@ -27,7 +32,7 @@ on the measuring tools: [Measuring](desktop-app.md#measuring).
 
 | Clicked | The point measured |
 |---|---|
-| a wire (a span or a jumper) | the point of it clicked, in the weather case shown, measured to its **surface**: the subconductor nearest to the other end, less its radius |
+| a wire (a span or a jumper) | the point of it clicked, in the weather case shown, measured to its **surface**: the subconductor nearest to the other end, less its radius ([theory](../theory/measurements.md#the-points-picked)) |
 | a structure | its base |
 | a string (its set) | its wire point, as placed |
 | a LiDAR point or a survey point | the point |
@@ -42,7 +47,7 @@ measures between two points (Distance, Stations, Wire to wire, Wire to
 object) also gives the direction from the first point to the second:
 its **bearing in plan** (from grid north, clockwise, 0–360°; none for a
 point straight above the other) and its **elevation angle** (from the
-horizontal, up positive).
+horizontal, up positive) ([theory](../theory/measurements.md#direction-bearing-and-elevation)).
 
 ## The Measurements panel
 
@@ -53,14 +58,22 @@ opens with the first measurement, or from **Edit › Tools › Measurements
 panel**; **Dock as a panel** (📌 in its title bar) puts it beside the
 pages, as Properties.
 
-| Control | What it does |
-|---|---|
-| **Copy all** | All the measurements as tab-separated text, in full precision, on the clipboard. |
-| **Save CSV…** | The same as a CSV file. |
-| **Clear** | Empties the list (kept measurements stay in the project). |
-| **Others' measurements**, **Others' notes** | Ticked: those other users kept are shown, in the panel and in the views. Yours only (also in Edit › Tools › Display options). |
-| **Kept in the project** | The measurements and notes kept, each with its value as computed now, its kind and author, and **Delete** (undo brings it back). |
-| each measurement | Its kind, its value, and **Keep**, **Copy**, **Delete**; **details** folded under it (the latest open): every part of it, the points clicked with their coordinates, the weather case, how each end was taken. |
+| Control | Default | What it does |
+|---|---|---|
+| **User guide ↗** | — | This section. |
+| **Copy all** | — | All the measurements as tab-separated text, in full precision, on the clipboard. |
+| **Save CSV…** | — | The same as a CSV file. |
+| **Clear** | — | Empties the list (kept measurements stay in the project). |
+| **Others' measurements**, **Others' notes** | ticked | Ticked: those other users kept are shown, in the panel and in the views. Yours only (also in Edit › Tools › Display options). |
+| **Kept in the project** | — | The measurements and notes kept, each with its value as computed now, its kind and author, and **Delete** (undo brings it back). |
+| each measurement | — | Its kind, its value, and **Keep**, **Copy**, **Delete**; **details** folded under it (the latest open): every part of it, the points clicked with their coordinates, the weather case, how each end was taken. |
+
+The **details** of a measurement are its result rows (each tool's
+section below lists them, with their units). **Copy all**, **Copy** and
+**Save CSV…** write, per measurement, a line with its kind, the weather
+case and each point clicked with its coordinates, then one line per row
+(name, value in full, unit) and its notes; the measurements are
+separated by an empty line.
 
 **Keep** puts a measurement into the project:
 
@@ -84,11 +97,20 @@ tool on one changes its label or deletes it.
 **How to use it.** Hold **Distance**; click the first point, then the
 second.
 
-**What it gives**: the **distance**; its **horizontal** and **vertical**
-parts (second − first); along and across the alignment (both points on
-one alignment); the bearing and elevation angle. A wire is measured to
-its surface (its axis when its wire type is not in the library — the
-details say which).
+**What it gives** ([theory](../theory/measurements.md#distance)):
+
+| Row | Unit | What it is |
+|---|---|---|
+| distance | m | first point to second (a wire: to its surface) |
+| horizontal | m | its part in plan |
+| vertical (second − first) | m | its height part, up positive |
+| along *alignment* (both on one alignment) | m | the difference of their distances along it |
+| across (offset change) | m | the change of their offsets from it |
+| bearing in plan (from grid north, clockwise) | ° | of the line from the first point to the second, 0–360 (none for one point straight above the other) ([theory](../theory/measurements.md#direction-bearing-and-elevation)) |
+| elevation angle (from the horizontal, up +) | ° | of the same line |
+
+A wire is measured to its surface (its axis when its wire type is not in
+the library — the details say which).
 
 ## Height above ground
 
@@ -98,10 +120,15 @@ it.
 **How to use it.** Hold **Height above ground**; click a point — a wire,
 a LiDAR point, a structure, or anywhere. One click.
 
-**What it gives**: the **height above ground**, the **point height** and
-the **ground height**. A wire is taken at the bottom of its lowest
-subconductor. The ground is the project's ground surface, the one the
-checks use. With no ground surface under the point, the details say so.
+**What it gives** ([theory](../theory/measurements.md#height-above-ground)):
+
+| Row | Unit | What it is |
+|---|---|---|
+| height above ground | m | the point less the ground straight under it |
+| point height | m | the point (a wire: the bottom of its lowest subconductor) |
+| ground height | m | the project's ground surface there, the one the checks use |
+
+With no ground surface under the point, the details say so.
 
 ## Stations
 
@@ -109,10 +136,19 @@ checks use. With no ground surface under the point, the details say so.
 
 **How to use it.** Hold **Stations**; click two points.
 
-**What it gives**: each point's **station** and **offset** on the
-nearest alignment; the difference **along** it (both on one alignment;
-on two alignments the details say there is no station difference); the
-**straight** distance in plan; the bearing and elevation angle.
+**What it gives** ([theory](../theory/measurements.md#stations)):
+
+| Row | Unit | What it is |
+|---|---|---|
+| along *alignment* (both on one alignment) | m | the distance along it between them (a station equation between them: said, as it differs from their stations' difference) |
+| first: station on *alignment*, first: offset | m | the first point's station as shown (start station and equations) and its offset, right of the direction of stationing positive |
+| second: station on *alignment*, second: offset | m | the same for the second point |
+| straight, in plan | m | the horizontal distance between them |
+| bearing in plan (from grid north, clockwise) | ° | of the line from the first point to the second, 0–360 (none for one point straight above the other) ([theory](../theory/measurements.md#direction-bearing-and-elevation)) |
+| elevation angle (from the horizontal, up +) | ° | of the same line |
+
+On two alignments the details say there is no station difference; a
+point near no alignment, *no alignment*.
 
 ## Wire to wire
 
@@ -123,12 +159,25 @@ whole spans.
 jumper), then another. Both clicks must be on wires (the status bar says
 so otherwise).
 
-**What it gives**: the **shortest distance** between the two spans as
-solved in the weather case shown — every segment of one against every
-segment of the other, exact on the solved wires — to their surfaces;
-the distance **between the axes**; its horizontal and vertical parts;
-the **angle from the vertical**; the bearing and elevation angle of that
-shortest line. Where you clicked on the wires does not matter.
+**What it gives** ([theory](../theory/measurements.md#wire-to-wire)) — between the two
+spans as solved in the weather case shown, every segment of one against
+every segment of the other; where you clicked on the wires does not
+matter:
+
+| Row | Unit | What it is |
+|---|---|---|
+| shortest distance | m | between the two wires' surfaces |
+| between the axes | m | between their axes (bundle axes) |
+| horizontal, vertical (second − first) | m | the parts of the shortest line |
+| angle from the vertical | ° | of the shortest line (0: one wire straight above the other) |
+| bearing in plan (from grid north, clockwise) | ° | of the line from the first point to the second, 0–360 (none for one point straight above the other) ([theory](../theory/measurements.md#direction-bearing-and-elevation)) |
+| elevation angle (from the horizontal, up +) | ° | of the same line |
+
+*NOT ON THE SAFE SIDE (small)*: chords between solved points and a
+bundle's subconductors taken apart only at the closest place — said in
+the result's details, which point to the [radial
+clearance checks](radial-clearances.md) for design values
+([what it leaves out and what makes it safe](../theory/measurements.md#wire-to-wire)).
 
 ## Clearance at a point
 
@@ -138,17 +187,24 @@ and the smallest along its span.
 **How to use it.** Hold **Clearance at a point** (or right-click a span:
 **Measure the clearance**); click a wire. One click.
 
-**What it gives**
+**What it gives** ([theory](../theory/measurements.md#clearance-at-a-point)):
 
-- **shortest to the ground here** and **vertical clearance here**, at
-  the point clicked: the shortest distance to the ground surface (over
-  every triangle that can be nearer than the ground straight under it,
-  exact) and the vertical one, from the bottom of the lowest
-  subconductor;
-- on the click, **smallest vertical along the span** and **smallest
-  shortest along the span**, at its solved points (the wire's axis less
-  its radius: a bundle's subconductors are not taken apart there — a
-  simplification, said in the details).
+| Row | Unit | What it is |
+|---|---|---|
+| shortest to the ground here | m | at the point clicked, from each subconductor's surface to the nearest point of the ground surface (every triangle that can be nearer than the ground straight under it, exact) |
+| vertical clearance here | m | at the point clicked, from the bottom of the lowest subconductor straight down |
+| smallest vertical along the span | m | the smallest vertical clearance over the whole span: the lowest subconductor, at every edge of the ground's triangles under each piece of the solved wire, as the [vertical clearance check](vertical-clearances.md) measures it |
+| smallest shortest along the span | m | the smallest shortest distance over the whole span: every subconductor every 0.5 m with the sampling bound, as the [radial clearance check](radial-clearances.md) measures it |
+
+**The two values along the span** (since 2026-12-06) take every
+subconductor between the solved points too, less the wire's radius as
+solved (iced in a case with ice) and the most the wire lies off its
+solved points — the same numbers as the clearance checks with a
+distance of 0 ([theory](../theory/measurements.md#clearance-at-a-point)).
+Before, they were taken on the bundle's axis at the solved points only
+(up to half the bundle's height too high). On the example line (single
+wires, no ice) they are lower by the polyline's bound and what lies
+between the solved points: millimetres.
 
 A measurement, not a check: no rule, no limit. For checks see [Vertical
 clearances](vertical-clearances.md) and [Radial
@@ -163,11 +219,24 @@ a point.
 jumper), then a structure or a point (a LiDAR or survey point, the
 ground).
 
-**What it gives**: the **shortest distance** from the whole span, as
-solved in the case shown, to the structure's lines (its members, else
-its stick drawing, and its strings) or to the point, to the wire's
-surface; between the axes; its horizontal and vertical parts; the angle
-from the vertical; the bearing and elevation angle.
+**What it gives** ([theory](../theory/measurements.md#wire-to-object)) — from the whole
+span as solved in the case shown to the structure's lines (its members'
+centre lines, else its stick drawing, and its strings) or to the point:
+
+| Row | Unit | What it is |
+|---|---|---|
+| shortest distance to the centre lines (a structure), shortest distance (a point) | m | from the wire's surface to the structure's centre lines or to the point |
+| between the axes | m | from the wire's axis |
+| horizontal, vertical (second − first) | m | the parts of the shortest line |
+| angle from the vertical | ° | of the shortest line |
+| bearing in plan (from grid north, clockwise) | ° | of the line from the first point to the second, 0–360 (none for one point straight above the other) ([theory](../theory/measurements.md#direction-bearing-and-elevation)) |
+| elevation angle (from the horizontal, up +) | ° | of the same line |
+
+*NOT ON THE SAFE SIDE*: a structure's members and strings are taken as
+their centre lines, without their width — the row says *to the centre
+lines* and the details say what that leaves out (since 2026-12-06;
+[what it leaves out and what makes it
+safe](../theory/measurements.md#wire-to-object)).
 
 ## Angle between points
 
@@ -177,10 +246,17 @@ others.
 **How to use it.** Hold **Angle between points**; click three points —
 the **second is the vertex**.
 
-**What it gives**: the **angle at the second point** between the lines
-to the first and the third (0–180°); the same **angle in plan**; each
-arm's length, bearing and elevation angle. Both arms are drawn. A wire
-is taken at the point of its axis clicked (not its surface).
+**What it gives** ([theory](../theory/measurements.md#angle-between-points)):
+
+| Row | Unit | What it is |
+|---|---|---|
+| angle at the second point | ° | between the lines to the first and the third, 0–180 |
+| angle in plan | ° | the same, seen from above (none when an arm is vertical) |
+| first arm (second to first), second arm (second to third) | m | their lengths |
+| first arm: bearing in plan, first arm: elevation angle (and the second's) | ° | each arm's direction from the vertex |
+
+Both arms are drawn. A wire is taken at the point of its axis clicked
+(not its surface).
 
 ## Follow and snap
 
@@ -208,12 +284,21 @@ the object — to find the closest vegetation or building along a span.
 
 **The panel**
 
-| Field | What it does |
-|---|---|
-| **Following …** | The object followed (or *Click the object to follow*), and what was found. |
-| **Snap to the LiDAR classes** | A tick per class of the point cloud, with its count. Ticked at first: those shown, except the line's own (conductors, shield wires, insulators, structures, by their roles in the class scheme) and noise. |
-| **Search within** | The search radius around the object, m (30 m at first). Nothing of the classes within it: it says so, never a farther point. |
-| **Another object** | Lets go of the object, to click another. |
+| Control | Unit | Default | Allowed | What it does — and what it changes |
+|---|---|---|---|---|
+| **User guide ↗** | — | — | — | This section. |
+| **Following …** | — | *Click the object to follow* | — | The object followed, and under it what was found (or why nothing: loading, none within reach). |
+| **Snap to the LiDAR classes**: a tick per class (its count) | — | those shown, except the line's own (conductors, shield wires, insulators, structures, by their roles in the class scheme) and noise | the classes of the point cloud | The classes the nearest point is taken from: a class left out is never measured to. |
+| **Search within** | m | 30 | 1 – 200 | The search radius around the object: nothing of the classes within it, it says so — never a farther point. Larger: more points read (in the background), farther points found. |
+| **Another object** (an object followed) | — | — | — | Lets go of the object, to click another. |
+
+The measurement under the cursor (and the one kept by a click) is a
+measurement as in the panel: **distance** to the wire's surface, its
+parts, bearing and elevation ([theory](../theory/measurements.md#follow-and-snap));
+a structure is taken as its members' centre lines (*NOT ON THE SAFE
+SIDE*, [as Wire to object](../theory/measurements.md#wire-to-object)):
+the status bar says *from the centre lines* and the measurement's
+details carry the note, kept with it.
 
 **Keys.** **N** jumps to the **closest spot of the whole object** (kept
 until the cursor moves). **Escape** lets go of the object.
@@ -241,6 +326,13 @@ the project for everyone working on it.
    **Note** window opens in the middle of the screen, ready to type.
 3. Type the note, then **Keep** (Enter). **Cancel** (Escape) writes
    nothing.
+
+| Control | Default | Allowed | What it does |
+|---|---|---|---|
+| **User guide ↗** | — | — | This section. |
+| the text | empty, ready to type | free text, not empty (**Keep** greyed until typed: *Type the note first*) | The note, drawn where it is attached. |
+| **Keep** (Enter) | — | — | Keeps it in the project (one step) and opens the Measurements panel. |
+| **Cancel** (Escape) | — | — | Writes nothing. |
 
 **Good to know**
 

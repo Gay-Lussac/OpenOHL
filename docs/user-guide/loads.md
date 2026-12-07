@@ -316,51 +316,18 @@ A line of many short sections between strain structures takes about as many line
 
 ### The Load cases library, a form
 
-Line › Structures › **Load cases…** (until 2026-11-15 Line › Criteria › Load cases library) shows the file as a **form** (**Request:** "design it so that it's easy to understand and use for a human"; built, in active development, not approved yet): the cases on the left — **Add** (the first weather case, every factor 1), **Duplicate**, **Delete** (its hover names the structure groups ticking the case and its own list when it picks structures: deleted, their structures are not checked in it, said in the usage and the Structures table), **Rename** (2026-11-14: in a project, one change of the project — the case renamed in the file, comments kept, and in every structure group ticking it and in its own list, undone as one; with unsaved changes on the page, save or discard them first; a file outside a project: the file only), **Add the default cases…** (2026-11-15: OpenOHL's default load cases the file lacks, [below](#the-default-load-cases)) (a case that does not check is marked ⚠) — and the case picked on the right, in plain sections:
-
-1. **Weather** — the weather case, picked from the project's weather cases only (a case naming another says so in red), and the wires' condition (as strung, after creep, after the heaviest load, the one that sags more; *as strung* is the default, said in grey).
-2. **Wind on the wires** — shown only when the weather case has wind: *as the weather case* (with its direction, e.g. *as the weather case: from the right (90°)*, or its angle), *from the left* or *from the right* (`wind_from`); below, greyed, the direction the wires take in the case (*The wires: from ahead (0°)*), with the case's own wind direction when it gives one (version 7, edited in Fields (expert); it replaces the side) and a set of directions when it gives one.
-3. **Wires removed and wires broken** — per section of the line (open when the line has four or fewer, else click its name): **removed (not strung)** — a construction state, every span of that section left out, it puts no load anywhere — and, for a real break, a tick per span (*S1 span 2 (T2–T3) broken*; several break together) or **every span broken, one at a time** (its cost in the hover: one solve per span), with the **set checked** when the section has several sets. A section with a broken span cannot be removed too (its tick greyed).
-4. **Ice and wind on single spans** — the case's rules (version 8, [below](#version-8-ice-and-wind-on-single-spans-casespans)), one row each: *spans behind*, *spans ahead* or *spans both sides*, *all* or how many *next to it*, *every wire*, *phases* or *earth wires*, *either side*, *left of the centre* or *right of the centre*, the factors *ice ×* and *wind ×* and *+ own weight ×* (at their defaults, 1, 1 and 0, in grey), **Delete rule**; under each row *only sets* and *only circuit*, and the rule in words, greyed (*back spans, wires left: ice × 1, wind × 1*); **Add a rule** and **both ways** (`mirror`, ticked by default). Under them, greyed, how many cases it is solved as and its time on the line open: *Solved as 2 case(s); each takes 3 line solves at calculation level 2 (3 at level 3 and 4: one per structure) instead of one. Time: about 6 times a uniform case's*.
-5. **Wind on the structures** — *off*, *the weather case's* (its pressure shown) or *own pressure* (Pa); the direction: *as the wires* (with the direction the wires actually take in the case: *as the wires: from ahead (0°)* for the default case with the wind from ahead — the case's wind direction, else the weather case's at an angle, else across from the side; decided 2026-11-15: never a fixed side), *from the left*, *from the right*, *from ahead*, *from behind* or *at an angle* with its degrees (since 2026-11-15 in the program's convention: 0° from ahead, 90° from the right, clockwise; an angle read from an older file is shown converted and kept as read until changed); *own factor* (else the transverse one).
-   The values the case does not give are shown greyed beside: the weather case's pressure (*600 Pa (the weather case's)*), the factor (*× 1.4 (the transverse factor)*), and the design pressure on the bodies (*= 840 Pa on the bodies*).
-6. **Ice and snow on the structures** — ice *default* (the structures' local ice when the case takes the local conditions and its weather case has ice, else none), *none* (not even the local ice), *the structures' local ice*, *the wires' ice* (the weather case's thickness, version 6) or *a thickness* (mm); *factor on the thickness* (version 6, any of them; unticked 1); with *own density* (else the weather case's; when it gives none the form says a density is needed); **Snow on the structures** with μ, C_e and C_T (0.8, 1.0, 1.0 by default; the hover cites SIA 261:2014 5.3.4, 5.2.4 and 5.2.5, and says that μ = 0.8 for a pylon's horizontal surfaces is an assumption the engineer is to confirm). What applies is shown greyed under the choice: for *default*, *default: each structure's local ice — T3 20.0 mm (1 of 8 structure(s); …)* or *default: none here — the case does not take the local conditions*; for the local ice, each structure's; for the wires' ice and a thickness, the thickness after the factor; the factor *× 1 (none given: 1)* and the density (*913 kg/m³ (the weather case's)*, or *(glaze ice, the weather case gives none)* with the wires' ice) as greyed fields; with snow, μ, C_e and C_T in grey while not given, their product and each structure's snow on the ground and snow load (*s_k per structure (Structures table): T3 s_k 2.00 kN/m², q 1.60 kN/m²*).
-7. **Factors** — vertical, transverse, longitudinal and the strength factor φ (at 1, no factor, the number in grey); **Use local conditions** (what it takes and its cost in the hover).
-8. **Tags and description**.
-9. **Applies to** — which structures of the line take the case, how each gets it, and ticks to change it right there ([below](#applies-to-which-structures-take-the-case)).
-
-**Greyed values show what applies** (decided 2026-11-15: "the default should show what the value is even if greyed out for example the ice and snow on the structure or the wind factor"; built, in active development, not approved yet). Where a case gives no value — an *own …* box unticked, a *default* choice, a factor left at 1 — the form shows the value that applies, in grey, with where it comes from. Each is computed by the same function the loads use (the wind on the bodies, the ice on each structure, its density, the snow factor), so what is shown is what is computed. A greyed field is not editable: tick its *own …* box to give a value, which then starts from the value shown. The snow's μ, C_e, C_T and the load factors are typed over directly (typing the default back gives none again).
+Line › Structures › **Load cases…** shows the file as a form: the cases
+on the left, the case picked on the right in nine sections (weather,
+wind on the wires, wires removed and broken, ice and wind on single
+spans, wind on the structures, ice and snow on the structures, factors,
+tags and description, applies to). Every control, its default, range and
+effect: [The Load cases library](load-case-library.md).
 
 #### Applies to: which structures take the case
 
-*Built, in active development, not approved yet* (decided 2026-11-15: "manual should always be available where load cases rules are defined and on which pylon they apply with a list of them. Not per type but per position: if 2 pylons are the same type they can still get different load cases based on the location").
-
-- **The summary**: *Taken by 5 of 8 structure(s): T1, T2, …* — or, in the warning colour, *No structure takes this case: it gives no loads and no check anywhere* (a case naming nothing is said, never silent).
-- **The list**: every structure of the line, in the line's order, one row each — its id, its station on its alignment, its type, and **how it gets the case**:
-
-| The row says | Meaning |
-|---|---|
-| `in no group: every case` | in no [structure group](load-cases-per-group.md): it takes every case of the library |
-| `group angle by rule (line angle 10–30°)` | a group ticking the case holds it by a rule of the group (type, line angle, station, dead end) |
-| `group crossing (picked)` | a group ticking the case holds it picked by hand |
-| `picked here` | picked in the case's **own list** (below): it takes the case on top of its groups' cases |
-| `excluded here (else: …)` | excluded in the case's own list: it does **not** take the case, whatever its groups give; *else* says how it would get it |
-| `not taken: its groups suspension do not tick it` | it is in groups, none of which gives the case |
-
-The row is ticked when the structure takes the case. The list is a tick list as elsewhere in OpenOHL: a **search** field filtering the rows (by id, station, type or the *how* text: type `rule` or a group's name), **All**, **None** and **Invert** acting on the rows shown, a press dragged across rows giving them all one state, shift-click for a range.
-
-- **Tick a structure** that does not take the case: it is **picked** in the case's own list and takes the case on top of its groups' cases. Its groups and their other cases are not touched.
-- **Untick a structure** that takes the case:
-  - picked here only: it is **taken out** of the own list;
-  - taken through a group (by a **rule**, or picked in that group) or by being in no group: it is **excluded** in the case's own list — exactly this case leaves it, nothing else (its groups and their rules unchanged). The status line says how it took the case: *T5 excluded here (it took it: group angle by rule (line angle 10–30°)) — change the rule in Load cases per group, or keep the exclusion*. To take it out for good, change the rule in Line › Structures › [Load cases per group…](load-cases-per-group.md#5-rules-optional) instead.
-- **Add the N selected** / **Remove the N selected** do the same for the structures selected in the Structures table or a view (Shift or Cmd/Ctrl + click for several).
-- Below the list: *Its own list: 2 picked here (T2, T4), 1 excluded (T5) — also in Line › Structures › Load cases per group as "wind (own list)"*.
-
-Each change — a click, a drag across rows, All, None, Invert, Add, Remove — is **one step of Edit › Undo**, a change of the line (not of the `.ohllc` file: no Save needed). Nothing is solved again: the case is solved once for the whole line. A case added on the page but not saved yet cannot be given to structures (*Save the file first*: structures take a case by its saved name). A library file that is not the one the line uses shows no list (its cases are not the line's). Read-only, the list is shown greyed.
-
-**Two structures of the same type** take different cases simply by ticking one and not the other: the per-type rule of a group is only an optional automatic helper.
-
-The form writes the file with OpenOHL's own writer, at the lowest version its cases need (a file using nothing of version 4 stays at its version); **Save** keeps it — in a project, one change of the project, undone as one. A file written from the form keeps no comments: **Fields (expert)** edits the file's fields as before (comments kept). Why the file does not check is said above the case, in a box of its own height.
+The case's structures, how each gets the case and ticks to change it
+right there: [The Load cases library › Applies
+to](load-case-library.md#9-applies-to).
 
 ### Use local conditions: one rule
 

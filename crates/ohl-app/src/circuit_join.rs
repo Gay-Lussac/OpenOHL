@@ -236,6 +236,13 @@ impl CircuitJoin {
     }
 }
 
+/// The page and section its **Join two conductor paths: user guide ↗**
+/// opens.
+pub const HELP: (&str, &str) = (
+    "user-guide/join-conductor-paths",
+    "join-two-conductor-paths",
+);
+
 /// What the user chose in the window this frame.
 pub enum Outcome {
     /// Still open.
@@ -263,6 +270,7 @@ pub fn window(ctx: &egui::Context, join: &mut CircuitJoin) -> Outcome {
         .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
         .show(ctx, |ui| match join.step {
             Step::Warn => {
+                crate::help::guide_button(ui, "Join two conductor paths", HELP);
                 ui.heading("You are trying to connect 2 different conductor paths");
                 ui.add_space(4.0);
                 ui.label(format!(
@@ -292,6 +300,7 @@ pub fn window(ctx: &egui::Context, join: &mut CircuitJoin) -> Outcome {
                 });
             }
             Step::Choose => {
+                crate::help::guide_button(ui, "Join two conductor paths", HELP);
                 ui.label("Choose the conductor path that stays. The other one's sections take its circuit name, phase and system.");
                 ui.add_space(6.0);
                 let sides = join.sides.clone();

@@ -31,6 +31,10 @@ use crate::selection::Selection;
 /// What its results are computed from ([`crate::revision`]).
 pub(crate) const USES: crate::revision::Uses = crate::revision::Uses::LINE;
 
+/// The window's page and section of the manual, opened by its **String checks:
+/// user guide ↗** (help pages' pattern § 1).
+pub const HELP: (&str, &str) = ("user-guide/string-checks", "string-checks");
+
 /// Its **Use local conditions**: the wind taken, the check's name for
 /// the run times, what the wind is for.
 const LOCAL: (ohl_line::local::Purpose, &str, &str) = (
@@ -377,6 +381,7 @@ impl StringChecksWindow {
                 );
                 match tab {
                     check_ui::Tab::Setup => help::body(ui, "string-checks-window", |ui| {
+                        crate::help::guide_button(ui, "String checks", HELP);
                         check_ui::section(ui, 1, "What it checks", None);
                         help::explain(
                             ui,
@@ -385,7 +390,9 @@ impl StringChecksWindow {
                             "Run solves the line in each weather case of the rules and takes every \
                              string as solved, at every point of the sections of the rule's kind \
                              and voltages. Load: its axial force against its own maximum load (the \
-                             string's, else its insulator's). Own swing: its swing from straight \
+                             string's, else its insulator's) divided by the rule's strength factor \
+                             — none given: 1, the rating as given, NOT ON THE SAFE SIDE for a \
+                             failing load and said above the results. Own swing: its swing from straight \
                              down, across and along the line, against its own swing limits; the \
                              rule's swing limits are checked besides where the rule gives them. \
                              Uplift: a suspension string fails when it goes slack, or is pushed \
@@ -569,6 +576,11 @@ impl StringChecksWindow {
                             }
                         });
                         ui.end_row();
+                        // Decided 2026-12-06: optional; none is 1, said
+                        // in the results.
+                        ui.label("Strength factor");
+                        changed |= strength(ui, &mut r.strength_factor);
+                        ui.end_row();
                     });
                 changed
             });
@@ -659,6 +671,12 @@ impl StringChecksWindow {
         {
             out.go = Some(Selection::Structure(r.structure.clone()));
         }
+        // No strength factor (decided 2026-12-06): said above the
+        // results, not folded, while a rule compares a load with a
+        // rating as given.
+        if let Some(w) = report.report.strength_warning(&report.rules) {
+            ui.label(egui::RichText::new(w).color(ui.visuals().warn_fg_color));
+        }
         // What was assumed and left out, folded above the table.
         check_ui::notes_fold(ui, "string-check-rows", &report.report.notes);
         // Every row, sorted, filtered, grouped by the user; a row clicked
@@ -741,10 +759,7 @@ fn table_rows(report: &Report) -> Vec<check_ui::Row> {
                     Cell::text(r.measure.describe()),
                     value.bad(!r.pass),
                     limit,
-                    Cell::text(match r.source {
-                        Source::String => "string",
-                        Source::Rule => "rule",
-                    }),
+                    Cell::text(limit_from(r, rule)),
                     usage.bad(!r.pass),
                     Cell::text(if r.pass { "pass" } else { "fail" }).bad(!r.pass),
                 ],
@@ -752,6 +767,18 @@ fn table_rows(report: &Report) -> Vec<check_ui::Row> {
             )
         })
         .collect()
+}
+
+/// Where a row's limit comes from, in words: "string", "rule", or a
+/// rating divided by the rule's strength factor "string / 2".
+fn limit_from(r: &strings::StringRow, rule: &StringRule) -> String {
+    match (r.source, rule.strength_factor) {
+        (Source::Rule, _) => "rule".to_owned(),
+        (Source::String, Some(f)) if r.measure.is_force() && r.measure != Measure::Uplift => {
+            format!("string / {f}")
+        }
+        (Source::String, _) => "string".to_owned(),
+    }
 }
 
 /// A row's value against its limit, in words: "52.1 kN of 40.0 kN (130 %)",
@@ -775,6 +802,41 @@ fn against(r: &strings::StringRow) -> String {
         _ => format!("{:.1}° of {:.1}°", r.value, r.limit),
     }
 }
+
+/// The rule's optional strength factor (none: 1, the ratings as given);
+/// whether it changed.
+fn strength(ui: &mut egui::Ui, v: &mut Option<f64>) -> bool {
+    let mut changed = false;
+    ui.horizontal_wrapped(|ui| {
+        let mut on = v.is_some();
+        if ui
+            .checkbox(&mut on, "ratings divided by")
+            .on_hover_text(STRENGTH_HELP)
+            .changed()
+        {
+            *v = on.then_some(v.unwrap_or(2.0));
+            changed = true;
+        }
+        match v.as_mut() {
+            Some(x) => {
+                let r =
+                    crate::style::field(ui, egui::DragValue::new(x).range(1.0..=10.0).speed(0.05));
+                changed |= r.drag_stopped() || r.lost_focus();
+            }
+            None => {
+                ui.label(egui::RichText::new("none (1): NOT ON THE SAFE SIDE").weak());
+            }
+        }
+    });
+    changed
+}
+
+/// The strength factor's hover.
+const STRENGTH_HELP: &str = "The partial factor on the strings' and posts' mechanical \
+    ratings: every load limit (maximum load, cantilever, compression, tension, the compression \
+    limit for uplift) is the rating divided by it. Not ticked: 1, the ratings as given — NOT ON \
+    THE SAFE SIDE where they are failing loads (EN 50341-1:2001, 10.7: at least 2.0 on the \
+    specified mechanical failing load).";
 
 /// An optional angle typed in, degrees (empty: none); whether it changed.
 fn angle(ui: &mut egui::Ui, label: &str, v: &mut Option<f64>) -> bool {

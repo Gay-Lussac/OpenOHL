@@ -334,7 +334,7 @@ pub fn notes_of(
         let k = model.section_case(&section.id, case);
         let shapes = by_case.entry(k).or_insert_with(|| {
             let mut m = std::collections::HashMap::new();
-            for x in model.cases.get(k).into_iter().flat_map(|c| &c.shapes) {
+            for x in model.solved(k).into_iter().flat_map(|c| &c.shapes) {
                 m.entry(x.section.as_str()).or_insert(x);
             }
             m

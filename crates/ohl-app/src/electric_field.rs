@@ -67,6 +67,22 @@ pub struct Answer {
     pub gradient: Option<ohl_electrical::surface_gradient::SurfaceGradients>,
 }
 
+/// The results header's method: 2D, or 3D over the ground model the run
+/// actually took — the tiled floor or a plane under each point (decided
+/// 2026-12-06, the help review: it named the plane's images also after a
+/// run on the tiled floor).
+pub(crate) fn method_said(model: FieldModel, ground: &electric::GroundModel) -> &'static str {
+    match (model, ground) {
+        (FieldModel::TwoD, _) => "2D (infinite line charges over level ground)",
+        (FieldModel::ThreeD, electric::GroundModel::Tiled(_)) => {
+            "3D (the wires as solved, over a tiled conducting floor on the terrain)"
+        }
+        (FieldModel::ThreeD, electric::GroundModel::Plane) => {
+            "3D (the wires as solved, their images in a plane under each point)"
+        }
+    }
+}
+
 /// A duration in words (the magnetic window's).
 fn magnetic_duration(s: f64) -> String {
     crate::magnetic_field::views::duration(s)
@@ -440,9 +456,11 @@ impl ElectricFieldWindow {
                     ui.checkbox(&mut self.common.jumpers, "carry their phase's charge")
                         .on_hover_text(
                             "A jumper at a section's end at that section's charge per metre, as \
-                             solved in the weather case (3D). Off: left out (not conservative \
-                             near the structures). Jumpers not at a section's end are left out, \
-                             said",
+                             solved in the weather case (3D). Off: all left out — NOT ON THE \
+                             SAFE SIDE near the structures: left out is the jumpers' charge, so \
+                             their field near a structure (below a jumper, beside the tower) is \
+                             missing; what makes it safe is to keep them on (the default). \
+                             Jumpers not at a section's end are left out, said",
                         );
                     ui.end_row();
                     // Each span's charge along it (decided 2026-11-01: a
@@ -690,9 +708,11 @@ impl ElectricFieldWindow {
             rows.push(ResultRow {
                 kind: "Cut",
                 place: format!(
-                    "{} at {:.0} m{} (span {}–{})",
+                    "{} at station {:.0} m{} (span {}–{})",
                     c.alignment,
-                    c.station,
+                    // As shown along the alignment (its start station and
+                    // equations).
+                    model.line.stationing_of(&c.alignment).shown(c.station),
                     if c.angle_point { ", angle point" } else { "" },
                     c.from,
                     c.to
@@ -1304,7 +1324,10 @@ impl ElectricFieldWindow {
                 let why = if names.is_empty() {
                     Some("no weather case in the model".to_owned())
                 } else if circuits.is_empty() {
-                    Some("no circuit: assign the systems (Line › Electrical systems)".to_owned())
+                    Some(
+                        "no circuit: assign the systems (Line › Sections › Electrical systems)"
+                            .to_owned(),
+                    )
                 } else if !circuits
                     .iter()
                     .any(|c| self.voltage(model, c).is_some_and(|v| v > 0.0))
@@ -1679,10 +1702,7 @@ impl ElectricFieldWindow {
             ui.label(format!(
                 "In \"{}\"; {}; {} m above the ground{}",
                 answer.case,
-                match m.model {
-                    FieldModel::ThreeD => "3D (the wires as solved, images in the ground)",
-                    FieldModel::TwoD => "2D (infinite line charges over level ground)",
-                },
+                method_said(m.model, &answer.ground_model),
                 m.height,
                 m.limit_kv_m
                     .map_or(String::new(), |l| format!("; limit {l} kV/m"))
@@ -2074,3 +2094,27 @@ const CUTS_3D: field_common::MethodText = field_common::MethodText {
            tiles, or a plane under each point; 4 Model); the isolines drawn straight between \
            the points. Finer steps and wider cuts take longer (said beside them).",
 };
+
+#[cfg(test)]
+mod method_tests {
+    use super::*;
+
+    /// The results header names the ground the run took (decided
+    /// 2026-12-06, the help review).
+    #[test]
+    fn the_header_names_the_ground_model_used() {
+        let tiled = electric::GroundModel::Tiled(electric::TiledFloor::default());
+        let plane = electric::GroundModel::Plane;
+        let t = method_said(FieldModel::ThreeD, &tiled);
+        assert!(t.starts_with("3D") && t.contains("tiled"), "{t}");
+        assert!(!t.contains("plane"), "{t}");
+        let p = method_said(FieldModel::ThreeD, &plane);
+        assert!(
+            p.starts_with("3D") && p.contains("plane under each point"),
+            "{p}"
+        );
+        assert!(!p.contains("tiled"), "{p}");
+        assert!(method_said(FieldModel::TwoD, &tiled).starts_with("2D"));
+        assert!(method_said(FieldModel::TwoD, &plane).starts_with("2D"));
+    }
+}

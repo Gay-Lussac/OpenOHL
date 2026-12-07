@@ -197,6 +197,51 @@ pub fn open_section(page: &str, anchor: &str) -> Result<String, String> {
     Ok(format!("{} (section {anchor})", p.display()))
 }
 
+/// A window's or a page's **`title`: user guide ↗** (the help pages'
+/// guidelines, `docs/development/help-pages.md` § 1: every window opens
+/// its own page at its own section; the one form of the button in every
+/// window, decided 2026-12-06): opens the manual's page `guide.0` (e.g.
+/// `user-guide/spotting`) at section `guide.1`. Why it did not open is
+/// shown under it until the next click; what it opened, or why not, is
+/// kept ([`guide_outcome`]). When clicked: the same for a window's
+/// status line, as `(text, error)`; `None` otherwise.
+pub fn guide_button(ui: &mut egui::Ui, title: &str, guide: (&str, &str)) -> Option<(String, bool)> {
+    let id = guide_id(title);
+    let mut said = None;
+    if ui
+        .small_button(format!("{title}: user guide ↗"))
+        .on_hover_text(format!(
+            "Help › User guide: {title} — every setting, what it changes, and its theory"
+        ))
+        .clicked()
+    {
+        let r = open_section(guide.0, guide.1);
+        said = Some(match &r {
+            Ok(m) => (format!("user guide opened: {m}"), false),
+            Err(e) => (format!("The user guide did not open: {e}"), true),
+        });
+        ui.data_mut(|d| d.insert_temp(id, r));
+    }
+    if let Some(Err(e)) = ui.data(|d| d.get_temp::<Result<String, String>>(id)) {
+        crate::menu::error_label(
+            ui,
+            egui::RichText::new(format!("The user guide did not open: {e}")).small(),
+        );
+    }
+    said
+}
+
+/// What the **`title`: user guide ↗** ([`guide_button`]) opened last: the
+/// page and its section, or why it did not open; `None` before a click.
+#[cfg_attr(not(test), allow(dead_code))] // read by the windows' tests
+pub fn guide_outcome(ctx: &egui::Context, title: &str) -> Option<Result<String, String>> {
+    ctx.data(|d| d.get_temp::<Result<String, String>>(guide_id(title)))
+}
+
+fn guide_id(title: &str) -> egui::Id {
+    egui::Id::new(("user-guide-button", title))
+}
+
 /// The Help menu's entries for the manual: one per [`Page`] (greyed out,
 /// with where it looked, when the manual is not on this computer). What
 /// went wrong goes to `status`.

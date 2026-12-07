@@ -38,7 +38,8 @@ pub struct RouteOptions {
     pub max_span: Option<f64>,
     /// Shortest span, m.
     pub min_span: f64,
-    /// Station ranges where no structure may stand, m.
+    /// Station ranges where no structure may stand: distances from the
+    /// route's first point, m.
     pub forbidden: Vec<[f64; 2]>,
     /// Wires per span priced per metre (none: the fewest attachments of a
     /// candidate type).
@@ -361,6 +362,8 @@ pub fn spotted_line(
             wind_factors: Vec::new(),
             ice_factors: Vec::new(),
             fields: Default::default(),
+            display_cases: Vec::new(),
+            display_temperature_c: None,
             case_spans: Vec::new(),
             spreads: Default::default(),
             span_points: Default::default(),
@@ -407,7 +410,8 @@ pub fn report(rp: &RouteProblem, result: &Spotting, currency: &str) -> String {
             out,
             "  {:>4}  {:>9.1}  {:<12} {:<5} {:>7.1}  {:>8}  {:>9}  {:>11.2}",
             k + 1,
-            p.station,
+            // As shown along the route (its start station and equations).
+            rp.route.stationing.shown(p.station),
             c.structure_type,
             c.extension.as_deref().unwrap_or(""),
             p.angle_deg,

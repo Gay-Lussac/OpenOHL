@@ -28,6 +28,9 @@ use crate::selection::Selection;
 /// What its results are computed from ([`crate::revision`]).
 pub(crate) const USES: crate::revision::Uses = crate::revision::Uses::LINE;
 
+/// The page and section its **Bill of materials: user guide ↗** opens.
+pub const HELP: (&str, &str) = ("user-guide/bom-and-cost", "in-the-application");
+
 /// The categories of the bill shown: the cables'.
 pub const CABLES: [&str; 2] = ["wire", "stringing"];
 
@@ -177,6 +180,7 @@ impl BomWindow {
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, model: &Model) -> Option<Vec<Selection>> {
+        crate::help::guide_button(ui, "Bill of materials", HELP);
         ui.horizontal(|ui| {
             ui.label("Cost file:");
             let name =

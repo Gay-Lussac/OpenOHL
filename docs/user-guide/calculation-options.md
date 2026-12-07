@@ -1,0 +1,174 @@
+# Calculation options
+
+*Built, in active development (not approved yet).* **Line › Criteria ›
+Calculation options…** in OHL-Design: how the line's wires are solved —
+what jumpers put on their clamps, per what metre the ice and wind act,
+how a section in the blocks shares its wire, how spans take local
+conditions, how the structures hold the wires, the reference state of
+the structures, the wind at an angle — and the memory a calculation may
+take on this computer. Every choice but the memory is the **line's**:
+kept with the project and in the line file (`solver`), so everyone
+computes the same. OK makes **one command** (Edit › Undo takes it back);
+every result made before it is out of date and solved again when needed.
+
+The window scrolls; its OK and Cancel stay in view. Under each choice,
+in grey, its **effect and its time**, measured on the example line or on
+this computer ([Settings explain their effect](calculation-level.md#its-time-and-its-effect-beside-each-choice)).
+
+![The Calculation options window: its Calculation options: user guide button; Jumpers on the clamps with An estimate (default) chosen and The jumper's own pull, the grey line on the jumpers of this line and the time measured; Jumpers on taps with The full loop (default); Ice and wind on the wires with Per stretched metre (default, exact) chosen; Sections in the blocks beginning; OK greyed and Cancel](../images/settings/calculation-options-1.png)
+
+*The window as it opens: every choice at its default.*
+
+![Further down: Sections in the blocks with Over sheaves (default); Local conditions on the spans with The worst of the two (default); Structures in the wire solve with Rigid (default, calculation level 2), Linear stiffness and Full structures, each with its time; Reference state of the structures beginning](../images/settings/calculation-options-2.png)
+
+![The end of the window: the Reference state of the structures with its reference case — none —, Solve and keep and Remove and the time; Wind at an angle on the wires unfolded with Projected area (default) and Cross-flow principle, the friction tick and the effect on a 300 m span; Memory one calculation may take 2.0 GB with this computer's memory](../images/settings/calculation-options-3.png)
+
+*The reference state, the wind at an angle (unfolded for the picture)
+and the memory.*
+
+![Four small drawings: a jumper between two clamps with its weight shared to the ends (estimate) and its tension along it (pull); a wire element unstretched L0 and stretched L, the ice and wind per stretched metre; two spans over a sheave, equal tension on both sides and the string swung, against equal H with the string plumb; a span between two structures with factors 1.0 and 1.4, the span taking 1.4 (worst) or 1.2 (mean)](../images/settings/calculation-options-parts.svg)
+
+*What four of the choices change.*
+
+## Jumpers on the clamps
+
+What the sections at a jumper's ends carry at their clamps (clamps
+hanging from strings; a wire clamped to the structure leaves it to the
+structure). The jumper itself is solved between its clamps either way;
+the ruling-span method leaves jumpers out.
+
+| Choice | Default | What it does — what changes | Time | Theory |
+|---|---|---|---|---|
+| **An estimate (default): weight, ice and wind** | ✓ | Each end carries the weight, ice and wind of the jumper up to its first helping string (half of it without). **Simplification:** shared by length only; the real pull also has a part along the jumper — an end's load can be higher or lower than the estimate (either side). | nothing more | [Jumpers](../theory/jumpers.md) |
+| **The jumper's own pull** | | The force the solved jumper exerts on each clamp (its tension there, with its stiffness; not the moments of clamped ends); the sections and the jumpers solved in turn until the clamps no longer move. Exact for the forces. | about 3× (test line, 21 of 31 sections at jumpers) to 5× (a line where nearly every section ends at a jumper), the sections away from jumpers not solved again | [Jumpers](../theory/jumpers.md) |
+
+The grey line says how many jumpers the line has and the times measured.
+
+## Jumpers on taps
+
+A jumper starting from a clamp on a span or on another jumper (a tap: a
+hinge, forces only): what the wire it hangs on carries.
+
+| Choice | Default | What it does — what changes | Time | Theory |
+|---|---|---|---|---|
+| **The full loop (default)** | ✓ | The jumper's own force at its tap put on the wire (or jumper) it hangs on, both solved in turn until the tap no longer moves. | the wires at taps and their jumpers again, in two or three passes | [Jumpers on taps](../theory/jumpers.md#jumpers-on-taps) |
+| **One calculation** | | The wire carries the jumper's estimate (weight, ice and wind up to its first support, half without), then the jumper is solved once: no loop. **Simplification** (either side), as the estimate above. | nothing more | [Jumpers on taps](../theory/jumpers.md#jumpers-on-taps) |
+
+## Ice and wind on the wires
+
+Per what metre of the wire the finite elements carry the ice and the
+wind (the own weight is per metre of unstressed wire either way: it is
+conserved).
+
+| Choice | Default | What it does — what changes | Time | Theory |
+|---|---|---|---|---|
+| **Per stretched metre (default, exact)** | ✓ | Ice and wind act on the conductor as it is, longer by its elastic strain: each element carries them times its stretch L/L₀, found by a fixed point. | three solves in practice (each later one a few iterations) | [Ice and wind per metre of the stretched conductor](../theory/wirefe.md#elastic-catenary-element) |
+| **Per unstretched metre (as other programs)** | | About T/EA (0.1 %) less ice and wind than the conductor carries: slightly less sag and swing. A warning in the window; results say which was used. **NOT ON THE SAFE SIDE** — *left out:* the stretch of the wire under the ice and wind; *why it can be unsafe:* sags and swings are a few millimetres smaller than they are, so a clearance can be that much smaller than shown; *what makes it safe:* the default (per stretched metre), or a margin of that size on the clearances. For comparing with other programs only. | slightly less | same |
+
+The effect on the example line: iced and windy cases about +0.03 to
++0.07 % on the tension, sags within a few millimetres; still air the
+same either way. The closed forms (ruling span) always take the
+stretched metre.
+
+## Sections in the blocks
+
+How a section in the blocks shares its wire between its spans in each
+weather case (its length is the same either way: every span sagged at
+the stringing tension with the strings plumb).
+
+| Choice | Default | What it does — what changes | Time | Theory |
+|---|---|---|---|---|
+| **Over sheaves (default)** | ✓ | The wire runs over a frictionless sheave at every suspension clamp: the tension along the wire is the same on both sides, the strings swing along the line to balance. **Simplification:** the sheave's radius and friction left out. | a fixed point of the rolling (≤ 1 µm) | [In the blocks: over frictionless sheaves](../theory/sagtension.md#sagging-outputs) |
+| **Simplified (equal H)** | | Every span the same horizontal tension, the strings plumb along the line (the model before 2026-10-25). **Simplification** (either side per span): on unequal or inclined spans the spans' tensions differ from the sheaves' by the load per metre times the difference of their ends' heights above their low points. | the same | same |
+
+The effect on the example line: the spans' horizontal tensions within
+about 0.6 %, sags within about 4 cm, clipping offsets within about 1 mm.
+Clipped-in sections are not affected.
+
+## Local conditions on the spans
+
+How a span takes the local conditions of its two structures (Structures
+table: wind static, wind clearance, wire ice) **in a check with Use
+local conditions ticked**. A structure without a factor counts 1; a
+span's own local winds and local ice (Sections table) are kept.
+
+| Choice | Default | What it does — what changes | Time | Theory |
+|---|---|---|---|---|
+| **The worst of the two (default)** | ✓ | Each span takes the larger factor of its two structures. **Conservative.** | none here | [Local ice and local conditions](../theory/wirefe.md#local-ice-and-local-conditions) |
+| **The mean of the two** | | Each span takes the mean of its two structures' factors: a span between a sheltered and an exposed structure halfway. **NOT ON THE SAFE SIDE** — *left out:* the worse structure's factor on the whole span; *why it can be unsafe:* the wind or ice near the exposed structure is taken lower than the study gave there, so loads, sags and swings can be larger than shown; *what makes it safe:* the worst (default), unless a wind or ice study shows the mean holds for the span. | none here | same |
+
+The grey line says how many structures give local conditions. The
+effect: only on the spans between two structures with different
+factors, and only in the checks with Use local conditions ticked (the
+views and tables show the weather cases as written); such a check
+solves its weather cases again with the local conditions (its switch's
+hover shows the time measured).
+
+## Structures in the wire solve
+
+**Rigid (default, calculation level 2)**, **Linear stiffness
+(calculation level 3)**, **Full structures (calculation level 4)**, with
+the **(?)** listing the structures that stay rigid and, beside each
+choice, its time and effect on this computer: [Structures in the wire
+solve (calculation level)](calculation-level.md#the-three-choices);
+theory: [Structure flexibility in the line solve](../theory/structure-flexibility.md#rigid-level-3-level-4).
+
+## Reference state of the structures
+
+A weather case the structures are solved in once (at level 3, or 4 when
+Full structures is chosen above) and **kept**: the structures are then
+drawn deflected as in it, and every rigid solve takes their attachment
+points as moved there — e.g. the survey day's temperature and wind, to
+make the model match a LiDAR scan. In the warning colour: model the
+towers from their design plans, not from scanned positions (a scanned
+lean would be counted twice).
+
+| Control | Default | What it does | Theory |
+|---|---|---|---|
+| **Reference case** | — none — (the structures as drawn) | The weather case of the reference state. | [The reference state of the structures](calculation-level.md#the-reference-state-of-the-structures) |
+| **Solve and keep** | | Solves the structures in that case and keeps the state with the line: **its own command** (undone as one), at once — not on OK. A spinner and **Stop** while it runs. | [The reference state and the linearisation](../theory/structure-flexibility.md#the-reference-state-of-the-structures) |
+| **Remove** | | Takes the kept state away (its own command). | same |
+
+The grey text gives its time (measured on the example line and on a
+longer line) and says that no weather case is solved at the click —
+each is solved again when it is needed.
+
+## Wind at an angle on the wires
+
+Folded by default. For weather or load cases with a **wind direction**
+other than across the line (Weather cases: Wind direction). Cases
+without a direction, or from the right or the left, keep the across rule
+and are not affected.
+
+| Control | Unit | Default | Allowed | What it does — what changes | Theory |
+|---|---|---|---|---|---|
+| **Projected area (default)** | choice | ✓ | | The force normal to the wire on the area it shows to the wind, q·D·sin θ (SIA 261 Table 74 for round bars). **Conservative** against the cross-flow principle. | [One wind at an angle: the load per span](../theory/wind.md#one-wind-at-an-angle-the-load-per-span) |
+| **Cross-flow principle** | choice | | | The force of the wind's speed normal to the wire, q·D·sin² θ: lighter. **NOT ON THE SAFE SIDE** — *left out:* the larger projected-area force; *why it can be unsafe:* at 45° to the wire it gives 2250 N where the projected area gives 3182 N on a 300 m span of a 30 mm wire at 500 Pa — loads and swings at an angle smaller than they can be; *what makes it safe:* the projected area (default), unless the source you design to prescribes the cross-flow principle. | same |
+| **Friction along the wire, c_t** | — | off | 0 – 10 | A force along the wire, c_t · q · D · cos² θ, from the wind's part along it. The coefficient is yours to give from a source: the program gives no value. On: a longitudinal load on the structures from a wind along the line. | [Friction along the wire](../theory/wind.md#friction-along-the-wire-option-off-by-default) |
+
+The effect, in grey: a 300 m span of a 30 mm wire at 500 Pa — across
+4500 N either way; at 45° to the wire 3182 N (projected) or 2250 N
+(cross-flow). Time: none, the same solve.
+
+## Memory (every project, this computer)
+
+| Control | Unit | Default | Allowed | What it does |
+|---|---|---|---|---|
+| **Memory one calculation may take** | GB | 2 | 0.5 to ¾ of this computer's memory | The electric field on the tiled floor: a floor needing more is refused before the run starts (coarser tiles, a smaller width or reach, or the plane under each point). Larger: finer tiles allowed, but the computer slows down or stops once the memory runs out. **Kept for every project on this computer**, taken at once (not on OK, not undone). Beside it: this computer's memory and the most offered. [Electric field](electric-field.md) |
+
+## The buttons
+
+| Button | What it does |
+|---|---|
+| **Calculation options: user guide ↗** | Opens this page. |
+| **OK** | Keeps the line's choices: one command. Greyed while nothing changed or when the project is read-only (said in red). |
+| **Cancel** | Closes; the line's choices stay as they were (the reference state and the memory are taken at their own click). |
+
+## In the line file
+
+`solver.jumper_loads` (`estimate`, `pull`), `solver.taps` (`loop`,
+`once`), `solver.loads_per` (`stretched`, `unstretched`), `solver.blocks`
+(`sheaves`, `equal_h`), `solver.local_spans` (`worst`, `mean`),
+`solver.structures` (the calculation level), `solver.wind.law`
+(`projected`, `cross_flow`) and `solver.wind.friction`
+([Line files](line-file.md)).

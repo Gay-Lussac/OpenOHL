@@ -254,12 +254,35 @@ temperature when its points were taken. The first choice of the
 *Reference case* list is therefore **Each section's own case (Sections
 table)**, then *— none —*, then the weather cases as before.
 
-1. Give every section its **display case** in the Sections table (the
-   *display cases* column; the first one counts) — e.g. the weather at
-   the time its part of the survey was flown. The window says how many
-   sections have one and how many different cases they are. A section
-   without one is listed and **Solve and keep** is refused until it has
-   one: no case is taken in its place.
+**Decision (2026-12-06):** "Ok with recommendations, go ahead but i
+would rather not have the 117 cases just for 1 scan" — the sections'
+conditions are set in the Sections table itself, saved with the line, and
+drawn by one case solved once. **Decision (2026-12-06):** "i would like to
+have the solve and keep based on this" — Solve and keep keeps that case's
+solve.
+
+1. Give every section its **own conditions** in the Sections table
+   (saved with the line, one undoable step each change):
+   - *display cases*: weather cases by name, separated by `;` — the first
+     one gives the section's conditions (e.g. the weather at the time its
+     part of the survey was flown); the others are drawn beside it;
+   - *display °C*: the conductor's temperature for display (e.g. from a
+     thermal calculation of the conductor at its scan time) — it replaces
+     the temperature of the first display case; a section with a display
+     temperature but no display case takes **still air without ice**
+     (standard air) at that temperature. No weather case is made for it.
+
+   A section with neither is drawn in the line's case (the first case
+   shown for the whole line) and listed — in the window, the results and
+   View › Display weather cases; a display case that is not a weather
+   case is listed and nothing is put in its place. The window says how
+   many sections have their own conditions and how many different cases
+   they are.
+
+   Still air without ice is the state a scan is flown in: this is a
+   display and scan comparison state, not a design check — no load case
+   or clearance check takes it, so whether it is on the safe side does
+   not arise.
 2. **Solve and keep** solves the whole line once, coupled as for one
    case, with every section's wires in its own case. A structure between
    sections in different cases takes **its own wind and ice of the one of
@@ -284,14 +307,19 @@ table)**, then *— none —*, then the weather cases as before.
    as an edit's check: about 50 ms on a line of 554 sections); when it goes out of date, or is current again, every
    weather case is solved again when it is needed, as after Solve and
    keep.
-5. The display cases themselves are not saved with the project (they
-   are yours, like the cases shown): a project opened takes them back
-   from the state (each section the case it was solved in, where it has
-   none), so the state is current again.
+5. The display cases and display temperatures are saved with the line
+   (line file version 26). A project of before 2026-12-06 kept them only
+   in this state: when it opens they are written into the sections once
+   (one undoable step, said), so nothing set is lost.
 6. The **As-built wires** window, ticked, then compares each span with
    the model in **its own section's case** (the case it was solved in),
    not in still air at the model temperature (said in its results; the
    model temperature is not used then).
+7. **The same solve as the case "Each section's own case (Sections
+   table)"** (View › Display weather cases, below): the state kept and the
+   case drawn come from one set of conditions and one solve. When that
+   case is solved and current, Solve and keep keeps it at once, without
+   solving again; a Solve and keep draws the case from its solve.
 
 **Time:** as for one case, with one more substitution per different case
 for the structures' own wind and ice: on the example line with its three
@@ -319,6 +347,37 @@ movement of the feet and the lean of the weather case"*):
 The window says so under *Reference state of the structures*. Points
 placed from a scan already contain the lean: with a reference case it
 would be counted twice.
+
+### The case "Each section's own case (Sections table)"
+
+*Built, in active development (not approved yet; decided 2026-12-06).*
+View › Display weather cases › **Each section's own case (Sections
+table)** draws every section with conditions of its own from **one
+solve**: the whole line solved once with each section in its own
+conditions (as above), the structures at the line's calculation level —
+3, or 4 when *Full structures* is chosen (a rigid line is solved at level
+3, as the reference state, which is never rigid) — by the coupled solve of
+the reference state of the same name. So a structure between a section at
+26 °C and one at 33 °C deflects under both, and the drawing of each
+section is the one solve's. No display case is asked as a whole-line solve
+for it; a section's further display cases are drawn beside it as cases of
+their own. Sections without conditions of their own are drawn in the cases
+ticked for the whole line.
+
+- **When it is solved**: in the background when shown, the 3D view saying
+  *Being solved: "Each section's own case (Sections table)"*; kept until a
+  section's display setting, the line, its wires, its structures or a
+  case's weather changes (the reference fingerprint), then solved again
+  when shown — meanwhile the sections are drawn dashed red as solved
+  before.
+- **Its time**: one structures' setup and one coupled solve, whatever the
+  number of different conditions — on the example line about 0.6 s, as
+  long as one weather case; on a real line of 85 structures and 589
+  sections in 117 conditions about 72 s at level 4 (setup 13 s, the
+  coupled solve 58 s; measured: [performance](../development/performance.md#each-sections-own-case-one-solve)).
+  The window's (?) says what it does, its time and when it is solved.
+- Not drawn for it: the project lines shown beside the line and the lines
+  on the ground (those take the weather cases).
 
 ## Foot movements
 
@@ -384,7 +443,14 @@ foot movements ([above](#foot-movements)).
 `ohl line … --weather W --solve-reference "CASE"` solves one for the run
 (each structure's largest move, the times printed) and `--save-reference
 FILE` writes the line with it to a new line file (the input is not
-changed).
+changed). `--solve-reference "each section's own case"` solves the
+reference of each section's own case from the conditions in the line's
+Sections table (a section with neither a display case nor a display
+temperature refused, listed: the command line has no case shown), and
+on a project `--keep-reference USER` keeps the state in it — one logged,
+undoable step as USER, as Solve and keep in OHL-Design (e.g. `ohl line
+P.ohl --weather W.ohlwc --calculation-level 4 --solve-reference "each
+section's own case" --keep-reference me`).
 
 `--structures-as rigid|linear|full` overrides the line's choice for one
 run on `ohl line` (the weather cases solved again at level 3 or 4 and

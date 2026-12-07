@@ -14,7 +14,7 @@ pole = "wood-14m"               # id of a .ohlp file in the same folder (or its 
                                 # or a [pole] table in the file (Structure libraries › Poles)
 ```
 
-In a project, the `.ohlfe` and `.ohlp` files of the structure folder are copied into the project file when it opens, and read from there after (see [Library editors](desktop-app.md#library-editors)); a model in a subfolder is not, so keep them next to the `.ohls`.
+In a project, the `.ohlfe` and `.ohlp` files of the structure folder are copied into the project file when it opens, and read from there after (see [Library editors](library-editors.md)); a model in a subfolder is not, so keep them next to the `.ohls`.
 
 All values in these files are **your data** (drawings, supplier tables, the pole manufacturer or the design code). OpenOHL ships only invented examples: `examples/synthetic-line/Structures/type-02.ohls` (a small lattice tower, its members in the type) and `steel-pole-30m.ohlp`.
 

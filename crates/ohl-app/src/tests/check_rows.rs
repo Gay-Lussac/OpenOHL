@@ -174,6 +174,71 @@ fn string_checks_shows_the_rows_of_the_new_run() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// String checks, the strength factor (decided 2026-12-06): every string
+/// given an INVENTED maximum load (not from any code), the rule without a
+/// strength factor — "NOT ON THE SAFE SIDE — no strength factor" stands
+/// above the results and the limits are the ratings; with 2 the warning
+/// goes and the limits halve ("string / 2" in From).
+#[test]
+fn string_checks_say_when_no_strength_factor_is_applied() {
+    use ohl_clearance::strings::{Measure, StringRule};
+    let mut model = synthetic();
+    for s in &mut model.line.structures {
+        for st in &mut s.strings {
+            st.max_load = Some(1.0e6);
+        }
+    }
+    let mut h = window(model);
+    let dir = std::env::temp_dir().join(format!("ohl-app-{}-strength", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.string_checks.show(&r.model);
+        r.string_checks.file = Some(dir.join("t.string-rules.ohlr"));
+        r.string_checks.rules = vec![StringRule::blank("own")];
+    }
+    let start = |r: &mut crate::app::Ready, ctx: &egui::Context| {
+        r.string_checks.start(&r.model, ctx);
+    };
+    let answers = |r: &mut crate::app::Ready| {
+        (
+            r.string_checks.job.generation,
+            r.string_checks.job.running(),
+        )
+    };
+    let limits = |h: &mut Harness<'_, App>| -> Vec<f64> {
+        match &h.state_mut().ready().unwrap().string_checks.job.result {
+            Some(Ok(rep)) => rep
+                .report
+                .rows
+                .iter()
+                .filter(|x| x.measure == Measure::Load)
+                .map(|x| x.limit)
+                .collect(),
+            _ => panic!("no report"),
+        }
+    };
+    let warning = "NOT ON THE SAFE SIDE — no strength factor";
+    run_again(&mut h, start, answers);
+    let plain = limits(&mut h);
+    assert!(!plain.is_empty() && plain.iter().all(|l| *l == 1.0e6));
+    assert!(h.query_by_label_contains(warning).is_some());
+    h.state_mut().ready().unwrap().string_checks.rules = vec![StringRule {
+        strength_factor: Some(2.0),
+        ..StringRule::blank("own")
+    }];
+    run_again(&mut h, start, answers);
+    let factored = limits(&mut h);
+    assert_eq!(factored.len(), plain.len());
+    assert!(factored.iter().all(|l| *l == 0.5e6));
+    assert!(h.query_by_label_contains(warning).is_none());
+    crate::check_ui::set_only_violations(&h.ctx, "string-check-rows", false);
+    h.run();
+    h.run();
+    assert!(cells(&h, "string / 2") > 0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Ice shedding: a distance no pair keeps, then one every pair keeps; the
 /// table shows the second run's verdicts, and none once the result is
 /// taken away.

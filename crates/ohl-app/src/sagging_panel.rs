@@ -28,6 +28,8 @@ struct Panel {
     transit: Option<f64>,
     /// The last result, or why it failed.
     result: Option<Result<SaggingTable, String>>,
+    /// What its **user guide ↗** opened, or why not.
+    said: Option<(String, bool)>,
 }
 
 /// The panel for the stored section `id` (nothing for a new section: it
@@ -54,6 +56,13 @@ pub fn ui(ui: &mut egui::Ui, model: &Model, id: &str, stringing_temperature: f64
                 )
                 .small(),
             );
+            if let Some(s) = crate::help::guide_button(ui, "Sagging", crate::guides::SAGGING) {
+                panel.said = Some(s);
+            }
+            // Why it did not open: said under the button itself.
+            if let Some((s, false)) = &panel.said {
+                ui.label(egui::RichText::new(s).small().weak());
+            }
             optional(
                 ui,
                 "conductor temperature",

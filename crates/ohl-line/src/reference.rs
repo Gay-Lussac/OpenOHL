@@ -432,7 +432,19 @@ pub fn line_fingerprint(line: &Line) -> String {
     } else {
         h.json(&line.structures);
     }
-    h.json(&line.sections);
+    if line.sections.iter().any(crate::Section::has_display) {
+        // Without their display settings (decided 2026-12-06): display
+        // only — the conditions they give are the fingerprint's `case` or
+        // `cases` — and a line without them hashes as before.
+        let mut sections = line.sections.clone();
+        for s in &mut sections {
+            s.display_cases.clear();
+            s.display_temperature_c = None;
+        }
+        h.json(&sections);
+    } else {
+        h.json(&line.sections);
+    }
     h.json(&line.jumpers);
     h.json(&line.spacers);
     h.json(&line.creep_stretch);

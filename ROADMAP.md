@@ -196,6 +196,19 @@ upper bound from mechanics; the value to be decided later, 2026-11-02), a
 rule may give its own.
 Still open: the dynamic time-domain solve (a second method beside the
 simplified one).*
+> **Decision (2026-12-06):** "Unless it's very critical go ahead with
+> recommendations" — on the help review's questions 9 and 10.
+
+*Built 2026-12-06, in active development (not approved yet): each
+jumping span is also paired with the other wires of its two neighbouring
+spans, listed where the jump brings them closer (the others counted in
+the notes: their closest place stays at the shared structure, as iced);
+every result says NOT ON THE SAFE SIDE that another line's wires, the
+jumpers and the structures are not measured; a rule with the factor 2
+says in the notes that it is the default (kept). On the example line:
+16 rows → 30, four of them failing — the branch S3 leaves T3 1.2 m from
+S2's wire (1.35 m after the jump, 2 m required). See [the
+clearance](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/ice-shedding.md#the-clearance).*
 
 ### O14. Situation plans, phase plans and plan sets exported at once
 Two kinds of drawing beside the plan-and-profile sheets, and a way to
@@ -980,24 +993,53 @@ station on it mirrored, structures, sections and jumpers unchanged — one
 change, one undo; reversed twice, the same file byte for byte; the
 solved sags, tensions and wire shapes the same with the wind cases
 mirrored (tests). An alignment with equations is not reversed.
-> **Open question (2026-12-06):** the Cross-section window and the
-> profile's *Cross-section here*, the measuring tools, a span point typed
-> by station in the Span objects table and the station bounds of the Load
-> cases per group window still show and take distances from the first
-> point. **Recommended:** the same stations shown there, next.
-> **Open question (2026-12-06):** reversing an alignment with station
-> equations — refused today. **Recommended:** keep it refused (the
-> equations are given again from the other end) unless asked for.
-> **Open question (2026-12-06):** a section's wind side comes from the
-> alignment nearest to the middle of its end points; at a junction that
-> can be another alignment than the one it runs along (the example
-> line's first section takes the branch's). **Recommended:** take the
-> side from the alignment the section's spans are measured on, a core
-> change of the wire solve, to be asked first.
-> **Open question (2026-12-06):** settings kept outside the line by
-> station (the field windows' cuts, a working set's range) are not moved
-> when an alignment is reversed. **Recommended:** say so after reversing
-> (as now in the guide), move them later if wanted.
+> ~~**Open questions (2026-12-06):** (1) the places still showing and
+> taking distances from the first point; (2) reversing an alignment with
+> station equations; (3) a section's wind side from the nearest
+> alignment, at a junction another than the one it runs along; (4) the
+> settings kept outside the line by station not moved by reversing.~~
+> **Decision (2026-12-06):** "Unless it's very critical go ahead with
+> recommendations" — all four as recommended.
+
+**Built 2026-12-06** (in active development, not approved yet; the
+[decision log](docs/development/decisions.md)):
+(1) the stations shown and typed in the Cross-section window and the
+profile's *Cross-section here*, the Distance and Stations measuring
+tools, the span point places of the Span objects table, the properties
+and the span tool, the station bounds of the Load cases per group
+window, a structure's station in a load case's own list, the field
+windows' cut rows, the spotting result, `ohl electrical magnetic|electric|fields
+--cut` and `ohl spot --forbid`; a station in a gap refused, saying why.
+Left as distances (said in the guide): a working set's station range in
+File › Join a network, and a group rule's station bounds on *any
+alignment*. (2) Reversing an alignment with equations stays refused.
+(3) A section's wind side from **the alignment its spans are measured
+on** (`solve::measured_on`): no section of the example lines or of the
+synthetic countries of 400 and 600 pylons changes; on the country of
+12 000 pylons 17 of 50 936 sections turn — phases whose other phases on
+the same towers already took the wind from the other side. All 17 are one-span sections: tensions and sags the same, the swing
+and transverse loads on the other side (the span's middle 4.6 to 15.9 m
+from where it was, an attachment force 4.0 to 6.4 kN different, in high
+wind and rime ice + wind) — the towers' transverse loads now add up
+instead of cancelling, and phases of one span no longer blow towards each
+other on the wire to wire swing arc.
+(4) Settings kept by station outside the line, moved with a reversed
+alignment: a later item (below).
+> **Open question (2026-12-06):** a jumper's wind side is still taken
+> from the nearest segment of every alignment: at a junction, reversing
+> one alignment turns the side of a jumper joining a section of the
+> other (the example line's jumper at the junction: 0.1 % in the
+> branch's tension). **Recommended:** take a jumper's side from the
+> alignment of the sections it joins (the first section's measured
+> alignment), as for sections — a core change of the wire solve.
+> **Open question (2026-12-06):** working the alignments out after
+> every structure or section edit of an open line costs 0.22 s on the
+> synthetic country of 12 000 pylons (10 ms on 600). **Recommended:**
+> skip it when no section's structures nor any structure's place
+> changed (a tension or a wire type edited), measured on the country.
+- [ ] Later: the settings kept outside the line by station (the field
+  windows' cuts, a working set's range, a sheet range) moved with a
+  reversed alignment, when wanted.
 
 ### O36. Distribution and joint use
 Messenger wires with cables lashed to them (the ice on each cable),
@@ -1305,6 +1347,14 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   checks take (to look at); a plugin's own column for the insulation
   level stays until the plugin interface passes the core's value (O23.4).
   The version-management points of that plan: Part C, O47.
+  *Done 2026-12-06 (the help review's small points, built as
+  recommended, see the decision log):* one form of the user guide
+  button in every window; ranges for the template window's string
+  weights and for each number of Spot structures; the time at high
+  temperature in the Creep-Stretch window; the load case form's *9
+  Applies to*; the electric field's header naming the ground used; the
+  menu path *Line › Sections › Electrical systems*; the jumpers' and
+  the component load factors' NOT ON THE SAFE SIDE marks in full.
 - *Done and taken out:* U10, named terrain surfaces in the thermal limit
   (2026-10-23); U12, the old `ols` names no longer read (2026-10-26; the
   on-disk and protocol names `ols_meta`, ALPN `ols/2` and the storage ids
@@ -1359,7 +1409,7 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
 - [x] Multi-span sections solved in 3D (FE with suspension strings, wind per span, point loads); `ohl line` with 3D HTML viewer and CSV exports — compared with an existing line exported from another program (930 spans, median 1.1 cm) *(2026-11-06, built, in active development (not approved yet): the dynamic relaxation fallback no longer stops after 5 s of wall-clock time, only by its step count and the budget's time limit and cancel token, so its result no longer depends on how busy the computer is)*
 - [x] Insulator behaviour in the 3D solve: a string's swing, the forces of two strings to one wire point & slack detection, strain assembly geometry *(from the FE solve; closed-form checks as validation cases since 2026-10-20: `tbins-001…005`, `tbrs-002…003`, `tb324-011`)*
 - [x] `ohl-clearance` v1: vertical ground clearance of every solved span per weather case, violations in `ohl line --terrain --clearance` and in the viewer
-- [x] `ohl-clearance` v2 (DESIGN_GOALS §13): vertical **and** radial clearances; rule files (`.ohlr`) per target — ground, LiDAR classes/roles, other lines, other wires of the same line (same span and between spans) *(2026-11-04, built, in active development (not approved yet): every step of a run counted with its own time left, Stop answered at once, the corridor test of the points faster with the same findings; 2026-11-06: the radial clearance to the ground kept within the reach — the requirement plus `search_margin`, a wire below the ground always counting — as the points already were, and `ohl zones` writes its progress every 30 s)*
+- [x] `ohl-clearance` v2 (DESIGN_GOALS §13): vertical **and** radial clearances; rule files (`.ohlr`) per target — ground, LiDAR classes/roles, other lines, other wires of the same line (same span and between spans) *(2026-11-04, built, in active development (not approved yet): every step of a run counted with its own time left, Stop answered at once, the corridor test of the points faster with the same findings; 2026-11-06: the radial clearance to the ground kept within the reach — the requirement plus `search_margin`, a wire below the ground always counting — as the points already were, and `ohl zones` writes its progress every 30 s; 2026-12-06, Decision (2026-12-06): "Unless it's very critical go ahead with recommendations": **Ignore LiDAR points farther than** below what a point rule needs — its largest distance, vertically also the zone's width — said NOT ON THE SAFE SIDE in orange under the setting and as a note in the results, the distance kept as given ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/clearances.md#targets-and-how-far-points-are-read)))*
 - [x] Clearances to the conductor's **surface** (2026-10-19): every check (ground, points, wires, zones, vegetation, galloping, right of way, distance between conductors, the thermal clearance limit) takes the conductor's radius — iced in a case with ice — and the polyline's bound (the solver's `polyline_error`, sagitta on the catenary's smallest radius of curvature H/w) off the distance to the axis; the radial ground distance from 0.5 m samples lowered by its sampling bound; galloping ellipses as circumscribed polygons — each on the safe side, labelled **Conservative** (validation `clearance-surface-001`)
 - [x] Clearance envelopes over several weather cases (lowest clearance and governing case per wire and rule), different cases per wire in wire-to-wire checks (`case_pairs`), rules limited to cases; sheets draw every case
 - [x] Exclusion zones in clearance rules: near the wire ends (`exclude_near_ends`) and spans at given structures (`exclude_spans_at`, e.g. cable terminations)
@@ -1436,7 +1486,8 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
 - [x] Structure loads output (attachment point loads per load case): line and structure axes, unfactored and factored; Structure loads page, CSV (`ohl line --load-cases --loads-csv`) — wind on the structures by height band (`[[wind.band]]`), the strings holding jumpers' support clamps *(the pull of jumpers on their end clamps still open)*
 - [x] Usage / utilisation reports: Structure loads › Usage (worst first, governing case, colours), `ohl line --usage-csv`, structures coloured by usage in the plan and 3D views with a legend; a structure whose wires did not solve is **incomplete** (never a pass), one whose FE check kept tension-only members active (the last resort) is **approximate**
 - [x] String limits: optional maximum load and swing angles on strings
-- [x] String checks (2026-10-24, built, in active development (not approved yet)): Checks › String checks… and `ohl strings` — every string as solved, per rule (`[[string_rule]]` in a rule file; a design-code plugin's preset with `checks = ["strings"]` gives its template): its load against its own maximum load, its swing against its own swing limits and the rule's, the suspension strings' uplift (going slack, or pushed beyond their compression limit); by weather case, kind (suspension, strain) and voltage *(a jumper's helping strings not checked yet)*
+- [x] String checks (2026-10-24, built, in active development (not approved yet)): Checks › String checks… and `ohl strings` — every string as solved, per rule (`[[string_rule]]` in a rule file; a design-code plugin's preset with `checks = ["strings"]` gives its template): its load against its own maximum load, its swing against its own swing limits and the rule's, the suspension strings' uplift (going slack, or pushed beyond their compression limit); by weather case, kind (suspension, strain) and voltage *(a jumper's helping strings not checked yet; 2026-12-06, Decision (2026-12-06): "Unless it's very critical go ahead with recommendations": a rule's optional **strength factor** (`strength_factor`, at least 1) divides every rating — maximum load, a post's cantilever, compression and tension ratings, the compression for uplift; without one every result says NOT ON THE SAFE SIDE above the table (EN 50341-1:2001, 10.7 asks at least 2.0 on the failing load); no value changes on the example line, which gives no ratings ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/string-checks.md#load)))*
+- [x] Measuring tools on the safe side (2026-12-06, built, in active development (not approved yet); Decision (2026-12-06): "Unless it's very critical go ahead with recommendations"): Clearance at a point's values along the span measured as the vertical and radial clearance checks measure them (every subconductor, between the solved points, the polyline's bound taken off); Wire to object's row to a structure named *to the centre lines* with its NOT ON THE SAFE SIDE note (Follow and snap on a structure too); Wire to wire's note pointing to the radial clearance checks ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/measurements.md#clearance-at-a-point))
 - [x] Wire tensions (2026-10-22, built, in active development (not approved yet)): a rule-based check of every span's tension against a factor of its wire type's RTS per weather case (maximum at the most tensioned support, or horizontal), rules as `[[tension_rule]]` tables of a rule file (presets with `checks = ["tension"]`), Checks › Wire tensions… and `ohl tensions` (CSV) — no code's factor in the public code; and a warning whenever a span's tension exceeds the RTS, in every solver
 - [x] Clearance presets from design-code plugins for the Vertical and Radial clearances windows
 - [x] Swing arc in the Vertical and Radial clearances (2026-10-20, built, in active development (not approved yet)): none, the wind steps, the swing arc or both, with the sides (rule file `[wind] arc = true`, `ohl zones --swing-arc`), the danger-tree check's arc shared (closed-form radial and vertical distance to points, the ground against the wire swung every 2 cm, conservative; since 2026-10-21, built, in active development (not approved yet), a band from the smallest to the largest radius of the three positions, widened by 0.15 m — the measured worst excess of the 10 Pa steps, 0.089 m, plus an allowance — so it holds every intermediate position on the example lines, for the danger trees, these checks and the safety volumes together; validation `swingarc-004`, `arcclear-006`; since 2026-10-21, built, in active development (not approved yet): the band margin editable wherever the band is used — the windows, the vegetation panel, the safety volumes, `[wind] band_margin`, `--band-margin`, saved runs — validation `swingarc-005`; the jumpers a rule checks on a swing band of their own about their end clamps, validation `jumperband-001…002` — on the example line's jumper its 10 Pa steps lie up to 0.293 m outside it, more than the default margin, awaiting a decision; a rule's voltages and wires now applied to the arcs); the windows explained as the vegetation panel (grouped settings, a line each with hover text, drawings, user-guide links, the solves a choice needs, the arc suggested for fine steps), a progress bar with the time left, Stop keeping the previous results; the point and ground checks made faster with the same numbers bit for bit (one measure, bounds before exact distances, the highest ground per cell, every core)
@@ -2395,6 +2446,33 @@ the code checks once on the converged state), its phases:
   or a case's weather changes, the As-built wires window comparing each
   span in its own section's case
   ([decision](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md#2026-11-29-the-reference-state-of-the-structures-each-sections-own-case-first-in-the-list)).
+  **Decision (2026-12-06):** "Ok with recommendations, go ahead but i
+  would rather not have the 117 cases just for 1 scan" — one special
+  case, "Each section's own case (Sections table)", solved once for the
+  whole line with each section in its own conditions (its first display
+  case, else still air without ice, its conductor temperature replaced
+  by the section's display temperature when it has one); the
+  per-section view draws every section from that one solve; the
+  sections' display cases (by name) and display temperature saved with
+  the line; no weather case per section's temperature.
+  **Decision (2026-12-06):** "i would like to have the solve and keep
+  based on this. we might also need to be able to set conditions on the
+  pylons for this but this part comes later (wind, sun, temperature,
+  etc... ) to make sure the structures themself match the
+  displacements" — Solve and keep's reference "Each section's own case"
+  is this case's solve (the same conditions, the same solver).
+  Built, in active development (not approved yet), 2026-12-06: the two
+  section fields (`display_cases`, `display_temperature_c`, line file
+  version 26, edited in the Sections table as logged, undoable
+  commands; an older project's kept state gives them back once), a
+  section's own conditions (one function for the case and the state),
+  the case "Each section's own case (Sections table)" in View › Display
+  weather cases (one solve in the background, kept while its inputs
+  hold, the per-section view drawn from it), Solve and keep keeping that
+  solve when current, the command line's `--solve-reference "each
+  section's own case"` with `--keep-reference USER`
+  ([user guide](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/user-guide/calculation-level.md#the-case-each-sections-own-case-sections-table),
+  [performance](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/performance.md#each-sections-own-case-one-solve)).
   Open questions:
   - A structure between sections in different cases takes its own wind
     and ice of the one case deflecting it most, or per direction the
@@ -2467,6 +2545,13 @@ the code checks once on the converged state), its phases:
   a case of uneven steel temperature; a per-tower slip or stiffness
   factor fitted to the scans, beside the results, never in place of the
   design check.
+- [ ] **Conditions on the structures themselves** (decided 2026-12-06,
+  "this part comes later"): for the scan comparison, each structure's
+  own conditions at the scan time — wind on the structure, sun, the
+  steel's temperature (uneven over its faces) — so that the structures
+  themselves, not only the wires, match the measured displacements. Not
+  built; with the item above (scanned towers bending more than
+  computed).
 - [ ] Smaller, from the notes: foot movements are not carried by OHL XML;
   a twist about the vertical is not in the format; the condensation's
   note "offset taken as the joint's translation only" fires for the
@@ -8438,6 +8523,13 @@ Built, in active development (not approved yet).
   by voltage or by the system's insulation level (2026-11-11), another
   distance with wind; a user guide page of its own (2026-11-12);
   [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/internal-clearances.md).
+  Decision (2026-12-06): "Unless it's very critical go ahead with
+  recommendations" — a **reach shorter than the body** (a member farther
+  from a conductor's clamp in plan than the reach less the required
+  distance) said NOT ON THE SAFE SIDE per structure and rule, with how
+  far and the reach that covers it; the centre-line note in its full
+  NOT ON THE SAFE SIDE form (built 2026-12-06, in active development,
+  not approved yet).
 
 *In Part A:* O3 item 2 (one name per object; attachment points linked
 to joints, the Link tool and rigid links, in both applications). *In

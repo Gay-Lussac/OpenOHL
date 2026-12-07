@@ -209,7 +209,7 @@ pub fn how_computed(ui: &mut egui::Ui, id: &str, text: &str, draw: impl FnOnce(&
             draw(ui);
             ui.label(
                 egui::RichText::new(
-                    "Drawings of every measure and rule: Help › User guide › Check windows.",
+                    "Drawings of every measure and rule: this window's user guide page.",
                 )
                 .small()
                 .weak(),

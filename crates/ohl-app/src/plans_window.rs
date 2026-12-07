@@ -35,7 +35,7 @@ const FORMATS: [Format; 4] = [Format::Svg, Format::Dxf, Format::Pdf, Format::Png
 
 /// The route plan window's own page of the user guide (decided
 /// 2026-11-13); the other plan windows open the plans' section of the
-/// drawings page.
+/// drawings page, the plan set its *Plan sets* ([`PlansWindow::guide`]).
 pub const ROUTE_GUIDE: &str = "user-guide/route-plan";
 
 /// The papers offered.
@@ -252,6 +252,21 @@ impl PlansWindow {
     /// window takes the report's place.
     pub fn exporting(&self) -> bool {
         self.job.as_ref().is_some_and(|j| j.done.is_none())
+    }
+
+    /// The page and section of the manual its **How it works: user guide
+    /// ↗** opens: the route plan's own page, the plan set's section *Plan
+    /// sets* (before 2026-12-06 the plans' section above it), the plans'
+    /// section of the drawings page for the situation and phase plans.
+    pub fn guide(&self) -> (&'static str, &'static str) {
+        match (self.set_mode, self.kind) {
+            (true, _) => ("user-guide/drawings", "plan-sets"),
+            (false, PlanKind::Route) => (ROUTE_GUIDE, ""),
+            _ => (
+                "user-guide/drawings",
+                "plans-route-plan-situation-plans-phase-plan",
+            ),
+        }
     }
 
     /// The window's title, its menu item's name.
@@ -531,13 +546,7 @@ impl PlansWindow {
             None => "every route".into(),
         };
         let title = self.title();
-        let guide = match (self.set_mode, self.kind) {
-            (false, PlanKind::Route) => (ROUTE_GUIDE, ""),
-            _ => (
-                "user-guide/drawings",
-                "plans-route-plan-situation-plans-phase-plan",
-            ),
-        };
+        let guide = self.guide();
         crate::export_form::window(ctx, title, &mut open, |ui| {
             let opened = crate::export_form::intro(
                 ui,
@@ -897,6 +906,26 @@ mod tests {
             assert!(names.iter().any(|n| n.ends_with(what)), "{what}: {names:?}");
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Each plan window's user guide ↗ opens a page that exists, at a
+    /// heading of it; the plan set at its own section *Plan sets*
+    /// (2026-12-06: it opened the plans' section above it).
+    #[test]
+    fn each_plan_window_opens_its_section_of_the_manual() {
+        let w = PlanWindows::default();
+        assert_eq!(w.set.guide(), ("user-guide/drawings", "plan-sets"));
+        for p in [&w.route, &w.situation, &w.phase, &w.set] {
+            let (page, anchor) = p.guide();
+            let file = crate::tests::root().join(format!("docs/{page}.md"));
+            let text = std::fs::read_to_string(&file)
+                .unwrap_or_else(|e| panic!("{}: {e}", file.display()));
+            assert!(
+                anchor.is_empty() || ohl_ui::tool_window::has_heading(&text, anchor),
+                "{}: no heading #{anchor} in {page}",
+                p.title()
+            );
+        }
     }
 
     /// Decided 2026-11-10: a finished export whose report is not closed

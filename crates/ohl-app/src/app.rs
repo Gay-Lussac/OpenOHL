@@ -34,6 +34,8 @@ mod windows;
 pub(crate) use clearance_panel::*;
 pub(crate) use edits::*;
 use menu_bar::*;
+#[cfg(test)]
+pub use object_windows::ANGLES_HELP;
 pub(crate) use object_windows::*;
 pub(crate) use settings_windows::*;
 pub(crate) use viewer::*;
@@ -1719,21 +1721,9 @@ impl Ready {
             done = self.write_table_file(&path, &text);
         }
         if done && !display.is_empty() {
-            // Display cases set in the table: shown as each section's own.
+            // Display settings set in the table (saved with the line, one
+            // logged command with the rest): shown as each section's own.
             self.model.cases_shown = crate::model::CasesShown::PerSection;
-            for (id, cases) in display {
-                if cases.is_empty() {
-                    self.model.display_cases.remove(&id);
-                } else {
-                    self.model.display_cases.insert(id, cases);
-                }
-            }
-            // A reference state of each section's own case follows them
-            // (out of date, or current again: said in the views).
-            crate::structure_reference::display_cases_changed(&mut self.model);
-            if n == 0 {
-                self.status = Some(("display weather cases set".into(), false));
-            }
             self.refresh_views();
         }
         // A system's circuits should run the same way: said, not refused.
@@ -2031,7 +2021,24 @@ impl Ready {
         let mut need = self.model.shown(self.case);
         need.push(self.case);
         // (The lines on the ground take the cases displayed: these.)
-        need.extend(self.model.display_cases.values().flatten().copied());
+        // Each section's own (per-section view): the case "Each section's
+        // own case" solved once for the whole line, and the sections'
+        // further display cases (the first is in that one solve).
+        if self.model.cases_shown == crate::model::CasesShown::PerSection {
+            need.extend(
+                self.model
+                    .line
+                    .sections
+                    .iter()
+                    .flat_map(|s| self.model.section_cases(&s.id, self.case))
+                    .filter(|k| *k != crate::own_case::OWN_CASE),
+            );
+            self.model.want_own(ctx);
+        }
+        if self.model.poll_own() {
+            self.clearances.stale = true;
+            self.refresh_views();
+        }
         // A check result's case drawn on its spans.
         need.extend(self.model.result_case.as_ref().and_then(|r| r.case));
         // Properties' Solve all: every case, until all are in.

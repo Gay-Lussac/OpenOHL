@@ -21,12 +21,13 @@
 //!   solved again when it is needed ([`crate::edit`], `Model::sync`).
 //! - **Checked** whenever the line comes from the project (an edit, its
 //!   undo, a library read again, the project opened: [`check`]), and for
-//!   each section's own case whenever the Sections table's display cases
-//!   change ([`display_cases_changed`]: the cases each section takes now,
-//!   [`own_cases`]); a state out of date is never used, and the views and
-//!   results say so. A structure dragged makes it out of date until let
-//!   go. The display cases are not saved with the project: a line read
-//!   takes them back from its state ([`restore_own_cases`]).
+//!   each section's own case with the cases each section takes now
+//!   ([`conditions`]: its display cases are saved with the line since
+//!   2026-12-06, so changing one is an edit like any other); a state out
+//!   of date is never used, and the views and results say so. A structure
+//!   dragged makes it out of date until let go. A project of before
+//!   2026-12-06 kept the display cases only in that state: written into
+//!   the sections once when it opens ([`restore_own_cases`]).
 //! - **Drawn**: the structures with a model drawn deflected in the 3D view
 //!   (and wherever their bodies are drawn: the sheets) while the state is
 //!   in use, the 3D view noting it ([`paint_note`]); their bodies are not
@@ -41,7 +42,7 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 use eframe::egui;
 use ohl_line::Line;
 use ohl_line::reference::{ReferenceState, StructureReference};
-use ohl_loads::reference::ReferenceSolve;
+use ohl_loads::reference::{ReferenceSolve, SectionConditions};
 use ohl_structures_fe::drawn::BodyDeflection;
 use ohl_weather::WeatherCase;
 
@@ -84,9 +85,10 @@ pub fn check_with(
 
 /// [`check_with`] with the fingerprint's structures' part kept in `part`
 /// ([`ohl_loads::reference::check_reference_kept`]: the same status) and,
-/// for each section's own case, the case each section takes now (`own`,
-/// [`own_cases`]; none: those it was solved in —
-/// [`ohl_loads::reference::check_reference_own`]).
+/// for each section's own case, the conditions each section takes now
+/// (`own`, [`conditions_in`]: its names and the weather cases they name,
+/// those made from the display temperatures with them; none: those it was
+/// solved in — [`ohl_loads::reference::check_reference_own`]).
 pub fn check_kept(
     line: &mut Line,
     library: &ohl_cables::Library,
@@ -94,7 +96,7 @@ pub fn check_kept(
     sections: &Path,
     weather: &[WeatherCase],
     part: &mut ohl_loads::reference::StructuresPart,
-    own: Option<&BTreeMap<String, String>>,
+    own: Option<&SectionConditions>,
 ) {
     if line.reference.is_none() && !line.has_foot_movements() {
         return;
@@ -106,91 +108,71 @@ pub fn check_kept(
         library,
         types.unwrap_or(&empty),
         &sections,
-        weather,
+        own.map_or(weather, |c| &c.weather),
         part,
-        own,
+        own.map(|c| &c.own),
     );
 }
 
-/// The case each section of the line takes now for a reference of each
-/// section's own case: its first display case (Sections table), by name;
-/// sections without one left out.
-pub fn own_cases(model: &Model) -> BTreeMap<String, String> {
-    model
-        .line
-        .sections
-        .iter()
-        .filter_map(|s| {
-            let k = *model.display_cases.get(&s.id)?.first()?;
-            Some((s.id.clone(), model.cases.get(k)?.case.name.clone()))
-        })
-        .collect()
+/// The conditions each section of `line` takes in the case "Each
+/// section's own case (Sections table)" and in the reference state of that
+/// name — one function for both (decided 2026-12-06): its first display
+/// case among the weather cases `weather`, else still air without ice, its
+/// conductor temperature replaced by its display temperature when it has
+/// one; a section with neither (or a display case not among them) in the
+/// line's case `line_case` (the first case shown for the whole line),
+/// listed ([`ohl_loads::reference::section_conditions`]).
+pub fn conditions_of(
+    line: &Line,
+    weather: &[WeatherCase],
+    line_case: Option<&WeatherCase>,
+) -> SectionConditions {
+    ohl_loads::reference::section_conditions(line, weather, line_case)
 }
 
-/// [`own_cases`] when the line's reference is each section's own case
+/// [`conditions_of`] of `line` with the model's weather cases and its
+/// line's case ([`Model::line_case`]).
+pub fn conditions_in(model: &Model, line: &Line) -> SectionConditions {
+    let weather: Vec<WeatherCase> = model.cases.iter().map(|c| c.case.clone()).collect();
+    let line_case = model
+        .line_case()
+        .and_then(|k| model.cases.get(k))
+        .map(|c| &c.case);
+    conditions_of(line, &weather, line_case)
+}
+
+/// [`conditions_in`] of the model's own line.
+pub fn conditions(model: &Model) -> SectionConditions {
+    conditions_in(model, &model.line)
+}
+
+/// [`conditions_in`] when `line`'s reference is each section's own case
 /// (none otherwise: the check needs no cases of the model).
-fn own_for(model: &Model, line: &Line) -> Option<BTreeMap<String, String>> {
+fn own_for(model: &Model, line: &Line) -> Option<SectionConditions> {
     line.reference
         .as_ref()
         .filter(|r| r.each_section)
-        .map(|_| own_cases(model))
+        .map(|_| conditions_in(model, line))
 }
 
-/// The display cases the line's state of each section's own case was
-/// solved in, given back to the sections without one (they are not saved
-/// with the project: a line read takes them from its state). Returns how
-/// many were given back.
-pub fn restore_own_cases(model: &mut Model) -> usize {
-    let Some(state) = model
-        .line
-        .reference
-        .as_ref()
-        .filter(|r| r.each_section)
-        .and_then(|r| r.state.as_ref())
-    else {
-        return 0;
-    };
-    let mut given = Vec::new();
-    for (section, name) in &state.sections {
-        if model
-            .display_cases
-            .get(section)
-            .is_some_and(|v| !v.is_empty())
-        {
-            continue;
-        }
-        if let Some(k) = model.cases.iter().position(|c| c.case.name == *name) {
-            given.push((section.clone(), k));
-        }
-    }
-    let n = given.len();
-    for (section, k) in given {
-        model.display_cases.insert(section, vec![k]);
-    }
-    n
-}
-
-/// After the Sections table's display cases changed: a reference of each
-/// section's own case checked again against the cases each section takes
-/// now ([`own_cases`]); when the state in use changes (out of date, or
-/// current again), every weather case is solved again when it is needed,
-/// as after Solve and keep (none solved here). Returns whether it
-/// changed.
+/// The reference state checked again against the model's line and
+/// weather cases as they are (a test changing a case's weather in
+/// memory; a line changed in memory without a project): when the state
+/// in use changes (out of date, or current again), every weather case is
+/// solved again when it is needed, as after Solve and keep (none solved
+/// here). Returns whether it changed. An edit of the line (a display case
+/// included) checks it by itself.
 ///
 /// Expected cost: the reference check (tens of ms on a long line); none
-/// without that reference.
-pub fn display_cases_changed(model: &mut Model) -> bool {
-    if !model
-        .line
-        .reference
-        .as_ref()
-        .is_some_and(|r| r.each_section)
-    {
+/// without a reference.
+#[cfg(test)]
+pub fn recheck(model: &mut Model) -> bool {
+    if model.line.reference.is_none() {
         return false;
     }
     let before = model.line.reference_in_use().cloned();
-    let own = own_cases(model);
     let weather: Vec<WeatherCase> = model.cases.iter().map(|c| c.case.clone()).collect();
+    let own = own_for(model, &model.line);
     let folder = model.sections_folder();
     {
         let mut part =
@@ -202,7 +184,7 @@ pub fn display_cases_changed(model: &mut Model) -> bool {
             &folder,
             &weather,
             &mut part.1,
-            Some(&own),
+            own.as_ref(),
         );
     }
     if model.line.reference_in_use() == before.as_ref() {
@@ -216,6 +198,52 @@ pub fn display_cases_changed(model: &mut Model) -> bool {
     model.line_version += 1;
     model.edited_at = None;
     true
+}
+
+/// A project of before 2026-12-06 kept the sections' display cases only
+/// in its reference state of each section's own case (they were not saved
+/// with the line): the cases that state was solved in written into the
+/// sections without display settings, once, as one logged, undoable
+/// command — so nothing set is lost. What was done, in words; none when
+/// nothing was to take, or the project is read-only (then nothing is
+/// written: the state is still read as it is).
+pub fn restore_own_cases(model: &mut Model) -> Option<String> {
+    let state = model
+        .line
+        .reference
+        .as_ref()
+        .filter(|r| r.each_section)
+        .and_then(|r| r.state.as_ref())?;
+    let stored = model.stored_line()?;
+    let mut puts = Vec::new();
+    for (section, name) in &state.sections {
+        let Some(s) = stored.sections.iter().find(|s| s.id == *section) else {
+            continue;
+        };
+        if s.has_display() {
+            continue;
+        }
+        let mut s = s.clone();
+        s.display_cases = vec![name.clone()];
+        puts.push(ohl_session::Command::Put {
+            kind: ohl_session::Kind::Section,
+            id: s.id.clone(),
+            value: serde_json::to_value(&s).ok()?,
+            ord: None,
+        });
+    }
+    if puts.is_empty() || model.can_edit().is_err() || model.remote.is_some() {
+        return None;
+    }
+    let n = puts.len();
+    let what = format!(
+        "display cases of {n} section(s) taken from the kept reference state of each section's \
+         own case (saved with the line since 2026-12-06)"
+    );
+    match model.apply(&what, ohl_session::Command::Batch { commands: puts }) {
+        Ok(said) => Some(said),
+        Err(e) => Some(format!("{what}: not taken ({e})")),
+    }
 }
 
 /// [`check_with`] with the model's libraries and weather cases (as
@@ -333,10 +361,18 @@ impl ReferenceTool {
         });
     }
 
-    /// Starts the solve with each section in its own case (its first
-    /// display case, [`own_cases`]) on the model as it is; a section
-    /// without one refuses it (said).
+    /// Starts the solve with each section in its own conditions
+    /// ([`conditions`]) on the model as it is — the solve of the case
+    /// "Each section's own case (Sections table)" (decided 2026-12-06: the
+    /// kept state and the drawn case from one solve): when that case is
+    /// solved and current, it is kept as it is, without solving again.
     pub fn start_each(&mut self, model: &Model, ctx: &egui::Context) {
+        if let Some(solved) = model.own_solve() {
+            let solved = (*solved).clone();
+            self.said = None;
+            self.job.start_at(ctx, model.revision(), move || Ok(solved));
+            return;
+        }
         let line = model.line.clone();
         let library = model.library.clone();
         let types = model
@@ -345,8 +381,7 @@ impl ReferenceTool {
             .map(|(t, _)| t.clone())
             .unwrap_or_default();
         let sections = model.section_library().unwrap_or_default();
-        let weather: Vec<WeatherCase> = model.cases.iter().map(|c| c.case.clone()).collect();
-        let own = own_cases(model);
+        let own = conditions(model);
         let token = self.job.cancel_token();
         self.said = None;
         self.job.start_at(ctx, model.revision(), move || {
@@ -355,8 +390,8 @@ impl ReferenceTool {
                 &library,
                 &types,
                 &sections,
-                &weather,
-                &own,
+                &own.weather,
+                &own.own,
                 &ohl_loads::default_budget(),
                 None,
                 Some(&token),
@@ -374,6 +409,12 @@ pub fn frame(r: &mut crate::app::Ready, ctx: &egui::Context) {
     if r.structure_reference.job.generation != generation {
         match r.structure_reference.job.result.take() {
             Some(Ok(solved)) => {
+                // The case "Each section's own case" drawn from the same
+                // solve (one set of conditions, one solver).
+                if solved.state.each_section() {
+                    r.model.own_from_reference(&solved);
+                    r.refresh_views();
+                }
                 let k = key(&solved.state);
                 let state = solved.state.clone();
                 r.structure_reference.bodies = Some((
@@ -560,12 +601,24 @@ pub fn view_note(model: &Model) -> Option<(String, bool)> {
 /// is solved again when needed, those drawn first): which, and that
 /// their wires are drawn once solved; none when nothing is being solved.
 pub fn solving_note(model: &Model) -> Option<String> {
-    let names: Vec<String> = model
+    let mut names: Vec<String> = model
         .solving
         .iter()
         .filter_map(|(k, _, _)| model.cases.get(*k))
         .map(|c| format!("\"{}\"", c.case.name))
         .collect();
+    if let Some(t) = model.own.solving_for() {
+        names.push(format!(
+            "\"{}\" ({:.0} s; {})",
+            crate::own_case::OWN_CASE_NAME,
+            t.as_secs_f64(),
+            if model.own.solved.unsolved.is_empty() {
+                "its sections drawn once solved"
+            } else {
+                "drawn dashed red as solved before meanwhile"
+            }
+        ));
+    }
     (!names.is_empty()).then(|| {
         format!(
             "Being solved: weather case{} {} — the wires drawn once solved",
@@ -633,7 +686,7 @@ pub fn ui(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
             Choice::Case(x.case.clone())
         }
     });
-    let own = own_cases(&r.model);
+    let own = conditions(&r.model);
     let n_sections = r.model.line.sections.len();
     let tool = &mut r.structure_reference;
     let mut chosen = tool.chosen.clone().or_else(|| set.clone());
@@ -667,29 +720,51 @@ pub fn ui(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
         .line
         .sections
         .iter()
-        .filter(|s| !own.contains_key(&s.id))
+        .filter(|s| !own.own.contains_key(&s.id))
         .map(|s| s.id.as_str())
         .collect();
     if chosen == Some(Choice::EachSection) {
-        let mut different: Vec<&str> = own.values().map(String::as_str).collect();
-        different.sort_unstable();
-        different.dedup();
+        let with_own = n_sections - own.without.len() - own.unknown.len();
         ui.label(
             egui::RichText::new(format!(
-                "Display cases (Sections table): {} of {n_sections} sections have one, {} \
-                 different case(s).",
-                own.len(),
-                different.len()
+                "Sections table: {with_own} of {n_sections} sections have their own conditions \
+                 (a display case or a display temperature), {} different case(s).",
+                own.different()
             ))
             .small(),
         );
+        for note in own.notes() {
+            ui.label(egui::RichText::new(note).small().weak());
+        }
+        let unknown = r.model.display_unknown();
+        if !unknown.is_empty() {
+            ui.colored_label(
+                ui.visuals().warn_fg_color,
+                egui::RichText::new(format!(
+                    "Display cases not among the weather cases (nothing put in their place): {}",
+                    unknown
+                        .iter()
+                        .take(10)
+                        .map(|(s, n)| format!("{s} \"{n}\""))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                        + &if unknown.len() > 10 {
+                            format!(" and {} more", unknown.len() - 10)
+                        } else {
+                            String::new()
+                        }
+                ))
+                .small(),
+            );
+        }
         if !missing.is_empty() {
             let more = missing.len().saturating_sub(10);
             ui.colored_label(
                 ui.visuals().warn_fg_color,
                 egui::RichText::new(format!(
-                    "No display case: {}{} — give each its own (Sections table: display cases); \
-                     Solve and keep refuses until then, no case is taken in its place.",
+                    "No conditions of their own and no case shown for the line: {}{} — give each a \
+                     display case or a display temperature (Sections table); Solve and keep \
+                     refuses until then.",
                     missing[..missing.len().min(10)].join(", "),
                     if more > 0 {
                         format!(" and {more} more")
@@ -795,7 +870,7 @@ pub fn ui(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
             .on_disabled_hover_text(if each_ready {
                 "Choose a case; editing needed"
             } else {
-                "Every section needs a display case (Sections table) for each section's own case"
+                "Every section needs its own conditions (Sections table) or a case shown for the line"
             })
             .clicked();
         remove = ui

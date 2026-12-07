@@ -344,16 +344,15 @@ Without wind factors in the cross-section library that is all: the built-in coef
 ## Load factors: on components, not on actions
 
 A load case's `vertical`, `transverse` and `longitudinal` factors
-(owner-specified, as in the load-tree programs) multiply the **components**
+(given by the user's load cases, as in the load-tree programs) multiply the **components**
 of each structure load in the structure's axes (`ohl_loads`, `factored =
 local × factor`); the sections are solved with the unfactored weather. A
 design code usually factors **actions** instead (the wind, the ice, the
 permanent loads, the wire tension), each with its own factor, and solves
 the wires under the factored actions.
 
-**Simplification** (either side, depending on the code's factors): the
-transverse factor multiplies the whole transverse resultant — the wind on
-the wires **and** the angle component of the wire tension; the
+The transverse factor multiplies the whole transverse resultant — the
+wind on the wires **and** the angle component of the wire tension; the
 longitudinal factor the tension unbalance and dead-end pulls; the vertical
 factor the vertical component of the tension on inclined spans as well as
 the weights. Example: a 20° angle,
@@ -361,11 +360,24 @@ the weights. Example: a 20° angle,
 transverse: \\( 2 \cdot 30 \sin 10° + 3.0 = 10.42 + 3.0 = 13.42 \\) kN;
 with `transverse = 1.4`: 18.79 kN. Factoring the wind alone and solving the
 tension under it (say \\( H = 33 \\) kN): \\( 11.46 + 4.2 = 15.66 \\) kN. Here
-the component factoring is 20 % higher (safe); with a code whose tension
-factor exceeds its wind factor it would be lower (unsafe). Exact: the
-factors on the actions — the wires solved under the factored wind and ice,
-a factor on the tension. Not built: the factors stay on the components
-(owner-specified load cases); the load case library's help says so.
+the component factoring is 20 % higher (on the safe side).
+
+**NOT ON THE SAFE SIDE** in general (as in [Structure loads from load
+cases](structure-loads.md#load-factors) and the [Structure loads
+window](../user-guide/structure-loads-window.md)): *left out* — the
+wires solved under the factored actions (the factored wind and ice, a
+factor on the tension); *why it can be unsafe* — where a code factors
+the tension (or an action driving it) more than the case's component
+factor, or the unbalance of two spans under factored ice grows faster
+than the ice, a component can be larger than shown (in the example, a
+code with a tension factor above its wind factor gives a transverse load
+above 18.79 kN); *what makes it safe* — component factors at least the
+largest of the code's factors acting in that component, or the factored
+actions put into the **weather case itself** (its ice and wind times the
+code's factors, as a design-code plugin's generated cases can) with the
+component factors at 1. Not built: the factors on the actions; the
+factors stay on the components (the user's load cases), and the load
+case library's help says so.
 
 ## A share of the spans' pull: a load assumption
 

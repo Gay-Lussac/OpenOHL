@@ -560,7 +560,7 @@ fn a_renamed_load_case_follows_into_the_groups_and_undoes_as_one() {
     assert!(crate::load_case_sets::cell(&sets, &t1, Some(&all)).contains("NOT CHECKED"));
 }
 
-/// The Load cases form's **8 Applies to** (decided 2026-11-15: "manual
+/// The Load cases form's **9 Applies to** (decided 2026-11-15: "manual
 /// should always be available where load cases rules are defined and on
 /// which pylon they apply with a list of them. Not per type but per
 /// position"): every structure listed with how it gets the case; ticking
@@ -594,6 +594,9 @@ fn the_applies_to_list_ticks_structures_one_command_each() {
     // The list: T2 (suspension: everyday only) does not take wind, T3 (a
     // dead end) takes it by the rule, T6 (in no group) every case.
     h.get_by_label_contains("Taken by 5 of 7 structure(s)");
+    // Numbered after 8 Tags and description (2026-12-06, the help review).
+    h.get_by_label("8  Tags and description");
+    h.get_by_label("9  Applies to");
     // A row by its structure (an alignment's name may hold "T3 · " too).
     macro_rules! node {
         ($id:expr, $act:ident) => {{
@@ -762,4 +765,87 @@ fn the_groups_window_takes_a_ground_elevation_rule() {
     h.state_mut().ready().unwrap().model.undo().unwrap();
     h.run();
     assert_eq!(groups(&mut h)[0].rules.elevation_from, None);
+}
+
+/// The station bounds as shown along the rule's alignment (roadmap O35):
+/// with the main alignment starting at 10 000 and an equation 10 200 =
+/// 10 300, a bound typed 10 500 is kept as 400 m from its first point (T3
+/// at 640 m is in, T2 at 310 m is not); a bound in the equation's gap is
+/// refused, saying why, and nothing changes.
+#[test]
+fn the_groups_window_takes_stations_as_shown() {
+    use super::objects::{apply_table, set_cell};
+    use crate::tables::TableKind;
+    let mut model = typed_project("lc-groups-stations");
+    model.sources.load_cases = Some(root().join("examples/synthetic-line/load-cases.ohllc"));
+    let mut h = app(model);
+    set_cell(
+        &mut h,
+        TableKind::Alignments,
+        "main",
+        "start station",
+        "10000",
+    );
+    set_cell(
+        &mut h,
+        TableKind::Alignments,
+        "main",
+        "station equations",
+        "10200 = 10300",
+    );
+    apply_table(&mut h, TableKind::Alignments, false).unwrap();
+    h.state_mut().ready().unwrap().structure_groups.open = true;
+    h.run();
+    h.get_by_label("New group").click();
+    h.run();
+    // The alignment's list (no label: its value is the choice shown).
+    h.get_by_value("any alignment").scroll_to_me();
+    h.run();
+    h.get_by_value("any alignment").click_accesskit();
+    h.run_steps(2);
+    h.get_by_label("Main route").click_accesskit();
+    h.run_steps(2);
+    assert_eq!(groups(&mut h)[0].rules.alignment.as_deref(), Some("main"));
+    let input = || egui::accesskit::Role::TextInput;
+    // The first "from m" and "to m" are the station's.
+    let type_in = |h: &mut Harness<'_, App>, label: &str, text: &str| {
+        h.get_all_by_role_and_label(input(), label)
+            .next()
+            .unwrap()
+            .scroll_to_me();
+        h.run();
+        h.get_all_by_role_and_label(input(), label)
+            .next()
+            .unwrap()
+            .focus();
+        h.run();
+        h.get_all_by_role_and_label(input(), label)
+            .next()
+            .unwrap()
+            .type_text(text);
+        h.run();
+        press(h, egui::Key::Enter, egui::Modifiers::NONE);
+        h.run();
+    };
+    type_in(&mut h, "from m", "10500");
+    assert_eq!(groups(&mut h)[0].rules.station_from, Some(400.0));
+    {
+        let r = h.state_mut().ready().unwrap();
+        let members = r.model.line.case_sets().members(0).to_vec();
+        assert!(members.contains(&"T3".to_owned()), "{members:?}");
+        assert!(!members.contains(&"T2".to_owned()), "{members:?}");
+    }
+    type_in(&mut h, "to m", "10250");
+    assert_eq!(groups(&mut h)[0].rules.station_to, None);
+    let error = h
+        .state_mut()
+        .ready()
+        .unwrap()
+        .structure_groups
+        .error
+        .clone();
+    assert!(
+        error.as_deref().is_some_and(|e| e.contains("gap")),
+        "{error:?}"
+    );
 }

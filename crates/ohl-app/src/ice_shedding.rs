@@ -10,8 +10,9 @@
 //! design-code plugin's preset brings its ice shedding rules). Run solves
 //! each iced case of the rules (and, for a rule shedding every span, its
 //! bare case) in the background; per span of the wires named, the jumped
-//! wire against each other wire of its span: the clearance before and
-//! after, the required, the smallest margin first. A row clicked selects
+//! wire against each other wire of its span and of the two neighbouring
+//! spans (those the jump brings closer; decided 2026-12-06): the
+//! clearance before and after, the required, the smallest margin first. A row clicked selects
 //! its span drawn in its iced case. The 3D view's layer *Ice shedding*
 //! draws the jumped spans (red where a clearance is short) while the
 //! window is open. A run is saved in Checks › Performed checks.
@@ -36,6 +37,10 @@ use crate::selection::Selection;
 
 /// What its results are computed from ([`crate::revision`]).
 pub(crate) const USES: crate::revision::Uses = crate::revision::Uses::LINE;
+
+/// The window's page and section of the manual, opened by its **Ice shedding:
+/// user guide ↗** (help pages' pattern § 1).
+pub const HELP: (&str, &str) = ("user-guide/ice-shedding", "ice-shedding");
 
 /// Its **Use local conditions**: the wind taken, the check's name for
 /// the run times, what the wind is for.
@@ -407,12 +412,14 @@ impl IceSheddingWindow {
                 );
                 match tab {
                     check_ui::Tab::Setup => help::body(ui, WINDOW, |ui| {
+                        crate::help::guide_button(ui, "Ice shedding", HELP);
                         check_ui::section(ui, 1, "What it checks", None);
                         help::explain(
                             ui,
                             "The jump of a wire when its ice drops, against the other wires of \
-                             its span (phase to phase, phase to earth wire): the clearance after \
-                             the jump against the rule's distance.",
+                             its span and of the neighbouring spans (phase to phase, phase to \
+                             earth wire): the clearance after the jump against the rule's \
+                             distance.",
                             "Simplified method: the static rise from the iced to the bare \
                              position at rest, times the rule's rebound factor, is added to the \
                              iced position. One span shedding alone (the default) holds the \
@@ -420,15 +427,19 @@ impl IceSheddingWindow {
                              every span shedding solves the line in the bare case. The other \
                              wires keep their ice. The rebound factor is 2 when the rule gives \
                              none: the undamped rebound of a load removed at once, an upper bound \
-                             from mechanics, not a published factor (to be decided); a rule may \
-                             give its own. Built, in active development, not approved yet.",
+                             from mechanics, not a published factor (to be decided; said in the \
+                             results); a rule may give its own. NOT ON THE SAFE SIDE: another \
+                             line's wires, the jumpers and the structures are not measured \
+                             (said in the results). Built, in active development, not approved \
+                             yet.",
                         );
                         check_ui::how_computed(
                             ui,
                             WINDOW,
                             "Each iced case of the rules solved; per span of the wires named the \
                              rise Δ (bare less iced at rest) and the jumped wire, iced + k Δ; the \
-                             shortest distance from it to each other wire of the span (segment \
+                             shortest distance from it to each other wire of the span and of \
+                             the neighbouring spans near the shared structures (segment \
                              against segment, to the surfaces: the jumped wire bare, the other \
                              iced).",
                             help::ice_jump,
@@ -474,7 +485,7 @@ impl IceSheddingWindow {
                         &mut self.job,
                         why.clone(),
                         "Solve each iced case of the rules and check every span's jump against \
-                         the other wires of its span",
+                         the other wires of its span and of the neighbouring spans",
                         Some(scope_words),
                         Some(check_ui::scope_plan(&model.line, &self.scope, work)),
                         |ui| {
@@ -1068,10 +1079,18 @@ mod tests {
             let r = harness.state_mut().ready().unwrap();
             if let Some(res) = &r.ice_shedding.job.result {
                 let rep = res.as_ref().unwrap();
-                // S1 and S2 in four spans: 8 pairs per rule.
-                assert_eq!(rep.report.rows.len(), 16, "{:?}", rep.report.notes);
-                assert_eq!(rep.report.failures().count(), 8);
-                assert!(rep.report.failures().all(|x| x.rule == 1));
+                // S1 and S2 in four spans: 8 pairs per rule; the
+                // neighbouring spans' wires the jump brings closer
+                // (2026-12-06): 2 more by one span (the branch S3's
+                // first span against S2's near T3, below 2 m as iced
+                // already), 12 more by every span.
+                assert_eq!(rep.report.rows.len(), 30, "{:?}", rep.report.notes);
+                assert_eq!(rep.report.failures().count(), 22);
+                assert!(
+                    rep.report
+                        .failures()
+                        .all(|x| x.rule == 1 || (x.section == "S3" && x.other == "S2"))
+                );
                 assert!(
                     rep.report
                         .rows
@@ -1089,7 +1108,7 @@ mod tests {
             let r = harness.state_mut().ready().unwrap();
             assert!(r.visible.contains(&crate::scene::Layer::IceShedding));
             // Every span jumped, by two rules: S1 and S2 four spans each,
-            // the branch S3 two (no other wire in them: no row).
+            // the branch S3 two.
             assert_eq!(
                 r.view3d
                     .ice_shedding

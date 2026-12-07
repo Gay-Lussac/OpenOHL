@@ -87,8 +87,12 @@ pub struct ProfileView {
     /// A right-click opens a menu of its own with "Cross-section here"
     /// (off in the app: the object's menu has it, [`ProfileView::cut_at`]).
     pub cut_menu: bool,
-    /// Where the last right-click was: alignment, station on it.
+    /// Where the last right-click was: alignment, station on it (the
+    /// distance from its first point).
     cut_at: Option<(String, f64)>,
+    /// That place's station as shown (the alignment's start station and
+    /// station equations).
+    cut_shown: f64,
     /// "Cross-section here" chosen: alignment, station; taken by the app.
     pub cut_request: Option<(String, f64)>,
     /// A measuring tool is held: what is under the cursor is found every
@@ -1704,6 +1708,7 @@ impl ProfileView {
                     let id = name.strip_prefix("alignment ").unwrap_or(name);
                     (id.to_owned(), (s - at).max(0.0))
                 });
+            self.cut_shown = d.station_at(s);
         }
         if self.cut_menu
             && let Some((alignment, station)) = self.cut_at.clone()
@@ -1713,7 +1718,7 @@ impl ProfileView {
                 if ui
                     .button(format!(
                         "Cross-section here (station {})",
-                        ohl_drawing::format_station(station)
+                        ohl_drawing::format_station(self.cut_shown)
                     ))
                     .on_hover_text(
                         "A cut across the line at this station, perpendicular to the \

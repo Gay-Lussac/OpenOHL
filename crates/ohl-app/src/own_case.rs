@@ -1,0 +1,423 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! The case **"Each section's own case (Sections table)"** in OHL-Design
+//! (decided 2026-12-06: "Ok with recommendations, go ahead but i would
+//! rather not have the 117 cases just for 1 scan"; in active development):
+//!
+//! - **Its conditions**: each section's own, from the Sections table
+//!   ([`crate::structure_reference::conditions`]: its first display case,
+//!   else still air without ice, its conductor temperature replaced by its
+//!   display temperature when it has one; a section with neither in the
+//!   line's case, listed).
+//! - **Solved once** for the whole line, in the background like any case,
+//!   by the coupled solve of the reference state of the same name
+//!   ([`ohl_loads::reference::solve_reference_each_section`]: the
+//!   structures at calculation level 3, or 4 when the line's setting is
+//!   full structures — no second solver), its sections and jumpers kept
+//!   for drawing ([`OwnCase::solved`]).
+//! - **Kept** until a section's display setting or anything the solve
+//!   depends on changes: the reference fingerprint of the line, its wires,
+//!   its structure types and their models, the conditions' weather and the
+//!   calculation level ([`Model::want_own`]). Then solved again when shown;
+//!   meanwhile the sections are drawn dashed red as solved before, said.
+//! - **Drawn** by the per-section view (View › Display weather cases ›
+//!   Each section's own case): every section with conditions of its own
+//!   from this one solve ([`OWN_CASE`] among a section's cases,
+//!   [`Model::solved`]); no display case is asked as a whole-line solve
+//!   for it.
+//! - **Solve and keep** of the reference "Each section's own case" keeps
+//!   this solve when it is current, without solving again
+//!   ([`Model::own_solve`]).
+
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, TryRecvError};
+use std::time::Instant;
+
+use eframe::egui;
+use ohl_line::reference::ReferenceFingerprint;
+use ohl_loads::reference::{ReferenceSolve, SectionConditions};
+use ohl_weather::WeatherCase;
+
+use crate::model::{Model, Solved};
+
+/// The index the case "Each section's own case (Sections table)" is
+/// drawn under among a section's cases ([`Model::section_cases`]): none
+/// of the weather cases' ([`Model::solved`] gives it).
+pub const OWN_CASE: usize = usize::MAX;
+
+/// Its name, in the lists and the notes.
+pub const OWN_CASE_NAME: &str = "Each section's own case (Sections table)";
+
+/// What its solve is made from: the reference fingerprint (line, wires,
+/// structures, the conditions' weather) and the calculation level.
+type From = (ReferenceFingerprint, u8);
+
+/// What the model is compared at: line version, libraries' revision,
+/// number of cases, the line's case.
+type Key = (u64, u64, usize, Option<usize>);
+
+/// A solve arriving: what it was made from, the answer.
+type Arriving = (From, Receiver<Result<ReferenceSolve, String>>);
+
+/// The case "Each section's own case (Sections table)" of the model.
+pub struct OwnCase {
+    /// Its solution as drawn: every section and jumper of the one solve
+    /// (pending until solved; while solved again, the sections as solved
+    /// before drawn dashed red: [`Solved::last_solved`]).
+    pub solved: Solved,
+    /// The solve it was drawn from (Solve and keep keeps it when current).
+    pub solve: Option<Arc<ReferenceSolve>>,
+    /// What that solve was made from.
+    from: Option<From>,
+    /// What the model was last compared at (line version, libraries'
+    /// revision, number of cases, line's case) and whether the solve was
+    /// current then.
+    checked: Option<(Key, bool)>,
+    /// The solve under way.
+    job: Option<(Arriving, Instant, ohl_core::budget::CancelToken)>,
+    /// The conditions it was last asked with: what the notes list.
+    pub conditions: SectionConditions,
+    /// Why the last solve failed.
+    pub error: Option<String>,
+    /// The last solve's time, s (structures set up, coupled solve,
+    /// jumpers).
+    pub seconds: f64,
+}
+
+impl std::fmt::Debug for OwnCase {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("OwnCase")
+            .field("solved", &self.solve.is_some())
+            .field("solving", &self.job.is_some())
+            .field("sections", &self.conditions.own.len())
+            .field("error", &self.error)
+            .field("seconds", &self.seconds)
+            .finish()
+    }
+}
+
+impl Default for OwnCase {
+    fn default() -> Self {
+        Self {
+            solved: Solved::pending(own_weather()),
+            solve: None,
+            from: None,
+            checked: None,
+            job: None,
+            conditions: SectionConditions::default(),
+            error: None,
+            seconds: 0.0,
+        }
+    }
+}
+
+/// The weather case its solution carries (for its name: each section's
+/// own conditions are in the sections' solves).
+pub fn own_weather() -> WeatherCase {
+    WeatherCase::still(
+        OWN_CASE_NAME,
+        ohl_core::units::Temperature::from_celsius(15.0),
+    )
+}
+
+impl OwnCase {
+    /// How long it has been solving.
+    pub fn solving_for(&self) -> Option<std::time::Duration> {
+        self.job.as_ref().map(|(_, t, _)| t.elapsed())
+    }
+}
+
+impl Model {
+    /// The solution drawn under index `k`: weather case `k`'s, or the case
+    /// "Each section's own case" for [`OWN_CASE`].
+    pub fn solved(&self, k: usize) -> Option<&Solved> {
+        if k == OWN_CASE {
+            Some(&self.own.solved)
+        } else {
+            self.cases.get(k)
+        }
+    }
+
+    /// The name of the case drawn under index `k` (none: "case k").
+    pub fn case_name(&self, k: usize) -> String {
+        self.solved(k)
+            .map_or_else(|| format!("case {k}"), |c| c.case.name.clone())
+    }
+
+    /// The weather a section `section` is solved in under index `k`: case
+    /// `k`'s, or for [`OWN_CASE`] the section's own conditions.
+    pub fn weather_of(&self, k: usize, section: &str) -> Option<WeatherCase> {
+        if k != OWN_CASE {
+            return self.cases.get(k).map(|c| c.case.clone());
+        }
+        let c = crate::structure_reference::conditions(self);
+        let name = c.own.get(section)?;
+        c.weather.into_iter().find(|w| w.name == *name)
+    }
+
+    /// Whether section `section` is drawn from the case "Each section's
+    /// own case" in the per-section view: it has conditions of its own (a
+    /// first display case among the weather cases, or a display
+    /// temperature alone), kept by the line's version and the number of
+    /// cases.
+    pub fn has_own_conditions(&self, section: &str) -> bool {
+        self.kept
+            .own_sections
+            .get((self.line_version, self.cases.len()), || {
+                let weather: Vec<WeatherCase> = self.cases.iter().map(|c| c.case.clone()).collect();
+                Arc::new(
+                    self.line
+                        .sections
+                        .iter()
+                        .filter(|s| {
+                            matches!(s.own_conditions(&weather), ohl_line::OwnConditions::Case(_))
+                        })
+                        .map(|s| s.id.clone())
+                        .collect(),
+                )
+            })
+            .contains(section)
+    }
+
+    /// The case "Each section's own case" solved when it is not, or not
+    /// current: compared with what it was solved from whenever the line,
+    /// the libraries, the weather cases or the line's case changed (the
+    /// fingerprint: tens of ms on a long line), solved again on its own
+    /// thread when it differs (one at a time; one under way for other
+    /// inputs stopped). Meanwhile the sections are drawn as solved before,
+    /// dashed red, said.
+    ///
+    /// Expected cost: one reference solve with each section in its own
+    /// case (the structures set up, the coupled solve, the jumpers): on
+    /// the example line about 0.6 s; on a real line of 85 structures and
+    /// 589 sections in 117 conditions about 72 s at level 4
+    /// (performance.md).
+    pub fn want_own(&mut self, ctx: &egui::Context) {
+        if self.previewing {
+            return;
+        }
+        let key = (
+            self.line_version,
+            self.revisions.libraries,
+            self.cases.len(),
+            self.line_case(),
+        );
+        if self.own.checked.as_ref().is_some_and(|(k, _)| *k == key) {
+            return;
+        }
+        let conditions = crate::structure_reference::conditions(self);
+        let level = ohl_loads::reference::reference_level(&self.line).number();
+        let now = {
+            let types = self
+                .types
+                .as_ref()
+                .map(|(t, _)| t.clone())
+                .unwrap_or_default();
+            let sections = self.section_library().unwrap_or_default();
+            let mut part = self.reference_part();
+            ohl_loads::reference::fingerprint_each_kept(
+                &self.line,
+                &self.library,
+                &types,
+                &sections,
+                &conditions.own,
+                &conditions.weather,
+                &mut part.1,
+            )
+        };
+        self.own.conditions = conditions.clone();
+        let now = match now {
+            Ok(f) => (f, level),
+            Err(e) => {
+                self.own.error = Some(e);
+                self.own.checked = Some((key, false));
+                return;
+            }
+        };
+        let current = self
+            .own
+            .from
+            .as_ref()
+            .is_some_and(|(f, l)| *l == now.1 && f.changed(&now.0).is_empty());
+        self.own.checked = Some((key, current));
+        if current {
+            return;
+        }
+        // Being solved from these inputs already.
+        if let Some(((from, _), _, _)) = &self.own.job
+            && from.1 == now.1
+            && from.0.changed(&now.0).is_empty()
+        {
+            return;
+        }
+        if let Some((_, _, token)) = self.own.job.take() {
+            token.cancel();
+        }
+        // Drawn as solved before, dashed red, while solved again.
+        if self.own.solved.ready {
+            let before = std::mem::replace(&mut self.own.solved, Solved::pending(own_weather()));
+            let mut last = before.last_solved;
+            for s in before.shapes {
+                last.insert(s.section.clone(), s);
+            }
+            self.own.solved.unsolved = last
+                .keys()
+                .map(|id| {
+                    (
+                        id.clone(),
+                        "being solved again (each section's own case)".to_owned(),
+                    )
+                })
+                .collect();
+            self.own.solved.last_solved = last;
+        }
+        self.own.error = None;
+        let line = self.line.clone();
+        let library = self.library.clone();
+        let types = self
+            .types
+            .as_ref()
+            .map(|(t, _)| t.clone())
+            .unwrap_or_default();
+        let sections = self.section_library().unwrap_or_default();
+        let token = ohl_core::budget::CancelToken::new();
+        let stop = token.clone();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let ctx = ctx.clone();
+        std::thread::spawn(move || {
+            let solved = ohl_loads::reference::solve_reference_each_section(
+                &line,
+                &library,
+                &types,
+                &sections,
+                &conditions.weather,
+                &conditions.own,
+                &ohl_loads::default_budget(),
+                None,
+                Some(&stop),
+            );
+            let _ = tx.send(solved);
+            ctx.request_repaint();
+        });
+        self.own.job = Some(((now, rx), Instant::now(), token));
+    }
+
+    /// Takes the case "Each section's own case" solved in the background;
+    /// whether it arrived.
+    pub fn poll_own(&mut self) -> bool {
+        let Some(((_, rx), _, _)) = &self.own.job else {
+            return false;
+        };
+        let answer = match rx.try_recv() {
+            Ok(a) => a,
+            Err(TryRecvError::Empty) => return false,
+            Err(TryRecvError::Disconnected) => {
+                self.own.job = None;
+                return false;
+            }
+        };
+        let ((from, _), _, _) = self.own.job.take().expect("under way");
+        match answer {
+            Ok(solve) => {
+                self.own.seconds = (solve.setup + solve.solve + solve.jumpers_time).as_secs_f64();
+                self.own.solved = solved_of(&self.line, &solve);
+                self.own.solve = Some(Arc::new(solve));
+                self.own.from = Some(from);
+                self.own.checked = None;
+                self.own.error = None;
+            }
+            Err(e) => {
+                self.own.error = Some(e);
+                // (Asked again when the inputs change.)
+            }
+        }
+        true
+    }
+
+    /// The case "Each section's own case" taken from a reference solve with
+    /// each section in its own case (Solve and keep): drawn from it, kept
+    /// as current while what it was solved from holds (its state's
+    /// fingerprint and level).
+    pub fn own_from_reference(&mut self, solve: &ReferenceSolve) {
+        if let Some((_, _, token)) = self.own.job.take() {
+            token.cancel();
+        }
+        self.own.seconds = (solve.setup + solve.solve + solve.jumpers_time).as_secs_f64();
+        self.own.solved = solved_of(&self.line, solve);
+        self.own.solve = Some(Arc::new(solve.clone()));
+        self.own.from = Some((solve.state.fingerprint.clone(), solve.state.level));
+        self.own.checked = None;
+        self.own.error = None;
+    }
+
+    /// The solve of the case "Each section's own case" when it is solved
+    /// and current for the model as it is now ([`Model::want_own`] last
+    /// compared it): what Solve and keep keeps without solving again.
+    pub fn own_solve(&self) -> Option<Arc<ReferenceSolve>> {
+        let key = (
+            self.line_version,
+            self.revisions.libraries,
+            self.cases.len(),
+            self.line_case(),
+        );
+        match &self.own.checked {
+            Some((k, true)) if *k == key => self.own.solve.clone(),
+            _ => None,
+        }
+    }
+}
+
+/// The solution drawn of a reference solve with each section in its own
+/// case: its sections and jumpers (those failed listed with why).
+pub fn solved_of(line: &ohl_line::Line, solve: &ReferenceSolve) -> Solved {
+    let mut s = Solved::pending(own_weather());
+    for (k, r) in solve.sections.iter().enumerate() {
+        let id = line
+            .sections
+            .get(k)
+            .map_or_else(String::new, |x| x.id.clone());
+        match r {
+            Ok(shape) => s.shapes.push(shape.clone()),
+            Err(e) => {
+                s.unsolved.push((id.clone(), e.to_string()));
+                s.failed.push(format!("{id}: {e}"));
+            }
+        }
+    }
+    for (id, r) in &solve.jumpers {
+        match r {
+            Ok(j) => s.jumpers.push(j.clone()),
+            Err(e) => s.failed.push(format!("{id}: {e}")),
+        }
+    }
+    s.bundles = ohl_line::lookups::indexed(line, None, || {
+        ohl_line::bundles::BundleLines::new(line, &s.shapes, &s.jumpers)
+    });
+    s.ready = true;
+    s.serial = crate::model::next_serial();
+    s
+}
+
+/// The (?) help of the case (View › Display weather cases; decided
+/// 2026-12-06; every modelling setting explains its effect and its time).
+pub const HELP: &str = "Each section's own case (Sections table): one case in which every \
+    section takes its own conditions — its first display case; a section with a display \
+    temperature but no display case takes still air without ice (standard air) — with its \
+    conductor temperature replaced by its display temperature when it has one (e.g. the \
+    conductor's temperature at the time its part of the line was scanned). A section with \
+    neither is drawn in the line's case (the first case shown for the whole line), listed. \
+    Its further display cases are drawn beside it, each a case of its own.\n\nSolved once for \
+    the whole line with the structures at the line's calculation level (3, or 4 when Full \
+    structures is chosen in Line › Criteria › Calculation options; a rigid line is solved at \
+    level 3, as the reference state): the coupled solve of the reference state of the same \
+    name, so a structure between a section at 26 °C and one at 33 °C deflects under both. \
+    Solved in the background when shown, and kept until a section's display setting, the \
+    line, its wires, its structures or a case's weather changes; meanwhile the sections are \
+    drawn dashed red as solved before. Time: one structures' setup and one coupled solve — \
+    on the example line about 0.6 s, as long as one weather case; on a real line of 85 \
+    structures and 589 sections in 117 conditions about 72 s at level 4 (setup 13 s, the \
+    coupled solve 58 s): more different conditions add no solve. Solve and keep (Calculation options, reference \"Each \
+    section's own case\") keeps this solve when it is current.\n\nA display and scan \
+    comparison state, not a design check: no load case or clearance check takes it.";

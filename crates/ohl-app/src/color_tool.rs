@@ -28,6 +28,9 @@ use std::path::Path;
 use eframe::egui;
 use ohl_core::text::{format_rgb, parse_rgb};
 
+/// The page and section its **Colour tool: user guide ↗** opens.
+pub const HELP: (&str, &str) = ("user-guide/colour-tool", "colour-tool");
+
 /// The file format of an exported palette.
 pub const PALETTE_FILE_FORMAT: &str = "ohl-colors";
 /// Its version.
@@ -486,6 +489,7 @@ impl ColorTool {
 
     fn ui(&mut self, ui: &mut egui::Ui, id: egui::Id, palette: &mut Palette) -> Option<Outcome> {
         let mut outcome = None;
+        crate::help::guide_button(ui, "Colour tool", HELP);
         ui.horizontal(|ui| {
             ui.selectable_value(&mut palette.mode, Mode::Wheel, "Wheel")
                 .on_hover_text("Hue and saturation on a wheel, brightness below");

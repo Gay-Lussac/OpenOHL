@@ -514,9 +514,27 @@ fn check_case(
         let r = line.reference.as_ref()?;
         match &r.state {
             None => ReferenceStatus::Unchecked,
-            Some(state) if r.each_section || state.each_section() => {
-                check_each(line, library, types, sections, weather, part, own, level)
-            }
+            Some(state) if r.each_section || state.each_section() => match own {
+                // The sections' own conditions saved with the line (since
+                // 2026-12-06): compared as the case and Solve and keep form
+                // them ([`section_conditions`]: the cases made of display
+                // temperatures among the weather), not with the file's
+                // weather cases alone.
+                None if line.sections.iter().any(ohl_line::Section::has_display) => {
+                    let c = section_conditions(line, weather, None);
+                    check_each(
+                        line,
+                        library,
+                        types,
+                        sections,
+                        &c.weather,
+                        part,
+                        Some(&c.own),
+                        level,
+                    )
+                }
+                _ => check_each(line, library, types, sections, weather, part, own, level),
+            },
             Some(state) => match weather.iter().find(|w| w.name == r.case) {
                 _ if state.case != r.case => ReferenceStatus::Stale(format!(
                     "solved in case \"{}\", the reference case is now \"{}\"",
@@ -673,6 +691,141 @@ pub struct ReferenceSolve {
     pub solve: Duration,
     /// The time of the deflected bodies.
     pub drawing: Duration,
+    /// Each section as solved in it, in the line's order (with each
+    /// section in its own case: drawn as the case "Each section's own case
+    /// (Sections table)", decided 2026-12-06 — the kept state and the
+    /// drawing from one solve).
+    pub sections: Vec<Result<ohl_line::solve::SectionShape, ohl_line::LineError>>,
+    /// Each jumper (by id, in the line's order) solved between those
+    /// sections in its own end's section's case (as the coupled solve
+    /// takes it); with each section in its own case only (empty
+    /// otherwise).
+    pub jumpers: Vec<(
+        String,
+        Result<ohl_line::jumper::JumperShape, ohl_line::LineError>,
+    )>,
+    /// The time of the jumpers.
+    pub jumpers_time: Duration,
+}
+
+/// The conditions each section of a line takes in the case "Each
+/// section's own case (Sections table)" and in the reference state of
+/// that name (decided 2026-12-06: one set of conditions, one solver —
+/// [`section_conditions`]).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct SectionConditions {
+    /// Each section's conditions, by the name of a case of
+    /// [`SectionConditions::weather`] (section id → name); a section
+    /// without any and no line's case given: left out.
+    pub own: BTreeMap<String, String>,
+    /// The weather cases given, then those made from the sections'
+    /// display temperatures (each once, named after it:
+    /// [`ohl_line::Section::own_conditions`]).
+    pub weather: Vec<WeatherCase>,
+    /// The sections with neither a display case nor a display temperature
+    /// (in the line's case when one was given).
+    pub without: Vec<String>,
+    /// The sections whose first display case is not among the weather
+    /// cases, with its name (in the line's case when one was given:
+    /// nothing put in the name's place).
+    pub unknown: Vec<(String, String)>,
+    /// The line's case the sections without their own take (its name).
+    pub line_case: Option<String>,
+}
+
+impl SectionConditions {
+    /// The different cases the sections take.
+    pub fn different(&self) -> usize {
+        let mut v: Vec<&String> = self.own.values().collect();
+        v.sort_unstable();
+        v.dedup();
+        v.len()
+    }
+
+    /// What it says beside the results: the sections in the line's case
+    /// (never silently), the names not among the weather cases.
+    pub fn notes(&self) -> Vec<String> {
+        let mut out = Vec::new();
+        if !self.without.is_empty() {
+            out.push(match &self.line_case {
+                Some(c) => format!(
+                    "{} section(s) without a display case or a display temperature drawn in the \
+                     line's case \"{c}\": {}",
+                    self.without.len(),
+                    few(&self.without.iter().map(String::as_str).collect::<Vec<_>>())
+                ),
+                None => format!(
+                    "{} section(s) without a display case or a display temperature: {}",
+                    self.without.len(),
+                    few(&self.without.iter().map(String::as_str).collect::<Vec<_>>())
+                ),
+            });
+        }
+        if !self.unknown.is_empty() {
+            let named: Vec<String> = self
+                .unknown
+                .iter()
+                .map(|(s, n)| format!("{s} \"{n}\""))
+                .collect();
+            out.push(format!(
+                "display case not among the weather cases (nothing put in its place{}): {}",
+                self.line_case.as_ref().map_or(String::new(), |c| format!(
+                    "; drawn in the line's case \"{c}\""
+                )),
+                few(&named.iter().map(String::as_str).collect::<Vec<_>>())
+            ));
+        }
+        out
+    }
+}
+
+/// The conditions of each section of `line` (decided 2026-12-06): its
+/// first display case among `weather`, else still air without ice — its
+/// conductor temperature replaced by its display temperature when it has
+/// one ([`ohl_line::Section::own_conditions`]: a case made and named
+/// after it, added to the weather cases). A section with neither, or
+/// whose first display case is not among `weather`, takes `line_case`
+/// (listed: [`SectionConditions::notes`]); none given: left out (a solve
+/// then refuses it, listed).
+///
+/// A display and scan comparison state, not a design check: still air
+/// without ice is the state a scan is flown in, nothing here is a load
+/// case.
+///
+/// Expected cost: one pass over the sections (a name search among the
+/// weather cases each).
+pub fn section_conditions(
+    line: &Line,
+    weather: &[WeatherCase],
+    line_case: Option<&WeatherCase>,
+) -> SectionConditions {
+    let mut out = SectionConditions {
+        weather: weather.to_vec(),
+        line_case: line_case.map(|c| c.name.clone()),
+        ..SectionConditions::default()
+    };
+    if let Some(c) = line_case
+        && !out.weather.iter().any(|w| w.name == c.name)
+    {
+        out.weather.push(c.clone());
+    }
+    for s in &line.sections {
+        match s.own_conditions(weather) {
+            ohl_line::OwnConditions::Case(w) => {
+                if !out.weather.iter().any(|x| x.name == w.name) {
+                    out.weather.push(w.clone());
+                }
+                out.own.insert(s.id.clone(), w.name);
+                continue;
+            }
+            ohl_line::OwnConditions::None => out.without.push(s.id.clone()),
+            ohl_line::OwnConditions::Unknown(n) => out.unknown.push((s.id.clone(), n)),
+        }
+        if let Some(c) = line_case {
+            out.own.insert(s.id.clone(), c.name.clone());
+        }
+    }
+    out
 }
 
 /// `line`'s structures solved in weather case `case` (by name, among
@@ -802,6 +955,9 @@ pub fn solve_reference(
         setup: setup_time,
         solve: solve_time,
         drawing: drawing_time,
+        sections: flexible.sections,
+        jumpers: Vec::new(),
+        jumpers_time: Duration::ZERO,
     })
 }
 
@@ -1047,6 +1203,44 @@ pub fn solve_reference_each_section(
     );
     let drawing_time = drawing.elapsed();
     state.seconds = (setup_time + solve_time).as_secs_f64();
+    // The jumpers between the sections as solved, each in its own end's
+    // section's case (the coupled solve's), side by side.
+    let jumpers_started = Instant::now();
+    let shapes: Vec<ohl_line::solve::SectionShape> = flexible
+        .sections
+        .iter()
+        .filter_map(|r| r.as_ref().ok().cloned())
+        .collect();
+    let jumpers: Vec<(
+        String,
+        Result<ohl_line::jumper::JumperShape, ohl_line::LineError>,
+    )> = std::thread::scope(|scope| {
+        let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+        let chunk = line.jumpers.len().div_ceil(threads.max(1)).max(1);
+        let handles: Vec<_> = line
+            .jumpers
+            .chunks(chunk)
+            .map(|js| {
+                let (shapes, line_cases) = (&shapes, &line_cases);
+                scope.spawn(move || {
+                    js.iter()
+                        .map(|j| {
+                            let case = line_cases.jumper(line, j);
+                            (
+                                j.id.clone(),
+                                ohl_line::jumper::solve_one_jumper(line, library, case, shapes, j),
+                            )
+                        })
+                        .collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        handles
+            .into_iter()
+            .flat_map(|h| h.join().unwrap_or_default())
+            .collect()
+    });
+    let jumpers_time = jumpers_started.elapsed();
     Ok(ReferenceSolve {
         state,
         bodies,
@@ -1054,6 +1248,9 @@ pub fn solve_reference_each_section(
         setup: setup_time,
         solve: solve_time,
         drawing: drawing_time,
+        sections: flexible.sections,
+        jumpers,
+        jumpers_time,
     })
 }
 

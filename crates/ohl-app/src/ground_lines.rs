@@ -204,14 +204,14 @@ impl Displayed {
         // cases of their own, when they are used, and a check result's
         // (2026-11-10: every section of the line was asked on every
         // frame; the others' cases are the line's).
+        let display = model.display_cases();
         let mut ids: BTreeSet<&str> = BTreeSet::new();
         if model.cases_shown == crate::model::CasesShown::PerSection {
-            ids.extend(model.display_cases.keys().map(String::as_str));
+            ids.extend(display.keys().map(String::as_str));
         }
         if let Some(r) = &model.result_case {
             ids.extend(r.sections.iter().map(String::as_str).filter(|id| {
-                model.display_cases.contains_key(*id)
-                    || model.line.sections.iter().any(|s| s.id == *id)
+                display.contains_key(*id) || model.line.sections.iter().any(|s| s.id == *id)
             }));
         }
         let sections = ids
@@ -3065,8 +3065,17 @@ pub fn menu(
             }
         }
     }
+    ui.separator();
+    crate::help::guide_button(ui, "Lines on the ground", HELP);
     *settings != before
 }
+
+/// The page and section the menu's **Lines on the ground: user guide ↗**
+/// opens.
+pub const HELP: (&str, &str) = (
+    "user-guide/lines-on-the-ground",
+    "lines-on-the-ground-beside-the-line",
+);
 
 /// The LiDAR corridor of the lines: from the model's (`model_corridor`,
 /// none chosen) to [`MAX_CORRIDOR`]; only of use on the LiDAR ground.
@@ -3134,7 +3143,8 @@ mod tests {
     fn displayed_before(model: &Model, shown: usize) -> Displayed {
         let line = model.shown(shown);
         let mut ids: BTreeSet<&str> = model.line.sections.iter().map(|s| s.id.as_str()).collect();
-        ids.extend(model.display_cases.keys().map(String::as_str));
+        let display = model.display_cases();
+        ids.extend(display.keys().map(String::as_str));
         let sections = ids
             .into_iter()
             .filter_map(|id| {
@@ -3166,16 +3176,16 @@ mod tests {
         m.shown_cases = vec![1, 2, 99];
         assert!(same(&m, "two cases shown").sections.is_empty());
         let (a, b) = (m.line.sections[0].id.clone(), m.line.sections[1].id.clone());
-        m.display_cases.insert(a.clone(), vec![0]);
-        m.display_cases.insert("gone".into(), vec![2]);
-        m.display_cases.insert(b.clone(), vec![99]);
+        // (Saved with the line by name since 2026-12-06: a name not among
+        // the cases is not drawn.)
+        let first = m.cases[0].case.name.clone();
+        m.line.sections[0].display_cases = vec![first];
+        m.line.sections[1].display_cases = vec!["no such case".into()];
+        m.line_version += 1;
         assert!(same(&m, "own cases kept, not used").sections.is_empty());
         m.cases_shown = crate::model::CasesShown::PerSection;
         let d = same(&m, "own cases used");
-        assert_eq!(
-            d.sections.keys().collect::<Vec<_>>(),
-            [&a, &"gone".to_owned()]
-        );
+        assert_eq!(d.sections.keys().collect::<Vec<_>>(), [&a]);
         for (cases_shown, sections) in [
             (
                 crate::model::CasesShown::AllSections,

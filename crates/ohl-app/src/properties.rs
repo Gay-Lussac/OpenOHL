@@ -643,7 +643,18 @@ fn span_point_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, section: String, lab
     description(ui, &p.description);
     let mut rows = vec![
         ("span".to_owned(), (p.span + 1).to_string()),
-        ("place".to_owned(), p.at.text()),
+        (
+            "place".to_owned(),
+            crate::stations::place_text(
+                &line
+                    .sections
+                    .iter()
+                    .find(|s| s.id == section)
+                    .map(|s| crate::stations::of_span(line, &s.points, p.span))
+                    .unwrap_or_default(),
+                &p.at,
+            ),
+        ),
     ];
     if let Some((_, q)) = model
         .shape(&section, case)
@@ -1526,7 +1537,9 @@ fn span_ui(ui: &mut egui::Ui, cx: &mut Panel<'_, '_>, section: String, span: usi
             ui,
             format!(
                 "{section} not solved in {}: {} — drawn dashed red: {}",
-                model.cases[shown].case.name, d.reason, d.from
+                model.case_name(shown),
+                d.reason,
+                d.from
             ),
         );
     } else if let Some(why) = model.cases.get(case).and_then(|c| {

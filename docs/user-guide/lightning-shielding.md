@@ -176,6 +176,10 @@ The window has no *Model* section: every modelling setting (the
 calculations, the step) belongs to a rule, so that a design-code preset
 brings it with its values.
 
+![The Lightning shielding window, Setup tab: 1 What it checks, 2 Scope, 3 Rules with the example rules, the Run footer](../images/analyses/lightning-shielding-setup.png)
+
+*The window as it opens (Setup tab), on the shielded example line with the example rules.*
+
 ### 1 What it checks
 
 The question in one line (the longer text behind its **(?)**), with
@@ -258,6 +262,10 @@ The fields of the rule file are in the [table below](#every-field-of-a-rule).
   counted; Stop keeps the previous results.
 
 ### The results
+
+![The Lightning shielding window, Results tab after a run: the verdict, the notes and the table of phases and spans](../images/analyses/lightning-shielding-results.png)
+
+*The Results tab after a run on the shielded example line with the example rules.*
 
 The verdict, the notes (folded; every *NOT ON THE SAFE SIDE* note among
 them), then the table: **Span**, **Phase**, **Rule**, **Case**,

@@ -2154,6 +2154,34 @@ the models read and their member-check plugins prepared, 8.1 s one after
 another (3.5 s the files, 4.6 s the plugins); the 71 condensations 1.3 s
 over the cores; the case's coupled solve 0.58 s; the fingerprint 0.6 s.
 
+## Each section's own case: one solve
+
+Measured 2026-12-06 (O7). The case "Each section's own case (Sections table)" in OHL-Design and
+`ohl line --solve-reference "each section's own case"` take each
+section's own conditions (a display case, a display temperature: the
+Sections table) and solve them together: one structures' setup and one
+coupled solve, however many different conditions the sections take
+([user guide](../user-guide/calculation-level.md#the-case-each-sections-own-case-sections-table)).
+Measured with the release command line (`ohl line PROJECT
+--solve-reference "each section's own case" --keep-reference USER`):
+
+| Line | sections (different conditions) | level | in all | structures set up | coupled solve | deflected bodies |
+|---|---|---|---|---|---|---|
+| example (7 structures, 3 sections) | 3 (3) | 3 and 4 | 0.58 s | 0.55 s | 29 ms | — |
+| a real line (85 structures, 73 with a computable model) | 589, each with a display temperature (117) | 4 | 72.1 s | 12.6 s | 58.3 s in 8 passes | 1.2 s |
+
+On the example the one solve takes as long as one weather case
+(0.58 s). On the real line 1 505 attachment points of 73 structures
+moved, 9 structures stayed as drawn (no computable model); the kept
+state read again was current. The structures between sections in
+different conditions take the own wind and ice of the condition that
+deflects them most (theory, Structure flexibility › Reference state).
+
+What it replaces: drawing each section in its own display case solved
+every display case on its own (one solve per case, the structures as
+drawn). The own case adds the structures' deflection and still solves
+once.
+
 ## Time budgets and exit clauses
 
 Nothing may run forever (see the design goals). In code:

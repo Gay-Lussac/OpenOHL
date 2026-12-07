@@ -51,6 +51,8 @@ its own direction from the previous pass of the stretch fixed point
 
 Strings and links: axial force \\( N = \frac{EA}{L_0}(L - L_0) \\), tangent stiffness \\( \frac{EA}{L_0}\mathbf n\mathbf n^T + \frac{N}{L}(\mathbf I - \mathbf n\mathbf n^T) \\). Tension-only members (strings) go slack when clearly shorter than \\( L_0 \\). Weight is lumped half at each end.
 
+A string that **may take compression** and a spacer that **takes compression** act both ways: compressed, the axial stiffness alone (no geometric part), so the bar holds as a strut. Their compression beyond the limit given (the string's *may push, up to*; the spacer's limit, by default the project's spacer compression limit) is **flagged** with the solution (a warning) — the solve does not cap it: a member pushed beyond its limit is the designer's to change ([Strings hanging from strings](#strings-hanging-from-strings); the windows: [Edit on a string](../user-guide/tools-general.md#edit-on-a-string), [Edit on a spacer](../user-guide/tools-general.md#edit-on-a-spacer)). Without it a string or spacer goes slack when pushed.
+
 ## Newton–Raphson
 
 Unknowns: positions of the free nodes. Each iteration assembles the stiffness of every element and solves \\( (\mathbf K + \mu\mathbf I)\Delta\mathbf x = \mathbf R \\):

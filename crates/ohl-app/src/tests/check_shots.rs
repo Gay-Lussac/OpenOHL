@@ -58,8 +58,8 @@ const SHOTS: &[Shot] = &[
         open: |r| {
             r.internal_clearances.show(&r.model);
             r.internal_clearances.rules = vec![ohl_clearance::internal::InternalRule {
-                distance: ohl_clearance::rules::Requirement::Fixed(1.5),
-                ..ohl_clearance::internal::InternalRule::blank("invented 1.5 m")
+                distance: ohl_clearance::rules::Requirement::Fixed(3.0),
+                ..ohl_clearance::internal::InternalRule::blank("invented 3 m")
             }];
         },
         done: Some(|r| r.internal_clearances.job.result.is_some()),
@@ -91,14 +91,22 @@ const SHOTS: &[Shot] = &[
     Shot {
         name: "vertical-clearances",
         title: "Vertical clearances",
-        open: |r| r.vertical_clearances.show(&r.model),
-        done: None,
+        // A rule to the ground of an invented distance (not a
+        // regulation's value): its Results tab with findings.
+        open: |r| {
+            r.vertical_clearances.show(&r.model);
+            r.vertical_clearances.rules = vec![invented_ground_rule()];
+        },
+        done: Some(|r| matches!(r.vertical_clearances.result(), (Some(_), false))),
     },
     Shot {
         name: "radial-clearances",
         title: "Radial clearances",
-        open: |r| r.radial_clearances.show(&r.model),
-        done: None,
+        open: |r| {
+            r.radial_clearances.show(&r.model);
+            r.radial_clearances.rules = vec![invented_ground_rule()];
+        },
+        done: Some(|r| matches!(r.radial_clearances.result(), (Some(_), false))),
     },
     Shot {
         name: "safety-volumes",
@@ -218,6 +226,17 @@ const SHOTS: &[Shot] = &[
     },
 ];
 
+/// The vertical and radial windows' rule in their shots: the ground at an
+/// invented 12 m (not a regulation's value), enough to find spans below
+/// it on the example line.
+fn invented_ground_rule() -> ohl_clearance::zone::ZoneRule {
+    ohl_clearance::zone::ZoneRule {
+        name: "invented 12 m".into(),
+        distance: ohl_clearance::rules::Requirement::Fixed(12.0),
+        ..crate::clearance_zones::first_rule()
+    }
+}
+
 /// A field window's Model fold: titled by what it holds, the topmost
 /// node naming its first setting.
 fn model_fold<'h>(harness: &'h Harness<'_, App>) -> Option<egui_kittest::Node<'h>> {
@@ -315,6 +334,9 @@ fn check_windows_rendered_for_review() {
                     synthetic_project(&format!("shots-{}", shot.name))
                 } else if shot.name == "lightning" {
                     crate::tests::shielded()
+                } else if shot.name == "internal-clearances" {
+                    // The typed example line: structures with a body.
+                    crate::tests::typed_project("shots-internal-clearances")
                 } else if shot.name == "vegetation" {
                     let (file, _) = crate::lidar_tests::project_with_cloud("shots-vegetation", 20);
                     crate::lidar_tests::load(&file)
@@ -428,6 +450,13 @@ fn check_windows_rendered_for_review() {
         }
         harness.run_steps(6);
         save(&mut harness, &dir, &format!("{}-results", shot.name));
+        // Every row too (Only violations unticked), for the help pages'
+        // pictures of the columns.
+        if let Some(c) = harness.query_by_label("Only violations") {
+            c.click();
+            harness.run_steps(4);
+            save(&mut harness, &dir, &format!("{}-results-all", shot.name));
+        }
         // Lightning shielding: the worst row's cross-section (its verdict
         // clicked).
         if shot.name == "lightning"
@@ -444,5 +473,131 @@ fn check_windows_rendered_for_review() {
             harness.run_steps(4);
             save(&mut harness, &dir, &format!("{}-usage", shot.name));
         }
+    }
+}
+
+/// The field windows as their user guide pages show them
+/// (`docs/images/fields/`): each window alone (cut out of the screen),
+/// every page's Setup from its top and at its bottom (the 2D profiles'
+/// with 4 Model opened), then the Results of a run of the 2D profiles
+/// with a limit given, at their top and with a profile's plot shown. On
+/// the synthetic line, the electric field on its default ground (the
+/// tiled floor); a cut at the first span's middle and a volume over it
+/// asked. With `OHL_SHOTS` naming a folder (made as `USER=tester`);
+/// without it (or a GPU), nothing.
+#[test]
+fn field_windows_rendered_for_the_user_guide() {
+    use crate::field_common::FieldPage;
+    let Some(dir) =
+        ohl_core::env::var_os("OHL_SHOTS").filter(|_| ohl_render::headless_device().is_ok())
+    else {
+        return;
+    };
+    assert_eq!(crate::files::user(), "tester", "made with USER=tester");
+    let dir = PathBuf::from(dir);
+    let size = egui::vec2(1300.0, 1000.0);
+    for (name, title) in [
+        ("magnetic-field", "Magnetic field"),
+        ("electric-field", "Electric field"),
+    ] {
+        let mut h = Harness::builder()
+            .with_size(size)
+            .wgpu()
+            .build_eframe(|cc| App::with_model(synthetic(), cc.wgpu_render_state.clone()));
+        h.run();
+        {
+            let r = h.state_mut().ready().unwrap();
+            let circuits = ohl_electrical::magnetic::circuits(&r.model.line);
+            let first = circuits[0].label();
+            // A cut at the first span's middle and its volume ticked.
+            fn ask<A>(
+                common: &mut crate::field_common::FieldShared<A>,
+                model: &crate::model::Model,
+            ) {
+                common.add_cut(model, 0, crate::span_pick::CutAt::Mid);
+                let spans = common.spans(model);
+                common.span_pick.volume.insert(spans[0].clone());
+            }
+            if name == "magnetic-field" {
+                r.magnetic_field.set_current(&first, 800.0);
+                r.magnetic_field.set_limit(Some(1.0));
+                r.magnetic_field.show(r.case);
+                ask(&mut r.magnetic_field.common, &r.model);
+            } else {
+                r.electric_field.set_voltage(&first, 400.0);
+                r.electric_field.set_limit(Some(5.0));
+                r.electric_field.show(r.case);
+                ask(&mut r.electric_field.common, &r.model);
+            }
+        }
+        h.run();
+        h.run_steps(4);
+        let shot = |h: &mut Harness<'_, App>, tag: &str| {
+            h.input_mut().events.push(egui::Event::PointerGone);
+            h.run_steps(2);
+            let image = h.render().unwrap();
+            let ppp = image.width() as f32 / size.x;
+            let image = match super::tool_shots::window_rect(h, title) {
+                Some(rect) => super::tool_shots::crop(&image, rect, ppp),
+                None => image,
+            };
+            image.save(dir.join(format!("{name}-{tag}.png"))).unwrap();
+        };
+        let window = window_rect(&h, title);
+        let body = egui::pos2(window.center().x, window.top() + 200.0);
+        for page in FieldPage::ALL {
+            set_page(h.state_mut().ready().unwrap(), name, page);
+            h.run_steps(4);
+            wheel(&mut h, body, 5000.0);
+            let tag = page.guide();
+            shot(&mut h, &format!("{tag}-setup"));
+            wheel(&mut h, body, -5000.0);
+            // 4 Model opened once it is in view (a click off the view is
+            // lost); it stays open on the pages after.
+            if page == FieldPage::Profiles
+                && let Some(m) = model_fold(&h)
+            {
+                m.click();
+                h.run_steps(6);
+                wheel(&mut h, body, -5000.0);
+            }
+            shot(&mut h, &format!("{tag}-bottom"));
+        }
+        set_page(h.state_mut().ready().unwrap(), name, FieldPage::Profiles);
+        h.run_steps(4);
+        wheel(&mut h, body, 5000.0);
+        h.query_all_by_label("Run")
+            .filter(|n| window.contains_rect(n.rect()))
+            .max_by(|a, b| a.rect().bottom().total_cmp(&b.rect().bottom()))
+            .expect("Run in its footer")
+            .click();
+        let started = std::time::Instant::now();
+        loop {
+            h.step();
+            let r = h.state_mut().ready().unwrap();
+            let done = if name == "magnetic-field" {
+                r.magnetic_field.common.job.result.is_some()
+            } else {
+                r.electric_field.common.job.result.is_some()
+            };
+            if done {
+                break;
+            }
+            assert!(
+                started.elapsed().as_secs() < 300,
+                "{name}: no result in 300 s"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        h.run_steps(6);
+        shot(&mut h, "results");
+        if let Some(b) = h
+            .query_all_by_label("Show plot")
+            .min_by(|a, b| a.rect().top().total_cmp(&b.rect().top()))
+        {
+            b.click();
+            h.run_steps(6);
+        }
+        shot(&mut h, "results-plot");
     }
 }

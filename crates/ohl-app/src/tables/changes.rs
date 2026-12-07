@@ -127,15 +127,39 @@ impl TableKind {
                 }
                 for key in page.edits.keys().filter(|k| !page.deleted.contains(*k)) {
                     let c = existing(key)?;
-                    let display = TableKind::Sections.column("display cases");
+                    let display = [
+                        TableKind::Sections.column("display cases"),
+                        TableKind::Sections.column("display °C"),
+                    ];
                     let only_display = page
                         .edits
                         .get(key)
-                        .is_some_and(|e| e.keys().all(|k| *k == display));
+                        .is_some_and(|e| e.keys().all(|k| display.contains(k)));
                     let new_id = c.get(0).trim().to_owned();
-                    out.display
-                        .push((new_id.clone(), display_case(model, &c.get(display))?));
+                    if display.iter().any(|&k| c.changed(k)) {
+                        out.display.push(new_id.clone());
+                    }
                     if only_display {
+                        // The display settings alone: the section as it is
+                        // with them (one logged, undoable put).
+                        let mut s = stored
+                            .sections
+                            .iter()
+                            .find(|s| s.id == *key)
+                            .ok_or_else(|| format!("no section {key}"))?
+                            .clone();
+                        s.display_cases = display_case(model, &c.get(display[0]))?;
+                        s.display_temperature_c =
+                            opt_num(&c.get(display[1]), &format!("{key} display °C"))?;
+                        out.commands.push((
+                            format!("section {key}: display settings"),
+                            Command::Put {
+                                kind: Kind::Section,
+                                id: key.clone(),
+                                value: serde_json::to_value(&s).map_err(|e| e.to_string())?,
+                                ord: None,
+                            },
+                        ));
                         continue;
                     }
                     let mut form =
@@ -235,10 +259,9 @@ impl TableKind {
                     let mut form = SectionForm::new_through(model, case, Vec::new(), None);
                     form.id = id.clone();
                     section_cells(&mut form, &c, model, case, &id)?;
-                    out.display.push((
-                        id,
-                        display_case(model, &c.get(TableKind::Sections.column("display cases")))?,
-                    ));
+                    if form.display_temperature_c.is_some() || !form.display_cases.is_empty() {
+                        out.display.push(id);
+                    }
                     out.commands.push(form.command(Some(stored))?);
                 }
             }
@@ -756,8 +779,9 @@ pub(super) fn patch_field(object: &mut serde_json::Value, key: &str, value: &str
     }
 }
 
-/// "max temperature; glaze ice" → the cases' indices.
-pub(super) fn display_case(model: &Model, names: &str) -> Result<Vec<usize>, String> {
+/// "max temperature; glaze ice" → the cases' names, each among the
+/// weather cases (a name typed that is not one: refused, saying which).
+pub(super) fn display_case(model: &Model, names: &str) -> Result<Vec<String>, String> {
     names
         .split(';')
         .map(str::trim)
@@ -766,7 +790,8 @@ pub(super) fn display_case(model: &Model, names: &str) -> Result<Vec<usize>, Str
             model
                 .cases
                 .iter()
-                .position(|c| c.case.name == n)
+                .find(|c| c.case.name == n)
+                .map(|c| c.case.name.clone())
                 .ok_or_else(|| format!("no weather case \"{n}\" (separate cases with ;)"))
         })
         .collect()
@@ -885,6 +910,17 @@ pub(super) fn section_cells(
     }
     form.circuit = c.get(2);
     form.phase_label = c.get(3);
+    // The display settings (decided 2026-12-06: saved with the line).
+    if is_new || c.changed(TableKind::Sections.column("display cases")) {
+        form.display_cases =
+            display_case(model, &c.get(TableKind::Sections.column("display cases")))?;
+    }
+    if is_new || c.changed(TableKind::Sections.column("display °C")) {
+        form.display_temperature_c = opt_num(
+            &c.get(TableKind::Sections.column("display °C")),
+            &format!("{name} display °C"),
+        )?;
+    }
     form.description = c
         .get(TableKind::Sections.column("description"))
         .trim()
@@ -1034,11 +1070,7 @@ pub(super) fn section_cells(
         if c.changed(col) {
             let target = num(&c.get(col), &format!("{name} {}", SECTIONS[col].0))?;
             let shown = model.section_case(&form.id, case);
-            let weather = model
-                .cases
-                .get(shown)
-                .map(|x| x.case.clone())
-                .ok_or("no weather case")?;
+            let weather = model.weather_of(shown, &form.id).ok_or("no weather case")?;
             reach_target(form, model, &weather, measure, target, name)?;
         }
     }

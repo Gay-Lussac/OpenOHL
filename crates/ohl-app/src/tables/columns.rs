@@ -179,7 +179,13 @@ pub(super) const SECTIONS: &[Column] = &[
         "display cases",
         160.0,
         Yes,
-        "weather cases it is drawn in, separated by ; (the first is reported; empty: the case shown)",
+        "weather cases it is drawn in, by name, separated by ; — the first gives its own conditions in the case \"Each section's own case (Sections table)\"; the others are drawn beside it (empty: the case shown). Saved with the line",
+    ),
+    (
+        "display °C",
+        70.0,
+        Yes,
+        "its conductor temperature for display, °C (e.g. at the time of a scan): replaces the temperature of its first display case in its own conditions — of still air without ice when it has none. Saved with the line",
     ),
     (
         "H kN",
@@ -562,7 +568,7 @@ pub(super) const SPAN_OBJECTS: &[Column] = &[
         "at",
         110.0,
         Yes,
-        "a point on a span: a fraction (0.25), a distance from the back structure (120 m) or a station (st. 1520 m); on a jumper: a fraction, a length along it (3 m along) or a distance from its from clamp (2.5 m); a spread: the point it starts at",
+        "a point on a span: a fraction (0.25), a distance from the back structure (120 m) or a station as shown along the span's alignment (st. 1520 m: its start station and equations; one in a gap of the equations is refused); on a jumper: a fraction, a length along it (3 m along) or a distance from its from clamp (2.5 m); a spread: the point it starts at",
     ),
     ("end", 80.0, Yes, "a spread: the point it ends at"),
     (

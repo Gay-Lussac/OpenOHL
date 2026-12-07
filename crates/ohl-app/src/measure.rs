@@ -208,6 +208,102 @@ fn ground_radius(model: &Model, p: P3) -> f64 {
         .map_or(100.0, |g| (p[2] - g).abs() + 1.0)
 }
 
+/// The wire an anchor is on, as the clearance checks take it in case
+/// `case` ([`ohl_clearance::checks::wires_of`]): its solved polyline, its
+/// subconductors, its radius as solved (iced in a case with ice) and the
+/// most it lies off its polyline.
+fn span_wire(model: &Model, case: usize, anchor: &Anchor) -> Option<ohl_clearance::checks::Wire> {
+    match anchor {
+        Anchor::Wire { section, span, .. } => {
+            let shape = model.shape(section, case)?;
+            ohl_clearance::checks::wires_of(&model.line, std::slice::from_ref(shape), &[])
+                .into_iter()
+                .nth(*span)
+        }
+        Anchor::Jumper { jumper, .. } => {
+            let j = model.jumper_shape(jumper, case)?;
+            ohl_clearance::checks::wires_of(&model.line, &[], std::slice::from_ref(j))
+                .into_iter()
+                .next()
+        }
+        _ => None,
+    }
+}
+
+/// The checks' raster of the highest ground of `terrain`
+/// ([`ohl_clearance::checks::GroundMax`]), made once per surface: a
+/// clearance along a span asks it on each click and each kept
+/// measurement computed again.
+fn ground_max(terrain: &Arc<ohl_terrain::Terrain>) -> Arc<ohl_clearance::checks::GroundMax> {
+    type Made = Option<(
+        std::sync::Weak<ohl_terrain::Terrain>,
+        Arc<ohl_clearance::checks::GroundMax>,
+    )>;
+    static MADE: std::sync::Mutex<Made> = std::sync::Mutex::new(None);
+    let mut made = MADE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some((t, g)) = made.as_ref()
+        && t.upgrade().is_some_and(|t| Arc::ptr_eq(&t, terrain))
+    {
+        return g.clone();
+    }
+    let g = Arc::new(ohl_clearance::checks::GroundMax::new(terrain));
+    *made = Some((Arc::downgrade(terrain), g.clone()));
+    g
+}
+
+/// The smallest vertical and shortest clearances of `wire` to `terrain`
+/// along its whole span, m, as the vertical and radial clearance checks
+/// measure them (decided 2026-12-06; [`ohl_clearance::checks::ground_check`]
+/// with a requirement of 0): every subconductor; the vertical at every
+/// edge of the ground's triangles under each piece of the solved wire,
+/// the shortest every [`ohl_clearance::checks::GROUND_STEP`] with the
+/// sampling bound; less the wire's radius as solved and the most it lies
+/// off its polyline.
+fn along_span(
+    wire: &ohl_clearance::checks::Wire,
+    terrain: &Arc<ohl_terrain::Terrain>,
+) -> (Option<f64>, Option<f64>) {
+    // Far enough to reach the ground from the wire's highest point above
+    // it (the ground straight under bounds the shortest).
+    let reach = wire
+        .points
+        .iter()
+        .map(|p| {
+            terrain
+                .height(p[0], p[1])
+                .map_or(100.0, |g| (p[2] - g).abs() + 1.0)
+        })
+        .fold(1.0, f64::max)
+        + wire.outer_radius();
+    let mut set = ohl_clearance::rules::RuleSet::ground(0.0);
+    let mut rule = set.rules.remove(0);
+    rule.radial = Some(ohl_clearance::rules::Requirement::Fixed(0.0));
+    rule.search_margin = reach;
+    let top = ground_max(terrain);
+    let Some(r) =
+        ohl_clearance::checks::ground_check_with(&rule, std::slice::from_ref(wire), terrain, &top)
+            .into_iter()
+            .next()
+    else {
+        return (None, None);
+    };
+    (r.vertical.map(|h| h.distance), r.radial.map(|h| h.distance))
+}
+
+/// Said with a distance to a structure (Wire to object, Follow and snap;
+/// decided 2026-12-06).
+pub const CENTRE_LINES_NOTE: &str = "NOT ON THE SAFE SIDE — to the centre lines: the structure \
+    is taken as its members' and strings' centre lines, so the distance to their surfaces is \
+    smaller by half their width (some centimetres for a lattice member, up to about 0.15 m for an \
+    insulator's sheds). For a design value use the internal clearance checks, which measure to \
+    the members' and fittings' outlines.";
+
+/// Said with Wire to wire (decided 2026-12-06).
+pub const WIRE_TO_WIRE_NOTE: &str = "NOT ON THE SAFE SIDE (small): the closest place is found on \
+    the bundles' axes, the wire straight between its solved points; the subconductors are taken \
+    apart only there, so the true smallest distance can be a little less. For a design value use \
+    the radial clearance checks, which take every subconductor along the whole span.";
+
 /// A wire picked: what its surface needs.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OnWire {
@@ -541,14 +637,29 @@ fn surface_towards(p: &Pick, to: [f64; 3]) -> [f64; 3] {
     [0, 1, 2].map(|k| axis[k] + (to[k] - axis[k]) * w.radius / l)
 }
 
-/// The line's alignments: name and centreline (made once per line
-/// version: the readout and the live value ask every frame).
+/// The line's alignments: name, centreline and stationing (made once per
+/// line version: the readout and the live value ask every frame).
 #[derive(Debug, Clone, Default)]
 pub struct Centrelines {
     /// The line version they are of.
     version: Option<u64>,
-    /// Name and centreline of each alignment.
-    lines: Vec<(String, Vec<[f64; 3]>)>,
+    /// Name, centreline and stationing of each alignment.
+    lines: Vec<(String, Vec<[f64; 3]>, ohl_line::Stationing)>,
+}
+
+/// Where a point is along an alignment ([`Centrelines::station_of`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct OnAlignment {
+    /// The alignment's name (its id when it has none).
+    pub name: String,
+    /// The station shown (its start station and station equations), m.
+    pub station: f64,
+    /// The distance along it from its first point, m: differences along
+    /// it are taken of these (a station equation between two points makes
+    /// their stations' difference another number).
+    pub along: f64,
+    /// The offset, right of the direction of stationing positive, m.
+    pub offset: f64,
 }
 
 impl Centrelines {
@@ -564,9 +675,9 @@ impl Centrelines {
                 } else {
                     v.name.clone()
                 };
-                (name, v.centreline(&model.line))
+                (name, v.centreline(&model.line), v.stationing)
             })
-            .filter(|(_, c)| c.len() >= 2)
+            .filter(|(_, c, _)| c.len() >= 2)
             .collect();
         Self {
             version: Some(model.line_version),
@@ -582,14 +693,18 @@ impl Centrelines {
     }
 
     /// The station and offset of `p` on the nearest alignment (by its
-    /// offset): alignment name, station, offset (right of the direction
-    /// of stationing positive), m.
-    pub fn station_of(&self, p: [f64; 3]) -> Option<(String, f64, f64)> {
-        let mut best: Option<(String, f64, f64)> = None;
-        for (name, c) in &self.lines {
+    /// offset).
+    pub fn station_of(&self, p: [f64; 3]) -> Option<OnAlignment> {
+        let mut best: Option<OnAlignment> = None;
+        for (name, c, st) in &self.lines {
             let (s, o) = ohl_line::route::project(c, p);
-            if best.as_ref().is_none_or(|b| o.abs() < b.2.abs()) {
-                best = Some((name.clone(), s, o));
+            if best.as_ref().is_none_or(|b| o.abs() < b.offset.abs()) {
+                best = Some(OnAlignment {
+                    name: name.clone(),
+                    station: st.shown(s),
+                    along: s,
+                    offset: o,
+                });
             }
         }
         best
@@ -640,10 +755,18 @@ pub fn measure_with(
             rows.push(row("horizontal", h, "m"));
             rows.push(row("vertical (second − first)", d[2], "m"));
             if let (Some(sa), Some(sb)) = (lines.station_of(p), lines.station_of(q))
-                && sa.0 == sb.0
+                && sa.name == sb.name
             {
-                rows.push(row(&format!("along {}", sa.0), sb.1 - sa.1, "m"));
-                rows.push(row("across (offset change)", sb.2 - sa.2, "m"));
+                rows.push(row(&format!("along {}", sa.name), sb.along - sa.along, "m"));
+                rows.push(row("across (offset change)", sb.offset - sa.offset, "m"));
+            }
+            // A point of a structure's drawn lines (Follow and snap on a
+            // structure; decided 2026-12-06): its centre lines.
+            if [a, b]
+                .iter()
+                .any(|x| matches!(x.anchor, Anchor::OnStructure { .. }))
+            {
+                notes.push(CENTRE_LINES_NOTE.into());
             }
             for (x, end) in [(a, "first"), (b, "second")] {
                 if let Some(w) = &x.wire {
@@ -739,28 +862,44 @@ pub fn measure_with(
             );
         }
         Kind::Stations => {
-            let ends: Vec<Option<(String, f64, f64)>> =
+            let ends: Vec<Option<OnAlignment>> =
                 picks.iter().map(|p| lines.station_of(p.at)).collect();
             for (k, e) in ends.iter().enumerate() {
                 let which = if k == 0 { "first" } else { "second" };
                 match e {
-                    Some((name, s, o)) => {
-                        rows.push(row(&format!("{which}: station on {name}"), *s, "m"));
-                        rows.push(row(&format!("{which}: offset"), *o, "m"));
+                    Some(e) => {
+                        rows.push(row(
+                            &format!("{which}: station on {}", e.name),
+                            e.station,
+                            "m",
+                        ));
+                        rows.push(row(&format!("{which}: offset"), e.offset, "m"));
                     }
                     None => notes.push(format!("{which}: no alignment")),
                 }
             }
             if let [Some(a), Some(b)] = &ends[..] {
-                if a.0 == b.0 {
-                    rows.insert(0, row(&format!("along {}", a.0), b.1 - a.1, "m"));
+                if a.name == b.name {
+                    rows.insert(0, row(&format!("along {}", a.name), b.along - a.along, "m"));
+                    if ((b.station - a.station) - (b.along - a.along)).abs() > 1e-6 {
+                        notes.push(
+                            "a station equation lies between them: the distance along the \
+                             alignment is not their stations' difference"
+                                .into(),
+                        );
+                    }
                 } else {
                     notes.push(format!(
                         "on two alignments ({} and {}): no station difference",
-                        a.0, b.0
+                        a.name, b.name
                     ));
                 }
             }
+            notes.push(
+                "stations as shown along the alignment: its start station and station \
+                 equations (Alignments table)"
+                    .into(),
+            );
             let (p, q) = (picks[0].at, picks[1].at);
             rows.push(row(
                 "straight, in plan",
@@ -835,7 +974,22 @@ pub fn measure_with(
                     let p = a.as_ref().map_or(p, |x| surface_towards(x, q));
                     let d = [q[0] - p[0], q[1] - p[1], q[2] - p[2]];
                     let h = d[0].hypot(d[1]);
-                    rows.push(row("shortest distance", h.hypot(d[2]), "m"));
+                    // A structure is taken as its members' and strings'
+                    // centre lines (decided 2026-12-06: said in the row).
+                    let to_lines = kind == Kind::WireToObject
+                        && matches!(
+                            picks[1].anchor,
+                            Anchor::Structure { .. } | Anchor::OnStructure { .. }
+                        );
+                    rows.push(row(
+                        if to_lines {
+                            "shortest distance to the centre lines"
+                        } else {
+                            "shortest distance"
+                        },
+                        h.hypot(d[2]),
+                        "m",
+                    ));
                     rows.push(row("between the axes", axis, "m"));
                     rows.push(row("horizontal", h, "m"));
                     rows.push(row("vertical (second − first)", d[2], "m"));
@@ -852,6 +1006,12 @@ pub fn measure_with(
                          wires' surfaces"
                             .into(),
                     );
+                    if to_lines {
+                        notes.push(CENTRE_LINES_NOTE.into());
+                    }
+                    if kind == Kind::WireToWire {
+                        notes.push(WIRE_TO_WIRE_NOTE.into());
+                    }
                     line = Some((p, q));
                 }
             }
@@ -900,49 +1060,37 @@ pub fn measure_with(
                 }
                 None => notes.push("no ground surface near this point".into()),
             }
-            // Along the whole span (on the click): at each of its solved
-            // points, the lowest above the ground first; a point's ground
-            // search no wider than the best so far (nothing farther can be
-            // nearer).
-            if let Some(span) = wire_line(model, case, &a.anchor).filter(|_| whole) {
-                let mut low_v: Option<(f64, P3)> = None;
-                let mut low_s: Option<(f64, P3)> = None;
-                let mut order: Vec<(f64, P3)> = span
-                    .iter()
-                    .map(|x| {
-                        let v = model
-                            .ground_at(x[0], x[1])
-                            .map_or(f64::INFINITY, |g| x[2] - g);
-                        (v, *x)
-                    })
-                    .collect();
-                order.sort_by(|p, q| p.0.total_cmp(&q.0));
-                for (v, x) in order {
-                    if v.is_finite() && low_v.is_none_or(|b| v - radius < b.0) {
-                        low_v = Some((v - radius, x));
-                    }
-                    let reach = match low_s {
-                        Some((best, _)) => (best + radius).min(ground_radius(model, x)),
-                        None => ground_radius(model, x),
-                    };
-                    if let Some((_, d)) = closest_ground(model, x, reach) {
-                        let v = d - radius;
-                        if low_s.is_none_or(|b| v < b.0) {
-                            low_s = Some((v, x));
+            // Along the whole span (on the click): as the vertical and
+            // radial clearance checks measure it (decided 2026-12-06:
+            // every subconductor, between the solved points too).
+            if let Some(w) = span_wire(model, case, &a.anchor).filter(|_| whole) {
+                match model.ground_for_checks() {
+                    Some(terrain) => {
+                        let (v, s) = along_span(&w, &terrain);
+                        if let Some(v) = v {
+                            rows.push(row("smallest vertical along the span", v, "m"));
                         }
+                        if let Some(s) = s {
+                            rows.push(row("smallest shortest along the span", s, "m"));
+                        }
+                        notes.push(format!(
+                            "along the span: as the vertical and radial clearance checks measure \
+                             it — every subconductor over the whole solved span, the vertical at \
+                             every edge of the ground's triangles under each piece, the shortest \
+                             every {} m with its sampling bound; less the wire's radius as solved \
+                             ({:.1} mm{}) and the most it lies off its solved points ({:.1} mm)",
+                            ohl_clearance::checks::GROUND_STEP,
+                            w.surface_radius * 1e3,
+                            if (w.surface_radius - radius).abs() > 1e-6 && radius > 0.0 {
+                                ", iced: the values here take the bare wire"
+                            } else {
+                                ""
+                            },
+                            w.polyline_error * 1e3
+                        ));
                     }
+                    None => notes.push("along the span: no ground surface".into()),
                 }
-                if let Some((v, _)) = low_v {
-                    rows.push(row("smallest vertical along the span", v, "m"));
-                }
-                if let Some((v, _)) = low_s {
-                    rows.push(row("smallest shortest along the span", v, "m"));
-                }
-                notes.push(format!(
-                    "along the span: at its {} solved points (the wire's axis less its radius; \
-                     a bundle's subconductors not apart — simplification)",
-                    span.len()
-                ));
             }
             notes.push(
                 "ground: the surface the checks use; the shortest distance over every triangle \
@@ -1329,7 +1477,10 @@ impl Measuring {
     pub fn readout(&self) -> Option<String> {
         let h = self.hover.as_ref()?;
         let mut out = match self.lines.station_of(h.at) {
-            Some((name, s, o)) => format!("{name}: station {s:.2} m, offset {o:.2} m"),
+            Some(e) => format!(
+                "{}: station {:.2} m, offset {:.2} m",
+                e.name, e.station, e.offset
+            ),
             None => "no alignment".to_owned(),
         };
         out.push_str(&format!(", height {:.2} m — {}", h.at[2], h.what));
@@ -2189,11 +2340,54 @@ mod tests {
             .click(&m, Kind::Stations, "c", point(b.position))
             .unwrap();
         let r = &state.done[0];
-        if sa.0 == sb.0 {
-            assert!((r.rows[0].value - (sb.1 - sa.1)).abs() < 1e-9);
+        if sa.name == sb.name {
+            assert!((r.rows[0].value - (sb.along - sa.along)).abs() < 1e-9);
         }
         assert!(state.open && state.picks.is_empty() && state.live.is_none());
         assert!(r.text().contains('\t'));
+    }
+
+    /// Stations as shown (roadmap O35): with a start station and an
+    /// equation between two structures, each one's station is the one
+    /// shown; the difference along is the distance, and a note says that
+    /// it is not the stations' difference.
+    #[test]
+    fn stations_are_shown_with_the_start_station_and_equations() {
+        let mut m = crate::tests::synthetic();
+        let (a, b) = (m.line.structures[0].position, m.line.structures[1].position);
+        let plain = Centrelines::of(&m).station_of(a).unwrap();
+        let k = m
+            .line
+            .alignments
+            .iter()
+            .position(|x| x.name == plain.name || x.id == plain.name)
+            .unwrap();
+        let mid = 0.5
+            * (plain.along
+                + Centrelines::of(&m)
+                    .station_of(b)
+                    .filter(|e| e.name == plain.name)
+                    .unwrap()
+                    .along);
+        m.line.alignments[k].start_station = 10_000.0;
+        m.line.alignments[k].station_equations = vec![ohl_line::StationEquation {
+            back: 10_000.0 + mid,
+            ahead: 10_000.0 + mid + 100.0,
+        }];
+        let lines = Centrelines::of(&m);
+        let (sa, sb) = (lines.station_of(a).unwrap(), lines.station_of(b).unwrap());
+        assert!((sa.station - (sa.along + 10_000.0)).abs() < 1e-9, "{sa:?}");
+        assert!((sb.station - (sb.along + 10_100.0)).abs() < 1e-9, "{sb:?}");
+        let r = measure(&m, &lines, Kind::Stations, &[point(a), point(b)], "c");
+        assert!((r.rows[0].value - (sb.along - sa.along)).abs() < 1e-9);
+        assert!(
+            r.rows
+                .iter()
+                .any(|x| x.name.starts_with("first: station") && x.value == sa.station),
+            "{:?}",
+            r.rows
+        );
+        assert!(r.notes.iter().any(|n| n.contains("station equation")));
     }
 }
 
@@ -2756,11 +2950,29 @@ mod wire_tests {
             },
         )
         .unwrap();
-        let o = measure(&m, &lines, Kind::WireToObject, &[a, t], &case);
+        let o = measure(&m, &lines, Kind::WireToObject, &[a.clone(), t], &case);
         assert!(
             o.rows[0].value.is_finite() && o.rows[0].value >= 0.0,
             "{o:?}"
         );
+        // To a structure: to its centre lines, said in the row and the
+        // notes (decided 2026-12-06); wire to wire: its note.
+        assert_eq!(o.rows[0].name, "shortest distance to the centre lines");
+        assert!(o.notes.iter().any(|n| n == CENTRE_LINES_NOTE), "{o:?}");
+        assert!(r.notes.iter().any(|n| n == WIRE_TO_WIRE_NOTE), "{r:?}");
+        assert!(!o.notes.iter().any(|n| n == WIRE_TO_WIRE_NOTE));
+        // A point of a structure's lines (Follow and snap): the note.
+        let on = pick_of(
+            &m,
+            0,
+            &Anchor::OnStructure {
+                structure: m.line.structures[2].id.clone(),
+                offset: [0.0, 0.0, 10.0],
+            },
+        )
+        .unwrap();
+        let d = measure(&m, &lines, Kind::Distance, &[a, on], &case);
+        assert!(d.notes.iter().any(|n| n == CENTRE_LINES_NOTE), "{d:?}");
         // Not a wire first: refused, said why.
         let mut st = Measuring::default();
         let free = Pick {
@@ -2773,6 +2985,66 @@ mod wire_tests {
             },
         };
         assert!(st.click(&m, Kind::WireToWire, &case, free).is_err());
+    }
+
+    /// Clearance along the span (decided 2026-12-06): a four-wire bundle
+    /// of 0.4 m spacing (INVENTED on the example line) — the values along
+    /// the span take the lowest subconductor between the solved points
+    /// too: below the old way (each solved point's axis less the radius)
+    /// by at least the bundle's half height less a millimetre, never above
+    /// the values at a point clicked, the shortest never above the
+    /// vertical; a single wire: never above the old way.
+    #[test]
+    fn clearance_along_the_span_takes_every_subconductor() {
+        let mut m = crate::tests::synthetic();
+        let lines = Centrelines::of(&m);
+        let case = m.cases[0].case.name.clone();
+        let ground = m.ground_for_checks().unwrap();
+        // The old way: the axis at the solved points less the radius.
+        let old = |m: &Model| {
+            let w = span_wire(m, 0, &wire(m, 0, 0.5).anchor).unwrap();
+            w.points
+                .iter()
+                .filter_map(|p| ground.height(p[0], p[1]).map(|g| p[2] - g))
+                .fold(f64::INFINITY, f64::min)
+                - w.surface_radius
+        };
+        let get = |c: &Measurement, name: &str| {
+            c.rows
+                .iter()
+                .find(|r| r.name == name)
+                .map(|r| r.value)
+                .unwrap()
+        };
+        let single = measure(&m, &lines, Kind::Clearance, &[wire(&m, 0, 0.5)], &case);
+        let v1 = get(&single, "smallest vertical along the span");
+        assert!(v1 <= old(&m) + 1e-9, "{v1} {}", old(&m));
+        m.line.sections[0].bundle = 4;
+        m.line.sections[0].bundle_spacing = Some(0.4);
+        let low = m.line.sections[0]
+            .bundle_offsets()
+            .iter()
+            .map(|o| o[1])
+            .fold(0.0, f64::min);
+        assert!(low < -0.19, "{low}");
+        let c = measure(&m, &lines, Kind::Clearance, &[wire(&m, 0, 0.5)], &case);
+        let (v, s) = (
+            get(&c, "smallest vertical along the span"),
+            get(&c, "smallest shortest along the span"),
+        );
+        assert!(v <= old(&m) + low + 1e-3, "{v} {} {low}", old(&m));
+        assert!(s <= v + 1e-9, "{s} {v}");
+        for f in [0.1, 0.3, 0.5, 0.7, 0.9] {
+            let here = measure_with(&m, &lines, Kind::Clearance, &[wire(&m, 0, f)], &case, false);
+            let at = get(&here, "shortest to the ground here");
+            assert!(s <= at + 1e-6, "{f}: {s} {at}");
+        }
+        assert!(
+            c.notes
+                .iter()
+                .any(|n| n.starts_with("along the span: as the vertical and radial")),
+            "{c:?}"
+        );
     }
 }
 
