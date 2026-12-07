@@ -225,7 +225,18 @@ pub struct Stored {
     pub points: usize,
     /// Number of triangles.
     pub triangles: usize,
+    /// What the import warns about: the coordinate system not given in
+    /// the file, triangles overlapping in plan at the same heights.
+    pub notes: Vec<String>,
 }
+
+/// Overlapping triangles whose heights differ by more than this are
+/// refused, m (help review 2026-12-06, question 16).
+pub const OVERLAP_TOLERANCE: f64 = 0.01;
+
+/// The warning of every surface import: a surface file names no
+/// coordinate system (help review 2026-12-06, question 13).
+pub const NOT_GIVEN: &str = "coordinate system not given in the file — taken as the project's";
 
 /// `base`, or `base (2)`, `base (3)`… whichever is not `taken`.
 pub fn free_name(base: &str, taken: &[String]) -> String {
@@ -295,11 +306,32 @@ pub fn import_into(
         }
         // Checked like any surface (indices, areas).
         let t = m.terrain().map_err(|e| format!("{name}: {e}"))?;
+        // Triangles overlapping in plan: two heights at one place. Said;
+        // refused when the heights differ by more than 1 cm (2026-12-07).
+        let overlaps = t.overlaps(OVERLAP_TOLERANCE);
+        let mut notes = vec![NOT_GIVEN.to_owned()];
+        if overlaps.differing > 0 {
+            return Err(format!(
+                "{name}: {} — {} with heights more than {:.0} cm apart: not imported (the \
+                 ground there would be taken from one of them); remove the triangles above \
+                 the ground (a bridge deck, a fold) and import it again",
+                overlaps.words(),
+                overlaps.differing,
+                OVERLAP_TOLERANCE * 100.0
+            ));
+        }
+        if !overlaps.is_empty() {
+            notes.push(format!(
+                "{} — kept: the heights agree within {:.0} cm",
+                overlaps.words(),
+                OVERLAP_TOLERANCE * 100.0
+            ));
+        }
         taken.push(name.clone());
-        named.push((name, t));
+        named.push((name, t, notes));
     }
     let mut out = Vec::new();
-    for (name, t) in named {
+    for (name, t, notes) in named {
         session
             .put_surface(user, &name, &source, t.points(), t.triangles())
             .map_err(|e| e.to_string())?;
@@ -307,6 +339,7 @@ pub fn import_into(
             name,
             points: t.num_points(),
             triangles: t.num_triangles(),
+            notes,
         });
     }
     session.checkpoint().map_err(|e| e.to_string())?;

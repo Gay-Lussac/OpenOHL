@@ -199,12 +199,15 @@ pub fn open_section(page: &str, anchor: &str) -> Result<String, String> {
 
 /// A window's or a page's **`title`: user guide ↗** (the help pages'
 /// guidelines, `docs/development/help-pages.md` § 1: every window opens
-/// its own page at its own section): opens the manual's page `guide.0`
-/// (e.g. `user-guide/spotting`) at section `guide.1`. Why it did not
-/// open is shown under it until the next click; what it opened, or why
-/// not, is kept ([`guide_outcome`]).
-pub fn guide_button(ui: &mut egui::Ui, title: &str, guide: (&str, &str)) {
+/// its own page at its own section; the one form of the button in every
+/// window, decided 2026-12-06): opens the manual's page `guide.0` (e.g.
+/// `user-guide/spotting`) at section `guide.1`. Why it did not open is
+/// shown under it until the next click; what it opened, or why not, is
+/// kept ([`guide_outcome`]). When clicked: the same for a window's
+/// status line, as `(text, error)`; `None` otherwise.
+pub fn guide_button(ui: &mut egui::Ui, title: &str, guide: (&str, &str)) -> Option<(String, bool)> {
     let id = guide_id(title);
+    let mut said = None;
     if ui
         .small_button(format!("{title}: user guide ↗"))
         .on_hover_text(format!(
@@ -213,6 +216,10 @@ pub fn guide_button(ui: &mut egui::Ui, title: &str, guide: (&str, &str)) {
         .clicked()
     {
         let r = open_section(guide.0, guide.1);
+        said = Some(match &r {
+            Ok(m) => (format!("user guide opened: {m}"), false),
+            Err(e) => (format!("The user guide did not open: {e}"), true),
+        });
         ui.data_mut(|d| d.insert_temp(id, r));
     }
     if let Some(Err(e)) = ui.data(|d| d.get_temp::<Result<String, String>>(id)) {
@@ -221,6 +228,7 @@ pub fn guide_button(ui: &mut egui::Ui, title: &str, guide: (&str, &str)) {
             egui::RichText::new(format!("The user guide did not open: {e}")).small(),
         );
     }
+    said
 }
 
 /// What the **`title`: user guide ↗** ([`guide_button`]) opened last: the
@@ -232,21 +240,6 @@ pub fn guide_outcome(ctx: &egui::Context, title: &str) -> Option<Result<String, 
 
 fn guide_id(title: &str) -> egui::Id {
     egui::Id::new(("user-guide-button", title))
-}
-
-/// A window's plain **user guide ↗** (help pages' pattern § 1): a small button
-/// opening the manual's page `guide.0` at section `guide.1` (the
-/// window's own section, [`crate::guides`]). When clicked: what was
-/// opened, or why not — for the window's status line, as
-/// `(text, error)`.
-pub fn guide_button_said(ui: &mut egui::Ui, guide: (&str, &str)) -> Option<(String, bool)> {
-    ui.small_button("user guide ↗")
-        .on_hover_text("Help › User guide: this window, every setting and its theory")
-        .clicked()
-        .then(|| match open_section(guide.0, guide.1) {
-            Ok(m) => (format!("user guide opened: {m}"), false),
-            Err(e) => (format!("The user guide did not open: {e}"), true),
-        })
 }
 
 /// The Help menu's entries for the manual: one per [`Page`] (greyed out,

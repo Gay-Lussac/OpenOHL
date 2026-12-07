@@ -651,7 +651,11 @@ pub fn window(ctx: &egui::Context, r: &mut crate::app::Ready, plugins: &crate::p
         .show(ctx, |ui| {
             // The shared spacing (decided 2026-10-27).
             ui.spacing_mut().item_spacing = crate::check_help::ITEM_SPACING;
-            said = crate::help::guide_button_said(ui, crate::guides::PRESETS);
+            said = crate::help::guide_button(
+                ui,
+                &format!("Presets of {plugin}"),
+                crate::guides::PRESETS,
+            );
             let w = &mut r.preset_editor;
             ui.label(
                 egui::RichText::new(

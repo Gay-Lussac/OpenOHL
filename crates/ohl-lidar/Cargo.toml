@@ -11,6 +11,7 @@ authors.workspace = true
 [dependencies]
 las = { version = "0.11", features = ["laz"] }
 ohl-core.workspace = true
+ohl-crs.workspace = true
 ohl-line.workspace = true
 ohl-terrain.workspace = true
 serde.workspace = true

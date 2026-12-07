@@ -519,19 +519,27 @@ review.
    on the page; the results say nothing. *Recommendation*: a note above
    every string check result while no factor is applied, and a strength
    factor on the ratings per rule (a design-code plugin's preset may set
-   it; empty: 1, said).
+   it; empty: 1, said). *Done (2026-12-06), as recommended:* a rule's
+   **Strength factor** (`strength_factor`) divides every rating; without
+   one the results say *NOT ON THE SAFE SIDE — no strength factor* above
+   the table ([decision log](decisions.md)).
 9. **SAFETY — Ice shedding pairs only wires of the same span (D1).** A
    jump towards the next span's wires near a structure, or another
    line's, is not measured. Marked NOT ON THE SAFE SIDE in the theory and
    on the page. *Recommendation*: a note in the results, then the pairs
    extended to the wires of the neighbouring spans within the jump's
-   reach of the structure.
+   reach of the structure. *Done (2026-12-06), as recommended:* the
+   neighbouring spans' wires paired where the jump brings them closer;
+   another line's wires, the jumpers and the structures said NOT ON THE
+   SAFE SIDE in every result.
 10. **Ice shedding's rebound factor (D1).** The old Analyses text said
     `factor` is required with no value built in; the code takes 2 when
     none is given (the undamped upper bound, marked conservative). The
     pages now say what the code does. *Recommendation*: keep the default
     (it is on the safe side for the method) and say it in the results'
-    notes when the rule gives none.
+    notes when the rule gives none. *Done (2026-12-06), as recommended:*
+    a rule with the factor 2 says it is the default in the notes (a rule
+    file does not keep whether 2 was typed or taken by default).
 11. **Plugin check windows (D1).** A plugin's check opens a window only
     for the two checks OpenOHL measures for (the Distance between
     conductors windows, which have their page); the others are listed
@@ -551,6 +559,10 @@ review.
    or "LiDAR ground: lowest per 1 m cell") and, for a LiDAR-built ground,
    say NOT ON THE SAFE SIDE with a hint to add a point rule on the ground
    classes; later, a cell option *highest* or *median* for a check ground.
+   **Answered:** Decision (2026-12-06): "Unless it's very critical go
+   ahead with recommendations" — built 2026-12-07
+   ([The ground in the results](../user-guide/terrain-surfaces.md#the-ground-in-the-results));
+   the cell option is ROADMAP U16.
 13. **SAFETY — heights and coordinates are not converted on import.**
    The point cloud's coordinate system is kept as a label; LAS/LAZ,
    survey and TIN files are taken as they are, and the project's height
@@ -561,6 +573,12 @@ review.
    import, read the file's horizontal and vertical systems (LAS 1.4 WKT
    record) and refuse or convert when they differ from the project's,
    warning when the file names none.
+   **Answered:** Decision (2026-12-06), as recommended — built
+   2026-12-07: read from the WKT record or the GeoTIFF keys; another
+   system refused (converted within one datum when asked), other
+   heights refused, none given warned in the result and the cloud's
+   notes; surface and survey imports warned
+   ([The files' coordinate systems](../user-guide/lidar-points.md#the-files-coordinate-systems)).
 14. **Sources of the terrain theory.** The ASPRS LAS 1.4 specification,
     the LandXML schema, the world-file convention and the EPSG / IOGP
     guidance notes are not in the reference library, so the theory
@@ -578,7 +596,14 @@ review.
 16. **Imported surfaces with overlapping triangles** are kept (two
     heights at one place). *Recommendation*:
     refuse or report overlapping triangles at import.
+    **Answered:** Decision (2026-12-06), as recommended — built
+    2026-12-07: reported at import (how many, where), refused when the
+    heights differ by more than 1 cm
+    ([Overlapping triangles](../theory/terrain.md#overlapping-triangles)).
 17. **"Only around the line" of the LAS export** is the rectangle round
     the structures, not a band along the spans: an angled line exports
     far more than needed. *Recommendation*: keep it (simple and never
     too little), say it in the window's note.
+    **Answered:** Decision (2026-12-06), as recommended — kept, said in
+    the window's note and on [Export LAS/LAZ](../user-guide/lidar-points.md#export-laslaz)
+    (2026-12-07).

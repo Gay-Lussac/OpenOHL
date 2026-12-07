@@ -174,7 +174,9 @@ matter:
 | elevation angle (from the horizontal, up +) | ° | of the same line |
 
 *NOT ON THE SAFE SIDE (small)*: chords between solved points and a
-bundle's subconductors taken apart only at the closest place
+bundle's subconductors taken apart only at the closest place — said in
+the result's details, which point to the [radial
+clearance checks](radial-clearances.md) for design values
 ([what it leaves out and what makes it safe](../theory/measurements.md#wire-to-wire)).
 
 ## Clearance at a point
@@ -191,15 +193,18 @@ and the smallest along its span.
 |---|---|---|
 | shortest to the ground here | m | at the point clicked, from each subconductor's surface to the nearest point of the ground surface (every triangle that can be nearer than the ground straight under it, exact) |
 | vertical clearance here | m | at the point clicked, from the bottom of the lowest subconductor straight down |
-| smallest vertical along the span | m | the smallest of the vertical clearances at the span's solved points |
-| smallest shortest along the span | m | the smallest of the shortest distances at the span's solved points |
+| smallest vertical along the span | m | the smallest vertical clearance over the whole span: the lowest subconductor, at every edge of the ground's triangles under each piece of the solved wire, as the [vertical clearance check](vertical-clearances.md) measures it |
+| smallest shortest along the span | m | the smallest shortest distance over the whole span: every subconductor every 0.5 m with the sampling bound, as the [radial clearance check](radial-clearances.md) measures it |
 
-**NOT ON THE SAFE SIDE — the two values along the span**: taken on the
-wire's axis less its radius (a bundle's subconductors not apart: up to
-half the bundle's height too high) and only at the solved points, said
-in the details ([what it leaves out and what makes it
-safe](../theory/measurements.md#clearance-at-a-point)). The values **here** take every
-subconductor.
+**The two values along the span** (since 2026-12-06) take every
+subconductor between the solved points too, less the wire's radius as
+solved (iced in a case with ice) and the most the wire lies off its
+solved points — the same numbers as the clearance checks with a
+distance of 0 ([theory](../theory/measurements.md#clearance-at-a-point)).
+Before, they were taken on the bundle's axis at the solved points only
+(up to half the bundle's height too high). On the example line (single
+wires, no ice) they are lower by the polyline's bound and what lies
+between the solved points: millimetres.
 
 A measurement, not a check: no rule, no limit. For checks see [Vertical
 clearances](vertical-clearances.md) and [Radial
@@ -220,7 +225,7 @@ centre lines, else its stick drawing, and its strings) or to the point:
 
 | Row | Unit | What it is |
 |---|---|---|
-| shortest distance | m | from the wire's surface to the line or point |
+| shortest distance to the centre lines (a structure), shortest distance (a point) | m | from the wire's surface to the structure's centre lines or to the point |
 | between the axes | m | from the wire's axis |
 | horizontal, vertical (second − first) | m | the parts of the shortest line |
 | angle from the vertical | ° | of the shortest line |
@@ -228,8 +233,10 @@ centre lines, else its stick drawing, and its strings) or to the point:
 | elevation angle (from the horizontal, up +) | ° | of the same line |
 
 *NOT ON THE SAFE SIDE*: a structure's members and strings are taken as
-their centre lines, without their width ([what it leaves out and what
-makes it safe](../theory/measurements.md#wire-to-object)).
+their centre lines, without their width — the row says *to the centre
+lines* and the details say what that leaves out (since 2026-12-06;
+[what it leaves out and what makes it
+safe](../theory/measurements.md#wire-to-object)).
 
 ## Angle between points
 
@@ -289,7 +296,9 @@ The measurement under the cursor (and the one kept by a click) is a
 measurement as in the panel: **distance** to the wire's surface, its
 parts, bearing and elevation ([theory](../theory/measurements.md#follow-and-snap));
 a structure is taken as its members' centre lines (*NOT ON THE SAFE
-SIDE*, [as Wire to object](../theory/measurements.md#wire-to-object)).
+SIDE*, [as Wire to object](../theory/measurements.md#wire-to-object)):
+the status bar says *from the centre lines* and the measurement's
+details carry the note, kept with it.
 
 **Keys.** **N** jumps to the **closest spot of the whole object** (kept
 until the cursor moves). **Escape** lets go of the object.

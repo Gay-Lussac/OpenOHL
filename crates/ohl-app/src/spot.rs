@@ -21,8 +21,21 @@ use crate::model::Model;
 /// What its results are computed from ([`crate::revision`]).
 pub(crate) const USES: crate::revision::Uses = crate::revision::Uses::LINE_GROUND;
 
+/// The still-air design condition's name in the window.
+const STILL_AIR: &str = "still air at the design temperature";
+
 /// The page and section its **Spot structures: user guide ↗** opens.
 pub const HELP: (&str, &str) = ("user-guide/spotting", "in-the-application");
+
+/// The window's numbers, each its own range (decided 2026-12-06, the help
+/// review; the user guide gives them): the design tension above 0, kN.
+pub const TENSION_RANGE: std::ops::RangeInclusive<f64> = 0.1..=10_000.0;
+/// The ground clearance, m (0 and more).
+pub const CLEARANCE_RANGE: std::ops::RangeInclusive<f64> = 0.0..=100.0;
+/// The step between candidate stations, m (above 0).
+pub const STEP_RANGE: std::ops::RangeInclusive<f64> = 0.1..=1_000.0;
+/// The longest span, m (0: worked out from the types).
+pub const MAX_SPAN_RANGE: std::ops::RangeInclusive<f64> = 0.0..=10_000.0;
 
 type Answer = Result<(RouteProblem, Spotting, ohl_line::Line), String>;
 
@@ -32,12 +45,18 @@ pub struct SpotWindow {
     pub open: bool,
     route: String,
     cable: String,
-    tension_kn: f64,
+    /// Design tension, kN ([`TENSION_RANGE`]).
+    pub(crate) tension_kn: f64,
     temperature: f64,
-    clearance: f64,
-    step: f64,
-    /// Longest span, m (0: from the types).
-    max_span: f64,
+    /// The design condition: a weather case of the model, by name (none:
+    /// still air at `temperature`).
+    condition: Option<String>,
+    /// Ground clearance, m ([`CLEARANCE_RANGE`]).
+    pub(crate) clearance: f64,
+    /// Step between candidate stations, m ([`STEP_RANGE`]).
+    pub(crate) step: f64,
+    /// Longest span, m (0: from the types; [`MAX_SPAN_RANGE`]).
+    pub(crate) max_span: f64,
     /// The cost file.
     pub cost_path: Option<PathBuf>,
     running: Option<(CancelToken, Receiver<Answer>)>,
@@ -56,6 +75,7 @@ impl Default for SpotWindow {
             cable: String::new(),
             tension_kn: 20.0,
             temperature: 80.0,
+            condition: None,
             clearance: 7.0,
             step: 10.0,
             max_span: 0.0,
@@ -94,12 +114,13 @@ impl SpotWindow {
         self.running.is_some()
     }
 
-    fn options(&self) -> RouteOptions {
+    fn options(&self, weather: Option<ohl_weather::WeatherCase>) -> RouteOptions {
         RouteOptions {
             route: self.route.clone(),
             cable: self.cable.clone(),
             horizontal_tension: self.tension_kn * 1000.0,
             temperature: self.temperature,
+            weather,
             clearance: self.clearance,
             step: self.step,
             max_span: (self.max_span > 0.0).then_some(self.max_span),
@@ -128,9 +149,22 @@ impl SpotWindow {
             self.result = fail("choose a cost file (.ohlcost) first");
             return;
         };
+        // The design condition: the model's weather case of that name.
+        let weather = match &self.condition {
+            None => None,
+            Some(name) => match model.cases.iter().find(|c| &c.case.name == name) {
+                Some(c) => Some(c.case.clone()),
+                None => {
+                    self.result = Some(Err(format!(
+                        "design condition: the model has no weather case {name} (choose another)"
+                    )));
+                    return;
+                }
+            },
+        };
         let line = model.line.clone();
         let cables = model.library.clone();
-        let options = self.options();
+        let options = self.options(weather);
         let token = CancelToken::new();
         let budget = ohl_spotting::default_budget().cancel_token(token.clone());
         let (tx, rx) = channel();
@@ -139,7 +173,7 @@ impl SpotWindow {
         std::thread::spawn(move || {
             let r = (|| {
                 let cost = ohl_bom::CostData::load(&cost_path)?;
-                let rp = ohl_spotting::route::route_problem(
+                let mut rp = ohl_spotting::route::route_problem(
                     &line,
                     &ground,
                     &types,
@@ -149,7 +183,9 @@ impl SpotWindow {
                     &options,
                 )?;
                 let s = ohl_spotting::spot(&rp.problem, &budget).map_err(|e| e.to_string())?;
-                let spotted = ohl_spotting::route::spotted_line(&line, &rp, &s, &types, &options);
+                let spotted = ohl_spotting::route::spotted_line(
+                    &line, &mut rp, &s, &types, &cables, &options,
+                )?;
                 Ok((rp, s, spotted))
             })();
             let _ = tx.send(r);
@@ -259,52 +295,82 @@ impl SpotWindow {
                         }
                     });
                 ui.end_row();
-                let number =
-                    |ui: &mut egui::Ui, label: &str, v: &mut f64, unit: &str, hint: &str| {
-                        ui.label(label).on_hover_text(hint);
-                        crate::style::field(
-                            ui,
-                            egui::DragValue::new(v)
-                                .speed(0.5)
-                                .range(0.0..=1e6)
-                                .suffix(unit),
-                        );
-                        ui.end_row();
-                    };
+                let number = |ui: &mut egui::Ui,
+                              label: &str,
+                              v: &mut f64,
+                              range: std::ops::RangeInclusive<f64>,
+                              unit: &str,
+                              hint: &str| {
+                    ui.label(label).on_hover_text(hint);
+                    crate::style::field(
+                        ui,
+                        egui::DragValue::new(v).speed(0.5).range(range).suffix(unit),
+                    )
+                    .on_hover_text(hint);
+                    ui.end_row();
+                };
                 number(
                     ui,
                     "Design tension",
                     &mut self.tension_kn,
+                    TENSION_RANGE,
                     " kN",
-                    "Horizontal tension in the maximum sag condition",
+                    "Horizontal tension in the maximum sag condition; 0.1 to 10 000 kN",
                 );
-                number(
-                    ui,
-                    "Design temperature",
-                    &mut self.temperature,
-                    " °C",
-                    "The spotted sections are strung to the tension at it (still air)",
+                ui.label("Design condition").on_hover_text(
+                    "The condition the ground clearance is kept in: still air at the design \
+                     temperature, or one of the model's weather cases (its temperature, ice and \
+                     wind) — the largest-sag case",
                 );
+                egui::ComboBox::from_id_salt("spot-condition")
+                    .selected_text(self.condition.as_deref().unwrap_or(STILL_AIR))
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut self.condition, None, STILL_AIR);
+                        for c in &model.cases {
+                            let name = &c.case.name;
+                            ui.selectable_value(&mut self.condition, Some(name.clone()), name)
+                                .on_hover_text(c.case.summary());
+                        }
+                    });
+                ui.end_row();
+                let hint = "The temperature of the still-air design condition; the spotted \
+                            sections are strung to the tension at it (still air). With a weather \
+                            case: its own; -50 to 250 °C";
+                ui.label("Design temperature").on_hover_text(hint);
+                ui.add_enabled_ui(self.condition.is_none(), |ui| {
+                    crate::style::field(
+                        ui,
+                        egui::DragValue::new(&mut self.temperature)
+                            .speed(0.5)
+                            .range(ohl_spotting::route::TEMPERATURE_RANGE)
+                            .suffix(" °C"),
+                    )
+                    .on_hover_text(hint);
+                });
+                ui.end_row();
                 number(
                     ui,
                     "Ground clearance",
                     &mut self.clearance,
+                    CLEARANCE_RANGE,
                     " m",
-                    "Smallest vertical distance",
+                    "Smallest vertical distance; 0 to 100 m",
                 );
                 number(
                     ui,
                     "Step",
                     &mut self.step,
+                    STEP_RANGE,
                     " m",
-                    "Distance between candidate stations",
+                    "Distance between candidate stations; 0.1 to 1 000 m",
                 );
                 number(
                     ui,
                     "Longest span",
                     &mut self.max_span,
+                    MAX_SPAN_RANGE,
                     " m",
-                    "0: twice the largest allowable wind span of the types",
+                    "0: twice the largest allowable wind span of the types; 0 to 10 000 m",
                 );
                 ui.label("Cost file");
                 ui.horizontal(|ui| {

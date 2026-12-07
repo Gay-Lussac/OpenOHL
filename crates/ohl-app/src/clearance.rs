@@ -1210,6 +1210,9 @@ pub struct Clearances {
     /// The results table's rows, by the reports taken and the report's
     /// findings ([`crate::check_ui::CachedRows`]).
     pub rows: crate::check_ui::CachedRows<(u64, usize)>,
+    /// The ground of the next run's ground rules in words
+    /// ([`crate::check_ground::notes`]): put first in its report's notes.
+    pub ground_notes: Vec<String>,
     running: Option<Receiver<Result<Report, String>>>,
     /// The running check's progress (the points read, the positions
     /// solved of how many), start and Stop.
@@ -1391,8 +1394,12 @@ impl Clearances {
         });
         let (tx, rx) = channel();
         let ctx = ctx.clone();
+        let ground = std::mem::take(&mut self.ground_notes);
         std::thread::spawn(move || {
-            let _ = tx.send(run(&input));
+            let _ = tx.send(run(&input).map(|mut rep| {
+                rep.notes.splice(0..0, ground);
+                rep
+            }));
             ctx.request_repaint();
         });
         self.running = Some(rx);

@@ -196,6 +196,19 @@ upper bound from mechanics; the value to be decided later, 2026-11-02), a
 rule may give its own.
 Still open: the dynamic time-domain solve (a second method beside the
 simplified one).*
+> **Decision (2026-12-06):** "Unless it's very critical go ahead with
+> recommendations" — on the help review's questions 9 and 10.
+
+*Built 2026-12-06, in active development (not approved yet): each
+jumping span is also paired with the other wires of its two neighbouring
+spans, listed where the jump brings them closer (the others counted in
+the notes: their closest place stays at the shared structure, as iced);
+every result says NOT ON THE SAFE SIDE that another line's wires, the
+jumpers and the structures are not measured; a rule with the factor 2
+says in the notes that it is the default (kept). On the example line:
+16 rows → 30, four of them failing — the branch S3 leaves T3 1.2 m from
+S2's wire (1.35 m after the jump, 2 m required). See [the
+clearance](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/ice-shedding.md#the-clearance).*
 
 ### O14. Situation plans, phase plans and plan sets exported at once
 Two kinds of drawing beside the plan-and-profile sheets, and a way to
@@ -952,6 +965,16 @@ spans iterated until stable; a report of what governed. Then a **pole
 selector** (the lightest pole class for each place) and the **choice of
 body and leg extensions**. (L + M + M)
 
+**Built 2026-12-07** (in active development, not approved yet; the
+[decision log](docs/development/decisions.md)): the **design condition
+as a weather case** — Spot structures' *Design condition* and `ohl spot
+--weather --case`: its temperature, ice and wind (an iced largest-sag
+case can be given; with wind the whole sag taken as vertical); the
+design temperature from −50 to 250 °C; the new line strung to the
+tension giving the design tension in that case; every proposal's notes
+say that the clearance is kept in that one condition only. Still one
+condition per run: several weather cases at once stay for this item.
+
 ### O34. Reports as documents
 A line summary (criteria, statistics, structures, attachment points with
 mid-span and low points and the ground under them, sections with sagging
@@ -1012,18 +1035,34 @@ instead of cancelling, and phases of one span no longer blow towards each
 other on the wire to wire swing arc.
 (4) Settings kept by station outside the line, moved with a reversed
 alignment: a later item (below).
-> **Open question (2026-12-06):** a jumper's wind side is still taken
+> ~~**Open question (2026-12-06):** a jumper's wind side is still taken
 > from the nearest segment of every alignment: at a junction, reversing
 > one alignment turns the side of a jumper joining a section of the
 > other (the example line's jumper at the junction: 0.1 % in the
 > branch's tension). **Recommended:** take a jumper's side from the
 > alignment of the sections it joins (the first section's measured
-> alignment), as for sections — a core change of the wire solve.
-> **Open question (2026-12-06):** working the alignments out after
+> alignment), as for sections — a core change of the wire solve.~~
+> ~~**Open question (2026-12-06):** working the alignments out after
 > every structure or section edit of an open line costs 0.22 s on the
 > synthetic country of 12 000 pylons (10 ms on 600). **Recommended:**
 > skip it when no section's structures nor any structure's place
-> changed (a tension or a wire type edited), measured on the country.
+> changed (a tension or a wire type edited), measured on the country.~~
+> **Decision (2026-12-06):** "Unless it's very critical go ahead with
+> recommendations" — both as recommended.
+
+**Built 2026-12-07** (in active development, not approved yet; the
+[decision log](docs/development/decisions.md)): a jumper's wind side
+from the alignment its first section is measured on
+(`Line::jumper_direction`; jumper solve, riser strings, the strings
+holding it in the structure loads). No force changes on the example
+lines and the countries of 400 and 600 pylons; on 12 000 pylons 7 of
+43 041 jumpers turn and 6 more take a direction 89° away — over both
+wind sides the largest force rises for 13 jumpers (+4 to +76 N) and 32
+clamps (+0.5 to +42 N), falls for none. The alignments are no longer
+worked out again after an edit that changes no section's structures
+and no structure's place or routes (`solve::views_may_change`): a
+tension edit on 12 000 pylons brings the wind sides up to date in
+2–4 µs instead of 0.24 s; a structure moved still works them out again.
 - [ ] Later: the settings kept outside the line by station (the field
   windows' cuts, a working set's range, a sheet range) moved with a
   reversed alignment, when wanted.
@@ -1334,6 +1373,27 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   checks take (to look at); a plugin's own column for the insulation
   level stays until the plugin interface passes the core's value (O23.4).
   The version-management points of that plan: Part C, O47.
+  *Done 2026-12-06 (the help review's small points, built as
+  recommended, see the decision log):* one form of the user guide
+  button in every window; ranges for the template window's string
+  weights and for each number of Spot structures; the time at high
+  temperature in the Creep-Stretch window; the load case form's *9
+  Applies to*; the electric field's header naming the ground used; the
+  menu path *Line › Sections › Electrical systems*; the jumpers' and
+  the component load factors' NOT ON THE SAFE SIDE marks in full.
+- **U16. Terrain safe-side points of the help review** (questions 12,
+  13, 16, 17 of batch D5a; decided 2026-12-06 as recommended). *Done
+  2026-12-07 (built, in active development, not approved yet):* the
+  clearance results name their ground and say NOT ON THE SAFE SIDE for
+  a ground of the lowest LiDAR point per cell; LAS/LAZ imports read the
+  files' coordinate systems and refuse another (converted only within
+  one datum, when asked), warning when a file names none (kept in the
+  cloud's notes); surface imports warn the same, report overlapping
+  triangles and refuse those more than 1 cm apart; the LAS export's
+  rectangle said in its window. **Left:** a cell option *highest* or
+  *median* for a ground the checks use (the lowest point per cell stays
+  the default, said NOT ON THE SAFE SIDE); reading a LandXML file's own
+  coordinate system (`CoordinateSystem`) instead of the warning.
 - *Done and taken out:* U10, named terrain surfaces in the thermal limit
   (2026-10-23); U12, the old `ols` names no longer read (2026-10-26; the
   on-disk and protocol names `ols_meta`, ALPN `ols/2` and the storage ids
@@ -1465,7 +1525,8 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
 - [x] Structure loads output (attachment point loads per load case): line and structure axes, unfactored and factored; Structure loads page, CSV (`ohl line --load-cases --loads-csv`) — wind on the structures by height band (`[[wind.band]]`), the strings holding jumpers' support clamps *(the pull of jumpers on their end clamps still open)*
 - [x] Usage / utilisation reports: Structure loads › Usage (worst first, governing case, colours), `ohl line --usage-csv`, structures coloured by usage in the plan and 3D views with a legend; a structure whose wires did not solve is **incomplete** (never a pass), one whose FE check kept tension-only members active (the last resort) is **approximate**
 - [x] String limits: optional maximum load and swing angles on strings
-- [x] String checks (2026-10-24, built, in active development (not approved yet)): Checks › String checks… and `ohl strings` — every string as solved, per rule (`[[string_rule]]` in a rule file; a design-code plugin's preset with `checks = ["strings"]` gives its template): its load against its own maximum load, its swing against its own swing limits and the rule's, the suspension strings' uplift (going slack, or pushed beyond their compression limit); by weather case, kind (suspension, strain) and voltage *(a jumper's helping strings not checked yet)*
+- [x] String checks (2026-10-24, built, in active development (not approved yet)): Checks › String checks… and `ohl strings` — every string as solved, per rule (`[[string_rule]]` in a rule file; a design-code plugin's preset with `checks = ["strings"]` gives its template): its load against its own maximum load, its swing against its own swing limits and the rule's, the suspension strings' uplift (going slack, or pushed beyond their compression limit); by weather case, kind (suspension, strain) and voltage *(a jumper's helping strings not checked yet; 2026-12-06, Decision (2026-12-06): "Unless it's very critical go ahead with recommendations": a rule's optional **strength factor** (`strength_factor`, at least 1) divides every rating — maximum load, a post's cantilever, compression and tension ratings, the compression for uplift; without one every result says NOT ON THE SAFE SIDE above the table (EN 50341-1:2001, 10.7 asks at least 2.0 on the failing load); no value changes on the example line, which gives no ratings ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/string-checks.md#load)))*
+- [x] Measuring tools on the safe side (2026-12-06, built, in active development (not approved yet); Decision (2026-12-06): "Unless it's very critical go ahead with recommendations"): Clearance at a point's values along the span measured as the vertical and radial clearance checks measure them (every subconductor, between the solved points, the polyline's bound taken off); Wire to object's row to a structure named *to the centre lines* with its NOT ON THE SAFE SIDE note (Follow and snap on a structure too); Wire to wire's note pointing to the radial clearance checks ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/measurements.md#clearance-at-a-point))
 - [x] Wire tensions (2026-10-22, built, in active development (not approved yet)): a rule-based check of every span's tension against a factor of its wire type's RTS per weather case (maximum at the most tensioned support, or horizontal), rules as `[[tension_rule]]` tables of a rule file (presets with `checks = ["tension"]`), Checks › Wire tensions… and `ohl tensions` (CSV) — no code's factor in the public code; and a warning whenever a span's tension exceeds the RTS, in every solver
 - [x] Clearance presets from design-code plugins for the Vertical and Radial clearances windows
 - [x] Swing arc in the Vertical and Radial clearances (2026-10-20, built, in active development (not approved yet)): none, the wind steps, the swing arc or both, with the sides (rule file `[wind] arc = true`, `ohl zones --swing-arc`), the danger-tree check's arc shared (closed-form radial and vertical distance to points, the ground against the wire swung every 2 cm, conservative; since 2026-10-21, built, in active development (not approved yet), a band from the smallest to the largest radius of the three positions, widened by 0.15 m — the measured worst excess of the 10 Pa steps, 0.089 m, plus an allowance — so it holds every intermediate position on the example lines, for the danger trees, these checks and the safety volumes together; validation `swingarc-004`, `arcclear-006`; since 2026-10-21, built, in active development (not approved yet): the band margin editable wherever the band is used — the windows, the vegetation panel, the safety volumes, `[wind] band_margin`, `--band-margin`, saved runs — validation `swingarc-005`; the jumpers a rule checks on a swing band of their own about their end clamps, validation `jumperband-001…002` — on the example line's jumper its 10 Pa steps lie up to 0.293 m outside it, more than the default margin, awaiting a decision; a rule's voltages and wires now applied to the arcs); the windows explained as the vegetation panel (grouped settings, a line each with hover text, drawings, user-guide links, the solves a choice needs, the arc suggested for fine steps), a progress bar with the time left, Stop keeping the previous results; the point and ground checks made faster with the same numbers bit for bit (one measure, bounds before exact distances, the highest ground per cell, every core)
