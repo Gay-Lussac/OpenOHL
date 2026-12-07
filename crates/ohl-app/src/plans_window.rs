@@ -34,9 +34,17 @@ use serde::{Deserialize, Serialize};
 const FORMATS: [Format; 4] = [Format::Svg, Format::Dxf, Format::Pdf, Format::Png];
 
 /// The route plan window's own page of the user guide (decided
-/// 2026-11-13); the other plan windows open the plans' section of the
-/// drawings page, the plan set its *Plan sets* ([`PlansWindow::guide`]).
+/// 2026-11-13); the situation and phase plans their own pages, the plan
+/// set its *Plan sets* of the drawings page ([`PlansWindow::guide`]).
 pub const ROUTE_GUIDE: &str = "user-guide/route-plan";
+
+/// The situation plans' window's own page (the help review, decided
+/// 2026-12-06: every window opens its own page or section; before, the
+/// plans' section of the drawings page).
+pub const SITUATION_GUIDE: &str = "user-guide/situation-plans";
+
+/// The phase plan's window's own page (as [`SITUATION_GUIDE`]).
+pub const PHASE_GUIDE: &str = "user-guide/phase-plan";
 
 /// The papers offered.
 const PAPERS: [&str; 5] = ["A0", "A1", "A2", "A3", "A4"];
@@ -255,17 +263,16 @@ impl PlansWindow {
     }
 
     /// The page and section of the manual its **How it works: user guide
-    /// ↗** opens: the route plan's own page, the plan set's section *Plan
-    /// sets* (before 2026-12-06 the plans' section above it), the plans'
-    /// section of the drawings page for the situation and phase plans.
+    /// ↗** opens: the route plan's, the situation plans' and the phase
+    /// plan's own pages (the last two since 2026-12-06: before, the plans'
+    /// section of the drawings page), the plan set's section *Plan sets*
+    /// (before 2026-12-06 the plans' section above it).
     pub fn guide(&self) -> (&'static str, &'static str) {
         match (self.set_mode, self.kind) {
             (true, _) => ("user-guide/drawings", "plan-sets"),
             (false, PlanKind::Route) => (ROUTE_GUIDE, ""),
-            _ => (
-                "user-guide/drawings",
-                "plans-route-plan-situation-plans-phase-plan",
-            ),
+            (false, PlanKind::Situation) => (SITUATION_GUIDE, ""),
+            (false, PlanKind::Phase) => (PHASE_GUIDE, ""),
         }
     }
 
@@ -910,11 +917,14 @@ mod tests {
 
     /// Each plan window's user guide ↗ opens a page that exists, at a
     /// heading of it; the plan set at its own section *Plan sets*
-    /// (2026-12-06: it opened the plans' section above it).
+    /// (2026-12-06: it opened the plans' section above it), the situation
+    /// and phase plans their own pages (2026-12-06).
     #[test]
     fn each_plan_window_opens_its_section_of_the_manual() {
         let w = PlanWindows::default();
         assert_eq!(w.set.guide(), ("user-guide/drawings", "plan-sets"));
+        assert_eq!(w.situation.guide(), (SITUATION_GUIDE, ""));
+        assert_eq!(w.phase.guide(), (PHASE_GUIDE, ""));
         for p in [&w.route, &w.situation, &w.phase, &w.set] {
             let (page, anchor) = p.guide();
             let file = crate::tests::root().join(format!("docs/{page}.md"));
