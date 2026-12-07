@@ -58,6 +58,7 @@ mod files;
 mod follow;
 mod galloping;
 mod ground_lines;
+mod guides;
 mod handles;
 mod help;
 mod ice_shedding;
