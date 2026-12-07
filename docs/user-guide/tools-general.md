@@ -255,7 +255,7 @@ opens the **LiDAR point** window: its **easting**, **northing** and
 roles beside), and its intensity and returns as stored (kept). **Apply**
 changes the point as one step; the views and the checks that read the
 cloud follow. A viewer, or a cloud that is not the project's own, sees
-the window read-only. More: [Editing](desktop-app.md#editing).
+the window read-only. More: [Editing LiDAR points](lidar-points.md#editing-lidar-points).
 
 ### Edit on a kept measurement or a note
 

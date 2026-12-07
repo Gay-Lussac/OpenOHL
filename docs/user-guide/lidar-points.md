@@ -1,0 +1,169 @@
+# LiDAR points in OHL-Design
+
+A project (`.ohl`) keeps its LiDAR survey as a **point cloud**: imported
+from LAS/LAZ files, binned into chunks of the project grid, compressed
+in the project file ([Point clouds](project.md#point-clouds)). This page
+goes through the windows that bring points in and out, show them, colour
+them and change them; each window's *Title: user guide ↗* opens its
+section here. How the points are kept, thinned and read:
+[Point clouds](../theory/terrain.md#point-clouds). Built, in active
+development (not approved yet).
+
+| Window | Where |
+|---|---|
+| [Import LAS/LAZ](#import-laslaz) | File › Import › LiDAR points (LAS/LAZ)… |
+| [Export LAS/LAZ](#export-laslaz) | File › Export › LiDAR points (LAS/LAZ)… |
+| [Survey data display options](#survey-data-display-options) | Line › Terrain › Survey data › Survey data display options… |
+| [Class colours](#class-colours) | Line › Terrain › Survey data › Class colours… |
+| [LiDAR point(s)](#editing-lidar-points) | the Edit tool on a LiDAR point, or a box or lasso round many |
+
+## Import LAS/LAZ
+
+![The Import LAS/LAZ window: Choose files and Choose a folder, the file chosen, the point cloud to import into, its coordinate system with Choose…, the chunk size, the class scheme with Choose…, the note that a new point cloud is made, and Import](../images/terrain/import-las.png)
+
+Points are imported into a project only (a line file says *point clouds
+are imported into a project (.ohl)*), by a user who may edit it. The
+window, top to bottom:
+
+| Control | Unit | Default | Range | What it does, and what changes |
+|---|---|---|---|---|
+| **Choose files…** | — | — | — | LAS or LAZ files (several at once). |
+| **Choose a folder…** | — | — | — | Every LAS/LAZ file of a folder (tiles of a survey). |
+| *no file chosen* / the file / *n files in …* | — | — | — | What will be imported. |
+| **Into the point cloud** (a list and a text field) | — | the project's first point cloud, else *lidar* | — | The point cloud the points go into: one of the list, or a new name typed (*A new point cloud of the project.*). Into an existing cloud the points are **added** (blocks already there are merged): the three rows below are then that cloud's own and not shown. |
+| **Coordinate system**, **Choose…** (a new cloud) | — | the project's system | — | The system of the files' coordinates, typed (EPSG code or proj4) or picked with the [coordinate-system picker](coordinates.md#the-coordinate-system-picker), kept with the cloud. **Nothing is converted**: the points are taken as they are, so files must be in the project's system and height datum ([Heights](../theory/terrain.md#heights)). |
+| **Chunk size, m** (a new cloud) | m | 64 | 8–1024 | The side of the square blocks the cloud is binned in (64 m: four chunks per 256 m tile of the project grid). Smaller: finer blocks, more of them; larger: fewer, bigger blocks read whole. What is read near a wire follows the blocks, not the results: every point inside the reach is read whatever the size. [Theory](../theory/terrain.md#coordinates-on-the-clouds-scale) |
+| **Class scheme (.ohlc)**, **Choose…**, **From a plugin** (a new cloud) | — | the scheme you use (Class colours) if it is a file, else *ASPRS (default)* | — | The names, roles and colours of the classes, kept with the cloud. A scheme that cannot be read never stops the import: the standard classes are used and the result says so. [Class schemes](terrain.md#class-schemes-ohlc) |
+| **Import** | — | — | — | Starts the import in the background (greyed out without files or a name). |
+
+The import runs in a progress window (*Importing n files into "name"*),
+file by file (*2/5 name.laz (n points)*; exit clause: 2 hours). When done
+it says how many points from how many files went in and how many the
+cloud now has, with a warning for each file lying far from the line
+(read anyway) and for a class scheme not used; *What was imported is
+shown in the views now.* — the points are read again in the background,
+the project staying open. **Close** closes it.
+
+Each point keeps its coordinates on the cloud's scale (0.001 m), its
+class, intensity and returns. A point's class
+decides what it is for the checks through its **roles** in the class
+scheme: ground, vegetation, building…
+
+## Export LAS/LAZ
+
+![The Export LAS/LAZ window: every class or only the classes shown, the whole survey or only around the line with its margin beyond the structures, the class scheme next to it ticked, the note on the format, and Choose where and export](../images/terrain/export-las.png)
+
+| Control | Unit | Default | Range | What it does, and what changes |
+|---|---|---|---|---|
+| **every class** / **only the classes shown (n hidden)** | — | every class | — | The classes written: all, or those shown in [Survey data display options](#survey-data-display-options). |
+| **the whole survey** / **only around the line, … m beyond its structures** | m | the whole survey; 100 m | 0–10 000 | The area written: every point, or those inside the rectangle (in plan) round all the line's structures, grown by the margin on every side. It is a rectangle, not a band along the spans: a line that turns gets the corners between. Refused when the line has no structures. [Theory](../theory/terrain.md#las-export) |
+| **the class scheme next to it (.ohlc)** | — | ticked | — | Writes the cloud's class scheme beside the file, same name, `.ohlc`: a program or a later import reads the classes' names and roles from it. |
+| **Choose where and export…** | — | `<cloud>.laz` | — | Asks for the file (`.laz` compressed, or `.las`) and writes it in the background. |
+
+The file is **LAS 1.4, point format 6** (classes 0–255), coordinates on
+the survey's scale, classes, intensities and returns as imported; points
+changed in OpenOHL are written as changed.
+
+![The export area in plan: the structures of the line, their bounding rectangle, grown by the margin on every side; the points inside it are written](../images/terrain/export-area.svg)
+
+## Survey data display options
+
+![The Survey data display options window: Classes shown with All, None and Invert, the kinds ticked, the filter, the class list with a class hidden, the share of points shown near the camera, Apply and Revert with changes not applied](../images/terrain/survey-data-display-options.png)
+
+Which classes are drawn and how many of their points. Nothing changes
+until **Apply**: the window keeps what you tick until then (reloading the
+points at every tick lagged).
+
+| Control | Unit | Default | Range | What it does, and what changes |
+|---|---|---|---|---|
+| **Classes shown:** **All** / **None** / **Invert** | — | — | — | Every class shown, none, or each the other way. |
+| **By kind:** a tick per kind present — **ground**, **vegetation**, **buildings**, **wires and structures**, **traffic**, **noise** | — | — | — | The classes whose roles are of that kind (hover: how many) shown or hidden at once. Buildings take the roles building, substation and tank; wires and structures the conductor, wire, jumper, structure, pole and insulator roles; traffic road, railway, ropeway and bridge. |
+| **Filter:** | — | empty | — | Lists only the classes whose number, name or roles contain the text. |
+| the class list (a tick, *code name*, *n points*) | — | the classes shown now | — | A click shows or hides a class; press and drag up or down to give every class passed the same state. Hover: its roles. |
+| **Points shown near the camera** | % of the cloud | 25 % | 0.1–100 % (a logarithmic slider) | The share of the survey held and drawn near the camera; farther away the [Level of detail](desktop-app.md#level-of-detail) table's shares and render distance thin them further. 100 %: every point near the camera. A class of up to 20 000 points is always shown whole. [Theory](../theory/terrain.md#the-share-shown) |
+| **Apply** / **Revert**, *changes not applied* | — | — | — | Apply shows the classes and the share chosen (the points are read again once); Revert goes back to what is shown. Both greyed out while nothing differs. Closing the window drops what is not applied. |
+
+**What it changes.** The drawing only — the 3D view, the profile, what
+can be clicked (a hidden class is neither drawn nor clicked), and the export's *only the
+classes shown*. The checks read the cloud's points of their own classes,
+all of them, whatever is shown.
+
+![The share shown: near the camera 25 % of the points, farther the level-of-detail shares; a small class always whole](../images/terrain/survey-share.svg)
+
+## Class colours
+
+![The Class colours window: the scheme in use and its file, the scheme for every project, Open a scheme, Save, Save as, Use for every project, Back to the cloud's own, then the table of classes with their names, roles, points and colours](../images/terrain/class-colours.png)
+
+The class scheme in use — names, roles and colours of the classes — and
+its colours, which you can change. *Scheme: name — file* (or *the point
+cloud's own*) heads it; under it the scheme for every project, *your
+choice, remembered on this computer (not in the project)*.
+
+| Control | What it does |
+|---|---|
+| **Open a scheme…** | Uses a class scheme file (`.ohlc`) for this project: its names, roles and colours. |
+| **From a plugin** (when plugins bring schemes) | Uses a scheme of a plugin in use. |
+| **Save** | Writes the colours changed to the scheme's file (greyed out without a file or changes: **Save as…** first). |
+| **Save as…** | Writes the scheme with its colours to a new file and uses it. |
+| **Use for every project** | Makes this scheme file the one every project uses on this computer. |
+| **Back to the cloud's own** | This project: the class scheme stored with its point cloud. |
+
+| Column | What it is |
+|---|---|
+| **class** | The class number (0–255): every class of the cloud and every class of the scheme. |
+| **name** | Its name in the scheme, or *(not in the scheme)*. |
+| **roles** | What the class is for the checks (ground, vegetation, building…). A class's roles are set in the scheme file, not here. |
+| **points** | How many points of the cloud are of the class (— none). |
+| **colour** | The colour it is drawn in: a click changes it, at once in every view. |
+| **↺** | Back to the colour of its roles (greyed out while it has none of its own). |
+
+**What it changes.** The colours change the drawing only. Choosing
+another scheme changes the classes' **roles** too, and so which points
+each check reads (the ground classes, the vegetation…): the views and the
+ground are read again. The roles' colours and the format:
+[Class schemes](terrain.md#class-schemes-ohlc); why roles, not
+numbers: [Class schemes](../theory/terrain.md#class-schemes).
+
+## Editing LiDAR points
+
+![The LiDAR point window: the point's easting, northing and height in metres, its class, its roles, intensity and returns as stored, and the note on what Apply changes](../images/terrain/lidar-point.png)
+
+With LiDAR points clickable (Edit › Snap › LiDAR points), the **Edit**
+tool on a point drawn opens the **LiDAR point** window; **Alt + drag**
+(a box) or **Alt + Shift + drag** (a lasso) in the 3D view or the profile
+selects every point drawn inside and opens **LiDAR points (n)**. The
+selection, the times measured and the limits:
+[Editing](desktop-app.md#editing). The window's intro line opens the Edit
+tool's page; its *LiDAR points: user guide ↗* this section.
+
+**One point:**
+
+| Control | Unit | What it does |
+|---|---|---|
+| **easting**, **northing**, **height** | m, to the cloud's scale | The point as stored (behind the one drawn, which is drawn to the millimetre); changed here, it moves. |
+| **class** | — | The classes of the project's scheme by number and name (the point's own too when the scheme lacks it). |
+| **roles** | — | The roles of the class chosen (shown when it has any). |
+| **as stored** | — | Intensity and returns: kept as they are. |
+
+**Several points:**
+
+| Control | What it does |
+|---|---|
+| ***n* points selected — new class** | One new class for all of them (coordinates change one point at a time). |
+| **change the points of class:** a tick per class among them, with its count | Points of the classes unticked are left as they are. |
+| *n points change class* | Of the classes ticked, those not of the new class already. More than 1 000 000 (one command's limit): said in red — untick classes or select a smaller area. |
+| the list | Each point's coordinates and class (it scrolls). |
+
+**Apply** (Enter) changes them as one command of the log (one undo
+step; on a server sent like every edit); **Cancel** (Escape) changes
+nothing. It is refused when a point was changed meanwhile. A viewer, or a
+cloud that is not the project's own (LiDAR files or a COPC file given at
+start), sees the window read-only, with the reason.
+
+**What changes.** The point is stored again in its chunk and class, the
+counts per class follow, the views read the cloud again, the clearances
+are checked again, and the ground built from the cloud when the project
+opened is built again when a ground point changed. Results computed from
+the points (vegetation, as-built wires, the clearance windows) show they
+are out of date ([Results out of date](desktop-app.md#results-out-of-date)).
+[Changing points](../theory/terrain.md#changing-points).

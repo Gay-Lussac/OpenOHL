@@ -709,7 +709,7 @@ The ASPRS LAS 1.4 scheme is in [`libraries/lidar-classes/asprs-las-1.4.ohlc`](ht
 
 On a real 25 km line (private data, checked locally), ground built this way from 99.6 million LiDAR points (11.3 million in the utility's ground classes, 22.6 million triangles, about one minute) gave span clearances matching those on the TIN of a commercial program to a median of 2 mm (94 % of 930 spans within 10 cm).
 
-A class may have a display **colour**, `color = "#rrggbb"`; without one, its colour comes from its roles (ground brown, vegetation green, buildings red, water blue, wires yellow…). In the application, Line › Terrain › Survey data › **Class colours…** edits them per class and saves the scheme to a file; the scheme used is each user's choice (for a project or every project), so the same point cloud can be read with another scheme (e.g. a utility's own class numbers stored as ASPRS).
+A class may have a display **colour**, `color = "#rrggbb"`; without one, its colour comes from its roles (ground brown, vegetation green, buildings red, water blue, wires yellow…). In the application, Line › Terrain › Survey data › **Class colours…** edits them per class and saves the scheme to a file ([Class colours](lidar-points.md#class-colours)); the scheme used is each user's choice (for a project or every project), so the same point cloud can be read with another scheme (e.g. a utility's own class numbers stored as ASPRS).
 
 ## The terrain surface
 
@@ -721,132 +721,23 @@ height anywhere inside the surveyed area (the convex hull of the points) is
 the linear interpolation on the triangle below. Outside it there is no
 ground: spans that are not fully over the survey are reported.
 
+How exact the surface is, and where it is not on the safe side:
+[The terrain surface (TIN)](../theory/terrain.md#the-terrain-surface-tin).
+
 ## Backgrounds: orthophotos, maps and drawings
 
-Orthophotos, maps and DXF drawings (e.g. the cadastre) are imported from
-**File › Import › Orthophotos or maps…** and **File › Import › DXF
-drawing…** (since 2026-11-15, with the other imports; before, in the
-Backgrounds menu) and kept in the project file, drawn under the line;
-**Line › Terrain › Backgrounds** shows or hides them and removes them. Like point clouds and
-surfaces they belong to the project, not to the line: they are not logged
-and not undone.
-
-- **Orthophotos or maps…** (File › Import) — *They are orthophotos* or *a map*
-  (2026-10-25): a map is a georeferenced image of a map loaded into the
-  project; under the plan view it is drawn like an orthophoto, and the
-  **route and situation plans** and the **sheets' key map** take the maps
-  first (every layer when the project has none; the sheets' plan takes the
-  layers its template or the export names). The menu lists each layer with
-  its kind; a click on the kind turns it (kept in the project). North-up images in the project's coordinate
-  system: **GeoTIFF** (its tags give where it lies; a GeoTIFF naming
-  another EPSG system than the project's is refused), or **TIFF, JPEG,
-  PNG with a world file** next to them (`.tfw`, `.jgw`, `.pgw`, `.wld`, or
-  the extension with `w`). Add files or a whole folder; they go into a
-  **layer** (e.g. `Orthophoto 2024`) shown or hidden as one. Each image is
-  cut into JPEG tiles of 256 pixels with a zoom pyramid (each level half
-  the last, down to one tile; about a third more): the plan view reads only
-  the tiles in sight at the level of the zoom (a coarse level first). Plain
-  black or white tiles (no data) are not kept. Importing an image of the
-  same name in the same layer replaces it. It runs in the background;
-  when it is done, the layer is shown in the views at once — the project
-  stays open (the weather cases solved, the windows, the view and the
-  selection kept; before 2026-11-14 the whole project was opened again).
-  An image is decoded whole (3 bytes
-  per pixel: 10 000 × 10 000 pixels need 300 MB).
-- **TIFF variants read**: uncompressed, LZW, deflate, PackBits and
-  **JPEG-compressed** TIFFs, in strips or tiled, grey, RGB or RGBA of 8 or
-  16 bits — and **JPEG-compressed YCbCr** TIFFs, as GDAL writes them with
-  `COMPRESS=JPEG PHOTOMETRIC=YCBCR` and many mapping agencies publish
-  their orthophotos (the JPEG tables in the file's `JPEGTables` tag, the
-  chroma subsampled): their strips or tiles are decoded and turned into
-  RGB as JPEG defines it (built, in active development (not approved
-  yet)). A TIFF of any other kind — a palette, CMYK, CIE Lab, floating
-  point, more bands — is refused with a message naming it (for example
-  *palette, 8 bits, uncompressed, in strips*) and the workaround: convert
-  it to a JPEG with a world file (`.jgw`), or to a plain RGB TIFF, e.g.
-  `gdal_translate -co COMPRESS=DEFLATE -co PHOTOMETRIC=RGB in.tif out.tif`
-  (`-expand rgb` for a palette). The GeoTIFF tags or the world file place
-  it as for any other image.
-- **ECW** files are converted to GeoTIFF first by an external converter you
-  install yourself: GDAL's `gdal_translate` **with the ECW driver** (ECW is
-  a proprietary format whose decoder needs a licensed SDK; it is not part
-  of OpenOHL, and GDAL's usual builds leave it out). Give it in the window
-  (**Find** looks in the usual places: PATH, Homebrew, QGIS, OSGeo4W); it
-  is remembered on this computer. Each `.ecw` is converted into a temporary
-  GeoTIFF (its own georeferencing, else the `.eww` world file next to the
-  ECW), imported, and the temporary file removed. Without such a GDAL,
-  convert them once yourself (QGIS with ECW support, or the ECW vendor's free
-  tools) to GeoTIFF — some mapping agencies publish their orthophotos as
-  GeoTIFF directly.
-- **DXF drawing…** (File › Import) — an ASCII DXF file (any version; binary DXF is
-  refused): lines, polylines (with their arcs), circles, arcs, ellipses,
-  points and texts, by layer, in their colours (the DXF colour index or
-  true colour; BYLAYER, BYBLOCK), at their own heights; blocks are
-  inserted (scaled, turned, nested up to 8 deep) with their attributes.
-  Hatches, dimensions, splines, faces and meshes are counted and not
-  drawn (the import says which). Layers switched off in the file are not
-  drawn. Coordinates are taken as they are (the project's system and
-  units). Shown in the plan and 3D views as soon as it is imported (the
-  project stays open), switched on even if a drawing of that name was
-  hidden.
-- **Remove backgrounds…** — an orthophoto layer or a drawing, after a
-  second click; the views follow at once.
-
-What is shown is yours (remembered on this computer, like the other view
-choices): **Orthophotos** and **Drawings** on or off, and each orthophoto
-layer and each drawing on its own — the menu stays open while you tick.
-Both are shown when a project opens.
-
-- **Orthophotos** are drawn in the **plan view** only.
-- **Drawings** are drawn in the **plan view** (texts from 6 pixels high,
-  turned as in the file) and in the **3D view** at their own heights —
-  nothing is draped on the ground: a 2D drawing (heights 0) lies at height
-  0. Texts are not drawn in 3D.
-
-**Reproject project** (Line › Terrain › Coordinate system) moves the drawings
-with the project; orthophotos would need resampling, so they are left out
-of the new project: import them again in the new system.
+Orthophotos, maps and DXF drawings kept in the project and drawn under
+the line — **File › Import › Orthophotos or maps…**, **File › Import ›
+DXF drawing…** and **Line › Terrain › Backgrounds** — have a page of
+their own: [Backgrounds](backgrounds.md).
 
 ## Terrain surfaces in the project
 
-A project keeps any number of terrain surfaces (TINs, *triangulated irregular networks*), by name, compressed in the project file. You choose one as **active**: it is the ground — drawn, and used for clearances, profiles and placing structures. When a project with an active surface opens, the ground is read from it (a 12.7-million-triangle surface: about 1 s) instead of being built from the LiDAR every time. Other surfaces can be **shown** too, each in its colour (the *Other surfaces* layer, drawn in chunks with levels of detail like the ground).
-
-Line › Terrain › **Terrain surfaces (TIN)…** manages them:
-
-- **Import…** a file. Its format comes from the extension, or you choose it:
-
-  | Format | Extension | |
-  |---|---|---|
-  | LandXML | `.xml` | every TIN surface of the file (`<Surface>` with `<Faces>`; points are *northing easting elevation*) |
-  | OBJ | `.obj` | a mesh (`v x y z`, `f a b c …`) |
-  | Survey points | `.csv`, `.xyz` | triangulated, breaklines kept; option `max_edge=50` leaves out longer triangles |
-  | Terrain plugins | as they say | e.g. `plugins/examples/esri-grid` (ESRI ASCII grids, `.asc`) |
-
-  The first surface kept becomes the ground when there is none.
-- **Build from LiDAR:** tick the classes the ground is built from in the list of every LiDAR class of the model (code, name, points; it scrolls). At first the classes with the `ground` role are ticked; **Ground classes**, **All** and **None** set the ticks at once. Without LiDAR points the section is greyed out. Then the lowest point of each cell (default 1 m) of those classes, near the line or the whole cloud, is triangulated with a longest side (default 50 m) and kept under the **surface name** given.
-- **Keep the ground shown as a surface:** the ground built at opening (from the LiDAR or a survey file), kept so the next opening reads it.
-- **Active** (radio) and **shown** (tick, colour) are your own choice: remembered on this computer for this project, never written to the project nor sent to a server — everyone working on a hosted project decides what they show.
-- **Checks** (radio): the surface the checks (clearances) use, chosen for the project — one for everyone (a project setting; needs edit rights). None chosen: each user's ground. (The clearance checks will be reworked around the LiDAR points.)
-- **Rename**, **Export…** (LandXML `.xml` or OBJ `.obj`), **Delete** (confirmed; it cannot be undone — export first to keep a copy).
-
-Reading, building and storing run in the background. With a project joined on a server, surfaces are imported and built on the hosting computer.
-
-From the command line:
-
-```bash
-# on the example project (Project files › The example project):
-ohl surface list example.ohl
-ohl surface rename example.ohl synthetic-survey "survey 2026" --user tester
-ohl surface export example.ohl "survey 2026" ground.xml
-ohl surface delete example.ohl "survey 2026" --user tester
-# in general:
-ohl surface import ground.xml --into example.ohl --user tester [--name N] [--format F] [--option max_edge=50] [--plugin DIR] [--replace]
-ohl surface formats [--plugin DIR]
-```
-
-Ground profiles follow the TIN exactly: a profile point at every triangle
-edge crossed, with straight ground between them — no sampling step to choose
-and no ridge missed between samples.
+A project keeps any number of terrain surfaces (TINs) by name; one is
+the ground. **Line › Terrain › Terrain surfaces (TIN)…** — importing,
+building from the LiDAR, the ground, the checks' surface, rename, export,
+delete, and the `ohl surface` commands — has a page of its own:
+[Terrain surfaces (TIN)](terrain-surfaces.md).
 
 ## Clearance
 
