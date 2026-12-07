@@ -210,14 +210,14 @@ impl GroupsWindow {
             .show(ctx, |ui| {
                 // The shared spacing (decided 2026-10-27).
                 ui.spacing_mut().item_spacing = crate::check_help::ITEM_SPACING;
-                if let Some(s) = crate::help::guide_button_said(ui, crate::guides::CASE_GROUPS) {
+                if let Some(s) = crate::help::guide_button(ui, "Weather case groups", crate::guides::CASE_GROUPS) {
                     *said = Some(s);
                 }
                 ui.label(
                     egui::RichText::new(
                         "A group: a name, a description and a few weather cases, kept in the \
-                         weather case file beside the cases. Picked as one in Line › Criteria › Loads \
-                         for structures and in the checks' case lists.",
+                         weather case file beside the cases. Picked as one in the checks' case \
+                         lists.",
                     )
                     .small()
                     .weak(),

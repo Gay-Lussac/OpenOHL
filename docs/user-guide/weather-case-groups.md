@@ -21,13 +21,13 @@ shedding, vegetation, distance between conductors, the rule editor). It
 changes no calculation: each case it adds is solved as any case
 ([Weather cases in the calculations](../theory/sagtension.md#weather-cases-in-the-calculations)).
 
-![The Weather case groups window: its user guide button, the sentence on what a group is, a group "Group 1" with its Name field and Remove button, its Description, and Cases (2) unfolded with every weather case of the example line as a tick, glaze ice and rime ice + wind ticked; New group and Save below](../images/settings/weather-case-groups-1.png)
+![The Weather case groups window: its Weather case groups: user guide button, the sentence on what a group is (picked as one in the checks' case lists), a group "Group 1" with its Name field and Remove button, its Description, and Cases (2) unfolded with every weather case of the example line as a tick, glaze ice and rime ice + wind ticked; New group and Save below](../images/settings/weather-case-groups-1.png)
 
 *A new group with two of the example line's cases ticked.*
 
 | Control | Unit | Default | Allowed | What it does | Theory |
 |---|---|---|---|---|---|
-| **user guide ↗** | | | | Opens this section. | |
+| **Weather case groups: user guide ↗** | | | | Opens this section. | |
 | **Name** (per group) | text | *Group n* | unique in the file, not empty | The name on the group's button in the checks' case lists. | — |
 | **Remove** (per group) | | | | Takes the group away (when saved). Its cases stay. | — |
 | **Description** (per group) | text | empty | any | Shown on the button's hover, with the cases it adds. | — |
@@ -60,7 +60,7 @@ two names.
 
 | Control | Unit | Default | Allowed | What it does | Theory |
 |---|---|---|---|---|---|
-| **user guide ↗** | | | | Opens this section. | |
+| **Merge duplicate weather cases: user guide ↗** | | | | Opens this section. | |
 | tick (per group) | | ticked | | The group is merged on **Merge**; unticked, it is left as it is. | — |
 | **keep** (per group) | a case of the group | its first case in the project's order | the group's cases | The case that stays; the others (*merges "…"*) are merged into it. | — |
 | **Merge** | | | | Merges the ticked groups: one command. The window then says what was merged and which other files were changed, and finds the groups again. Greyed when no group is ticked or the project is read-only. | — |
@@ -111,7 +111,7 @@ case ticked.*
 | Control | Unit | Default | Allowed | What it does | Theory |
 |---|---|---|---|---|---|
 | **📌 Dock as a panel** (title bar) | | floating | | Makes the window a tab of the main window; **⬈ Float** a window again ([Tool windows as panels](desktop-app.md#menus-quick-bar-and-pages)). | — |
-| **user guide ↗** | | | | Opens this section. | |
+| **Display weather cases: user guide ↗** | | | | Opens this section. | |
 | **The same weather cases for every section** | choice | chosen | | Every section drawn in the cases ticked below. The Sections table is not changed. | — |
 | case ticks (in a box) | ticks | the cases shown now | the project's weather cases; none ticked: the first case | The cases drawn. Each named with its wind as shown (e.g. a case at an angle), its summary on hover. More cases: more drawn, and each needs its solve (done when first shown). | [Weather cases in the calculations](../theory/sagtension.md#weather-cases-in-the-calculations) |
 | **All** / **None** | | | | Ticks every case, or none. | — |

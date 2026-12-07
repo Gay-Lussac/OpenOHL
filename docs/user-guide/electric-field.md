@@ -413,9 +413,10 @@ runs: the step, which floor is being solved, a bar, the time left;
 - **Save in the library of performed checks as** [a name] and **Save in
   Performed checks**: keeps the run with its inputs.
 - **The header**, with **Export CSV…** beside it (every point): *In
-  "case"*, the weather case; the method — *3D (the wires as
-  solved, images in the ground)* (said so also when the tiled floor was
-  the ground) or *2D (infinite line charges over level ground)*; the
+  "case"*, the weather case; the method with the ground the run took —
+  *3D (the wires as solved, over a tiled conducting floor on the
+  terrain)*, *3D (the wires as solved, their images in a plane under
+  each point)* or *2D (infinite line charges over level ground)*; the
   height above the ground; the limit. A 2D-only run says its assumptions
   above the results.
 - **Charges per wire** (folded): *section*, *span*, *kV to earth* (the

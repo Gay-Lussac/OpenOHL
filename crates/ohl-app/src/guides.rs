@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
 // License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
 
-//! The page and section of the manual each window's **user guide ↗**
-//! opens ([`crate::help::guide_button`]), for the windows whose help is
-//! that one button (help pages' pattern § 1: the section describes that
+//! The page and section of the manual each window's **`title`: user
+//! guide ↗** opens ([`crate::help::guide_button`]), for the windows whose
+//! help is that one button (help pages' pattern § 1: the section describes that
 //! window, every control in the window's order). Each pair is written as
 //! `("user-guide/…", "anchor")` so that `tools/check_doc_links.py`
 //! checks it, and tested below (a heading of the page; the button of
@@ -94,10 +94,16 @@ mod tests {
         h
     }
 
-    /// Clicks the only **user guide ↗** shown.
+    /// Clicks the only **`title`: user guide ↗** shown (the one form of
+    /// the button, decided 2026-12-06: no plain *user guide ↗* left).
     fn click<S>(h: &mut Harness<'_, S>, title: &str) {
-        let buttons: Vec<_> = h.query_all_by_label("user guide ↗").collect();
-        assert_eq!(buttons.len(), 1, "{title}: one user guide ↗");
+        assert!(
+            h.query_by_label("user guide ↗").is_none(),
+            "{title}: a plain user guide ↗"
+        );
+        let label = format!("{title}: user guide ↗");
+        let buttons: Vec<_> = h.query_all_by_label(&label).collect();
+        assert_eq!(buttons.len(), 1, "{title}: one {label}");
         buttons[0].click();
         h.run();
         h.run();
@@ -114,7 +120,7 @@ mod tests {
     }
 
     /// Each window of the Line › Criteria and View menus opens its own
-    /// section with its **user guide ↗**.
+    /// section with its **`title`: user guide ↗**.
     #[test]
     fn each_window_s_user_guide_opens_its_section() {
         type Open = fn(&mut crate::app::Ready);
@@ -167,7 +173,7 @@ mod tests {
                 WIRE_COLOURS,
             ),
             (
-                "Presets of a plugin",
+                "Presets of no-such-plugin",
                 |r| r.preset_editor.open_on("no-such-plugin", None),
                 PRESETS,
             ),
@@ -240,5 +246,72 @@ mod tests {
             .message
             .clone();
         said_opened(said, "Load cases library", LOAD_CASES);
+    }
+
+    /// Creep-Stretch shows the line's time at high temperature
+    /// (`creep_stretch.hot`, decided 2026-12-06, the help review): a row
+    /// added 50 °C above the hottest, OK keeps the rows; a row of 0 h
+    /// read from a file is said and greys OK.
+    #[test]
+    fn creep_stretch_edits_the_time_at_high_temperature() {
+        use ohl_line::condition::HotStage;
+        let mut h = opened("creep-hot", |r| {
+            let mut c = r.model.line.creep_stretch.clone();
+            c.hot = vec![HotStage {
+                temperature: 120.0,
+                hours: 300.0,
+            }];
+            r.creep_stretch_window = Some(c);
+        });
+        h.get_by_label("Time at high temperature");
+        h.get_by_label("+ Add a time at high temperature").click();
+        h.run();
+        let hot = h
+            .state_mut()
+            .ready()
+            .unwrap()
+            .creep_stretch_window
+            .as_ref()
+            .unwrap()
+            .hot
+            .clone();
+        assert_eq!(
+            hot,
+            [
+                HotStage {
+                    temperature: 120.0,
+                    hours: 300.0
+                },
+                HotStage {
+                    temperature: 170.0,
+                    hours: 100.0
+                }
+            ]
+        );
+        h.get_by_label("OK").click();
+        h.run();
+        h.run();
+        let r = h.state_mut().ready().unwrap();
+        assert!(r.creep_stretch_window.is_none());
+        assert_eq!(r.model.line.creep_stretch.hot, hot);
+
+        // A row that cannot be counted: said, OK greyed.
+        let mut h = opened("creep-hot-bad", |r| {
+            let mut c = r.model.line.creep_stretch.clone();
+            c.hot = vec![HotStage {
+                temperature: 120.0,
+                hours: 0.0,
+            }];
+            r.creep_stretch_window = Some(c);
+        });
+        assert!(
+            h.query_by_label_contains("give hours above 0").is_some(),
+            "the row's problem said"
+        );
+        h.get_by_label("OK").click();
+        h.run();
+        let r = h.state_mut().ready().unwrap();
+        assert!(r.creep_stretch_window.is_some(), "OK greyed");
+        assert!(r.model.line.creep_stretch.hot.is_empty());
     }
 }
