@@ -965,6 +965,16 @@ spans iterated until stable; a report of what governed. Then a **pole
 selector** (the lightest pole class for each place) and the **choice of
 body and leg extensions**. (L + M + M)
 
+**Built 2026-12-07** (in active development, not approved yet; the
+[decision log](docs/development/decisions.md)): the **design condition
+as a weather case** — Spot structures' *Design condition* and `ohl spot
+--weather --case`: its temperature, ice and wind (an iced largest-sag
+case can be given; with wind the whole sag taken as vertical); the
+design temperature from −50 to 250 °C; the new line strung to the
+tension giving the design tension in that case; every proposal's notes
+say that the clearance is kept in that one condition only. Still one
+condition per run: several weather cases at once stay for this item.
+
 ### O34. Reports as documents
 A line summary (criteria, statistics, structures, attachment points with
 mid-span and low points and the ground under them, sections with sagging
@@ -1025,18 +1035,34 @@ instead of cancelling, and phases of one span no longer blow towards each
 other on the wire to wire swing arc.
 (4) Settings kept by station outside the line, moved with a reversed
 alignment: a later item (below).
-> **Open question (2026-12-06):** a jumper's wind side is still taken
+> ~~**Open question (2026-12-06):** a jumper's wind side is still taken
 > from the nearest segment of every alignment: at a junction, reversing
 > one alignment turns the side of a jumper joining a section of the
 > other (the example line's jumper at the junction: 0.1 % in the
 > branch's tension). **Recommended:** take a jumper's side from the
 > alignment of the sections it joins (the first section's measured
-> alignment), as for sections — a core change of the wire solve.
-> **Open question (2026-12-06):** working the alignments out after
+> alignment), as for sections — a core change of the wire solve.~~
+> ~~**Open question (2026-12-06):** working the alignments out after
 > every structure or section edit of an open line costs 0.22 s on the
 > synthetic country of 12 000 pylons (10 ms on 600). **Recommended:**
 > skip it when no section's structures nor any structure's place
-> changed (a tension or a wire type edited), measured on the country.
+> changed (a tension or a wire type edited), measured on the country.~~
+> **Decision (2026-12-06):** "Unless it's very critical go ahead with
+> recommendations" — both as recommended.
+
+**Built 2026-12-07** (in active development, not approved yet; the
+[decision log](docs/development/decisions.md)): a jumper's wind side
+from the alignment its first section is measured on
+(`Line::jumper_direction`; jumper solve, riser strings, the strings
+holding it in the structure loads). No force changes on the example
+lines and the countries of 400 and 600 pylons; on 12 000 pylons 7 of
+43 041 jumpers turn and 6 more take a direction 89° away — over both
+wind sides the largest force rises for 13 jumpers (+4 to +76 N) and 32
+clamps (+0.5 to +42 N), falls for none. The alignments are no longer
+worked out again after an edit that changes no section's structures
+and no structure's place or routes (`solve::views_may_change`): a
+tension edit on 12 000 pylons brings the wind sides up to date in
+2–4 µs instead of 0.24 s; a structure moved still works them out again.
 - [ ] Later: the settings kept outside the line by station (the field
   windows' cuts, a working set's range, a sheet range) moved with a
   reversed alignment, when wanted.
@@ -1355,6 +1381,19 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   Applies to*; the electric field's header naming the ground used; the
   menu path *Line › Sections › Electrical systems*; the jumpers' and
   the component load factors' NOT ON THE SAFE SIDE marks in full.
+- **U16. Terrain safe-side points of the help review** (questions 12,
+  13, 16, 17 of batch D5a; decided 2026-12-06 as recommended). *Done
+  2026-12-07 (built, in active development, not approved yet):* the
+  clearance results name their ground and say NOT ON THE SAFE SIDE for
+  a ground of the lowest LiDAR point per cell; LAS/LAZ imports read the
+  files' coordinate systems and refuse another (converted only within
+  one datum, when asked), warning when a file names none (kept in the
+  cloud's notes); surface imports warn the same, report overlapping
+  triangles and refuse those more than 1 cm apart; the LAS export's
+  rectangle said in its window. **Left:** a cell option *highest* or
+  *median* for a ground the checks use (the lowest point per cell stays
+  the default, said NOT ON THE SAFE SIDE); reading a LandXML file's own
+  coordinate system (`CoordinateSystem`) instead of the warning.
 - *Done and taken out:* U10, named terrain surfaces in the thermal limit
   (2026-10-23); U12, the old `ols` names no longer read (2026-10-26; the
   on-disk and protocol names `ols_meta`, ALPN `ols/2` and the storage ids
@@ -6447,6 +6486,21 @@ only where it helps):
     joints → 397 at 167, processor time 7.5 % more. A whole joint is
     still lost: the two rules stay off (open question 63). No file
     format, check, core, interface or plugin rule changed.
+  - [x] (2026-12-07) **A plate bent by an end's few degrees on a
+    built-up member's angle (question 60)** — in active development, not
+    approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-plate-bent-by-an-ends-few-degrees-on-a-built-up-members-angle-question-60);
+    `LayoutSettings::tilted_built_up_holds`, **on**). Its flat, carrying
+    only the bent plate, held by bolts of its own through the angle the
+    end faces: joints whole 4 093 → 4 122 (29 gained, none lost) at
+    2.6 % more processor time. Questions 59 and 58 not built yet.
+  - [x] (2026-12-07) **The test that keeps a turn, read without the
+    growth (question 63)** — built and measured, **not kept**
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-test-that-keeps-a-turn-read-without-the-growth-question-63)):
+    with the two rules, joints whole 4 093 → 4 083 (29 gained, 39 lost)
+    at 5.1 % more processor time — the turns it keeps are written with
+    the growth all the same. The code as before; the two rules stay off
+    (open question 64: a guard for the growth).
   - [x] (2026-12-05) **Question 41 (b), first step: a grown plate kept
     to the side that is clear** — in active development, not approved
     yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-grown-plate-kept-to-the-side-that-is-clear-question-41-b-first-step);
@@ -7940,6 +7994,24 @@ only where it helps):
       > its own setting, off by default, and measured; turned on only
       > with no whole joint lost and within the speed rule. For the part
       > after the speed part (L35).
+
+      **Built 2026-12-07, on by default after the measurement**
+      (`LayoutSettings::tilted_built_up_holds`; `ohl-structure-layout run
+      --no-tilted-built-up-holds` gives the run before;
+      [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-plate-bent-by-an-ends-few-degrees-on-a-built-up-members-angle-question-60)).
+      Counted first: every one of the 186 ends' members is a built-up
+      member of angles the joint details know; the words come from plans
+      made without the plates on such an angle (J6's comparison, the
+      run's guard), and with them the ends were left because the plate's
+      flat, carrying only the bent plate, got no bolts of its own. Now such
+      a flat is held by bolts through the angle its first end faces, named
+      in the file (version 36's `angle`), with decision 31's NOT ON THE
+      SAFE SIDE note on the stitch bolts. Measured on the eight private
+      towers against the defaults in one sitting: joints whole 4 093 →
+      4 122 (**29 gained, none lost**), 134 joints better and 8 worse, ends
+      laid out 14 361 → 14 524, the ends left with those words 186 → 71,
+      processor time 2.6 % more — on by default. No check, core, interface
+      or plugin rule and no file format changed.
   61. **A built-up end straddling the flange itself** (asked
       2026-12-05): instead of a gusset on the flange's face, the flange
       of what the end bolts onto lies in the gap between the end's two
@@ -8025,6 +8097,37 @@ only where it helps):
       the two rules turned on with `turns_without_growth` only if then no
       whole joint is lost and the time stays within a tenth; `grown_clear`
       stays off.
+      > **Decision (2026-12-06):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended: the test reads the plans
+      > without the growth too; measured; the two rules on by default with
+      > `turns_without_growth` only if no whole joint is lost against the
+      > defaults and the time stays within a tenth; `grown_clear` stays
+      > off.
+
+      **Built and measured 2026-12-07, not kept**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-test-that-keeps-a-turn-read-without-the-growth-question-63)):
+      where the plans with the growth lay out no end of a turned member,
+      its joints planned once more without the growth and the turn kept
+      where those plans lay out an end of it. With the two rules, against
+      the defaults in one sitting: joints whole 4 093 → 4 083 (29 gained,
+      **39 lost**), processor time 5.1 % more; against the test as before
+      37 whole joints lost, none gained (78 turns more kept, written with
+      the growth all the same, so nothing laid out at their joints). The
+      code is as before; the two rules stay off by default.
+  64. **The joints of a turn chosen without the growth planned without
+      it?** (asked 2026-12-07.) Question 63 showed that keeping a turn
+      because the plans without the growth lay out an end of it loses
+      whole joints when its joints are still planned with the growth. The
+      run's guards (L15, L20, the lap, decision 31) plan a joint again
+      without a rule where it lays out fewer ends with the rule than
+      without; the growth of question 41 (b)'s two rules has no such
+      guard. **Open — Recommended:** a guard for the growth as for the
+      others — a joint the two rules change that lays out fewer ends after
+      writing than its plan without them (or as many on more plates)
+      planned again without them — behind its own setting, off by
+      default, measured with the two rules; the two rules turned on only
+      if then no whole joint is lost against the defaults and the time
+      stays within a tenth.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not
@@ -8112,6 +8215,23 @@ only where it helps):
   second layout beside the first +2.5 % processor, −12.9 % clock; the
   guard's and clash rounds' plans side by side about +2 % processor, −5 %
   clock.
+
+  **The FE model's connections read by an index.** The profile also
+  showed the FE model (`ohl-structures-fe`), built for the joints in
+  detail, going through its members and joints for every connection it
+  reads (`member_ends::read_connections`).
+  **Decision (2026-12-06):** "Ok with recommendations" — a core change,
+  speed only: the connections' members, joints, plates and splices looked
+  up by an index instead, the same results, with a test comparing the
+  index with going through the lists; measured on the eight towers.
+  **Built 2026-12-07** (in active development, not approved yet;
+  [measured](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/performance.md#the-fe-models-connections-read-by-an-index-2026-12-07)):
+  an index of the model's members and joints and the file's plates and
+  splices by their names, each answer the first in the lists' order; a
+  test reads 400 generated structures and the bundled examples both ways
+  and compares the whole models. Every written file the same byte for
+  byte, the structure checks the same; the run's processor time 1.6 %
+  less (2 627 → 2 585 s), its clock time the same.
 - Not built yet, J6's rest: built-up members arriving (as the end, not
   what it bolts onto), holding bolts onto a built-up member's angle (a
   plate on its outer face).

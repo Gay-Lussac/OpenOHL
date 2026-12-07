@@ -226,6 +226,72 @@ fn each_ground_window_opens_its_own_page() {
     opens(&mut h, "Backgrounds", crate::backgrounds::MENU_HELP);
 }
 
+/// The ground a clearance check measures to is named in its results, a
+/// ground built from LiDAR with its NOT ON THE SAFE SIDE note (help
+/// review 2026-12-06, Q12); the invented tile names no coordinate system:
+/// imported, said and kept with the cloud (Q13).
+#[test]
+fn clearance_results_name_their_ground() {
+    let mut m = lidar_project("ground-named");
+    // The ground built when the project opened, from the ground classes.
+    assert!(m.ground_from_lidar && m.ground.is_some());
+    let notes = crate::check_ground::notes(&m, [("Ground", None), ("Again", None)]);
+    assert_eq!(notes.len(), 2, "{notes:?}");
+    assert!(
+        notes[0].starts_with("Ground: LiDAR ground: lowest point per 1 m cell (classes 2"),
+        "{notes:?}"
+    );
+    assert!(
+        notes[1].starts_with("Ground — NOT ON THE SAFE SIDE") && notes[1].contains("each 1 m cell")
+    );
+    assert!(notes.iter().all(|n| crate::check_ground::is_ground_line(n)));
+    // No ground rule: nothing said.
+    assert!(crate::check_ground::notes(&m, []).is_empty());
+    // Surfaces of the project: one built from LiDAR (its source says so),
+    // one imported.
+    let s = ohl_session::Session::open(&m.sources.file).unwrap();
+    let tri = [[0.0, 0.0, 0.0], [10.0, 0.0, 0.0], [0.0, 10.0, 0.0]];
+    s.put_surface(
+        "tester",
+        "lidar half",
+        &crate::check_ground::lidar_source(&[2], 0.5, 50.0, true),
+        &tri,
+        &[[0, 1, 2]],
+    )
+    .unwrap();
+    s.put_surface("tester", "road", "road.xml (landxml)", &tri, &[[0, 1, 2]])
+        .unwrap();
+    drop(s);
+    m.check_surface = Some("lidar half".into());
+    let notes = crate::check_ground::notes(&m, [("Ground", None), ("Road", Some("road"))]);
+    assert_eq!(
+        notes[0],
+        "Ground: terrain surface \"lidar half\" (built from LiDAR: lowest point per 0.5 m cell)"
+    );
+    assert_eq!(
+        notes[1],
+        "Ground of rule \"Road\": terrain surface \"road\""
+    );
+    assert!(notes[2].contains("each 0.5 m cell"), "{notes:?}");
+    assert_eq!(notes.len(), 3);
+    // A rule's own imported surface alone: named, nothing not safe.
+    let notes = crate::check_ground::notes(&m, [("Road", Some("road"))]);
+    assert_eq!(
+        notes,
+        vec!["Ground of rule \"Road\": terrain surface \"road\"".to_owned()]
+    );
+    // The import's warning kept with the cloud.
+    let store = ohl_pointcloud::Store::open(&m.sources.file).unwrap();
+    let cloud = store.cloud(Some("lidar")).unwrap();
+    assert_eq!(
+        store.notes(&cloud).unwrap(),
+        vec![format!(
+            "synthetic-lidar.las: {}",
+            ohl_lidar::crs::NOT_GIVEN
+        )]
+    );
+}
+
 /// View › Lines on the ground beside the line: the menu's **Lines on the
 /// ground: user guide ↗** opens its page.
 #[test]
@@ -321,10 +387,11 @@ const SHOTS: &[Shot] = &[
         project: synthetic_project,
         open: |h| {
             let r = h.state_mut().ready().unwrap();
-            let mut w = crate::backgrounds::DrawingImport::default();
-            w.file = Some(PathBuf::from("/data/cadastre/cadastre.dxf"));
-            w.name = "cadastre".into();
-            r.backgrounds.drawing = Some(w);
+            r.backgrounds.drawing = Some(crate::backgrounds::DrawingImport {
+                file: Some(PathBuf::from("/data/cadastre/cadastre.dxf")),
+                name: "cadastre".into(),
+                ..Default::default()
+            });
         },
     },
     Shot {

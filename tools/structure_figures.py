@@ -114,9 +114,70 @@ def spotting_settings():
     curve = parab(xa, ya + 8, xb, yb + 8, 62)
     lo = min(curve, key=lambda p: g(p[0]) - p[1])
     f.vdim2(lo[0], lo[1], g(lo[0]), "≥ Ground clearance (7 m)")
-    f.label(xa + 40, curve[8][1], 440, 118, "wire: Design tension (20 kN) at Design temperature (80 °C)")
+    f.label(xa + 40, curve[8][1], 440, 118, "wire: Design tension (20 kN) in the Design condition")
     f.hdim2(tops[2][0], tops[3][0], 70, "span ≤ Longest span", above=True)
     f.label(towers[0], g(towers[0]) - 60, 140, 130, "a structure type and extension (cost file)")
+    return f
+
+
+# =====================================================================================
+# Spot structures: the design condition (the largest sag; ice; wind)
+# =====================================================================================
+def spotting_design_condition():
+    f = Fig("spotting-design-condition", 860, 430, "The design condition of Spot structures",
+            "Left: one span between two structures over the ground. The wire in still air at "
+            "the design temperature, and the same span with the design tension in an iced "
+            "weather case: its ice makes the load per metre larger, so it sags more and keeps "
+            "less clearance. The clearance is kept only in the condition chosen, so it must be "
+            "the one with the largest sag. Right: looking along the line, a wire swung by the "
+            "wind of a weather case by its swing angle; the spotting takes the whole sag of the "
+            "swung wire as vertical, on the safe side of its real vertical part, the sag times "
+            "the cosine of the angle.")
+    f.text(20, 26, "The clearance is kept in the Design condition only: choose the largest sag", "t")
+    gy = 360
+
+    def g(x):
+        return gy - 14 * math.sin((x - 40) / 90)
+    tf.ground(f, 30, 470, gy)
+    xa, xb, h = 50, 430, 210
+    ya, yb = g(xa) - h, g(xb) - h + 20
+    for x, y in ((xa, ya), (xb, yb)):
+        f.path(f"M{x},{g(x)} L{x},{y - 8}", "st")
+        f.path(f"M{x - 16},{y} L{x + 16},{y}", "st")
+    hot = parab(xa, ya, xb, yb, 70)
+    iced = parab(xa, ya, xb, yb, 120)
+    f.poly(hot, "wire")
+    f.poly(iced, "wire2")
+    lo_hot = min(hot, key=lambda p: g(p[0]) - p[1])
+    lo_ice = min(iced, key=lambda p: g(p[0]) - p[1])
+
+    def on(curve, x):
+        return min(curve, key=lambda p: abs(p[0] - x))[1]
+    xh, xi = lo_hot[0] - 70, lo_ice[0] + 30
+    f.vdim2(xh, on(hot, xh), g(xh) - 2, "clearance, still air", left=True)
+    f.vdim2(xi, on(iced, xi), g(xi) - 2, "clearance in ice: smaller")
+    f.label(hot[12][0], hot[12][1], 180, 70, "still air at the Design temperature (bare wire)")
+    f.label(iced[27][0], iced[27][1], 220, 96, "an iced weather case: weight + ice, sags more",
+            end=False)
+    # Right: the swung wire, looking along the line.
+    cx, cy = 650, 110
+    f.text(cx, 58, "with wind, looking along the line", "c lab")
+    f.add(f'<rect class="box" x="{cx - 6}" y="{cy - 6}" width="12" height="12"/>')
+    theta = 32
+    d = 180
+    sx = cx + d * math.sin(math.radians(theta))
+    sy = cy + d * math.cos(math.radians(theta))
+    f.path(f"M{cx},{cy} L{cx},{cy + d + 10}", "dash")
+    f.path(f"M{cx},{cy} L{sx:.1f},{sy:.1f}", "wire")
+    f.ring(sx, sy, 6)
+    f.arc(cx, cy, 52, 90 - theta, 90, "inkl")
+    f.text(cx + 8, cy + 72, "θ", "lab")
+    f.path(f"M{sx:.1f},{sy:.1f} L{cx},{sy:.1f}", "thin")
+    f.vdim2(cx - 16, cy, sy, "sag × cos θ (real)", left=True)
+    f.text((cx + sx) / 2 + 12, (cy + sy) / 2, "the swung", "lab")
+    f.text((cx + sx) / 2 + 12, (cy + sy) / 2 + 16, "wire's sag", "lab")
+    f.text(cx - 120, cy + d + 52, "taken as vertical: the whole sag", "lab")
+    f.text(cx - 120, cy + d + 70, "(Conservative)", "lab")
     return f
 
 
@@ -405,7 +466,7 @@ def order_length():
     return f
 
 
-FIGURES = [angles_around_structures, spotting_settings, template_face, join_conductor_paths,
+FIGURES = [angles_around_structures, spotting_settings, spotting_design_condition, template_face, join_conductor_paths,
            colour_wheel, string_shapes, string_angles, order_length]
 
 

@@ -8,6 +8,129 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-07 (decided: a jumper's wind side and the alignments kept between edits, as recommended; O35)
+
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — on O35's two open questions:
+  1. **A jumper's wind side** from the sections it joins, not from the
+     nearest segment of every alignment: the line's direction at its
+     middle on the alignment its first section is measured on (the
+     section at its first end, else at its other end; a tap: the section
+     it hangs on), as a section's since 2026-12-06. **Built
+     2026-12-07** (`Line::jumper_direction`), in the jumper solve (taut,
+     rigid, flexible, riser strings, the estimate kept between edits)
+     and the wind on the strings holding a jumper in the structure
+     loads. A jumper joining no section measured on an alignment keeps
+     the nearest segment. Measured on the example lines and the
+     synthetic countries of 400, 600 (seeds 1 to 5) and 12 000 pylons,
+     each jumper solved with the sections it joins in the windy cases,
+     from both sides: no force changes except on the country of 12 000
+     pylons, where 7 of 43 041 jumpers turn to the other side and 6 take
+     a direction 89° away (at junctions, a branch's segment nearer). The
+     largest force over both wind sides rises for 13 jumpers (end forces
+     +4 to +76 N) and 32 clamps of the sections they join (+0.5 to
+     +42 N), and falls for none; one side alone can be smaller after (up
+     to 164 N at a jumper end), its other side the larger — the jumper
+     now blown from the side of the wires it joins. Test: reversing the
+     example's main alignment no longer turns the jumper at the junction,
+     and the branch's sections solve the same with it.
+  2. **The alignments worked out after every edit** (0.22 s on the
+     country of 12 000 pylons): skipped when no section's structures and
+     no structure's place or routes changed (a tension, a wire type, a
+     jumper edited), the alignments each section is measured on kept.
+     **Built 2026-12-07** (`solve::views_may_change`, in the edits of an
+     open line): on the country of 12 000 pylons (50 936 sections) a
+     tension edit's wind sides brought up to date in 2–4 µs instead of
+     0.24 s (the check 5–31 µs); a structure moved 1 m still works them
+     out again (0.24 s), the same as from scratch. Tests: the random edits
+     of the line's checks compare the alignments kept with those worked
+     out again whenever the edit is skipped; a structure's routes edited
+     works them out again, a section's tension does not, both the same
+     as from scratch.
+
+## 2026-12-07 (decided: the spotting's design condition and the example's creep case, as recommended; O33)
+
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — on two safe-side findings of the help review:
+  1. **Spot structures' design condition** (roadmap O33): it was always
+     the bare wire in still air, its temperature taken from 0 °C up, so
+     an iced largest-sag case (EN 50341-1:2001, 5.4.2.2.2, pp. 82–83)
+     could not be given and, where ice sags more, the clearance found was
+     too large. **Built 2026-12-07**: the design temperature from −50 to
+     250 °C (window, `ohl spot --temperature`, and refused outside by
+     the spotting itself); the design condition may be one of the
+     model's weather cases (the window's *Design condition*; `ohl spot
+     --weather FILE --case NAME`): its temperature, its ice (the
+     catenary's load the wire's weight plus the ice) and its wind (the
+     resultant with it, the whole sag taken as vertical: conservative,
+     said with the swing angle). The default stays still air at 80 °C:
+     the proposals of earlier runs are unchanged (test: the load per
+     metre the bare wire's at 80 °C, the same stringing). With ice or
+     wind, the new line is strung in still air at the case's temperature
+     to the tension that gives the design tension in the case (the spots'
+     spans as one tension section, linear elastic; NOT ON THE SAFE SIDE,
+     said with the value); test: an iced case on the example's main
+     route, the saved line solved in that case within 5 % of the design
+     tension. Every spotted route's notes now say the design condition
+     and that the clearance is kept in this one condition only, the
+     saved line to be checked in all its weather cases (Vertical
+     clearances). User guide and theory to the help pattern, with a
+     drawing of the design condition.
+  2. **The example line's structure loads not solved in ice**: its load
+     case *ice* is "glaze ice after creep", but the example lines named
+     no creep weather case (Criteria › Creep-Stretch), so every section
+     failed after creep and no structure was checked in ice — the
+     example's data, not a solver failure or a reporting error (the
+     Usage page said so, and why on the Loads page). **Built
+     2026-12-07**: both example lines name `everyday` as their creep
+     case (`creep_stretch`, allowed since version 6: the files stay
+     version 6). No validated result changes: only results after creep
+     appear where there were none (the validation cases and the
+     synthetic countries do not read the example); the tests of a
+     section not solved after creep take the case away themselves. The
+     two digests of the example lines' CSVs (the wind-direction
+     regression test) are taken again: the points and spans the same
+     byte for byte, the ice case's 13 load rows added and its 7 usage
+     rows computed, every other row the same.
+     The example's structure usage in ice is now checked (its invented
+     capacities over 100 % at all seven structures).
+
+## 2026-12-06 (decided: the FE model's connections read by an index, and the joint layout's open question 63, each as recommended; L35, L34)
+
+- **Decision (2026-12-06):** "Ok with recommendations" — on the
+  question the joint layout's speed steps left (roadmap O44 L35): the
+  FE model (`ohl-structures-fe`) reads a structure file's connections
+  into its members' ends (`member_ends::read_connections`) by looking
+  each connection's member, joint, plate and splice up in an index of
+  their names instead of going through the model's lists for every
+  connection. A core change, speed only: the same results, with a test
+  comparing the reading by the index with the reading by going through
+  the lists; measured on the eight private towers (processor and clock
+  time, every written file the same). **Built 2026-12-07**: the model's
+  members and joints and the file's plates and splices indexed by their
+  names once per reading, each answer the first in the lists' order (no
+  file format change); a test reads 400 generated structures and the
+  bundled examples both ways and compares the whole models. Measured:
+  every written file the same byte for byte, the structure checks the
+  same, the run's processor time 1.6 % less, its clock time the same.
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — open question 63 as recommended: the test that keeps
+  a member's turn only where an end of it is laid out reads the plans
+  without the growth of question 41 (b)'s two rules too, as the turns
+  are now weighed; measured; the two rules (`hold_grown_wide`,
+  `short_grown`) turned on by default, with `turns_without_growth`, only
+  if then no whole joint is lost against the defaults and the time stays
+  within a tenth; `grown_clear` stays off. **Built and measured
+  2026-12-07, not kept**: where the plans with the growth lay out no end
+  of a turned member, its joints planned once more without the growth
+  and the turn kept where those plans lay out an end of it. With the two
+  rules, against the defaults in one sitting on the eight private towers:
+  joints whole 4 093 → 4 083 (29 gained, 39 lost), processor time 5.1 %
+  more; against the test as before 37 whole joints lost, none gained — the
+  turns it keeps are written with the growth all the same, with nothing
+  laid out at their joints. The code is as before; the two rules stay off
+  by default; a guard for the growth is open question 64.
+
 ## 2026-12-06 (decided: the safe-side questions of the help review in the string checks, ice shedding and the measuring tools)
 
 - **Decision (2026-12-06):** "Unless it's very critical go ahead with
@@ -84,6 +207,42 @@ of Parts A, B and C).
   [theory › post insulators](../theory/post-insulators.md#its-ratings-checked),
   [theory › ice shedding](../theory/ice-shedding.md#the-clearance),
   [theory › measurements](../theory/measurements.md#clearance-at-a-point))
+
+## 2026-12-07 (built: the terrain windows' safe-side questions of the help review, as recommended; U16)
+
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — on questions 12, 13, 16 and 17 of the
+  [help review](help-review-2026-12-06.md#from-the-terrain-windows-batch-d5a),
+  each built as recommended (2026-12-07; roadmap U16):
+  1. **The ground in the clearance results (12).** Every result measured
+     to the ground names it above its table — *Ground: terrain surface
+     "…"*, *Ground of rule "…": …*, *Ground: survey file …*, *Ground:
+     LiDAR ground: lowest point per 1 m cell (…)* — the Vertical and
+     Radial clearances windows, the Clearances window of a rule file and
+     the command line's clearance runs. A ground built from LiDAR (when
+     the model opens, or a stored surface whose source says so) adds the
+     NOT ON THE SAFE SIDE note in full: the other points of each cell and
+     ground narrower than a cell left out, a clearance up to the points'
+     spread in a cell too large, a point rule on the ground classes or a
+     checked surface to make it safe. *Keep the ground shown* keeps a
+     LiDAR ground's source. Later (U16): a cell option *highest* or
+     *median* for a ground the checks use.
+  2. **The files' coordinate systems at a LAS/LAZ import (13).** Read
+     from the file (the LAS 1.4 WKT record, else the GeoTIFF keys) and
+     compared with the project's plan system and height datum: another
+     plan system refused with the reason, converted only when the two
+     share one datum (no datum shift: exact) and *Convert to the
+     project's system* is ticked (`--convert`); other heights refused
+     (never converted); none given imported with *coordinate system not
+     given in the file — taken as the project's* in the result and the
+     cloud's notes (`pointcloud_note`, an optional table). Surface and
+     survey imports, which carry no system, say the same.
+  3. **Overlapping triangles at a surface import (16).** Every pair that
+     overlaps in plan is counted, with a place; kept when the heights
+     agree within 1 cm there, refused when they differ by more.
+  4. **The LAS export's "only around the line" (17)** stays the
+     rectangle round the structures (never too little); the window's
+     note and the page say so.
 
 ## 2026-12-06 (decided: a full review of the help pages; the pattern and the inventory)
 
@@ -407,6 +566,14 @@ of Parts A, B and C).
   - **58, 59, 60** — each built behind its own setting, off by
     default, and measured; turned on only with no whole joint lost and
     within the speed rule (less than about a tenth more time).
+    **Built 2026-12-07, 60** (`LayoutSettings::tilted_built_up_holds`):
+    a plate's flat on an angle of a built-up member carrying only the
+    plate bent from it by an end's few degrees held by bolts of its own
+    through the angle that end faces (named in the file, version 36's
+    `angle`; decision 31's NOT ON THE SAFE SIDE note on the stitch bolts).
+    Measured on the eight private towers: joints whole 4 093 → 4 122 (29
+    gained, none lost) at 2.6 % more processor time — **on by default**.
+    59 and 58 not built yet.
   - **57 and 61** — not built (counted: 2 joints and none).
   - **A speed part next (L35)**, before 41 (b) and 58 to 60: the run
     profiled first, the joints in detail kept in memory between rounds

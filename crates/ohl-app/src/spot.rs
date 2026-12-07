@@ -21,6 +21,9 @@ use crate::model::Model;
 /// What its results are computed from ([`crate::revision`]).
 pub(crate) const USES: crate::revision::Uses = crate::revision::Uses::LINE_GROUND;
 
+/// The still-air design condition's name in the window.
+const STILL_AIR: &str = "still air at the design temperature";
+
 /// The page and section its **Spot structures: user guide ↗** opens.
 pub const HELP: (&str, &str) = ("user-guide/spotting", "in-the-application");
 
@@ -45,6 +48,9 @@ pub struct SpotWindow {
     /// Design tension, kN ([`TENSION_RANGE`]).
     pub(crate) tension_kn: f64,
     temperature: f64,
+    /// The design condition: a weather case of the model, by name (none:
+    /// still air at `temperature`).
+    condition: Option<String>,
     /// Ground clearance, m ([`CLEARANCE_RANGE`]).
     pub(crate) clearance: f64,
     /// Step between candidate stations, m ([`STEP_RANGE`]).
@@ -69,6 +75,7 @@ impl Default for SpotWindow {
             cable: String::new(),
             tension_kn: 20.0,
             temperature: 80.0,
+            condition: None,
             clearance: 7.0,
             step: 10.0,
             max_span: 0.0,
@@ -107,12 +114,13 @@ impl SpotWindow {
         self.running.is_some()
     }
 
-    fn options(&self) -> RouteOptions {
+    fn options(&self, weather: Option<ohl_weather::WeatherCase>) -> RouteOptions {
         RouteOptions {
             route: self.route.clone(),
             cable: self.cable.clone(),
             horizontal_tension: self.tension_kn * 1000.0,
             temperature: self.temperature,
+            weather,
             clearance: self.clearance,
             step: self.step,
             max_span: (self.max_span > 0.0).then_some(self.max_span),
@@ -141,9 +149,22 @@ impl SpotWindow {
             self.result = fail("choose a cost file (.ohlcost) first");
             return;
         };
+        // The design condition: the model's weather case of that name.
+        let weather = match &self.condition {
+            None => None,
+            Some(name) => match model.cases.iter().find(|c| &c.case.name == name) {
+                Some(c) => Some(c.case.clone()),
+                None => {
+                    self.result = Some(Err(format!(
+                        "design condition: the model has no weather case {name} (choose another)"
+                    )));
+                    return;
+                }
+            },
+        };
         let line = model.line.clone();
         let cables = model.library.clone();
-        let options = self.options();
+        let options = self.options(weather);
         let token = CancelToken::new();
         let budget = ohl_spotting::default_budget().cancel_token(token.clone());
         let (tx, rx) = channel();
@@ -152,7 +173,7 @@ impl SpotWindow {
         std::thread::spawn(move || {
             let r = (|| {
                 let cost = ohl_bom::CostData::load(&cost_path)?;
-                let rp = ohl_spotting::route::route_problem(
+                let mut rp = ohl_spotting::route::route_problem(
                     &line,
                     &ground,
                     &types,
@@ -162,7 +183,9 @@ impl SpotWindow {
                     &options,
                 )?;
                 let s = ohl_spotting::spot(&rp.problem, &budget).map_err(|e| e.to_string())?;
-                let spotted = ohl_spotting::route::spotted_line(&line, &rp, &s, &types, &options);
+                let spotted = ohl_spotting::route::spotted_line(
+                    &line, &mut rp, &s, &types, &cables, &options,
+                )?;
                 Ok((rp, s, spotted))
             })();
             let _ = tx.send(r);
@@ -294,14 +317,37 @@ impl SpotWindow {
                     " kN",
                     "Horizontal tension in the maximum sag condition; 0.1 to 10 000 kN",
                 );
-                number(
-                    ui,
-                    "Design temperature",
-                    &mut self.temperature,
-                    0.0..=1e6,
-                    " °C",
-                    "The spotted sections are strung to the tension at it (still air)",
+                ui.label("Design condition").on_hover_text(
+                    "The condition the ground clearance is kept in: still air at the design \
+                     temperature, or one of the model's weather cases (its temperature, ice and \
+                     wind) — the largest-sag case",
                 );
+                egui::ComboBox::from_id_salt("spot-condition")
+                    .selected_text(self.condition.as_deref().unwrap_or(STILL_AIR))
+                    .show_ui(ui, |ui| {
+                        ui.selectable_value(&mut self.condition, None, STILL_AIR);
+                        for c in &model.cases {
+                            let name = &c.case.name;
+                            ui.selectable_value(&mut self.condition, Some(name.clone()), name)
+                                .on_hover_text(c.case.summary());
+                        }
+                    });
+                ui.end_row();
+                let hint = "The temperature of the still-air design condition; the spotted \
+                            sections are strung to the tension at it (still air). With a weather \
+                            case: its own; -50 to 250 °C";
+                ui.label("Design temperature").on_hover_text(hint);
+                ui.add_enabled_ui(self.condition.is_none(), |ui| {
+                    crate::style::field(
+                        ui,
+                        egui::DragValue::new(&mut self.temperature)
+                            .speed(0.5)
+                            .range(ohl_spotting::route::TEMPERATURE_RANGE)
+                            .suffix(" °C"),
+                    )
+                    .on_hover_text(hint);
+                });
+                ui.end_row();
                 number(
                     ui,
                     "Ground clearance",

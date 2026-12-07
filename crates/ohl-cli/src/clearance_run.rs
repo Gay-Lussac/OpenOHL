@@ -304,8 +304,18 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
     let origin = line.structures.first().map_or([0.0; 3], |s| s.position);
     let mut points: Vec<([i32; 3], u8)> = Vec::new();
     let started = std::time::Instant::now();
+    // The ground in words, said with every result (help review 2026-12-06,
+    // Q12), and what a LiDAR ground of the lowest point per cell leaves out.
+    let mut ground_words = String::new();
     let ground = match (o.terrain, &source) {
-        (Some(path), _) => Some(Terrain::load(path).map_err(|e| e.to_string())?),
+        (Some(path), _) => {
+            ground_words = format!(
+                "survey file {}",
+                path.file_name()
+                    .map_or(String::new(), |n| n.to_string_lossy().into_owned())
+            );
+            Some(Terrain::load(path).map_err(|e| e.to_string())?)
+        }
         (None, Some(source)) => {
             let ground_classes = scheme.codes_with_role(o.ground_role);
             if ground_classes.is_empty() {
@@ -358,6 +368,12 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
                 ground_points.points().len(),
                 points.len()
             );
+            ground_words = match o.thin {
+                Some(c) => format!(
+                    "LiDAR ground: lowest point per {c} m cell (classes {ground_classes:?})"
+                ),
+                None => format!("LiDAR ground: every point of classes {ground_classes:?}"),
+            };
             Some(
                 ground_points
                     .terrain(Some(o.max_edge))
@@ -368,11 +384,14 @@ pub fn prepare(line: &Line, o: &Options) -> Result<Prepared, String> {
     };
     if let Some(g) = &ground {
         println!(
-            "ground: {} points, {} triangles ({:.1?})",
+            "ground: {ground_words}: {} points, {} triangles ({:.1?})",
             g.num_points(),
             g.num_triangles(),
             started.elapsed()
         );
+        if let (None, Some(_), Some(c)) = (o.terrain, &source, o.thin) {
+            println!("  note: {}", ohl_lidar::lowest_per_cell_note(c));
+        }
     }
     let mut other_lines = Vec::new();
     for path in o.other_lines {
