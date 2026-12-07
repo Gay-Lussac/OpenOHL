@@ -4,8 +4,8 @@
 and 1). Implemented in `crates/ohl-electrical`: the line's
 cross-sections, then per span the phase matrices per unit length, and
 along the line per circuit. Used by `ohl electrical parameters` and Checks
-› Electrical › Line parameters… ([Electrical: line
-parameters](../user-guide/analyses.md#electrical-line-parameters)).
+› Electrical › Line parameters… (the window setting by setting:
+[Line parameters](../user-guide/line-parameters.md)).
 
 Every assumption is marked **Simplification** (it changes the result,
 either way) or **Assumption** (a value taken where the model has none);

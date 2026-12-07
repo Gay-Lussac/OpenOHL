@@ -80,6 +80,17 @@ impl Page {
         }
     }
 
+    /// Its page and section of the manual, opened by the window's
+    /// **Thermal rating: user guide ↗** (help pages' pattern § 1).
+    pub fn help(self) -> (&'static str, &'static str) {
+        match self {
+            Self::Ampacity => ("user-guide/thermal-rating", "ampacity"),
+            Self::Temperature => ("user-guide/thermal-rating", "temperature-at-a-current"),
+            Self::Step => ("user-guide/thermal-rating", "step-change"),
+            Self::Clearance => ("user-guide/thermal-rating", "clearance"),
+        }
+    }
+
     /// What it computes, on hover of its name.
     fn hover(self) -> &'static str {
         match self {
@@ -216,7 +227,7 @@ pub struct ThermalWindow {
     /// Maximum conductor temperature, °C (Ampacity).
     pub max_temperature: f64,
     /// The circuits' current: `None` each system's operating current
-    /// (Line › Electrical systems), else this, A per phase (Temperature,
+    /// (Line › Sections › Electrical systems), else this, A per phase (Temperature,
     /// Step change, Clearance at the current).
     pub current: Option<f64>,
     /// The value typed for [`ThermalWindow::current`] (kept while the
@@ -982,6 +993,7 @@ fn page_ui(
 /// it checks (and how), 2 Scope, 3 What to compute, 4 Model (folded).
 fn setup(ui: &mut egui::Ui, w: &mut ThermalWindow, model: &Model) {
     let page = w.page;
+    crate::help::guide_button(ui, "Thermal rating", page.help());
     check_ui::section(ui, 1, "What it checks", None);
     what_it_checks(ui, w);
     ui.separator();
@@ -1037,7 +1049,7 @@ fn what_it_checks(ui: &mut egui::Ui, w: &ThermalWindow) {
                 ui,
                 "Per section: the steady conductor temperature for the current its circuit \
                  carries, in each ambient case; the hottest case governs.",
-                "The current is each system's operating current (Line › Electrical systems, \
+                "The current is each system's operating current (Line › Sections › Electrical systems, \
                  column A) or one typed here, shared by a bundle's subconductors. Computed at \
                  once. Earth wires carry no operating current and are left out. The model is \
                  not changed.",
@@ -1271,7 +1283,7 @@ fn current_ui(ui: &mut egui::Ui, w: &mut ThermalWindow, model: &Model, page: Pag
     if w.current.is_none() && given.is_empty() {
         ui.label(
             egui::RichText::new(
-                "No system gives an operating current: add one in Line › Electrical systems \
+                "No system gives an operating current: add one in Line › Sections › Electrical systems \
                  (column A), or type a current.",
             )
             .small()
@@ -1880,7 +1892,7 @@ fn temperature_table(ui: &mut egui::Ui, w: &ThermalWindow, model: &Model) -> Opt
         Col::text("Wire type"),
         Col::num("Bundle").tip("Subconductors per phase"),
         Col::num("Current [A]").tip(
-            "rms per phase: the system's operating current (Line › Electrical systems) or the \
+            "rms per phase: the system's operating current (Line › Sections › Electrical systems) or the \
              one typed",
         ),
     ];
@@ -1960,7 +1972,7 @@ fn step_results(ui: &mut egui::Ui, w: &ThermalWindow, model: &Model) {
         ui.label(
             egui::RichText::new(
                 "No section in scope carries a current: give the systems an operating current \
-                 (Line › Electrical systems) or type one (Setup).",
+                 (Line › Sections › Electrical systems) or type one (Setup).",
             )
             .small()
             .color(ui.visuals().warn_fg_color),

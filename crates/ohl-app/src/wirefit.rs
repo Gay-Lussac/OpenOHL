@@ -21,6 +21,10 @@ use crate::selection::Selection;
 /// What its results are computed from ([`crate::revision`]).
 pub(crate) const USES: crate::revision::Uses = crate::revision::Uses::LINE_POINTS;
 
+/// The window's page and section of the manual, opened by its **As-built wires:
+/// user guide ↗** (help pages' pattern § 1).
+pub const HELP: (&str, &str) = ("user-guide/as-built-wires", "as-built-wires");
+
 /// One span's result.
 #[derive(Debug, Clone)]
 pub struct Row {
@@ -310,6 +314,7 @@ impl WireFitWindow {
                 );
                 match tab {
                     check_ui::Tab::Setup => help::body(ui, WINDOW, |ui| {
+                        crate::help::guide_button(ui, "As-built wires", HELP);
                         check_ui::section(ui, 1, "What it checks", None);
                         help::explain(
                             ui,

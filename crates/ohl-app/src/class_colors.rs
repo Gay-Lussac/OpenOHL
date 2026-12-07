@@ -19,6 +19,9 @@ use ohl_lidar::classes::ClassDef;
 
 use crate::model::Model;
 
+/// The page and section its **Class colours: user guide ↗** opens.
+pub const HELP: (&str, &str) = ("user-guide/lidar-points", "class-colours");
+
 /// What the window asks of the application.
 pub enum ClassAction {
     /// The colours changed: the points are drawn again.
@@ -58,6 +61,7 @@ impl ClassWindow {
             .show(ctx, |ui| {
                 // The shared spacing (decided 2026-10-27).
                 ui.spacing_mut().item_spacing = crate::check_help::ITEM_SPACING;
+                crate::help::guide_button(ui, "Class colours", HELP);
                 ui.label(format!(
                     "Scheme: {} — {}",
                     model.scheme.name,

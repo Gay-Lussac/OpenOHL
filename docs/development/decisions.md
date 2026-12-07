@@ -107,6 +107,30 @@ of Parts A, B and C).
   section pair written in the applications' code. Open questions 1–7
   of the review.
 - **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — on the small points the help review found in
+  OHL-Design, each built as recommended (2026-12-06; roadmap U14):
+  1. One help button form: every window's **Title: user guide ↗**
+     (`help::guide_button`, which also gives the status line what it
+     opened); the plain *user guide ↗* of the settings windows is gone.
+  2. New structure from a template: the string and earth wire string
+     weights take 0 to 1 000 kN (10⁶ N), said beside the fields.
+  3. Spot structures: each number its own range — design tension
+     0.1–10 000 kN, ground clearance 0–100 m, step 0.1–1 000 m, longest
+     span 0–10 000 m (the design temperature unchanged here).
+  4. Weather case groups: picked as one in the checks' case lists (the
+     removed Loads for structures menu no longer named).
+  5. Creep-Stretch shows and edits the time at high temperature
+     (`creep_stretch.hot`): rows of hours at a temperature, at most 100;
+     a row that cannot be counted greys OK.
+  6. The load case form's *Applies to* is numbered 9.
+  7. The electric field's results header names the ground the run took:
+     the tiled floor or a plane under each point.
+  8. The menu path *Line › Sections › Electrical systems* everywhere.
+  9. The field windows' jumper settings say NOT ON THE SAFE SIDE in full
+     (what is left out, why, what makes it safe).
+  10. Structures FE theory: the load factors on components carry the
+      full NOT ON THE SAFE SIDE mark, as the structure loads pages.
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
   recommendations" — for the batches of the help review: each batch
   builds its pages to the pattern with its recommendations; what is
   very critical is asked first.

@@ -327,7 +327,7 @@ effect: [The Load cases library](load-case-library.md).
 
 The case's structures, how each gets the case and ticks to change it
 right there: [The Load cases library › Applies
-to](load-case-library.md#applies-to).
+to](load-case-library.md#9-applies-to).
 
 ### Use local conditions: one rule
 

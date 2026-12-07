@@ -49,10 +49,12 @@ second Escape frees it).
 **The Point coordinates window** opens when the click finds nothing to
 snap to:
 
-| Field | What it does |
-|---|---|
-| **E (m)**, **N (m)** | The point's easting and northing; where you clicked is offered. |
-| **height (m)** | Its height; the ground's there is offered. |
+| Control | Unit | Default | Allowed | What it does — and what it changes |
+|---|---|---|---|---|
+| **User guide ↗** | — | — | — | This section. |
+| **E (m)**, **N (m)** | m | where you clicked | numbers (`2'600'000` is read) | The point's easting and northing in the project's coordinates ([coordinates](../theory/conventions.md#coordinate-conventions)): the alignment's course, so its stations, line angles and every structure placed on it. |
+| **height (m)** | m | the ground's there | a number | Its height: an alignment point's own height is where a structure on it stands with **base on the ground** unticked. |
+| **Add the point** (Enter) / **Cancel** (Escape, ×) | — | — | — | Adds it to the points laid out / leaves it out (the points so far stay). |
 
 All three are needed, as numbers (an apostrophe as thousands separator,
 `2'600'000`, is read). Type other values to put the point elsewhere.
@@ -65,11 +67,14 @@ out so far stay, and the tool goes on.
 **The route window** (*New alignment: its route*): an alignment belongs
 to one route.
 
-| Field | What it does |
-|---|---|
-| (the count) | How many points, and how many of them are existing points (shared). |
-| the routes | One choice per route of the line. Chosen at first: the route you work on (View › Work on route), else the one route of the points it shares, else the line's only route. |
-| **+ New route** | A new route's name. With no route yet, a name is proposed: a line is a route first, then its alignments. A name already taken says so. |
+| Control | Unit | Default | Allowed | What it does — and what it changes |
+|---|---|---|---|---|
+| **User guide ↗** | — | — | — | This section. |
+| (the count) | — | — | — | How many points, and how many of them are existing points (shared). |
+| the routes | — | the route you work on (View › Work on route), else the one route of the points it shares, else the line's only route | one per route of the line | The route it belongs to: the route filters of the views and tables and the route's profile show it. |
+| **+ New route** | — | empty (with no route yet, a name is proposed) | a name not taken (a name taken says so) | A new route: a line is a route first, then its alignments. |
+| **Make the alignment** / **Create the route and the alignment** (Enter) | — | — | — | Makes it (and the new route) as one step. |
+| **Back** (Escape, ×) | — | — | — | Back to laying out the points, the points kept. |
 
 **Make the alignment** makes it on the route chosen; with a new route's
 name typed the button reads **Create the route and the alignment** and
@@ -107,11 +112,13 @@ nearest alignment between its two closest points.
 
 **The window**
 
-| Field | What it does |
-|---|---|
-| **tied under *structure* (it follows it)** | Shown when a structure was clicked: the point sits under it and follows it. Untick it to type the coordinates. |
-| **E (m)**, **N (m)**, **height (m)** | Where the point goes: those of what was clicked (on the ground, where you clicked and the ground's height). All three are needed. |
-| **connect it to the nearest alignment (between its two closest points)** | Ticked: the point is put into the nearest alignment, between its two closest points. Unticked (the default): it is on no alignment yet. |
+| Control | Unit | Default | Allowed | What it does — and what it changes |
+|---|---|---|---|---|
+| **User guide ↗** | — | — | — | This section. |
+| **tied under *structure* (it follows it)** (a structure clicked) | — | ticked | — | The point sits under the structure and follows it. Untick it to type the coordinates. |
+| **E (m)**, **N (m)**, **height (m)** | m | those of what was clicked (the ground: where you clicked, the ground's height) | numbers, all three needed | Where the point goes ([coordinates](../theory/conventions.md#coordinate-conventions)). |
+| **connect it to the nearest alignment (between its two closest points)** | — | unticked | — | Ticked: put into the nearest alignment between its two closest points — the alignment's course, stations and line angles change there. Unticked: on no alignment yet. |
+| **Add the point** / **Cancel** | — | — | the window takes no Enter | Adds it and selects it (one step) / leaves it out. |
 
 **Add the point** adds it and selects it; **Cancel** leaves it out. The
 window takes no Enter.

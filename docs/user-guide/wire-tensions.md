@@ -106,6 +106,10 @@ in its **(?)** or on hover; what blocks **Run**, every warning (*set the
 factor*), the time a run takes and, in the results, every note — a *NOT
 ON THE SAFE SIDE* one in the warning colour — stay written in the window.
 
+![The Wire tensions window, Setup tab: 1 What it checks, 2 Rules with a rule and its fields, 3 Scope, the Run footer](../images/analyses/wire-tensions-setup.png)
+
+*The window as it opens (Setup tab), on the synthetic example line, a rule of 0.2 × RTS.*
+
 ### 1 What it checks
 
 The question in short, with **How it is computed** folded below it (the
@@ -166,6 +170,10 @@ narrows its wires further (its **Wires**).
 - **Run** and **Stop**: the check runs in the background; Stop keeps the
   previous results. Its time grows with the cases × the calculations of
   the rules × the sections: one solve of the line each.
+
+![The Wire tensions window, Results tab after a run: the verdict and the table of spans with tension, limit and usage](../images/analyses/wire-tensions-results.png)
+
+*The Results tab after a run on the synthetic example line, a rule of 0.2 × RTS.*
 
 ## Every field of a rule
 
