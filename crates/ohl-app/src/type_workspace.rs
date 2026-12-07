@@ -1929,7 +1929,7 @@ impl Workspace {
                 ("weight", "Its weight (default: its assembly's)"),
                 ("wind area", "The area the wind blows on (default: its assembly's)"),
                 ("compression", "The push it may take (two strings to one wire point); none: tension only"),
-                ("limits", "Kept, not checked by OpenOHL (for a plugin or a report): the tension it is rated for, the swing from straight down it may take (any direction), across and along the line. Unticked: not given — its assembly's, if it gives one (shown dimmed)"),
+                ("limits", "Checked by Checks › String checks: the tension it is rated for, the swing from straight down it may take (any direction), across and along the line. Unticked: not given — its assembly's, if it gives one (shown dimmed)"),
                 ("description", "What it is, in words"),
                 ("", ""),
             ] {
@@ -2251,7 +2251,7 @@ impl Workspace {
     }
 }
 
-/// An insulator's limits in a table cell (kept, not checked by OpenOHL):
+/// An insulator's limits in a table cell (checked by Checks › String checks):
 /// each ticked and given, or unticked — not given, its assembly's shown
 /// dimmed. The changes asked for.
 fn limits_cell(

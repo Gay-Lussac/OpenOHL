@@ -354,6 +354,9 @@ impl Ready {
             .cases
             .get(self.case)
             .map_or(String::new(), |c| c.case.name.clone());
+        // The tools measure to the checks' ground (decided 2026-12-07):
+        // read when it is not.
+        self.model.ensure_check_ground();
         match crate::measure::resolve(&self.model, self.case, u) {
             Some(pick) => {
                 self.status = self

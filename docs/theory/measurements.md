@@ -64,13 +64,19 @@ other point.
 ## Height above ground
 
 The bottom of the wire at the point clicked — the lowest subconductor's
-axis less the radius — and the ground straight under it:
+axis less the radius as solved (iced in a case with ice) — and the ground
+straight under it:
 
 \\[ \text{height above ground} = z_{\min} - r - z_{\text{ground}}(E, N) \\]
 
 with the **point height** and the **ground height** beside it. The ground
-is the project's ground surface used by the checks (its triangles); with
-none under the point the details say so. Exact at the point clicked.
+is the one the clearance checks use: the surface chosen for the checks,
+else your ground ([Which surface a check
+uses](terrain.md#which-surface-a-check-uses)) — its triangles; the
+details name it, with its **NOT ON THE SAFE SIDE** note for a LiDAR
+ground of the lowest point per cell ([The ground in the
+results](../user-guide/terrain-surfaces.md#the-ground-in-the-results));
+with none under the point the details say so. Exact at the point clicked.
 
 ## Stations
 
@@ -121,14 +127,27 @@ measurement.
 
 At the point clicked:
 
-- **vertical clearance here**: as [Height above ground](#height-above-ground);
+- **vertical clearance here**: the lowest subconductor's axis less its
+  radius measured vertically — \\( r \sqrt{1 + m^2} \\) on a piece of
+  slope \\( m \\), as the vertical check takes it — less the ground
+  straight under it;
 - **shortest to the ground here**: from each subconductor's axis the
   nearest point of the ground surface — over every triangle within a
   plan radius of the height above the ground straight under it plus 1 m
   (no farther triangle can be nearer), the closest point on a triangle
   found exactly — less the radius; the smallest over the subconductors.
 
-Exact at the point. Along the whole span (on the click; decided
+Both **here** take the wire and the ground as the clearance checks do
+(decided 2026-12-07): the radius as solved (iced in a case with ice),
+less the most the wire lies off its solved points (the solver's bound),
+and the checks' ground, named in the details. Exact at the point, but
+for the bound taken off in full (**Conservative**). Before 2026-12-07
+they took the bare wire's radius, none of the bound and the ground shown
+— higher by those, never lower; on the example line
+(`examples/synthetic-line`) at least MEASURED_EVERYDAY lower in the
+everyday case and MEASURED_ICE in the glaze-ice case (12.7 mm of ice).
+
+Along the whole span (on the click; decided
 2026-12-06: as the clearance checks measure it):
 
 - **smallest vertical along the span**: the lowest subconductor of each
@@ -150,9 +169,8 @@ solver's bound), so the curve between two solved points is covered:
 the values are those of the [vertical](../user-guide/vertical-clearances.md)
 and [radial clearance](../user-guide/radial-clearances.md) checks with
 a distance of 0 (`ohl_clearance::checks::ground_check`). The wire's
-radius is the one **as solved**: iced in a case with ice (the values
-**here** take the bare wire's — said in the details when they differ).
-**Conservative:** the polyline's bound is taken off in full, and the
+radius is the one **as solved**: iced in a case with ice, as for the
+values **here**. **Conservative:** the polyline's bound is taken off in full, and the
 shortest's sampling bound. Before 2026-12-06 the values along the span
 were taken on the bundle's axis at the solved points only — up to half
 the bundle's height plus what lies between the points too high; they

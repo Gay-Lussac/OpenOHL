@@ -832,7 +832,7 @@ impl TablePage {
                 && let Some((_, library)) = model.types.as_ref()
             {
                 ui.separator();
-                ui.menu_button("String builder ▾", |ui| {
+                ui.menu_button("String builder…", |ui| {
                     for a in library.iter() {
                         if ui.button(format!("{} — {}", a.id, a.name)).clicked() {
                             asks.action = Some(TableAction::StringBuilder(a.id.clone()));

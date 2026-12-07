@@ -245,7 +245,8 @@ def string_checks():
     f.text(cx + 10, cy + 84, "net pull upwards", "lab")
     f.text(cx - 10, cy + 40, "string slack", "lab e")
     f.text(cx, 330, "uplift (suspension strings)", "c")
-    f.text(cx, 350, "slack, or pushed beyond the compression it may take", "lab c")
+    f.text(cx, 350, "slack, or pushed beyond", "lab c")
+    f.text(cx, 366, "the compression it may take", "lab c")
     return f
 
 
