@@ -1120,7 +1120,9 @@ impl InternalClearancesWindow {
                         )
                         .on_hover_text(
                             "How far along each span from its clamp the conductor is measured, in \
-                             plan (default 20 m); shorter: the conductor farther out is not checked",
+                             plan (default 20 m); shorter: the conductor farther out is not checked \
+                             — where the body reaches farther from a clamp than the reach less the \
+                             distance, the results say so (NOT ON THE SAFE SIDE)",
                         );
                         changed |= resp.drag_stopped() || resp.lost_focus();
                         ui.end_row();

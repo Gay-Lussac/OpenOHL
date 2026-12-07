@@ -242,10 +242,20 @@ count (`zone::run_zone_check`, the parts' index).
   \\( D \\) never changes a clearance it reaches.
 - **NOT ON THE SAFE SIDE — a distance \\( D \\) below a rule's distance.**
   What is left out: the points between \\( D \\) and \\( c_{\max} \\)
-  from the wires. Why it can be unsafe: a point there is nearer than the
-  rule asks and is not found; the window does not warn of it. Safe: keep
-  \\( D \\) above the rules' largest distance (the search margin is
-  added to it without \\( D \\)).
+  from the wires (measured vertically, also those beside the wire beyond
+  \\( D \\) in a zone wider than it: the need is
+  \\( \max(c_{\max}, w_{\max}) \\); a screen reports every height, so
+  any \\( D \\) leaves some out). Why it can be unsafe: a point there is
+  nearer than the rule asks and is not found, so a nearer obstacle is not
+  reported. What makes it safe: \\( D \\ge c_{\max} \\) (and
+  \\( \ge w_{\max} \\) vertically), or no \\( D \\); the search
+  margin only adds points that cannot break a rule, so it is not needed
+  for this. **Said** (decided 2026-12-06): in orange under the setting
+  before Run (\\( c_{\max} \\) at the line's voltages, its altitude term
+  at the line's highest structure point) and as a note in the results
+  (\\( c_{\max} \\) of each wire checked at its own highest point), the
+  largest need and its rule named (`zone::search_short`,
+  `zone::search_note`); \\( D \\) is kept as given.
 - **NOT ON THE SAFE SIDE — only what was scanned** (radial and vertical
   point rules): the distance is to the points the cloud holds; a part of
   an object the scan missed (a wall, a roof edge, a thin object) is not

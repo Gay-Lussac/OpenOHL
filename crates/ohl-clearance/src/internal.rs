@@ -671,6 +671,55 @@ fn prepare(body: &StructureBody) -> Vec<Prepared<'_>> {
         .collect()
 }
 
+/// Whether a conductor's clamp at `clamp` checked out to `reach` (m, in
+/// plan along the wire) leaves members of `members` (`bounds`: their box)
+/// it can come nearer to than `required` (m) unchecked (decided
+/// 2026-12-06): the wire beyond the reach lies at least the reach from
+/// the clamp in plan, so a member point farther from the clamp than the
+/// reach less the required distance can be nearer to it than required.
+/// The farthest member point's distance from the clamp in plan, m, when
+/// so (the corners of the box first, the members' points only when they
+/// are beyond); else `None`.
+fn reach_short(
+    members: &[Prepared],
+    bounds: &Aabb,
+    clamp: P3,
+    required: f64,
+    reach: f64,
+) -> Option<f64> {
+    let plan = |p: &[f64; 3]| (p[0] - clamp[0]).hypot(p[1] - clamp[1]);
+    let corners = [
+        [bounds.lo[0], bounds.lo[1], 0.0],
+        [bounds.lo[0], bounds.hi[1], 0.0],
+        [bounds.hi[0], bounds.lo[1], 0.0],
+        [bounds.hi[0], bounds.hi[1], 0.0],
+    ];
+    if corners.iter().map(plan).fold(0.0, f64::max) + required <= reach {
+        return None;
+    }
+    let far = members
+        .iter()
+        .flat_map(|m| m.member.line.iter().chain(m.member.solid.iter().flatten()))
+        .map(plan)
+        .fold(0.0, f64::max);
+    (far + required > reach).then_some(far)
+}
+
+/// What the results say when [`reach_short`] (decided 2026-12-06): the
+/// structure, how far its members reach from a clamp in plan and the
+/// reach that covers them (rounded up to 0.1 m).
+fn reach_note(structure: &str, far: f64, required: f64, rule: &InternalRule) -> String {
+    let cover = ((far + required) * 10.0 - 1e-6).ceil() / 10.0;
+    format!(
+        "NOT ON THE SAFE SIDE: {structure}: members up to {far:.2} m from a conductor's clamp \
+         in plan, which with the required {required:.2} m is more than the reach of \"{}\" \
+         ({} m): the conductor beyond the reach is not checked, so it can come nearer to those \
+         members than required without being reported; a reach of at least {cover:.1} m covers \
+         them",
+        rule.name, rule.reach
+    )
+}
+
 /// The nearest approach of the polylines `wires` to the body `members`:
 /// (distance between the axes, the point on the wire, the point on the
 /// member, the member's index). A polyline of one point is that point.
@@ -901,6 +950,10 @@ struct Piece {
     wires: Vec<Vec<P3>>,
     solids: Vec<Convex>,
     allowance: f64,
+    /// A conductor's clamp at the structure (its solved centre line's end
+    /// there), for the reach's note ([`reach_short`]); none for the other
+    /// parts.
+    clamp: Option<P3>,
 }
 
 /// A grounded shape at a structure: its name for the rows, its solid and
@@ -1086,7 +1139,9 @@ pub fn check(
                     .count();
                 if lines > 0 {
                     report.notes.push(format!(
-                        "{}: {lines} of {} members to the members' centre lines: their size not counted — on the unsafe side",
+                        "NOT ON THE SAFE SIDE: {}: {lines} of {} members measured to their \
+                         centre lines, their size not counted, so the real distances can be \
+                         smaller; give their sections a profile",
                         st.id,
                         prepared.len()
                     ));
@@ -1095,6 +1150,21 @@ pub fn check(
             }
         }
     }
+    // Each structure's box of its members, for the reach's note.
+    let boxes: Vec<Aabb> = checked
+        .iter()
+        .map(|(_, members)| {
+            let mut b = Aabb::empty();
+            for m in members {
+                b.add(m.bounds.lo);
+                b.add(m.bounds.hi);
+            }
+            b
+        })
+        .collect();
+    // A reach shorter than a structure's members from a clamp: the
+    // farthest and the required distance per rule and structure.
+    let mut short_reach: Vec<(usize, usize, f64, f64)> = Vec::new();
     // The strings with volumes by structure and label.
     let by_string: FitIndex = fits
         .iter()
@@ -1128,7 +1198,7 @@ pub fn check(
                 continue;
             }
             any = true;
-            for (structure, members) in &checked {
+            for (c, (structure, members)) in checked.iter().enumerate() {
                 run.step()
                     .map_err(|e| format!("internal clearances: {e}"))?;
                 let (pieces, grounded) =
@@ -1156,6 +1226,16 @@ pub fn check(
                             continue;
                         }
                     };
+                    if let Some(clamp) = piece.clamp
+                        && let Some(far) =
+                            reach_short(members, &boxes[c], clamp, required, rule.reach)
+                    {
+                        match short_reach.iter_mut().find(|x| x.0 == k && x.1 == c) {
+                            Some(x) if x.2 + x.3 < far + required => (x.2, x.3) = (far, required),
+                            Some(_) => {}
+                            None => short_reach.push((k, c, far, required)),
+                        }
+                    }
                     let found = if piece.solids.is_empty() {
                         let mut best = nearest(&piece.wires, members)
                             .map(|(d, a, b, m)| (d, a, b, Target::Member(m)));
@@ -1203,6 +1283,14 @@ pub fn check(
                 .notes
                 .push(format!("\"{}\": {e}: those parts not checked", rule.name));
         }
+    }
+    // The reach shorter than the members from a clamp (decided
+    // 2026-12-06): per structure, in the line's order, and rule.
+    short_reach.sort_by_key(|x| (x.1, x.0));
+    for (k, c, far, required) in short_reach {
+        report
+            .notes
+            .push(reach_note(checked[c].0, far, required, &rules[k]));
     }
     // Strings without volumes: their live end a point, their fittings'
     // size not counted — said per structure, not on the safe side
@@ -1315,6 +1403,7 @@ fn pieces_at(
                             wires: Vec::new(),
                             solids: vec![placed.convex],
                             allowance: 0.0,
+                            clamp: None,
                         }),
                         _ => {}
                     }
@@ -1347,6 +1436,11 @@ fn pieces_at(
                         wires: section.subconductor_polylines(&piece),
                         solids: Vec::new(),
                         allowance: s.surface_radius + s.polyline_error,
+                        clamp: if from_start {
+                            piece.first().copied()
+                        } else {
+                            piece.last().copied()
+                        },
                     });
                 }
             }
@@ -1372,6 +1466,7 @@ fn pieces_at(
                             wires: vec![vec![st.bottom]],
                             solids: Vec::new(),
                             allowance: 0.0,
+                            clamp: None,
                         });
                     }
                 }
@@ -1401,6 +1496,7 @@ fn pieces_at(
                 wires: line.jumper_bundle(j).polylines(&js.points),
                 solids: Vec::new(),
                 allowance: js.surface_radius + js.polyline_error,
+                clamp: None,
             });
         }
     }
@@ -1795,7 +1891,12 @@ mod tests {
                 .windows(2)
                 .all(|w| w[0].distance - w[0].required <= w[1].distance - w[1].required)
         );
-        assert!(r.notes.iter().any(|n| n.contains("on the unsafe side")));
+        assert!(r.notes.iter().any(|n| n.starts_with(&format!(
+            "NOT ON THE SAFE SIDE: {sid}: {0} of {0} members measured to their centre lines, \
+             their size not counted, so the real distances can be smaller; give their sections \
+             a profile",
+            bodies[0].members.len()
+        ))));
         // Its strings without volumes said, not on the safe side.
         assert!(
             r.notes
@@ -1878,6 +1979,119 @@ mod tests {
         )
         .unwrap_err();
         assert!(e.contains("internal clearances"), "{e}");
+    }
+
+    /// The reach shorter than the body (decided 2026-12-06): members up to
+    /// about 10 m from a clamp in plan (INVENTED geometry) and a required
+    /// 1 m — the note at a reach just below the farthest member point from
+    /// a clamp plus 1 m, none at that reach exactly, nor at the default
+    /// 20 m.
+    #[test]
+    fn the_reach_shorter_than_the_body() {
+        let (line, library) = example();
+        let still = WeatherCase::still("still", Temperature::from_celsius(10.0));
+        let shapes = solve(&line, &library, &still);
+        let potentials = line.potentials().unwrap();
+        // The first structure holding strings, and its electrified
+        // conductors' clamps (each span's end there).
+        let sid = line
+            .sections
+            .iter()
+            .zip(&shapes)
+            .flat_map(|(s, sh)| s.points.iter().zip(&sh.strings))
+            .find(|(_, st)| !st.is_empty())
+            .unwrap()
+            .0
+            .structure
+            .clone();
+        let mut clamps: Vec<P3> = Vec::new();
+        for (s, sh) in line.sections.iter().zip(&shapes) {
+            if potentials.get(&s.id).copied().flatten().is_none() {
+                continue;
+            }
+            for (p, sp) in s.points.iter().enumerate() {
+                if sp.structure != sid {
+                    continue;
+                }
+                if let Some(span) = p.checked_sub(1).and_then(|k| sh.spans.get(k)) {
+                    clamps.push(*span.points.last().unwrap());
+                }
+                if p + 1 < s.points.len()
+                    && let Some(span) = sh.spans.get(p)
+                {
+                    clamps.push(span.points[0]);
+                }
+            }
+        }
+        assert!(!clamps.is_empty());
+        let c = clamps[0];
+        let members = vec![
+            BodyMember {
+                id: Some("leg".into()),
+                line: vec![[c[0], c[1], c[2] - 30.0], [c[0], c[1], c[2] - 3.0]],
+                solid: Vec::new(),
+            },
+            BodyMember {
+                id: Some("brace".into()),
+                line: vec![
+                    [c[0] + 6.0, c[1] + 8.0, c[2] - 20.0],
+                    [c[0] + 6.0, c[1] + 8.0, c[2] - 10.0],
+                ],
+                solid: Vec::new(),
+            },
+        ];
+        let far = clamps
+            .iter()
+            .flat_map(|k| {
+                members
+                    .iter()
+                    .flat_map(|m| &m.line)
+                    .map(move |p| (p[0] - k[0]).hypot(p[1] - k[1]))
+            })
+            .fold(0.0, f64::max);
+        assert!(far >= 10.0 && far + 1.0 < DEFAULT_REACH, "{far}");
+        let bodies = vec![StructureBody {
+            structure: sid.clone(),
+            members,
+        }];
+        let jumpers: Vec<JumperShape> = Vec::new();
+        let notes = |reach: f64| -> Vec<String> {
+            let rules = vec![InternalRule {
+                distance: Requirement::Fixed(1.0),
+                reach,
+                ..InternalRule::blank("invented 1 m")
+            }];
+            check(
+                &line,
+                &[still_case(&shapes, &jumpers)],
+                &bodies,
+                &[],
+                &rules,
+                &Default::default(),
+                &Budget::new().max_iterations(1000),
+            )
+            .unwrap()
+            .notes
+            .into_iter()
+            .filter(|n| n.contains("from a conductor's clamp"))
+            .collect()
+        };
+        // Exactly covered, and the default: no note.
+        assert!(notes(far + 1.0).is_empty());
+        assert!(notes(DEFAULT_REACH).is_empty());
+        // Just short: said once, with the structure, how far and the reach
+        // that covers it.
+        let short = notes(far + 1.0 - 0.01);
+        assert_eq!(short.len(), 1, "{short:?}");
+        let cover = ((far + 1.0) * 10.0 - 1e-6).ceil() / 10.0;
+        assert!(
+            short[0].starts_with(&format!(
+                "NOT ON THE SAFE SIDE: {sid}: members up to {far:.2} m from a conductor's clamp \
+                 in plan, which with the required 1.00 m is more than the reach of \
+                 \"invented 1 m\""
+            )) && short[0].ends_with(&format!("a reach of at least {cover:.1} m covers them")),
+            "{short:?}"
+        );
     }
 
     /// The typed example line resolved with its structure types and the
