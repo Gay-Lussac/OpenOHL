@@ -8,6 +8,49 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-07 (built: the drawing windows' questions of the help review, as recommended; U17)
+
+- **Decision (2026-12-07):** "go ahead with recommendations" — on
+  questions 24–29 of the
+  [help review](help-review-2026-12-06.md#from-the-drawing-windows-batch-d5b),
+  each built as recommended (2026-12-07; roadmap U17):
+  1. **The cross-section's readouts (24, safe side).** The distance to a
+     wire reads *… m to the axis of circuit phase*; hovering the readout
+     says it is for looking, not a clearance (the radius and a bundle's
+     spread not deducted, a wire nearer just off the plane not counted),
+     that the clearances are those of Checks › Ground clearances ›
+     Vertical clearances and Radial clearances and of Checks › Wire
+     clearances, and, on a LiDAR ground, that the ground is the lowest
+     point of every 0.5 m across (`xsection::Readout::text`,
+     `xsection::readout_hover`). Test:
+     `xsection_tests::the_readout_says_the_axis_and_points_to_the_checks`.
+  2. **The Phase plan window's intro (25)** describes the tracks and
+     columns the drawing has.
+  3. **The Plan set window's intro (26)** says a set is the full
+     submission: its route and situation plans always draw the project's
+     drawings, the orthophotos and the corridor (the plan windows' *Under
+     it* ticks not read; kept so).
+  4. **The optimised paper's note (27)** names the ranking's steps in
+     `ohl_drawing::paper`'s order: the fewest warnings, the least empty
+     paper in the panels, the least paper, the fewest sheets (then the
+     smallest largest sheet).
+  5. **The hover text of the lines below the lowest conductor (28)**
+     without its run of spaces.
+  6. **The preset *Plan submission* (29)** in the Profile sheets' weather
+     cases per circuit: a plan submission's profile shows the top
+     conductor at its least sag and the lowest at its largest (ESTI No.
+     235, 2.2.2 a), p. 8). In each span the wires within 0.5 m of the
+     highest are its top wires (earth wires count), within 0.5 m of the
+     lowest its lowest; a top wire (lowest in no span) is drawn in the
+     case of its least sag, every other wire in that of its largest, all
+     the project's cases compared (each solved first, the export waiting);
+     the sheet's title says which cases (`drawings::plan_submission`,
+     `SheetChoice::plan_submission`, kept with the drawing settings). The
+     route, situation and phase plans keep the cases per circuit; not on
+     the command line yet. Test:
+     `tests::types_drawings::plan_submission_draws_the_top_wires_at_least_and_the_others_at_largest_sag`.
+     ([theory](../theory/drawings.md#the-weather-cases-of-a-plan-submission))
+
 ## 2026-12-07 (decided: a jumper's wind side and the alignments kept between edits, as recommended; O35)
 
 - **Decision (2026-12-06):** "Unless it's very critical go ahead with

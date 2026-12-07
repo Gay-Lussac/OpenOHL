@@ -1178,6 +1178,117 @@ fn each_circuit_is_drawn_in_its_own_weather_case() {
     assert!(e.contains("no such case"), "{e}");
 }
 
+/// The preset *Plan submission* (help review, question 29; decided
+/// 2026-12-06: "Unless it's very critical go ahead with
+/// recommendations"): a plan submission's profile shows the top conductor
+/// at its least sag and the lowest at its largest (ESTI No. 235, 2.2.2 a),
+/// p. 8). On the example line L1 and L2 of circuit 1 hang at one level
+/// and the branch alone in its spans: no wire is above the lowest, every
+/// one drawn at its largest sag. With L2 raised 5 m (its clamps, as
+/// solved) it is the top wire, drawn at its least sag, L1 and the branch
+/// at their largest; each case compared here by hand. The sheet says
+/// which; the sheets wait while a case is still to solve.
+#[test]
+fn plan_submission_draws_the_top_wires_at_least_and_the_others_at_largest_sag() {
+    let example = synthetic();
+    assert!(example.cases.iter().all(|c| c.ready));
+    let p = crate::drawings::plan_submission(&example);
+    assert!(p.top.is_empty(), "{:?}", p.top);
+    assert_eq!(p.by_section.len(), example.line.sections.len());
+    assert!(
+        p.note.contains("every wire at its largest sag"),
+        "{}",
+        p.note
+    );
+    eprintln!("Plan submission on the example line: {}", p.note);
+    // L2 raised 5 m in the case the heights are taken from.
+    let mut m = synthetic();
+    let still = m
+        .cases
+        .iter()
+        .position(|c| c.case.wind_pressure.si() == 0.0)
+        .unwrap();
+    for shape in m.cases[still]
+        .shapes
+        .iter_mut()
+        .filter(|s| s.section == "S2")
+    {
+        for c in &mut shape.clamps {
+            c[2] += 5.0;
+        }
+    }
+    let p = crate::drawings::plan_submission(&m);
+    assert_eq!(p.top, ["S2".to_owned()].into_iter().collect());
+    let sag = |id: &str, k: usize| -> f64 {
+        m.cases[k]
+            .drawn()
+            .filter_map(|c| c.shapes.iter().find(|s| s.section == id))
+            .flat_map(|s| s.spans.iter().map(|x| x.sag))
+            .fold(f64::NEG_INFINITY, f64::max)
+    };
+    let mut picked = Vec::new();
+    for sec in &m.line.sections {
+        let k = p.by_section[&sec.id];
+        let sags: Vec<f64> = (0..m.cases.len()).map(|j| sag(&sec.id, j)).collect();
+        let (lo, hi) = (
+            sags.iter().copied().fold(f64::INFINITY, f64::min),
+            sags.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+        );
+        let top = p.top.contains(&sec.id);
+        assert_eq!(sags[k], if top { lo } else { hi }, "{}: {sags:?}", sec.id);
+        picked.push(format!(
+            "{} ({}): {} {}",
+            sec.id,
+            sec.circuit_name,
+            if top { "least" } else { "largest" },
+            m.cases[k].case.name
+        ));
+    }
+    eprintln!(
+        "Plan submission with L2 raised 5 m: {picked:#?}\n{}",
+        p.note
+    );
+    assert!(
+        p.note
+            .starts_with("Plan submission: the top wires at their least sag")
+    );
+    // On the sheet: each section drawn in its case, the preset said.
+    let mut w = crate::drawings::DrawingsWindow {
+        route: Some(0),
+        out: Some(std::env::temp_dir()),
+        ..Default::default()
+    };
+    w.sheet.plan_submission = true;
+    let input = crate::drawings::Input::new(&m, 0, &w).unwrap();
+    let (_, shapes, _) = &input.cases[0];
+    for sec in &m.line.sections {
+        let k = p.by_section[&sec.id];
+        let want: Vec<_> = m.cases[k]
+            .drawn()
+            .filter_map(|c| c.shapes.iter().find(|s| s.section == sec.id))
+            .collect();
+        let drawn: Vec<_> = shapes.iter().filter(|s| s.section == sec.id).collect();
+        assert_eq!(drawn, want, "{}", sec.id);
+    }
+    assert!(
+        input.options.title.contains(&p.note),
+        "{:?}",
+        input.options.title
+    );
+    // A case still to solve: the sheets wait for it.
+    let mut m = m;
+    m.cases[1].ready = false;
+    let e = crate::drawings::Input::new(&m, 0, &w).err().unwrap();
+    assert!(
+        e.contains("being solved") && e.contains("Plan submission"),
+        "{e}"
+    );
+    let t = crate::sheet_ui::resolve(&m, &w.sheet.template, &w.plugin_templates).unwrap();
+    let cases = crate::drawings::SheetCases::of(&m, &t, &w.sheet.circuit_cases, true).unwrap();
+    assert_eq!(cases.waiting, vec![1]);
+    assert!(cases.needed().contains(&1));
+}
+
 /// A project line shown is solved from the line worked on's solutions,
 /// only what differs solved again, in the background: a line just
 /// started differs in nothing; one with a structure moved differs in it
