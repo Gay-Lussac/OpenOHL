@@ -342,33 +342,33 @@ What a reader needs, in the order they need it:
 
 | Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| New structure | File › New structure… | none | [structure-app#starting-it](../user-guide/structure-app.md#starting-it) | ~6 | 2 of 2 | no | no | none | ~0 | — | no help link; no screenshot | S |
-| Points & strings | Geometry menu | none | [structure-app#the-window](../user-guide/structure-app.md#the-window) | ~28 | 1 of 4 | no | no | none | ~0 | — | no help link; 3 of 4 labels not on the page; no screenshot | L |
-| Wire points & sets | Geometry menu | none | [structure-app#the-window](../user-guide/structure-app.md#the-window) | ~6 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
-| Structure fields | Geometry menu | none | [structure-app#the-window](../user-guide/structure-app.md#the-window) | ~4 | 1 of 2 | no | no | none | ~0 | — | no help link; no screenshot | S |
+| New structure | File › New structure… | [structure-app#new-structure](../user-guide/structure-app.md#new-structure) | same | ~6 | 2 of 2 | yes | no | none | ~0 | — | own section with picture (batch S1) | S |
+| Points & strings | Geometry menu | [structure-geometry#points--strings](../user-guide/structure-geometry.md#points--strings) | same | ~28 | 2 of 4 | yes | yes | 3 link(s) | ~3 | — | 2 of 4 labels not on the page | M |
+| Wire points & sets | Geometry menu | [structure-geometry#wire-points--sets](../user-guide/structure-geometry.md#wire-points--sets) | same | ~6 | — | yes | partly | none | ~0 | — | — | S |
+| Structure fields | Geometry menu | [structure-geometry#structure-fields](../user-guide/structure-geometry.md#structure-fields) | same | ~4 | 1 of 2 | yes | no | none | ~0 | — | — | S |
 
 ### Body
 
 | Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Joints | Body menu | none | [structure-app#the-body-panels](../user-guide/structure-app.md#the-body-panels) | ~2 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
-| Members / Groups | Body menu | none | [structure-app#the-body-panels](../user-guide/structure-app.md#the-body-panels) | ~12 | 1 of 2 | no | no | none | ~0 | — | no help link; no screenshot | M |
-| Generators | Body menu | none | [structure-app#the-body-panels](../user-guide/structure-app.md#the-body-panels) | ~17 | 1 of 2 | no | no | none | ~0 | — | no help link; no screenshot | M |
-| Pole / Pole design | Body / Design menu | none | [structure-app#poles-and-extensions](../user-guide/structure-app.md#poles-and-extensions) | ~14 | — | no | no | none | ~0 | — | no help link; no screenshot | M |
-| Extensions | Body menu | none | [structure-app#poles-and-extensions](../user-guide/structure-app.md#poles-and-extensions) | ~12 | 2 of 2 | no | no | none | ~0 | — | no help link; no screenshot | M |
+| Joints | Body menu | [structure-body#joints](../user-guide/structure-body.md#joints) | same | ~2 | — | yes | no | none | ~0 | — | — | S |
+| Members / Groups | Body menu | [structure-body#members](../user-guide/structure-body.md#members) | same | ~12 | 1 of 2 | yes | no | none | ~0 | — | — | M |
+| Generators | Body menu | [structure-body#generators](../user-guide/structure-body.md#generators) | same | ~17 | 2 of 2 | yes | yes | 4 link(s) | ~4 | — | — | M |
+| Pole / Pole design | Body / Design menu | [structure-body#pole](../user-guide/structure-body.md#pole) | same | ~14 | — | yes | partly | 1 link(s) | ~1 | — | — | M |
+| Extensions | Body menu | [structure-body#extensions](../user-guide/structure-body.md#extensions) | same | ~12 | 2 of 2 | yes | yes | 1 link(s) | ~1 | — | — | M |
 
 ### Design and members
 
 | Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Supports / Member cross-sections | Design menu | none | [structure-app#the-window](../user-guide/structure-app.md#the-window) | ~23 | 1 of 2 | no | no | none | ~0 | — | no help link; no screenshot; no drawing of the effect; no theory link | L |
-| Cross-sections & materials | Design menu | none | [section-library](../user-guide/section-library.md) | ~10 | 0 of 2 | no | no | 1 link(s) | ~1 | — | no help link; no screenshot; no drawing of the effect | M |
-| Inspector | View › Inspector | none | [structure-app#the-window](../user-guide/structure-app.md#the-window) | ~19 | 0 of 2 | no | no | none | ~0 | — | no help link; no screenshot; no drawing of the effect; no theory link | L |
-| To do (level) | View › To do | none | [structure-app#the-window](../user-guide/structure-app.md#the-window) | ~0 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Supports / Member cross-sections | Design menu | [structure-design#member-cross-sections](../user-guide/structure-design.md#member-cross-sections) | same | ~23 | 2 of 2 | yes | no | 10 link(s) | ~10 | — | no drawing of the effect | M |
+| Cross-sections & materials | Design menu | [structure-design#cross-sections--materials](../user-guide/structure-design.md#cross-sections--materials) | same | ~10 | 0 of 2 | yes | partly | none | ~0 | — | no theory link | M |
+| Inspector | View › Inspector | [structure-app#inspector](../user-guide/structure-app.md#inspector) | same | ~19 | 0 of 2 | yes | partly | none | ~0 | — | no theory link | L |
+| To do (level) | View › To do | [structure-app#to-do](../user-guide/structure-app.md#to-do) | same | ~0 | — | yes | no | none | ~0 | — | — | S |
 | Choose the members | Design › Choose the members… | [member-sizing#choose-the-members](../user-guide/member-sizing.md#choose-the-members) | same | ~4 | 2 of 2 | yes | partly | 2 link(s) | ~2 | — | — | S |
 | Create the members from the outline | Design › Create the members from the outline… | [outline-members#create-the-members-from-the-outline](../user-guide/outline-members.md#create-the-members-from-the-outline) | same | ~10 | 5 of 6 | yes | partly | 2 link(s) | ~2 | — | — | S |
-| Continuous members | Design › Continuous members… | [structure-app#joint-details-towers](../user-guide/structure-app.md#joint-details-towers) | same | ~1 | — | yes | yes | 7 link(s) | ~1 | — | opens the whole Joint details section (750 lines): no section of its own | S |
-| Weight & quantities | Design menu | [structure-app#weight--quantities](../user-guide/structure-app.md#weight--quantities) | same | ~1 | 1 of 1 | yes | no | 1 link(s) | ~1 | — | — | S |
+| Continuous members | Design › Continuous members… | [structure-design#continuous-members](../user-guide/structure-design.md#continuous-members) | same | ~1 | — | yes | no | 1 link(s) | ~1 | — | own section (batch S1), tested | S |
+| Weight & quantities | Design menu | [structure-design#weight--quantities](../user-guide/structure-design.md#weight--quantities) | same | ~1 | 1 of 1 | yes | no | 1 link(s) | ~1 | — | — | S |
 
 ### Joints and the Detail view
 
@@ -494,7 +494,8 @@ review.
 3. **Continuous members** opens the whole *Joint details (towers)*
    section (750 lines). *Recommendation*: a section *Continuous members*
    of its own (batch S2) and the window's anchor moved to it, with a
-   test.
+   test. *Done (S1): [Continuous members](../user-guide/structure-design.md#continuous-members),
+   `CONTINUOUS_PAGE`, checked by `every_tool_has_its_section`.*
 4. **The tables**: only Weather cases has its own page and its user guide
    ↗ and theory ↗ buttons. *Recommendation*: one page *Tables* with a
    section per table (batch D6) and `TableKind::guide` for every table.
@@ -505,7 +506,12 @@ review.
 6. **OHL-Structure's page** (2 138 lines) holds the window, every panel
    and the joint details. *Recommendation*: split it by menu area
    (Geometry, Body, Design, Loads, Results, Joint details) in batches S1
-   and S2, the panels' help entries opening their sections.
+   and S2, the panels' help entries opening their sections. *Geometry,
+   Body and Design done (S1): [Geometry](../user-guide/structure-geometry.md),
+   [Body](../user-guide/structure-body.md), [Design](../user-guide/structure-design.md);
+   the overview keeps the window, New structure, To do, the Inspector;
+   every panel's **Title: user guide ↗** (`Panel::guide`, test
+   `every_panel_opens_its_section`). Loads, Results and Joint details: S2.*
 7. **Counting**: the control counts here are from the code's widgets
    (~). *Recommendation*: each batch lists its windows' controls from the
    window as rendered (the accessibility tree of the window in a test, as
@@ -586,3 +592,37 @@ review.
     the structures, not a band along the spans: an angled line exports
     far more than needed. *Recommendation*: keep it (simple and never
     too little), say it in the window's note.
+
+### From OHL-Structure's model and design windows (batch S1)
+
+18. **SAFETY — a pole's drag factor defaults to 1, not said.** The pole
+    check's wind on the shaft is pressure × `drag` × D(z), `drag` 1 when
+    none is given, and no result says so. SIA 261:2014, Tableau 72
+    (p. 110) gives smooth round bars and tubes 1.2 where d√q ≤ 0.07
+    (d m, q kN/m²: a thin pole at a low pressure) and 0.5–0.7 above;
+    a polygonal shaft is not in the table. The member wind takes the
+    table's coefficient since 2026-11-15 and says NOT ON THE SAFE SIDE
+    where it keeps 1. Marked on the Pole design page and in the theory.
+    *Recommendation*: for a round pole without a drag, the Tableau 72
+    coefficient (by d√q at each height, the larger where in doubt); for
+    a polygon without a drag, a NOT ON THE SAFE SIDE note on the pole
+    check's result naming the factor 1 taken.
+19. **The Strings table's *limits* hover says "not checked by OpenOHL"**,
+    while OHL-Design's String checks compare them (D1). *Recommendation*:
+    the hover says "compared by OHL-Design's String checks (Checks ›
+    String checks)".
+20. **Empty tables name old buttons**: Attachment points says *+ Point (or
+    Point here on a joint, Body)*, Joints *Add joint, then Member between
+    two joints picked*; the buttons are **Add a point**, **Point on the
+    joint**, **Add a joint**, **Add a member**. *Recommendation*: the
+    texts name the buttons as they are.
+21. **Continuous members' (?) says "the analysis joins them rigidly"**;
+    the theory says the analysis is unchanged (the two members share the
+    joint's node; a continuous end is only never released by the *end
+    releases* option). *Recommendation*: the (?) says "no cut, no shift,
+    no bolts there; never released by the end releases option".
+22. **OHL-Structure's guide button.** OHL-Structure had no
+    `guide_button`; S1 added `help::guide_button` / `guide_outcome` to
+    its own `help.rs`, the same widget as OHL-Design's (*Title: user
+    guide ↗*). *Recommendation*: S2 uses it for the Loads, Results and
+    Joint details panels (`Panel::guide`) rather than another.
