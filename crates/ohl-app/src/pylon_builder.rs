@@ -259,6 +259,14 @@ pub const HELP: (&str, &str) = (
     "new-structure-from-a-template",
 );
 
+/// The largest string weight (phase and earth wire strings) the window
+/// takes, N: 0 to 10⁶ N (decided 2026-12-06, the help review).
+pub const STRING_WEIGHT_MAX: f64 = 1e6;
+/// The phase string weight's hint, with its range.
+const WEIGHT_RANGE_SAID_STRING: &str = "each string; 0 to 1 000 kN";
+/// The earth wire string weight's hint, with its range.
+const WEIGHT_RANGE_SAID_EACH: &str = "each; 0 to 1 000 kN";
+
 /// The pylon builder window.
 pub struct PylonBuilder {
     templates: Vec<PylonTemplate>,
@@ -548,12 +556,18 @@ impl PylonBuilder {
                         ui.label("string weight");
                         let mut kn = self.values.string_weight / 1000.0;
                         if ui
-                            .add(egui::DragValue::new(&mut kn).speed(0.05).max_decimals(3).suffix(" kN"))
+                            .add(
+                                egui::DragValue::new(&mut kn)
+                                    .speed(0.05)
+                                    .max_decimals(3)
+                                    .range(0.0..=STRING_WEIGHT_MAX / 1000.0)
+                                    .suffix(" kN"),
+                            )
                             .changed()
                         {
                             self.values.string_weight = kn * 1000.0;
                         }
-                        ui.label(egui::RichText::new("each string").small().weak());
+                        ui.label(egui::RichText::new(WEIGHT_RANGE_SAID_STRING).small().weak());
                         ui.end_row();
                         if !t.earths.is_empty() {
                             ui.label("earth wire string length");
@@ -576,13 +590,14 @@ impl PylonBuilder {
                                     egui::DragValue::new(&mut kn)
                                         .speed(0.01)
                                         .max_decimals(3)
+                                        .range(0.0..=STRING_WEIGHT_MAX / 1000.0)
                                         .suffix(" kN"),
                                 )
                                 .changed()
                             {
                                 self.values.earth_weight = kn * 1000.0;
                             }
-                            ui.label(egui::RichText::new("each").small().weak());
+                            ui.label(egui::RichText::new(WEIGHT_RANGE_SAID_EACH).small().weak());
                             ui.end_row();
                         }
                     });

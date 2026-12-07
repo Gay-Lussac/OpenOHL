@@ -3065,8 +3065,17 @@ pub fn menu(
             }
         }
     }
+    ui.separator();
+    crate::help::guide_button(ui, "Lines on the ground", HELP);
     *settings != before
 }
+
+/// The page and section the menu's **Lines on the ground: user guide ↗**
+/// opens.
+pub const HELP: (&str, &str) = (
+    "user-guide/lines-on-the-ground",
+    "lines-on-the-ground-beside-the-line",
+);
 
 /// The LiDAR corridor of the lines: from the model's (`model_corridor`,
 /// none chosen) to [`MAX_CORRIDOR`]; only of use on the LiDAR ground.

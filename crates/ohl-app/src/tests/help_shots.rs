@@ -153,6 +153,13 @@ const SHOTS: &[Shot] = &[
             if cs.load_cases.is_empty() {
                 cs.load_cases = vec!["glaze ice".into(), "high wind".into()];
             }
+            // A time at high temperature (invented values).
+            if cs.hot.is_empty() {
+                cs.hot = vec![ohl_line::condition::HotStage {
+                    temperature: 100.0,
+                    hours: 500.0,
+                }];
+            }
             r.creep_stretch_window = Some(cs);
         },
         pages: 1,
@@ -240,7 +247,7 @@ const SHOTS: &[Shot] = &[
 ];
 
 /// A node's rectangle in points; none for a node without bounds.
-fn rect_of(h: &Harness<'_, App>, n: &egui_kittest::Node<'_>) -> Option<egui::Rect> {
+pub(super) fn rect_of(h: &Harness<'_, App>, n: &egui_kittest::Node<'_>) -> Option<egui::Rect> {
     let b = n.accesskit_node().bounding_box()?;
     let ppp = h.ctx.pixels_per_point();
     Some(egui::Rect::from_min_max(
@@ -261,7 +268,7 @@ fn window_rect(h: &Harness<'_, App>, title: &str) -> egui::Rect {
 
 /// Every node whose centre is inside `within`, in the tree's order: role,
 /// label, value.
-fn nodes(h: &Harness<'_, App>, within: egui::Rect) -> String {
+pub(super) fn nodes(h: &Harness<'_, App>, within: egui::Rect) -> String {
     let mut out = String::new();
     for n in h.query_all(egui_kittest::kittest::By::new()) {
         let Some(r) = rect_of(h, &n) else {

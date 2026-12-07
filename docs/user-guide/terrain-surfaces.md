@@ -1,0 +1,134 @@
+# Terrain surfaces (TIN)
+
+**Line › Terrain › Terrain surfaces (TIN)…** keeps the project's terrain
+surfaces — TINs, *triangulated irregular networks* — by name, compressed
+in the project file: it imports them from files, builds them from the
+LiDAR ground classes, chooses the one that is **the ground**, shows
+others in colour, and renames, exports or deletes them. Its **Terrain
+surfaces (TIN): user guide ↗** opens this page. Built, in active
+development (not approved yet).
+
+![The Terrain surfaces (TIN) window on the example project: the table of surfaces with the survey imported and a surface built from the LiDAR, then the sections Import ground data and Build from LiDAR with the class list](../images/terrain/terrain-surfaces.png)
+
+The **active** surface is your ground: drawn, used for profiles, for
+placing structures and — unless the project names a surface for the
+checks — for the clearance checks. When a project with an active surface
+opens, the ground is read from it (a 12.7-million-triangle surface: about
+1 s) instead of being built from the LiDAR every time. How the ground is
+made, and what is exact about it: [Terrain](../theory/terrain.md#the-terrain-surface-tin).
+
+A line file (`.ohl.json`) keeps no surfaces: the window then says *open a
+project (.ohl)*. A viewer sees the window read-only. With a project
+joined on a server, surfaces are imported and built on the hosting
+computer (the window says so).
+
+## Available ground data
+
+The surfaces kept in the project, one row each. Over the table:
+
+- **Checks use:** the surface the checks use for everyone, or *each
+  user's ground*;
+- **Ground now:** where your ground comes from — *surface name*, the
+  survey file or the LiDAR (*LiDAR …*), *shown* (a ground built when the
+  model opened), or *none*.
+
+| Column | What it is | What changes when it changes |
+|---|---|---|
+| **ground** (radio) | The surface that is your ground. Your own choice, remembered on this computer for this project, never written to the project nor sent to a server. | The ground drawn, the profile's ground line, the heights structures are placed at, and the clearance checks' ground while **checks** names none. The new ground is read in the background and drawn at once. [Theory](../theory/terrain.md#which-surface-a-check-uses) |
+| **shown** (tick and colour) | On the ground's row: the ground shown or hidden (the layer *Ground*). On another row: that surface drawn too, in its colour (the layer *Other surfaces*, in chunks with levels of detail like the ground); the colour button picks it. Yours, like **ground**. | The drawing only. |
+| **checks** (radio) | The surface the checks (clearances) use, **one for everyone** — a project setting (needs edit rights). A second click on the chosen one: none, each user's ground. | Every clearance check of every user measures to this surface; a rule may still name a surface of its own. [Theory](../theory/terrain.md#which-surface-a-check-uses) |
+| **name** | The surface's name (a text field while renaming: Enter keeps it). | — |
+| **points**, **triangles** | Its size. | — |
+| **source** | Where it came from: the file (and format), or *LiDAR classes 2, 1 m cells, sides ≤ 50 m, near the line*. | — |
+| **kept** | When it was stored, and by whom. | — |
+| **Rename** | Renames it (needs edit rights; not on a joined project). | The active and shown choices follow the new name. |
+| **Export…** | Writes it as LandXML (`.xml`) or OBJ (`.obj`). | — |
+| **Delete** | Deletes it from the project after **Delete the surface?** — **Delete** or **Cancel**. It cannot be undone: export first to keep a copy. | Deleting the active surface: the ground is built again from the LiDAR ground classes (or none). |
+
+**Keep the ground shown as a surface** (offered when there is a ground
+but no active surface): keeps the ground built when the model opened
+(from the LiDAR or a survey file) as the surface *ground*, so the next
+opening reads it instead of building it again.
+
+## Import ground data
+
+A surface from a file. **The first surface kept becomes the ground when
+there is none.**
+
+| Control | Default | What it does |
+|---|---|---|
+| **name** | empty (*its own*) | The name kept; empty: the surface's own name in the file, else the file's name. Names are never shared: a second gets *(2)*. |
+| **format** | *from the extension* | The reader: *from the extension*, or one of the formats listed (built-in and those of the terrain plugins in use, File › Plugins › Plugin manager), each with its extension and origin. |
+| **options** | empty (hint `max_edge=50`) | Options of the reader, `key=value` separated by commas. Survey points take **`max_edge`**: the longest triangle side in metres ([The longest side](../theory/terrain.md#the-longest-side)). |
+| **Import…** | — | Chooses the file and imports it in the background. |
+
+| Format | Extension | What is read |
+|---|---|---|
+| LandXML | `.xml` | every TIN surface of the file (`<Surface>` with `<Faces>`; points are *northing easting elevation*) |
+| OBJ | `.obj` | a mesh (`v x y z`, `f a b c …`) |
+| Survey points | `.csv`, `.xyz` | triangulated, breaklines kept ([Survey files](terrain.md#survey-files)); option `max_edge=50` leaves out longer triangles |
+| Terrain plugins | as they say | e.g. `plugins/examples/esri-grid` (ESRI ASCII grids, `.asc`) |
+
+A file is taken in the project's coordinate system and height datum, as
+it is. How each format is read: [Imported surfaces](../theory/terrain.md#imported-surfaces).
+
+## Build from LiDAR
+
+A surface from the project's point cloud: the lowest point of each cell
+of the classes ticked, triangulated. Greyed out, with *The model has no
+LiDAR points.*, without a point cloud.
+
+| Control | Unit | Default | Range | What it does, and what changes |
+|---|---|---|---|---|
+| **Classes the ground is built from** (a tick per class: code, name, points; it scrolls) | — | the classes with the `ground` role | any | Only points of the classes ticked make the ground. A class of objects ticked lifts the ground to their tops; a ground class left out leaves holes. [Theory](../theory/terrain.md#the-classes-the-ground-is-built-from) |
+| **Ground classes** / **All** / **None** | — | — | — | Tick the classes with the `ground` role, every class, or none at once. |
+| **surface name** | — | *LiDAR ground* | — | The name the new surface is kept under (*(2)* added if taken). |
+| **cell** | m | 1 | 0.1–50 | The lowest point of each square cell is kept. Smaller: more points, closer to every ground point (a cell under the point spacing keeps every point), larger surface. Larger: fewer points, the ground lower where points scatter, narrow ridges lost — **NOT ON THE SAFE SIDE** for a clearance to the surface by up to the points' spread in a cell. [Theory](../theory/terrain.md#the-lowest-point-of-each-cell) |
+| **longest side** | m | 50 | 1–10 000 | Triangles with a longer side are left out: no ground across gaps in the data. Smaller: holes where points are sparse; larger: planes invented across gaps. [Theory](../theory/terrain.md#the-longest-side) |
+| **near the line only** | — | ticked | — | Only the points within the model's LiDAR corridor (±60 m of the spans' chords by default) are read: quicker, and the surface ends there. Unticked: the whole cloud. [Theory](../theory/terrain.md#near-the-line) |
+| **Build** | — | — | — | Builds and keeps it in the background (exit clause: 10 minutes of reading). Greyed out with no class ticked. |
+
+![A cut through the ground: one point kept in each cell, the lowest; the surface through them lies a little below the highest points and loses a ridge narrower than a cell](../images/terrain/lowest-per-cell.svg)
+
+![Ground points from above with a gap: with a longest side of 50 m there is no ground across it, with 10 000 m it is spanned by long triangles](../images/terrain/longest-side.svg)
+
+![The corridor: a band of the corridor half width round every span's chord; only the points inside it are read](../images/terrain/near-the-line.svg)
+
+## Under the sections
+
+While a job runs, a line per job with a spinner and its time
+(*building LiDAR ground — 3.2 s*, *importing…*); then what was done, or
+why not (in red).
+
+## Good to know
+
+- Reading, building and storing run in the background: the views stay
+  usable.
+- The ground is also built from the LiDAR when the model opens and no
+  surface is active, the same way (1 m cells, sides ≤ 50 m, the
+  model's corridor): **Build from LiDAR** with the defaults gives the
+  same ground, kept.
+- A surface is part of the project (all users see it); which one is
+  active and which are shown is each user's.
+- Not undone: surfaces, like point clouds, belong to the project, not to
+  a project line, and are not in its log.
+- The checks' marks on the ground: [Terrain](../theory/terrain.md) —
+  the ground between the points and the lowest point of each cell are
+  **NOT ON THE SAFE SIDE**, each with what makes it safe.
+
+From the command line:
+
+```bash
+# on the example project (Project files › The example project):
+ohl surface list example.ohl
+ohl surface rename example.ohl synthetic-survey "survey 2026" --user tester
+ohl surface export example.ohl "survey 2026" ground.xml
+ohl surface delete example.ohl "survey 2026" --user tester
+# in general:
+ohl surface import ground.xml --into example.ohl --user tester [--name N] [--format F] [--option max_edge=50] [--plugin DIR] [--replace]
+ohl surface formats [--plugin DIR]
+```
+
+Ground profiles follow the TIN exactly: a profile point at every triangle
+edge crossed, with straight ground between them — no sampling step to
+choose and no ridge missed between samples.

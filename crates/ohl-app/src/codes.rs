@@ -328,7 +328,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &crate::plugins::Plug
         .resizable(false)
         .default_width(560.0)
         .show(ctx, |ui| {
-            said = crate::help::guide_button_said(ui, crate::guides::DESIGN_CODE);
+            said = crate::help::guide_button(ui, "Design code", crate::guides::DESIGN_CODE);
             ui.label(
                 egui::RichText::new(
                     "Weather cases and load cases from a design-code plugin and your parameter \

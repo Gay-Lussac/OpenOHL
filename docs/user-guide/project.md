@@ -244,7 +244,8 @@ the view and the selection kept, and the checks computed from the points
 marked out of date; before 2026-11-14 the whole project was opened again)
 and **File › Export ›
 LiDAR points (LAS/LAZ)…** (every class or the classes shown, the whole survey or around the
-line).
+line). Every control of both windows: [LiDAR points in
+OHL-Design](lidar-points.md).
 
 **Export** writes LAS 1.4, point format 6 (classes 0–255: schemes with codes
 above 31 survive), LAZ when the file ends in `.laz`, with the survey's
@@ -283,7 +284,8 @@ a point is not there (changed meanwhile), to viewers, and outside the area
 an admin limited a user to (where the points were and where they go).
 A command takes at most 10⁶ points; from 100 points on its list is
 written packed (see the data model). The desktop app's box and lasso
-selection changes the class of many points this way.
+selection changes the class of many points this way ([Editing LiDAR
+points](lidar-points.md#editing-lidar-points)).
 
 The point clouds belong to the project, not to a project line: a change
 is logged (and undone) on the line it was made on, every line sees it, and
