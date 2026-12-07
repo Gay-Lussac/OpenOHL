@@ -526,9 +526,18 @@ fn the_template_window_s_string_weights_keep_their_range() {
     }
     h.run();
     h.run();
-    let b = h.state_mut().ready().unwrap().pylon_builder.as_ref().unwrap();
+    let b = h
+        .state_mut()
+        .ready()
+        .unwrap()
+        .pylon_builder
+        .as_ref()
+        .unwrap();
     assert_eq!(b.values.string_weight, 0.0);
-    assert_eq!(b.values.earth_weight, crate::pylon_builder::STRING_WEIGHT_MAX);
+    assert_eq!(
+        b.values.earth_weight,
+        crate::pylon_builder::STRING_WEIGHT_MAX
+    );
     h.get_by_label("each string; 0 to 1 000 kN");
     h.get_by_label("each; 0 to 1 000 kN");
 }

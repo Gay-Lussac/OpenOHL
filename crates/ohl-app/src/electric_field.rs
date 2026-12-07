@@ -1324,7 +1324,10 @@ impl ElectricFieldWindow {
                 let why = if names.is_empty() {
                     Some("no weather case in the model".to_owned())
                 } else if circuits.is_empty() {
-                    Some("no circuit: assign the systems (Line › Sections › Electrical systems)".to_owned())
+                    Some(
+                        "no circuit: assign the systems (Line › Sections › Electrical systems)"
+                            .to_owned(),
+                    )
                 } else if !circuits
                     .iter()
                     .any(|c| self.voltage(model, c).is_some_and(|v| v > 0.0))
@@ -2106,7 +2109,10 @@ mod method_tests {
         assert!(t.starts_with("3D") && t.contains("tiled"), "{t}");
         assert!(!t.contains("plane"), "{t}");
         let p = method_said(FieldModel::ThreeD, &plane);
-        assert!(p.starts_with("3D") && p.contains("plane under each point"), "{p}");
+        assert!(
+            p.starts_with("3D") && p.contains("plane under each point"),
+            "{p}"
+        );
         assert!(!p.contains("tiled"), "{p}");
         assert!(method_said(FieldModel::TwoD, &tiled).starts_with("2D"));
         assert!(method_said(FieldModel::TwoD, &plane).starts_with("2D"));

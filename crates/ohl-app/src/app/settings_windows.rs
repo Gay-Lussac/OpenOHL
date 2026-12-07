@@ -61,7 +61,11 @@ pub(super) fn bimetallic_window(ctx: &egui::Context, r: &mut Ready) {
         .resizable(false)
         .default_width(520.0)
         .show(ctx, |ui| {
-            said = crate::help::guide_button(ui, "Bimetallic conductor model", crate::guides::BIMETALLIC);
+            said = crate::help::guide_button(
+                ui,
+                "Bimetallic conductor model",
+                crate::guides::BIMETALLIC,
+            );
             ui.label(
                 "The outer strands of a bimetallic conductor (e.g. aluminium over steel) expand \
                  more with heat than the core: above a transition temperature they carry no more \
@@ -372,7 +376,11 @@ pub(super) fn solver_window(ctx: &egui::Context, r: &mut Ready) {
         .resizable(false)
         .default_width(560.0)
         .show(ctx, |ui| {
-            said = crate::help::guide_button(ui, "Calculation options", crate::guides::CALCULATION_OPTIONS);
+            said = crate::help::guide_button(
+                ui,
+                "Calculation options",
+                crate::guides::CALCULATION_OPTIONS,
+            );
             // Scrolled, its OK and Cancel always in view (2026-11-15: the
             // window grew past a small screen).
             let tall = ui.ctx().content_rect().height() * 0.55;
