@@ -151,10 +151,10 @@ What a reader needs, in the order they need it:
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Magnetic field | Checks › Electrical › Magnetic field… | [magnetic-field](../user-guide/magnetic-field.md) | same | ~40 | 11 of 11 | yes | yes | 3 link(s) | ~3 | — | pilot batch (in progress) | pilot |
 | Electric field | Checks › Electrical › Electric field… | [electric-field](../user-guide/electric-field.md) | same | ~31 | 9 of 10 | yes | yes | 7 link(s) | ~7 | — | pilot batch (in progress) | pilot |
-| Buildings (fields) | Checks › Electrical › Buildings (fields)… | none | [analyses#electrical-buildings-near-the-line-fields](../user-guide/analyses.md#electrical-buildings-near-the-line-fields) | ~14 | 6 of 6 | no | no | none | ~0 | 6 of 6 | no page of its own (a section of Analyses); building table and results not shown; no help link; no screenshot; no drawing of the effect; no theory link | M |
-| Line parameters | Checks › Electrical › Line parameters… | none | [analyses#electrical-line-parameters](../user-guide/analyses.md#electrical-line-parameters) | ~9 | 5 of 5 | no | no | 1 link(s) | ~1 | 4 of 12 | no page of its own; most result columns not explained; no help link; 8 result columns unexplained; no screenshot; no drawing of the effect | M |
-| Lightning shielding | Checks › Electrical › Lightning shielding… | [lightning-shielding](../user-guide/lightning-shielding.md) | same | ~4 | 2 of 2 | no | yes | 1 link(s) | ~1 | 9 of 9 | rules come from the rule file (fields in its table); window picture missing; no screenshot | S |
-| Thermal rating | Checks › Thermal rating… | none | [thermal#desktop-application](../user-guide/thermal.md#desktop-application) | ~25 | 8 of 8 | no | no | none | ~0 | 22 of 23 | four pages (ampacity, temperature, step, clearance) described in one short section; no drawing, no theory link at the section; no help link; 1 result columns unexplained; no screenshot; no drawing of the effect; no theory link | L |
+| Buildings (fields) | Checks › Electrical › Buildings (fields)… | [building-fields](../user-guide/building-fields.md) | same | ~14 | 6 of 6 | yes | partly | 2 link(s) | ~2 | 6 of 6 | D1: own page, help entry, Setup and Results pictures, drawing of the cuts and places, every control and column in a table, links to the field theories | done (D1) |
+| Line parameters | Checks › Electrical › Line parameters… | [line-parameters](../user-guide/line-parameters.md) | same | ~9 | 5 of 5 | yes | yes | 6 link(s) | ~6 | 12 of 12 | D1: own page, help entry, two pictures, drawing of the rows, every setting with unit, default, range and effect, every column with its theory | done (D1) |
+| Lightning shielding | Checks › Electrical › Lightning shielding… | [lightning-shielding](../user-guide/lightning-shielding.md) | same | ~4 | 2 of 2 | yes | yes | 1 link(s) | ~1 | 9 of 9 | D1: Setup and Results pictures added; page already to the pattern | done (D1) |
+| Thermal rating | Checks › Thermal rating… | [thermal-rating](../user-guide/thermal-rating.md) | same | ~25 | 8 of 8 | yes | partly | 5 link(s) | ~5 | 23 of 23 | D1: own page (four pages of the window), help entry per page, seven pictures, drawing of the four pages, every setting and column; theory marks completed (what makes it safe), EN 50341-1 5.4.2.2.1 cited | done (D1) |
 
 ### Clearances and safety volumes
 
@@ -172,14 +172,14 @@ What a reader needs, in the order they need it:
 
 | Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Galloping ellipses | Checks › Galloping ellipses… | [galloping](../user-guide/galloping.md) | same | ~1 | 1 of 1 | no | yes | 2 link(s) | ~1 | 8 of 8 | settings are the parameter file (described); window picture missing; no screenshot | S |
-| Ice shedding | Checks › Ice shedding… | none | [analyses#ice-shedding-the-conductor-jump-when-the-ice-drops](../user-guide/analyses.md#ice-shedding-the-conductor-jump-when-the-ice-drops) | ~13 | 8 of 8 | no | no | 1 link(s) | ~1 | 10 of 11 | no page of its own (a section of Analyses), no drawing of the jump; no help link; 1 result columns unexplained; no screenshot; no drawing of the effect | M |
-| Wire tensions | Checks › Wire tensions… | [wire-tensions](../user-guide/wire-tensions.md) | same | ~6 | 3 of 3 | no | yes | 4 link(s) | ~4 | 7 of 7 | window picture missing; no screenshot | S |
-| String checks | Checks › String checks… | none | [structure-library#insulator-assemblies-ohli](../user-guide/structure-library.md#insulator-assemblies-ohli) | ~11 | 3 of 7 | no | no | 5 link(s) | ~5 | 8 of 10 | no page of its own (limits described under insulator assemblies); no help link; 4 of 7 labels not on the page; 2 result columns unexplained; no screenshot; no drawing of the effect | M |
-| Vegetation and danger trees | Checks › Vegetation… | [vegetation](../user-guide/vegetation.md) | same | ~18 | 3 of 4 | no | yes | 2 link(s) | ~2 | 8 of 8 | window picture missing; many settings named only in the field table; no screenshot | M |
-| As-built wires | Checks › As-built wires… | none | [analyses#as-built-wires](../user-guide/analyses.md#as-built-wires) | ~6 | 3 of 5 | no | no | none | ~0 | 7 of 8 | no page of its own; fit settings not explained; no help link; 1 result columns unexplained; no screenshot; no drawing of the effect; no theory link | M |
-| Performed checks | Checks › Performed checks… | none | [analyses#the-library-of-performed-checks](../user-guide/analyses.md#the-library-of-performed-checks) | ~11 | 3 of 3 | no | no | none | ~0 | 8 of 8 | no page of its own (18 lines); no help link; no screenshot; no drawing of the effect; no theory link | M |
-| Plugin check windows (generic) | Checks › (plugin submenu) › (check)… | none | [design-codes#in-the-desktop-application](../user-guide/design-codes.md#in-the-desktop-application) | ~0 | — | no | no | none | ~0 | — | each plugin declares its own page (plugin help); the frame is not described; no help link; no screenshot | S |
+| Galloping ellipses | Checks › Galloping ellipses… | [galloping](../user-guide/galloping.md) | same | ~1 | 1 of 1 | yes | yes | 2 link(s) | ~1 | 8 of 8 | D1: Setup and Results pictures added; settings are the parameter file (described) | done (D1) |
+| Ice shedding | Checks › Ice shedding… | [ice-shedding](../user-guide/ice-shedding.md) | same | ~13 | 8 of 8 | yes | yes | 5 link(s) | ~5 | 11 of 11 | D1: own page, help entry, two pictures, drawing of the jump, every rule field and column; same-span pairing marked NOT ON THE SAFE SIDE | done (D1) |
+| Wire tensions | Checks › Wire tensions… | [wire-tensions](../user-guide/wire-tensions.md) | same | ~6 | 3 of 3 | yes | yes | 4 link(s) | ~4 | 7 of 7 | D1: Setup and Results pictures added; page already to the pattern | done (D1) |
+| String checks | Checks › String checks… | [string-checks](../user-guide/string-checks.md) | same | ~11 | 7 of 7 | yes | partly | 6 link(s) | ~6 | 10 of 10 | D1: own page and theory page, help entry, two pictures, drawing, every rule field and column; no strength factor marked NOT ON THE SAFE SIDE (EN 50341-1 10.7) | done (D1) |
+| Vegetation and danger trees | Checks › Vegetation… | [vegetation](../user-guide/vegetation.md) | same | ~18 | 3 of 4 | yes | yes | 2 link(s) | ~2 | 8 of 8 | D1: Setup and Results pictures added; settings in the field tables (rendered controls checked) | done (D1) |
+| As-built wires | Checks › As-built wires… | [as-built-wires](../user-guide/as-built-wires.md) | same | ~6 | 5 of 5 | yes | partly | 2 link(s) | ~2 | 8 of 8 | D1: own page, help entry, two pictures, drawing of the fit, every setting and column | done (D1) |
+| Performed checks | Checks › Performed checks… | [performed-checks](../user-guide/performed-checks.md) | same | ~11 | 3 of 3 | yes | no | none | ~0 | 8 of 8 | D1: own page, help entry, picture, every control and column; no theory: no calculation; no drawing of the effect; no theory link | done (D1) |
+| Plugin check windows (generic) | Checks › (plugin submenu) › (check)… | none | [analyses#distance-between-conductors-in-the-span-check-plugins](../user-guide/analyses.md#distance-between-conductors-in-the-span-check-plugins) | ~0 | — | no | no | none | ~0 | — | D1: no window of its own: the known checks open the Distance between conductors windows (their page); unknown checks greyed (said in Analyses); no help link; no screenshot | done (D1) |
 
 ### Loads, weather, sagging, calculation settings
 
@@ -489,7 +489,7 @@ review.
    windows."** (under *How it is computed* of every check window) points
    at the general sections on how check windows are laid out, not at
    drawings. *Recommendation*: say "this window's user guide page" (a
-   text change in `check_ui::how_computed`), in batch D1.
+   text change in `check_ui::how_computed`), in batch D1. *Done (D1).*
 3. **Continuous members** opens the whole *Joint details (towers)*
    section (750 lines). *Recommendation*: a section *Continuous members*
    of its own (batch S2) and the window's anchor moved to it, with a
@@ -510,3 +510,29 @@ review.
    window as rendered (the accessibility tree of the window in a test, as
    the check windows' screenshot test opens them) and checks each against
    the page.
+8. **SAFETY — String checks without a strength factor (D1).** A string's
+   axial force in the weather case is compared with its `max_load` as
+   given; EN 50341-1:2001, 10.7 (p. 132) asks for a material factor
+   γM ≥ 2.0 on the insulator's failing load, and the posts' ratings are
+   compared the same way. Marked NOT ON THE SAFE SIDE in the theory and
+   on the page; the results say nothing. *Recommendation*: a note above
+   every string check result while no factor is applied, and a strength
+   factor on the ratings per rule (a design-code plugin's preset may set
+   it; empty: 1, said).
+9. **SAFETY — Ice shedding pairs only wires of the same span (D1).** A
+   jump towards the next span's wires near a structure, or another
+   line's, is not measured. Marked NOT ON THE SAFE SIDE in the theory and
+   on the page. *Recommendation*: a note in the results, then the pairs
+   extended to the wires of the neighbouring spans within the jump's
+   reach of the structure.
+10. **Ice shedding's rebound factor (D1).** The old Analyses text said
+    `factor` is required with no value built in; the code takes 2 when
+    none is given (the undamped upper bound, marked conservative). The
+    pages now say what the code does. *Recommendation*: keep the default
+    (it is on the safe side for the method) and say it in the results'
+    notes when the rule gives none.
+11. **Plugin check windows (D1).** A plugin's check opens a window only
+    for the two checks OpenOHL measures for (the Distance between
+    conductors windows, which have their page); the others are listed
+    greyed. *Recommendation*: no generic page until a third kind of
+    plugin check exists; Analyses says it.
