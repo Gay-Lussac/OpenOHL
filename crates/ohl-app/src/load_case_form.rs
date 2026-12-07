@@ -1153,7 +1153,7 @@ fn applies_to_ui(
 ) -> Option<Give> {
     heading(
         ui,
-        8,
+        9,
         "Applies to",
         "The structures of the line that take this case and how each gets it; tick or untick \
          them here — per structure, whatever its type.",

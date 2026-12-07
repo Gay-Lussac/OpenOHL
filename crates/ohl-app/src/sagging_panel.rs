@@ -56,15 +56,12 @@ pub fn ui(ui: &mut egui::Ui, model: &Model, id: &str, stringing_temperature: f64
                 )
                 .small(),
             );
-            if let Some(s) = crate::help::guide_button_said(ui, crate::guides::SAGGING) {
+            if let Some(s) = crate::help::guide_button(ui, "Sagging", crate::guides::SAGGING) {
                 panel.said = Some(s);
             }
-            if let Some((s, error)) = &panel.said {
-                if *error {
-                    crate::menu::error_label(ui, s);
-                } else {
-                    ui.label(egui::RichText::new(s).small().weak());
-                }
+            // Why it did not open: said under the button itself.
+            if let Some((s, false)) = &panel.said {
+                ui.label(egui::RichText::new(s).small().weak());
             }
             optional(
                 ui,

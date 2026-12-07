@@ -210,14 +210,16 @@ impl GroupsWindow {
             .show(ctx, |ui| {
                 // The shared spacing (decided 2026-10-27).
                 ui.spacing_mut().item_spacing = crate::check_help::ITEM_SPACING;
-                if let Some(s) = crate::help::guide_button_said(ui, crate::guides::CASE_GROUPS) {
+                if let Some(s) =
+                    crate::help::guide_button(ui, "Weather case groups", crate::guides::CASE_GROUPS)
+                {
                     *said = Some(s);
                 }
                 ui.label(
                     egui::RichText::new(
                         "A group: a name, a description and a few weather cases, kept in the \
-                         weather case file beside the cases. Picked as one in Line › Criteria › Loads \
-                         for structures and in the checks' case lists.",
+                         weather case file beside the cases. Picked as one in the checks' case \
+                         lists.",
                     )
                     .small()
                     .weak(),
@@ -225,7 +227,12 @@ impl GroupsWindow {
                 if let Err(why) = model.can_edit() {
                     crate::menu::error_label(ui, format!("read-only: {why}"));
                 }
-                crate::check_help::list(ui, "case-groups", 480.0, egui::ScrollArea::vertical(), |ui| {
+                crate::check_help::list(
+                    ui,
+                    "case-groups",
+                    480.0,
+                    egui::ScrollArea::vertical(),
+                    |ui| {
                         for (k, g) in edit.iter_mut().enumerate() {
                             ui.push_id(k, |ui| {
                                 ui.horizontal(|ui| {
@@ -283,7 +290,8 @@ impl GroupsWindow {
                                 ui.separator();
                             });
                         }
-                    });
+                    },
+                );
                 ui.horizontal(|ui| {
                     if ui.button("New group").clicked() {
                         edit.push(CaseGroup {

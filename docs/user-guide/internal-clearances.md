@@ -250,7 +250,7 @@ hold the same rule: an `[[internal_rule]]` table.
 | Name | `name` | — | "rule n" | the rule's name in the results |
 | Weather cases | `cases` | names (`*` `?`) | every case | the cases the rule applies in |
 | Voltages | `voltages` | kV | every voltage | only the parts of these nominal voltages (earth wires never) |
-| Insulation | `insulation` | `"low"`, `"high"` | any | only the parts of systems of that insulation level (Line › Electrical systems, column *insulation*; a system that gives none is high) |
+| Insulation | `insulation` | `"low"`, `"high"` | any | only the parts of systems of that insulation level (Line › Sections › Electrical systems, column *insulation*; a system that gives none is high) |
 | Parts: conductors | `conductors` | — | true | the conductors near the structure, out to the reach |
 | Parts: jumpers | `jumpers` | — | true | the jumpers with an end at the structure |
 | Parts: string ends | `string_ends` | — | true | the strings' live ends (on strings with live shapes) |

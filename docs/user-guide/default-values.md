@@ -9,7 +9,7 @@ project (each project line its own) and in the line file — so everyone
 working on the line computes with the same ones.
 Display settings are not here: they stay yours (View › Display options).
 
-![The Default values window on the example line: its user guide button, the sentence saying what the values are, then a striped table in sections spacer, jumper, insulator, weather, thermal and clearance, each row a value with its unit and, in grey, "the program's" when it is the program's value; Program's values, Export… and Import… below, OK and Cancel at the bottom](../images/settings/default-values-1.png)
+![The Default values window on the example line: its Default values: user guide button, the sentence saying what the values are, then a striped table in sections spacer, jumper, insulator, weather, thermal and clearance, each row a value with its unit and, in grey, "the program's" when it is the program's value; Program's values, Export… and Import… below, OK and Cancel at the bottom](../images/settings/default-values-1.png)
 
 *The window as it opens on the example line: every value the program's
 (said in grey on the right of each row).*
@@ -90,7 +90,7 @@ with the program's value.
 
 | Button | What it does |
 |---|---|
-| **user guide ↗** | Opens this page. |
+| **Default values: user guide ↗** | Opens this page. |
 | **Program's values** | Every row back to OpenOHL's value (greyed while they all are). Nothing is kept until OK. |
 | **Export…** | Writes the rows as they are in the window to a `.ohldef` file (TOML, one section per group above, every value with its unit and what it is): to use the same values in another project. |
 | **Import…** | Reads a `.ohldef` file into the window (a value out of range is refused, with the file and why); OK keeps them for the project. |
