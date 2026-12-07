@@ -52,10 +52,25 @@ out: the conductor farther out than the reach. Why it can be unsafe: a
 conductor leaving the clamp under or beside a part of the body farther
 away in plan than \( L_r \) (a wide cross-arm, a portal's other leg, a
 conductor leaving at a sharp line angle) can come closest there, and
-that distance is not checked; the results do not say so. What makes it
-safe: a reach at least the largest horizontal distance from any clamp to
-any member of the structure (20 m holds for bodies narrower than that
-from the clamp). The distances between the conductors in the span are
+that distance is not checked. What makes it safe: a reach of at least
+\( r_{\max} + c \), with \( r_{\max} \) the largest horizontal
+distance from any clamp to any point of the structure's members (their
+centre lines and solids) and \( c \) the required distance: the wire
+beyond the reach lies at least \( L_r \) from the clamp in plan, so no
+member point can be nearer to it than \( L_r - r_{\max} \ge c \) (20 m
+holds for bodies narrower than \( 20 - c \) from the clamp). **Said**
+(decided 2026-12-06): per structure and rule, from each conductor's
+solved clamp in each case, where \( r_{\max} + c > L_r \) — *NOT ON
+THE SAFE SIDE: T3: members up to 14.20 m from a conductor's clamp in
+plan, which with the required 3.50 m is more than the reach of "rule"
+(15 m): the conductor beyond the reach is not checked, so it can come
+nearer to those members than required without being reported; a reach
+of at least 17.7 m covers them* (the largest \( r_{\max} + c \) over the
+cases, rounded up to 0.1 m; the box of the members first, their points
+only when it reaches beyond: `internal::reach_short`). The wire's
+horizontal length along it is taken as its distance from the clamp in
+plan; a conductor bending back towards the structure in plan within
+\( L_r \) (not met on a span) would be nearer. The distances between the conductors in the span are
 the wire clearances' ([Wire clearances](../user-guide/wire-clearances.md)).
 
 ## Distances
@@ -79,8 +94,11 @@ out: the member's size (half its width or more) when its section has no
 profile. Why it can be unsafe: the real distance to its surface is
 smaller than the one to its centre line by that much. What makes it
 safe: a profile for the section in the section library (the member is
-then measured to its surface). Said per structure and on every row
-(*To: centre line*).
+then measured to its surface). Said per structure — *NOT ON THE SAFE
+SIDE: T3: 12 of 340 members measured to their centre lines, their size
+not counted, so the real distances can be smaller; give their sections a
+profile* (the full form since 2026-12-06) — and on every row (*To: centre
+line*).
 
 **A string's live end** is a point: the size of its fittings is not
 counted unless they are given as volumes.

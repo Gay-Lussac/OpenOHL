@@ -63,7 +63,10 @@ fn ohl_internal_checks_the_structures_with_a_body() {
             .all(|r| at(r, "T2") || at(r, "T4") || at(r, "T6")),
         "{table}"
     );
-    assert!(text.contains("to the members' centre lines"), "{text}");
+    assert!(
+        text.contains("members measured to their centre lines"),
+        "{text}"
+    );
     assert!(rows.iter().all(|r| r.contains(",everyday,")));
     // The smallest margin first; the lattice towers' wires clear of their
     // members, T6's wire point in its pole's hole (0.17 m from its inner
