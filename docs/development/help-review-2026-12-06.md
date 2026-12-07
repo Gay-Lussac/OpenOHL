@@ -326,14 +326,14 @@ What a reader needs, in the order they need it:
 
 | Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Join a server | File › Join a server… | none | [server#joining](../user-guide/server.md#joining) | ~2 | 2 of 2 | no | no | none | ~0 | — | no help link; no screenshot | S |
-| Host this project | File › Host… | none | [server#hosting](../user-guide/server.md#hosting) | ~9 | 3 of 4 | no | no | none | ~0 | — | no help link; no screenshot | M |
-| People / Roles pages | View › People, Roles | none | [server#roles](../user-guide/server.md#roles) | ~5 | 0 of 3 | no | no | none | ~0 | — | no help link; 3 of 3 labels not on the page; no screenshot | M |
-| Sign in to a network | File › Join a network… › Sign in | [sign-in#sign-in-to-a-network](../user-guide/sign-in.md#sign-in-to-a-network) | same | ~2 | 1 of 1 | yes | no | none | ~0 | — | — | S |
-| Join a network | File › Join a network… | none | [working-set#picking-a-working-set](../user-guide/working-set.md#picking-a-working-set) | ~13 | 9 of 9 | yes | no | none | ~0 | — | no help link | M |
-| Working set | File › Working set… | none | [working-set#working-in-it](../user-guide/working-set.md#working-in-it) | ~1 | 1 of 1 | no | no | none | ~0 | — | no help link; no screenshot | S |
-| Offline working set | File › Working set… › Offline | [offline-working-set#the-offline-working-set-window](../user-guide/offline-working-set.md#the-offline-working-set-window) | same | ~14 | 8 of 8 | yes | partly | none | ~0 | — | — | M |
-| Import bundle | File › Import › bundle | none | [offline-working-set](../user-guide/offline-working-set.md) | ~1 | 1 of 1 | yes | partly | none | ~0 | — | no help link | S |
+| Join a server | File › Join a server… | [server#the-join-a-server-window](../user-guide/server.md#the-join-a-server-window) (new) | same | 5 (rendered) | 5 of 5 | yes (new) | no | none (nothing computed) | — | — | complete (V1): the copy replaced at every join and an unconfirmed edit lost, said | S |
+| Host this project | File › Host… | [server#the-host-this-project-window](../user-guide/server.md#the-host-this-project-window) (new) | same | 9 (rendered) | 9 of 9 | yes (new) | no | none (nothing computed) | — | — | complete (V1): defaults and ranges; what stops hosting without asking, said | M |
+| People / Roles pages | View › People, Roles | [server#the-people-page](../user-guide/server.md#the-people-page), [#the-roles-page](../user-guide/server.md#the-roles-page) (new) | same | People 6 (rendered, hosting, one other user; + Copy web link with the web client, Go to per user); Roles 1 + the table | all | yes (2, new) | no | none (nothing computed) | — | the roles table's rows and columns | complete (V1): roles and rights as the code enforces them | M |
+| Sign in to a network | File › Join a network… › Sign in | [sign-in#sign-in-to-a-network](../user-guide/sign-in.md#sign-in-to-a-network) | same | 8 (code) | 8 of 8 | yes | no | none (nothing computed) | — | — | complete (V1): the intro and its (?) more, the window's ✕ | S |
+| Join a network | File › Join a network… | [working-set#the-join-a-network-window](../user-guide/working-set.md#the-join-a-network-window) (new) | same | 17 (rendered, one saved working set) | 17 of 17 | yes (new shot) | yes (the picks in the view) | none (nothing computed) | — | the server's answer, line by line | complete (V1): the replica replaced at every open, said | M |
+| Working set | File › Working set… | [working-set#the-working-set-window](../user-guide/working-set.md#the-working-set-window) (new) | same | 5 (rendered; + Join again when disconnected, Add this route per route) | all | yes (new) | no | 1 link(s) (checks on a working set) | — | — | complete (V1) | S |
+| Offline working set | File › Working set… › Offline | [offline-working-set#the-offline-working-set-window](../user-guide/offline-working-set.md#the-offline-working-set-window) | same | every field of the four steps (code; a row each) | all | yes | partly | 6 link(s) | 6 | — | complete (V1): unit, default, range and theory per field | M |
+| Import bundle | Versions › Offline copy › Import bundle… | [offline-working-set#the-import-bundle-window](../user-guide/offline-working-set.md#the-import-bundle-window) (new) | same | 5 (rendered) | 5 of 5 | yes (new) | no | none (nothing computed) | — | the report | complete (V1): nothing overwrites work, said; who may | S |
 
 ## OHL-Structure
 
@@ -419,12 +419,12 @@ What a reader needs, in the order they need it:
 
 | Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Start (host or connect) | start of the app | [ohl-server#ohl-server-the-admin-app](../user-guide/ohl-server.md#ohl-server-the-admin-app) | same | ~4 | 4 of 4 | yes | partly | none | ~0 | — | complete | S |
-| Pages (overview, users and groups, roles, sessions, log, audit…) | left list of pages | [ohl-server](../user-guide/ohl-server.md) | same | ~25 | 14 of 14 | yes | partly | none | ~0 | — | — | M |
-| Change the rights / Invite a user / Let a connection go / Invitation | pages › buttons | [ohl-server#users-and-groups](../user-guide/ohl-server.md#users-and-groups) | same | ~5 | 2 of 5 | yes | partly | none | ~0 | — | 3 of 5 labels not on the page | S |
-| Pages: libraries, lines, settings, identities, map | left list of pages | [ohl-server](../user-guide/ohl-server.md) | same | ~15 | 7 of 8 | yes | partly | none | ~0 | — | — | M |
-| Library change / Update pins / Import a line / Change a setting | pages › buttons | [ohl-server#libraries](../user-guide/ohl-server.md#libraries) | same | ~8 | 3 of 7 | yes | partly | none | ~0 | — | 4 of 7 labels not on the page | M |
-| Connection | Connect mode | [ohl-server#connect-mode](../user-guide/ohl-server.md#connect-mode) | same | ~0 | — | no | no | none | ~0 | — | no screenshot | S |
+| Start (host or connect) | start of the app | [ohl-server#ohl-server-the-admin-app](../user-guide/ohl-server.md#ohl-server-the-admin-app); Stop the server: [#the-stop-the-server-window](../user-guide/ohl-server.md#the-stop-the-server-window) | same | 16 (rendered); Stop the server 4 | 16 of 16; 4 of 4 | yes (2) | partly | none (nothing computed) | — | — | complete (V1): Host mode and Connect mode tables in window order with defaults and ranges; Stop the server opens its own section (wiring fixed) | S |
+| Pages (overview, users and groups, roles, sessions, log, audit…) | left list of pages | [ohl-server](../user-guide/ohl-server.md) | same | ~25 (code) | 18 of 25 (the rest hover texts and hints) | yes | partly | none (nothing computed) | — | — | complete (V1): Groups and Assignments named as the window shows them | M |
+| Change the rights / Invite a user / Let a connection go / Invitation | pages › buttons | [#what-changes](../user-guide/ohl-server.md#what-changes), [#the-invite-a-user-window](../user-guide/ohl-server.md#the-invite-a-user-window), [#the-let-a-connection-go-window](../user-guide/ohl-server.md#the-let-a-connection-go-window), [#the-invitation-window](../user-guide/ohl-server.md#the-invitation-window) | same | 11 + a button per scope / 7 / 5 / 5 (rendered) | all | yes (4; 2 new) | no | none (nothing computed) | — | — | complete (V1): each window opens its own section (wiring fixed); a Change the rights table | S |
+| Pages: libraries, lines, settings, identities, map | left list of pages | [ohl-server](../user-guide/ohl-server.md) | same | ~15 (code) | 9 of 15 (the rest hover texts and hints) | yes | partly | none (nothing computed) | — | — | complete (V1): Twins within range, Issuer and Explain wording | M |
+| Library change / Update pins / Import a line / Change a setting | pages › buttons | [#the-library-change-window](../user-guide/ohl-server.md#the-library-change-window), [#the-update-library-pins-window](../user-guide/ohl-server.md#the-update-library-pins-window), [#the-import-a-line-window](../user-guide/ohl-server.md#the-import-a-line-window), [#the-change-a-setting-window](../user-guide/ohl-server.md#the-change-a-setting-window) | same | 5 / 4 + a row per pin / 7 / 5 (rendered) | all | yes (4; 2 new) | no | none (nothing computed) | — | — | complete (V1): each window opens its own section (wiring fixed) | M |
+| Connection | Connect mode | the top bar's User guide: [ohl-server](../user-guide/ohl-server.md) | [ohl-server#the-connection](../user-guide/ohl-server.md#the-connection) | 4 (rendered) | 4 of 4 | yes (new) | no | none (nothing computed) | — | — | complete (V1): the top bar, the bottom line, a connection that ended | S |
 
 ## Totals
 
@@ -473,6 +473,8 @@ terrain (32) and drawings (20) if two can run at once.
 | Every `("user-guide/…", "anchor")` pair and `open_section("user-guide/…", "anchor")` in the three applications | Not checked by the link check (only `help::heading` in files with a `GUIDE` was) — all 31 resolve today | guarded: `tools/check_doc_links.py` checks them now |
 | Edit on a string, a section, a jumper, an alignment point, a span point, a spacer, a LiDAR point (D4) | Their *user guide ↗* opened the general section *Edit* (or the Add tool's section) instead of the window's own subsection | yes: `Form::guide`, test `each_object_window_opens_its_own_section` |
 | Plans & sheets › Situation plans…, Phase plan…; View › Cross-section… (D5b) | The situation and phase plans opened the plans' section of Drawings, the cut's window and panel the short section *Cross-section view* of OHL-Design: none had a page of its own | yes: pages *Situation plans*, *Phase plan*, *Cross-section* of their own, `PlansWindow::guide`, `xsection::DIALOG_HELP` / `PANEL_HELP`, tests `each_plan_window_opens_its_own_page`, `each_drawing_window_opens_its_own_section` |
+
+| OHL-Server's Invite a user, Invitation, Let a connection go, Change a setting, Import a line, Library change, Update library pins, Stop the server (V1) | Their *User guide ↗* opened their page's general section (Users and groups, Sessions, Settings, Lines, Libraries, Host mode) instead of the window's own | yes: each window its own section; the anchors in `tests/start_page.rs` and the link check (the pairs now written out in the code) |
 
 No other help entry opens a page or section that does not exist: the
 check windows', the tools', the joint windows' and the admin app's are
@@ -617,7 +619,6 @@ review.
     the window's note and on [Export LAS/LAZ](../user-guide/lidar-points.md#export-laslaz)
     (2026-12-07).
 
-
 ### From the tables (batch D6)
 
 No SAFETY item: the tables hold values the calculations take as typed;
@@ -746,3 +747,51 @@ target typed in the Sections table).
     its own `help.rs`, the same widget as OHL-Design's (*Title: user
     guide ↗*). *Recommendation*: S2 uses it for the Loads, Results and
     Joint details panels (`Panel::guide`) rather than another.
+
+### From the network windows (batch V1)
+
+No safe-side gap was found: the network's context wires are a drawing
+never used by a check, and every check on a working set or an offline
+file says NOT ALL CHECKED for what it did not pull in
+([theory](../theory/scoped-checks.md)). The questions are about work
+that can be lost or rights shown wrongly.
+
+V1-1. **Hosting stops without asking.** While OHL-Design hosts a
+    project, File › Open, Close, New project, the example and quitting
+    stop the server at once: every user is let go, and an edit of
+    theirs the server had not answered is lost. OHL-Server asks first
+    (*Stop the server*, naming who is connected). *Recommendation*: ask
+    the same in OHL-Design, naming who is connected; Escape keeps
+    hosting. (Said on the page now.)
+V1-2. **The Roles page on a network.** It shows the project file's three
+    roles (viewer, designer, admin) even when joined to a network's
+    server, where the network's roles and assignments decide.
+    *Recommendation*: on a network, the page says that the network's
+    rights decide, names the user's assignments (the server's *explain*
+    answers it) and hides the project file's table. (Said on the page
+    now.)
+V1-3. **The joined copy is replaced at every join.** File › Join a
+    server writes the project into OHL-Design's folder of joined
+    projects, one file per server and user, and replaces it at the next
+    join; Join a network does the same per line. Work done in that file
+    offline (opened with File › Open) is lost without a word.
+    *Recommendation*: before replacing it, keep a file that holds
+    revisions or changes the server does not have under a dated name and
+    say so; the offline way stays the bundle. (Said on the pages now.)
+V1-4. **The Working set window's note says "(phase 10)"**: *neighbours
+    beyond it … are not pulled in yet (phase 10)* — phase 10 is built on
+    the server; it is the desktop's check windows that do not pull them
+    in. *Recommendation*: "the check windows here do not pull them in
+    (NOT ALL CHECKED, said); the network's own checks do".
+V1-5. **Delete a saved working set** (Join a network) deletes at once,
+    without asking. Only the saved name and its picks go, never anything
+    of the line. *Recommendation*: keep it (said on the page).
+V1-6. **Import bundle is described twice**: the new section
+    [The Import bundle window](../user-guide/offline-working-set.md#the-import-bundle-window)
+    and a paragraph of Versions' *Offline work* (batch D7's page).
+    *Recommendation*: D7's paragraph keeps the command line and links to
+    the window's section.
+V1-7. **Host this project has no address field** (it listens on every
+    network of the computer; `ohl serve --bind` chooses one).
+    *Recommendation*: keep it (the port and the firewall decide who
+    reaches it); said on the page.
