@@ -626,6 +626,19 @@ the wind sides (≈ 100 MB at this size). The whole way is faster too: the
 validation and the dirty sections of two lines no longer search (the
 latter was quadratic in the jumpers).
 
+**The wind sides kept between edits (2026-12-07, roadmap O35).** Since
+a section's wind side is taken from the alignment its spans are
+measured on (2026-12-06), every edit worked out which alignments hold
+each structure again before bringing the kept sides up to date: 0.24 s
+on this country, whatever the edit. Now that is skipped when the edit
+changes no section's structures and no structure's place or routes
+(`solve::views_may_change`, a few microseconds): the alignments each
+section is measured on are kept. Seed 1, 12 000 pylons, sections of
+≈ 2 spans, `--release`, three rounds: a section's tension edited, the
+sides up to date in 2–4 µs (with the alignments worked out again
+237–239 ms); a structure moved 1 m, worked out again (237 ms) and the
+same as from scratch.
+
 ## Synthetic country: phase 8, towers shared by several routes (2026-11-18)
 
 The rules of shared towers ([decision log](decisions.md#2026-11-18-country-server-phase-8))

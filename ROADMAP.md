@@ -1022,18 +1022,34 @@ instead of cancelling, and phases of one span no longer blow towards each
 other on the wire to wire swing arc.
 (4) Settings kept by station outside the line, moved with a reversed
 alignment: a later item (below).
-> **Open question (2026-12-06):** a jumper's wind side is still taken
+> ~~**Open question (2026-12-06):** a jumper's wind side is still taken
 > from the nearest segment of every alignment: at a junction, reversing
 > one alignment turns the side of a jumper joining a section of the
 > other (the example line's jumper at the junction: 0.1 % in the
 > branch's tension). **Recommended:** take a jumper's side from the
 > alignment of the sections it joins (the first section's measured
-> alignment), as for sections — a core change of the wire solve.
-> **Open question (2026-12-06):** working the alignments out after
+> alignment), as for sections — a core change of the wire solve.~~
+> ~~**Open question (2026-12-06):** working the alignments out after
 > every structure or section edit of an open line costs 0.22 s on the
 > synthetic country of 12 000 pylons (10 ms on 600). **Recommended:**
 > skip it when no section's structures nor any structure's place
-> changed (a tension or a wire type edited), measured on the country.
+> changed (a tension or a wire type edited), measured on the country.~~
+> **Decision (2026-12-06):** "Unless it's very critical go ahead with
+> recommendations" — both as recommended.
+
+**Built 2026-12-07** (in active development, not approved yet; the
+[decision log](docs/development/decisions.md)): a jumper's wind side
+from the alignment its first section is measured on
+(`Line::jumper_direction`; jumper solve, riser strings, the strings
+holding it in the structure loads). No force changes on the example
+lines and the countries of 400 and 600 pylons; on 12 000 pylons 7 of
+43 041 jumpers turn and 6 more take a direction 89° away — over both
+wind sides the largest force rises for 13 jumpers (+4 to +76 N) and 32
+clamps (+0.5 to +42 N), falls for none. The alignments are no longer
+worked out again after an edit that changes no section's structures
+and no structure's place or routes (`solve::views_may_change`): a
+tension edit on 12 000 pylons brings the wind sides up to date in
+2–4 µs instead of 0.24 s; a structure moved still works them out again.
 - [ ] Later: the settings kept outside the line by station (the field
   windows' cuts, a working set's range, a sheet range) moved with a
   reversed alignment, when wanted.

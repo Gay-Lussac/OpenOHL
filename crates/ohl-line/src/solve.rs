@@ -4594,26 +4594,35 @@ impl Sides {
     /// Brings the sides up to date with `line` (indexed by `index`) after
     /// an edit that changed only the sections `moved` (changed, added,
     /// deleted or through a structure changed) and, when `routes`, routes,
-    /// alignments or alignment points. Gives the sections of `line` whose
-    /// side differs from before (or that are new).
+    /// alignments or alignment points; `places`: whether the edit may
+    /// change which structures the alignments hold ([`views_may_change`]).
+    /// Gives the sections of `line` whose side differs from before (or
+    /// that are new).
     ///
     /// The alignment a section's spans are measured on
     /// can change for sections far from the edit (a structure moved off an
     /// alignment takes off the run of towers reached through it: roadmap
-    /// O35): after any such edit the route views are made again and every
-    /// section whose alignment differs is worked out again.
+    /// O35): after such an edit (`routes` or `places`) the route views are
+    /// made again and every section whose alignment differs is worked out
+    /// again. After any other edit (a tension, a wire type, a structure's
+    /// type: decided 2026-12-06, roadmap O35) every section keeps the
+    /// alignment it is measured on and only the sections `moved` are
+    /// worked out again — the views are not made (0.22 s on a synthetic
+    /// country of 12 000 pylons).
     pub fn update(
         &mut self,
         line: &Line,
         index: &crate::index::LineIndex,
         moved: &std::collections::BTreeSet<String>,
         routes: bool,
+        places: bool,
     ) -> std::collections::BTreeSet<String> {
         type Key = ((usize, usize), [u64; 2], [u64; 2]);
         let key = |s: &Segment| -> Key { (s.0, s.1.map(f64::to_bits), s.2.map(f64::to_bits)) };
         let mut todo = moved.clone();
         let mut holding: Option<std::sync::Arc<Holding>> = None;
-        if routes || !moved.is_empty() {
+        let views_changed = routes || places;
+        if views_changed {
             let h = holding.insert(line.holding_in(&line.views()));
             for s in &line.sections {
                 let on = measured_on(s, h);
@@ -4678,8 +4687,15 @@ impl Sides {
                     index.wire_point(line, s.points.last()?)?.position,
                 ))
             })();
-            let h = holding.get_or_insert_with(|| line.holding_in(&line.views()));
-            let side = self.side_of(ends, measured_on(s, h));
+            // (The views the same: the alignment it is measured on too.)
+            let on = match &old {
+                Some(o) if !views_changed => o.on,
+                _ => measured_on(
+                    s,
+                    holding.get_or_insert_with(|| line.holding_in(&line.views())),
+                ),
+            };
+            let side = self.side_of(ends, on);
             if old.map(|o| o.against) != Some(side.against) {
                 out.insert(id.clone());
             }
@@ -4687,6 +4703,48 @@ impl Sides {
         }
         out
     }
+}
+
+/// Whether an edit may change which structures the alignments hold
+/// ([`Line::alignment_views`]), and so the alignment a section's spans are
+/// measured on ([`measured_on`]): `before` gives each object the edit
+/// changed as it was — its kind, id, the object and its place in its list
+/// (none: added) — and `line`, indexed by `index`, is the line after it.
+/// A route, alignment or alignment point changed; a structure added,
+/// deleted, put in another place of the list, moved or given other routes;
+/// a section added, deleted, put in another place or through other
+/// structures — yes. Anything else (a tension, a wire type, a structure's
+/// type, a jumper, a spacer) — no (roadmap O35, decided 2026-12-06).
+pub fn views_may_change<'a>(
+    line: &Line,
+    index: &crate::index::LineIndex,
+    before: impl IntoIterator<Item = (crate::index::Of, &'a str, Option<(&'a crate::index::Item, usize)>)>,
+) -> bool {
+    use crate::index::{Item, Of};
+    before.into_iter().any(|(of, id, was)| {
+        let now = || Some((index.get(line, of, id)?, index.position(of, id)?));
+        match of {
+            Of::Route | Of::Alignment | Of::AlignmentPoint => true,
+            Of::Jumper | Of::Spacer => false,
+            Of::Structure | Of::Section => {
+                let (Some((old, k0)), Some((new, k1))) = (was, now()) else {
+                    return true;
+                };
+                k0 != k1
+                    || match (old, &new) {
+                        (Item::Structure(a), Item::Structure(b)) => {
+                            a.position != b.position || a.routes != b.routes
+                        }
+                        (Item::Section(a), Item::Section(b)) => !a
+                            .points
+                            .iter()
+                            .map(|p| &p.structure)
+                            .eq(b.points.iter().map(|p| &p.structure)),
+                        _ => true,
+                    }
+            }
+        }
+    })
 }
 
 /// A segment of a route's centreline: (alignment, segment) order, start,
