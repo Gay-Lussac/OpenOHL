@@ -1391,7 +1391,7 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   and the String library's and String shapes' sizes); after Apply a
   target the line's solve misses beyond the rounding is said with the
   value reached; *String builder…* instead of a glyph the fonts lack,
-  with a test that every text's glyphs are in the fonts; the drawings'
+  with a test that no text uses a glyph the fonts lack (▾); the drawings'
   labels inside their drawings and off each other (41 fixed in 31
   drawings), checked without a browser by `tools/check_svg_labels.py`
   in `tools/check.sh`.

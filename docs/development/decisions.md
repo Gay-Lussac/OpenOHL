@@ -43,7 +43,9 @@ of Parts A, B and C).
      text starting with its unit gives it); after Apply, a target the
      line's solve misses beyond the rounding said with the value
      reached; *String builder…* for a ▾ the fonts lack, and a test that
-     every text's glyphs are in the fonts. Tests in
+     no text uses a glyph the fonts lack (the list holds ▾; egui's
+     `has_glyph` misses the fallback fonts, so the fonts are not read
+     glyph by glyph). Tests in
      `tests::table_follow_ups`. ([Tables](../user-guide/tables.md))
   4. **The drawings' labels**: every committed drawing measured in a
      browser (each label's box against the drawing's edge and the other
