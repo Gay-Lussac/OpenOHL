@@ -13,6 +13,7 @@ use crate::model::{self, Sources};
 use crate::selection::Selection;
 
 mod alignments;
+mod analysis_windows;
 mod backgrounds_lines;
 mod building_fields;
 mod calculation_level;

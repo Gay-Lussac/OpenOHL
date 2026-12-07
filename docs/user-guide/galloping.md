@@ -161,6 +161,10 @@ hover; only warnings, *NOT CHECKED* notes, what blocks **Run**
 and the time stay written. Each section's **user guide ↗** opens its part
 of this page.
 
+![The Galloping ellipses window, Setup tab: 1 What it checks, 2 Scope with the weather case, 3 Rules with the parameter file, 4 Model folded, the Run footer](../images/analyses/galloping-setup.png)
+
+*The window as it opens (Setup tab), on the synthetic example line.*
+
 ### 1 What it checks
 
 The question in one line with its (?), and **How it is computed**
@@ -222,6 +226,10 @@ effect:
   previous results. A run stops after five minutes at the latest.
 
 ### The results
+
+![The Galloping ellipses window, Results tab after a run: the verdict and the table of pairs with their clearances](../images/analyses/galloping-results.png)
+
+*The Results tab after a run on the synthetic example line.*
 
 The **verdict** first: red with the number of pairs × methods below the
 requirement, or not checked (since 2026-11-15: never a pass); green when

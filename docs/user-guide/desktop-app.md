@@ -729,20 +729,14 @@ Its **user guide ↗** buttons open that page. The theory:
 
 ### String checks
 
-**Checks › String checks…** (requested 2026-10-24; built, in active development (not approved yet)) checks **every string as solved**, by rules:
-
-- its **load** (axial force) against **its own maximum load** — the max load of the string, else of its string library entry (the Strings table, the string window) — a plain comparison;
-- its **swing** against **its own swing limits** (max swing from vertical, across and along the line, either side) and against those a **rule** gives;
-- the suspension strings' **uplift**: a string that **goes slack**, or (one that may push, a compression limit given) is pushed beyond that limit. Not the geometry: some strings hang upside down by design.
-- a **post insulator**'s ratings (with *load*; 2026-11-14): a fixed post's **cantilever load** — its bending moment at its base (the wires' force at its top, its own wind, the moment of a jumper held in its clamp) over its height — its **compression** and its **tension** along it, each against its rating where given; a braced (hinged) post's compression and tension as solved. See [Post insulators](../theory/post-insulators.md#its-ratings-checked).
-
-- **Rules**, in the shared [rule table](#the-rule-table) (one row each, the selected rule's fields below it): a **name**, its **weather cases** (a tick menu; none: every case), the **strings** (every string, suspension strings, strain strings — the dead ends as the solve treats them: flagged strain, or the string holding the clamp at a section's end), the **voltages** of their sections (none: every voltage), ticks for **load**, **own swing** and **uplift**, and the rule's own **swing limits** (vertical, across, along; ticked: a value in degrees). The window starts with one rule checking the strings' own limits and uplift in every case. **Add rule**, **×** removes one. Every change is kept at once in the project as `<model>.string-rules.ohlr` (`[[string_rule]]` tables, [String rules](terrain.md#string-rules-string_rule)).
-- **Preset** (a dropdown) ([the rule table](#the-rule-table)): the presets of the design-code plugins turned on that hold string rules (or declare `checks = ["strings"]`), then the project's; **Merge** or **Replace** takes only their string rules and the weather cases they name, matched to the project's.
-- **Run** (the footer) solves each weather case of the rules in the background and lists **every limit of every string** per rule and case: the string (a link to its structure), suspension or strain, rule, case, the check, value, limit, where the limit comes from (the string or the rule), **usage %**, **pass** or **fail** — failures first, then the largest usage; **Only violations** (on by default) shows the failures. The verdict comes first (the worst limit). Notes, folded above the table, count the strings without a maximum load or swing limits of their own (not checked). The rule table's last columns are **Checks** and **Strings** in this window. **Export CSV…** writes the rows shown, **Full report (CSV)…** every row with every field. The strings beyond a limit — none: the worst — are **marked** at their wire points in the 3D view, the plan and the profile while the window is open. Results out of date after an edit say so, with **Run again**.
-
-At **calculation level 3** (Line › Criteria › Calculation options: linear stiffness; 2026-11-16) every case is solved rigid and at level 3, and each string keeps the row of the larger usage with both values (its tooltip and the full report); the swing at level 3 is measured from the moved top in the structure's axes as drawn, the structure's tilt at the point left out (said: under wind the structure leans with the string, so the swing from the vertical is the larger there). The notes begin with the level, the structures taken rigid and the largest change against rigid ([Structures in the wire solve](calculation-level.md)).
-
-Without the window: `ohl strings` ([String rules](terrain.md#string-rules-string_rule); `--structures-as linear` for level 3).
+**Checks › String checks…** (built, in active development (not approved
+yet)) checks **every string as solved** in the weather cases of its
+rules: its **load** against its own maximum load, its **swing** against
+its own and the rule's swing limits, the suspension strings' **uplift**,
+and a post insulator's ratings. Every field of a rule, the results column
+by column and what is not on the safe side:
+[String checks](string-checks.md); without the window: `ohl strings`
+([String rules](terrain.md#string-rules-string_rule)).
 
 ## Tables
 
