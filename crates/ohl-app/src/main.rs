@@ -25,6 +25,7 @@ mod bom;
 mod building_fields;
 mod calc_level;
 mod case_groups;
+mod check_ground;
 mod check_help;
 mod check_library;
 mod check_ui;

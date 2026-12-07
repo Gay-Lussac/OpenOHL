@@ -34,7 +34,13 @@
 //! pointcloud_block(id, cloud, cx, cy, class, count, z0,
 //!                  xyz, intensity, returns,  UNIQUE(cloud, cx, cy, class))
 //! pointcloud_lod(block, level, count, z1, xyz,  PRIMARY KEY(block, level))
+//! pointcloud_note(cloud, note, added)         -- optional: made with the first note
 //! ```
+//!
+//! `pointcloud_note` (2026-12-07) keeps what an import warned about (a
+//! coordinate system not given in the files, taken as the project's;
+//! [`Store::add_notes`]); a file without it has no notes, and older builds
+//! ignore it.
 //!
 //! Version 2 added `pointcloud_lod` (the levels of detail; `z1` the
 //! block's highest point). Version 1 files are read as they are — their
@@ -490,6 +496,54 @@ impl Store {
         }
     }
 
+    /// Keeps notes with a cloud (what its import warned about: a
+    /// coordinate system not given in the files, taken as the project's).
+    /// The table `pointcloud_note` is made when the first note is kept
+    /// (an optional table of schema 2: files without it read as before).
+    pub fn add_notes(&self, cloud: &CloudInfo, notes: &[String]) -> Result<(), StoreError> {
+        if notes.is_empty() {
+            return Ok(());
+        }
+        self.conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS pointcloud_note (
+                 cloud INTEGER NOT NULL REFERENCES pointcloud(id) ON DELETE CASCADE,
+                 note TEXT NOT NULL,
+                 added TEXT NOT NULL DEFAULT (datetime('now')))",
+        )?;
+        for n in notes {
+            self.conn.execute(
+                "INSERT INTO pointcloud_note (cloud, note) VALUES (?1, ?2)",
+                params![cloud.id, n],
+            )?;
+        }
+        Ok(())
+    }
+
+    /// The notes kept with a cloud ([`Store::add_notes`]), oldest first.
+    pub fn notes(&self, cloud: &CloudInfo) -> Result<Vec<String>, StoreError> {
+        if !self.has_notes_table()? {
+            return Ok(Vec::new());
+        }
+        let notes = self
+            .conn
+            .prepare("SELECT note FROM pointcloud_note WHERE cloud = ?1 ORDER BY rowid")?
+            .query_map(params![cloud.id], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        Ok(notes)
+    }
+
+    fn has_notes_table(&self) -> Result<bool, StoreError> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'pointcloud_note'",
+                [],
+                |_| Ok(()),
+            )
+            .optional()?
+            .is_some())
+    }
+
     /// Removes a point cloud and its blocks.
     pub fn delete_cloud(&self, name: &str) -> Result<(), StoreError> {
         self.conn
@@ -807,19 +861,85 @@ impl Store {
         chunk_size: f64,
         scale: f64,
         budget: &Budget,
+        progress: impl FnMut(usize, &Path, u64),
+    ) -> Result<(CloudInfo, Stats), StoreError> {
+        self.import_tiles_moved(
+            name,
+            tiles,
+            crs,
+            class_scheme,
+            chunk_size,
+            scale,
+            None,
+            budget,
+            progress,
+        )
+    }
+
+    /// [`Store::import_tiles`], each point first moved by `moved` (e.g. an
+    /// `ohl_crs::Transformation` from the files' coordinate system into
+    /// the project's), in batches of 65 536 points, then rounded to the
+    /// scale.
+    ///
+    /// Cost: that of the import, and ~1 µs per point moved.
+    #[allow(clippy::too_many_arguments)]
+    pub fn import_tiles_moved(
+        &mut self,
+        name: &str,
+        tiles: &[PathBuf],
+        crs: &str,
+        class_scheme: Option<&str>,
+        chunk_size: f64,
+        scale: f64,
+        moved: Option<Move<'_>>,
+        budget: &Budget,
         mut progress: impl FnMut(usize, &Path, u64),
     ) -> Result<(CloudInfo, Stats), StoreError> {
+        const BATCH: usize = 65_536;
         let cloud = self.cloud_for_import(name, crs, class_scheme, chunk_size, scale)?;
         let mut stats = Stats::default();
         for (k, tile) in tiles.iter().enumerate() {
             let mut pending = HashMap::new();
+            let mut batch: Vec<LidarPoint> = Vec::new();
+            let mut failed: Option<String> = None;
+            let mut flush =
+                |batch: &mut Vec<LidarPoint>, pending: &mut HashMap<(i64, i64, u8), Pending>| {
+                    if let Some(m) = moved {
+                        let mut xyz: Vec<[f64; 3]> =
+                            batch.iter().map(|p| [p.x, p.y, p.z]).collect();
+                        if let Err(e) = m(&mut xyz) {
+                            failed.get_or_insert(e);
+                            batch.clear();
+                            return;
+                        }
+                        for (p, q) in batch.iter_mut().zip(xyz) {
+                            [p.x, p.y, p.z] = q;
+                        }
+                    }
+                    for p in batch.drain(..) {
+                        add_pending(pending, &cloud, &p);
+                    }
+                };
             let (_, _, n) = ohl_lidar::for_each_record(
                 std::slice::from_ref(tile),
                 None,
                 budget,
-                |p: &LidarPoint| add_pending(&mut pending, &cloud, p),
+                |p: &LidarPoint| {
+                    if moved.is_none() {
+                        add_pending(&mut pending, &cloud, p);
+                        return;
+                    }
+                    batch.push(*p);
+                    if batch.len() >= BATCH {
+                        flush(&mut batch, &mut pending);
+                    }
+                },
             )
             .map_err(|e| err(e.to_string()))?;
+            flush(&mut batch, &mut pending);
+            if let Some(e) = failed {
+                return Err(err(format!("{}: {e}", tile.display())));
+            }
             self.write_pending(&cloud, pending, Some((tile, n)))?;
             stats.read += 1;
             stats.points_read += n;
@@ -978,6 +1098,13 @@ impl Store {
                  SELECT ?1, path, points, imported FROM pointcloud_source WHERE cloud = ?2",
                 params![target.id, cloud.id],
             )?;
+            if self.has_notes_table()? {
+                self.conn.execute(
+                    "INSERT INTO pointcloud_note (cloud, note, added)
+                     SELECT ?1, note, added FROM pointcloud_note WHERE cloud = ?2 ORDER BY rowid",
+                    params![target.id, cloud.id],
+                )?;
+            }
             self.update_summary(&target)?;
             self.build_lod(&target, budget, |_, _| {})?;
             Ok(())

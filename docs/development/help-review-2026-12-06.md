@@ -551,6 +551,10 @@ review.
    or "LiDAR ground: lowest per 1 m cell") and, for a LiDAR-built ground,
    say NOT ON THE SAFE SIDE with a hint to add a point rule on the ground
    classes; later, a cell option *highest* or *median* for a check ground.
+   **Answered:** Decision (2026-12-06): "Unless it's very critical go
+   ahead with recommendations" — built 2026-12-07
+   ([The ground in the results](../user-guide/terrain-surfaces.md#the-ground-in-the-results));
+   the cell option is ROADMAP U16.
 13. **SAFETY — heights and coordinates are not converted on import.**
    The point cloud's coordinate system is kept as a label; LAS/LAZ,
    survey and TIN files are taken as they are, and the project's height
@@ -561,6 +565,12 @@ review.
    import, read the file's horizontal and vertical systems (LAS 1.4 WKT
    record) and refuse or convert when they differ from the project's,
    warning when the file names none.
+   **Answered:** Decision (2026-12-06), as recommended — built
+   2026-12-07: read from the WKT record or the GeoTIFF keys; another
+   system refused (converted within one datum when asked), other
+   heights refused, none given warned in the result and the cloud's
+   notes; surface and survey imports warned
+   ([The files' coordinate systems](../user-guide/lidar-points.md#the-files-coordinate-systems)).
 14. **Sources of the terrain theory.** The ASPRS LAS 1.4 specification,
     the LandXML schema, the world-file convention and the EPSG / IOGP
     guidance notes are not in the reference library, so the theory
@@ -574,7 +584,14 @@ review.
 16. **Imported surfaces with overlapping triangles** are kept (two
     heights at one place). *Recommendation*:
     refuse or report overlapping triangles at import.
+    **Answered:** Decision (2026-12-06), as recommended — built
+    2026-12-07: reported at import (how many, where), refused when the
+    heights differ by more than 1 cm
+    ([Overlapping triangles](../theory/terrain.md#overlapping-triangles)).
 17. **"Only around the line" of the LAS export** is the rectangle round
     the structures, not a band along the spans: an angled line exports
     far more than needed. *Recommendation*: keep it (simple and never
     too little), say it in the window's note.
+    **Answered:** Decision (2026-12-06), as recommended — kept, said in
+    the window's note and on [Export LAS/LAZ](../user-guide/lidar-points.md#export-laslaz)
+    (2026-12-07).

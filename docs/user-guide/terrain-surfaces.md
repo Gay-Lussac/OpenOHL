@@ -48,7 +48,10 @@ The surfaces kept in the project, one row each. Over the table:
 **Keep the ground shown as a surface** (offered when there is a ground
 but no active surface): keeps the ground built when the model opened
 (from the LiDAR or a survey file) as the surface *ground*, so the next
-opening reads it instead of building it again.
+opening reads it instead of building it again. A ground built from the
+LiDAR keeps its source (*LiDAR classes 2, 1 m cells, sides ≤ 50 m, near
+the line*), so the clearance results still say it was built from LiDAR
+([The ground in the results](#the-ground-in-the-results)).
 
 ## Import ground data
 
@@ -70,7 +73,27 @@ there is none.**
 | Terrain plugins | as they say | e.g. `plugins/examples/esri-grid` (ESRI ASCII grids, `.asc`) |
 
 A file is taken in the project's coordinate system and height datum, as
-it is. How each format is read: [Imported surfaces](../theory/terrain.md#imported-surfaces).
+it is: these formats carry no coordinate system, so every import says
+under the window *name: coordinate system not given in the file — taken
+as the project's* (check that the file is in the project's system and
+heights before using it: [Heights](../theory/terrain.md#heights)).
+
+**Triangles that overlap in plan** (two heights at one place: a bridge
+deck over the ground, a mesh folded on itself, a triangle given twice)
+are looked for at every import of a finished mesh (LandXML, OBJ, a
+plugin's):
+
+- heights within 1 cm of each other where they overlap: the surface is
+  kept and the import says how many pairs and where (*3 pairs of
+  triangles overlap in plan (two heights at one place; heights up to
+  0.004 m apart), e.g. at 2600120.5, 1200433.0 — kept: the heights
+  agree within 1 cm*);
+- heights more than 1 cm apart: **refused** with the same words and the
+  number of such pairs — the ground there would be taken from one of
+  them. Remove the triangles above the ground and import it again.
+
+Survey points are triangulated and never overlap. How each format is
+read: [Imported surfaces](../theory/terrain.md#imported-surfaces).
 
 ## Build from LiDAR
 
@@ -93,6 +116,30 @@ LiDAR points.*, without a point cloud.
 ![Ground points from above with a gap: with a longest side of 50 m there is no ground across it, with 10 000 m it is spanned by long triangles](../images/terrain/longest-side.svg)
 
 ![The corridor: a band of the corridor half width round every span's chord; only the points inside it are read](../images/terrain/near-the-line.svg)
+
+## The ground in the results
+
+Every clearance result measured to the ground names it, above its table
+(Checks › Ground clearances › Vertical clearances and Radial clearances,
+and the Clearances window of a rule file):
+
+- *Ground: terrain surface "survey 2026"* — the surface of the checks,
+  else your active surface;
+- *Ground of rule "Road": terrain surface "road TIN"* — a rule's own
+  surface;
+- *Ground: survey file ground.csv* — a survey file given at start;
+- *Ground: LiDAR ground: lowest point per 1 m cell (classes 2, within
+  60 m of the spans)* — built from the LiDAR when the model opened; a
+  stored surface built from LiDAR says *(built from LiDAR: lowest point
+  per 1 m cell)*.
+
+A ground built from LiDAR adds, in the not-safe colour, **Ground — NOT
+ON THE SAFE SIDE**: what it leaves out (the other points of each cell,
+ground narrower than a cell), why it can be unsafe (a clearance to it
+can be larger than to the ground points by up to their spread in a
+cell) and what makes it safe (a rule to the LiDAR points of the ground
+classes, which reads every stored point, or a terrain surface checked by
+the surveyor). [Theory](../theory/terrain.md#the-lowest-point-of-each-cell)
 
 ## Under the sections
 
