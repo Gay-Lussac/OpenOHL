@@ -445,7 +445,9 @@ impl<'a> Names<'a> {
         let mut by_joint = std::collections::HashMap::with_capacity(plates.len());
         let mut paired = std::collections::HashMap::new();
         for (k, p) in plates.iter().enumerate() {
-            by_joint.entry((p.id.as_str(), p.joint.as_str())).or_insert(k);
+            by_joint
+                .entry((p.id.as_str(), p.joint.as_str()))
+                .or_insert(k);
             if let Some(q) = &p.paired {
                 paired
                     .entry((p.joint.as_str(), q.member.as_str(), q.plate.as_str()))

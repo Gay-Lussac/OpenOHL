@@ -207,7 +207,12 @@ fn the_index_reads_as_the_lists_do() {
         ends += same_reading(&model, &file);
         let mut probe = model.clone();
         read_connections(&mut probe, &file, &BoltLibrary::default()).unwrap();
-        for e in probe.members.iter().flat_map(|m| m.design.ends.iter()).flatten() {
+        for e in probe
+            .members
+            .iter()
+            .flat_map(|m| m.design.ends.iter())
+            .flatten()
+        {
             match e.onto {
                 Some(Onto::Member(_)) => onto_kinds[0] += 1,
                 Some(Onto::Plate { .. }) if e.paired.is_some() => onto_kinds[1] += 1,

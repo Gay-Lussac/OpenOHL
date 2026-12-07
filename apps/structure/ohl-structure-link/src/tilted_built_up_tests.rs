@@ -147,8 +147,7 @@ fn tilted_onto_built_up() -> Vec<String> {
             for tilt in [-0.06, 0.06] {
                 let far = [0, 1, 2].map(|k| {
                     let p = [2.0, 0.0, 2.0][k];
-                    ((p + 1.5 * su * q.axes[u][k] + 0.6 * q.axes[0][k] + tilt * q.axes[n][k])
-                        * 1e4)
+                    ((p + 1.5 * su * q.axes[u][k] + 0.6 * q.axes[0][k] + tilt * q.axes[n][k]) * 1e4)
                         .round()
                         / 1e4
                 });
@@ -156,9 +155,13 @@ fn tilted_onto_built_up() -> Vec<String> {
                     let text = joint(far, roll);
                     let off = run(&text, &settings(false));
                     let o = off.joints.iter().find(|o| o.joint == "N").unwrap();
-                    let said = o.plan.left.iter().chain(&o.hand).chain(&o.plan.notes).any(|h| {
-                        h.contains("bolts onto one of its angles not given yet")
-                    });
+                    let said = o
+                        .plan
+                        .left
+                        .iter()
+                        .chain(&o.hand)
+                        .chain(&o.plan.notes)
+                        .any(|h| h.contains("bolts onto one of its angles not given yet"));
                     if said && !o.plan.ends.iter().any(|e| e.member == "R") {
                         out.push(text);
                     }
@@ -176,7 +179,10 @@ fn tilted_onto_built_up() -> Vec<String> {
 #[test]
 fn a_tilted_end_on_a_built_up_angle_gets_a_held_bent_plate() {
     let texts = tilted_onto_built_up();
-    assert!(!texts.is_empty(), "no invented joint leaves R for its plate's holding bolts");
+    assert!(
+        !texts.is_empty(),
+        "no invented joint leaves R for its plate's holding bolts"
+    );
     let mut laid = 0;
     for text in &texts {
         let r = run(text, &settings(true));
@@ -206,7 +212,10 @@ fn a_tilted_end_on_a_built_up_angle_gets_a_held_bent_plate() {
             pd.notes
         );
     }
-    eprintln!("question 60 on the invented joint: {laid} of {} laid out", texts.len());
+    eprintln!(
+        "question 60 on the invented joint: {laid} of {} laid out",
+        texts.len()
+    );
     assert!(laid > 0, "no tilted end laid out on a held plate");
 }
 
