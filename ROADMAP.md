@@ -6362,6 +6362,13 @@ only where it helps):
     joints → 397 at 167, processor time 7.5 % more. A whole joint is
     still lost: the two rules stay off (open question 63). No file
     format, check, core, interface or plugin rule changed.
+  - [x] (2026-12-07) **The test that keeps a turn, read without the
+    growth (question 63)** — built and measured, **not kept**
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-test-that-keeps-a-turn-read-without-the-growth-question-63)):
+    with the two rules, joints whole 4 093 → 4 083 (29 gained, 39 lost)
+    at 5.1 % more processor time — the turns it keeps are written with
+    the growth all the same. The code as before; the two rules stay off
+    (open question 64: a guard for the growth).
   - [x] (2026-12-05) **Question 41 (b), first step: a grown plate kept
     to the side that is clear** — in active development, not approved
     yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-grown-plate-kept-to-the-side-that-is-clear-question-41-b-first-step);
@@ -7946,6 +7953,31 @@ only where it helps):
       > `turns_without_growth` only if no whole joint is lost against the
       > defaults and the time stays within a tenth; `grown_clear` stays
       > off.
+
+      **Built and measured 2026-12-07, not kept**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-test-that-keeps-a-turn-read-without-the-growth-question-63)):
+      where the plans with the growth lay out no end of a turned member,
+      its joints planned once more without the growth and the turn kept
+      where those plans lay out an end of it. With the two rules, against
+      the defaults in one sitting: joints whole 4 093 → 4 083 (29 gained,
+      **39 lost**), processor time 5.1 % more; against the test as before
+      37 whole joints lost, none gained (78 turns more kept, written with
+      the growth all the same, so nothing laid out at their joints). The
+      code is as before; the two rules stay off by default.
+  64. **The joints of a turn chosen without the growth planned without
+      it?** (asked 2026-12-07.) Question 63 showed that keeping a turn
+      because the plans without the growth lay out an end of it loses
+      whole joints when its joints are still planned with the growth. The
+      run's guards (L15, L20, the lap, decision 31) plan a joint again
+      without a rule where it lays out fewer ends with the rule than
+      without; the growth of question 41 (b)'s two rules has no such
+      guard. **Open — Recommended:** a guard for the growth as for the
+      others — a joint the two rules change that lays out fewer ends after
+      writing than its plan without them (or as many on more plates)
+      planned again without them — behind its own setting, off by
+      default, measured with the two rules; the two rules turned on only
+      if then no whole joint is lost against the defaults and the time
+      stays within a tenth.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not

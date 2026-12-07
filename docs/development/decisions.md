@@ -33,7 +33,16 @@ of Parts A, B and C).
   are now weighed; measured; the two rules (`hold_grown_wide`,
   `short_grown`) turned on by default, with `turns_without_growth`, only
   if then no whole joint is lost against the defaults and the time stays
-  within a tenth; `grown_clear` stays off.
+  within a tenth; `grown_clear` stays off. **Built and measured
+  2026-12-07, not kept**: where the plans with the growth lay out no end
+  of a turned member, its joints planned once more without the growth
+  and the turn kept where those plans lay out an end of it. With the two
+  rules, against the defaults in one sitting on the eight private towers:
+  joints whole 4 093 → 4 083 (29 gained, 39 lost), processor time 5.1 %
+  more; against the test as before 37 whole joints lost, none gained — the
+  turns it keeps are written with the growth all the same, with nothing
+  laid out at their joints. The code is as before; the two rules stay off
+  by default; a guard for the growth is open question 64.
 
 ## 2026-12-06 (stations: an alignment's start station, station equations and an alignment reversed; O35)
 

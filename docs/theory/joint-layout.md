@@ -8754,6 +8754,43 @@ default**; `grown_clear` stays off (it loses more than it gains).
 `turns_without_growth` stays on: it changes nothing while the two rules
 are off, and with them it is the better weighing.
 
+### The test that keeps a turn, read without the growth (question 63)
+
+**Decision (2026-12-06):** "Unless it's very critical go ahead with
+recommendations" — the test that keeps a member's turn only where an end
+of it is laid out reads the plans without the growth too, as the turns
+are weighed; measured; the two rules on by default only if then no whole
+joint is lost against the defaults and the time stays within a tenth.
+Built and measured 2026-12-07; **not kept**.
+
+As built for the measurement: where the plans with the growth lay out no
+end of a turned member, its joints were planned once more without the
+growth (with the run's guard as it stood, recording nothing), and the
+turn was kept where those plans lay out an end of it.
+
+**Measured** on the eight private towers with the two rules, against the
+defaults in one sitting (the defaults' 24 files the same byte for byte):
+joints whole 4 093 → 4 083 (29 gained, **39 lost**); 291 joints better
+and 80 worse; joints written 5 876 → 5 930; ends laid out 14 361 →
+14 633; plates 6 080 → 6 210; clashes left after writing 335 at 145
+joints → 397 at 167; processor time 5.1 % more. Against the two rules
+with the test as before (4 120 whole, the other sitting): 37 whole
+joints lost, none gained; 78 turns more kept (547 refused, 625 before).
+
+**Why:** a turn kept because the plans without the growth lay out an end
+of it is written with the growth all the same — and those plans lay out
+no end of it there. The member then lies turned with nothing laid out
+at its joints, where with the test as before it went back to its roll
+and its neighbours were planned for that. The two joints of question 41
+(b)'s second step stay lost too (the turn kept, its joints still planned
+with the growth). Reading the test without the growth only helps where
+the joints of such a turn are also planned without the growth (open
+question 64 of the roadmap).
+
+**Result:** the reading is not kept (the code as before); the two rules
+`hold_grown_wide` and `short_grown` stay **off by default**, `grown_clear`
+off, `turns_without_growth` on.
+
 ### A plate bent round an angle of a built-up member (question 50 (a))
 
 (Built 2026-12-05, in active development, not approved yet.
