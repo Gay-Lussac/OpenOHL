@@ -140,6 +140,9 @@ fn section(ui: &mut egui::Ui, title: &str, about: &str, add: impl FnOnce(&mut eg
         });
 }
 
+/// The page and section its **Terrain surfaces (TIN): user guide ↗** opens.
+pub const HELP: (&str, &str) = ("user-guide/terrain-surfaces", "terrain-surfaces-tin");
+
 /// Building a surface from the LiDAR ground classes.
 #[derive(Debug, Clone)]
 pub struct LidarBuild {
@@ -457,6 +460,7 @@ impl SurfacesWindow {
                     .small()
                     .weak(),
                 );
+                crate::help::guide_button(ui, "Terrain surfaces (TIN)", HELP);
                 if !is_project {
                     ui.colored_label(
                         ui.visuals().error_fg_color,

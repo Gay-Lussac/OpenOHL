@@ -900,6 +900,10 @@ pub(super) const SURVEY_GROUPS: [(&str, &[&str]); 6] = [
 /// Height of the class list of the survey window, points (it scrolls).
 pub(super) const SURVEY_LIST_HEIGHT: f32 = 340.0;
 
+/// The page and section the **Survey data display options: user guide ↗**
+/// opens.
+pub const SURVEY_HELP: (&str, &str) = ("user-guide/lidar-points", "survey-data-display-options");
+
 /// What the "Survey data display options" window changes, kept there
 /// until applied: reloading the points at every tick lagged, and a drag
 /// over several classes missed some of them.
@@ -952,6 +956,7 @@ pub(super) fn survey_window(ctx: &egui::Context, r: &mut Ready) {
         .show(ctx, |ui| {
             // The shared spacing (decided 2026-10-27).
             ui.spacing_mut().item_spacing = crate::check_help::ITEM_SPACING;
+            crate::help::guide_button(ui, "Survey data display options", SURVEY_HELP);
             ui.horizontal(|ui| {
                 ui.label("Classes shown:");
                 if ui.button("All").clicked() {

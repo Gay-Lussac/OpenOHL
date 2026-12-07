@@ -498,6 +498,17 @@ fn is_ecw(p: &Path) -> bool {
     p.extension().is_some_and(|e| e.eq_ignore_ascii_case("ecw"))
 }
 
+/// The page and section the **Import orthophotos or maps: user guide ↗**
+/// opens.
+pub const IMAGES_HELP: (&str, &str) = ("user-guide/backgrounds", "import-orthophotos-or-maps");
+/// The page and section the **Import DXF drawing: user guide ↗** opens.
+pub const DRAWING_HELP: (&str, &str) = ("user-guide/backgrounds", "import-dxf-drawing");
+/// The page and section the **Remove backgrounds: user guide ↗** opens.
+pub const REMOVE_HELP: (&str, &str) = ("user-guide/backgrounds", "remove-backgrounds");
+/// The page and section the Backgrounds menu's **Backgrounds: user guide
+/// ↗** opens.
+pub const MENU_HELP: (&str, &str) = ("user-guide/backgrounds", "the-backgrounds-menu");
+
 /// File › Import › Orthophotos or maps.
 #[derive(Debug, Clone)]
 pub struct ImageImport {
@@ -754,6 +765,7 @@ impl Windows {
                          copied into the project as tiles with a zoom pyramid and drawn under \
                          the plan view.",
                     );
+                    crate::help::guide_button(ui, "Import orthophotos or maps", IMAGES_HELP);
                     ui.horizontal(|ui| {
                         ui.label("They are");
                         let before = w.kind;
@@ -920,6 +932,7 @@ impl Windows {
                          at their own heights — drawn in the plan view and in the 3D view (texts \
                          in plan only). Kept in the project.",
                     );
+                    crate::help::guide_button(ui, "Import DXF drawing", DRAWING_HELP);
                     ui.horizontal(|ui| {
                         if ui.button("Choose a DXF file…").clicked()
                             && let Some(p) = rfd::FileDialog::new()
@@ -1024,6 +1037,7 @@ impl Windows {
                 .open(&mut open)
                 .default_width(420.0)
                 .show(ctx, |ui| {
+                    crate::help::guide_button(ui, "Remove backgrounds", REMOVE_HELP);
                     let bg = &model.backgrounds;
                     if bg.is_empty() {
                         ui.label("The project has no backgrounds.");
@@ -1246,4 +1260,6 @@ pub fn menu(ui: &mut egui::Ui, r: &mut crate::app::Ready) {
             }
         }
     }
+    ui.separator();
+    crate::help::guide_button(ui, "Backgrounds", MENU_HELP);
 }
