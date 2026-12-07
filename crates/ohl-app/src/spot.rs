@@ -378,7 +378,12 @@ impl SpotWindow {
                                     let c = &rp.problem.candidates[p.candidate];
                                     let span = s.spans.get(k);
                                     ui.label(format!("{}", k + 1));
-                                    ui.label(format!("{:.1}", p.station));
+                                    // As shown along the route (its start
+                                    // station and equations).
+                                    ui.label(format!(
+                                        "{:.1}",
+                                        rp.route.stationing.shown(p.station)
+                                    ));
                                     ui.label(&c.structure_type);
                                     ui.label(c.extension.as_deref().unwrap_or(""));
                                     ui.label(format!("{:.1}", p.angle_deg));

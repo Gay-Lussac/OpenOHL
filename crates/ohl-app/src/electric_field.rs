@@ -690,9 +690,11 @@ impl ElectricFieldWindow {
             rows.push(ResultRow {
                 kind: "Cut",
                 place: format!(
-                    "{} at {:.0} m{} (span {}–{})",
+                    "{} at station {:.0} m{} (span {}–{})",
                     c.alignment,
-                    c.station,
+                    // As shown along the alignment (its start station and
+                    // equations).
+                    model.line.stationing_of(&c.alignment).shown(c.station),
                     if c.angle_point { ", angle point" } else { "" },
                     c.from,
                     c.to
