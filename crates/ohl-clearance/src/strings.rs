@@ -11,9 +11,11 @@
 //! strain or all; the voltages of their sections), and what is checked:
 //!
 //! - **load**: the string's axial force (tension) against **its own
-//!   maximum load** (`max_load`, the string's, else its insulator's; a
-//!   plain comparison). A string without one is not checked (counted in
-//!   the notes).
+//!   maximum load** (`max_load`, the string's, else its insulator's)
+//!   divided by the rule's **strength factor** (`strength_factor`,
+//!   decided 2026-12-06; none: 1, the rating as given, and every result
+//!   says so — [`StringReport::strength_warning`]). A string without one
+//!   is not checked (counted in the notes).
 //! - **swing**: its swing as solved (from straight down; across and
 //!   along the line in its structure's axes, either side) against **its
 //!   own swing limits** where it has them, and against the rule's own
@@ -31,7 +33,8 @@
 //!   middle, the jumpers' moment on its clamp; [`ohl_line::post::PostLoad`]),
 //!   its **compression** and its **tension** (`max_load`) along it. A
 //!   hinged (braced) post: its axial force as solved, against its
-//!   compression and tension ratings (no uplift row: it may push).
+//!   compression and tension ratings (no uplift row: it may push). Each
+//!   rating divided by the rule's strength factor, as the load.
 //!
 //! Every string at every point of every section is checked in each case
 //! of the rule ([`check`]): the value, the limit, the usage (value /
@@ -124,6 +127,13 @@ pub struct StringRule {
     /// Check suspension strings for uplift (going slack, or pushed beyond
     /// their compression limit).
     pub uplift: bool,
+    /// The partial factor on the strings' and posts' mechanical ratings
+    /// (γM, decided 2026-12-06; optional data): every force limit — the
+    /// maximum load, a post's cantilever, compression and tension ratings,
+    /// a string's compression limit for uplift — is the rating divided by
+    /// it. None: 1, the ratings as given (said in the results:
+    /// [`StringReport::strength_warning`]). At least 1.
+    pub strength_factor: Option<f64>,
 }
 
 impl StringRule {
@@ -142,7 +152,13 @@ impl StringRule {
             max_swing_across_deg: None,
             max_swing_along_deg: None,
             uplift: true,
+            strength_factor: None,
         }
+    }
+
+    /// The strength factor applied: the rule's, else 1.
+    pub fn factor(&self) -> f64 {
+        self.strength_factor.unwrap_or(1.0)
     }
 
     /// Whether it applies to weather case `case`.
@@ -169,6 +185,15 @@ impl StringRule {
 
     /// What is wrong with it (none: nothing).
     pub fn problem(&self) -> Option<String> {
+        if self
+            .strength_factor
+            .is_some_and(|f| !(f.is_finite() && f >= 1.0))
+        {
+            return Some(format!(
+                "\"{}\": a strength factor must be at least 1",
+                self.name
+            ));
+        }
         let bad = self
             .own_swings()
             .any(|(_, v)| !(v.is_finite() && v > 0.0 && v <= 180.0));
@@ -188,7 +213,10 @@ impl StringRule {
     pub fn describe_checks(&self) -> String {
         let mut parts = Vec::new();
         if self.load {
-            parts.push("load".to_owned());
+            parts.push(match self.strength_factor {
+                Some(f) => format!("load (ratings / {f})"),
+                None => "load".to_owned(),
+            });
         }
         let mut swing = Vec::new();
         if self.swing {
@@ -241,6 +269,9 @@ impl StringRule {
                 let _ = writeln!(t, "{k} = {v:?}");
             }
         }
+        if let Some(f) = self.strength_factor {
+            let _ = writeln!(t, "strength_factor = {f:?}");
+        }
         t
     }
 }
@@ -274,6 +305,8 @@ pub(crate) struct RawStringRule {
     max_swing_along_deg: Option<f64>,
     #[serde(default = "yes")]
     uplift: bool,
+    #[serde(default)]
+    strength_factor: Option<f64>,
 }
 
 impl RawStringRule {
@@ -294,6 +327,7 @@ impl RawStringRule {
             max_swing_across_deg: self.max_swing_across_deg,
             max_swing_along_deg: self.max_swing_along_deg,
             uplift: self.uplift,
+            strength_factor: self.strength_factor,
         };
         match rule.problem() {
             Some(e) => Err(format!("string rule {e}")),
@@ -394,8 +428,9 @@ pub struct StringRow {
     /// The value: the force, N (tension positive), or the swing, degrees
     /// (its magnitude); uplift: the force.
     pub value: f64,
-    /// The limit: N or degrees; uplift: 0 (failing: slack, or pushed
-    /// beyond the compression it may take).
+    /// The limit: N or degrees — a force limit is the rating divided by
+    /// the rule's strength factor ([`StringRule::factor`]); uplift: 0
+    /// (failing: slack, or pushed beyond the compression it may take).
     pub limit: f64,
     /// Value / limit; uplift: 1 when slack or beyond (else 0).
     pub usage: f64,
@@ -515,6 +550,37 @@ pub struct StringReport {
 }
 
 impl StringReport {
+    /// The warning shown above every result while a rule checks a force
+    /// against a rating with no strength factor (decided 2026-12-06):
+    /// "NOT ON THE SAFE SIDE — no strength factor …" naming those rules;
+    /// none when every force row's rule has one (or nothing is a force).
+    pub fn strength_warning(&self, rules: &[StringRule]) -> Option<String> {
+        let mut names: Vec<&str> = Vec::new();
+        for r in &self.rows {
+            let rated = matches!(
+                r.measure,
+                Measure::Load | Measure::Cantilever | Measure::Compression
+            );
+            let Some(rule) = rules.get(r.rule) else {
+                continue;
+            };
+            if rated && rule.strength_factor.is_none() && !names.contains(&rule.name.as_str()) {
+                names.push(&rule.name);
+            }
+        }
+        if names.is_empty() {
+            return None;
+        }
+        let names: Vec<String> = names.iter().map(|n| format!("\"{n}\"")).collect();
+        Some(format!(
+            "NOT ON THE SAFE SIDE — no strength factor ({}): the loads are compared with the \
+             strings' and posts' ratings as given (factor 1). EN 50341-1:2001, 10.7 asks a \
+             partial factor of at least 2.0 on an insulator's specified mechanical failing \
+             load: give the rule its strength factor, or ratings already divided by it.",
+            names.join(", ")
+        ))
+    }
+
     /// The rows beyond their limit.
     pub fn failures(&self) -> impl Iterator<Item = &StringRow> {
         self.rows.iter().filter(|r| !r.pass)
@@ -541,13 +607,13 @@ impl StringReport {
         use std::fmt::Write;
         let q = ohl_core::text::csv_field;
         let mut out = String::from(
-            "rule,case,structure,string,kind,section,point,measure,limit_from,value,limit,unit,usage_pct,status,x,y,z\n",
+            "rule,case,structure,string,kind,section,point,measure,limit_from,strength_factor,value,limit,unit,usage_pct,status,x,y,z\n",
         );
         for r in &self.rows {
             let unit = if r.measure.is_force() { "N" } else { "deg" };
             let _ = writeln!(
                 out,
-                "{},{},{},{},{},{},{},{},{},{:.2},{:.2},{unit},{:.2},{},{:.3},{:.3},{:.3}",
+                "{},{},{},{},{},{},{},{},{},{},{:.2},{:.2},{unit},{:.2},{},{:.3},{:.3},{:.3}",
                 q(&rules[r.rule].name),
                 q(&crate::calculation::label(&r.case, r.calculation)),
                 q(&r.structure),
@@ -559,6 +625,12 @@ impl StringReport {
                 match r.source {
                     Source::String => "string",
                     Source::Rule => "rule",
+                },
+                // The factor the rating was divided by (force limits).
+                if r.measure.is_force() && r.measure != Measure::Uplift {
+                    format!("{:?}", rules[r.rule].factor())
+                } else {
+                    String::new()
                 },
                 r.value,
                 r.limit,
@@ -675,15 +747,18 @@ pub fn check(
                                 levels: None,
                                 level: 2,
                             };
+                        // The ratings divided by the rule's strength
+                        // factor (none: 1).
+                        let gm = rule.factor();
                         if rule.load {
                             match st.limits.max_load {
                                 Some(max) if max > 0.0 => rows.push(row(
                                     Measure::Load,
                                     Source::String,
                                     st.force,
-                                    max,
-                                    st.force / max,
-                                    st.force <= max,
+                                    max / gm,
+                                    st.force * gm / max,
+                                    st.force * gm <= max,
                                 )),
                                 _ => {
                                     no_load.insert(key.clone());
@@ -730,9 +805,9 @@ pub fn check(
                                     Measure::Compression,
                                     Source::String,
                                     c,
-                                    max,
-                                    c / max,
-                                    c <= max,
+                                    max / gm,
+                                    c * gm / max,
+                                    c * gm <= max,
                                 ));
                             }
                             // A pivoting post's hinge holding it by
@@ -756,15 +831,24 @@ pub fn check(
                                     Measure::Cantilever,
                                     Source::String,
                                     c,
-                                    max,
-                                    c / max,
-                                    c <= max,
+                                    max / gm,
+                                    c * gm / max,
+                                    c * gm <= max,
                                 ));
                             }
                             continue;
                         }
                         if rule.uplift && !st.strain {
-                            let fails = st.slack || st.over;
+                            // Pushed beyond its compression limit divided
+                            // by the strength factor (the solve's flag is
+                            // the limit as given).
+                            let over = st.over
+                                || line
+                                    .structure(&structure)
+                                    .and_then(|s| s.string(&st.label))
+                                    .and_then(|x| x.compression)
+                                    .is_some_and(|c| -st.force * gm > c);
+                            let fails = st.slack || over;
                             rows.push(row(
                                 Measure::Uplift,
                                 Source::String,
@@ -819,6 +903,7 @@ pub fn check(
                     let Some(max) = rating.filter(|r| *r > 0.0) else {
                         continue;
                     };
+                    let gm = rule.factor();
                     rows.push(StringRow {
                         rule: k,
                         case: (*case).to_owned(),
@@ -831,9 +916,9 @@ pub fn check(
                         measure,
                         source: Source::String,
                         value,
-                        limit: max,
-                        usage: value / max,
-                        pass: value <= max,
+                        limit: max / gm,
+                        usage: value * gm / max,
+                        pass: value * gm <= max,
                         at: p.top,
                         levels: None,
                         level: 2,
@@ -859,6 +944,13 @@ pub fn check(
                 rule.name
             ));
             continue;
+        }
+        if let Some(f) = rule.strength_factor.filter(|_| rule.load) {
+            report.notes.push(format!(
+                "\"{}\": strength factor {f}: every load limit is the rating divided by it \
+                 (the maximum loads, the posts' ratings, the compression limits for uplift)",
+                rule.name
+            ));
         }
         if !no_load.is_empty() {
             report.notes.push(format!(
@@ -1103,6 +1195,13 @@ mod tests {
         assert!(set.is_for(PresetCheck::Strings));
         let back = RuleSet::parse(&set.to_toml()).unwrap();
         assert_eq!(back.string_rules, set.string_rules);
+        // Without a strength factor: none read (1), the file version 1
+        // as before (2026-12-06).
+        assert!(set.string_rules.iter().all(|r| r.strength_factor.is_none()));
+        assert_eq!(
+            set.written_version(),
+            crate::rules::BEFORE_TO_GROUND_VERSION
+        );
         for bad in [
             "strings = \"pin\"",
             "max_swing_deg = 0.0",
@@ -1200,5 +1299,156 @@ mod tests {
             "{:?}",
             r.notes
         );
+    }
+
+    /// The strength factor (decided 2026-12-06), with INVENTED ratings
+    /// (not from any code): without one every force row is compared with
+    /// the rating as given and the results warn "NOT ON THE SAFE SIDE";
+    /// with 2.0 every force limit halves — a string loaded between half
+    /// its rating and its rating passes without and fails with it, the
+    /// post's cantilever likewise — the swing rows unchanged, no warning,
+    /// a note saying the factor; below 1 refused.
+    #[test]
+    fn the_strength_factor_divides_every_rating() {
+        let mut line = example();
+        let still = WeatherCase::still("still", Temperature::from_celsius(10.0));
+        let a = solved(&line, &still);
+        // The first suspension string's force; its rating 1.5 times that.
+        let st = a
+            .iter()
+            .flat_map(|s| s.strings.iter().flatten())
+            .find(|s| !s.strain && s.force > 0.0)
+            .unwrap()
+            .clone();
+        for s in &mut line.structures {
+            for x in &mut s.strings {
+                if x.label == st.label {
+                    x.max_load = Some(1.5 * st.force);
+                }
+            }
+        }
+        let a = solved(&line, &still);
+        let plain = StringRule::blank("plain");
+        let factored = StringRule {
+            strength_factor: Some(2.0),
+            max_swing_deg: Some(45.0),
+            ..StringRule::blank("factored")
+        };
+        let rules = [
+            StringRule {
+                max_swing_deg: Some(45.0),
+                ..plain.clone()
+            },
+            factored.clone(),
+        ];
+        let r = check(
+            &line,
+            &[("still", None, &a)],
+            &[],
+            &rules,
+            &Default::default(),
+        );
+        let load = |rule: usize| {
+            r.rows
+                .iter()
+                .find(|x| {
+                    x.rule == rule
+                        && x.measure == Measure::Load
+                        && x.string == st.label
+                        && (x.value - st.force).abs() < 1e-6
+                })
+                .unwrap()
+                .clone()
+        };
+        let (p, f) = (load(0), load(1));
+        assert!(p.pass && (p.limit - 1.5 * st.force).abs() < 1e-6, "{p:?}");
+        assert!((p.usage - 1.0 / 1.5).abs() < 1e-9);
+        assert!(!f.pass && (f.limit - 0.75 * st.force).abs() < 1e-6, "{f:?}");
+        assert!((f.usage - 2.0 / 1.5).abs() < 1e-9);
+        // The swing rows: the same in both rules.
+        let swing = |rule: usize| -> Vec<(f64, f64)> {
+            r.rows
+                .iter()
+                .filter(|x| x.rule == rule && x.measure == Measure::Swing)
+                .map(|x| (x.value, x.limit))
+                .collect()
+        };
+        assert_eq!(swing(0), swing(1));
+        // The warning names the rule without a factor only.
+        let w = r.strength_warning(&rules).unwrap();
+        assert!(
+            w.starts_with("NOT ON THE SAFE SIDE") && w.contains("\"plain\""),
+            "{w}"
+        );
+        assert!(!w.contains("\"factored\""), "{w}");
+        assert!(r.strength_warning(&rules[1..]).is_none());
+        assert!(
+            r.notes
+                .iter()
+                .any(|n| n.contains("\"factored\": strength factor 2")),
+            "{:?}",
+            r.notes
+        );
+        // The CSV gives the factor of each force row.
+        let csv = r.csv(&rules);
+        assert!(
+            csv.lines()
+                .next()
+                .unwrap()
+                .contains("limit_from,strength_factor,value")
+        );
+        assert!(
+            csv.lines()
+                .any(|l| l.starts_with("factored,") && l.contains(",string,2.0,"))
+        );
+        assert!(
+            csv.lines()
+                .any(|l| l.starts_with("plain,") && l.contains(",string,1.0,"))
+        );
+        // A post's ratings likewise.
+        let post = on_a_post();
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let library = ohl_cables::Library::load(&root.join("libraries/cables")).unwrap();
+        let mut windy = WeatherCase::still("wind", Temperature::from_celsius(10.0));
+        windy.wind_pressure = Stress::from_pascals(500.0);
+        let shapes = solved(&post, &windy);
+        let loads = ohl_line::post::post_loads(&post, &library, &windy, &shapes);
+        let mut post = post;
+        // A cantilever rating 1.5 times its load.
+        post.structures[1].strings[0].cantilever_load = Some(1.5 * loads[0].cantilever());
+        let cantilever = |rule: &StringRule| {
+            check(
+                &post,
+                &[("wind", None, &shapes)],
+                &[("wind", None, &loads)],
+                std::slice::from_ref(rule),
+                &Default::default(),
+            )
+            .rows
+            .into_iter()
+            .find(|x| x.measure == Measure::Cantilever)
+            .unwrap()
+        };
+        assert!(cantilever(&plain).pass);
+        let c = cantilever(&factored);
+        assert!(
+            !c.pass && (c.limit - 0.75 * loads[0].cantilever()).abs() < 1e-6,
+            "{c:?}"
+        );
+        // Read and written back; refused below 1.
+        let set = RuleSet {
+            string_rules: vec![factored.clone()],
+            ..RuleSet::default()
+        };
+        assert_eq!(set.written_version(), crate::rules::RULE_FILE_VERSION);
+        let text = set.to_toml();
+        assert!(text.contains("strength_factor = 2.0"), "{text}");
+        assert_eq!(RuleSet::parse(&text).unwrap().string_rules, vec![factored]);
+        let e = RuleSet::parse(
+            "format = \"ohl-clearance-rules\"\nversion = 2\n[[string_rule]]\nname = \"x\"\n\
+             strength_factor = 0.5\n",
+        )
+        .unwrap_err();
+        assert!(e.contains("strength factor"), "{e}");
     }
 }
