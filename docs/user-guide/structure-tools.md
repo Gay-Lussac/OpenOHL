@@ -131,7 +131,7 @@ or point snaps to, m (5 cm at first; 0: none).
   selects.
 - An attachment point on a joint stays on its joint: dragging it
   changes its offset (see [Attachment points, joints and the Link
-  tool](structure-app.md#attachment-points-joints-and-the-link-tool)). A
+  tool](structure-geometry.md#attachment-points-joints-and-the-link-tool)). A
   joint moved takes its points along.
 - With a symmetry set, a joint moved takes its mirror images along.
 - **Undo**: one step per drag.
@@ -172,7 +172,7 @@ cannot stay without it.
      says so);
    - elsewhere: a point at the top of the stick figure, **standing
      alone** — linked to no joint, and no joint is made for it (decided 2026-11-15) — to be moved in the view or the Attachment points
-     table, then linked: its joint in the [list](structure-app.md#attachment-points-joints-and-the-link-tool),
+     table, then linked: its joint in the [list](structure-geometry.md#attachment-points-joints-and-the-link-tool),
      or [Link](#link) / [Move attachment point](#move-attachment-point).
 
 **Good to know.** The new point is selected; the message line names it.
@@ -398,7 +398,7 @@ take their mirror images along when added, moved or deleted.
 
 **Good to know.** A click in the view selects while Symmetry is held. A
 joint on a mirror plane stays on it. Each change is one undo step. See
-[The Body panels](structure-app.md#the-body-panels).
+[Body](structure-body.md).
 
 ## The Detail view's tools
 
