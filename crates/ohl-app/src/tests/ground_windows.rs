@@ -21,7 +21,7 @@ use crate::tools::Tool;
 
 /// The anchors of the headings of the manual's page `page` (mdBook's:
 /// lower case, spaces as `-`, punctuation dropped).
-fn anchors_of(page: &str) -> Vec<String> {
+pub(super) fn anchors_of(page: &str) -> Vec<String> {
     std::fs::read_to_string(root().join(format!("docs/{page}.md")))
         .unwrap()
         .lines()
@@ -43,7 +43,7 @@ fn anchors_of(page: &str) -> Vec<String> {
 
 /// What **`title`: user guide ↗** opened (`ctx`'s record of the click): page
 /// `guide.0` at section `guide.1`, a heading of that page.
-fn opened(ctx: &egui::Context, title: &str, guide: (&str, &str)) {
+pub(super) fn opened(ctx: &egui::Context, title: &str, guide: (&str, &str)) {
     let said = crate::help::guide_outcome(ctx, title)
         .expect("clicked")
         .unwrap_or_else(|e| panic!("{title}: {e}"));
@@ -60,7 +60,7 @@ fn opened(ctx: &egui::Context, title: &str, guide: (&str, &str)) {
 }
 
 /// Clicks **`title`: user guide ↗** in `h` and checks what it opened.
-fn opens(h: &mut Harness<'_, App>, title: &str, guide: (&str, &str)) {
+pub(super) fn opens(h: &mut Harness<'_, App>, title: &str, guide: (&str, &str)) {
     let label = format!("{title}: user guide ↗");
     h.get_by_label(&label).scroll_to_me();
     h.run();
@@ -70,7 +70,7 @@ fn opens(h: &mut Harness<'_, App>, title: &str, guide: (&str, &str)) {
     opened(&ctx, title, guide);
 }
 
-fn harness(model: model::Model) -> Harness<'static, App> {
+pub(super) fn harness(model: model::Model) -> Harness<'static, App> {
     let mut h = Harness::builder()
         .with_size(egui::vec2(1500.0, 950.0))
         .build_eframe(|_| App::with_model(model, None));
@@ -472,7 +472,7 @@ const CONTROLS: [Role; 9] = [
 ];
 
 /// The controls inside `rect`, top to bottom, as `role: label` lines.
-fn controls(h: &Harness<'_, App>, rect: egui::Rect) -> String {
+pub(super) fn controls(h: &Harness<'_, App>, rect: egui::Rect) -> String {
     let mut found: Vec<(f32, f32, String)> = Vec::new();
     for role in CONTROLS {
         for n in h.query_all_by_role(role) {
