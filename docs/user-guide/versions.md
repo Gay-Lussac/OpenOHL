@@ -298,7 +298,7 @@ writes into the project file is said in its row. It needs a project file
 
 #### The Changes page
 
-![The Changes page: From and To, each typed or picked; Compare; what changed object by object and field by field; Engineering impact in the weather case shown](../images/project/versions-the-changes-page.png)
+![The Changes page: its note; From (HEAD) and To (working state), each typed or picked; Compare; here no differences between the last commit and the working state; Engineering impact in the weather case shown](../images/project/versions-the-changes-page.png)
 
 | Control | Default | What it does |
 |---|---|---|
@@ -333,7 +333,7 @@ writes into the project file is said in its row. It needs a project file
 
 ### Merge a review and Revert a revision
 
-![The Revert a revision window: its user guide button; the heading, what undoing the revision changes object by object, the conflicts where its objects were changed again since; Revert and Cancel](../images/project/revert-a-revision.png)
+![The Revert a revision window: its user guide button; Undo revision … on main, with what it does; here No conflict: everything combines by itself; What it changes in main, object by object; Engineering impact; Revert and Cancel](../images/project/revert-a-revision.png)
 
 Two windows of their own, opened by **Merge…** on an approved review and
 **Revert…** on a revision. **… : user guide ↗** at the top (this section),

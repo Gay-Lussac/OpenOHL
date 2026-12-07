@@ -78,14 +78,14 @@ Closing the window (×) creates nothing.
 **What it does**: names the new line's **route** — the path of the line,
 made of alignments; the structures, wires and checks belong to it — and
 then holds the **New alignment** tool for its first alignment. Opens by
-itself when a project with no route is opened; again from **Next steps ›
-Name the route…**.
+itself when a project with no route and no alignment is opened (and you
+may edit it); again from **Next steps › Name the route…**.
 
 | Control | Default | What it does |
 |---|---|---|
 | **New project: first steps: user guide ↗** | | This section. |
-| **name** | *route 1* (empty when the project opens) | The route's id and name. **Create the route** is greyed out while it is empty. |
-| **description** | empty | What the route is (free text), kept with it. |
+| **name** | *route 1* | The route's id and name. **Create the route** is greyed out while it is empty. |
+| **description** | empty (*what it is (free text)*) | What the route is, kept with it. |
 | **Create the route** | | Makes the route (one change, undoable), closes the window and holds **New alignment**: click the alignment's points in order (a survey point, or coordinates typed), Enter makes it ([Alignments](tools-alignments.md)). |
 | **Later** | | Closes the window; nothing is made. Line › Terrain › Routes, or Next steps, later. |
 
@@ -105,7 +105,7 @@ table: 3 changes not applied*).
 
 ## Properties
 
-![The Properties page of structure T3: its heading, type with its detail level, height adjustment, easting, northing, ground and orientation, its routes; the position fields with Move, Delete…, Strings and points…, Open in OHL-Structure…, Placement… and Replace…; its wire points and the sections through it](../images/project/properties-structure.png)
+![The Properties page of structure T3: its heading, type with its detail level, height adjustment, easting, northing, ground and orientation, its routes; the position fields with Move, Delete…, Placement…, Replace…, Strings and points… and Open in OHL-Structure…; Load cases with Change its groups…; the Wire points table; the spans and the jumper at this structure](../images/project/properties-structure.png)
 
 **What it is**: a page (View › Properties; on the right by default) with
 the data of the **selection**: the object clicked last in a view, a table
@@ -117,11 +117,11 @@ selected — the last one clicked:*, and the page shows that one.
 | Selection | What the page shows | Its controls |
 |---|---|---|
 | nothing | *Click a structure or a wire in a view.*; the line's name, its coordinate system (**CRS**), its **height datum**, how many **structures**, **sections**, **jumpers**, electrical **systems** and **weather cases** it has | — |
-| a **structure** | its **type** (with its [detail level](structure-library.md#detail-levels)), **height adjustment** (m), **easting**, **northing**, **ground** (m), **orientation** (°), its **routes** (from the alignments, or its own); its wire points (each a link) and the sections through it | the position typed (E, N, z, m) and **Move**; **Delete…** (as the Delete key); **Strings and points…** (the [structure screen](structure-screen.md)); **Open in OHL-Structure…**; **Placement…** and **Replace…** ([Edit a structure](tools-general.md)); right-click on its heading: **Cross-section here** |
-| a **span** | its section, structures (links), **wire type**, circuit and phase, **system** (voltage, frequency), bundle, **spans in section**, its wind and ice factors; per weather case shown: **H kN** (horizontal tension), **max kN** (largest tension), **sag m**, **low z m** (lowest point's height); **Tension against strain** (folded): the wire's tension per subconductor against its strain at the case's temperature, the span marked | **Assign to circuit…** (the wire's whole conductor path into the circuit chosen, one command); **Solve all** when not every case is solved |
+| a **structure** | its **type** (with its [detail level](structure-library.md#detail-levels)), **height adjustment** (m), **easting**, **northing**, **ground** (m), **orientation** (°), its **routes** (from the alignments, or its own); **Load cases**: its groups and the cases they give it (*In no group: it takes every case of the library.*), **Change its groups…** opening the [Load cases per group](load-cases-per-group.md#where-else-you-see-the-groups) window; **Wire points**: a row per point — **set**, **label**, **strings**, **z**, **weight**; **Spans at this structure** and **Jumpers at this structure**, each a link | the position typed (E, N, z, m) and **Move**; **Delete…** (as the Delete key); **Strings and points…** (the [structure screen](structure-screen.md)); **Open in OHL-Structure…**; **Placement…** and **Replace…** ([Edit a structure](tools-general.md)); right-click on its heading: **Cross-section here** |
+| a **span** | *section span N*; **span** (its structures, links), **wire type**, **circuit / phase**, **system** (voltage, AC or DC, frequency; *earthed (no system)*), **bundle**, **spans in section**, **local wind** (*the weather case's*, or × the factor), **routes**; **Weather cases**: a row per case shown (*wind from the left* for its mirror) — **H [kN]** horizontal tension, **Max T [kN]** largest tension, **Sag [m]**, **Low z [m]** the lowest point's height; **Tension against strain** (folded): the wire's tension per subconductor against its strain at the case's temperature, the span marked | **Local wind ×** (default 1: the case's wind; 0–10) **spans** *from* **to** *to* (default: this span), **Set**: the case's wind on those spans times the factor in every case with wind — the wires' blowout and tensions, the structure loads and the clearances change (one undo; also the Sections table's *local winds*: [Local winds per span](line-file.md#local-winds-per-span), theory [Local winds per span](../theory/wirefe.md#local-winds-per-span)). A factor below 1 lowers the wind: give one only where a wind study or the design code says so; **Assign to circuit…** (the wire's whole conductor path into the circuit chosen, one command); **Solve all** when not every case is solved |
 | a **wire point**, **attachment point**, **string**, **span point**, **spread**, **spacer**, **jumper**, **jumper point**, **alignment point**, **survey point**, **LiDAR point** | the object's own data (position, set, strings, length, weight, insulator, class…) and what hangs on it | **Link…** / **Unlink** on an attachment point (its joint, the [Link tool](tools-structures.md)); the object's edit window by double-click ([Edit windows](tools-general.md)) |
 
-![The Properties page of a span: its section and structures, wire type, circuit and phase, system, bundle, spans in section; its tensions, sag and lowest point in each weather case shown; Tension against strain folded](../images/project/properties-span.png)
+![The Properties page of a span: S1 span 1 and its structures, wire type, circuit and phase, system, bundle, spans in section, local wind, routes; the circuit picked with Assign to circuit…; Local wind × 1.00, spans 1 to 1, Set; the Weather cases table with H and Max T in view (Sag and Low z scrolled off to the right); Tension against strain folded](../images/project/properties-span.png)
 
 The values are those of the weather case shown (the views' case); how
 they are computed: [Sag-tension](../theory/sagtension.md) and
@@ -142,17 +142,17 @@ user guide ↗** at its top opens this section.
 
 | Control or part | Default | What it does |
 |---|---|---|
-| **Layers** (a tick per layer, in groups: *Ground & survey*, *Line*, *Results*, *Backgrounds*) | as last used | Shows or hides the layer in the 3D view and the plan (and the profile where it is drawn there). A group's heading folds it and says how many of its layers show. Display only: the checks use every object. |
+| **Layers** (a tick per layer, in groups: *Ground & survey*, *Line*, *Results*, *Backgrounds*) | as last used | Shows or hides the layer in the 3D view and the plan (and the profile where it is drawn there). A group's heading (*name (shown/all)*) folds it; the folding is kept between runs. Display only: the checks use every object. |
 | **height ×** | 1 (1 to 10, logarithmic) | Height exaggeration of the 3D view: heights drawn this many times taller. Display only. |
 | *Solved when shown: …* | | The weather cases not solved yet: [solved when a view shows them](desktop-app.md#weather-cases-shown). |
 | ***case*: N sections or jumpers failed** (folded when more than 10) | | Each one a link: that weather case is shown, the object selected and the views brought to it; its reason beside it. |
-| ***case*: N warnings** | | The solved sections' warnings, each a link the same way: a span above the wire's rated tensile strength, a state beyond its stress-strain curves, a string beyond the compression it may take. A long list scrolls. |
+| ***case*: N warnings** (folded when more than 10) | | The solved sections' warnings, each a link the same way: a span above the wire's rated tensile strength, a state beyond its stress-strain curves, a string beyond the compression it may take. A long list scrolls. |
 | the file's name | | The project or line file open (its path on hover). |
 | **Loaded (N lines)** | folded | What was read when the project opened and how long it took. |
 
 ## Next steps
 
-![The Next steps page of the example line: every step ticked, from A route to Clearance rules, each with what the project has and its link](../images/project/next-steps.png)
+![The Next steps page of the example line: each step from A route to Clearance rules with what the project has and its link; ticked where done, an open circle at The ground, Structure types and Clearance rules, and The ground's link marked Next](../images/project/next-steps.png)
 
 **What it is**: a page (View › Next steps, Help › Next steps; in front
 when the line has no structure yet) listing what the line still needs,
@@ -162,23 +162,23 @@ top opens this section.
 
 Each step: a mark (✔ done, ○ to do), its title, what the project has or
 how it is done, and a **link** to where it is done. The first step not
-done is in bold, its link written *Next: …*; *Jumpers* is in italics (only
-lines with strain structures need them).
+done (but *Jumpers*) is in bold, its link written *Next: …*; *Jumpers* is in
+italics: optional, only lines with strain structures need them.
 
 | Step | Done when the project has | Its link |
 |---|---|---|
 | A route | a route | **Name the route…** (the [first steps](#new-project-first-steps); with routes: the Routes table) |
 | An alignment | an alignment | **Hold New alignment** |
-| The ground | a terrain surface | **Terrain surfaces…** |
+| The ground | a terrain surface as the ground | **Terrain surfaces…** |
 | Structure types | a structure type | **New structure from a template…** |
 | Structures on the line | a structure | **Hold Add structure** |
-| Strings on the structures | a structure with strings | **Hold Add string** |
+| Strings on the structures | a structure with wire points (its strings) | **Hold Add string** |
 | Wire types | a wire type in the wire library | **Open the wires library** |
 | Wires strung | a section | **Hold String wire** |
 | *Jumpers* | a jumper | **Hold Add jumper** |
-| Weather cases | a weather case besides still air at 15 °C | **Open the weather cases library** |
-| Load cases | a load case | **Open the load cases library** |
-| Clearance rules | clearance rules | **Vertical clearances…** |
+| Weather cases | a weather case file (without one: only still air at 15 °C) | **Open the weather cases library** |
+| Load cases | a load case file | **Open the load cases library** |
+| Clearance rules | clearance rules for the checks | **Vertical clearances…** |
 
 A tool held says how it is used in the status bar and brings the 3D view
 to the front. When every step is done: *Every step is done: check the

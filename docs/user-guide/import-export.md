@@ -160,6 +160,12 @@ An import is one command on the line (undo takes it back at once); an
 export reads the line and the weather cases' solved wires, and changes
 nothing. What a format writes or reads is in its section above.
 
+**A weather case not solved yet is exported without wires.** OHL-Design
+solves a case when it is first shown ([Weather cases shown](desktop-app.md#weather-cases-shown));
+the export takes every case as it is. Show each case you export once
+first (or use `ohl line --export`, which solves them all), and check
+that every case of the file has its wires.
+
 ## Projects from other programs
 
 A **project plugin** reads another program's project file into a new OpenOHL project: the line (structures and attachments, sections and their stringing, circuits as electrical systems, jumpers, point loads, alignment) and its libraries (wires, weather cases, load cases), with notes on what was read, left out or assumed.

@@ -111,7 +111,7 @@ Below the list: **New line from *name*…**, **Bring in changes…** and
   to another line. The line you work on and the project's only line cannot
   be deleted. Deleting is not undone with ⌘Z.
 
-![The Project lines window with the main line and stage 1: work on, show, line, made by, objects, Description…, Rename…, Delete…; New line from main…, Bring in changes…, Submit for review…, Working tree…](../images/project/project-lines.png)
+![The Project lines window with the main line only, worked on and shown: work on, show, line, made by, objects, Description…, Rename…, Delete…; New line from main…, Bring in changes…, Submit for review…, Working tree…](../images/project/project-lines.png)
 
 Every window of this page has **… : user guide ↗** at its top, opening
 its section here: **Project lines** this one, the others below.
@@ -130,7 +130,7 @@ line from it…** on a revision (the Revisions window, the working tree).
 
 ### The Bring in changes window
 
-![The Bring in changes window: the note; changes of main; Bring changes of main into stage 1, what it changes, Engineering impact; Bring in and Cancel](../images/project/bring-in-changes.png)
+![The Bring changes into main window: its user guide button; the note; changes of stage 1; Bring changes of stage 1 into main, No conflict: everything combines by itself, and what else comes in; Bring in and Cancel](../images/project/bring-in-changes.png)
 
 **Versions › Bring in changes…** (the window *Bring changes into* ***your line***): what
 changed on another line, brought into the line you work on.
@@ -169,7 +169,7 @@ and time runs to the right: one column per revision, with the date under
 the first of each day. **Working tree: user guide ↗** at its top opens
 this section.
 
-![The Working tree window: the main line on top and stage 1 below, made from it, a dot per revision, the latest larger; the description of the line you work on below the tree](../images/project/working-tree.png)
+![The Working tree window: the main line on top and stage 1 below, made from it, a dot per revision, the latest larger, and stage 1's open dot (work not committed); the description of the line you work on below the tree](../images/project/working-tree.png)
 
 - **One lane per line**, the main line on top, each in its colour; *(you)*
   marks the line you work on. A line's lane starts where it was made from
