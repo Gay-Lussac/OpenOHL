@@ -105,12 +105,16 @@ fn from_words(from: SelfWeightFrom) -> (&'static str, &'static str) {
     }
 }
 
+/// The manual's section the panel's **User guide ↗** opens (page,
+/// anchor): its own section of the Design page.
+pub const QUANTITIES_PAGE: (&str, &str) = ("user-guide/structure-design", "weight--quantities");
+
 impl StructureApp {
     /// The Weight & quantities panel.
     pub fn quantities_ui(&mut self, ui: &mut egui::Ui) {
         self.quantities.poll();
-        ohl_ui::tool_window::intro(ui, INTRO, INTRO_MORE, "weight--quantities", || {
-            crate::help::open_section("user-guide/structure-app", "weight--quantities")
+        ohl_ui::tool_window::intro(ui, INTRO, INTRO_MORE, QUANTITIES_PAGE.1, || {
+            crate::help::open_section(QUANTITIES_PAGE.0, QUANTITIES_PAGE.1)
         });
         let Some(f) = &self.file else {
             return;

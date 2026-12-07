@@ -1329,6 +1329,11 @@ impl StructureApp {
 
     /// One panel's content.
     pub fn panel_ui(&mut self, ui: &mut egui::Ui, panel: Panel) {
+        // Its section of the manual, for the table shown (help pages'
+        // pattern § 1).
+        if let Some(guide) = panel.guide(self.sheet(panel)) {
+            crate::help::guide_button(ui, panel.title(), guide);
+        }
         match panel {
             Panel::Level => self.checklist_ui(ui),
             Panel::View3d => self.view_ui(ui),

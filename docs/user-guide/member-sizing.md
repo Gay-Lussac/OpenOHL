@@ -79,6 +79,7 @@ measured in that run (*Last run: …*).
 | **Choose the members** | | runs the sizer | | shown when done (measured) |
 | The totals | | groups changed, the sized members' mass before → after, the largest usage before → after, joint-fit problems before → after, the time, the rounds and trials | | |
 | The notes | | NOT ON THE SAFE SIDE notes in the warning colour, always shown; the rest (the joint-fit rules' source, groups to detail by hand, members without a known bolt, …) in a box that scrolls; members above the target in a box of their own | | |
+| **Tick all changes**, **Untick all** | | above the table: ticks **Take** on every group whose section changes, or on none | | |
 | The table | | per group: **Take** (ticked for every change), the group (its members on hover), how many members, the section before → after (why on hover, the section without the joint-fit limits where it differs, the design data removed), the mass (kg) before → after, the usage before → after (what governs on hover; above the target in the warning colour), the governing case, the joint-fit problems before → after (in the warning colour where some are left) | | |
 | **Apply (n group(s))** | | writes the ticked groups' sections, one undo step | | |
 | Choose again | | runs again with the settings above | | |

@@ -401,6 +401,44 @@ impl Panel {
         }
     }
 
+    /// The page and section of the manual its **user guide ↗** opens
+    /// (help pages' pattern § 1), for the table `sheet` it shows (its
+    /// first when none); none: a panel whose help is elsewhere (the views,
+    /// the libraries, the load and result panels, Joint and Member details,
+    /// Weight & quantities with its own intro). Written out as pairs, so
+    /// that `tools/check_doc_links.py` checks each.
+    pub fn guide(self, sheet: Option<Sheet>) -> Option<(&'static str, &'static str)> {
+        let sheet = sheet.or_else(|| self.sheets().first().map(|s| s.0));
+        Some(match (self, sheet) {
+            (Panel::Level, _) => ("user-guide/structure-app", "to-do"),
+            (Panel::Inspector, _) => ("user-guide/structure-app", "inspector"),
+            (Panel::PointsInsulators, Some(Sheet::Strings)) => {
+                ("user-guide/structure-geometry", "strings")
+            }
+            (Panel::PointsInsulators, _) => ("user-guide/structure-geometry", "attachment-points"),
+            (Panel::WiresSets, Some(Sheet::Sets)) => ("user-guide/structure-geometry", "sets"),
+            (Panel::WiresSets, _) => ("user-guide/structure-geometry", "wire-points"),
+            (Panel::StructureFields, _) => ("user-guide/structure-geometry", "structure-fields"),
+            (Panel::Joints, _) => ("user-guide/structure-body", "joints"),
+            (Panel::Members, _) => ("user-guide/structure-body", "members"),
+            (Panel::Generators, _) => ("user-guide/structure-body", "generators"),
+            (Panel::Pole, _) => ("user-guide/structure-body", "pole"),
+            (Panel::Extensions, _) => ("user-guide/structure-body", "extensions"),
+            (Panel::Supports, _) => ("user-guide/structure-design", "supports"),
+            (Panel::MemberSections, _) => ("user-guide/structure-design", "member-cross-sections"),
+            (Panel::Groups, _) => ("user-guide/structure-design", "groups"),
+            (Panel::SectionsMaterials, Some(Sheet::Materials)) => {
+                ("user-guide/structure-design", "materials")
+            }
+            (Panel::SectionsMaterials, Some(Sheet::Library)) => {
+                ("user-guide/structure-design", "cross-section-library")
+            }
+            (Panel::SectionsMaterials, _) => ("user-guide/structure-design", "cross-sections"),
+            (Panel::PoleDesign, _) => ("user-guide/structure-design", "pole-design"),
+            _ => return None,
+        })
+    }
+
     /// The panel that shows `sheet`.
     pub fn of_sheet(sheet: Sheet) -> Panel {
         Panel::ALL
