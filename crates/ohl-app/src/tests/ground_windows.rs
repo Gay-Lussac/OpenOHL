@@ -21,7 +21,7 @@ use crate::tools::Tool;
 
 /// The anchors of the headings of the manual's page `page` (mdBook's:
 /// lower case, spaces as `-`, punctuation dropped).
-fn anchors_of(page: &str) -> Vec<String> {
+pub(super) fn anchors_of(page: &str) -> Vec<String> {
     std::fs::read_to_string(root().join(format!("docs/{page}.md")))
         .unwrap()
         .lines()
@@ -60,7 +60,7 @@ fn opened(ctx: &egui::Context, title: &str, guide: (&str, &str)) {
 }
 
 /// Clicks **`title`: user guide ↗** in `h` and checks what it opened.
-fn opens(h: &mut Harness<'_, App>, title: &str, guide: (&str, &str)) {
+pub(super) fn opens(h: &mut Harness<'_, App>, title: &str, guide: (&str, &str)) {
     let label = format!("{title}: user guide ↗");
     h.get_by_label(&label).scroll_to_me();
     h.run();
@@ -70,7 +70,7 @@ fn opens(h: &mut Harness<'_, App>, title: &str, guide: (&str, &str)) {
     opened(&ctx, title, guide);
 }
 
-fn harness(model: model::Model) -> Harness<'static, App> {
+pub(super) fn harness(model: model::Model) -> Harness<'static, App> {
     let mut h = Harness::builder()
         .with_size(egui::vec2(1500.0, 950.0))
         .build_eframe(|_| App::with_model(model, None));
@@ -632,7 +632,7 @@ const CONTROLS: [Role; 9] = [
 /// The controls of `areas` (a window's or menus' nodes; the whole screen:
 /// every control), area by area and top to bottom in each, as
 /// `role: label` lines.
-fn controls(h: &Harness<'_, App>, areas: &[egui::Rect]) -> String {
+pub(super) fn controls(h: &Harness<'_, App>, areas: &[egui::Rect]) -> String {
     let same =
         |a: egui::Rect, b: egui::Rect| (a.min - b.min).length() + (a.max - b.max).length() < 2.0;
     let mut found: Vec<(usize, f32, f32, String)> = Vec::new();
