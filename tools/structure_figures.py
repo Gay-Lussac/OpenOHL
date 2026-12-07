@@ -174,7 +174,8 @@ def spotting_design_condition():
     f.text(cx + 8, cy + 72, "θ", "lab")
     f.path(f"M{sx:.1f},{sy:.1f} L{cx},{sy:.1f}", "thin")
     f.vdim2(cx - 16, cy, sy, "sag × cos θ (real)", left=True)
-    f.text((cx + sx) / 2 + 12, (cy + sy) / 2, "the swung wire's sag", "lab")
+    f.text((cx + sx) / 2 + 12, (cy + sy) / 2, "the swung", "lab")
+    f.text((cx + sx) / 2 + 12, (cy + sy) / 2 + 16, "wire's sag", "lab")
     f.text(cx - 120, cy + d + 52, "taken as vertical: the whole sag", "lab")
     f.text(cx - 120, cy + d + 70, "(Conservative)", "lab")
     return f
