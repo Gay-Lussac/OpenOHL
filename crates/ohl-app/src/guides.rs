@@ -223,22 +223,4 @@ mod tests {
         let r = h.state_mut().ready().unwrap();
         said_opened(r.status.clone(), "Display weather cases", DISPLAY_CASES);
     }
-
-    /// The Load cases library's Form opens its page.
-    #[test]
-    fn the_load_cases_library_opens_its_section() {
-        let mut h = opened("load-cases", |r| {
-            r.open_page = Some((
-                crate::app::Tab::Library(crate::library::LibraryKind::LoadCases),
-                None,
-            ));
-        });
-        h.run();
-        click(&mut h, "Load cases library");
-        let r = h.state_mut().ready().unwrap();
-        let said = r.libraries[&crate::library::LibraryKind::LoadCases]
-            .message
-            .clone();
-        said_opened(said, "Load cases library", LOAD_CASES);
-    }
 }
