@@ -272,7 +272,11 @@ pub fn route_problem(
     let weight = (own + ice).hypot(wind);
     notes.push(match &options.weather {
         None => format!("design condition: still air at {t} °C, the bare wire"),
-        Some(c) => format!("design condition: weather case {} ({})", c.name, c.summary()),
+        Some(c) => format!(
+            "design condition: weather case {} ({})",
+            c.name,
+            c.summary()
+        ),
     });
     if wind > 0.0 {
         notes.push(format!(

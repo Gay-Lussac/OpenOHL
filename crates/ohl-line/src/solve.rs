@@ -4718,7 +4718,13 @@ impl Sides {
 pub fn views_may_change<'a>(
     line: &Line,
     index: &crate::index::LineIndex,
-    before: impl IntoIterator<Item = (crate::index::Of, &'a str, Option<(&'a crate::index::Item, usize)>)>,
+    before: impl IntoIterator<
+        Item = (
+            crate::index::Of,
+            &'a str,
+            Option<(&'a crate::index::Item, usize)>,
+        ),
+    >,
 ) -> bool {
     use crate::index::{Item, Of};
     before.into_iter().any(|(of, id, was)| {
