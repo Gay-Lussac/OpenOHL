@@ -2632,12 +2632,6 @@ fn lay_out_once(
     // on private towers, most joints the rule lost had no such plate: a
     // member meeting them was turned otherwise, on plans that counted an
     // end on such a plate as laid out.)
-    // (O44 L34, question 64 with question 63's reading) The turns weighed
-    // without the growth are also kept by it where the run's guard weighs
-    // the growth: see `unhelpful` below.
-    let growth_apart = settings.turns_without_growth
-        && settings.grown_weighed
-        && (settings.hold_grown_wide || settings.short_grown);
     let turn_s = LayoutSettings {
         between_plates: false,
         built_up_holds: settings.built_up_holds && !settings.built_up_weighed,
@@ -3664,52 +3658,24 @@ fn lay_out_once(
         // ends laid out at none of its joints — as planned first (nothing
         // written yet), then as written (a joint taken back by the clash
         // check).
-        // (O44 L34, question 51: a part's turn helps where an end of any of
-        // its pieces is laid out; taken back for all its pieces together.)
-        let pieces_of = |m: &String| -> Vec<String> {
-            part_of
-                .get(m)
-                .filter(|g| part_turned.contains(*g))
-                .map_or_else(|| vec![m.clone()], |g| parts[*g].clone())
-        };
         let unhelpful = |outcomes: &[JointOutcome], written: bool| -> Vec<String> {
-            let mut out: Vec<String> = turns
+            turns
                 .keys()
                 .filter(|m| {
-                    let pieces = pieces_of(m);
+                    // (O44 L34, question 51: a part's turn helps where an
+                    // end of any of its pieces is laid out; taken back
+                    // for all its pieces together.)
+                    let pieces: &[String] = part_of
+                        .get(**m)
+                        .filter(|g| part_turned.contains(*g))
+                        .map_or(std::slice::from_ref(**m), |g| &parts[*g]);
                     !outcomes.iter().any(|o| {
                         (o.written || !written)
                             && o.plan.ends.iter().any(|e| pieces.contains(&e.member))
                     })
                 })
                 .map(|m| (*m).clone())
-                .collect();
-            // (O44 L34, questions 63 and 64, [`LayoutSettings::grown_weighed`]
-            // with the growth of question 41 (b)'s two rules) A turn chosen
-            // on plans without the growth helps too where its joints' plans
-            // without the growth lay out an end of it: the run's guard plans
-            // such a joint again without the growth where the growth lays
-            // out less there. Read as the turn was weighed (a scratch guard:
-            // the run's guard is told nothing).
-            if growth_apart && !out.is_empty() {
-                let js: BTreeSet<String> = out
-                    .iter()
-                    .flat_map(|m| pieces_of(m))
-                    .filter_map(|p| members_here.get(p.as_str()))
-                    .flat_map(|nodes| nodes.iter())
-                    .filter(|j| targets.contains(*j))
-                    .cloned()
-                    .collect();
-                let scratch = std::cell::RefCell::new(guard.borrow().flags_only());
-                let bare = plans_of(details, model, &js, &turn_s, &joins, &order, &scratch);
-                out.retain(|m| {
-                    let pieces = pieces_of(m);
-                    !bare
-                        .iter()
-                        .any(|(_, p)| p.ends.iter().any(|e| pieces.contains(&e.member)))
-                });
-            }
-            out
+                .collect()
         };
         let mut useless = unhelpful(&outcomes, false);
         // Relaxed (O45 A1): the plans with the turns that help, nothing
@@ -5647,31 +5613,6 @@ struct Guard {
     /// O44 L34: the joints planned with the growth again (without it they
     /// laid out less), no longer guarded so.
     grown_kept: BTreeSet<String>,
-}
-
-impl Guard {
-    /// A scratch guard for plans made only to be read: the joints' rules
-    /// as the run's guard has them (planned as today, without L11's
-    /// steps, the plates between, the level plates' second holders, the
-    /// lap, the built-up member's holds, the growth), nothing it records.
-    fn flags_only(&self) -> Self {
-        Guard {
-            plain: self.plain.clone(),
-            no_l11: self.no_l11.clone(),
-            no_between: self.no_between.clone(),
-            named: self.named.clone(),
-            between_kept: self.between_kept.clone(),
-            no_level: self.no_level.clone(),
-            unplain: self.unplain.clone(),
-            no_lap: self.no_lap.clone(),
-            lap_kept: self.lap_kept.clone(),
-            no_built: self.no_built.clone(),
-            built_kept: self.built_kept.clone(),
-            no_grown: self.no_grown.clone(),
-            grown_kept: self.grown_kept.clone(),
-            ..Guard::default()
-        }
-    }
 }
 
 /// Join `x` at joint `j` written into `doc` (its end's `kind` and `onto`,

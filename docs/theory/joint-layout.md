@@ -8791,6 +8791,60 @@ question 64 of the roadmap).
 `hold_grown_wide` and `short_grown` stay **off by default**, `grown_clear`
 off, `turns_without_growth` on.
 
+### The guard for the growth (question 64)
+
+**Decision (2026-12-07):** "go ahead with recommendations" — a guard for
+the growth of question 41 (b)'s two rules as for L15, L20, the lap and
+decision 31; the two rules measured again with it and turned on by
+default only if then no whole joint is lost against the defaults and the
+time stays within a tenth. Built 2026-12-08, in active development, not
+approved yet; `LayoutSettings::grown_weighed`, **on** — it acts only with
+`hold_grown_wide` or `short_grown`, both off by default, so the defaults
+write the files of before byte for byte;
+`ohl-structure-layout run --hold-grown-wide --short-grown
+--grown-unweighed` weighs the growth in the plan only, as before.
+
+A joint whose plan says a plate grown along its member for its holding
+bolts (laid out or refused so) is also planned without the two rules
+(`PlanCtx::no_grown`: the plan with both rules off). Written with the
+growth and laid out with fewer ends after the checks after writing than
+that plan lays out, or as many on more plates, it is planned again
+without the growth; should it then lay out less than with the growth,
+it is planned with it again and kept so (never a third try) — as the
+run's guards weigh the plates between a built-up member's angles, the
+lap first and decision 31's holding bolts. The guard is the last of the
+run's guards in a pass: a joint another guard plans again is weighed
+after that.
+
+**Measured** on the eight private towers (6 852 joints, one-case load
+tables), four runs side by side tower by tower in one sitting (the
+defaults' 24 files the same byte for byte as before):
+
+| run | joints whole | gained / lost against the defaults | better / worse | written | ends laid out | plates (bent, with bolts of their own) | clashes left after writing | processor time |
+|---|---|---|---|---|---|---|---|---|
+| the defaults | 4 122 | — | — | 5 972 | 14 524 | 6 377 (846, 5 500) | 351 at 153 joints | 2 595 s |
+| the two rules, without the guard | 4 149 | 29 / 2 | 285 / 51 | 6 015 | 14 812 | 6 545 (825, 5 714) | 413 at 175 joints | 2 830 s (9.0 % more) |
+| the two rules with the guard | 4 149 | 29 / 2 | 286 / 35 | 6 024 | 14 832 | 6 561 (816, 5 721) | 413 at 175 joints | 3 104 s (19.6 % more) |
+| the two rules with the guard, the test keeping a turn read without the growth (question 63) | 4 112 | 29 / 39 | 297 / 75 | 6 023 | 14 802 | 6 503 (794, 5 685) | 413 at 175 joints | 3 073 s (18.4 % more) |
+
+Against the two rules without it, the guard makes no joint whole more
+and loses none; 19 joints are laid out better (more ends, or as many on
+fewer plates) and 2 worse, at 9.7 % more processor time. **The two
+joints still lost** are the joint of an arm and its mirror image of
+question 41 (b)'s second step: there the member's turn of decision 20 is
+taken back before any guard weighs the joint (no end of it laid out with
+the growth), so the guard never sees it. Reading the test that keeps a
+turn on the plans without the growth as well (question 63), so that the
+guard could plan such a joint without the growth, again loses 37 whole
+joints against the guard alone (none gained), as question 63's reading
+did without the guard (not traced further).
+
+**Result: off.** A whole joint is still lost and the time is above a
+tenth, so `hold_grown_wide` and `short_grown` stay **off by default**;
+question 63's reading is not kept (the code as before). The guard stays
+on: it changes nothing while the two rules are off, and with them it
+lays out fewer joints worse (35 against 51).
+
 ### A plate bent round an angle of a built-up member (question 50 (a))
 
 (Built 2026-12-05, in active development, not approved yet.
