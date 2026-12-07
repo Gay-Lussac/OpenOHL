@@ -132,7 +132,7 @@ def bundle_angle():
 # Strings: from, to, clamp and the swing limits
 # =====================================================================================
 def string_parts():
-    f = Fig("string-parts", 860, 400, "A string: From, To, Clamp and its swing limits",
+    f = Fig("string-parts", 940, 400, "A string: From, To, Clamp and its swing limits",
             "Left: a suspension string hangs from its top (From: a point of the structure, "
             "or another string's wire point) to its wire point (To); its length is the "
             "distance between them; the wire runs through. Middle: a strain string at a "
