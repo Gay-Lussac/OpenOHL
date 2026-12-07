@@ -2084,6 +2084,54 @@ about 5 % less, processor time about 2 % more. The run before these steps
 measured 2 621 s and 2 714 s of processor time in the two sittings: the
 machine's own spread between sittings is a few per cent.
 
+### The FE model's connections read by an index (2026-12-07)
+
+**Decision (2026-12-06):** "Ok with recommendations" — the FE model
+(`ohl-structures-fe`) reads a structure file's connections into its
+members' ends (`member_ends::read_connections`) by an index of names; speed
+only, the same results.
+
+The joints in detail build the FE model of the tower with its joint details
+(on the run's other threads). For every connection it read, the model went
+through its members to find the connection's member, through its joints to
+find its joint, through its members again for what the end bolts onto, and
+through the file's plates and splices. It now builds an index of the
+model's members and joints and the file's plates and splices by their names
+once, and looks each up there; every answer is the first in the lists'
+order, as going through them gives it (a member's name given twice: the
+first; what an end bolts onto: the first member of that name meeting at the
+joint, else the first plate, else the first splice of that name there; the
+plate paired with it: the first such plate at the joint). A test
+(`read_connections_tests`) reads 400 generated structures (names nothing
+has, a plate's name at several joints, plates paired, splices, a member's
+and a joint's name twice) and the bundled examples both ways and compares
+the whole models.
+
+Measured on the eight private towers with the default settings, the run
+before against the run with the index, paired tower by tower (two runs at
+a time, `--threads 4`; other agents' builds and runs shared the machine
+with both sides alike): every written file the same byte for byte, the
+structure checks of the towers as laid out (ASCE 10-97) the same.
+
+| Tower (joints asked) | Processor before | with the index |
+|---|---:|---:|
+| A (213) | 39 | 39 (+1 %) |
+| B (1 006) | 314 | 317 (+1 %) |
+| C (970) | 342 | 333 (−3 %) |
+| D (922) | 402 | 393 (−2 %) |
+| E (1 058) | 438 | 428 (−2 %) |
+| F (899) | 385 | 380 (−1 %) |
+| G (884) | 322 | 316 (−2 %) |
+| H (900) | 385 | 380 (−2 %) |
+| All | 2 627 | 2 585 (−1.6 %) |
+
+The machine's spread, measured the same way with the same program on both
+sides of a pair: 0.2 % in all, at most 1.7 % on a large tower (2.6 % on the
+small one) — the sum and four of the large towers lie outside it. The
+profile had the reading at about 2 % of the busy samples on a large tower,
+which is about what it saved. The clock time was the same within the
+machine's spread (1 821 → 1 817 s): the model is built on the other threads.
+
 ## OHL-Design: hundreds of weather cases (2026-11-29)
 
 What an ordinary edit costs after it, with many weather cases

@@ -71,8 +71,9 @@ pub struct PointsForm {
     pub read_only: Option<String>,
 }
 
-/// The page and section the editor's **LiDAR points: user guide ↗** opens
-/// (the Edit tool on a LiDAR point, or on a box or lasso of them).
+/// The page and section the LiDAR point window's intro opens (the Edit
+/// tool on a LiDAR point, or on a box or lasso of them): its one help
+/// entry.
 pub const HELP: (&str, &str) = ("user-guide/lidar-points", "editing-lidar-points");
 
 /// Points selected up to this many are looked for one by one (within
@@ -346,7 +347,6 @@ fn class_text(model: &Model, code: u8) -> String {
 
 /// The window's content.
 pub fn points_ui(ui: &mut egui::Ui, f: &mut PointsForm, model: &Model) {
-    crate::help::guide_button(ui, "LiDAR points", HELP);
     let editable = f.read_only.is_none();
     if let Some(why) = &f.read_only {
         crate::menu::message(

@@ -57,6 +57,7 @@ mod structure_loads_window;
 mod structure_reference;
 mod structure_windows;
 mod structures_menus;
+mod tables_help;
 mod thermal_pages;
 mod tool_shots;
 mod tutorial;
