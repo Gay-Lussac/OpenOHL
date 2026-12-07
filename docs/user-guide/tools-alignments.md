@@ -226,9 +226,11 @@ wind cases are mirrored (a test compares every span). A section's wind
 side is taken from the alignment **its spans are measured on**
 (decided 2026-12-06, see [Wind on the line](../theory/wind.md)): on
 a line with several alignments, reversing one turns the side of the
-sections along it, not of those along another. A jumper's side is still
-taken from the alignment **nearest** to it: at a junction, reversing one
-alignment can turn the side of a jumper joining a section of the other.
+sections along it, not of those along another. A jumper takes the side
+of **the sections it joins** (the alignment its first section is
+measured on; decided 2026-12-06, built 2026-12-07): at a junction,
+reversing one alignment turns the jumpers joining its sections, not
+those joining the other's.
 
 **Good to know**
 

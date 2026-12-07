@@ -62,6 +62,9 @@ pub(crate) struct Lookup<'a> {
     library: &'a ohl_cables::Library,
     /// [`Line::alignment_views`].
     views: std::sync::Arc<Vec<crate::route::AlignmentView>>,
+    /// The alignments holding each structure in `views`
+    /// ([`crate::solve::holding_of`]).
+    holding: std::sync::Arc<crate::solve::Holding>,
     /// The sections holding each section point (indices, in line order).
     at_point: std::collections::HashMap<&'a crate::SectionPoint, Vec<usize>>,
     /// The solved shapes the jumpers are solved between, by section (the
@@ -90,9 +93,11 @@ impl<'a> Lookup<'a> {
                 }
             }
         }
+        let views = line.views();
         Self {
             library,
-            views: line.views(),
+            holding: line.holding_in(&views),
+            views,
             at_point,
             shape_at,
         }
@@ -321,14 +326,17 @@ impl JumperInputs {
         line.structures_of_ids(&ids)
     }
 
-    /// The line's direction at its middle.
+    /// The line's direction at its middle, as its wind takes it
+    /// ([`Line::jumper_direction`]).
     fn direction_of(line: &Line, jumper: &Jumper, look: &Lookup<'_>) -> Option<[f64; 2]> {
         match (
             jumper.from.point().and_then(|p| line.wire_point(p)),
             jumper.to.point().and_then(|p| line.wire_point(p)),
         ) {
-            (Some(a), Some(b)) => line.direction_at_in(
+            (Some(a), Some(b)) => line.jumper_direction_in(
                 &look.views,
+                &look.holding,
+                jumper,
                 [
                     0.5 * (a.position[0] + b.position[0]),
                     0.5 * (a.position[1] + b.position[1]),

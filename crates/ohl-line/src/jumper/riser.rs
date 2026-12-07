@@ -184,7 +184,7 @@ pub(super) fn design_length(
         ohl_core::units::Temperature::from_celsius(jumper.temperature),
     );
     let d = b - a;
-    let along = line.direction_at([0.5 * (a.x + b.x), 0.5 * (a.y + b.y)]);
+    let along = line.jumper_direction(jumper, [0.5 * (a.x + b.x), 0.5 * (a.y + b.y)]);
     let bundle = f64::from(line.jumper_bundle(jumper).count.max(1));
     // Placed along it by the chord (its length is within T/EA of it).
     let points: Vec<(f64, Vector3<f64>)> = object_loads(
@@ -335,7 +335,7 @@ pub(super) fn shape(
     // The wind as on the jumper: its direction from its ends as given
     // (`wind`; turned with a pivoting post, it keeps it).
     let (wa, wb) = wind;
-    let along = line.direction_at([0.5 * (wa.x + wb.x), 0.5 * (wa.y + wb.y)]);
+    let along = line.jumper_direction(jumper, [0.5 * (wa.x + wb.x), 0.5 * (wa.y + wb.y)]);
     // Per unstressed metre: the own weight spread over the length (it
     // weighs the same hot or cold), ice and wind as on the jumper.
     let load = wire_load_in_line_wind(case, cable, wb - wa, along, &line.solver.wind)
