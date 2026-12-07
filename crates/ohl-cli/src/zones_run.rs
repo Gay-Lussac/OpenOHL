@@ -327,9 +327,22 @@ fn ground_of(
         let t = Terrain::load(p).map_err(|e| format!("{}: {e}", p.display()))?;
         return Ok(Some((t, format!("survey file {}", p.display()))));
     }
+    // A stored surface in words: built from LiDAR said (help review
+    // 2026-12-06, Q12).
+    let named = |s: &ohl_session::Session, name: &str| {
+        let cell = s
+            .surfaces()
+            .ok()
+            .and_then(|v| v.into_iter().find(|i| i.name == name))
+            .and_then(|i| ohl_lidar::cell_of_source(&i.source));
+        match cell {
+            Some(c) => format!("surface {name} (built from LiDAR: lowest point per {c} m cell)"),
+            None => format!("surface {name}"),
+        }
+    };
     if let Some(name) = &args.surface {
         let s = session.ok_or("--surface: a project file holds the surfaces")?;
-        return Ok(Some((stored_surface(s, name)?, format!("surface {name}"))));
+        return Ok(Some((stored_surface(s, name)?, named(s, name))));
     }
     if let Some(s) = session {
         let check = s.setting(CHECK_SURFACE_SETTING).ok().flatten();
@@ -341,7 +354,7 @@ fn ground_of(
                 .and_then(|v| v.get("active")?.as_str().map(str::to_owned))
         };
         if let Some(name) = check.or_else(active) {
-            return Ok(Some((stored_surface(s, &name)?, format!("surface {name}"))));
+            return Ok(Some((stored_surface(s, &name)?, named(s, &name))));
         }
     }
     let Some(spec) = cloud else {
@@ -367,7 +380,10 @@ fn ground_of(
         return Ok(None);
     }
     let t = lowest.terrain(Some(50.0)).map_err(|e| e.to_string())?;
-    Ok(Some((t, format!("ground classes of {spec}"))))
+    Ok(Some((
+        t,
+        format!("LiDAR ground: lowest point per 1 m cell (classes {classes:?} of {spec})"),
+    )))
 }
 
 /// Runs the check and prints its report (and writes the CSV).
@@ -619,6 +635,15 @@ pub fn run(args: &ZonesArgs) -> Result<ZoneCheckResult, String> {
             (None, false) => "not needed".into(),
         }
     );
+    // What a ground of the lowest point per cell leaves out.
+    if let Some((_, from)) = &ground
+        && let Some(c) = from
+            .split("lowest point per ")
+            .nth(1)
+            .and_then(|r| r.split(" m cell").next()?.parse::<f64>().ok())
+    {
+        println!("  note: {}", ohl_lidar::lowest_per_cell_note(c));
+    }
     if !named.is_empty() {
         println!(
             "surfaces named by rules: {}",

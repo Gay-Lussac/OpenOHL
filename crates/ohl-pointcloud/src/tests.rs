@@ -1369,3 +1369,82 @@ fn many_points_change_class_and_undo_gives_every_byte_back() {
     drop(store);
     std::fs::remove_dir_all(dir).ok();
 }
+
+/// Tiles imported with every point moved (a conversion into the
+/// project's system): the points land where the move puts them, on the
+/// scale; the notes kept with the cloud follow it when it is reprojected
+/// (help review 2026-12-06, question 13).
+#[test]
+fn tiles_moved_on_import_and_notes_kept() {
+    let dir = scratch("moved");
+    write_tile(&dir.join("a.laz"), 0.0, 20.0);
+    let tiles = ohl_lidar::tiles_in(&dir).unwrap();
+    let db = dir.join("project.ohl");
+    let mut store = Store::open(&db).unwrap();
+    let budget = Budget::new();
+    let shift = |p: &mut [[f64; 3]]| -> Result<(), String> {
+        for q in p {
+            q[0] += 1000.0004;
+            q[1] -= 5.0;
+        }
+        Ok(())
+    };
+    let (cloud, stats) = store
+        .import_tiles_moved(
+            "moved",
+            &tiles,
+            "EPSG:2056",
+            None,
+            64.0,
+            0.001,
+            Some(&shift),
+            &budget,
+            |_, _, _| {},
+        )
+        .unwrap();
+    assert_eq!(stats.points_read, 80 * 160);
+    assert_eq!(cloud.points, 80 * 160);
+    let from_tiles = TileSource {
+        tiles: tiles.clone(),
+        scheme: None,
+    };
+    let expected: Vec<[i64; 4]> = collect(&from_tiles, None, None)
+        .into_iter()
+        .map(|p| [p[0] + 1_000_000, p[1] - 5000, p[2], p[3]])
+        .collect();
+    let mut got = Vec::new();
+    store
+        .visit(&cloud, None, None, &budget, &mut |x, y, z, c| {
+            let mm = |v: f64| (v * 1000.0).round() as i64;
+            got.push([mm(x), mm(y), mm(z), i64::from(c)]);
+        })
+        .unwrap();
+    assert_eq!(sorted(got), sorted(expected));
+    // A move that fails stops the import with the reason.
+    let fail = |_: &mut [[f64; 3]]| -> Result<(), String> { Err("no image".into()) };
+    let e = store
+        .import_tiles_moved(
+            "failed",
+            &tiles,
+            "",
+            None,
+            64.0,
+            0.001,
+            Some(&fail),
+            &budget,
+            |_, _, _| {},
+        )
+        .unwrap_err();
+    assert!(e.to_string().contains("no image"), "{e}");
+    // Notes: none before the first; kept in order; copied on reprojection.
+    assert!(store.notes(&cloud).unwrap().is_empty());
+    let notes = vec!["a.laz: one".to_owned(), "a.laz: two".to_owned()];
+    store.add_notes(&cloud, &notes).unwrap();
+    assert_eq!(store.notes(&cloud).unwrap(), notes);
+    let keep = |_: &mut [[f64; 3]]| -> Result<(), String> { Ok(()) };
+    let after = store
+        .reproject_cloud(&cloud, "EPSG:2056", &keep, &budget, |_, _| {})
+        .unwrap();
+    assert_eq!(store.notes(&after).unwrap(), notes);
+    std::fs::remove_dir_all(dir).ok();
+}

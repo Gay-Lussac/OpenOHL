@@ -31,18 +31,48 @@ window, top to bottom:
 | **Choose a folder…** | — | — | — | Every LAS/LAZ file of a folder (tiles of a survey). |
 | *no file chosen* / the file / *n files in …* | — | — | — | What will be imported. |
 | **Into the point cloud** (a list and a text field) | — | the project's first point cloud, else *lidar* | — | The point cloud the points go into: one of the list, or a new name typed (*A new point cloud of the project.*). Into an existing cloud the points are **added** (blocks already there are merged): the three rows below are then that cloud's own and not shown. |
-| **Coordinate system**, **Choose…** (a new cloud) | — | the project's system | — | The system of the files' coordinates, typed (EPSG code or proj4) or picked with the [coordinate-system picker](coordinates.md#the-coordinate-system-picker), kept with the cloud. **Nothing is converted**: the points are taken as they are, so files must be in the project's system and height datum ([Heights](../theory/terrain.md#heights)). |
+| **Coordinate system**, **Choose…** (a new cloud) | — | the project's system | — | The cloud's label, typed (EPSG code or proj4) or picked with the [coordinate-system picker](coordinates.md#the-coordinate-system-picker), kept with the cloud. The files' own system is read from them and checked against the project's ([below](#the-files-coordinate-systems)); this label is what they are compared with only when the project's line names no system. |
 | **Chunk size, m** (a new cloud) | m | 64 | 8–1024 | The side of the square blocks the cloud is binned in (64 m: four chunks per 256 m tile of the project grid). Smaller: finer blocks, more of them; larger: fewer, bigger blocks read whole. It changes how much is read at a time, never a coordinate or a result: every point within a check's reach is read whatever the size. [Theory](../theory/terrain.md#coordinates-on-the-clouds-scale) |
 | **Class scheme (.ohlc)**, **Choose…**, **From a plugin** (a new cloud) | — | the scheme you use (Class colours) if it is a file, else *ASPRS (default)* | — | The names, roles and colours of the classes, kept with the cloud. A scheme that cannot be read never stops the import: the standard classes are used and the result says so. [Class schemes](terrain.md#class-schemes-ohlc) |
+| **Convert to the project's system (same datum only)** | — | unticked | — | Unticked: a file in another plan system than the project's is refused. Ticked: one in a system of the same datum (a change of projection only, exact to the millimetre — e.g. UTM 32N into WGS 84 longitude-latitude) is converted into the project's while it is read; one needing a datum shift is still refused. Heights are never converted. About 1 µs more a point. [Theory](../theory/terrain.md#the-files-coordinate-systems) |
+| *⚠ …* (an existing cloud) | — | — | — | What earlier imports into this cloud warned about (its notes: a coordinate system not given, taken as the project's). |
 | **Import** | — | — | — | Starts the import in the background (greyed out without files or a name). |
 
-The import runs in a progress window (*Importing n files into "name"*),
-file by file (*2/5 name.laz (n points)*; exit clause: 2 hours). When done
-it says how many points from how many files went in and how many the
-cloud now has, with a warning for each file lying far from the line
-(read anyway) and for a class scheme not used; *What was imported is
-shown in the views now.* — the points are read again in the background,
-the project staying open. **Close** closes it.
+The import runs in a progress window (*Importing n files into "name"*):
+first *reading the files' coordinate systems*, then file by file (*2/5
+name.laz (n points)*; exit clause: 2 hours). When done it says how many
+points from how many files went in and how many the cloud now has, the
+conversion made (*converted from EPSG:32632 — WGS 84 / UTM zone 32N to
+the project's EPSG:4326 — WGS 84 …*), with a warning for each file lying
+far from the line (read anyway), for a coordinate or height system not
+given in the files (below) and for a class scheme not used; *What was
+imported is shown in the views now.* — the points are read again in the
+background, the project staying open. **Close** closes it.
+
+### The files' coordinate systems
+
+Each file's horizontal and vertical systems are read from its header —
+the WKT record of LAS 1.4, else the GeoTIFF keys of older files (the
+projected system, else the geographic one, and the vertical one) — and
+compared with the project's: its line's coordinate system and height
+datum ([Line › Terrain › Coordinate system › Define…](coordinates.md#coordinate-system-define);
+a compound `EPSG:2056+5728` gives both).
+
+| The file names | What happens |
+|---|---|
+| the project's systems | Imported. |
+| another plan system | **Refused**, with both systems named: *a.laz: its coordinates are in EPSG:32632 (WGS 84 / UTM zone 32N), the project's in EPSG:2056 — CH1903+ / LV95 — not imported: points are not converted unless asked.* Converted only when the two share one datum and **Convert** is ticked; otherwise convert the file first, or move the project (Reproject project). |
+| other heights | **Refused**: heights are never converted (no geoid model). Convert the file's heights first. |
+| no system | Imported, with *a.laz: coordinate system not given in the file — taken as the project's* in the result and in the cloud's notes. |
+| the plan system, not the heights | Imported, with *height system not given in the file — taken as the project's*. |
+| a system without an EPSG code that no registry name matches | Imported, with *… named in the file but not identified — taken as the project's: check it*. |
+| a system, the project none | Imported, not compared, said; a new cloud without a label takes the files'. |
+
+A warning shared by many files is said once, with how many and the
+first names (*12 of 40 files (a.laz, b.laz, c.laz, …): …*). Why: a cloud
+in another system lands elsewhere, and one in ellipsoidal heights in a
+project in heights above the geoid puts the ground tens of metres off —
+every clearance to it wrong ([Heights](../theory/terrain.md#heights)).
 
 Each point keeps its coordinates on the cloud's scale (0.001 m), its
 class, intensity and returns. A point's class
@@ -56,13 +86,15 @@ scheme: ground, vegetation, building…
 | Control | Unit | Default | Range | What it does, and what changes |
 |---|---|---|---|---|
 | **every class** / **only the classes shown (n hidden)** | — | every class | — | The classes written: all, or those shown in [Survey data display options](#survey-data-display-options). |
-| **the whole survey** / **only around the line, … m beyond its structures** | m | the whole survey; 100 m | 0–10 000 | The area written: every point, or those inside the rectangle (in plan) round all the line's structures, grown by the margin on every side. It is a rectangle, not a band along the spans: a line that turns gets the corners between. Refused when the line has no structures. [Theory](../theory/terrain.md#las-export) |
+| **the whole survey** / **only around the line, … m beyond its structures** | m | the whole survey; 100 m | 0–10 000 | The area written: every point, or those inside the rectangle (in plan) round all the line's structures, grown by the margin on every side. It is a rectangle, not a band along the spans: a line that turns gets the corners between — more than needed, never too little (the window's note says so). Refused when the line has no structures. [Theory](../theory/terrain.md#las-export) |
 | **the class scheme next to it (.ohlc)** | — | ticked | — | Writes the cloud's class scheme beside the file, same name, `.ohlc`: a program or a later import reads the classes' names and roles from it. |
 | **Choose where and export…** | — | `<cloud>.laz` | — | Asks for the file (`.laz` compressed, or `.las`) and writes it in the background. |
 
 The file is **LAS 1.4, point format 6** (classes 0–255), coordinates on
 the survey's scale, classes, intensities and returns as imported; points
-changed in OpenOHL are written as changed.
+changed in OpenOHL are written as changed. The note under the controls
+says this, and that *only around the line* is the north-up rectangle
+round the structures, not a band along the spans.
 
 ![The export area in plan: the structures of the line, their bounding rectangle, grown by the margin on every side; the points inside it are written](../images/terrain/export-area.svg)
 
