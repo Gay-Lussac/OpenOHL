@@ -265,6 +265,12 @@ struct RunArgs {
     /// growth).
     #[arg(long)]
     turns_with_growth: bool,
+    /// O44 L34 (question 64): with --hold-grown-wide or --short-grown, a
+    /// joint written with a grown plate is not weighed against its plan
+    /// without the growth after writing (by default it is, and planned
+    /// again without the growth where that lays out more).
+    #[arg(long)]
+    grown_unweighed: bool,
     /// O44 L34 (question 41 (b), its first step; measured, off by
     /// default): a plate grown by the two settings above grows only as far
     /// as its outline stays clear of the joint's members and the plates
@@ -422,6 +428,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         hold_grown_wide: a.hold_grown_wide,
         short_grown: a.short_grown,
         turns_without_growth: !a.turns_with_growth,
+        grown_weighed: !a.grown_unweighed,
         grown_clear: a.grown_clear,
         level_near: a.level_near,
         level_near_weighed: !a.level_near_unweighed,

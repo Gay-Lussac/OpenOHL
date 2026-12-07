@@ -2632,6 +2632,12 @@ fn lay_out_once(
     // on private towers, most joints the rule lost had no such plate: a
     // member meeting them was turned otherwise, on plans that counted an
     // end on such a plate as laid out.)
+    // (O44 L34, question 64 with question 63's reading) The turns weighed
+    // without the growth are also kept by it where the run's guard weighs
+    // the growth: see `unhelpful` below.
+    let growth_apart = settings.turns_without_growth
+        && settings.grown_weighed
+        && (settings.hold_grown_wide || settings.short_grown);
     let turn_s = LayoutSettings {
         between_plates: false,
         built_up_holds: settings.built_up_holds && !settings.built_up_weighed,
@@ -3108,6 +3114,10 @@ fn lay_out_once(
                         no_built: guard.borrow().no_built.clone(),
                         built_tried: BTreeMap::new(),
                         built_kept: guard.borrow().built_kept.clone(),
+                        grown: BTreeMap::new(),
+                        no_grown: guard.borrow().no_grown.clone(),
+                        grown_tried: BTreeMap::new(),
+                        grown_kept: guard.borrow().grown_kept.clone(),
                     });
                     let turns: BTreeMap<&String, f64> = t.iter().map(|(m, x)| (m, *x)).collect();
                     let p = planned_in(&turns, &turn_s, &scratch)?;
@@ -3589,6 +3599,7 @@ fn lay_out_once(
                         guard.borrow().no_level.contains(joint),
                         guard.borrow().no_lap.contains(joint),
                         guard.borrow().no_built.contains(joint),
+                        guard.borrow().no_grown.contains(joint),
                     ],
                 ),
             );
@@ -3636,6 +3647,7 @@ fn lay_out_once(
                                 g.no_level.contains(joint),
                                 g.no_lap.contains(joint),
                                 g.no_built.contains(joint),
+                                g.no_grown.contains(joint),
                             ],
                         ),
                     ))
@@ -3652,24 +3664,52 @@ fn lay_out_once(
         // ends laid out at none of its joints — as planned first (nothing
         // written yet), then as written (a joint taken back by the clash
         // check).
+        // (O44 L34, question 51: a part's turn helps where an end of any of
+        // its pieces is laid out; taken back for all its pieces together.)
+        let pieces_of = |m: &String| -> Vec<String> {
+            part_of
+                .get(m)
+                .filter(|g| part_turned.contains(*g))
+                .map_or_else(|| vec![m.clone()], |g| parts[*g].clone())
+        };
         let unhelpful = |outcomes: &[JointOutcome], written: bool| -> Vec<String> {
-            turns
+            let mut out: Vec<String> = turns
                 .keys()
                 .filter(|m| {
-                    // (O44 L34, question 51: a part's turn helps where an
-                    // end of any of its pieces is laid out; taken back
-                    // for all its pieces together.)
-                    let pieces: &[String] = part_of
-                        .get(**m)
-                        .filter(|g| part_turned.contains(*g))
-                        .map_or(std::slice::from_ref(**m), |g| &parts[*g]);
+                    let pieces = pieces_of(m);
                     !outcomes.iter().any(|o| {
                         (o.written || !written)
                             && o.plan.ends.iter().any(|e| pieces.contains(&e.member))
                     })
                 })
                 .map(|m| (*m).clone())
-                .collect()
+                .collect();
+            // (O44 L34, questions 63 and 64, [`LayoutSettings::grown_weighed`]
+            // with the growth of question 41 (b)'s two rules) A turn chosen
+            // on plans without the growth helps too where its joints' plans
+            // without the growth lay out an end of it: the run's guard plans
+            // such a joint again without the growth where the growth lays
+            // out less there. Read as the turn was weighed (a scratch guard:
+            // the run's guard is told nothing).
+            if growth_apart && !out.is_empty() {
+                let js: BTreeSet<String> = out
+                    .iter()
+                    .flat_map(|m| pieces_of(m))
+                    .filter_map(|p| members_here.get(p.as_str()))
+                    .flat_map(|nodes| nodes.iter())
+                    .filter(|j| targets.contains(*j))
+                    .cloned()
+                    .collect();
+                let scratch = std::cell::RefCell::new(guard.borrow().flags_only());
+                let bare = plans_of(details, model, &js, &turn_s, &joins, &order, &scratch);
+                out.retain(|m| {
+                    let pieces = pieces_of(m);
+                    !bare
+                        .iter()
+                        .any(|(_, p)| p.ends.iter().any(|e| pieces.contains(&e.member)))
+                });
+            }
+            out
         };
         let mut useless = unhelpful(&outcomes, false);
         // Relaxed (O45 A1): the plans with the turns that help, nothing
@@ -3894,6 +3934,26 @@ fn lay_out_once(
                         kept31.push(o.joint.clone());
                     }
                 }
+                // O44 L34 (question 64, the guard's way back): a joint the
+                // guard planned without the growth of question 41 (b)'s two
+                // rules that lays out less after writing than it did with
+                // it — planned with it again, and kept so (never a third
+                // try).
+                let mut kept64: Vec<String> = Vec::new();
+                for o in &outcomes {
+                    let Some(&with) = g.grown_tried.get(&o.joint) else {
+                        continue;
+                    };
+                    if g.no_grown.contains(&o.joint)
+                        && !back15.contains(&o.joint)
+                        && !kept15.contains(&o.joint)
+                        && !kept34.contains(&o.joint)
+                        && !kept31.contains(&o.joint)
+                        && worse(outcome(o), with)
+                    {
+                        kept64.push(o.joint.clone());
+                    }
+                }
                 let mut back: Vec<String> = Vec::new();
                 for o in &outcomes {
                     let Some(&n) = g.changed.get(&o.joint) else {
@@ -3907,6 +3967,7 @@ fn lay_out_once(
                         && !kept15.contains(&o.joint)
                         && !kept34.contains(&o.joint)
                         && !kept31.contains(&o.joint)
+                        && !kept64.contains(&o.joint)
                     {
                         back.push(o.joint.clone());
                     }
@@ -3969,6 +4030,7 @@ fn lay_out_once(
                         && !kept15.contains(&o.joint)
                         && !kept34.contains(&o.joint)
                         && !kept31.contains(&o.joint)
+                        && !kept64.contains(&o.joint)
                     {
                         back11.push(o.joint.clone());
                     }
@@ -4001,6 +4063,7 @@ fn lay_out_once(
                         && !kept15.contains(&o.joint)
                         && !kept34.contains(&o.joint)
                         && !kept31.contains(&o.joint)
+                        && !kept64.contains(&o.joint)
                     {
                         back20.push(o.joint.clone());
                     }
@@ -4027,6 +4090,7 @@ fn lay_out_once(
                         || back20.contains(j)
                         || kept34.contains(j)
                         || kept31.contains(j)
+                        || kept64.contains(j)
                 };
                 let mut back34: Vec<String> = Vec::new();
                 for o in &outcomes {
@@ -4088,6 +4152,40 @@ fn lay_out_once(
                     g.built_kept.insert(j.clone());
                     touched.insert(j.clone());
                 }
+                // O44 L34's guard on the growth of question 41 (b)'s two
+                // rules (question 64, [`LayoutSettings::grown_weighed`]): a
+                // joint a plate grown by them changed laid out with fewer
+                // ends than its plan without them lays out, or as many on
+                // more plates — planned again without them; what it laid
+                // out with them kept, to come back to. Last of the guards:
+                // a joint another guard plans again in this pass is weighed
+                // after that.
+                let mut back64: Vec<String> = Vec::new();
+                for o in &outcomes {
+                    let Some(&alt) = g.grown.get(&o.joint) else {
+                        continue;
+                    };
+                    let now = outcome(o);
+                    if worse(now, alt)
+                        && !g.no_grown.contains(&o.joint)
+                        && !g.grown_kept.contains(&o.joint)
+                        && !guarded(&o.joint)
+                        && !back34.contains(&o.joint)
+                        && !back31.contains(&o.joint)
+                    {
+                        back64.push(o.joint.clone());
+                        g.grown_tried.insert(o.joint.clone(), now);
+                    }
+                }
+                for j in &back64 {
+                    g.no_grown.insert(j.clone());
+                    touched.insert(j.clone());
+                }
+                for j in &kept64 {
+                    g.no_grown.remove(j);
+                    g.grown_kept.insert(j.clone());
+                    touched.insert(j.clone());
+                }
                 for j in &back {
                     g.plain.insert(j.clone());
                     touched.insert(j.clone());
@@ -4117,6 +4215,8 @@ fn lay_out_once(
                     || !kept34.is_empty()
                     || !back31.is_empty()
                     || !kept31.is_empty()
+                    || !back64.is_empty()
+                    || !kept64.is_empty()
                 {
                     drop(g);
                     if settings.onto_search {
@@ -4939,17 +5039,17 @@ fn plans_of(
     let mut g = guard.borrow_mut();
     let in_plan = settings.more_plates;
     let ctx_with =
-        |j: &str, f: [bool; 6]| ctx_of(settings, order, j, (&BTreeSet::new(), &BTreeSet::new()), f);
+        |j: &str, f: [bool; 7]| ctx_of(settings, order, j, (&BTreeSet::new(), &BTreeSet::new()), f);
     // (Speed only, 2026-11-28: the plans the pass below asks for at every
     // joint — its own, and today's for the guard — worked out side by side
     // on the machine's cores first and kept ([`crate::memo::warm`]); the
     // pass itself in its order, as before, finds them. Which joints take a
     // plan of their kind is known without planning: the first of a kind in
     // the order plans.)
-    let mut warmed: BTreeMap<(&str, [bool; 6]), crate::memo::Key> = {
+    let mut warmed: BTreeMap<(&str, [bool; 7]), crate::memo::Key> = {
         let mut will_plan: BTreeSet<&str> = BTreeSet::new();
         let mut items: Vec<(&crate::JointDetail, Vec<crate::joint_layout::PlanCtx>)> = Vec::new();
-        let mut flags: Vec<Vec<[bool; 6]>> = Vec::new();
+        let mut flags: Vec<Vec<[bool; 7]>> = Vec::new();
         for j in &joints {
             let f = [
                 g.plain.contains(&j.id),
@@ -4958,6 +5058,7 @@ fn plans_of(
                 g.no_level.contains(&j.id),
                 g.no_lap.contains(&j.id),
                 g.no_built.contains(&j.id),
+                g.no_grown.contains(&j.id),
             ];
             let any = f.iter().any(|x| *x) || settings.by_checks.asks_at(&j.id);
             let mapped = !any
@@ -4972,7 +5073,7 @@ fn plans_of(
                 }
             }
             if in_plan && !f[0] {
-                fs.push([true, f[1], f[2], f[3], f[4], f[5]]);
+                fs.push([true, f[1], f[2], f[3], f[4], f[5], f[6]]);
             }
             if !fs.is_empty() {
                 items.push((*j, fs.iter().map(|f| ctx_with(&j.id, *f)).collect()));
@@ -5005,6 +5106,7 @@ fn plans_of(
             g.no_level.contains(id),
             g.no_lap.contains(id),
             g.no_built.contains(id),
+            g.no_grown.contains(id),
         ]
     };
     // (Speed only, O44 L35, 2026-12-06.) First each joint's own plan, in the
@@ -5016,9 +5118,19 @@ fn plans_of(
     // the one did.
     let mut firsts: Vec<JointPlan> = Vec::with_capacity(joints.len());
     for j in &joints {
-        let [plain, no_l11, no_between, no_level, no_lap, no_built] = flags_of(&j.id);
+        let [
+            plain,
+            no_l11,
+            no_between,
+            no_level,
+            no_lap,
+            no_built,
+            no_grown,
+        ] = flags_of(&j.id);
         let own = |plain: bool| {
-            let f = [plain, no_l11, no_between, no_level, no_lap, no_built];
+            let f = [
+                plain, no_l11, no_between, no_level, no_lap, no_built, no_grown,
+            ];
             crate::joint_layout::plan_joint_ctx_keyed(
                 warmed.get(&(j.id.as_str(), f)).copied(),
                 j,
@@ -5036,7 +5148,14 @@ fn plans_of(
         let p = match kinds
             .get(&j.id)
             .filter(|_| {
-                !plain && !no_l11 && !no_between && !no_level && !no_lap && !no_built && !asked
+                !plain
+                    && !no_l11
+                    && !no_between
+                    && !no_level
+                    && !no_lap
+                    && !no_built
+                    && !no_grown
+                    && !asked
             })
             .and_then(|l| planned.get(&l.of).map(|p| (l, p)))
         {
@@ -5049,7 +5168,15 @@ fn plans_of(
             }
             None => {
                 let p = own(plain);
-                if !plain && !no_l11 && !no_between && !no_level && !no_lap && !no_built && !asked {
+                if !plain
+                    && !no_l11
+                    && !no_between
+                    && !no_level
+                    && !no_lap
+                    && !no_built
+                    && !no_grown
+                    && !asked
+                {
                     planned.insert(j.id.clone(), p.clone());
                 }
                 p
@@ -5059,9 +5186,9 @@ fn plans_of(
     }
     {
         let mut items: Vec<(&crate::JointDetail, Vec<crate::joint_layout::PlanCtx>)> = Vec::new();
-        let mut flags: Vec<Vec<[bool; 6]>> = Vec::new();
+        let mut flags: Vec<Vec<[bool; 7]>> = Vec::new();
         for (j, p) in joints.iter().zip(&firsts) {
-            let fs: Vec<[bool; 6]> = guard_asks(settings, j, p, flags_of(&j.id))
+            let fs: Vec<[bool; 7]> = guard_asks(settings, j, p, flags_of(&j.id))
                 .into_iter()
                 .filter(|f| !warmed.contains_key(&(j.id.as_str(), *f)))
                 .collect();
@@ -5090,13 +5217,17 @@ fn plans_of(
         let no_level = g.no_level.contains(&j.id);
         let no_lap = g.no_lap.contains(&j.id);
         let no_built = g.no_built.contains(&j.id);
-        let own_with6 = |plain: bool,
+        let no_grown = g.no_grown.contains(&j.id);
+        let own_with7 = |plain: bool,
                          no_l11: bool,
                          no_between: bool,
                          no_level: bool,
                          no_lap: bool,
-                         no_built: bool| {
-            let f = [plain, no_l11, no_between, no_level, no_lap, no_built];
+                         no_built: bool,
+                         no_grown: bool| {
+            let f = [
+                plain, no_l11, no_between, no_level, no_lap, no_built, no_grown,
+            ];
             {
                 crate::joint_layout::plan_joint_ctx_keyed(
                     warmed.get(&(j.id.as_str(), f)).copied(),
@@ -5109,6 +5240,16 @@ fn plans_of(
                     &ctx_with(&j.id, f),
                 )
             }
+        };
+        let own_with6 = |plain: bool,
+                         no_l11: bool,
+                         no_between: bool,
+                         no_level: bool,
+                         no_lap: bool,
+                         no_built: bool| {
+            own_with7(
+                plain, no_l11, no_between, no_level, no_lap, no_built, no_grown,
+            )
         };
         let own_with5 =
             |plain: bool, no_l11: bool, no_between: bool, no_level: bool, no_lap: bool| {
@@ -5126,7 +5267,9 @@ fn plans_of(
             settings,
             j,
             &p,
-            [plain, no_l11, no_between, no_level, no_lap, no_built],
+            [
+                plain, no_l11, no_between, no_level, no_lap, no_built, no_grown,
+            ],
         );
         let mut p = p;
         // (L16: an entry of a pass before, planned otherwise — with or
@@ -5140,8 +5283,9 @@ fn plans_of(
         }
         // L11: the plan without its steps, for the guard (only where one of
         // them said something here).
-        if asks.contains(&[false, true, no_between, no_level, no_lap, no_built])
-            && !plain
+        if asks.contains(&[
+            false, true, no_between, no_level, no_lap, no_built, no_grown,
+        ]) && !plain
             && !no_l11
         {
             let pre = own_with(false, true);
@@ -5156,7 +5300,7 @@ fn plans_of(
         if !plain && !no_between {
             g.between.remove(&j.id);
         }
-        if asks.contains(&[false, no_l11, true, no_level, no_lap, no_built])
+        if asks.contains(&[false, no_l11, true, no_level, no_lap, no_built, no_grown])
             && !plain
             && !no_between
         {
@@ -5171,7 +5315,7 @@ fn plans_of(
         if !plain && !no_level {
             g.level.remove(&j.id);
         }
-        if asks.contains(&[false, no_l11, no_between, true, no_lap, no_built])
+        if asks.contains(&[false, no_l11, no_between, true, no_lap, no_built, no_grown])
             && !plain
             && !no_level
         {
@@ -5187,8 +5331,9 @@ fn plans_of(
         if !plain && !no_lap {
             g.lap.remove(&j.id);
         }
-        if asks.contains(&[false, no_l11, no_between, no_level, true, no_built])
-            && !plain
+        if asks.contains(&[
+            false, no_l11, no_between, no_level, true, no_built, no_grown,
+        ]) && !plain
             && !no_lap
         {
             let pre = own_with5(false, no_l11, no_between, no_level, true);
@@ -5206,10 +5351,29 @@ fn plans_of(
         if !no_built {
             g.built.remove(&j.id);
         }
-        if asks.contains(&[plain, no_l11, no_between, no_level, no_lap, true]) && !no_built {
+        if asks.contains(&[plain, no_l11, no_between, no_level, no_lap, true, no_grown])
+            && !no_built
+        {
             let pre = own_with6(plain, no_l11, no_between, no_level, no_lap, true);
             if pre.ends != p.ends || pre.plates != p.plates {
                 g.built
+                    .insert(j.id.clone(), (pre.ends.len(), pre.plates.len()));
+            }
+        }
+        // O44 L34 (question 64, [`LayoutSettings::grown_weighed`]): the plan
+        // without the growth of question 41 (b)'s two rules, for the guard
+        // (only where a plate was grown along its member; also at a joint
+        // planned as today, as decision 31's).
+        // (The entry of a pass before, planned otherwise, out first.)
+        if !no_grown {
+            g.grown.remove(&j.id);
+        }
+        if asks.contains(&[plain, no_l11, no_between, no_level, no_lap, no_built, true])
+            && !no_grown
+        {
+            let pre = own_with7(plain, no_l11, no_between, no_level, no_lap, no_built, true);
+            if pre.ends != p.ends || pre.plates != p.plates {
+                g.grown
                     .insert(j.id.clone(), (pre.ends.len(), pre.plates.len()));
             }
         }
@@ -5233,17 +5397,26 @@ fn plans_of(
 /// The plans the run's guard asks of joint `j` whose own plan is `p` (with
 /// what the run tells it, `flags`: planned as today, without L11's steps,
 /// without the plates between, without the level plates, without the lap
-/// first, without the built-up member's holding bolts — [`ctx_of`]): each
+/// first, without the built-up member's holding bolts, without the growth
+/// of question 41 (b)'s two rules — [`ctx_of`]): each
 /// as those flags, in the order [`plans_of`] asks them — L11, L15, L20,
-/// the lap, the built-up member's holds (O44 L35: worked out side by side
+/// the lap, the built-up member's holds, the growth (O44 L35: worked out side by side
 /// before the pass that asks them). Today's plan (L1) is not among them:
 /// it is worked out with the joint's own.
 fn guard_asks(
     settings: &LayoutSettings,
     j: &crate::JointDetail,
     p: &JointPlan,
-    [plain, no_l11, no_between, no_level, no_lap, no_built]: [bool; 6],
-) -> Vec<[bool; 6]> {
+    [
+        plain,
+        no_l11,
+        no_between,
+        no_level,
+        no_lap,
+        no_built,
+        no_grown,
+    ]: [bool; 7],
+) -> Vec<[bool; 7]> {
     let mut out = Vec::new();
     // L11: the plan without its steps (only where one of them said
     // something here).
@@ -5256,7 +5429,9 @@ fn guard_asks(
                 || n.contains("one part, their flanges in one plane")
         })
     {
-        out.push([false, true, no_between, no_level, no_lap, no_built]);
+        out.push([
+            false, true, no_between, no_level, no_lap, no_built, no_grown,
+        ]);
     }
     // L15: the plan without the plates between a built-up member's angles
     // (only where an end was planned across a gap).
@@ -5267,7 +5442,7 @@ fn guard_asks(
             .iter()
             .any(|n| n.contains(crate::joint_layout::BETWEEN_NOTE))
     {
-        out.push([false, no_l11, true, no_level, no_lap, no_built]);
+        out.push([false, no_l11, true, no_level, no_lap, no_built, no_grown]);
     }
     // L20: the plan without the level plates' bolts onto their second
     // holders (only where a plate has them). (Also where a plate's own
@@ -5299,7 +5474,7 @@ fn guard_asks(
                 || (level_ends >= 3 && p.plates.iter().any(|q| q.hold.is_some()))))
             || far_out)
     {
-        out.push([false, no_l11, no_between, true, no_lap, no_built]);
+        out.push([false, no_l11, no_between, true, no_lap, no_built, no_grown]);
     }
     // O44 L34 (the lap's joint-level comparison): the plan without the lap
     // first (only where an end is lapped).
@@ -5309,7 +5484,9 @@ fn guard_asks(
         && settings.lap_weighed
         && p.ends.iter().any(|e| e.lapped)
     {
-        out.push([false, no_l11, no_between, no_level, true, no_built]);
+        out.push([
+            false, no_l11, no_between, no_level, true, no_built, no_grown,
+        ]);
     }
     // O44 L34 (decision 31): the plan without the holding bolts of a plate
     // on a built-up member's angle (only where a plate has them; also at a
@@ -5321,7 +5498,19 @@ fn guard_asks(
             .iter()
             .any(|n| n.contains(crate::joint_layout::BUILT_UP_HOLD))
     {
-        out.push([plain, no_l11, no_between, no_level, no_lap, true]);
+        out.push([plain, no_l11, no_between, no_level, no_lap, true, no_grown]);
+    }
+    // O44 L34 (question 64, [`LayoutSettings::grown_weighed`]): the plan
+    // without the growth of question 41 (b)'s two rules (only where a
+    // plate was grown along its member; also at a joint planned as today).
+    if !no_grown
+        && settings.grown_weighed
+        && (settings.hold_grown_wide || settings.short_grown)
+        && p.notes
+            .iter()
+            .any(|n| n.contains(crate::joint_layout::GROWN_NOTE))
+    {
+        out.push([plain, no_l11, no_between, no_level, no_lap, no_built, true]);
     }
     out
 }
@@ -5334,7 +5523,15 @@ fn ctx_of(
     order: &JointOrder,
     j: &str,
     (plated, direct): (&BTreeSet<String>, &BTreeSet<String>),
-    [plain, no_l11, no_between, no_level, no_lap, no_built]: [bool; 6],
+    [
+        plain,
+        no_l11,
+        no_between,
+        no_level,
+        no_lap,
+        no_built,
+        no_grown,
+    ]: [bool; 7],
 ) -> crate::joint_layout::PlanCtx {
     crate::joint_layout::PlanCtx {
         plated: plated.clone(),
@@ -5346,6 +5543,7 @@ fn ctx_of(
         no_level,
         no_lap,
         no_built,
+        no_grown,
         // (L34, decision 23) What the checks asked at this joint.
         thick: settings.by_checks.thick_at(j),
         no_bend: settings.by_checks.no_bend_at(j),
@@ -5435,6 +5633,45 @@ struct Guard {
     /// O44 L34: the joints planned with them again (without them they
     /// laid out less), no longer guarded so.
     built_kept: BTreeSet<String>,
+    /// O44 L34 (question 64, [`LayoutSettings::grown_weighed`]): the
+    /// joints whose plan the growth of question 41 (b)'s two rules
+    /// changed, with the ends and plates their plan without it lays out; a
+    /// joint laid out with fewer ends after the clash rounds, or as many on
+    /// more plates, is planned again without it ([`Guard::no_grown`]).
+    grown: BTreeMap<String, (usize, usize)>,
+    /// O44 L34: the joints planned without the growth.
+    no_grown: BTreeSet<String>,
+    /// O44 L34: the joints planned without the growth by the guard, with
+    /// the ends and plates they laid out with it after writing.
+    grown_tried: BTreeMap<String, (usize, usize)>,
+    /// O44 L34: the joints planned with the growth again (without it they
+    /// laid out less), no longer guarded so.
+    grown_kept: BTreeSet<String>,
+}
+
+impl Guard {
+    /// A scratch guard for plans made only to be read: the joints' rules
+    /// as the run's guard has them (planned as today, without L11's
+    /// steps, the plates between, the level plates' second holders, the
+    /// lap, the built-up member's holds, the growth), nothing it records.
+    fn flags_only(&self) -> Self {
+        Guard {
+            plain: self.plain.clone(),
+            no_l11: self.no_l11.clone(),
+            no_between: self.no_between.clone(),
+            named: self.named.clone(),
+            between_kept: self.between_kept.clone(),
+            no_level: self.no_level.clone(),
+            unplain: self.unplain.clone(),
+            no_lap: self.no_lap.clone(),
+            lap_kept: self.lap_kept.clone(),
+            no_built: self.no_built.clone(),
+            built_kept: self.built_kept.clone(),
+            no_grown: self.no_grown.clone(),
+            grown_kept: self.grown_kept.clone(),
+            ..Guard::default()
+        }
+    }
 }
 
 /// Join `x` at joint `j` written into `doc` (its end's `kind` and `onto`,
