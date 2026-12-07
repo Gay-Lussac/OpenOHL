@@ -16,7 +16,7 @@ it's easy to understand and use for a human"): the cases on the left,
 the case picked on the right in nine plain sections. **Fields (expert)**
 shows the same file field by field, comments kept.
 
-![The Load cases page as a floating window on the example line: the file load-cases.ohllc with Save, Browse…, New file… and Export…; Form chosen, Fields (expert) and the user guide button; on the left Add, Duplicate, Delete, Rename, Add the default cases… and the cases everyday, wind (picked) and ice; on the right the case "wind": 1 Weather with the weather case high wind and the wires as strung, 2 Wind on the wires as the weather case from the right (90°), 3 Wires removed and wires broken with the spans of S1 and S2 as ticks](../images/loads/load-case-library-1.png)
+![The Load cases page as a floating window on the example line: its Load cases library: user guide button, the file load-cases.ohllc with Save, Browse…, New file… and Export…; Form chosen and Fields (expert); on the left Add, Duplicate, Delete, Rename, Add the default cases… and the cases everyday, wind (picked) and ice; on the right the case "wind": 1 Weather with the weather case high wind and the wires as strung, 2 Wind on the wires as the weather case from the right (90°), 3 Wires removed and wires broken with the spans of S1 and S2 as ticks](../images/loads/load-case-library-1.png)
 
 *The example line's case "wind": sections 1 to 3.*
 

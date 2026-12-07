@@ -22,10 +22,10 @@ method](line-file.md#calculations-condition-and-method)) takes its
 permanent stretch from them; a section solved *as strung* (initial)
 does not use them.
 
-![The Creep-Stretch window on the example line: its user guide button, "Weather case for final after creep" with its grey explanation and a list showing everyday, "Weather case(s) for final after load" with its explanation and two rows 1 glaze ice and 2 high wind each with a bin button, "+ Add a weather case", OK and Cancel](../images/settings/creep-stretch-1.png)
+![The Creep-Stretch window on the example line: its Creep-Stretch: user guide button, "Weather case for final after creep" with its grey explanation and a list showing everyday, "Weather case(s) for final after load" with its explanation and two rows 1 glaze ice and 2 high wind each with a bin button, "+ Add a weather case", "Time at high temperature" with its explanation and one row 500 h at 100 °C with a bin button, "+ Add a time at high temperature", OK and Cancel](../images/settings/creep-stretch-1.png)
 
-*The window with an everyday case for creep and two load cases (the
-example line's weather cases).*
+*The window with an everyday case for creep, two load cases (the
+example line's weather cases) and a time at high temperature (invented).*
 
 ![Left, stress against strain: the initial curve from zero, the creep curve below it, the final modulus lines going down from the point reached on each, ending at the permanent sets after creep and after load on the strain axis; right, a span in profile: the wire as strung, after load and after creep, each longer and lower](../images/settings/creep-states.svg)
 
@@ -68,7 +68,7 @@ wire types **whose wire library entry does not say**. A wire type with
 its own `bimetallic_behavior` keeps it; the window lists which follow
 this choice and which have their own.
 
-![The Bimetallic conductor model window: its user guide button, the sentence on the outer strands, two choices — the outer strands take no compression (bird cage), the outer strands can go into compression (slightly larger sags when hot), ticked — the largest virtual compressive stress 68947.4 MPa, the definition of the virtual stress, the line's wire types following this choice and with their own, OK and Cancel](../images/settings/bimetallic-1.png)
+![The Bimetallic conductor model window: its Bimetallic conductor model: user guide button, the sentence on the outer strands, two choices — the outer strands take no compression (bird cage), the outer strands can go into compression (slightly larger sags when hot), ticked — the largest virtual compressive stress 68947.4 MPa, the definition of the virtual stress, the line's wire types following this choice and with their own, OK and Cancel](../images/settings/bimetallic-1.png)
 
 *The window as it opens: compression, the default limit (no limit in
 practice).*

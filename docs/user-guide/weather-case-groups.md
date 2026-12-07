@@ -53,7 +53,7 @@ instead**. One change, undone as one. Use it after joining projects or
 generating cases from a design code, when the same weather came in under
 two names.
 
-![The Merge duplicate weather cases window: its user guide button, the grey sentence on what a merge does, one group ticked "keep everyday" with "merges "everyday (copy)"", and Merge at the bottom](../images/settings/merge-cases-1.png)
+![The Merge duplicate weather cases window: its Merge duplicate weather cases: user guide button, the grey sentence on what a merge does, one group ticked "keep everyday" with "merges "everyday (copy)"", and Merge at the bottom](../images/settings/merge-cases-1.png)
 
 *One group found: the everyday case and a copy of it under another name
 (the picture's own copy, made for it).*
@@ -103,7 +103,7 @@ shown, side by side. **Display only, and yours**: no result, rule or
 file changes; the first case shown is the one the views report, check
 and click.
 
-![The Display weather cases window: its user guide button, "The same weather cases for every section" chosen with the example line's cases as ticks in a box (everyday ticked), All and None, then "Each section's own case (Sections table)" with its (?), the grey notes on the wind and on what is shown, Apply and Cancel](../images/settings/display-weather-cases-1.png)
+![The Display weather cases window: its Display weather cases: user guide button, "The same weather cases for every section" chosen with the example line's cases as ticks in a box (everyday ticked), All and None, then "Each section's own case (Sections table)" with its (?), the grey notes on the wind and on what is shown, Apply and Cancel](../images/settings/display-weather-cases-1.png)
 
 *The window as it opens: the same cases for every section, the everyday
 case ticked.*

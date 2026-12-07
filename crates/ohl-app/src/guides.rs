@@ -98,7 +98,7 @@ mod tests {
     /// the button, decided 2026-12-06: no plain *user guide ↗* left).
     fn click<S>(h: &mut Harness<'_, S>, title: &str) {
         assert!(
-            h.query_by_label("user guide ↗").is_none(),
+            h.query_all_by_label("user guide ↗").next().is_none(),
             "{title}: a plain user guide ↗"
         );
         let label = format!("{title}: user guide ↗");
