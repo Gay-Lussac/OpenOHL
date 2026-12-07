@@ -21,6 +21,13 @@ pub struct DisplayWindow {
 /// sides (decided 2026-11-16: no side to choose; [`crate::model::as_shown`],
 /// [`crate::model::mirror_case`]). Apply (Enter) shows them; display only
 /// — this user's choice.
+/// The page and section the Angles around structures window's **user
+/// guide ↗** opens.
+pub const ANGLES_HELP: (&str, &str) = (
+    "user-guide/angles-around-structures",
+    "angles-around-structures",
+);
+
 /// Line › Structures › Angles around structures: which angle means ahead. Angles
 /// in plan around a structure turn clockwise seen from above.
 pub(super) fn angles_window(ctx: &egui::Context, r: &mut Ready) {
@@ -34,6 +41,7 @@ pub(super) fn angles_window(ctx: &egui::Context, r: &mut Ready) {
         .collapsible(false)
         .resizable(false)
         .show(ctx, |ui| {
+            crate::help::guide_button(ui, "Angles around structures", ANGLES_HELP);
             ui.label(
                 "Angles in plan around a structure — the direction of a string, the compass of \
                  the structure window — turn clockwise seen from above. Which angle means ahead \

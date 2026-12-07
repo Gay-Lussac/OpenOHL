@@ -252,6 +252,13 @@ pub enum BuilderAction {
     },
 }
 
+/// The page and section its **New structure from a template: user guide
+/// ↗** opens.
+pub const HELP: (&str, &str) = (
+    "user-guide/new-structure-from-a-template",
+    "new-structure-from-a-template",
+);
+
 /// The pylon builder window.
 pub struct PylonBuilder {
     templates: Vec<PylonTemplate>,
@@ -414,6 +421,7 @@ impl PylonBuilder {
 
     fn content(&mut self, ui: &mut egui::Ui, model: &Model) -> Option<BuilderAction> {
         let mut out = None;
+        crate::help::guide_button(ui, "New structure from a template", HELP);
         if self.templates.is_empty() {
             ui.label("No structure template found (libraries/structure-templates, or the project's Structure templates folder).");
             return None;
