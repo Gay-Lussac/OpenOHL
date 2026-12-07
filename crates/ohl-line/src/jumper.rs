@@ -123,6 +123,7 @@ pub fn end_loads<'a>(
     }
     // The routes, once for every jumper (their direction).
     let views = line.views();
+    let holding = line.holding_in(&views);
     // Jumpers hanging on other jumpers first (their loads go on those).
     let order: Vec<usize> = match line.jumper_order() {
         Ok(levels) => levels.into_iter().rev().flatten().collect(),
@@ -165,7 +166,12 @@ pub fn end_loads<'a>(
         // Per metre: its weight, ice and the wind across the line at its
         // middle (as the jumper is solved).
         let d = v(b) - v(a);
-        let along = line.direction_at_in(&views, [0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])]);
+        let along = line.jumper_direction_in(
+            &views,
+            &holding,
+            j,
+            [0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])],
+        );
         let q = wire_load_in_line_wind(case, c, d, along, &line.solver.wind);
         let bundle = f64::from(line.jumper_bundle(j).count.max(1));
         // The supports' places along it, from `from`.
@@ -2092,7 +2098,7 @@ pub fn solve_jumper_in(
         // full pressure square to it in plan (decided 2026-11-14: before,
         // the weight and ice only; not on the safe side where its own end
         // forces are used — its own pull, a tap).
-        let along = line.direction_at([0.5 * (a.x + b.x), 0.5 * (a.y + b.y)]);
+        let along = line.jumper_direction(jumper, [0.5 * (a.x + b.x), 0.5 * (a.y + b.y)]);
         let per_metre =
             crate::solve::wire_load_in_line_wind(case, cable, d, along, &line.solver.wind);
         let half = per_metre * d.norm() * f64::from(line.jumper_bundle(jumper).count.max(1)) / 2.0;
@@ -2172,7 +2178,7 @@ pub fn solve_jumper_in(
     let ea = cable.axial_stiffness().si();
     // The line's wind, whichever way the jumper was entered: across the
     // line from the case's side (a jumper across the line takes little).
-    let along = line.direction_at([0.5 * (wa.x + wb.x), 0.5 * (wa.y + wb.y)]);
+    let along = line.jumper_direction(jumper, [0.5 * (wa.x + wb.x), 0.5 * (wa.y + wb.y)]);
     // Lengthened or shortened like the line's cables (below): its own
     // weight spread over that length, so it weighs the same hot or cold
     // (ice and wind per metre of the real jumper).
@@ -3745,7 +3751,10 @@ mod tests {
         let (_, blown) = solve_all(&line, &windy);
         let cable = library().get(&line.jumpers[0].cable).unwrap().clone();
         let d = v(blown[0].points[0]) - v(*blown[0].points.last().unwrap());
-        let along = line.direction_at([blown[0].points[0][0], blown[0].points[0][1]]);
+        let along = line.jumper_direction(
+            &line.jumpers[0],
+            [blown[0].points[0][0], blown[0].points[0][1]],
+        );
         let q = crate::solve::wire_load_in_line_wind(&windy, &cable, d, along, &Default::default());
         let bundle = f64::from(line.jumper_bundle(&line.jumpers[0]).count.max(1));
         let side: f64 = blown[0].end_forces.iter().map(|f| v(*f).xy().norm()).sum();

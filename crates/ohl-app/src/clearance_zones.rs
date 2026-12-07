@@ -635,6 +635,16 @@ impl ZoneWindow {
         let library = model.library.clone();
         let cloud = model.cloud.clone();
         let ground = model.ground_for_checks();
+        // The ground of the ground rules named in the results (help review
+        // 2026-12-06, Q12), with NOT ON THE SAFE SIDE for one built from
+        // LiDAR.
+        let ground_notes = crate::check_ground::notes(
+            model,
+            rules
+                .iter()
+                .filter(|r| r.ground)
+                .map(|r| (r.name.as_str(), r.surface.as_deref())),
+        );
         // The surfaces the rules name (read on the check's thread).
         let named = crate::model::NamedSurfaces::of(
             model,
@@ -687,6 +697,7 @@ impl ZoneWindow {
             )
             .map(|mut rep| {
                 rep.zone.notes.splice(0..0, local.with_reference());
+                rep.zone.notes.splice(0..0, ground_notes);
                 rep.zone.notes.extend(by_default);
                 rep
             });
@@ -1537,6 +1548,8 @@ impl ZoneWindow {
             report.zone.points
         );
         ui.label(egui::RichText::new(head).small().weak());
+        // The ground measured to (2026-12-07), not folded.
+        crate::check_ground::show(ui, &report.zone.notes);
         // Every finding, only those in view drawn (2026-10-26); sorted,
         // filtered and grouped by the user (2026-10-27).
         let findings = &report.zone.findings;

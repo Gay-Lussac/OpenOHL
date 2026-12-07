@@ -1,0 +1,212 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! Which ground a clearance check measured to, in words (help review
+//! 2026-12-06, question 12): every ground clearance result names its
+//! ground — a terrain surface by name, a survey file, or the ground built
+//! from the LiDAR ground classes ("LiDAR ground: lowest point per 1 m
+//! cell") — and, for a ground built from LiDAR, says NOT ON THE SAFE SIDE
+//! what it leaves out ([theory](docs/theory/terrain.md#the-lowest-point-of-each-cell)).
+
+use crate::model::Model;
+
+/// Every line naming the ground starts with this (the results show them
+/// above the table, not folded).
+pub const PREFIX: &str = "Ground";
+
+/// The NOT ON THE SAFE SIDE note of a ground built from LiDAR, `cell` its
+/// cell, m.
+pub fn lidar_note(cell: f64) -> String {
+    format!("{PREFIX} — {}", ohl_lidar::lowest_per_cell_note(cell))
+}
+
+fn num(v: f64) -> String {
+    let t = format!("{v:.2}");
+    t.trim_end_matches('0').trim_end_matches('.').to_owned()
+}
+
+/// A ground in words, and its LiDAR cell when built from LiDAR.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Ground {
+    /// "terrain surface "TIN 2025"", "survey file ground.csv", "LiDAR
+    /// ground: lowest point per 1 m cell (classes 2)", "none".
+    pub words: String,
+    /// The cell, m, when it is built from LiDAR (the lowest point per
+    /// cell).
+    pub lidar_cell: Option<f64>,
+}
+
+/// The cell of a stored surface built from LiDAR, from its source
+/// ("LiDAR classes 2, 1 m cells, sides ≤ 50 m, near the line").
+pub fn lidar_cell_of_source(source: &str) -> Option<f64> {
+    ohl_lidar::cell_of_source(source)
+}
+
+/// The source of a ground built from LiDAR, as a stored surface keeps it
+/// ([`lidar_cell_of_source`] reads it back).
+pub fn lidar_source(classes: &[u8], cell: f64, max_edge: f64, near_line: bool) -> String {
+    ohl_lidar::lowest_per_cell_source(classes, cell, max_edge, near_line)
+}
+
+/// A stored surface of the project in words.
+fn surface(model: &Model, name: &str) -> Ground {
+    let cell = crate::surfaces::source_of(model, name)
+        .as_deref()
+        .and_then(lidar_cell_of_source);
+    Ground {
+        words: match cell {
+            Some(c) => format!(
+                "terrain surface \"{name}\" (built from LiDAR: lowest point per {} m cell)",
+                num(c)
+            ),
+            None => format!("terrain surface \"{name}\""),
+        },
+        lidar_cell: cell,
+    }
+}
+
+/// The ground the checks use ([`Model::ground_for_checks`]) in words.
+pub fn of_checks(model: &Model) -> Ground {
+    if let Some(n) = &model.check_surface {
+        return surface(model, n);
+    }
+    if let Some(n) = model.ground_source.strip_prefix("surface ") {
+        return surface(model, n);
+    }
+    if let Some(p) = model.ground_source.strip_prefix("survey file ") {
+        let name = std::path::Path::new(p)
+            .file_name()
+            .map_or(p.to_owned(), |n| n.to_string_lossy().into_owned());
+        return Ground {
+            words: format!("survey file {name}"),
+            lidar_cell: None,
+        };
+    }
+    if model.ground.is_some() && model.ground_from_lidar {
+        let cell = crate::surfaces::LidarBuild::default().cell;
+        let classes = model.scheme.codes_with_role("ground");
+        return Ground {
+            words: format!(
+                "LiDAR ground: lowest point per {} m cell (classes {}, within {} m of the spans)",
+                num(cell),
+                classes
+                    .iter()
+                    .map(u8::to_string)
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                num(model.sources.corridor)
+            ),
+            lidar_cell: Some(cell),
+        };
+    }
+    match &model.ground {
+        Some(_) if !model.ground_source.is_empty() => Ground {
+            words: model.ground_source.clone(),
+            lidar_cell: None,
+        },
+        Some(_) => Ground {
+            words: "the ground shown".into(),
+            lidar_cell: None,
+        },
+        None => Ground {
+            words: "none (no terrain surface, no LiDAR ground)".into(),
+            lidar_cell: None,
+        },
+    }
+}
+
+/// The lines naming the ground of a check's ground rules — `rules`: each
+/// rule's name and its own surface (none: the checks' ground) — and the
+/// NOT ON THE SAFE SIDE note when one is built from LiDAR. Empty without
+/// ground rules.
+pub fn notes<'a>(
+    model: &Model,
+    rules: impl IntoIterator<Item = (&'a str, Option<&'a str>)>,
+) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cells: Vec<f64> = Vec::new();
+    let mut checks_said = false;
+    for (rule, own) in rules {
+        let (g, line) = match own {
+            Some(s) => {
+                let g = surface(model, s);
+                let line = format!("{PREFIX} of rule \"{rule}\": {}", g.words);
+                (g, line)
+            }
+            None if checks_said => continue,
+            None => {
+                checks_said = true;
+                let g = of_checks(model);
+                let line = format!("{PREFIX}: {}", g.words);
+                (g, line)
+            }
+        };
+        if let Some(c) = g.lidar_cell
+            && !cells.contains(&c)
+        {
+            cells.push(c);
+        }
+        if !out.contains(&line) {
+            out.push(line);
+        }
+    }
+    out.extend(cells.into_iter().map(lidar_note));
+    out
+}
+
+/// Whether a line of a check's notes names its ground ([`notes`]): shown
+/// above the results, not only in the folded notes.
+pub fn is_ground_line(note: &str) -> bool {
+    note.starts_with(&format!("{PREFIX}:"))
+        || note.starts_with(&format!("{PREFIX} of rule"))
+        || note.starts_with(&format!("{PREFIX} — NOT ON THE SAFE SIDE"))
+}
+
+/// Shows the lines of `notes` that name the ground: the ground small, the
+/// NOT ON THE SAFE SIDE note in the not-safe colour.
+pub fn show(ui: &mut eframe::egui::Ui, notes: &[String]) {
+    use eframe::egui;
+    let [r, g, b] = crate::loads::UsageMark::NotSafe.color();
+    for n in notes.iter().filter(|n| is_ground_line(n)) {
+        if n.contains("NOT ON THE SAFE SIDE") {
+            ui.label(
+                egui::RichText::new(n.as_str())
+                    .small()
+                    .color(egui::Color32::from_rgb(r, g, b)),
+            );
+        } else {
+            ui.label(egui::RichText::new(n.as_str()).small());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lidar_sources_read_back() {
+        let s = lidar_source(&[2, 9], 1.0, 50.0, true);
+        assert_eq!(
+            s,
+            "LiDAR classes 2, 9, 1 m cells, sides ≤ 50 m, near the line"
+        );
+        assert_eq!(lidar_cell_of_source(&s), Some(1.0));
+        assert_eq!(
+            lidar_cell_of_source(&lidar_source(&[2], 0.5, 50.0, false)),
+            Some(0.5)
+        );
+        assert_eq!(lidar_cell_of_source("ground.xml (landxml)"), None);
+        let n = lidar_note(1.0);
+        assert!(is_ground_line(&n) && n.contains("each 1 m cell"), "{n}");
+        assert!(
+            n.contains("Left out") && n.contains("Why it can be unsafe") && n.contains("Safe:")
+        );
+        assert!(is_ground_line("Ground: terrain surface \"a\""));
+        assert!(is_ground_line(
+            "Ground of rule \"r\": terrain surface \"a\""
+        ));
+        assert!(!is_ground_line("Ground rule lowest 3.2 m"));
+    }
+}

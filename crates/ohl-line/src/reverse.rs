@@ -388,10 +388,10 @@ mod tests {
     /// case from the right before as the case from the left after (the
     /// same side physically) and turn their side; those on the branch keep
     /// theirs and take the same case. The jumper at the junction is taken
-    /// off: a jumper's side is still that of the alignment nearest to it
-    /// (here the one reversed), so with it the branch's section takes the
-    /// jumper's wind from the other side (0.1 % in its tension; roadmap
-    /// O35).
+    /// off: it joins a section of each alignment and takes the side of the
+    /// branch's (its first; roadmap O35, decided 2026-12-06), so with it
+    /// the main alignment's section joined takes the jumper's wind from the
+    /// other side after (the next test).
     #[test]
     fn the_solved_wires_are_the_same_after_reversing_one_alignment() {
         let (mut line, id) = example();
@@ -441,6 +441,67 @@ mod tests {
             "wind on the other alignment",
         );
         assert_eq!(n, all - on_it.len());
+    }
+
+    /// A jumper's wind side is that of the sections it joins: the
+    /// alignment its first section is measured on (roadmap O35, decided
+    /// 2026-12-06). The example's jumper at the junction runs from the
+    /// branch's section to the main alignment's, the main alignment's
+    /// segment nearer to it: reversing the main alignment turned its side
+    /// before (the nearest segment's direction), so that the branch's
+    /// sections took its wind from the other side (0.1 % in their tension).
+    /// Now its side stays, and the branch's sections solve the same, the
+    /// jumper kept.
+    #[test]
+    fn a_jumper_keeps_the_side_of_its_sections_when_another_alignment_is_reversed() {
+        let (line, id) = example();
+        assert_eq!(line.jumpers.len(), 1);
+        let mut rev = line.clone();
+        rev.reverse_alignment(&id).unwrap();
+        let j = &line.jumpers[0];
+        let (a, b) = (
+            line.wire_point(j.from.point().unwrap()).unwrap().position,
+            line.wire_point(j.to.point().unwrap()).unwrap().position,
+        );
+        let mid = [0.5 * (a[0] + b[0]), 0.5 * (a[1] + b[1])];
+        let dot = |p: [f64; 2], q: [f64; 2]| p[0] * q[0] + p[1] * q[1];
+        // The nearest segment is the main alignment's: it turns.
+        let (na, nb) = (
+            line.direction_at(mid).unwrap(),
+            rev.direction_at(mid).unwrap(),
+        );
+        assert!(dot(na, nb) < -0.99, "{na:?} {nb:?}");
+        // The jumper's side, from the branch's section, stays.
+        let (ja, jb) = (
+            line.jumper_direction(j, mid).unwrap(),
+            rev.jumper_direction(&rev.jumpers[0], mid).unwrap(),
+        );
+        assert!(dot(ja, jb) > 0.999_999, "{ja:?} {jb:?}");
+        assert!(
+            dot(ja, na).abs() < 0.9,
+            "the branch's direction: {ja:?} {na:?}"
+        );
+        // The branch's sections solve the same in the same wind, the
+        // jumper's wind on them included.
+        let views = line.alignment_views();
+        let k = views.iter().position(|v| v.id == id).unwrap();
+        let holding = crate::solve::holding_of(&views);
+        let on_it: std::collections::BTreeSet<String> = line
+            .sections
+            .iter()
+            .filter(|s| crate::solve::measured_on(s, &holding) == Some(k))
+            .map(|s| s.id.clone())
+            .collect();
+        let lib = library();
+        let (_, right, _) = cases();
+        let n = same_wires(
+            crate::solve::solve_line(&line, &lib, &right),
+            crate::solve::solve_line(&rev, &lib, &right),
+            |s| !on_it.contains(s),
+            "wind on the branch, the jumper kept",
+        );
+        assert_eq!(n, line.sections.len() - on_it.len());
+        assert!(n > 0);
     }
 
     /// Every alignment reversed: every section the same with the wind
