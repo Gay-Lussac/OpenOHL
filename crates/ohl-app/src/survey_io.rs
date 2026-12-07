@@ -19,6 +19,14 @@ pub const IMPORT_HELP: (&str, &str) = ("user-guide/lidar-points", "import-laslaz
 /// The page and section the **Export LAS/LAZ: user guide ↗** opens.
 pub const EXPORT_HELP: (&str, &str) = ("user-guide/lidar-points", "export-laslaz");
 
+/// The conversion tick, on hover: what it does and its time.
+const CONVERT_HELP: &str = "The files' coordinate system is read from them (the LAS 1.4 WKT \
+     record, or the GeoTIFF keys of older files). A file in another system than the project's is \
+     refused; ticked, one in a system of the same datum (a change of projection only, exact to \
+     the millimetre) is converted into the project's. Heights are never converted. A file naming \
+     no system is taken as in the project's, and the result says so. Converting adds about 1 µs \
+     a point.";
+
 /// The Import LAS/LAZ window.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ImportDialog {
@@ -37,6 +45,12 @@ pub struct ImportDialog {
     pub scheme: Option<PathBuf>,
     /// The class schemes the plugins in use ship: plugin, name, file.
     pub plugin_schemes: Vec<(String, String, PathBuf)>,
+    /// Files in another coordinate system of the same datum as the
+    /// project's converted into it (else refused).
+    pub convert: bool,
+    /// The notes kept with the existing cloud chosen (its name, them):
+    /// read again when another is chosen.
+    pub cloud_notes: Option<(String, Vec<String>)>,
     /// Why it cannot start.
     pub error: Option<String>,
 }
@@ -176,6 +190,8 @@ impl ImportDialog {
                 .clone()
                 .filter(|p| !p.as_os_str().is_empty()),
             plugin_schemes: Vec::new(),
+            convert: false,
+            cloud_notes: None,
             error: project_of(model).err(),
         }
     }
@@ -288,6 +304,8 @@ impl ImportDialog {
                         self.crs = p.spec.clone();
                     }
                 }
+                ui.checkbox(&mut self.convert, "Convert to the project's system (same datum only)")
+                    .on_hover_text(CONVERT_HELP);
                 ui.label(
                     egui::RichText::new(if new {
                         "A new point cloud of the project."
@@ -297,6 +315,23 @@ impl ImportDialog {
                     .small()
                     .weak(),
                 );
+                // What earlier imports into this cloud warned about.
+                if !new {
+                    if self.cloud_notes.as_ref().is_none_or(|(n, _)| *n != self.cloud) {
+                        let notes = ohl_pointcloud::Store::open(&file)
+                            .and_then(|s| s.cloud(Some(&self.cloud)).and_then(|c| s.notes(&c)))
+                            .unwrap_or_default();
+                        self.cloud_notes = Some((self.cloud.clone(), notes));
+                    }
+                    if let Some((_, notes)) = &self.cloud_notes {
+                        for n in notes {
+                            ui.colored_label(
+                                ui.visuals().warn_fg_color,
+                                egui::RichText::new(format!("⚠ {n}")).small(),
+                            );
+                        }
+                    }
+                }
                 if let Some(e) = &self.error {
                     crate::menu::error_label(ui, e);
                 }
@@ -313,14 +348,19 @@ impl ImportDialog {
                         },
                         None => (None, None),
                     };
-                    let (files, name, crs, chunk) =
-                        (self.files.clone(), self.cloud.trim().to_owned(), self.crs.clone(), self.chunk);
+                    let (files, name, crs, chunk, convert) = (
+                        self.files.clone(),
+                        self.cloud.trim().to_owned(),
+                        self.crs.clone(),
+                        self.chunk,
+                        self.convert,
+                    );
                     job = Some(Job::start(
                         format!("Importing {} files into \"{name}\"", files.len()),
                         true,
                         ctx,
                         move |report| {
-                            import(&file, &files, &name, &crs, chunk, scheme.as_deref(), report).map(|done| match &unused {
+                            import_converting(&file, &files, &name, &crs, chunk, scheme.as_deref(), convert, report).map(|done| match &unused {
                                 Some(e) => format!(
                                     "{done}\n⚠ class scheme not used ({e}): imported with the standard classes; \
                                      choose a scheme in Line › Terrain"
@@ -335,10 +375,9 @@ impl ImportDialog {
     }
 }
 
-/// Imports `files` into point cloud `name` of project `file`.
-///
-/// Expected cost: ~1 min per 10⁸ points (LAZ decompression); exit clause
-/// 2 h.
+/// Imports `files` into point cloud `name` of project `file`, files in
+/// another coordinate system refused ([`import_converting`]).
+#[cfg(test)]
 pub(crate) fn import(
     file: &Path,
     files: &[PathBuf],
@@ -348,24 +387,61 @@ pub(crate) fn import(
     scheme: Option<&str>,
     report: &dyn Fn(String, f32),
 ) -> Result<String, String> {
+    import_converting(file, files, name, crs, chunk, scheme, false, report)
+}
+
+/// Imports `files` into point cloud `name` of project `file`: their
+/// coordinate systems checked against the project's first
+/// ([`ohl_lidar::crs::check`]: another refused, converted when one datum
+/// and `convert`; none given warned, in the result and the cloud's notes).
+///
+/// Expected cost: ~1 min per 10⁸ points (LAZ decompression); exit clause
+/// 2 h.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn import_converting(
+    file: &Path,
+    files: &[PathBuf],
+    name: &str,
+    crs: &str,
+    chunk: f64,
+    scheme: Option<&str>,
+    convert: bool,
+    report: &dyn Fn(String, f32),
+) -> Result<String, String> {
     let started = std::time::Instant::now();
-    // Tiles far from the line: said so, read anyway.
-    let far = ohl_session::Session::open(file)
+    let session = ohl_session::Session::open(file)
         .ok()
-        .filter(|s| s.has_line())
+        .filter(|s| s.has_line());
+    // Tiles far from the line: said so, read anyway.
+    let far = session
+        .as_ref()
         .map(|s| ohl_lidar::far_tile_warnings(files, s.line()))
         .unwrap_or_default();
     let mut store = ohl_pointcloud::Store::open(file).map_err(|e| e.to_string())?;
+    // The files' coordinate systems against the project's (help review
+    // 2026-12-06, Q13): another refused (or converted when exact and
+    // asked), none given warned.
+    let existing = store.cloud(Some(name)).ok();
+    let label = existing.as_ref().map_or(crs, |c| c.crs.as_str());
+    let project = ohl_lidar::crs::ProjectCrs::of_line(session.as_ref().map(|s| s.line()), label);
+    report("reading the files' coordinate systems".into(), 0.0);
+    let checked = ohl_lidar::crs::check_tiles(files, &project, convert)?;
+    let conversion = checked.conversion(&project)?;
+    let moved = conversion
+        .as_ref()
+        .map(|t| move |p: &mut [[f64; 3]]| t.points(p));
+    let crs = checked.label(&project, crs);
     let budget = ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(7200));
     let total = files.len();
     let (cloud, stats) = store
-        .import_tiles(
+        .import_tiles_moved(
             name,
             files,
-            crs,
+            &crs,
             scheme,
             chunk,
             ohl_pointcloud::DEFAULT_SCALE,
+            moved.as_ref().map(|m| m as ohl_pointcloud::Move<'_>),
             &budget,
             |k, tile, n| {
                 report(
@@ -388,6 +464,22 @@ pub(crate) fn import(
         started.elapsed(),
         cloud.points
     );
+    if let Some(from) = &checked.convert_from {
+        done.push_str(&format!(
+            "\nconverted from {} to the project's {} (one datum: exact to the millimetre; \
+             heights kept)",
+            ohl_crs::describe(from),
+            ohl_crs::describe(&project.horizontal)
+        ));
+    }
+    // Kept with the cloud too: its notes say it later.
+    store
+        .add_notes(&cloud, &checked.notes)
+        .map_err(|e| e.to_string())?;
+    for w in &checked.notes {
+        done.push_str("\n⚠ ");
+        done.push_str(w);
+    }
     for w in far {
         done.push_str("\n⚠ ");
         done.push_str(&w);
@@ -435,7 +527,10 @@ impl ExportDialog {
                 ui.label(
                     egui::RichText::new(
                         "LAS 1.4, point format 6 (classes 0–255); .laz compressed. Coordinates on \
-                         the survey's scale, classes, intensities and returns as imported.",
+                         the survey's scale, classes, intensities and returns as imported. Only \
+                         around the line: the north-up rectangle round all the line's structures, \
+                         grown by the margin — not a band along the spans (a line that turns gets \
+                         the corners between; never too little).",
                     )
                     .small()
                     .weak(),
