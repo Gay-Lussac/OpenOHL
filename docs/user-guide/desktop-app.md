@@ -227,7 +227,7 @@ The last column of the table shows what was drawn in the last frame: the chunks 
 
 ### The Level of detail page
 
-![The Level of detail page: its note; the table with a row per layer — Ground, Other surfaces, LiDAR points, Structures, Wires (selected case), Wires (other cases), Other project lines, Drawings (DXF) — and its columns render distance, level 1 from, level 2 from, level 1 keeps, level 2 keeps, drawn; Member and pole solids up to 400 m; LiDAR point budget with points drawn at most 5 million and error on the screen 1.5 px; Defaults](../images/project/level-of-detail.png)
+![The Level of detail page: its note; the table with a row per layer — Ground, Other surfaces, LiDAR points, Structures, Wires (selected case), Wires (other cases), Other project lines, Drawings (DXF) — and its columns render distance, level 1 from, level 2 from and, scrolled off to the right here, level 1 keeps, level 2 keeps, drawn; Member and pole solids up to 400 m; LiDAR point budget with points drawn at most 5 million and error on the screen 1.5 px; no point cloud streamed; Defaults](../images/project/level-of-detail.png)
 
 **View › Advanced › Level of detail** opens it as a page (a tab of the
 window). **Level of detail page: user guide ↗** at its top opens this
@@ -978,7 +978,7 @@ File-format plugins add their formats to File › Import › Into the line / Exp
 
 ### The Plugin manager window
 
-![The Plugin manager window: Plugin manager: user guide ↗; the note on sandboxing, the interface version and where installed plugins are kept; Install from a folder…, Add a plugin folder…, Reload; the table plugin, version, kind, provides, status with a plugin's row](../images/project/plugin-manager.png)
+![The Plugin manager window: Plugin manager: user guide ↗; the note on sandboxing, the interface version and where installed plugins are kept; Install from a folder…, Add a plugin folder…, Reload; here No plugins., none being installed](../images/project/plugin-manager.png)
 
 File › Plugins › **Plugin manager…** (also on the start page, **Plugins…**).
 **Plugin manager: user guide ↗** at its top opens this section. Its

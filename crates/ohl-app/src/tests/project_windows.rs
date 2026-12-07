@@ -27,9 +27,9 @@ use super::*;
 fn opens(h: &mut Harness<'_, App>, title: &str, guide: (&str, &str)) {
     let label = format!("{title}: user guide ↗");
     h.get_by_label(&label).scroll_to_me();
-    h.run();
+    h.run_steps(2);
     h.get_by_label(&label).click();
-    h.run();
+    h.run_steps(2);
     let said = crate::help::guide_outcome(&h.ctx, title)
         .unwrap_or_else(|| panic!("{title}: not clicked"))
         .unwrap_or_else(|e| panic!("{title}: {e}"));
@@ -107,7 +107,7 @@ fn windows() -> Vec<(&'static str, Open, (&'static str, &'static str))> {
         ),
         (
             "New project: first steps",
-            |h| h.state_mut().ready().unwrap().first_steps = Some(Default::default()),
+            |h| h.state_mut().ready().unwrap().first_steps = Some(("route 1".into(), String::new())),
             crate::app::FIRST_STEPS_HELP,
         ),
         (
@@ -127,12 +127,22 @@ fn windows() -> Vec<(&'static str, Open, (&'static str, &'static str))> {
         ),
         (
             "Import into the line",
-            |h| h.state_mut().plugins.open_window(false),
+            |h| {
+                // The app lists the plugins at start, which asks for the
+                // formats; the test harness does not.
+                h.state_mut().plugins.want_formats();
+                h.state_mut().plugins.open_window(false)
+            },
             crate::plugins::FORMAT_HELP,
         ),
         (
             "Export",
-            |h| h.state_mut().plugins.open_window(true),
+            |h| {
+                // The app lists the plugins at start, which asks for the
+                // formats; the test harness does not.
+                h.state_mut().plugins.want_formats();
+                h.state_mut().plugins.open_window(true)
+            },
             crate::plugins::FORMAT_HELP,
         ),
         (
@@ -304,8 +314,8 @@ fn each_project_window_opens_its_own_section() {
     for (title, open, guide) in windows() {
         let mut h = harness(synthetic_project("help-d7-windows"));
         open(&mut h);
-        h.run();
-        h.run();
+        // (The Plugin manager's spinner repaints while the formats load.)
+        h.run_steps(4);
         opens(&mut h, title, guide);
     }
     let mut h = harness(synthetic_project("help-d7-versions"));
@@ -336,8 +346,8 @@ fn each_project_window_opens_its_own_section() {
                 ));
             }
         }
-        h.run();
-        h.run();
+        // The manager's spinner repaints while the formats load.
+        h.run_steps(4);
         opens(&mut h, title, crate::plugins::MANAGER_HELP);
     }
 }

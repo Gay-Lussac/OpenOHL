@@ -295,32 +295,32 @@ What a reader needs, in the order they need it:
 
 | Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Start page | no project open | none | [getting-started#ohl-design-the-line-application](../user-guide/getting-started.md#ohl-design-the-line-application) | ~0 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
-| New project | File › New project… | none | [getting-started#ohl-design-the-line-application](../user-guide/getting-started.md#ohl-design-the-line-application) | ~5 | 1 of 4 | no | no | none | ~0 | — | no help link; 3 of 4 labels not on the page; no screenshot | M |
-| New project: first steps | after New project | none | [desktop-app#starting-from-nothing](../user-guide/desktop-app.md#starting-from-nothing) | ~2 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
-| New project from another program | File › New project from another program… | none | [import-export#projects-from-other-programs](../user-guide/import-export.md#projects-from-other-programs) | ~3 | 0 of 2 | no | no | none | ~0 | — | no help link; no screenshot | S |
-| Import into the line / Export the line (plugin formats) | File › Import › Into the line…; File › Export › The line… | none | [import-export](../user-guide/import-export.md) | ~3 | 1 of 1 | no | no | none | ~0 | — | no help link; no screenshot | S |
-| Import another project into this one | File › Import › Another project into this one… | none | [import-export#import](../user-guide/import-export.md#import) | ~17 | 0 of 3 | no | no | none | ~0 | — | no help link; 3 of 3 labels not on the page; no screenshot | M |
-| Join routes from another project | File › Import › Join routes from another project… | [join-routes#the-join-routes-window](../user-guide/join-routes.md#the-join-routes-window) | same | ~4 | 2 of 2 | yes | no | none | ~0 | — | — | S |
-| Plugin manager | File › Plugins › Plugin manager… | none | [desktop-app#plugins](../user-guide/desktop-app.md#plugins) | ~1 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
-| Python console | File › Plugins › Python console | none | [desktop-app#python-console](../user-guide/desktop-app.md#python-console) | ~2 | 0 of 2 | no | no | none | ~0 | — | no help link; no screenshot | S |
-| Operation log | Edit › Operation log | none | [project#undo-redo-rollback-users](../user-guide/project.md#undo-redo-rollback-users) | ~0 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
-| Customize the quick bar | View › Customize the quick bar… | none | [desktop-app#menus-quick-bar-and-pages](../user-guide/desktop-app.md#menus-quick-bar-and-pages) | ~0 | — | no | no | 4 link(s) | ~0 | — | no help link; no screenshot | S |
-| Controls | Help › Controls › (page) | none | [desktop-app#controls](../user-guide/desktop-app.md#controls) | ~3 | 0 of 1 | no | no | none | ~0 | — | no help link; no screenshot | S |
-| About / Unsaved changes / Project created | Help › About; closing; after New | none | [desktop-app#menus-quick-bar-and-pages](../user-guide/desktop-app.md#menus-quick-bar-and-pages) | ~0 | — | no | no | 4 link(s) | ~0 | — | no help link; no screenshot | S |
-| Properties page | View › Properties | none | [desktop-app#editing](../user-guide/desktop-app.md#editing) | ~8 | 2 of 3 | no | no | 1 link(s) | ~1 | — | no help link; no screenshot | M |
-| Model page (layers) | View › Pages › Advanced › Model | none | [desktop-app#views](../user-guide/desktop-app.md#views) | ~1 | 1 of 1 | no | no | none | ~0 | — | no help link; no screenshot | S |
-| Level of detail page | View › Pages › Advanced › Level of detail | none | [desktop-app#level-of-detail](../user-guide/desktop-app.md#level-of-detail) | ~4 | 1 of 2 | no | no | none | ~0 | — | no help link; no screenshot | S |
-| Next steps page | Help › Next steps; View › Next steps | none | [desktop-app#starting-from-nothing](../user-guide/desktop-app.md#starting-from-nothing) | ~0 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Start page | no project open | [project-windows#the-start-page](../user-guide/project-windows.md#the-start-page) | same | 9 | 9 of 9 | yes | no | none | ~0 | — | D7: own section, help entry, picture; every button in a table | done (D7) |
+| New project | File › New project… | [project-windows#new-project](../user-guide/project-windows.md#new-project) | same | 8 | 8 of 8 | yes | no | none | ~0 | — | D7: own section, help entry, picture; every control with its default | done (D7) |
+| New project: first steps | after New project | [project-windows#new-project-first-steps](../user-guide/project-windows.md#new-project-first-steps) | same | 5 | 5 of 5 | yes | no | none | ~0 | — | D7: own section, help entry, picture; name default *route 1* corrected | done (D7) |
+| New project from another program | File › New project from another program… | [import-export#the-new-project-from-another-program-window](../user-guide/import-export.md#the-new-project-from-another-program-window) | same | 7 | 7 of 7 | yes | no | none | ~0 | — | D7: own section, help entry, picture; every control in a table | done (D7) |
+| Import into the line / Export the line (plugin formats) | File › Import › Into the line…; File › Export › The line… | [import-export#the-import-into-the-line-and-export-windows](../user-guide/import-export.md#the-import-into-the-line-and-export-windows) | same | 4 | 4 of 4 | yes | no | none | ~0 | — | D7: own section, help entry, Export picture; Q18 (SAFETY: unsolved cases exported empty) | done (D7) |
+| Import another project into this one | File › Import › Another project into this one… | [import-export#into-an-existing-project](../user-guide/import-export.md#into-an-existing-project) | same | 11 | 11 of 11 | yes | partly | none | ~0 | — | D7: help entry, picture (before a file is read), drawing of Replace along a line; every control and step | done (D7) |
+| Join routes from another project | File › Import › Join routes from another project… | [join-routes#the-join-routes-window](../user-guide/join-routes.md#the-join-routes-window) | same | ~4 | 2 of 2 | yes | partly | none | ~0 | — | D7: drawing of a twin added; its picture kept | done (D7) |
+| Plugin manager | File › Plugins › Plugin manager… | [desktop-app#the-plugin-manager-window](../user-guide/desktop-app.md#the-plugin-manager-window) | same | 4 | 4 of 4 | yes | no | none | ~0 | — | D7: own section, help entry, picture (no plugin installed: the row controls from the code, in the table); Remove and Allow questions their own entries | done (D7) |
+| Python console | File › Plugins › Python console | [desktop-app#python-console](../user-guide/desktop-app.md#python-console) | same | 7 | 7 of 7 | yes | no | none | ~0 | — | D7: help entry, picture, controls table | done (D7) |
+| Operation log | Versions › Operation log… | [versions#the-operation-log-window](../user-guide/versions.md#the-operation-log-window) | same | 3 | 3 of 3 | yes | no | none | ~0 | — | D7: own section, help entry, picture; Reverse refusals as the code has them; Q19 (no line column) | done (D7) |
+| Customize the quick bar | View › Customize the quick bar… | [project-windows#customize-the-quick-bar](../user-guide/project-windows.md#customize-the-quick-bar) | same | 6 | 6 of 6 | yes | no | none | ~0 | — | D7: own section, help entry, picture (the Add buttons are every other command, not listed one by one) | done (D7) |
+| Controls | Help › Controls › (page) | [desktop-app#the-controls-windows](../user-guide/desktop-app.md#the-controls-windows) | same | 3 | 3 of 3 | yes | no | none | ~0 | — | D7: own section, help entry, picture; defaults and ranges | done (D7) |
+| About / Unsaved changes / Project created | Help › About; closing; after New | [project-windows#about-ohl-design](../user-guide/project-windows.md#about-ohl-design) | same | 1 / 3 / 1 | all | no | no | none | ~0 | — | D7: own sections, help entries (no pictures: text only) | done (D7) |
+| Properties page | View › Properties | [project-windows#properties](../user-guide/project-windows.md#properties) | same | 11 / 8 | all | yes | partly | 3 link(s) | ~3 | — | D7: help entry, structure and span pictures; Load cases, wire points, spans and jumpers at a structure; Local wind × with Q20 (SAFETY) | done (D7) |
+| Model page (layers) | View › Advanced › Model | [project-windows#model](../user-guide/project-windows.md#model) | same | 31 | 31 of 31 | yes | no | none | ~0 | — | D7: own section, help entry, picture; every layer | done (D7) |
+| Level of detail page | View › Advanced › Level of detail | [desktop-app#the-level-of-detail-page](../user-guide/desktop-app.md#the-level-of-detail-page) | same | 44 | all columns | yes | partly | none | ~0 | — | D7: own section, help entry, picture, drawing of the distances; defaults table | done (D7) |
+| Next steps page | Help › Next steps; View › Next steps | [project-windows#next-steps](../user-guide/project-windows.md#next-steps) | same | 14 | 14 of 14 | yes | no | none | ~0 | — | D7: own section, help entry, picture; done conditions as the code has them | done (D7) |
 
 ### Versions and project lines
 
 | Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Revisions, tags and reviews | Versions menu | none | [versions#in-the-desktop-app](../user-guide/versions.md#in-the-desktop-app) | ~0 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
-| Merge a review / Revert a revision | Revisions window › Merge… / Revert | none | [versions#merging-and-conflicts](../user-guide/versions.md#merging-and-conflicts) | ~25 | 2 of 8 | no | no | none | ~0 | — | no help link; 6 of 8 labels not on the page; no screenshot | L |
-| Project lines windows (new, submit, rename, delete, description) | Versions › Project lines | none | [project-lines#the-project-lines-window](../user-guide/project-lines.md#the-project-lines-window) | ~11 | 3 of 4 | no | no | none | ~0 | — | no help link; no screenshot | M |
-| Working tree | Versions › Working tree | none | [project-lines#the-working-tree](../user-guide/project-lines.md#the-working-tree) | ~3 | 1 of 3 | no | no | none | ~0 | — | no help link; 2 of 3 labels not on the page; no screenshot | S |
+| Revisions, tags and reviews | Versions menu | [versions#the-revisions-tags-and-reviews-window](../user-guide/versions.md#the-revisions-tags-and-reviews-window) | same | 46 | all | yes | partly | none | ~0 | — | D7: a section per page (History, Changes, Merge, Reviews, Rights), help entry per page, History and Changes pictures | done (D7) |
+| Merge a review / Revert a revision | Revisions window › Merge… / Revert… | [versions#merge-a-review-and-revert-a-revision](../user-guide/versions.md#merge-a-review-and-revert-a-revision) | same | 5 | all | yes | no | none | ~0 | — | D7: own section, help entry, Revert picture; what each writes and what refuses it, as the code | done (D7) |
+| Project lines windows (new, submit, rename, delete, description) | Versions › Project lines | [project-lines#the-project-lines-window](../user-guide/project-lines.md#the-project-lines-window) | same | 33 | all | yes | partly | none | ~0 | — | D7: help entry per window, Project lines and Bring in pictures; window titles and rights corrected | done (D7) |
+| Working tree | Versions › Working tree | [project-lines#the-working-tree](../user-guide/project-lines.md#the-working-tree) | same | 3 | 3 of 3 | yes | no | none | ~0 | — | D7: help entry, picture; the tree read as the code draws it | done (D7) |
 
 ### Server and network (desktop side)
 
@@ -485,7 +485,9 @@ review.
    check section's button, a table's button, a panel's (?)) is a change
    of the windows, not of the pages. *Recommendation*: yes — each batch
    adds the entry with its page, using the existing helpers, one test per
-   window that the section exists.
+   window that the section exists. *Done for D7's windows* (every page of
+   the Revisions window and every project-line window its own section;
+   test `each_project_window_opens_its_own_section`).
 2. **"Drawings of every measure and rule: Help › User guide › Check
    windows."** (under *How it is computed* of every check window) points
    at the general sections on how check windows are laid out, not at
@@ -501,7 +503,7 @@ review.
 5. **Installing**: there is no page on installing a release.
    *Recommendation*: a page *Installing* at the top of the user guide
    (the release archives and what they hold, building from the sources),
-   in batch D7.
+   in batch D7. *Done (D7):* [Installing](../user-guide/installing.md).
 6. **OHL-Structure's page** (2 138 lines) holds the window, every panel
    and the joint details. *Recommendation*: split it by menu area
    (Geometry, Body, Design, Loads, Results, Joint details) in batches S1
@@ -510,7 +512,8 @@ review.
    (~). *Recommendation*: each batch lists its windows' controls from the
    window as rendered (the accessibility tree of the window in a test, as
    the check windows' screenshot test opens them) and checks each against
-   the page.
+   the page. *D7:* its windows counted from their rendered nodes
+   (`project_windows_rendered_for_review`).
 8. **SAFETY — String checks without a strength factor (D1).** A string's
    axial force in the weather case is compared with its `max_load` as
    given; EN 50341-1:2001, 10.7 (p. 132) asks for a material factor
@@ -586,3 +589,24 @@ review.
     the structures, not a band along the spans: an angled line exports
     far more than needed. *Recommendation*: keep it (simple and never
     too little), say it in the window's note.
+18. **SAFETY — Export writes the weather cases not solved yet as empty
+    (D7).** OHL-Design solves a weather case only when it is shown; File ›
+    Export › The line… hands every case to the format as it is, so a case
+    never shown goes out with no wires (in the wire, span, GIS and IFC
+    files) while the window says *the line and its N solved weather
+    case(s)*. A file used elsewhere for clearances may then lack the case
+    that governs. From the code, not seen in a run. *Recommendation*:
+    solve every case before an export (as the checks do), or export only
+    the solved ones and name the others in the window and the file.
+19. **The operation log has no line column (D7).** It lists every
+    project line's entries, but **Reverse** is refused for an entry of
+    another line than the one you work on. *Recommendation*: a *line*
+    column, and Reverse greyed out (with why) on other lines' entries.
+20. **SAFETY — A local wind factor below 1 is not said (D7).** A span's
+    **Local wind ×** (Properties, Sections table) takes 0 to 10; below 1
+    it lowers the wind on the span — blowout, tensions, structure loads
+    and clearances — and nothing in the results or the theory marks it.
+    *Recommendation*: a NOT ON THE SAFE SIDE line in the results of every
+    check run with a factor below 1 on a span (naming the spans), and the
+    mark in the theory (what it leaves out, why it can be unsafe, what
+    makes it safe: a wind study or the code's terrain factor).
