@@ -31,57 +31,41 @@ points with it.
    **Add structure here…**). The **Add structure** window opens.
 3. Choose its **type**, check where it stands, then **Apply** (Enter).
 
-**The window**
+**The window, control by control** — left column top to bottom, the
+preview on the right, the tables below, Apply and Cancel at the bottom.
+The same window opens from a structure's **Properties › Placement…**
+(titled *Structure T3*), with **Put it on the line again** and without
+*Also on other points*. Every value is in the structure's row of the
+line file ([Structures](line-file.md#structures)).
 
-| Field | What it does |
-|---|---|
-| **id** | Its name; the next after the line's last structure is offered (`T7` → `T8`). |
-| **type** (?) | A structure type of the library: the button opens the [structure picker](structure-picker.md), where the extension can be chosen too. Offered at first: the type of the nearest structure. *(none: points given here)*: a structure without a type, whose attachment points you give below and whose strings you add with Add string. |
-| **extension** | *(base)* or one of the type's extensions (shown when the type has some). |
-| **height adjustment** | How far the type's feet stand above the ground, m (foundations; may be negative). |
-| **description** | Free text. |
-| **soil resistivity** | **measured**: the soil resistivity at this structure, Ω·m (100 Ω·m when first ticked). The line parameters take on each span the geometric mean of its two structures' values. Unticked: not measured (the line's value is used). |
-| **earthing resistance** | **measured**: the resistance of its earthing to remote earth, Ω (10 Ω when first ticked; used by Magnetic field, earth wires through the structures). Unticked: the line's value, else 10 Ω assumed. |
-| **routes** (?) | The routes it is on. Standing on an alignment (on a point, or within 5 m of one): that alignment's routes, by itself. Away from every alignment (a crossing line): tick its route(s) here, or **+ New route…**. |
+![Where a new structure stands and how it is turned: from the side, the base on the ground (ticked) or at the alignment point's own height (unticked), a type's feet the height adjustment above the base; in plan, a line turning at the structure, its cross-arms (x, its right) on the bisector of the line angle and y ahead along the line, the orientation counter-clockwise from east](../images/tools/structure-placement.svg)
 
-**Where it stands**
-
-- **on an alignment point**: chosen in the list of the alignments'
-  points (`PX — alignment #3 — E …, N …`; a point under another
-  structure is greyed). Clicked on an alignment point, or within 5 m of
-  a free one, it is chosen for you. The structure stands on the point,
-  tied to it: the alignment follows the structure when it moves.
-  **base on the ground** (ticked: on the terrain there; unticked: at the
-  point's own height).
-- **at coordinates**: **E**, **N**, **z** (m), and **base on the
-  ground** (z then follows the terrain).
-- **Also on other points of this alignment** (folded; new structures on
-  an alignment point only): the alignment's other points, each with a
-  tick (**All**, **None**; a point under a structure already is left
-  out) and a **Type** — *(the type above)* or another (say, a strain
-  type at the angle points). Every point ticked gets a structure too,
-  in the same step, each tied to its point and turned along the line
-  there.
-
-**Orientation** (?)
-
-| Field | What it does |
-|---|---|
-| **along the line** | Ticked: it faces ahead along the alignment, its cross-arms on the bisector of the line angle there. Ticked by itself where there is a line. |
-| (degrees) | Typed when *along the line* is unticked: the direction of its right (its local x axis, the cross-arms), counter-clockwise from east. |
-
-**The preview** on the right shows the structure in its own axes with a
-compass on the ground — the angles as the project counts them, ahead
-(green), right (red) and north (blue). Drag turns it, right-drag pans,
-the wheel zooms, a double-click fits it.
-
-**A structure without a type** also has **Points where strings hang**
-(?): each attachment point's label, its place **across** (to the right
-looking ahead), **along** (ahead) and **up** (from its base), m, a
-description, **×** to take it away (not while strings hang from it);
-**+ point** adds one. A new one may be made a **post support** (a post
-insulator on a pedestal, ticked above the points: [A post on the
-ground](#a-post-on-the-ground-a-post-support)).
+| Control | Unit | Default | Allowed | What it does — and what it changes |
+|---|---|---|---|---|
+| **User guide ↗** | — | — | — | Opens this section (from Placement… too). |
+| **New structure from a template…** (only with no structure type in the library) | — | — | — | Opens [New structure from a template](new-structure-from-a-template.md); this window stays open. Above it the warning that a structure without a type holds no wire until strings are added by hand. |
+| **id** | — | the next after the line's last (`T7` → `T8`) | unique in the line; typed only when new | Its name in every view, table and file. |
+| **type** (?) | — | the nearest structure's type; *(none: points given here)* | the library's structure types | The button opens the [Structure picker](structure-picker.md) (type and extension). The type brings its attachment points, strings, wire points, body and loads; another type changes everything hung on it (use [Replace structure](#replace-structure) on a strung structure). |
+| **extension** (a type with extensions) | — | *(base)* | *(base)* or the type's extensions | A taller or shorter body: every point of the type moves up or down with it — the wires' heights, sags and clearances change. |
+| **height adjustment** (a type) | m | 0 | any (negative: below the base) | How far the type's feet stand above its base (foundations): every point of the type moves up by it (drawing above). |
+| **description** | — | empty | free text | Shown in Properties and the tables. |
+| **soil resistivity**: **measured** and its value | Ω·m | unticked (100 when first ticked) | 0.1 – 1 000 000 | The soil resistivity at this structure. The [Line parameters](analyses.md#electrical-line-parameters) take on each span the geometric mean of its two structures' values (one measured: that one; none: the line's): the earth-return impedance changes ([theory](../theory/line-parameters.md#series-impedance)). |
+| **earthing resistance**: **measured** and its value | Ω | unticked (10 when first ticked) | 0.01 – 100 000 | The resistance of its earthing to remote earth. The [Magnetic field](magnetic-field.md) (earth wires through the structures) leads the earth wires' current to the ground through it: a lower value, more current into the ground near the structure ([theory](../theory/magnetic-field.md#earth-wire-currents)). Unticked: the line's value, else 10 Ω. |
+| **routes** (?) and **+ New route…** | — | those of the alignment it stands on | the line's routes; a new name | The routes it is on (the route filters of the views and tables, the route's profile). Standing on an alignment point or within 5 m of an alignment: that alignment's routes, by themselves (said under the ticks). Away from every alignment (a crossing line): tick its routes, or name a new one. |
+| **Put it on the line again** (Placement… only) | — | — | — | Onto its alignment point (or the nearest free one within 5 m), turned along the line there. Refused, with the reason, when none is within 5 m. |
+| **at coordinates** / **on an alignment point** | — | on the point clicked (or within 5 m of a free one), else at coordinates | — | How its place is given. *On an alignment point* is greyed when the line has none. |
+| the **alignment point** list | — | the point clicked | the alignments' points (`PX — alignment #3 — E …, N …`; a point under another structure greyed) | The structure stands on the point, **tied to it**: the alignment follows the structure when it moves. |
+| **base on the ground** | — | ticked when there is ground under it (new); unticked (Placement…) | — | Ticked: its base on the terrain there (z follows the ground). Unticked: on an alignment point, at the point's own height; at coordinates, the **z** typed. A base higher or lower raises or lowers every point of it. |
+| **Also on other points of this alignment (n ticked)** (new, on an alignment point) | — | folded; no point ticked | the alignment's other points (those under a structure left out) | Each point with a tick, **All**, **None**, and a **Type** — *(the type above)* or another (a strain type at the angle points). Every point ticked gets a structure in the same step, tied to its point and turned along the line there. |
+| **E**, **N**, **z** (at coordinates) | m | where you clicked; z the ground's | any (z only with *base on the ground* unticked) | The project's coordinates of its base ([coordinates](../theory/conventions.md#coordinate-conventions)). |
+| **Orientation** (?): **along the line** | — | ticked where there is a line (new); unticked (Placement…) | — | Ticked: it faces ahead along the alignment, its cross-arms (its right, the x axis) on the bisector of the line angle there ([theory](../theory/conventions.md#coordinate-conventions)). Turning it turns every point, string and wire point with it: the wires' directions, the swing of the strings and the loads in the structure's axes change. |
+| the **angle** beside it (unticked) | ° | the structure's (new: along the line) | any (counter-clockwise from east) | The direction of its right (local x, the cross-arms), counter-clockwise from east. |
+| **the preview** | — | — | — | The structure in its own axes with a compass on the ground — ahead (green), right (red) and north (blue). Drag turns it, right-drag pans, the wheel zooms, a double-click fits it. |
+| **a post insulator on a pedestal (post support)** (new, without a type) | — | unticked (ticked by Add post insulator on the ground) | — | Its **pedestal**, **post** and **set**: [A post on the ground](#a-post-on-the-ground-a-post-support). |
+| **Points where strings hang** (?) (without a type): each point's **label**, **across**, **along**, **up**, description, **×**; **+ point** | —, m | the structure's points (a new one: mirrored across from the last, else 20 m up) | labels unique; **×** not while strings hang from it | The attachment points of a structure without a type, in its axes: across (to the right looking ahead), along (ahead), up from its base. Strings are hung on them with [Add string](#add-string). Moving a point moves its strings and the wires on them. |
+| **Foot movements (measured)**: **source**, **date** | — | empty | free text | Who measured, how, and when ([Foot movements](calculation-level.md#foot-movements)). |
+| each **foot**: its joint, **across**, **ahead**, **up**, **tilt right**, **tilt ahead**, **×**; **+ foot** | —, mm, ° | none | a support joint of its type, or *all (every foot alike)*; tilts −10° – 10° | What a foot did since the design (a foundation settled, a leg pushed out, a pole's base tilted). Its points move with them in the views and every rigid solve; a structure on more feet than it needs is strained by a foot moved apart, and the structure checks take the larger of with and without them ([theory](../theory/structure-flexibility.md#foot-movements)). Without a structure model only *all* (the structure moved as one body) can be taken. |
+| **Apply** (Enter) / **Cancel** (Escape) | — | — | Apply refused, with the reason, while a value is wrong (an id taken, a route missing) | Apply makes the structure — and those on the other points ticked, and a new route — as **one step**; Cancel changes nothing. |
 
 **Good to know**
 
@@ -114,12 +98,14 @@ type, showing it there live before you apply.
 
 **The window**
 
-| Field | What it does |
-|---|---|
-| **E (m)**, **N (m)** | The project's coordinates of its base, east and north; beside each, how far it moved (Δ). |
-| **z (m)** | The height of its base (typed only when *base on the ground* is unticked). |
-| **base on the ground** | Ticked: the base stays on the terrain wherever it goes. Unticked at first. |
-| moved … horizontally | How far it moved in plan, m. |
+| Control | Unit | Default | Allowed | What it does — and what it changes |
+|---|---|---|---|---|
+| **User guide ↗** | — | — | — | Opens this section. |
+| **E (m)**, **N (m)**, and **Δ** beside each | m | where it stands | any | The project's coordinates of its base, east and north ([coordinates](../theory/conventions.md#coordinate-conventions)); Δ: how far it moved. The views show it there as you type and its wires are solved again: the spans next to it get longer or shorter — a section in the blocks is sagged again to its condition, a clipped-in one keeps its spans' lengths, so its tensions and sags change ([theory](../theory/wirefe.md#sections-sagging-and-clamping)). |
+| **z (m)** | m | its base's height | any (typed only with *base on the ground* unticked) | The height of its base: every point of it, and its wires there, move up or down with it. |
+| **base on the ground** | — | unticked | — | Ticked: the base stays on the terrain wherever it goes (z follows the ground). |
+| moved … horizontally | m | — | — | How far it moved in plan. |
+| **Apply** (Enter) / **Cancel** (Escape) | — | — | — | Apply keeps it there as one step; Cancel puts it back (nothing changes). |
 
 **Good to know**
 
@@ -159,8 +145,8 @@ The wire points of the old structure, one row each:
 
 | Column | What it shows |
 |---|---|
-| **set**, **label** | The old wire point. |
-| **side**, **height** | Left, right or middle looking ahead; its height, m. |
+| **set**, **label** | The old wire point (its set number and name). |
+| **side**, **height** | Left, right or middle looking ahead; its height above the base, m. |
 | **ends here** | The sections, jumpers and conductor-path starts that end there. |
 | **new set** | Where they go on the new type: one of its wire points (proposed: the same set, else the one on the same side in the same height order), or **none (removed)**. |
 
@@ -172,6 +158,13 @@ scroll box:
 | **point**, **side**, **height**, **strings** | The old point and the strings hanging from it. |
 | **match** | **exact** (a joint of the new type at its very place: taken), else the **nearest** attach joint, its distance and moment arm, or *attach joints equally near: choose*, or *no attach joint*. |
 | **becomes** | Your choice: the joint offered (the point stays where it is, the distance kept as its offset), another attach joint of the new type, the new type's own point of the same label, or **remove** (with what hangs only from it). |
+
+A point kept at a distance from its joint becomes a **rigid link**: its
+offset's moment is applied at the joint by the structure analysis — the
+moment arm shown in **match** ([drawing](#link-attachment-point),
+[theory](../theory/structures-fe.md#attachment-points-rigid-links-and-joints-on-members)).
+**new set** moves the sections and jumpers to that wire point: their
+spans' lengths and heights there change, and they are solved again.
 
 Under them, **Removed or dropped with it**: everything that would go —
 sections, the jumpers at them or on taps on them, their spacers, the old
@@ -194,6 +187,8 @@ window's × change nothing. The window takes no Enter.
   step.
 
 ## Link attachment point
+
+![The Link A1 of T2 to joint L10B window: the sentence asking how the point goes to the joint with its distance, the (?) and the User guide button, the choice Move the point onto the joint or Keep its position with the offset x, y, z from the joint, and Link and Cancel](../images/tools/tool-link-point.png)
 
 **What it is for.** Link attachment point links an attachment point
 (where a string hangs) to a **joint** of its structure's type: onto the
@@ -218,12 +213,15 @@ the joint ([Glossary](glossary.md#structures)).
 
 **The window** (only when the point is not on the joint; decided 2026-11-15)
 
-| Field | What it does |
-|---|---|
-| **Move the point onto the joint** | The default: the point moves onto the joint, the strings hanging from it with it; no offset. |
-| **Keep its position (offset x, y, z from the joint)** | The point stays where it is; its distance from the joint (in the structure's axes, m) becomes its offset. |
+![An attachment point linked to a joint: the attach joint on the cross-arm, the attachment point where the string hangs a little away from it, the offset x, y, z from the joint (the rigid link), and the moment arm — the offset across the vertical](../images/tools/attachment-offset.svg)
 
-**Link** (Enter) applies it, **Cancel** (Escape) changes nothing.
+| Control | Unit | Default | Allowed | What it does — and what it changes |
+|---|---|---|---|---|
+| the sentence | m | — | — | How far the point is from the joint. |
+| **User guide ↗** | — | — | — | Opens this section. |
+| **Move the point onto the joint** | — | chosen | — | The point moves onto the joint, the strings hanging from it with it; no offset. The strings' tops, so the wire points under them and the wires, move by the distance. |
+| **Keep its position (offset x, y, z from the joint)** | m | — | — | The point stays where it is; its distance from the joint, in the structure's axes (x across to the right, y ahead, z up), becomes its **offset**: a rigid link whose moment the structure analysis applies at the joint — the joint's moment grows with the offset across the vertical (its moment arm) ([theory](../theory/structures-fe.md#attachment-points-rigid-links-and-joints-on-members)). Nothing in the wires moves. |
+| **Link** (Enter) / **Cancel** (Escape) | — | — | — | Link applies it as one step; Cancel changes nothing. Why a link is refused is said in the window, which stays open. |
 
 **Keys.** **Escape**, or a click elsewhere, cancels the point chosen.
 
@@ -243,6 +241,8 @@ the joint ([Glossary](glossary.md#structures)).
 - **Undo**: one step (the link and the move onto the joint together).
 
 ## Move attachment point
+
+![The Move A1 of T2 to joint A2 window: the sentence asking how the point goes to the joint with its distance, onto the joint or its position kept at the offset, then T2 only (relink) or the type type-02 (all its structures), and Move and Cancel](../images/tools/tool-move-point.png)
 
 **What it is for.** Move attachment point moves an attachment point of a
 structure with a 3D type to another **joint** of that type (decided 2026-11-15) — for this structure only, or in the type, for all its
@@ -267,11 +267,17 @@ point follow it.
 
 **The window**
 
-| Field | What it does |
-|---|---|
-| **Move the point onto the joint** / **Keep its position (offset …)** | Shown when the point is not on the joint (farther than 1 mm): onto it (the default: the point and its strings move there) or its position kept, its distance becoming its offset. |
-| ***structure* only (relink)** | The default: this placed structure's own link (the line's relink), one change of the project. |
-| **The type *type* (all its structures)** | The structure type's file, changed with the same edit functions OHL-Structure uses, then read again: every structure of the type follows (one that has its own link of the point keeps it). |
+| Control | Unit | Default | Allowed | What it does — and what it changes |
+|---|---|---|---|---|
+| **User guide ↗** | — | — | — | Opens this section. |
+| **Move the point onto the joint** / **Keep its position (offset x, y, z from the joint)** | m | onto the joint | shown when the point is not on the joint (farther than 1 mm) | As for [Link attachment point](#link-attachment-point): onto it (the point and its strings move there) or its position kept, its distance becoming its offset (a rigid link). |
+| ***structure* only (relink)** | — | chosen | — | This placed structure's own link (the line's relink): one change of the project, undone by Edit › Undo. |
+| **The type *type* (all its structures)** | — | — | refused while the type is open in OHL-Structure | The structure type's file, changed with the same edit functions OHL-Structure uses, then read again: every structure of the type follows (one that has its own link of the point keeps it); the file is saved into the project (Edit › Undo does not take it back). |
+
+When several points are at the place clicked, a first window, **Move
+attachment point — *structure***, lists them (**point** — a button per
+point — and **what hangs there**: the strings and the sets of their wire
+points); a click chooses the one to move, **Escape** cancels.
 
 **Move** (Enter) applies it, **Cancel** (Escape) changes nothing.
 
@@ -330,10 +336,11 @@ puts a **spacer** between two wires instead.
 string](tools-general.md#edit-on-a-string), with two fields more at its
 top for a new string:
 
-| Field | What it does |
-|---|---|
-| **set** | The set number of its wire point (the next free one is offered). Apply is refused when the structure has a wire point with this set already. |
-| **shape** | **replace with…**: replaces the strings by a shape — *One string*, *Two strings to one wire point*, *Two strings to one wire point, a string below*, *A string, two tension strings from its wire point*, and the three post insulators ([Add post insulator](#add-post-insulator)). |
+| Control | Unit | Default | Allowed | What it does — and what it changes |
+|---|---|---|---|---|
+| **User guide ↗** | — | — | — | Opens this section (Edit on a string opens [its own](tools-general.md#edit-on-a-string)). |
+| **set** | — | the next free set of the structure | 1 – 9999; not one of the structure's wire points already (Apply refused) | The set number of the new string's wire point: a section or a jumper ends on it ([String wire](tools-wires.md#string-wire) picks it). |
+| **shape**: **replace with…** | — | — (one string, its wire point 3 m straight down) | *One string*, *Two strings to one wire point*, *Two strings to one wire point, a string below*, *A string, two tension strings from its wire point*; the post insulators *upright*, *horizontal*, *braced* | Replaces the strings in the window by that shape, from the point clicked; then every field below is the [strings window's](tools-general.md#edit-on-a-string). A V (two strings to one wire point) holds the wire point from two sides: it swings less across the line than one string ([theory](../theory/wirefe.md#truss-elements)). |
 
 **Add spacer.** Click a span point, then a span point of another wire of
 the same span: the **Add spacer** window opens, with the fields
@@ -389,18 +396,24 @@ insulators](../theory/post-insulators.md).
 **The window** is the strings window ([Edit on a
 string](tools-general.md#edit-on-a-string)) with the post's own fields:
 
-| Field | What it does |
-|---|---|
-| **shape** | **Post insulator, upright** (a station post: its wire point straight above), **horizontal** (a line post: its wire point level, out to the side of the structure the point is on) or **braced** (a hinged horizontal post and a brace from a point 1.5 m above its base to its top). 1.5 m is a length to start from: set the real one. |
-| **stands on** | The point its base stands on. |
-| **weight**, **wind area** | Its own weight and the area the wind blows on: at its middle for a fixed post (a load of its base with half its length as lever), half at each end for a hinged one. |
-| **ratings along it**: **compression**, **tension** | What it is rated for along its axis (its data sheet). Ticked: checked in Checks › String checks; unticked: not given (a library post's, when the string names one). |
-| **post insulator** | Ticked: it is a post. Unticked, it becomes an ordinary string (its post fields cleared). |
-| **hinged base (braced)** | It turns about its base and only pushes or pulls: another string at its wire point (its brace) must hold it — Apply is refused without one. |
-| **cantilever rating** | The load across it at its top it is rated for; compared with its bending moment at its base over its length (Checks › String checks). Fixed posts only. |
-| **jumper exit angle**, **in plan** | Where its clamp holds a jumper ending at its wire point: the angle from the horizontal (negative: down; unticked: level) and the direction in plan in the structure's axes (0 ahead, 90 right; unticked: towards the jumper's other end). Fixed to the structure: it does not turn with the wind. |
-| **down/up**, **direction**, **length** | Where its wire point is from its base: 180° straight up, 90° level; the direction in plan; its length. |
-| **wire point**, **set**, **clamp** | Its wire point at its top, with the set a section or jumper ends at. |
+![The post insulator shapes seen across the line: upright (a station post, its wire point straight above, down/up 180°), horizontal (a line post, level out to the side, held as a cantilever — its cantilever rating the load across its top; a jumper leaves its clamp at the jumper exit angle from the horizontal) and braced (a hinged horizontal post and a brace string from a point 1.5 m above its base)](../images/tools/post-shapes.svg)
+
+| Control | Unit | Default | Allowed | What it does — and what it changes |
+|---|---|---|---|---|
+| **User guide ↗** | — | — | — | Opens this section. |
+| **set**, **shape** | — | the next free set; upright | as for [Add string](#add-string); the shapes **Post insulator, upright**, **horizontal**, **braced** | **Upright** (a station post): its wire point straight above. **Horizontal** (a line post): level, out to the side of the structure the point is on. **Braced**: a hinged horizontal post and a brace string from a point 1.5 m above its base to its top. 1.5 m is a length to start from: set the real one. |
+| **stands on** (?) | — | the point clicked | the structure's points (and new ones) | The point its base stands on (earthed). Its load goes there with the moment of its length ([theory](../theory/post-insulators.md#its-load-on-the-structure-the-moment-of-its-height)). |
+| **weight**, **wind area** | N, m² | 0 (a library post's when it names one) | 0 or more | Its own weight and the area the wind blows on: at its middle for a fixed post (a load of its base with half its length as lever), half at each end for a hinged one ([wind](../theory/wind.md#strings-objects-spacers-jumpers-posts)). |
+| **ratings along it**: **compression**, **tension** | N | unticked (20 000 when first ticked) | 1 – 10⁹ | What it is rated for along its axis (its data sheet). Ticked: compared with its load in Checks › String checks (a hinged post beyond its compression is flagged in the solve too); unticked: not given (a library post's, when the string names one) ([theory](../theory/post-insulators.md#its-ratings-checked)). |
+| **post insulator** | — | ticked | — | Unticked, it becomes an ordinary string (its post fields cleared). |
+| **hinged base (braced)** | — | unticked (ticked by *braced*) | — | It turns about its base and only pushes or pulls: another string at its wire point (its brace) must hold it — Apply is refused without one ([theory](../theory/post-insulators.md#a-braced-post-hinged)). |
+| **hinge friction** (hinged) | N·m | unticked: frictionless (100 when first ticked) | 0 or more | The moment its hinge holds before the post turns: it stays where it is given while the moment needed is at most this (stick), else turns until the moment is this (slip); the moment goes into the structure at the post's base. Frictionless: the structure's longitudinal load is **NOT ON THE SAFE SIDE** if the real hinge sticks (said in every load case) ([theory](../theory/post-insulators.md#a-pivoting-post-held-by-what-is-attached-to-it)). |
+| **cantilever rating** (fixed) | N | unticked (8 000 when first ticked) | 1 or more | The load across it at its top it is rated for; compared with its bending moment at its base over its length (Checks › String checks). |
+| **jumper exit angle** | ° | unticked: level (0 when first ticked) | −90 – 90 | The angle from the horizontal at which its clamp holds a jumper ending at its wire point (negative: down). Fixed to the structure: it does not turn with the wind. It sets the jumper's shape at that end — its sag and its clearances to the structure ([theory](../theory/post-insulators.md#a-jumper-at-its-top-a-fixed-exit-angle)). |
+| **in plan** | ° | unticked: towards the jumper's other end (0 when first ticked) | 0 – 360 | The exit's direction in plan, in the structure's axes (0 ahead, 90 right). |
+| **down/up**, **direction**, **length** | °, °, m | 180° (upright), 1.5 m | 0 – 180; 0 – 360; 0.01 – 50 | Where its wire point is from its base: 180° straight up, 90° level; the direction in plan (as for strings, [drawing](tools-general.md#edit-on-a-string)); its length. The wire point's height and reach move the wires held there. |
+| **wire point**, **set**, **clamp**, **counterweight** | —, —, —, N | `W…`, the set above, suspension, 0 | as for [strings](tools-general.md#edit-on-a-string) | Its wire point at its top, with the set a section or jumper ends at. |
+| **Apply** (Enter) / **Cancel** (Escape) | — | — | refused while a field is wrong (a fixed post sharing its wire point, a hinged one without a brace) | One step; Cancel changes nothing. |
 
 **Good to know**
 
@@ -453,11 +466,15 @@ structure **without a type**, with **a post insulator on a pedestal
 (post support)** ticked. The same tick is offered in Add structure for
 any new structure without a type.
 
-| Field | What it does |
-|---|---|
-| **pedestal** | Its height above the structure's base, m (2.5 m to start from). |
-| **post** | The post insulator's length, m (1.5 m to start from). |
-| **set** | The set of its wire point: a section or a jumper ends there. |
+| Control | Unit | Default | Allowed | What it does — and what it changes |
+|---|---|---|---|---|
+| **a post insulator on a pedestal (post support)** | — | ticked | — | Unticked: an ordinary structure without a type ([Add structure](#add-structure)). |
+| **pedestal** | m | 2.5 | 0 or more | Its height above the structure's base: the post and its wire point stand that much higher. |
+| **post** | m | 1.5 | 0.01 or more | The post insulator's length: its wire point that much above the pedestal. |
+| **set** | — | 1 | 1 – 9999 | The set of its wire point: a section or a jumper ends there. |
+
+The rest of the window (id, description, routes, where it stands) is
+[Add structure's](#add-structure).
 
 **Apply** makes, in one step, the structure, a point on top of the
 pedestal (`PED`), an upright post insulator standing on it (`P1`) and its

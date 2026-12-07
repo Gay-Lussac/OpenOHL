@@ -1750,3 +1750,57 @@ fn span_points_are_placed_by_the_stations_shown() {
     assert!(e.contains("gap"), "{e}");
     assert_eq!(at(&mut harness).0.station(), Some(400.0));
 }
+
+/// Each object's window opens its own section of the manual (help pages'
+/// pattern § 1, help review batch D4): opened by Edit, the Edit tool's
+/// subsection of that object, where its every field is explained; a new
+/// object's window, its tool's section. Every section is a heading of its
+/// page.
+#[test]
+fn each_object_window_opens_its_own_section() {
+    use crate::editors::EDIT_GUIDE;
+    use crate::tools::Tool;
+    let model = synthetic_project("object-window-guides");
+    let jumper = model.line.jumpers[0].id.clone();
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 900.0))
+        .build_eframe(|_| App::with_model(model, None));
+    harness.run();
+    let owned = |(page, anchor): (&str, &str)| (page.to_owned(), anchor.to_owned());
+    let span = Selection::Span {
+        section: "S1".into(),
+        span: 0,
+    };
+    let point = Selection::AlignmentPoint { id: "P2".into() };
+    let t7 = || Selection::Structure("T7".into());
+    let cases: [(Tool, Selection, (String, String)); 6] = [
+        (Tool::Edit, string_at("T2", 1), owned(EDIT_GUIDE[0])),
+        (Tool::Edit, span, owned(EDIT_GUIDE[1])),
+        (Tool::Edit, Selection::Jumper(jumper), owned(EDIT_GUIDE[2])),
+        (Tool::Edit, point, owned(EDIT_GUIDE[3])),
+        (
+            Tool::AddString,
+            t7(),
+            crate::tool_ui::guide(Tool::AddString),
+        ),
+        (Tool::AddPost, t7(), crate::tool_ui::guide(Tool::AddPost)),
+    ];
+    for (tool, target, want) in cases {
+        let what = format!("{tool:?} on {target:?}");
+        use_tool(&mut harness, tool, target, None);
+        let r = harness.state_mut().ready().unwrap();
+        let form = r
+            .editor
+            .take()
+            .unwrap_or_else(|| panic!("{what}: no window ({:?})", r.status));
+        assert_eq!(form.guide(), want, "{what}");
+        harness.run();
+    }
+    for (page, anchor) in EDIT_GUIDE {
+        let text = std::fs::read_to_string(root().join(format!("docs/{page}.md"))).unwrap();
+        assert!(
+            ohl_ui::tool_window::has_heading(&text, anchor),
+            "{page}: no heading for {anchor}"
+        );
+    }
+}

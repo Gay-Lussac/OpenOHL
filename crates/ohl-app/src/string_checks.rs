@@ -31,6 +31,10 @@ use crate::selection::Selection;
 /// What its results are computed from ([`crate::revision`]).
 pub(crate) const USES: crate::revision::Uses = crate::revision::Uses::LINE;
 
+/// The window's page and section of the manual, opened by its **String checks:
+/// user guide ↗** (help pages' pattern § 1).
+pub const HELP: (&str, &str) = ("user-guide/string-checks", "string-checks");
+
 /// Its **Use local conditions**: the wind taken, the check's name for
 /// the run times, what the wind is for.
 const LOCAL: (ohl_line::local::Purpose, &str, &str) = (
@@ -377,6 +381,7 @@ impl StringChecksWindow {
                 );
                 match tab {
                     check_ui::Tab::Setup => help::body(ui, "string-checks-window", |ui| {
+                        crate::help::guide_button(ui, "String checks", HELP);
                         check_ui::section(ui, 1, "What it checks", None);
                         help::explain(
                             ui,
