@@ -5,8 +5,8 @@ O13.* When the ice falls off a span at once, the wire loses weight
 suddenly, jumps upwards past its bare position and may come close to
 the wire above it (phase to phase, phase to earth wire). Checks › Ice
 shedding… in OHL-Design and `ohl ice-shedding` (`crates/ohl-clearance`:
-`ice_shedding`). How to use it: [Ice
-shedding](../user-guide/analyses.md#ice-shedding-the-conductor-jump-when-the-ice-drops).
+`ice_shedding`). How to use it, the window setting by
+setting: [Ice shedding](../user-guide/ice-shedding.md).
 
 The method built is the **simplified** one. A **dynamic time-domain solve** of the
 section with the ice removed (in one span or several) is not built; the
@@ -138,9 +138,17 @@ subconductor's radius) all round. Exact: each subconductor's surface.
 point; between its points it is straight, as the iced wire's (its
 polyline bound is the iced wire's).
 
-**Simplification:** only wires between the same two structures are
-paired; a jump towards a wire of the next span near a structure, or of
-another line, is not checked.
+**Simplification, NOT ON THE SAFE SIDE:** only wires between the same two
+structures are paired. What is left out: a jump towards a wire of the
+next span near a structure (where the spans' wires meet at the strings
+or jumpers), or towards a wire of another line. Why it can be unsafe: a
+jumping wire near a structure may come closer to such a wire than to any
+wire of its own span, and that clearance is never measured. What makes
+it safe: no check of OpenOHL measures it yet (the internal and wire
+clearances take the wires in the weather cases, not jumped); where a
+wire of the next span or of another line is near, check the jump listed
+for the span (*Jump [m]* in the results, the largest along the span) by
+hand against that wire's distance.
 
 Cost: per span and other wire, the segment pairs of the two polylines
 (boxes leave out those farther than the closest found); one step of the

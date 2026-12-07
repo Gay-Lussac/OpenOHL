@@ -37,6 +37,10 @@ use crate::selection::Selection;
 /// What its results are computed from ([`crate::revision`]).
 pub(crate) const USES: crate::revision::Uses = crate::revision::Uses::LINE;
 
+/// The window's page and section of the manual, opened by its **Ice shedding:
+/// user guide ↗** (help pages' pattern § 1).
+pub const HELP: (&str, &str) = ("user-guide/ice-shedding", "ice-shedding");
+
 /// Its **Use local conditions**: the wind taken, the check's name for
 /// the run times, what the wind is for.
 const LOCAL: (ohl_line::local::Purpose, &str, &str) = (
@@ -407,6 +411,7 @@ impl IceSheddingWindow {
                 );
                 match tab {
                     check_ui::Tab::Setup => help::body(ui, WINDOW, |ui| {
+                        crate::help::guide_button(ui, "Ice shedding", HELP);
                         check_ui::section(ui, 1, "What it checks", None);
                         help::explain(
                             ui,
