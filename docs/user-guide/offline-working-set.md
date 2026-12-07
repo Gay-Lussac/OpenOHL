@@ -71,7 +71,7 @@ back**; a click changes the step):
 | 4 | Bundle and **Choose…** | path | none | the file step 3 made | The bundle to bring back. | |
 | 4 | Branch | text | empty: `offline-USER-N-K` | a free branch name | The new branch's name (from your name and the export when empty). | |
 | | **Export** / **Check** / **Make the bundle** / **Bring back** | | | | The step's action. Greyed while something is missing or another step is under way; its hover says why. | |
-| | **Cancel** | | | | Closes the window (Escape). While the window waits for the server, the answer still comes: the status line says what the server did (an export recorded then writes no file: export again). | |
+| | **Cancel** (or the window's ✕) | | | | Closes the window (Escape). While the window waits for the server, the answer still comes: the status line says what the server did (an export recorded then writes no file: export again). | |
 
 Enter does not run a step (each talks to the server or writes a file):
 press the button.
@@ -234,6 +234,7 @@ window's, above). Built, in active development (not approved yet).
 | Control or line | Unit | Default | What it does — what changes |
 |---|---|---|---|
 | **Import bundle: user guide ↗** | | | Opens this section. |
+| **✕** (top right) | | | Closes the window; nothing is imported. |
 | *FILE: project line NAME with N revision(s), up to REVISION.* | | | What the bundle holds: its line, how many revisions, its last one. |
 | **as project line** | text | the bundle's line name; when that is the line you work on, the first free *NAME (imported K)* | The project line the bundle's revisions end on here. **A new name** makes a new line at the bundle's last revision. **The name of a line of this project** moves that line forward to it — only when its last revision is in the bundle's history. |
 | **Import** | | | Imports (greyed while the name is empty). The bundle's contents are checked against their hashes first; then everything is written, or nothing. |

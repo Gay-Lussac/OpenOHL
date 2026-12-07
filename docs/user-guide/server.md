@@ -34,6 +34,7 @@ shows. Built, in active development (not approved yet).
 | Control | Unit | Default | Range | What it does — what changes |
 |---|---|---|---|---|
 | **Host this project: user guide ↗** | | | | Opens this section. |
+| **✕** (top right) | | | | Closes the window; nothing is hosted. |
 | **Port (UDP)** | — | 4433 | 0–65535 | The UDP port the server listens on, on every network of this computer (address `0.0.0.0`: the window has no address field; `ohl serve --bind` has). **0**: any free port, the one taken is in the invitation. The invitations name it: a change after they were handed out needs new ones. |
 | **Users the project does not know** | — | join as viewers | join as viewers, join as designers, are refused | What happens to a name the project has no user of, joining with the **general** invitation: it is **added to the project's users** with this role — written in the project file, so from then on it is a user of the project and joins only with its own personal invitation — or it is refused (*NAME is not a user of this project*). At most 200 names are added in one run of the server; a name that looks like a user's (letter case, `0`/`o`, look-alike letters) is refused ([Limits against misuse](#limits-against-misuse)). |
 | **Web client** | tick | off | | Also serves the [web client](#web-client) (browsers, a viewer only), over HTTPS with the server's self-signed certificate: browsers warn once. The People page then shows its link. |
@@ -105,6 +106,7 @@ server use **File › Join a network…** instead
 | Control | Unit | Default | Range | What it does — what changes |
 |---|---|---|---|---|
 | **Join a server: user guide ↗** | | | | Opens this section. |
+| **✕** (top right) | | | | Closes the window; nothing is joined. |
 | **Invitation (from the person hosting the project)** | text | empty (*ohl://host:port/code/fingerprint* in grey) | an `ohl://` invitation | The server's address, your access code and the fingerprint of the server's certificate ([Invitations](#invitations)): only that server is talked to. A personal invitation joins as the user it is for, the general one as a newcomer. |
 | **User name** | text | your computer's login name | not empty | Your name in the project. With a personal invitation: the name it was made for. With the general invitation: a name the project does not know — you join with the newcomers' role the host chose, and are then a user of the project ([Host this project](#the-host-this-project-window)). |
 | **Join** | | | | Joins. While it runs, a spinner and the bytes received; the button comes back with the reason in red when it fails: *give a user name*, a malformed invitation, *NAME is a user of this project: join with your personal invitation (ask the host)*, *NAME is not a user of this project* (the host refuses newcomers), a wrong access code (the address then waits 1 s, 2 s, 4 s … before the next try), no answer. |
@@ -140,7 +142,7 @@ server use **File › Join a network…** instead
 
 ## The People page
 
-![The People page of a project hosted on this computer: its user guide button, "hosting on 127.0.0.1:… as tester (admin)", the general Invitation with Copy, Personal invitation for carla with Copy it, then the table of the users connected — tester (you), admin; bob, viewer, with a role list — and their selection and what they edit](../images/user-guide/people-page.png)
+![The People page of a project hosted on this computer: its user guide button, "hosting on 127.0.0.1:… as tester (admin)", the general Invitation (its Copy button past the narrow page's edge), Personal invitation for carla with Copy it, then the table of the users connected — tester (you), admin; bob, viewer, with a role list — and their selection and what they edit](../images/user-guide/people-page.png)
 
 **What it does**: who is connected to the project's server, with their
 role, their selection and what they hold; the invitations to hand out;
@@ -664,7 +666,7 @@ it in step with the checks.
 
 ### The Roles page
 
-![The Roles page: its user guide button, the sentence on roles and edit grants, the three roles with their one-line summaries — Admin marked (you) — and the table of what each may do, with ticks for viewer, designer and admin](../images/user-guide/roles-page.png)
+![The Roles page: its user guide button, the sentence on roles and edit grants, the three roles with their one-line summaries — Admin marked (you) — and under May the list of what may be done (its viewer, designer and admin columns show on a wider page)](../images/user-guide/roles-page.png)
 
 **What it does**: shows the table above as the program has it — what a
 viewer, a designer and an admin may do — with **your own role marked
