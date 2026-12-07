@@ -178,7 +178,17 @@ profile's title, the profile sheets (the
 station grid, the structures' stations, the station band, a sheet's
 range and title fields), the staking table and `ohl staking`, `ohl line
 --stations`, the stations table of the CSV and XLSX exports, the
-profile's CSV and XML exports — follow the alignment's stationing.
+profile's CSV and XML exports, the **Cross-section** window, the
+cut's title and the profile's *Cross-section here (station …)*, the
+**measuring tools** (the Stations tool and the readout), a span point
+placed by station (`st. 12520 m`) in the **Span objects** table, the Add
+span objects window and a span point's Properties, the **station bounds**
+of the Load cases per group window (on a chosen alignment) and the
+structures' stations in a load case's own list, the cuts' rows of the
+Magnetic and Electric field windows, the stations of **Spot structures**
+and `ohl magnetic` / `ohl electric --cut ALIGNMENT@STATION` (and the
+stations of `--forbid` for spotting) — follow the
+alignment's stationing.
 
 **How to use it**
 
@@ -212,10 +222,13 @@ What reversing changes, and what it does not:
 | Circuits without a start given | they run along the line from the end that comes first: their order may turn (nothing physical depends on it) |
 
 The sags, tensions and clearances are the same after reversing when the
-wind cases are mirrored (a test compares every span). A section's and a
-jumper's wind side is taken from the alignment **nearest** to them: on a
-line with several alignments, reversing one turns the side only where it
-is the nearest.
+wind cases are mirrored (a test compares every span). A section's wind
+side is taken from the alignment **its spans are measured on**
+(decided 2026-12-06, see [Wind on the line](../theory/wind.md)): on
+a line with several alignments, reversing one turns the side of the
+sections along it, not of those along another. A jumper's side is still
+taken from the alignment **nearest** to it: at a junction, reversing one
+alignment can turn the side of a jumper joining a section of the other.
 
 **Good to know**
 
@@ -223,17 +236,22 @@ is the nearest.
   distance from the alignment's first point: the start station and the
   equations change only what is shown and typed. Changing them moves
   nothing.
-- A station typed in a gap of the equations is refused (no place has
-  it); one in an overlap is its first place along the alignment.
+- A station typed in a gap of the equations is refused, saying why (no
+  place has it); one in an overlap is its first place along the
+  alignment. A station *dragged* across a gap goes on from its end.
+- The difference **along** the alignment (the Distance and Stations
+  measuring tools) is the distance, not the stations' difference: across
+  an equation the two differ, and the Stations tool says so.
 - An alignment **with station equations is not reversed**: take them
   off, reverse it, then give them again from its other end.
 - What is kept outside the line by station — a field window's cuts, a
   working set's station range, a sheet range typed in the Profile sheets
-  window — is not changed by reversing: look at them after.
+  window — is not changed by reversing: look at them after (moving them
+  with the alignment is a later item of the roadmap).
 - The line file is written as version 25 only when an alignment has a
   start station or an equation ([Line files](line-file.md)).
-- **Not yet**: the Cross-section window and the profile's
-  *Cross-section here*, the measuring tools, a span point typed by
-  station in the Span objects table (`st. 1520 m`) and the station bounds
-  of the Load cases per group window still show and take the distance
-  from the alignment's first point.
+- **Not yet**: the station range of a working set picked in File › Join
+  a network still takes the distance from the alignment's first point
+  (it is picked before the line is opened). The station bounds of a
+  group rule on *any alignment* are the distances from each alignment's
+  first point (each alignment has its own stationing).
