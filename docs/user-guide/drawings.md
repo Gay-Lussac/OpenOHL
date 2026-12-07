@@ -555,10 +555,30 @@ profile alone, the other cases): nothing is computed a second way, and it
 follows the settings as they change. Without a sheet format it says that
 the export writes one continuous drawing.
 
+![The Profile page with the sheet preview on: dashed match lines across the profile at the sheets' ends and the sheets' numbers in a strip along the bottom](../images/plans/sheet-preview-profile.png)
+
+*The sheet preview over the Profile page (the example line, A3 at
+1:2000 / 1:200).*
+
+The menu (**View › Sheet preview**, the Profile page's **Profile
+sheets**) holds, in this order:
+
+| Control | What it does |
+|---|---|
+| **Show the export's sheets over the profile and the plan** | The tick above (off by default; kept in the project with the drawing settings). |
+| the settings line | What the export would write: the paper and scales, plan and profile or the profile alone, the line width, the break clearance, the station range — or *one continuous drawing (no sheets)*. |
+| **Profile sheets…** | Opens the [Profile sheets](profile-sheets.md) window, where those settings are changed. |
+| **Sheet preview: user guide ↗** | Opens this section. |
+
+One sheet drawn whole, as a picture, is the Profile sheets window's
+**Preview sheet**: [The Sheet preview window](profile-sheets.md#the-sheet-preview-window).
+
 ## Plans: route plan, situation plans, phase plan
 
-The route plan's window step by step, with its automatic paper:
-[Route plan](route-plan.md).
+Each plan's window, step by step and setting by setting, has its own
+page: [Route plan](route-plan.md), [Situation plans](situation-plans.md),
+[Phase plan](phase-plan.md); the plan set's is [Plan sets](#plan-sets)
+below. This section holds what they share.
 
 Beside the profile sheets (requested 2026-10-24,
 roadmap O14; built, in active development (not approved yet)), three
@@ -603,50 +623,20 @@ folder, template and values), so the route plan and the situation plans
 can be on different papers with different title blocks.
 
 - **Route plan** — the whole route **north up** at a small scale
-  (1:5000 to 1:25 000, 1:10 000 by default), over the project's drawings
-  (e.g. municipal boundaries) and orthophotos: the line's axis, its wires,
-  its structures numbered, the corridor (the template's width, else the
-  drawings' line width), a north arrow, a scale bar and a legend, in the
-  template's page. The sheets follow the route, each taking what fits.
+  (1:5000 to 1:25 000, 1:10 000 by default) over the project's drawings
+  and orthophotos, on the smallest paper that holds it: [Route
+  plan](route-plan.md).
 - **Situation plans** — the same at a large scale (1:500 to 1:2000,
-  1:1000 by default), the sheets overlapping (a tenth of their width),
-  over the cadastral survey loaded as a drawing (its lines and its texts,
-  the parcel numbers) and the orthophotos (under a white veil).
-- **Phase plan** (2026-10-25, after a utility's phase plan) — every wire
-  a **track** along the page at its place across the line, in its
-  wire's colour as the line draws it (its circuit's colour, since
-  2026-11-03; before: red, green, blue by phase) and its circuit's
-  dashes. Each run of
-  structures whose wires **leaving ahead** have the same arrangement
-  (compared by level and place, not by height; each wire placed where its
-  strings hang on the structure — the top of its chain of strings, a V's
-  arm, not its clamp, 2026-10-25) is one **column**,
-  headed by its structure or "first–last", with the structure seen from
-  above: the earth at its foot, an arm per level across the tracks, a
-  dot where each wire hangs. Where the phases change places the tracks
-  cross between the columns; a circuit leaving or joining the line turns
-  away with an arrow and its name; at the line's ends each track ends
-  in an arrow with its phase, its circuit's name and its conductors
-  (phases × subconductors × cable, as its first section gives them).
-  A sheet starts where the one before ended: its tracks enter at the
-  places they left, crossing on the new sheet where the phases change
-  there. Under the tracks the **table of the circuits** on that sheet:
-  line type, name, conductors, and the owner and number of their
-  electrical systems (Tables › Systems, columns `owner` and `number`)
-  when any is given. Nothing typed twice: taken
-  from the line. A schematic: drawn in the weather case shown, whatever
-  the cases the sheets take; jumpers are not tracks.
-
-  **Alignments in one plan** (2026-11-03; built, in active development,
-  not approved yet): by default each route's alignment gets its own
-  phase plan. In Plans & sheets › Phase plan…, **Add a plan of several**
-  gives a plan its name and the routes and alignments drawn in it,
-  ticked (a route's tick takes all its alignments): they are drawn one
-  after the other in the line's order, a structure ending one and
-  starting the next drawn once, in one plan (files
-  `<name>-phase-plan…`). The alignments in no such plan get their own as
-  before. The plans are kept in the project for the line worked on
-  (`app.phase_plans`).
+  1:1000 by default), the sheets overlapping, over the cadastral survey
+  loaded as a drawing and the orthophotos: [Situation
+  plans](situation-plans.md).
+- **Phase plan** — every wire a track along the page at its place
+  across the line, a column per run of structures with the same
+  arrangement, the tracks crossing where the phases change places, the
+  table of the circuits; alignments may be drawn together in one plan:
+  [Phase plan](phase-plan.md).
+- **Plan set** — a plugin's set of these drawings in one go: [Plan
+  sets](#plan-sets).
 
 The route and situation plans draw the wires in the sheets' cases; those
 not solved yet are solved while the window is open, and an Export asked
@@ -671,6 +661,32 @@ go, as a **plan set** lists them — a plugin's (its manifest's
 submission). Each drawing of the set is made with the Drawings window's
 settings and the set's own over them: its sheet template (by name, the
 plugin's first), paper and scales; the window lists them before Export.
+
+![The Plan set window: its line saying what it makes, How it works: user guide, Template: each drawing its plan's own, the plan set chosen, the formats, also as one PDF, the set's description and its four drawings, the name and folder, Export](../images/plans/plan-set-window.png)
+
+*The Plan set window with an invented plugin's set of four drawings.*
+
+**The window, setting by setting** (in its order):
+
+| Setting | Default | What it does, what changes |
+|---|---|---|
+| **How it works: user guide ↗** | — | Opens this section. |
+| **Template** | *each drawing its plan's own* (no choice here) | Each drawing takes the set's template when it names one, else its plan's own window's (the profile sheets: the Profile sheets window's). |
+| **Plan set** | the first plan set of the plugins in use | *plugin / name*: the set written. *No plugin in use gives a plan set.* when none; a set that does not read is said under it. |
+| **Formats** | PDF | **SVG**, **DXF**, **PDF**, **PNG**: each drawing's files in these formats. At least one, unless **also as one PDF**. |
+| **also as one PDF** | off | Every sheet of the set's drawings, in the set's order, in one PDF named after the set (or the **Name**), besides the files of the formats ticked; a drawing without paper is not in it. The sheets are kept in memory until it is written. |
+| the set's description and drawings | — | What the set is for, then a line per drawing: its kind, template, paper and scale as the set gives them. |
+| **Name** | empty: *each drawing's own, the one PDF after the set* | Put before each drawing's kind (`<name>-sheets…`, `<name>-route…`); the one PDF is named after it. |
+| **Folder** | the Profile sheets window's | **Choose…** the folder written into. |
+| **Export** | — | Solves the weather cases the drawings need first (*solving weather case … first: the export starts then*), then writes every drawing in the background with a progress window. |
+
+The routes are the Profile sheets window's **Route** (the plan set window
+has none of its own); the other settings of each drawing (line width,
+the profile sheets' options, the weather cases per circuit, the PNG
+resolution) are the Profile sheets window's, each plan's template and
+values its own window's. The route and situation plans of a set are
+always drawn with the project's drawings, orthophotos and the corridor
+under them (their windows' **Under it** ticks are not read).
 
 ```toml
 format = "ohl-plan-set"

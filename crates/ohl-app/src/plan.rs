@@ -11,6 +11,12 @@ use eframe::egui;
 use crate::model::Model;
 use crate::selection::{self, Selection};
 
+/// The views' page of the user guide (the 3D, plan and profile pages):
+/// View › Pages' **Views: user guide ↗** (the help review, decided
+/// 2026-12-06: every window opens its own page; the plan and 3D views
+/// have no bar of their own).
+pub const VIEWS_HELP: (&str, &str) = ("user-guide/views", "");
+
 /// State of the plan view.
 #[derive(Debug, Default)]
 pub struct PlanView {

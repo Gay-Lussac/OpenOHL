@@ -262,13 +262,13 @@ What a reader needs, in the order they need it:
 
 | Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Profile sheets | Plans & sheets › Profile sheets… | [profile-sheets](../user-guide/profile-sheets.md) | same | ~80 | 22 of 22 | no | yes | 2 link(s) | ~2 | — | own page; about a third of the settings named; folded sections short; no screenshot | L |
-| Sheet preview | Profile sheets › Preview | none | [drawings#sheet-preview](../user-guide/drawings.md#sheet-preview) | ~2 | 0 of 1 | no | no | none | ~0 | — | no help link; no screenshot | S |
-| Route plan | Plans & sheets › Route plan… | [route-plan](../user-guide/route-plan.md) | same | ~16 | 9 of 9 | no | yes | none | ~0 | — | no screenshot; no theory link | M |
-| Situation plans / Phase plan | Plans & sheets › Situation plans…, Phase plan… | [drawings#plans-route-plan-situation-plans-phase-plan](../user-guide/drawings.md#plans-route-plan-situation-plans-phase-plan) | same | ~16 | 9 of 9 | no | partly | none | ~0 | — | share the plans section of Drawings; no screenshot; no theory link | M |
-| Plan set | Plans & sheets › Plan set… | [drawings#plan-sets](../user-guide/drawings.md#plan-sets) | same | ~16 | 6 of 9 | no | partly | none | ~0 | — | opened the wrong section (fixed: Plan sets); no screenshot; no theory link | M |
-| Cross-section (dialog and view) | View › Cross-section… (C) | [desktop-app#cross-section-view](../user-guide/desktop-app.md#cross-section-view) | same | ~14 | 8 of 9 | no | no | none | ~0 | — | no screenshot; no drawing of the effect; no theory link | M |
-| Plan / Profile / 3D views (options strips) | View › Pages | none | [desktop-app#views](../user-guide/desktop-app.md#views) | ~3 | 0 of 1 | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Profile sheets | Plans & sheets › Profile sheets… | [profile-sheets](../user-guide/profile-sheets.md) | same | 41 as opened (rendered); 66 with the four folded sections open; +4 with the optimised paper; +2 per side profile; the template's values, revisions and logos as it asks | all | yes (as opened, optimised, folded sections open) | yes (3 new: line width band, clearance line, elevations; 3 before) | 27 link(s) | 19 of the grid's 26 rows (every setting that changes the drawing's geometry) | — | complete (D5b): settings grid, folded sections, ticks, name and folder each a table with unit, default, range, effect, theory; theory sections added: scales and a submission, where a sheet ends, the paper, the plan straightened, the clearance line, elevations | L |
+| Sheet preview (window; View › Sheet preview menu) | Profile sheets › Preview sheet; View › Sheet preview | [profile-sheets#the-sheet-preview-window](../user-guide/profile-sheets.md#the-sheet-preview-window); the menu: [drawings#sheet-preview](../user-guide/drawings.md#sheet-preview) | same | 4 (window, rendered) + 3 (menu) | all | yes (window; profile with the sheets) | — (a picture of the export) | via Profile sheets | — | the size line and warnings explained | complete (D5b): two help entries added (window and menu), each its own section | S |
+| Route plan | Plans & sheets › Route plan… | [route-plan](../user-guide/route-plan.md) | same | 18 (rendered) + revisions as the template asks | all | yes | yes (3) | 3 link(s) | 2 of 18 (scale, paper; the others draw what is there) | — | complete (D5b): window table with unit, range, theory; theory section: the sheets along the route | M |
+| Situation plans / Phase plan | Plans & sheets › Situation plans…, Phase plan… | [situation-plans](../user-guide/situation-plans.md), [phase-plan](../user-guide/phase-plan.md) | same | 18 (situation, rendered); 17 + a tick per route and alignment of each plan of several (phase) | all | yes (each) | yes (sheets along the route; the phase plan's columns) | 3 + 3 link(s) | scale, paper; the phase plan's arrangement | — | complete (D5b): a page each (they shared a section of Drawings), help entries moved to them; theory section: the phase plan; Q25 (stale intro of the Phase plan window) | M |
+| Plan set | Plans & sheets › Plan set… | [drawings#plan-sets](../user-guide/drawings.md#plan-sets) | same | 10 (rendered) | all | yes | yes (1) | none (computes nothing; each drawing's theory on its own page) | — | — | complete (D5b): window table; Q26 (Under-it ticks not read) | M |
+| Cross-section (dialog and panel) | View › Cross-section… (C); a structure's menu; the profile's menu | [cross-section](../user-guide/cross-section.md) (window and panel each their own section) | same | window 9 + one per structure (at a structure), 9 (at a station); panel bar 12 (rendered) | all | yes (window both ways, panel) | yes (1: the slab) | 2 link(s) | the readouts and the slab | the four readouts explained | complete (D5b): own page; help entry added to the panel's bar; theory section with NOT ON THE SAFE SIDE for the readouts; Q24 SAFETY | M |
+| Plan / Profile / 3D views (the Profile page's bar; View › Pages) | View › Pages | [views](../user-guide/views.md); the Profile bar: [views#the-profile-view](../user-guide/views.md#the-profile-view) | same | View › Pages 9; the Profile bar 4 (rendered); the plan and 3D views have no bar | all | yes (menu, 3D, plan, profile) | yes (1: the line width band) | none (the views compute nothing) | — | — | complete (D5b): own page, help entries added to View › Pages and the Profile bar | S |
 
 ### Tables
 
@@ -472,6 +472,7 @@ terrain (32) and drawings (20) if two can run at once.
 | Plans & sheets › Plan set… | Its *How it works: user guide ↗* opened the plans' section of Drawings instead of its own section *Plan sets* | yes: `PlansWindow::guide`, test `each_plan_window_opens_its_section_of_the_manual` |
 | Every `("user-guide/…", "anchor")` pair and `open_section("user-guide/…", "anchor")` in the three applications | Not checked by the link check (only `help::heading` in files with a `GUIDE` was) — all 31 resolve today | guarded: `tools/check_doc_links.py` checks them now |
 | Edit on a string, a section, a jumper, an alignment point, a span point, a spacer, a LiDAR point (D4) | Their *user guide ↗* opened the general section *Edit* (or the Add tool's section) instead of the window's own subsection | yes: `Form::guide`, test `each_object_window_opens_its_own_section` |
+| Plans & sheets › Situation plans…, Phase plan…; View › Cross-section… (D5b) | The situation and phase plans opened the plans' section of Drawings, the cut's window and panel the short section *Cross-section view* of OHL-Design: none had a page of its own | yes: pages *Situation plans*, *Phase plan*, *Cross-section* of their own, `PlansWindow::guide`, `xsection::DIALOG_HELP` / `PANEL_HELP`, tests `each_plan_window_opens_its_own_page`, `each_drawing_window_opens_its_own_section` |
 
 No other help entry opens a page or section that does not exist: the
 check windows', the tools', the joint windows' and the admin app's are
@@ -669,5 +670,54 @@ target typed in the Sections table).
     menu draws) or *String builder…*, checked once in a rendered window.
     **Answered:** Decision (2026-12-07): "go ahead with recommendations"
     — built 2026-12-07: *String builder…*; a test reads every text of the
-    application and checks its glyphs are in the fonts (the other ▾ are
-    in code comments, describing the arrow egui draws itself).
+    application and checks it has none of the glyphs the fonts lack (▾;
+    the other ▾ are in code comments, describing the arrow egui draws
+    itself).
+
+
+### From the drawing windows (batch D5b)
+
+24. **SAFETY — the cut's readouts read as clearances.** The panel's
+    *to circuit phase* is the distance in the plane to the wire's axis
+    where it crosses the plane (the radius not deducted, a wire nearer
+    just off the plane not counted), and without a terrain surface
+    *above the ground* is measured to the lowest LiDAR ground point of
+    each 0.5 m across (NOT ON THE SAFE SIDE when read as a clearance,
+    [theory](../theory/drawings.md#the-cross-section)). The panel's
+    header names the ground (*ground: the LiDAR ground (lowest point
+    every 0.5 m)*); the readout itself says neither that the distance is
+    to the axis nor that it is not a clearance. *Recommendation*: the
+    readout says "to the axis of …", with a hover text that the
+    clearances are the checks' and that the LiDAR ground is its lowest
+    points.
+25. **The Phase plan window's intro is stale.** It still describes each
+    structure's figure seen along the line with "arrangement unchanged"
+    between; the drawing is tracks and columns. The page says so under
+    *What is not there yet*. *Recommendation*: the intro rewritten to the
+    tracks and columns (a text change in `plans_window.rs`).
+26. **A plan set ignores the plan windows' *Under it* ticks.** Its route
+    and situation plans always draw the project's drawings, the
+    orthophotos and the corridor. The page says so. *Recommendation*:
+    keep it (a set is the full submission) and say it in the Plan set
+    window's intro.
+27. **The optimised paper's note in Profile sheets** says "the fewest
+    warnings, then the least paper (fuller sheets), then the fewest
+    sheets"; the ranking (`ohl_drawing::paper`) takes the least empty
+    paper in the panels before the least paper, as the page and the
+    theory say. *Recommendation*: the window's note names the four steps
+    in the ranking's order.
+28. **A hover text with a gap.** The hover text of *lines below the
+    lowest conductor (the project's ground rules)* has a run of spaces in
+    the middle (a line break in the string without its `\`).
+    *Recommendation*: fix the string.
+29. **The weather cases a plan submission asks for are not chosen by
+    themselves.** The longitudinal profile is to show the top conductor
+    at its least sag and the lowest at its largest sag (ESTI No. 235,
+    2.2.2 a), p. 8); the Profile sheets window draws the cases ticked
+    per circuit. *Recommendation*: a preset *Plan submission* in the
+    weather-case choice that takes the least-sag case for the top
+    conductor and the largest-sag case for the lowest, said on the sheet.
+30. **Sources of the paper sizes.** ISO 216 (A sizes) and ISO 5457
+    (drawing sheets, frames) are not in the reference library: the
+    theory gives the sizes without a section or page. *Recommendation*:
+    add them to local-data/documents and cite them.

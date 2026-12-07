@@ -47,6 +47,15 @@ use crate::view3d::{CutOutline, View3d};
 /// plane (along the line) is shown, m.
 pub const DEFAULT_DEPTH: f64 = 10.0;
 
+/// The Cross-section window's section of its page (the help review,
+/// decided 2026-12-06: every window opens its own section; before, the
+/// cross-section section of the desktop app's page).
+pub const DIALOG_HELP: (&str, &str) = ("user-guide/cross-section", "the-cross-section-window");
+
+/// The cut's panel's section of the page (its bar's **Cross-section:
+/// user guide ↗**).
+pub const PANEL_HELP: (&str, &str) = ("user-guide/cross-section", "the-panel");
+
 /// The side of the cells of the LiDAR index, m.
 const CELL: f64 = 8.0;
 
@@ -1163,6 +1172,8 @@ fn bar_ui(ui: &mut egui::Ui, view: &mut CutView) -> Option<Step> {
                 }
             }
         }
+        ui.separator();
+        crate::help::guide_button(ui, "Cross-section", PANEL_HELP);
     });
     step
 }
@@ -1788,7 +1799,7 @@ pub fn dialog_ui(
         "The cut is a thin slab of the 3D view, square to the line (or in a structure's \
          cross-arm plane), seen from the front at 1:1. C opens this window; a structure \
          clicked in a view while it is open is taken.",
-        ("user-guide/desktop-app", "cross-section-view"),
+        DIALOG_HELP,
     );
     ui.horizontal(|ui| {
         ui.radio_value(&mut d.at_structure, false, "At a station");
