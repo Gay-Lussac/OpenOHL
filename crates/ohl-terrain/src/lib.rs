@@ -24,6 +24,9 @@
 use std::fmt;
 
 pub mod formats;
+mod overlaps;
+
+pub use overlaps::Overlaps;
 
 use spade::{
     ConstrainedDelaunayTriangulation, HasPosition, Point2, PositionInTriangulation, Triangulation,

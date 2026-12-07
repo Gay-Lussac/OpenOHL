@@ -49,14 +49,12 @@ use span_objects::*;
 /// A table's own pages of the manual ([`TableKind::guide`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct TableGuide {
-    /// Its user guide page (e.g. `user-guide/weather-cases-window`).
-    pub page: &'static str,
-    /// The section that page opens at.
-    pub anchor: &'static str,
-    /// Its theory page.
-    pub theory: &'static str,
-    /// The section the theory page opens at.
-    pub theory_anchor: &'static str,
+    /// Its user guide page and the section it opens at (e.g.
+    /// `user-guide/tables`, `the-structures-table`).
+    pub guide: (&'static str, &'static str),
+    /// Its theory page and section; none: the table holds nothing a
+    /// calculation takes beyond what its user guide section links to.
+    pub theory: Option<(&'static str, &'static str)>,
 }
 
 /// A table.
@@ -335,20 +333,83 @@ impl TableKind {
     ];
 
     /// The table's own pages of the manual (decided 2026-11-15: "make it as
-    /// for the checks with an explanation page of what's done where"): its
-    /// user guide page and its theory page with their sections, opened by
-    /// the **user guide ↗** and **theory ↗** buttons above the table. None:
-    /// a table without a page of its own yet.
-    pub fn guide(self) -> Option<TableGuide> {
-        match self {
-            TableKind::WeatherCases => Some(TableGuide {
-                page: "user-guide/weather-cases-window",
-                anchor: "the-weather-cases-window",
-                theory: "theory/sagtension",
-                theory_anchor: "weather-cases-in-the-calculations",
-            }),
-            _ => None,
-        }
+    /// for the checks with an explanation page of what's done where"; every
+    /// table, the help review's batch D6, decided 2026-12-06: "Unless it's
+    /// very critical go ahead with recommendations"): its section of the
+    /// page Tables (Weather cases: its own page) and its theory, opened by
+    /// the **Title table: user guide ↗** and **theory ↗** buttons above the
+    /// table.
+    pub fn guide(self) -> TableGuide {
+        let (guide, theory) = match self {
+            TableKind::Structures => (
+                ("user-guide/tables", "the-structures-table"),
+                Some(("theory/wirefe", "local-ice-and-local-conditions")),
+            ),
+            TableKind::Sections => (
+                ("user-guide/tables", "the-sections-table"),
+                Some(("theory/sagtension", "tension-criteria")),
+            ),
+            TableKind::Strings => (
+                ("user-guide/tables", "the-strings-table"),
+                Some(("theory/string-checks", "what-is-checked")),
+            ),
+            TableKind::Insulators => (
+                ("user-guide/tables", "the-string-library-table"),
+                Some(("theory/string-checks", "what-is-checked")),
+            ),
+            TableKind::StringShapes => (
+                ("user-guide/tables", "the-string-shapes-table"),
+                Some((
+                    "theory/internal-clearances",
+                    "placing-the-volumes-on-a-solved-string",
+                )),
+            ),
+            TableKind::Jumpers => (
+                ("user-guide/tables", "the-jumpers-table"),
+                Some(("theory/jumpers", "clamped-jumper-an-elastic-rod")),
+            ),
+            TableKind::Systems => (
+                ("user-guide/tables", "the-electrical-systems-table"),
+                Some(("theory/electric-field", "the-voltage")),
+            ),
+            TableKind::ConductorPaths => (("user-guide/tables", "the-conductor-paths-table"), None),
+            TableKind::Circuits => (("user-guide/tables", "the-circuits-table"), None),
+            TableKind::Routes => (("user-guide/tables", "the-routes-table"), None),
+            TableKind::Alignments => (
+                ("user-guide/tables", "the-alignments-table"),
+                Some(("theory/conventions", "coordinate-conventions")),
+            ),
+            TableKind::AlignmentPoints => (
+                ("user-guide/tables", "the-alignment-points-table"),
+                Some(("theory/conventions", "coordinate-conventions")),
+            ),
+            TableKind::WeatherCases => (
+                (
+                    "user-guide/weather-cases-window",
+                    "the-weather-cases-window",
+                ),
+                Some(("theory/sagtension", "weather-cases-in-the-calculations")),
+            ),
+            TableKind::Spacers => (
+                ("user-guide/tables", "the-spacers-table"),
+                Some(("theory/line-objects", "tap-clamp-or-spacer-clamp")),
+            ),
+            TableKind::SpanObjects => (
+                ("user-guide/tables", "the-span-points-and-loads-table"),
+                Some(("theory/line-objects", "the-objects")),
+            ),
+            TableKind::LoadTypes => (
+                ("user-guide/tables", "the-point-and-spread-load-types-table"),
+                Some(("theory/line-objects", "the-objects")),
+            ),
+        };
+        TableGuide { guide, theory }
+    }
+
+    /// The title its **user guide ↗** button names ("Structures table":
+    /// **Structures table: user guide ↗**, [`crate::help::guide_button`]).
+    pub fn guide_title(self) -> String {
+        format!("{} table", self.title())
     }
 
     /// Title of its page.
