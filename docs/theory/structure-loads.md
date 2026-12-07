@@ -1,0 +1,216 @@
+# Structure loads from load cases
+
+*Built, in active development (not approved yet).* How a load case of
+the [Load cases library](../user-guide/load-case-library.md) becomes the
+loads on each structure — what each part of a case does, the sources
+the parts follow and what is left out. The details of each step are on
+the pages linked; this page puts them together in the order of the
+form's sections. Implemented in `crates/ohl-loads` (`lib.rs`,
+`options.rs`, `spans.rs`, `body.rs`, `analysis.rs`).
+
+**Sources.**
+
+- EN 50341-1:2001, 4.2.10.1 (p. 62–63): "the load case giving the
+  maximum loading effect in each individual member shall be considered";
+  the components of the conductor tension at the attachment points,
+  including vertical and horizontal angles; partially installed circuits
+  and sub-conductors to be considered.
+- EN 50341-1:2001, 4.2.10.2 and Table 4.2.7 (p. 63–64): the standard load
+  cases — 1a extreme wind, 1b wind at minimum temperature, 2a uniform
+  ice, 2b ice on one side of the support (transversal bending), 2c
+  unbalanced ice along the line (longitudinal bending), 2d unbalanced
+  ice for torsion, 3 combined wind and ice, 4 construction and
+  maintenance, 5a and 5b security loads; the wind normal to the line and
+  at other critical angles (45°, "quartering wind", usually decisive),
+  optionally on all spans in one direction; the reduction factors
+  \\( a = 0.5 \\), \\( a_1 = 0.3 \\), \\( a_2 = 0.7 \\), \\( a_3 = 0.3 \\),
+  \\( a_4 = 0.7 \\) where the national annex gives none, the non-uniform
+  ice generally up to 3 consecutive spans (p. 64; Figures 4.2.4 to 4.2.6,
+  p. 65–66).
+- EN 50341-1:2001, 4.2.7 (p. 61): security loads — the residual static
+  load of a released conductor at its attachment (torsional, a)), and
+  the unbalanced loads of a fictitious overload equal to the
+  conductors' self-weight in all spans in one direction (longitudinal,
+  b)); at the normal ambient reference temperature without wind or ice.
+- EN 50341-1:2001, 4.2.11 and Table 4.2.8 (p. 66): partial factors on
+  the actions — wind \\( \gamma_W \\) 1.0 / 1.2 / 1.4, ice \\( \gamma_I \\)
+  1.0 / 1.25 / 1.5 by reliability level, self-weight \\( \gamma_G = 1.0 \\),
+  construction and maintenance \\( \gamma_P = 1.5 \\), security
+  \\( \gamma_{A1} = \gamma_{A2} = 1.0 \\).
+- SIA 261:2014, 5.2.4, 5.2.5, 5.3.4: the snow on the structures
+  ([Snow on the structure](structure-wind.md#snow-on-the-structure)).
+
+OpenOHL ships **no code's values**: a design-code plugin writes a code's
+cases and factors from the engineer's parameter file; the default cases
+are arbitrary values for checking.
+
+![A structure seen from above with the line through it: x to the right looking ahead, y ahead; at an attachment the load's components V down, T across and L along; the spans behind and ahead, a broken span behind, ice on the spans ahead only; the wind on the body from θ](../images/loads/load-case-parts.svg)
+
+*The structure's axes and the parts of a case.*
+
+## The loads at the points
+
+Each section is solved with the finite elements in the case's weather
+and the wires' condition ([Finite-element wire systems](wirefe.md)); at
+each point of a structure its strings hang on, the load is the
+reaction there reversed — a V-string one per point, a wire fixed to the
+structure at its wire point. Sections sharing a point add up; sections
+sharing strings are solved together and counted once. The components
+are in the **structure's axes** (\\( x \\) to the right looking ahead,
+\\( y \\) ahead, \\( z \\) up; a turned structure in its own): V the
+vertical, T the transverse (across), L the longitudinal (along) — at a
+line angle the wires' pull across the structure is part of T, as EN
+50341-1 4.2.10.1 asks ("the effect of vertical and horizontal angles").
+At calculation level 3 and 4 the structures' flexibility takes part in
+the solve ([Structure flexibility](structure-flexibility.md#structure-loads-at-level-3)).
+
+**Exact** within the wire model: no ruling span, each span its own
+tension, the strings swung.
+
+## Weather and the wires' condition
+
+The case names a **weather case** (temperature, wind, ice on the wires)
+and the **condition** of the wires: as strung, after creep, after the
+heaviest load, or the one that sags more ([Sag-tension: creep and
+the final states](sagtension.md#non-linear-stress-strain-and-creep)).
+As strung, the wires are shortest and their tensions highest: the
+largest longitudinal and angle loads in that weather. A weather case's
+wind and ice act on every span unless a rule of section 4 says
+otherwise.
+
+## The wind's direction
+
+The wires take the wind **from a side** (the weather case's, or the
+case's *from the left* / *from the right*) or **from a direction**
+(the case's `wind_direction`, or a set `wind_directions`, each a case of
+its own): each span its part normal to itself ([Wind on the
+line](wind.md#where-the-wind-comes-from)). EN 50341-1 4.2.10.2 a) asks
+for the wind normal to the line **and at every other critical angle**;
+a case is one direction, so the angles are given as cases (or a set of
+directions). **NOT ON THE SAFE SIDE** where only the normal wind is
+given: *left out* — the other directions; *why it can be unsafe* — at a
+line angle or with an unsymmetrical head a wind at 45° or along the line
+can load a member more; *what makes it safe* — cases (or a set) at the
+critical angles, e.g. 0°, 45°, 90° and their mirrors, as the default
+cases' wind ahead and back do for the longitudinal direction.
+
+## Broken and removed wires
+
+- **Broken** (`[case.broken]`): the section solved with the wire of one
+  span gone, its strings swinging to the spans left — the **residual
+  static load** of EN 50341-1 4.2.7 a), computed rather than given
+  ([A broken wire](wirefe.md#a-broken-wire), [some subconductors of a
+  bundle](wirefe.md#some-subconductors-of-a-bundle-broken)). **Every span
+  broken, one at a time**: each break a case of its own, the worst kept.
+  **Conservative:** a bundle broken as a whole phase unless the case
+  says how many subconductors break.
+- **Removed** (`[case.removed]`): every span of the section left out —
+  a construction state, or circuits not yet strung (EN 50341-1
+  4.2.10.1: "partially installed … shall be considered"). It puts no
+  load anywhere; the structures keep the other sections' pulls, so a
+  strain structure takes them unbalanced.
+
+The case's weather applies; EN 50341-1 4.2.7 takes the security loads at
+the normal ambient reference temperature without wind or ice: a case
+for them names such a weather case.
+
+## Ice and wind on single spans
+
+The case's rules (`[[case.spans]]`) give the spans behind, ahead or on
+both sides of **each structure** (all, or the \\( n \\) next to it; every
+wire, the phases or the earth wires; either side, or left or right of
+the centre) their own share of the weather case's ice and wind, and an
+added weight; each structure is solved with the rules about itself
+([A load case's own weather on single
+spans](wirefe.md#a-load-cases-own-weather-on-single-spans)). They are
+EN 50341-1's unbalanced cases:
+
+| EN 50341-1, Table 4.2.7 | Rule(s) |
+|---|---|
+| 2b, ice \( a \) on the cross-arms of one side | `wire_side = "left"`, `ice = a` (`side` both, the default); the others keep the full ice |
+| 2c, ice \( a_1 \) one way, \( a_2 \) the other | `side = "back"`, `ice = a1`; `side = "ahead"`, `ice = a2` |
+| 2d, ice \( a_3 \) on one side one way, \( a_4 \) elsewhere | `side = "back"`, `wire_side = "left"`, `ice = a3`; then a rule `ice = a4` (every other span: the first rule taking a span gives it) |
+| 4.2.7 b), the self-weight as an overload one way | `side = "back"`, `weight = 1` (× a factor if required) |
+| 4.2.10.2 a), the wind on all spans one way | `side = "ahead"`, `wind = 0` (the wind behind only) |
+| up to 3 consecutive spans | `spans = 3` |
+
+**Both ways** (`mirror`, on by default) solves the case also with
+behind and ahead, left and right swapped and keeps the worst: the rule
+need not guess which side governs. The marks (jumpers, bodies) are on the
+theory of the rules ([A load case's own weather on single
+spans](wirefe.md#a-load-cases-own-weather-on-single-spans)).
+
+## Wind on the structures
+
+The wind on the structures' own bodies — wind bands, members with
+profiles, poles — with the weather case's pressure, the case's own, or
+none, from the case's direction or the wires'
+([The wind's direction](structure-wind.md#the-winds-direction), [Member
+force](structure-wind.md#member-force)). The wind bands take the area
+a wind across the line meets for every direction: **NOT ON THE SAFE
+SIDE** for a wind with a part along the line (said on each such load,
+with what makes it safe, on that page).
+
+## Ice and snow on the structures
+
+Ice all round each member's outline (or on a pole's shaft) of a
+thickness — the case's, the structures' local ice, the wires' — times
+the case's factor; snow on each member's plan,
+\\( q_k = \mu C_e C_T s_k \\) by SIA 261:2014 ([Ice on the
+structure](structure-wind.md#ice-on-the-structure), [Snow on the
+structure](structure-wind.md#snow-on-the-structure); the marks there:
+members without a profile, wind bands, snow bridging). **Assumption:**
+\\( \mu = 0.8 \\) (a roof where the snow cannot slide) for a pylon's
+horizontal surfaces, to be confirmed by the engineer.
+
+## Load factors
+
+The case's `vertical`, `transverse` and `longitudinal` factors multiply
+the **components** V, T and L of each load (the sections are solved
+with the unfactored weather); `strength` φ multiplies the capacities of
+the checks (allowable loads, members, poles — not the allowable spans).
+EN 50341-1 4.2.11 factors **actions** instead: the wind by
+\\( \gamma_W \\), the ice by \\( \gamma_I \\), the self-weight by
+\\( \gamma_G = 1.0 \\), the wires solved under the factored actions
+([Load factors: on components, not on
+actions](structures-fe.md#load-factors-on-components-not-on-actions)).
+
+A component factor equals a factor on **every action in that component**:
+the transverse factor acts on the wind **and** on the wires' pull across
+at a line angle, the vertical on the ice **and** the self-weight. Where
+the code's factor on each action in the component is at most the case's,
+the component factoring is at least the code's: on the safe side (the
+example on the linked page: 18.79 kN against 15.66 kN). But the wires'
+tension under factored ice or wind grows in a way the factor on the
+component does not follow exactly. **NOT ON THE SAFE SIDE** in general:
+*left out* — the wires solved under the factored actions; *why it can be
+unsafe* — where a code factors the tension (or an action driving it)
+more than the case's component factor, or the unbalance of two spans
+under factored ice grows faster than the ice, a component can be larger
+than shown; *what makes it safe* — component factors at least the
+largest of the code's factors acting in that component, or the factored
+actions put into the **weather case itself** (its ice and wind times the
+code's factors, as a design-code plugin's generated cases can) with the
+component factors at 1.
+
+## Local conditions
+
+A case taking the local conditions (its `use_local`, or the check's
+switch) gives each span its local wind and ice for strength (the worst
+or the mean of its two structures', [Calculation
+options](../user-guide/calculation-options.md#local-conditions-on-the-spans)),
+each structure's wind factor on its body **once**, and its local ice
+([Local conditions: the wind taken
+once](structure-wind.md#local-conditions-the-wind-taken-once)).
+
+## Which structures take a case
+
+A structure takes the cases of **every group it is in** — the union —
+plus those its cases' own lists pick, minus those they exclude; a
+structure in no group takes every case ([Load cases per
+group](../user-guide/load-cases-per-group.md#what-a-structure-takes)). A
+rule of a group is read from the line as it is (the line angle, the
+station, a dead end, the ground elevation). **Conservative:** a
+structure whose ground elevation is not known matches an elevation rule
+(its group's cases added). A structure taking no case is listed as not
+checked, never as passing.

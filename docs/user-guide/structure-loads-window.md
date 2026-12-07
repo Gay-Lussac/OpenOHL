@@ -18,6 +18,16 @@ project setting `app.structure_loads`): Use local conditions, the groups
 not run, the load cases run for the structures in no group and the
 structures ticked or unticked.
 
+![The Structure loads window's Setup on the example line: 1 What it checks with How it is computed folded; 2 Load cases with the file load-cases.ohllc, the Load cases library… button and the three cases everyday, wind and ice, each taken by 7 structures and computed on Run; 3 Structure groups, none on the line; 4 Structures in no group with the load cases run for them and the structures as tick lists; Run, the counts and the time, Use local conditions and Structures flexible (level 3) in the footer](../images/loads/structure-loads-setup-1.png)
+
+*The Setup as it opens on the example line (no structure group yet).*
+
+| Footer control | Default | What it does — what changes | Theory |
+|---|---|---|---|
+| **Run** (**Stop** while running) | | Computes what section 5 says, in two stages (below). Stop ends the run between cases or structures; the previous results stay. Beside it: the structures and load cases counted and the time estimated from the last run. | [Structure loads](../theory/structure-loads.md#the-loads-at-the-points) |
+| **Use local conditions** | off (kept with the setup) | Every case computed as if it said `use_local = true`: the spans' local wind and ice for strength, each structure's wind factor on its body once, its local ice. Its hover shows the time measured. Larger loads where the local factors are above 1. | [Local conditions](../theory/structure-loads.md#local-conditions) |
+| **Structures flexible (level 3)** | the line's calculation level | This window's runs at calculation level 3 (below); the loads and usages never below rigid. | [Structure loads at level 3](../theory/structure-flexibility.md#structure-loads-at-level-3) |
+
 ## 1 What it checks
 
 The loads at every point a wire or string hangs from, transverse,
@@ -25,6 +35,14 @@ longitudinal and vertical in the structure's axes, factored by the load
 case; then the structure's usage: its type's allowable spans and loads,
 its structure model (finite elements) and its pole. *How it is computed*
 folds out the method and a drawing of the loads at a structure point.
+
+![How it is computed unfolded: per load case the weather case's wires solved; at each structure point the sum of its strings' forces split into T across the line (the bisector at an angle), L along it and V down, factored by the case's V, T and L factors; a drawing of a tower with a string and the three arrows](../images/loads/structure-loads-how.png)
+
+| Control | What it does |
+|---|---|
+| **user guide ↗** (each section) | Opens this page at the section. |
+| **(?)** | The section's longer help, in the window. |
+| **How it is computed** (folded) | The method in short and the drawing of T, L and V at a point; the theory: [Structure loads from load cases](../theory/structure-loads.md). |
 
 ## 2 Load cases
 
@@ -34,6 +52,10 @@ with the **Load cases library…** button) and every case in it, with:
 - its weather case;
 - **taken by**: how many structures take it (their groups, its own list)
   and how many this setup computes;
+- **taken by** and **state** are read from the line and the setup, not
+  edited here: the cases are edited with **Load cases library…** (the
+  [Load cases library](load-case-library.md)), the structures a case goes
+  to in its *Applies to* or in the groups;
 - its **state**: *computed on Run*; *not computable: no weather case "…"
   in the project* (in the error colour — add the weather case in Line ›
   Criteria › Weather cases, or with the library's **Add the default
@@ -67,6 +89,11 @@ ground elevation ≥ 1000 m) and the structures it excludes — they add
 their case to, or take it from, those structures whatever their groups
 give. The line's groups are never changed in this window.
 
+| Control (per group) | Default | What it does |
+|---|---|---|
+| **run** | ticked | Unticked: the group's structures are not computed in this run (a structure in another group run still is, for that group's cases only). |
+| structures (folded tick list, with search, **All**, **None**, **Invert**) | ticked, except those on no alignment | Untick a structure to leave it out of this run; one on no alignment is computed only when ticked. |
+
 ## 4 Structures in no group
 
 A structure in no group takes every case of the library (less the cases
@@ -78,6 +105,8 @@ whose own list excludes it). Here:
   changed;
 - **Structures**: the structures in no group, on an alignment first, then
   those on none (left out unless ticked);
+- **search**, **All**, **None**, **Invert** on each list: as every tick
+  list (the rows shown);
 - **Make these a group…** (optional): selects the structures in no group
   that are ticked and opens Load cases per group, where **New group** and
   **Add the selected** make them a group with cases of its own.
@@ -152,6 +181,45 @@ structure, the governing case or one case; colour the structures by
 usage in the views). The loads table's **Given by** column says which
 groups gave each structure the case (*no group (every case)*, a group's
 name, or the case's own list).
+
+![The Results, Loads: load case everyday, the Structure filter, unfactored off, Export every case (CSV)…; the case's description; Search, Group by and Export CSV…; a row per structure point with its sets, transverse, longitudinal and vertical load in kN, its sections and given by no group (every case)](../images/loads/structure-loads-results.png)
+
+*The example line's loads in the everyday case.*
+
+![The Results, Usage, governing over every case: in red, the ice case not solved for three sections or jumpers of the example line and the structures they hang on not checked there; every structure not checked (grey), its reason in governs; the line saying the structure types give no capacity to check against](../images/loads/structure-loads-usage.png)
+
+*The usage on the example line: its structures have no type with a
+capacity, so none is checked — said, never shown as passing; and the
+red line names a case that did not solve.*
+
+**Loads** — controls and columns:
+
+| Control / column | Unit | What it is |
+|---|---|---|
+| **Load case** | | The case shown. Below it, the case's state in words (weather, wires' condition, factors, strength, tags). |
+| **Structure** | text | Shows only the structures whose id contains it. |
+| **unfactored** | tick, off | The loads before the case's V, T and L factors. |
+| **Export every case (CSV)…** / **Export CSV…** | | Every case, or the rows shown. |
+| **Search**, **Group by** | | As every results table ([The results table everywhere](desktop-app.md#the-results-table-everywhere)). |
+| Structure, Point, Sets | | The structure, its attachment point and its sets. |
+| Transverse, Longitudinal, Vertical | kN | The load's components in the structure's axes (T across: positive to the right looking ahead; L along: positive ahead; V down), factored unless *unfactored*. [Theory](../theory/structure-loads.md#the-loads-at-the-points) |
+| Sections | | The sections hanging there. |
+| Given by | | Which groups (or the case's own list) gave the structure the case. |
+
+**Usage** — controls and columns:
+
+| Control / column | Unit | What it is |
+|---|---|---|
+| **Load case** | | *governing (every case)* or one case. |
+| **Structure**, **Export CSV…** | | A filter by id; the rows shown to a file. |
+| **Colour structures by usage** | tick, off | Colours the structures in the views by their usage. |
+| structure, type | | The structure and its type. |
+| usage | % | The largest of its checks; *not checked* (grey) with why. |
+| spans, loads, fe, pole | % | Method 1 (allowable spans), Method 2 (allowable loads), the finite-element model, the pole: each check's usage ([Structure usage](loads.md#structure-usage-capacity-checks)). |
+| governs | | What governs, or why not checked. |
+| load case | | The case governing. |
+| angle ° | ° | The line angle at the structure. |
+| wind span m, weight span m | m | Its wind and weight spans. |
 
 Above them, in a box of its own height, what the run did not compute:
 each load case not computed with why and the structures not checked in

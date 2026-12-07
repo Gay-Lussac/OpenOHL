@@ -446,6 +446,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
     let groups = w.groups.get_or_insert_with(Vec::new);
     let mut open = true;
     let mut merge = false;
+    let mut said = None;
     egui::Window::new("Merge duplicate weather cases")
         .open(&mut open)
         .collapsible(false)
@@ -453,6 +454,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
         .show(ctx, |ui| {
             // The shared spacing (decided 2026-10-27).
             ui.spacing_mut().item_spacing = crate::check_help::ITEM_SPACING;
+            said = crate::help::guide_button_said(ui, crate::guides::MERGE_CASES);
             ui.label(
                 egui::RichText::new(
                     "Weather cases with the same weather (temperature, ice, wind and what \
@@ -540,6 +542,9 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
                 )
                 .clicked();
         });
+    if said.is_some() {
+        r.status = said;
+    }
     if merge {
         let map = renames(groups);
         w.status = Some(match apply(r, &map) {

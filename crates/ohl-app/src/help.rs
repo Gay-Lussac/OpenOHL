@@ -233,6 +233,21 @@ fn guide_id(title: &str) -> egui::Id {
     egui::Id::new(("user-guide-button", title))
 }
 
+/// A window's plain **user guide ↗** (help pages' pattern § 1): a small button
+/// opening the manual's page `guide.0` at section `guide.1` (the
+/// window's own section, [`crate::guides`]). When clicked: what was
+/// opened, or why not — for the window's status line, as
+/// `(text, error)`.
+pub fn guide_button_said(ui: &mut egui::Ui, guide: (&str, &str)) -> Option<(String, bool)> {
+    ui.small_button("user guide ↗")
+        .on_hover_text("Help › User guide: this window, every setting and its theory")
+        .clicked()
+        .then(|| match open_section(guide.0, guide.1) {
+            Ok(m) => (format!("user guide opened: {m}"), false),
+            Err(e) => (format!("The user guide did not open: {e}"), true),
+        })
+}
+
 /// The Help menu's entries for the manual: one per [`Page`] (greyed out,
 /// with where it looked, when the manual is not on this computer). What
 /// went wrong goes to `status`.

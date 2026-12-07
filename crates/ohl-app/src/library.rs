@@ -543,7 +543,7 @@ impl LibraryKind {
             LibraryKind::Insulators => ("user-guide/library-editors", "the-insulator-library"),
             LibraryKind::StructureTypes => ("user-guide/library-editors", "the-structure-library"),
             LibraryKind::WeatherCases => ("user-guide/library-editors", "the-weather-case-library"),
-            LibraryKind::LoadCases => ("user-guide/library-editors", "the-load-case-library"),
+            LibraryKind::LoadCases => crate::guides::LOAD_CASES,
         }
     }
 
