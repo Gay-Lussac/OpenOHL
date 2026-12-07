@@ -274,22 +274,22 @@ What a reader needs, in the order they need it:
 
 | Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Structures table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~18 | 16 of 18 | no | no | 1 link(s) | ~1 | 3 of 3 | no help link; no screenshot | M |
-| Sections table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~21 | 18 of 21 | no | no | 1 link(s) | ~1 | — | no help link; no screenshot | M |
-| Strings table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~13 | 8 of 13 | no | no | 1 link(s) | ~1 | 4 of 4 | no help link; no screenshot | M |
-| String library table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~20 | 19 of 20 | no | no | 1 link(s) | ~1 | 3 of 3 | no help link; no screenshot | M |
-| String shapes table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~13 | 13 of 13 | no | no | 1 link(s) | ~1 | 1 of 1 | no help link; no screenshot | M |
-| Jumpers table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~15 | 9 of 15 | no | no | 1 link(s) | ~1 | 1 of 1 | no help link; no screenshot | M |
-| Electrical systems table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~14 | 13 of 14 | no | no | 1 link(s) | ~1 | 1 of 1 | no help link; no screenshot | M |
-| Conductor paths table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~5 | 5 of 5 | no | no | 1 link(s) | ~1 | 4 of 4 | no help link; no screenshot | M |
-| Circuits table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~5 | 5 of 5 | no | no | 1 link(s) | ~1 | 3 of 3 | no help link; no screenshot | S |
-| Routes table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~3 | 3 of 3 | no | no | 1 link(s) | ~1 | 3 of 3 | no help link; no screenshot | S |
-| Alignments table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~7 | 5 of 7 | no | no | 1 link(s) | ~1 | 1 of 1 | no help link; no screenshot | M |
-| Alignment points table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~7 | 7 of 7 | no | no | 1 link(s) | ~1 | 2 of 2 | no help link; no screenshot | M |
-| Weather cases table | Tables menu / quick bar | [weather-cases-window](../user-guide/weather-cases-window.md) | same | ~13 | 13 of 13 | no | no | 11 link(s) | ~11 | — | complete (own page); no screenshot | M |
-| Spacers table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~7 | 5 of 7 | no | no | 1 link(s) | ~1 | 4 of 5 | no help link; 1 result columns unexplained; no screenshot | M |
-| Span points and loads table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~11 | 8 of 11 | no | no | 1 link(s) | ~1 | 3 of 3 | no help link; no screenshot | M |
-| Point and spread load types table | Tables menu / quick bar | none | [desktop-app#tables](../user-guide/desktop-app.md#tables) | ~13 | 8 of 13 | no | no | 1 link(s) | ~1 | 2 of 2 | no help link; no screenshot | M |
+| Structures table | Tables menu / quick bar | [tables#the-structures-table](../user-guide/tables.md#the-structures-table) | same | ~18 | 18 of 18 | yes | partly | 7 link(s) | ~7 | 3 of 3 | batch D6: own section, every column with unit, empty value, range and effect (tested), screenshot, drawing (orientation and place) | M |
+| Sections table | Tables menu / quick bar | [tables#the-sections-table](../user-guide/tables.md#the-sections-table) | same | ~22 | 22 of 22 | yes | partly | 9 link(s) | ~9 | — | batch D6: own section (tested), screenshot, bundle drawing; theory added for a typed target (sag-tension) and the bundle (conventions) | M |
+| Strings table | Tables menu / quick bar | [tables#the-strings-table](../user-guide/tables.md#the-strings-table) | same | ~13 | 13 of 13 | yes | partly | 5 link(s) | ~5 | 4 of 4 | batch D6: own section (tested), screenshot, drawing (from, to, length, clamp) | M |
+| String library table | Tables menu / quick bar | [tables#the-string-library-table](../user-guide/tables.md#the-string-library-table) | same | ~20 | 20 of 20 | yes | no | 6 link(s) | ~6 | 3 of 3 | batch D6: own section (tested), screenshot; uses the strings drawing | M |
+| String shapes table | Tables menu / quick bar | [tables#the-string-shapes-table](../user-guide/tables.md#the-string-shapes-table) | same | ~13 | 13 of 13 | yes | partly | 1 link(s) | ~1 | 1 of 1 | batch D6: own section (tested), screenshot (shapes typed in), drawing of the shapes and their sizes | M |
+| Jumpers table | Tables menu / quick bar | [tables#the-jumpers-table](../user-guide/tables.md#the-jumpers-table) | same | ~15 | 15 of 15 | yes | partly | 5 link(s) | ~5 | 1 of 1 | batch D6: own section (tested), screenshot, drawing of the clamp exit angles | M |
+| Electrical systems table | Tables menu / quick bar | [tables#the-electrical-systems-table](../user-guide/tables.md#the-electrical-systems-table) | same | ~14 | 14 of 14 | yes | no | 3 link(s) | ~3 | 1 of 1 | batch D6: own section (tested), screenshot | M |
+| Conductor paths table | Tables menu / quick bar | [tables#the-conductor-paths-table](../user-guide/tables.md#the-conductor-paths-table) | same | ~5 | 5 of 5 | yes | no | none | ~0 | 4 of 4 | batch D6: own section (tested), screenshot; no calculation takes it (no theory, said) | S |
+| Circuits table | Tables menu / quick bar | [tables#the-circuits-table](../user-guide/tables.md#the-circuits-table) | same | ~5 | 5 of 5 | yes | no | none | ~0 | 3 of 3 | batch D6: own section (tested), screenshot; no calculation takes it (no theory, said) | S |
+| Routes table | Tables menu / quick bar | [tables#the-routes-table](../user-guide/tables.md#the-routes-table) | same | ~3 | 3 of 3 | yes | no | none | ~0 | 3 of 3 | batch D6: own section (tested), screenshot; no calculation takes it (no theory, said) | S |
+| Alignments table | Tables menu / quick bar | [tables#the-alignments-table](../user-guide/tables.md#the-alignments-table) | same | ~7 | 7 of 7 | yes | partly | 1 link(s) | ~1 | 1 of 1 | batch D6: own section (tested), screenshot, stations drawing | S |
+| Alignment points table | Tables menu / quick bar | [tables#the-alignment-points-table](../user-guide/tables.md#the-alignment-points-table) | same | ~7 | 7 of 7 | yes | no | 1 link(s) | ~1 | 2 of 2 | batch D6: own section (tested), screenshot; uses the stations drawing | S |
+| Weather cases table | Tables menu / quick bar | [weather-cases-window](../user-guide/weather-cases-window.md) | same | ~13 | 13 of 13 | yes | no | 11 link(s) | ~11 | — | batch D6: complete (own page; its help button opens it, tested); screenshot added | M |
+| Spacers table | Tables menu / quick bar | [tables#the-spacers-table](../user-guide/tables.md#the-spacers-table) | same | ~7 | 7 of 7 | yes | partly | 2 link(s) | ~2 | 5 of 5 | batch D6: own section (tested), screenshot, spacer drawing | S |
+| Span points and loads table | Tables menu / quick bar | [tables#the-span-points-and-loads-table](../user-guide/tables.md#the-span-points-and-loads-table) | same | ~11 | 11 of 11 | yes | partly | 4 link(s) | ~4 | 3 of 3 | batch D6: own section (tested), screenshot, drawing of where a point is (at) | M |
+| Point and spread load types table | Tables menu / quick bar | [tables#the-point-and-spread-load-types-table](../user-guide/tables.md#the-point-and-spread-load-types-table) | same | ~13 | 13 of 13 | yes | no | 1 link(s) | ~1 | 2 of 2 | batch D6: own section (tested), screenshot | M |
 
 ### Project, files, import and export, pages
 
@@ -499,6 +499,8 @@ review.
 4. **The tables**: only Weather cases has its own page and its user guide
    ↗ and theory ↗ buttons. *Recommendation*: one page *Tables* with a
    section per table (batch D6) and `TableKind::guide` for every table.
+   *Done (D6)*: [Tables](../user-guide/tables.md), every table's
+   *Title table: user guide ↗* opens its section, tested.
 5. **Installing**: there is no page on installing a release.
    *Recommendation*: a page *Installing* at the top of the user guide
    (the release archives and what they hold, building from the sources),
@@ -589,7 +591,11 @@ review.
     opens the Edit tool's section; the new *LiDAR points: user guide ↗*
     opens [Editing LiDAR points](../user-guide/lidar-points.md#editing-lidar-points).
     *Recommendation*: the tools batch points the intro of this form at
-    the new section and the second button goes.
+    the new section and the second button goes. *Done (D5a): the intro
+    opens [Editing LiDAR points](../user-guide/lidar-points.md#editing-lidar-points)
+    (batch D4 had pointed it at the Edit tool's short
+    [Edit on a LiDAR point](../user-guide/tools-general.md#edit-on-a-lidar-point),
+    which links there); the second button is gone.*
 16. **Imported surfaces with overlapping triangles** are kept (two
     heights at one place). *Recommendation*:
     refuse or report overlapping triangles at import.
@@ -604,6 +610,52 @@ review.
     **Answered:** Decision (2026-12-06), as recommended — kept, said in
     the window's note and on [Export LAS/LAZ](../user-guide/lidar-points.md#export-laslaz)
     (2026-12-07).
+
+### From the tables (batch D6)
+
+No SAFETY item: the tables hold values the calculations take as typed;
+where a value is not on the safe side, its column says it on the page
+and in the theory (the glaze ice of a weather case without density, a
+target typed in the Sections table).
+
+18. **The string limits' hover texts say "not checked".** The Strings
+    and String library tables' **Max load**, **Max swing**, **Max
+    across** and **Max along** say "not checked by OpenOHL (for a plugin
+    or a report)" or "kept, not checked"; Checks › String checks compares
+    each with the string's force and swing
+    ([theory](../theory/string-checks.md#what-is-checked)). The page says
+    what the code does. *Recommendation*: the hover texts say "checked by
+    Checks › String checks" (a text change in `tables/columns.rs`).
+19. **The Sections table's *Value [kN]*.** The header shows kN for every
+    condition; for a sag or a catenary constant the value is in metres.
+    The page says so. *Recommendation*: the header **Value** with the
+    unit in each cell (`32.5 kN`, `1 450 m`), as the condition cell
+    already says which.
+20. **The Electrical systems table's *KV*.** The voltage's header shows
+    "KV" (the header's first letter is made upper case). *Recommendation*:
+    `style::column_header` keeps a unit symbol's case (kV, kA).
+21. **Units not in brackets or missing in some headers.** Structures:
+    *Soil ρ Ω·m*, *Earthing Ω*, *Snow s_k kN/m²*, *Wind study Pa*;
+    Jumpers: *EI N·m²*; String library: *Length*, *Weight*, *Wind area*,
+    *Stiffness*, *Half width*, *Spacing*, *Cantilever*, *Compression*
+    (the unit only in the hover text); String shapes: the sizes (m). The
+    page gives every unit. *Recommendation*: the units added to the
+    names and Ω, Ω·m, kN/m², Pa and N·m² to the header's unit list, so
+    every header shows *name [unit]*.
+22. **A target in the Sections table is reached for the section alone.**
+    The section is solved with its own strings and objects; where it is
+    solved with others (shared strings or spacers, flexible structures)
+    the value after Apply may differ a little from the target (said in
+    the [theory](../theory/sagtension.md#a-target-typed-in-the-sections-table)).
+    *Recommendation*: after Apply, the message gives the value reached in
+    the line's solve when it differs from the target by more than its
+    rounding.
+23. **"String builder ▾" is drawn with a box.** Above the String library
+    and String shapes tables the button reads *String builder ☐* in the
+    rendered window: the application's fonts have no ▾ (the same glyph
+    is in 17 places of the code). The page names it as the code does.
+    *Recommendation*: a glyph the fonts have (⏷ or ▼, as the dock's tab
+    menu draws) or *String builder…*, checked once in a rendered window.
 
 ### From the network windows (batch V1)
 

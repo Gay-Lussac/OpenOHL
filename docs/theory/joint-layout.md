@@ -8754,6 +8754,43 @@ default**; `grown_clear` stays off (it loses more than it gains).
 `turns_without_growth` stays on: it changes nothing while the two rules
 are off, and with them it is the better weighing.
 
+### The test that keeps a turn, read without the growth (question 63)
+
+**Decision (2026-12-06):** "Unless it's very critical go ahead with
+recommendations" — the test that keeps a member's turn only where an end
+of it is laid out reads the plans without the growth too, as the turns
+are weighed; measured; the two rules on by default only if then no whole
+joint is lost against the defaults and the time stays within a tenth.
+Built and measured 2026-12-07; **not kept**.
+
+As built for the measurement: where the plans with the growth lay out no
+end of a turned member, its joints were planned once more without the
+growth (with the run's guard as it stood, recording nothing), and the
+turn was kept where those plans lay out an end of it.
+
+**Measured** on the eight private towers with the two rules, against the
+defaults in one sitting (the defaults' 24 files the same byte for byte):
+joints whole 4 093 → 4 083 (29 gained, **39 lost**); 291 joints better
+and 80 worse; joints written 5 876 → 5 930; ends laid out 14 361 →
+14 633; plates 6 080 → 6 210; clashes left after writing 335 at 145
+joints → 397 at 167; processor time 5.1 % more. Against the two rules
+with the test as before (4 120 whole, the other sitting): 37 whole
+joints lost, none gained; 78 turns more kept (547 refused, 625 before).
+
+**Why:** a turn kept because the plans without the growth lay out an end
+of it is written with the growth all the same — and those plans lay out
+no end of it there. The member then lies turned with nothing laid out
+at its joints, where with the test as before it went back to its roll
+and its neighbours were planned for that. The two joints of question 41
+(b)'s second step stay lost too (the turn kept, its joints still planned
+with the growth). Reading the test without the growth only helps where
+the joints of such a turn are also planned without the growth (open
+question 64 of the roadmap).
+
+**Result:** the reading is not kept (the code as before); the two rules
+`hold_grown_wide` and `short_grown` stay **off by default**, `grown_clear`
+off, `turns_without_growth` on.
+
 ### A plate bent round an angle of a built-up member (question 50 (a))
 
 (Built 2026-12-05, in active development, not approved yet.
@@ -9230,6 +9267,62 @@ may add — so `parts_turn_first` stays **off** as a setting, and so does
 `one_part_together`; together they are a last look at a tower (about a
 fifth more time).
 
+### A plate bent by an end's few degrees on a built-up member's angle (question 60)
+
+**Decision (2026-12-05):** "Ok with recommendations, speed part after
+part 30" — built behind its own setting, off by default, and measured;
+turned on only with no whole joint lost and within the speed rule. Built
+2026-12-07, in active development, not approved yet;
+`LayoutSettings::tilted_built_up_holds`, **on** after the measurement;
+`ohl-structure-layout run --no-tilted-built-up-holds` gives the run of
+before.
+
+**Counted first.** 186 ends of the eight private towers (at 125 joints)
+were left with the words that the plate bent by as much as the end lies
+off its flange "would lie on X, which is built up". Every one of the
+members X is a built-up member of angles (159 two angles back to back,
+27 four in a star) whose angles the joint details know, and the run
+plans plates on such an angle (J6, decision 31). Of the three conditions
+behind those words, the angles unknown held at none; the words come from
+plans made without the plates on a built-up member's angles — J6's own
+comparison, where the plan with them lays out no more, and the run's
+guard, which plans a joint as before L1 (both seen at 91 of the ends; at
+the others the plan was a joint kind's, mapped). Planned with the plates
+on the angle, those ends were left mostly because the plate they would
+go onto would be held by nothing: its flat on the angle carries no end
+lying flat on it, only the plate bent from it by the end's few degrees,
+and the holding bolts through an angle of a built-up member were given
+only where an end lies flat on the plate (the joint details read the
+angle from that end).
+
+**The rule.** Such a flat — on the outer face of an angle of a built-up
+member, carrying only plates bent from it (or welded to it) — gets bolts
+of its own through the angle its first end faces, as the joint details
+seat that end, named in the file (`[plate.leg_bolts]` `angle`, structure
+file version 36, as question 50 (a)'s plate); the bolts are placed and
+checked as every plate's holding bolts on a built-up member's angle
+(decision 31), with its note: NOT ON THE SAFE SIDE — the stitch bolts and
+packing that pass the plate's force on to the member's other angles are
+not checked (left out: their shear between the angles next to the joint;
+it can be unsafe where they are few or far from the joint — the one angle
+then carries the plate's force alone that far; safe where stitch bolts or
+a packing plate at the joint are designed for that force, or the member
+passes its check as that one angle alone).
+
+**Measured** on the eight private towers (6 852 joints, one-case load
+tables) against the defaults, the two runs side by side tower by tower
+(the defaults' 24 files the same byte for byte as before): joints whole
+4 093 → 4 122 (**29 gained, none lost**); 134 joints better and 8 worse;
+joints written 5 876 → 5 972; ends laid out 14 361 → 14 524; plates
+6 080 → 6 377 (bent 775 → 846, with bolts of their own 5 374 → 5 500);
+clashes left after writing 335 at 145 joints → 351 at 153; the ends left
+with the words above 186 → 71 (at 52 joints); the run's processor time
+2 582 → 2 650 s (2.6 % more; the same program on both sides of such a
+pair differs by 0.2 % in all). The structure checks of the towers as laid
+out (ASCE 10-97) run on the new files.
+
+**Result: on by default** — no whole joint lost, within the tenth.
+
 ## The clash check
 
 Every solid at a joint — each member's steel as placed from its cut to
@@ -9332,6 +9425,7 @@ the same towers:
 | A plate's outline notched round a member of the joint standing in its thickness (L34, question 41 (a), `LayoutSettings::notch_plates`; `ohl-structure-layout run --notch-plates` turns it on) | off | Measured on the eight private towers (6 852 joints, one-case load tables) against the step before: with the notch on, joints whole 3 897 → 3 893 (none gained, 4 lost); 35 joints better and 8 worse; ends laid out 13 853 → 13 877; plates 5 630 → 5 629; the ends left because their plate would run into a part 415 → 314 (the only cause at 51 → 32 joints, a cause at 256 → 219), those left because their plate cannot get its holding bolts 586 → 683 (the only cause at 82 → 105 joints, a cause at 288 → 324); clashes left after writing 268 → 272; the run's processor time 2 508 → 2 473 s. A notched plate clears its member but mostly cannot then get its holding bolts: the member standing in it takes their place on the flange. | 2 508 → 2 473 s with the notch on, 2 527 s with it off (the runs scatter by about 1 %): no cost measured |
 | A plate bent round an angle of a built-up member, its flat held by bolts naming that angle (L34, question 50 (a), `LayoutSettings::bent_built_up`; `ohl-structure-layout run --no-bent-built-up` gives the run before) | on | an end on the inner face of a built-up member's leg running towards that angle's other leg goes onto a bent plate there as on a single angle; `[plate.leg_bolts]` `angle`, structure file version 36 where written; NOT ON THE SAFE SIDE (the stitch bolts and packing not checked), said. Measured on the eight private towers: joints whole 4 077 → 4 087 (10 gained, none lost); 14 joints better and 8 worse; joints written 5 831 → 5 843; ends laid out 14 323 → 14 347; plates 5 990 → 6 043 (bent 749 → 780, with bolts of their own 5 304 → 5 326; 31 plates' bolts naming an angle); clashes left after writing 282 at 116 joints → 292 at 118 | none: 3 972 → 3 960 s of processor time on the eight towers on a quiet machine (2026-12-05, the two runs side by side; 4 730 → 5 171 s measured first beside other work) |
 | A built-up end astride a gusset on a flange's face: two angles back to back ending at a joint, their backs parallel to a flange of what they bolt onto, astride a plate on that flange's outer face held by its own bolts, the end pulled back until its other angle lies past the flange's toe (L34, question 44's second form, `LayoutSettings::astride_face`; `ohl-structure-layout run --no-astride-face` gives the run before) | on | measured on the eight private towers: joints whole 4 087 → 4 095 (8 gained, none lost); 83 joints better and 2 worse; joints written 5 843 → 5 898; ends laid out 14 347 → 14 438; plates 6 043 → 6 111 (with bolts of their own 5 313 → 5 387); clashes left after writing 292 at 118 joints → 338 at 150 — the 32 joints more are joints now written with every end laid out where two other parts of the joint, which the run does not lay out, run 4 to 7 mm into each other (not counted whole, as before when they were not written); the run's processor time 3 596 → 3 635 s (1 % more, the two runs side by side tower by tower: within the scatter) | see the measurement |
+| A plate bent by an end's few degrees on a built-up member's angle held by its own bolts: a flat on the outer face of an angle of a built-up member carrying only plates bent from it (or welded to it) gets bolts of its own through the angle its first end faces, named in the file (L34, question 60, `LayoutSettings::tilted_built_up_holds`; `ohl-structure-layout run --no-tilted-built-up-holds` gives the run before) | on | measured on the eight private towers: joints whole 4 093 → 4 122 (29 gained, none lost); 134 joints better and 8 worse; ends laid out 14 361 → 14 524; plates 6 080 → 6 377 (bent 775 → 846, with bolts of their own 5 374 → 5 500); clashes left after writing 335 at 145 joints → 351 at 153 | 2.6 % more processor time (2 582 → 2 650 s, the two runs side by side) |
 | A bent plate's flat held by as many bolts as its members have (L34, `LayoutSettings::bent_holds`; `ohl-structure-layout run --no-bent-holds` turns it off) | on | one row of holding bolts along the angle's other leg instead of two bolts and a refusal where the members have more (decision 7). Measured on the eight private towers: joints whole 3 883 → 3 930 (48 gained, 1 lost; 61.7 % of the 6 365 joints the layout can lay out, 61.0 % before); 81 joints better and 4 worse (none of the 4 whole before); joints written 5 588 → 5 608; ends laid out 13 830 → 13 980; plates 5 647 → 5 795 (bent 709 → 779: 3 of the 70 more with three holding bolts, 20 with four, 47 with six); an end on the inner face the only cause at 207 → 151 joints, a cause at 369 → 303 | 3 % more: 2 733 → 2 815 s of processor time on the eight towers |
 | A refused turn weighed once more as a sum over the member's joints (L34, decision 30, `LayoutSettings::flange_sum`) | off | decision 30; measured on the eight private towers: a turn was kept as a sum at 7 members on 2 of the 8 towers (of the roughly 600 members the weighing left without a turn: with most of them a turn lays out no more ends at all, so the sum has nothing to weigh); joints whole 3 455 → 3 457 (2 gained, none lost); 31 joints better (more ends at 19, as many ends on fewer plates at 12) and 9 worse (fewer ends at 9); ends laid out 12 963 → 12 981 (27 gained, 9 lost), plates 5 112 → 5 120, clashes left after writing 210 at 89 joints as before; the run's processor time 3 322 → 4 156 s (a quarter more: every member left is laid out once more). |
 | A level end named by its plane only onto a horizontal on its own side of the work point (L34, decision 29's plate, `LayoutSettings::level_side`) | off | no joint whole more; 3 joints better, 2 worse (eight private towers, 6 852 joints) | none measured |

@@ -19,7 +19,7 @@ development (not approved yet).
 
 ## Import LAS/LAZ
 
-![The Import LAS/LAZ window: Choose files and Choose a folder, the file chosen, the point cloud to import into, its coordinate system with Choose…, the chunk size, the class scheme with Choose…, the note that a new point cloud is made, and Import](../images/terrain/import-las.png)
+![The Import LAS/LAZ window: Choose files and Choose a folder, the files chosen, the point cloud to import into, its coordinate system with Choose…, the chunk size, the class scheme with Choose…, Convert to the project's system unticked, the note that a new point cloud is made, and Import](../images/terrain/import-las.png)
 
 Points are imported into a project only (a line file says *point clouds
 are imported into a project (.ohl)*), by a user who may edit it. The
@@ -81,7 +81,7 @@ scheme: ground, vegetation, building…
 
 ## Export LAS/LAZ
 
-![The Export LAS/LAZ window: every class or only the classes shown, the whole survey or only around the line with its margin beyond the structures, the class scheme next to it ticked, the note on the format, and Choose where and export](../images/terrain/export-las.png)
+![The Export LAS/LAZ window: every class or only the classes shown, the whole survey or only around the line with its margin beyond the structures, the class scheme next to it ticked, the note on the format and on the area written, and Choose where and export](../images/terrain/export-las.png)
 
 | Control | Unit | Default | Range | What it does, and what changes |
 |---|---|---|---|---|
@@ -124,7 +124,7 @@ all of them, whatever is shown.
 
 ## Class colours
 
-![The Class colours window: the scheme in use and its file, the scheme for every project, Open a scheme, Save, Save as, Use for every project, Back to the cloud's own, then the table of classes with their names, roles, points and colours](../images/terrain/class-colours.png)
+![The Class colours window: the scheme in use (here the point cloud's own), the scheme for every project, Open a scheme, Save, Save as, Use for every project, Back to the cloud's own, then the table of classes with their names, roles, points and colours](../images/terrain/class-colours.png)
 
 The class scheme in use — names, roles and colours of the classes — and
 its colours, which you can change. *Scheme: name — file* (or *the point
@@ -158,15 +158,15 @@ numbers: [Class schemes](../theory/terrain.md#class-schemes).
 
 ## Editing LiDAR points
 
-![The LiDAR point window: the point's easting, northing and height in metres, its class, its roles, intensity and returns as stored, and the note on what Apply changes](../images/terrain/lidar-point.png)
+![The LiDAR point window: its intro with User guide, the point's easting, northing and height in metres, its class, its roles, intensity and returns as stored, and the note on what Apply changes](../images/terrain/lidar-point.png)
 
 With LiDAR points clickable (Edit › Snap › LiDAR points), the **Edit**
 tool on a point drawn opens the **LiDAR point** window; **Alt + drag**
 (a box) or **Alt + Shift + drag** (a lasso) in the 3D view or the profile
 selects every point drawn inside and opens **LiDAR points (n)**. The
 selection, the times measured and the limits:
-[Editing](desktop-app.md#editing). The window's intro line opens the Edit
-tool's page; its *LiDAR points: user guide ↗* this section.
+[Editing](desktop-app.md#editing). The window's intro line (*User
+guide ↗*) opens this section.
 
 **One point:**
 

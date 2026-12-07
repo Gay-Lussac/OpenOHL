@@ -95,6 +95,42 @@ of Parts A, B and C).
      The example's structure usage in ice is now checked (its invented
      capacities over 100 % at all seven structures).
 
+## 2026-12-06 (decided: the FE model's connections read by an index, and the joint layout's open question 63, each as recommended; L35, L34)
+
+- **Decision (2026-12-06):** "Ok with recommendations" — on the
+  question the joint layout's speed steps left (roadmap O44 L35): the
+  FE model (`ohl-structures-fe`) reads a structure file's connections
+  into its members' ends (`member_ends::read_connections`) by looking
+  each connection's member, joint, plate and splice up in an index of
+  their names instead of going through the model's lists for every
+  connection. A core change, speed only: the same results, with a test
+  comparing the reading by the index with the reading by going through
+  the lists; measured on the eight private towers (processor and clock
+  time, every written file the same). **Built 2026-12-07**: the model's
+  members and joints and the file's plates and splices indexed by their
+  names once per reading, each answer the first in the lists' order (no
+  file format change); a test reads 400 generated structures and the
+  bundled examples both ways and compares the whole models. Measured:
+  every written file the same byte for byte, the structure checks the
+  same, the run's processor time 1.6 % less, its clock time the same.
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — open question 63 as recommended: the test that keeps
+  a member's turn only where an end of it is laid out reads the plans
+  without the growth of question 41 (b)'s two rules too, as the turns
+  are now weighed; measured; the two rules (`hold_grown_wide`,
+  `short_grown`) turned on by default, with `turns_without_growth`, only
+  if then no whole joint is lost against the defaults and the time stays
+  within a tenth; `grown_clear` stays off. **Built and measured
+  2026-12-07, not kept**: where the plans with the growth lay out no end
+  of a turned member, its joints planned once more without the growth
+  and the turn kept where those plans lay out an end of it. With the two
+  rules, against the defaults in one sitting on the eight private towers:
+  joints whole 4 093 → 4 083 (29 gained, 39 lost), processor time 5.1 %
+  more; against the test as before 37 whole joints lost, none gained — the
+  turns it keeps are written with the growth all the same, with nothing
+  laid out at their joints. The code is as before; the two rules stay off
+  by default; a guard for the growth is open question 64.
+
 ## 2026-12-06 (decided: the safe-side questions of the help review in the string checks, ice shedding and the measuring tools)
 
 - **Decision (2026-12-06):** "Unless it's very critical go ahead with
@@ -530,6 +566,14 @@ of Parts A, B and C).
   - **58, 59, 60** — each built behind its own setting, off by
     default, and measured; turned on only with no whole joint lost and
     within the speed rule (less than about a tenth more time).
+    **Built 2026-12-07, 60** (`LayoutSettings::tilted_built_up_holds`):
+    a plate's flat on an angle of a built-up member carrying only the
+    plate bent from it by an end's few degrees held by bolts of its own
+    through the angle that end faces (named in the file, version 36's
+    `angle`; decision 31's NOT ON THE SAFE SIDE note on the stitch bolts).
+    Measured on the eight private towers: joints whole 4 093 → 4 122 (29
+    gained, none lost) at 2.6 % more processor time — **on by default**.
+    59 and 58 not built yet.
   - **57 and 61** — not built (counted: 2 joints and none).
   - **A speed part next (L35)**, before 41 (b) and 58 to 60: the run
     profiled first, the joints in detail kept in memory between rounds
