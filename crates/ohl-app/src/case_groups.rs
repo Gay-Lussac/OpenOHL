@@ -178,6 +178,9 @@ pub struct GroupsWindow {
     edit: Option<Vec<CaseGroup>>,
     /// Why the last save failed.
     error: Option<String>,
+    /// What its **user guide ↗** opened (or why not), for the status
+    /// line; taken by the application.
+    pub said: Option<(String, bool)>,
 }
 
 impl GroupsWindow {
@@ -200,12 +203,16 @@ impl GroupsWindow {
         let mut open = true;
         let mut save = false;
         let mut remove = None;
+        let said = &mut self.said;
         egui::Window::new("Weather case groups")
             .open(&mut open)
             .default_width(460.0)
             .show(ctx, |ui| {
                 // The shared spacing (decided 2026-10-27).
                 ui.spacing_mut().item_spacing = crate::check_help::ITEM_SPACING;
+                if let Some(s) = crate::help::guide_button_said(ui, crate::guides::CASE_GROUPS) {
+                    *said = Some(s);
+                }
                 ui.label(
                     egui::RichText::new(
                         "A group: a name, a description and a few weather cases, kept in the \

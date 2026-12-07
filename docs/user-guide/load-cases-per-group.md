@@ -60,6 +60,24 @@ settings in numbered sections. Every change is **one step of Edit ›
 Undo**. A group is kept in the line (line file version 18), so it
 travels with the project and the line file.
 
+![The Load cases per group window on the example line with one new group: 1 How it works with the line's summary; 2 Groups with the table of groups, group 1 picked, New group and Delete group; 3 Name and description; 4 Structures picked with Add the 0 selected; 5 Rules with types, line angle, on alignment, station, dead end and ground elevation, all empty; 6 Load cases beginning](../images/loads/load-cases-per-group-1.png)
+
+*A group just made (New group): it holds nothing and ticks no case yet.*
+
+![The same window further down: 6 Load cases with All, None and a tick per case of the library (everyday, wind, ice), none ticked, and the orange warning that the group's structures then take no load case from it; 7 Who is in: 0 structure(s) in group 1, the seven in no group taking every case](../images/loads/load-cases-per-group-2.png)
+
+*Further down: the cases the group gives, and who is in it.*
+
+![Three groups as sets of structures: suspension (T2, T4, T6) ticking everyday and wind, angle by rule (T3) ticking everyday, wind and ice, crossing picked (T4) ticking ice; T4 in two groups takes the union everyday, wind and ice; T7 in no group takes every case; a case's own list adds or excludes one case for one structure](../images/loads/groups-union.svg)
+
+*What a structure takes: the union of its groups' cases, its cases'
+own lists on top ([theory](../theory/structure-loads.md#which-structures-take-a-case)).*
+
+The window floats; **📌 Dock as a panel** in its title bar makes it a
+tab of the main window, **⬈ Float** a window again ([Tool windows as
+panels](desktop-app.md#menus-quick-bar-and-pages)). Each section's
+**user guide ↗** opens its section below.
+
 ### 1 How it works
 
 One line, the longer text behind the (?), and the line's summary:

@@ -158,6 +158,6 @@ loads are computed in. Two views: **Form** (each case in plain sections —
 its weather, the wires removed or broken, the wind, ice and snow on the
 structures, its factors) and **Fields (expert)** (the file's fields as
 written, comments kept; the form rewrites the file with OpenOHL's writer,
-comments not kept). The form, setting by setting: [The Load cases library,
-a form](loads.md#the-load-cases-library-a-form); every field: [Load case
+comments not kept). Its **Load cases library: user guide ↗** opens its own
+page, setting by setting: [The Load cases library](load-case-library.md); every field: [Load case
 files](loads.md#load-case-files-ohllc).
