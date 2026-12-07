@@ -171,11 +171,16 @@ fn digest(line: &str, tag: &str) -> u64 {
     h
 }
 
+/// 2026-12-07: the example line names its creep case (`everyday`), so
+/// its load case *ice* (glaze ice after creep) is solved: the loads CSV
+/// gains its 13 rows and the usage CSV's 7 ice rows their values instead
+/// of "not solved" — the points and spans CSVs the same byte for byte,
+/// every other row the same: a new digest (before: 0x7931_8a05_edbf_e400).
 #[test]
 fn the_example_line_gives_the_same_results_as_before() {
     assert_eq!(
         digest("synthetic-line.ohl.json", "plain"),
-        0x7931_8a05_edbf_e400
+        0x62a1_b720_74a4_cf7a
     );
 }
 
@@ -187,10 +192,13 @@ fn the_example_line_gives_the_same_results_as_before() {
 /// CSV says why and what makes it safe (its field now quoted: it holds a
 /// comma); with those words taken out the files hash to the digest before
 /// (0x99b0_4263_1f60_c370) — every number the same.
+/// 2026-12-07: the typed example names its creep case too: the ice case's
+/// 13 load rows added and its 7 usage rows computed (before: not solved),
+/// every other row the same: a new digest (before: 0x63eb_65a4_b38f_afc8).
 #[test]
 fn the_typed_example_line_gives_the_same_results_as_before() {
     assert_eq!(
         digest("synthetic-line-typed.ohl.json", "typed"),
-        0x63eb_65a4_b38f_afc8
+        0xd013_aa4b_406e_1d0c
     );
 }
