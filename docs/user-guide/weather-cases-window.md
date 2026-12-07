@@ -7,9 +7,13 @@ it as for the checks with an explanation page of what's done where").
 project in one table: a wire temperature, ice and wind per row. This page
 says what each column holds and **where each value is used** in the
 program. The file itself (`.ohlwc`, its fields and units) is described in
-[Weather cases (.ohlwc)](weather.md). The **user guide ↗** button above
-the table opens this page, **theory ↗** the
+[Weather cases (.ohlwc)](weather.md). The **Weather cases table: user
+guide ↗** button above the table opens this page, **theory ↗** the
 [theory of the weather loads](../theory/sagtension.md#weather-cases-in-the-calculations).
+The controls every table shares (filter, + Add row, Apply, Revert,
+sorting): [Working in a table](tables.md#working-in-a-table).
+
+![The Weather cases table of the example line: above it the filter, + Add row, Apply, Revert, the number of rows, Add the default cases… and the user guide and theory buttons; the file's name; one row per weather case with its name, description, tags, air density factor, wind velocity and pressure, ice thickness, density and load, wire and ambient temperature and wind direction](../images/tables/weather.png)
 
 ## What it answers
 
@@ -49,7 +53,15 @@ side** for the wind, the swing and the clearances; give the density). See
 
 Each row's **Show this weather case** button shows the line in that case
 in the views. Changes are pending until **Apply** (one command, one
-undo); **Revert** drops them.
+undo); **Revert** drops them. The weather cases are not part of the line
+but the project's case file: **Apply** writes that file (its comments
+and layout kept, the values with their units), keeps it in the project
+and solves the model again; ⌘Z puts the file back. A project without a
+case file (the default 15 °C case) takes new cases here: **+ Add row**,
+then **Apply** writes its first case file (the 15 °C case and those
+added) and keeps it in the project. A line file opened without a
+project: make a file in the Weather cases library editor (Line ›
+Criteria) and choose **Use for the model**.
 
 ## Where each value is used
 
