@@ -4420,15 +4420,18 @@ fn core_branch(
 /// Per section of `line` (by id), whether it runs against the line's
 /// direction (its first to last wire point against the direction, at
 /// their middle, of the alignment its spans are measured on
-/// ([`measured_on`]), the routes made once): the sections
-/// solved with the wind's side swapped. A section whose answer differs
-/// between two versions of a line is solved again (its wind's side).
+/// (each span on the first alignment holding both its structures, the
+/// section on the one holding most of its spans), the routes made once):
+/// the sections solved with the wind's side swapped. A section whose
+/// answer differs between two versions of a line is solved again (its
+/// wind's side).
 ///
-/// The same answer as asking [`against_in`] for every section, found
-/// through a grid of the routes' segments (country server, phase 3: the
-/// whole line's sections against thousands of segments were seconds): the
-/// nearest segment of the alignment is the same one (the first of the
-/// nearest in its order), its distance worked out the same way.
+/// The same answer as asking each section's alignment for its nearest
+/// segment, found through a grid of the routes' segments (country server,
+/// phase 3: the whole line's sections against thousands of segments were
+/// seconds): the nearest segment of the alignment is the same one (the
+/// first of the nearest in its order), its distance worked out the same
+/// way.
 pub fn sections_against_the_line(line: &Line) -> std::collections::BTreeMap<String, bool> {
     Sides::of(line).against()
 }
@@ -4583,7 +4586,7 @@ impl Sides {
     /// alignments or alignment points. Gives the sections of `line` whose
     /// side differs from before (or that are new).
     ///
-    /// The alignment a section's spans are measured on ([`measured_on`])
+    /// The alignment a section's spans are measured on
     /// can change for sections far from the edit (a structure moved off an
     /// alignment takes off the run of towers reached through it: roadmap
     /// O35): after any such edit the route views are made again and every
