@@ -56,7 +56,7 @@ clipping offsets.
 </details>
 
 Read more: [Views](../user-guide/desktop-app.md#views),
-[Tables](../user-guide/desktop-app.md#tables),
+[Tables](../user-guide/tables.md),
 [Sagging outputs](../user-guide/sagging.md),
 [Sag-tension](../theory/sagtension.md).
 

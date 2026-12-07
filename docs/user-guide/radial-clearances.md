@@ -136,7 +136,13 @@ spans below it at the maximum temperature, the worst first.*
 The **Results** tab starts with the verdict: red, *✖ N spans below a rule —
 worst margin …*, or green, *✔ Every span clear — worst margin …*; a click
 on it goes to the worst span. One line below says how many spans are below
-a rule and how many LiDAR points were read. Then one row per span and rule
+a rule and how many LiDAR points were read. Under it, for rules to the
+ground, the **ground measured to** (*Ground: terrain surface "…"*,
+*Ground of rule "…": …* for a rule's own surface, *Ground: LiDAR ground:
+lowest point per 1 m cell (…)*), and for a ground built from LiDAR its
+**NOT ON THE SAFE SIDE** note in the not-safe colour
+([The ground in the results](terrain-surfaces.md#the-ground-in-the-results)).
+Then one row per span and rule
 below it, the worst first:
 
 | Column | Unit | What it says | How it is found |

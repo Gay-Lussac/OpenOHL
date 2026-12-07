@@ -1160,12 +1160,20 @@ enum PointcloudCommand {
         /// Class scheme (.ohlc) stored with the cloud.
         #[arg(long)]
         classes: Option<PathBuf>,
-        /// Coordinate system (informative), e.g. EPSG:2056.
+        /// Coordinate system of a new cloud (a label), e.g. EPSG:2056:
+        /// the files' are read from them and checked against the
+        /// project's line (another refused, none given warned).
         #[arg(long, default_value = "")]
         crs: String,
         /// Chunk size, m.
         #[arg(long, default_value_t = ohl_pointcloud::DEFAULT_CHUNK)]
         chunk: f64,
+        /// Convert files in another coordinate system of the same datum
+        /// as the project's (a change of projection, exact to the
+        /// millimetre) into it; without it they are refused. Heights are
+        /// never converted.
+        #[arg(long)]
+        convert: bool,
     },
     /// Write a point cloud of a project file to LAS / LAZ / COPC (by
     /// extension; `.copc.laz`: COPC): LAS 1.4, point format 6, with its
@@ -1641,6 +1649,7 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                 classes,
                 crs,
                 chunk,
+                convert,
             } => {
                 // A class scheme that cannot be used never stops the import:
                 // the standard classes then (the points keep theirs).
@@ -1658,29 +1667,53 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                     None => None,
                 };
                 let tiles = ohl_lidar::tiles_in(&tiles).map_err(|e| e.to_string())?;
-                // Tiles far from the line: said so, read anyway.
-                if let Some(s) = ohl_session::Session::open(&into)
+                let session = ohl_session::Session::open(&into)
                     .ok()
-                    .filter(|s| s.has_line())
-                {
+                    .filter(|s| s.has_line());
+                // Tiles far from the line: said so, read anyway.
+                if let Some(s) = &session {
                     for w in ohl_lidar::far_tile_warnings(&tiles, s.line()) {
                         eprintln!("warning: {w}");
                     }
                 }
                 let mut store = ohl_pointcloud::Store::open(&into).map_err(|e| e.to_string())?;
+                // The files' coordinate systems against the project's
+                // (help review 2026-12-06, Q13).
+                let label = store
+                    .cloud(Some(name.as_str()))
+                    .map_or(crs.clone(), |c| c.crs);
+                let project =
+                    ohl_lidar::crs::ProjectCrs::of_line(session.as_ref().map(|s| s.line()), &label);
+                let checked = ohl_lidar::crs::check_tiles(&tiles, &project, convert)?;
+                for w in &checked.notes {
+                    eprintln!("warning: {w}");
+                }
+                let conversion = checked.conversion(&project)?;
+                if let Some(from) = &checked.convert_from {
+                    eprintln!(
+                        "converting from {} to {} (one datum: exact to the millimetre; heights kept)",
+                        ohl_crs::describe(from),
+                        ohl_crs::describe(&project.horizontal)
+                    );
+                }
+                let moved = conversion
+                    .as_ref()
+                    .map(|t| move |p: &mut [[f64; 3]]| t.points(p));
+                let crs = checked.label(&project, &crs);
                 let started = std::time::Instant::now();
                 // Exit clause: ~1 min per 10⁸ points; 2 h is far beyond.
                 let budget = ohl_core::budget::Budget::new()
                     .time_limit(std::time::Duration::from_secs(7200));
                 let total = tiles.len();
                 let (cloud, stats) = store
-                    .import_tiles(
+                    .import_tiles_moved(
                         &name,
                         &tiles,
                         &crs,
                         scheme.as_deref(),
                         chunk,
                         ohl_pointcloud::DEFAULT_SCALE,
+                        moved.as_ref().map(|m| m as ohl_pointcloud::Move<'_>),
                         &budget,
                         |k, tile, n| {
                             eprintln!(
@@ -1692,6 +1725,9 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                             );
                         },
                     )
+                    .map_err(|e| e.to_string())?;
+                store
+                    .add_notes(&cloud, &checked.notes)
                     .map_err(|e| e.to_string())?;
                 let size = std::fs::metadata(&into).map_or(0, |m| m.len());
                 println!(
@@ -1795,6 +1831,9 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                         cloud.crs,
                         scheme.name
                     );
+                    for n in store.notes(&cloud).map_err(|e| e.to_string())? {
+                        println!("  note: {n}");
+                    }
                     let lod = store.has_lod(&cloud).map_err(|e| e.to_string())?;
                     println!(
                         "  levels of detail: {}",

@@ -127,7 +127,15 @@ plane triangulate to that plane, whatever the cell).
   [Targets](clearances.md#targets-and-how-far-points-are-read)). Measured
   on a real 25 km line (private data, checked locally): span clearances
   to this ground matched those to a commercial program's TIN to a median
-  of 2 mm, 94 % of 930 spans within 10 cm.
+  of 2 mm, 94 % of 930 spans within 10 cm. **Said with every result**
+  (decided 2026-12-07): each clearance result measured to the ground
+  names it — *Ground: LiDAR ground: lowest point per 1 m cell*, a stored
+  surface built from LiDAR *(built from LiDAR: lowest point per 1 m
+  cell)* — and repeats this note in the not-safe colour
+  ([The ground in the results](../user-guide/terrain-surfaces.md#the-ground-in-the-results));
+  the command line prints it under its *ground:* line. Not built yet: a
+  cell option *highest* or *median* for a ground the checks use
+  (ROADMAP U16).
 
 ### The classes the ground is built from
 
@@ -166,11 +174,34 @@ beyond it find no ground there and say so.
 
 The surface is taken in the project's coordinate system and height
 datum, as it is (no transformation; a file in another system has to be
-moved first). A finished mesh is checked only for finite coordinates and
-triangles that name existing points; triangles without area are dropped
-(`Terrain::from_mesh`). Triangles that overlap in plan (a mesh that is not
-one height per plan position, such as a bridge deck over the ground) are
-not refused: a height there is taken from one of them.
+moved first): these formats carry no system, so every import says
+*coordinate system not given in the file — taken as the project's*
+(`ohl_io::surfaces::NOT_GIVEN`). A finished mesh is checked for finite
+coordinates and triangles that name existing points; triangles without
+area are dropped (`Terrain::from_mesh`).
+
+### Overlapping triangles
+
+Triangles that overlap in plan make a mesh that is not one height per
+plan position (a bridge deck over the ground, a mesh folded on itself, a
+triangle given twice): the height there would be taken from one of them.
+Every import looks for them (`Terrain::overlaps`): each pair of
+triangles sharing a cell of the surface's plan grid is clipped one by
+the other (Sutherland–Hodgman); an overlap of more than 1 mm² is one
+(neighbours sharing an edge overlap in a line, not an area). The planes'
+height difference is linear over the overlap, so its largest value is
+at a corner of the overlap polygon:
+
+\\[ \Delta z_{\max} = \max_{v \in \text{overlap}} \left| z_A(v) - z_B(v) \right| \\]
+
+- \\( \Delta z_{\max} \le 1 \\) cm for every pair: kept, the import says
+  how many pairs and where;
+- more than 1 cm for any pair: **refused**, with the count and a place
+  — two grounds there, one of which a check could miss.
+
+- **Conservative:** 1 cm is below the accuracy of any survey; a surface
+  refused can be imported once the triangles above the ground are taken
+  out.
 
 ## Which surface a check uses
 
@@ -198,10 +229,44 @@ points are grouped (how much a check or the view reads at a time), never
 a coordinate.
 
 The coordinate system given at the import is kept with the cloud as a
-label: **the points are not converted**. Files in another system than
-the project's land somewhere else; the import warns about each file
-lying far from the line (it is read anyway). Heights: see
-[Heights](#heights).
+label. The files' own systems are checked against the project's before
+a point is read ([below](#the-files-coordinate-systems)); the import
+also warns about each file lying far from the line (it is read anyway).
+Heights: see [Heights](#heights).
+
+### The files' coordinate systems
+
+A LAS/LAZ file names its coordinate system in its header's records
+(ASPRS LAS specification, not yet in the project's reference library):
+LAS 1.4 by a **WKT** record (`LASF_Projection`, record 2112), older
+files by **GeoTIFF keys** (`LASF_Projection`, record 34735: the
+projected system, key 3072, else the geographic one, 2048; the vertical
+one, 4096; a code from 1024 is an EPSG code, 32767 user-defined, named
+by its citation). A WKT text is read by its structure
+(`ohl_crs::wkt::parts`): a compound system (`COMPD_CS`, `COMPOUNDCRS`)
+gives a plan part and a vertical part, each with its own
+`AUTHORITY["EPSG", …]` or `ID["EPSG", …]` (not its datum's inside it); a
+part without a code is matched by its name among the EPSG registry's
+systems. Each part is compared with the project's — its line's
+coordinate system (a compound `EPSG:2056+5728` gives both) and height
+datum (`ohl_lidar::crs::check`):
+
+| The file's part | Compared with the project's | Result |
+|---|---|---|
+| plan system | the same (equal code or the same definition) | imported |
+| plan system | another, the **same datum** (both definitions place the same ellipsoid the same way: `ohl_crs::same_datum`) | refused, unless **Convert** is ticked: then every point goes through the projections only (no datum shift), exact to the millimetre, before it is rounded to the cloud's scale |
+| plan system | another, a datum shift between them | refused (the Helmert approximation of some datums is not exact) |
+| heights | another code | refused: heights are never converted (no geoid model) |
+| none given, or not identified | — | imported, *coordinate system not given in the file — taken as the project's* (or *not identified — check it*) in the result and kept in the cloud's notes |
+
+- **NOT ON THE SAFE SIDE — a file naming no system.** What is left out:
+  the check of its coordinates and heights; it is taken as in the
+  project's systems. Why it can be unsafe: a file in another plan system
+  lands elsewhere (warned when far from the line only), one in other
+  heights puts the ground higher or lower ([Heights](#heights)). What
+  makes it safe: the warning, kept with the cloud, read and the file's
+  systems checked with whoever made the survey — the structures'
+  foundations on the ground, a known point compared.
 
 ### The share shown
 
@@ -236,7 +301,9 @@ intensity and return number and count as imported; colours, GPS times
 and extra bytes are not kept at import, so they are not written.
 **Only around the line** writes the points inside one north-up
 rectangle: the smallest rectangle round every structure of the line,
-grown by the margin on every side (`survey_io::line_area`).
+grown by the margin on every side (`survey_io::line_area`). Kept so
+(decided 2026-12-07): simple, and never too little — a line that turns
+gets the corners between too; the window's note says so.
 
 ![The line's structures seen from above; the export rectangle is the structures' extent grown by the margin, not a band along the line](../images/terrain/export-area.svg)
 
@@ -301,8 +368,13 @@ ellipsoidal** passes them through the datum shift as \\( h \\) (the
   — tens of metres between ellipsoidal and orthometric heights, a few
   decimetres between two national height systems — and a ground put too
   low makes every clearance to it too large. What makes it safe: every
-  source in the same height system, checked when it is imported (the
-  structures' foundations on the ground, a known point compared).
+  source in the same height system. A LAS/LAZ file that names its height
+  system is refused when it is another than the project's height datum
+  ([The files' coordinate systems](#the-files-coordinate-systems)); a
+  file naming none, a survey file and a terrain surface (whose formats
+  carry no system) are imported with the warning *coordinate system not
+  given in the file — taken as the project's*: check them when imported
+  (the structures' foundations on the ground, a known point compared).
 
 ### Grid distances
 
