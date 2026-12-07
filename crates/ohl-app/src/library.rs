@@ -1339,7 +1339,9 @@ impl LibraryPage {
         let mut action = None;
         let kind = self.kind;
         ui.horizontal_wrapped(|ui| {
-            crate::help::guide_button(ui, &kind.library_name(), kind.help());
+            if let Some(said) = crate::help::guide_button(ui, &kind.library_name(), kind.help()) {
+                self.message = Some(said);
+            }
             ui.separator();
             let name = |p: &Path| {
                 p.file_name()

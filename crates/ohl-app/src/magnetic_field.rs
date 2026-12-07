@@ -1433,7 +1433,7 @@ impl MagneticFieldWindow {
                             "rms, each phase; balanced phases at the system's phase angles \
                              (L1 0°, L2 −120°, L3 +120° unless the system gives others). The \
                              field grows in proportion. By default the system's operating \
-                             current (Line › Electrical systems, column A); a value typed here \
+                             current (Line › Sections › Electrical systems, column A); a value typed here \
                              overrides it for this window",
                         );
                         match (given, line_amps) {
@@ -1441,7 +1441,7 @@ impl MagneticFieldWindow {
                                 ui.label(egui::RichText::new("the line's").small().weak())
                                     .on_hover_text(
                                         "The system's operating current from the line \
-                                         (Line › Electrical systems, column A)",
+                                         (Line › Sections › Electrical systems, column A)",
                                     );
                             }
                             (Some(g), Some(i)) if g.0 != i => {
@@ -1605,9 +1605,11 @@ impl MagneticFieldWindow {
                     ui.checkbox(&mut self.common.jumpers, "carry their phase's current")
                         .on_hover_text(
                             "A jumper between two section ends of one phase carries that phase's \
-                             current, as solved in the weather case (3D). Off: left out (not \
-                             conservative near the structures). Jumpers on taps or between \
-                             different phases are left out, said",
+                             current, as solved in the weather case (3D). Off: all left out — \
+                             NOT ON THE SAFE SIDE near the structures: left out is the jumpers' \
+                             current, so the field beside a structure can be some 10 % low; \
+                             what makes it safe is to keep them on (the default). Jumpers on \
+                             taps or between different phases are left out, said",
                         );
                     ui.end_row();
                 }
