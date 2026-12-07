@@ -1,6 +1,6 @@
 # Getting started
 
-OpenOHL is pre-alpha: the engines and both applications are in active development, nothing is approved yet, and every result must be checked by a qualified engineer. Build it with a Rust toolchain (`cargo`); the examples below run from the top of the source tree.
+OpenOHL is pre-alpha: the engines and both applications are in active development, nothing is approved yet, and every result must be checked by a qualified engineer. Install the release files or build it with a Rust toolchain (`cargo`): [Installing](installing.md); the examples below run from the top of the source tree.
 
 ## OHL-Design, the line application
 

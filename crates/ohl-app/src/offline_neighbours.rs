@@ -61,6 +61,9 @@ use serde::{Deserialize, Serialize};
 /// when OHL-Design wrote the file (JSON, [`ExportRecord`]).
 pub const RECORD_KEY: &str = "app.offline_export";
 
+/// The title of the banner's user guide button.
+pub const BANNER_TITLE: &str = "Offline working set: neighbours";
+
 /// The manual's section on the neighbours in the check windows.
 pub const GUIDE: (&str, &str) = (
     "user-guide/offline-working-set",
@@ -1056,11 +1059,10 @@ impl crate::model::Model {
 
 /// The window's block for an offline working set: what is included or
 /// not, which lines, that they may be stale (in the warning colour), the
-/// export's gaps; with a (?) and its User guide ↗. True when the guide
-/// was asked.
-pub fn banner(ui: &mut eframe::egui::Ui, n: &Result<Neighbours, String>, lines: &[String]) -> bool {
+/// export's gaps; with a (?) and its **Offline working set: neighbours:
+/// user guide ↗** ([`GUIDE`]).
+pub fn banner(ui: &mut eframe::egui::Ui, n: &Result<Neighbours, String>, lines: &[String]) {
     use eframe::egui;
-    let mut guide = false;
     ui.horizontal(|ui| {
         ui.label(egui::RichText::new("Offline working set: neighbours from its export").strong());
         crate::check_help::question_both(
@@ -1077,10 +1079,7 @@ pub fn banner(ui: &mut eframe::egui::Ui, n: &Result<Neighbours, String>, lines: 
              them. The neighbours are \
              those of the export's date: what changed on the network since is not in the file.",
         );
-        guide = ui
-            .small_button("user guide ↗")
-            .on_hover_text("Help › User guide: checks with the export's neighbours")
-            .clicked();
+        crate::help::guide_button(ui, BANNER_TITLE, GUIDE);
     });
     let warn = ui.visuals().warn_fg_color;
     match n {
@@ -1101,15 +1100,5 @@ pub fn banner(ui: &mut eframe::egui::Ui, n: &Result<Neighbours, String>, lines: 
                 }
             }
         }
-    }
-    guide
-}
-
-/// Opens the manual's section on the neighbours in the check windows,
-/// said in the status line.
-pub fn open_guide() -> (String, bool) {
-    match crate::help::open_section(GUIDE.0, GUIDE.1) {
-        Ok(url) => (format!("opened {url}"), false),
-        Err(e) => (e, true),
     }
 }

@@ -788,6 +788,9 @@ pub(super) fn creep_stretch_window(ctx: &egui::Context, r: &mut Ready) {
     r.creep_stretch_window = (open && !ok && !cancel).then_some(draft);
 }
 
+/// The Operation log window's section of the manual.
+pub const OPERATION_LOG_HELP: (&str, &str) = ("user-guide/versions", "the-operation-log-window");
+
 /// Versions › Operation log: who did what; admins reverse entries.
 pub(super) fn history_window(ctx: &egui::Context, r: &mut Ready) {
     if !r.history_open {
@@ -801,6 +804,7 @@ pub(super) fn history_window(ctx: &egui::Context, r: &mut Ready) {
         .default_width(760.0)
         .show(ctx, |ui| {
             ui.spacing_mut().item_spacing = crate::check_help::ITEM_SPACING;
+            crate::help::guide_button(ui, "Operation log", OPERATION_LOG_HELP);
             op = crate::remote::history_ui(ui, &r.model)
         });
     r.history_open = open;

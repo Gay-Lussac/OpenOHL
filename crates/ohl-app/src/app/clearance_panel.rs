@@ -829,9 +829,7 @@ fn offline_block(ui: &mut egui::Ui, r: &mut Ready) {
         Err(_) => Vec::new(),
     };
     ui.separator();
-    if crate::offline_neighbours::banner(ui, &n, &lines) {
-        r.status = Some(crate::offline_neighbours::open_guide());
-    }
+    crate::offline_neighbours::banner(ui, &n, &lines);
 }
 
 /// The three ways to check clearances, in words (the Checks menu and the

@@ -45,6 +45,7 @@ mod other_line_winds;
 mod placed_apply;
 mod plugins_hosting;
 mod project;
+mod project_windows;
 mod session_edits;
 mod snap_marker;
 mod string_builder;

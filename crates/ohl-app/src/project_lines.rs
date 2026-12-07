@@ -58,6 +58,42 @@ pub enum LinesWindow {
     },
 }
 
+impl LinesWindow {
+    /// The window's title on its **user guide ↗** and its section of the
+    /// manual.
+    pub fn help(&self) -> (&'static str, (&'static str, &'static str)) {
+        match self {
+            LinesWindow::Manage => (
+                "Project lines",
+                ("user-guide/project-lines", "the-project-lines-window"),
+            ),
+            LinesWindow::New { .. } => (
+                "New project line",
+                ("user-guide/project-lines", "the-new-project-line-window"),
+            ),
+            LinesWindow::BringIn(_) => (
+                "Bring in changes",
+                ("user-guide/project-lines", "the-bring-in-changes-window"),
+            ),
+            LinesWindow::Review { .. } => (
+                "Submit for review",
+                ("user-guide/project-lines", "the-submit-for-review-window"),
+            ),
+            LinesWindow::Rename { .. } => (
+                "Rename project line",
+                ("user-guide/project-lines", "the-rename-and-delete-windows"),
+            ),
+            LinesWindow::Delete(_) => (
+                "Delete project line",
+                ("user-guide/project-lines", "the-rename-and-delete-windows"),
+            ),
+            LinesWindow::Description { .. } => {
+                ("Description", ("user-guide/project-lines", "descriptions"))
+            }
+        }
+    }
+}
+
 /// Height of the box a description is edited or shown in, points: long
 /// ones scroll.
 pub const DESCRIPTION_HEIGHT: f32 = 160.0;
@@ -924,6 +960,8 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
         .collapsible(false)
         .default_width(620.0)
         .show(ctx, |ui| {
+            let (title, guide) = w.help();
+            crate::help::guide_button(ui, title, guide);
             let asked = &mut asked;
             match &mut w {
                 LinesWindow::Manage => manage_ui(ui, r, &all, &current, &rights, asked),

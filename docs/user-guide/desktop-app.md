@@ -86,9 +86,9 @@ When the first point of a new alignment is typed or clicked on an empty line, th
 - **Plan** — alignments, wires and structures from above, north up, with a scale bar and, at the bottom right, the easting and northing under the cursor. Drag, scroll at the pointer, double-click to centre. With View › Sheet preview ticked, each sheet of the drawing export is shown as its band along the alignment (the line width each side), its match lines and its number (see [Sheet preview](drawings.md#sheet-preview)).
 - **Profile** — per route, or **All alignments, in order** (the first, then the second… each starting where the one before ends, its name at the start): ground along the centreline, structures and wires by station: the spans between the structures following each other along the alignment, and those to a structure of the route **away from the alignment** (more than 5 m beside it and not tied to one of its points — a connection or termination beside the line, on the route because it gives it): projected at its station, fainter, its distance from the alignment written after its name (*C1 (80 m right)*); the spans along the alignment go on past it. The same holds for the drawings, and the line angles and spans ahead (stationing, structure loads) are taken along the alignment's structures, without those away. **line width ±** (m, default 40 m) is the drawings' line width — one setting with **Line width** in Plans & sheets › Profile sheets…, kept with the project line (see [Drawings](drawings.md#line-width)) — and shows what lies that far left and right of the alignment: the ground at both edges (thin, darker), the survey points of the terrain surface (dots), the LiDAR points loaded (in their class colours; classes hidden in Line › Terrain › LiDAR classes shown are left out) and the 3D lines and points of the drawings (DXF, in their colours; flat 2D drawings have no heights and are left out; hidden drawings are not drawn), projected on the profile; a structure away from the alignment is shown only within it, and wires out to one beyond it are cut at it (as in the drawings); heights fit the visible stretch, or keep the ratio chosen in View › Profile aspect ratio (written at the top left). Scroll zooms at the pointer (at a fixed ratio the height under the pointer stays under it), drag moves (also up and down at a fixed ratio), double-click shows the whole route. The profile view is **continuous** along the route: it never breaks into sheets. Sheets — their format, scales and breaks — belong to the drawing exports (**Plans & sheets › Profile sheets…**, see [Drawings](drawings.md#sheets)). The **Profile sheets** menu above the view (also View › Sheet preview; a menu of ticks, it stays open) shows the export's sheets over the profile and the plan when ticked (off by default): match lines at the sheet ends, sheet numbers in a strip along the bottom, the export's warnings above the view, laid out by the export itself with the settings of the export window and following them as they change (see [Sheet preview](drawings.md#sheet-preview)).
 - **Cross-section** — a cut across the line at a station or a structure, opened with **C**: a 3D panel holding only the slab, opening in a 2D-like front view; several at once, each a tab of its own (see [Cross-section view](#cross-section-view)).
-- **Properties** — the selected structure (position, type, attachments, spans through it) or span (wire type, circuit, electrical system and voltage, bundle, horizontal and maximum tension, sag and lowest point in every weather case; **Tension against strain** (2026-11-01, folded): its wire's tension per subconductor against its total strain at the weather case's temperature — the initial curve, the creep curve where the wire has one, the final lines after creep and after load where Criteria › Creep-Stretch gives their cases — the span marked in red from its horizontal to its largest tension on the line of its section's calculation (Max Sag: the final line of more strain), the rated tensile strength dashed). Links select related objects. On a span, **Assign to circuit…** puts the wire's whole conductor path (its connected sections) into the [circuit](line-file.md#circuits) chosen — or into none —, out of the one it was in, as one command; another path of the same phase in that circuit that is not connected to it is refused (connect them with a jumper to make them one). New circuits are added in Line › Sections › Circuits.
-- **Model** — layers, sections or jumpers that failed to solve, by weather case (click one: that case is shown, the object selected and the views brought to it), the solved sections' **warnings** by weather case in the same way (a span whose tension at its most tensioned support exceeds the wire type's **rated tensile strength** — always, in every calculation, 2026-10-22 —, a state beyond the wire's stress-strain curves' range, a string beyond the compression it may take; a long list scrolls; the Sections table's **H kN** says "above RTS" for such a case), what was loaded and how long it took (folded: **Loaded**; library files of the project are named by their name, not by their working copy's temporary path).
-- **Next steps** — see [Starting from nothing](#starting-from-nothing).
+- **Properties** — the selected structure (position, type, attachments, spans through it) or span (wire type, circuit, electrical system and voltage, bundle, horizontal and maximum tension, sag and lowest point in every weather case; **Tension against strain** (2026-11-01, folded): its wire's tension per subconductor against its total strain at the weather case's temperature — the initial curve, the creep curve where the wire has one, the final lines after creep and after load where Criteria › Creep-Stretch gives their cases — the span marked in red from its horizontal to its largest tension on the line of its section's calculation (Max Sag: the final line of more strain), the rated tensile strength dashed). Links select related objects. On a span, **Assign to circuit…** puts the wire's whole conductor path (its connected sections) into the [circuit](line-file.md#circuits) chosen — or into none —, out of the one it was in, as one command; another path of the same phase in that circuit that is not connected to it is refused (connect them with a jumper to make them one). New circuits are added in Line › Sections › Circuits. Every row and control: [Properties](project-windows.md#properties).
+- **Model** — layers, sections or jumpers that failed to solve, by weather case (click one: that case is shown, the object selected and the views brought to it), the solved sections' **warnings** by weather case in the same way (a span whose tension at its most tensioned support exceeds the wire type's **rated tensile strength** — always, in every calculation, 2026-10-22 —, a state beyond the wire's stress-strain curves' range, a string beyond the compression it may take; a long list scrolls; the Sections table's **H kN** says "above RTS" for such a case), what was loaded and how long it took (folded: **Loaded**; library files of the project are named by their name, not by their working copy's temporary path). Every control: [Model](project-windows.md#model).
+- **Next steps** — see [Starting from nothing](#starting-from-nothing) and [Next steps](project-windows.md#next-steps).
 - **Sections not solved** are drawn in each weather case they fail in, in the 3D and plan views, as a **dashed red** line where they were: their last solved shape in that case (an edit made them fail: the shape before it), else their shape in another weather case, else the straight chords between their wire points. Hovering one in the plan says why; a click on any drawn copy selects the span (all copies highlighted), and its properties say why it did not solve in that case and where the drawn shape comes from.
 - **Structures by usage** — on the Structure loads page (Checks › Compute structure loads), view Usage, **Colour structures by usage** colours the structures in the 3D and plan views by their usage (green, orange from 90 %, red over 100 %; a neutral grey-blue for those **not checked** because a section or jumper at them did not solve; dark grey without capacity), with a legend at the bottom right; see [Structure usage](loads.md#structure-usage-capacity-checks).
 - **Clearances** — clearance violations of the shown weather case (see [Clearances](#clearances)).
@@ -224,6 +224,49 @@ The **solids distance** is its own setting, **Member and pole solids up to … m
 Clicking a member selects its structure. When the structure screen of the Structure types page shows that structure's type, the member is selected there too. Structures are drawn once, not per weather case, so every member drawn can be clicked.
 
 The last column of the table shows what was drawn in the last frame: the chunks at each level, of how many, and how many are still loading. On a 25 km line seen from 1.5 km, 5 million terrain triangles became 280 000 drawn, 1.5 million LiDAR points 24 000, and 190 000 wire segments 14 000; every chunk builds in under 2 ms.
+
+### The Level of detail page
+
+![The Level of detail page: its note; the table with a row per layer — Ground, Other surfaces, LiDAR points, Structures, Wires (selected case), Wires (other cases), Other project lines, Drawings (DXF) — and its columns render distance, level 1 from, level 2 from, level 1 keeps, level 2 keeps, drawn; Member and pole solids up to 400 m; LiDAR point budget with points drawn at most 5 million and error on the screen 1.5 px; Defaults](../images/project/level-of-detail.png)
+
+**View › Advanced › Level of detail** opens it as a page (a tab of the
+window). **Level of detail page: user guide ↗** at its top opens this
+section. Every value applies at once, display only — calculations, checks
+and clicks on objects use the full model; a value outside its range is
+not taken. Remembered with the window layout (per user).
+
+![The distances of one layer's row along the view from the eye: level 0 up to level 1 from, level 1 up to level 2 from, level 2 up to the render distance, nothing beyond; chunks beyond 1.5 × the render distance leave the GPU](../images/project/lod-distances.svg)
+
+A row per layer, its columns:
+
+| Column | Unit | What it does |
+|---|---|---|
+| **layer** | | *Ground*, *Other surfaces*, *LiDAR points*, *Structures*, *Wires (selected case)*, *Wires (other cases)*, *Other project lines*, *Drawings (DXF)*. |
+| **render distance m** | m, 0–10 000 000 | Chunks farther from the eye are not drawn. |
+| **level 1 from m** | m, 0–10 000 000 | From this distance the chunks are drawn at level 1 (nearer: level 0, everything). |
+| **level 2 from m** | m, 0–10 000 000, not below level 1's | From this distance level 2. |
+| **level 1 keeps**, **level 2 keeps** | by layer (below) | What the level keeps (its meaning on hover). |
+| **drawn (levels 0 / 1 / 2)** | | What the last frame drew: chunks at each level, of how many, still loading; *not shown* for a hidden layer; for a streamed point cloud its nodes and points (the budget below). |
+
+Defaults and what the levels keep:
+
+| Layer | Render distance | Level 1 from | Level 2 from | Level 1 keeps | Level 2 keeps | Range of *keeps* |
+|---|---|---|---|---|---|---|
+| Ground, Other surfaces | 30 000 m | 1 500 m | 5 000 m | an 8 m grid | a 32 m grid | 0.5–1000 m grid |
+| LiDAR points | 3 000 m | 500 m | 1 500 m | 25 % of the points | 5 % | 0.1–100 % of points |
+| Structures | 50 000 m | 2 000 m | 8 000 m | shaft, arms and strings | the shaft line | (fixed) |
+| Wires (both), Other project lines | 50 000 m | 1 500 m | 6 000 m | 16 points per span | 5 points per span | 2–1000 points per span |
+| Drawings (DXF) | 10 000 m | 300 m | 2 000 m | lines simplified to 0.2 m | 1.5 m | 0.01–1000 m tolerance |
+
+Under the table:
+
+| Control | Unit | Default | Range | What it does |
+|---|---|---|---|---|
+| **Member and pole solids up to** | m | 400 | 0–50 000 | Members with a library profile and poles at levels 2 and 3 are drawn as solids in the chunks this close (0: never); see the solids distance above. |
+| **LiDAR point budget**: **points drawn at most** | million points | 5 | 0.1–200 | The budget of a streamed point cloud ([Point budget](#point-budget)); about 20 bytes of GPU memory per point, 1.5 × this kept. |
+| **error on the screen** | px | 1.5 | 0.1–50 | A node is refined while its points lie farther apart on the screen than this: smaller, more points for the same view. |
+| (a line) | | | | What the last frame did: nodes drawn of how many, points drawn and wanted, *budget reached*, nodes and points on the GPU, still loading — or *no point cloud streamed*. |
+| **Defaults** | | | | Every value of the page back to its default. |
 
 ### Point budget
 
@@ -883,6 +926,33 @@ Three schemes, chosen in **Help › Controls › 3D** (with the speed, the look 
 
 The speed (m/s) and, for the first-person scheme, the look sensitivity are set there too, and the list shows every key of the scheme; Help › Controls › Plan and Profile list the drags of the scheme chosen. The scheme, speed and sensitivity are remembered for the next start; `--controls orbit`, `--controls minecraft` or `--controls cad` chooses one at start. Schemes are data (`controls.rs`: actions bound to keys and mouse buttons), so schemes familiar from other software can be added as presets, and later edited and saved.
 
+### The Controls windows
+
+![The Controls: 3D window: Controls: user guide ↗; Navigation scheme Orbit; speed 30 m/s; the list of every key and mouse action of the scheme, then 1–9, E and C](../images/project/controls-3d.png)
+
+**Help › Controls › 3D**, **Plan**, **Profile** and **Cross-section** each
+open a window *Controls: 3D* (… *Plan*, *Profile*, *Cross-section*): how
+that view is moved and used, as a list of *input — what it does*.
+**Controls: user guide ↗** at its top opens this section. Only the 3D
+window has settings; they apply at once and are remembered for the next
+start.
+
+| Control (Controls: 3D) | Unit | Default | Range | What it does |
+|---|---|---|---|---|
+| **Navigation scheme** | | Orbit | Orbit, Minecraft creative, CAD | How the 3D view (and the cross-sections) is moved: the three schemes above. The plan and profile windows list the drags of the scheme chosen (CAD: the middle button; the others: any button). The speed is kept when the scheme changes. |
+| **speed, m/s** | m/s | 30 | 1–2000 (logarithmic) | How fast W A S D, Space and Shift move the camera (Ctrl: four times). |
+| **look sensitivity** (first-person scheme only) | mrad per pixel | 3 | 0.3–10 (logarithmic) | How far the view turns per pixel the captured mouse moves. |
+| the list | | | | Every key and mouse action of the scheme, then **1–9** (hotbar), **E** (tool inventory), **C** (a cross-section). |
+
+The other three windows have the list only: the plan's drag, scroll and
+clicks and *double-click: select and centre on it*; the profile's, with
+the box and lasso of LiDAR points (Alt + drag, Alt + Shift + drag) and
+*Cross-section here* in the right-click menu; the cross-section's keys
+**,** and **.** (the cut one step back or ahead), **⏮ ⏭** (to the
+structure before or after), **Home** (back to the cut view) and
+**Orthographic / Perspective**. Nothing in these windows changes a result:
+they move the views only.
+
 ### Clicks and the object's menu
 
 (Decided in the OHL-Design UI review, 2026-10-26, as in OHL-Structure.) In the 3D, plan and profile views and a cross-section:
@@ -928,9 +998,63 @@ File › Plugins › **Plugin manager…** lists the plugins found: those instal
 
 File-format plugins add their formats to File › Import › Into the line / Export › The line, next to the built-in ones. They run on a worker thread, sandboxed, with time and memory limits ([Writing plugins](../development/plugins.md)).
 
+### The Plugin manager window
+
+![The Plugin manager window: Plugin manager: user guide ↗; the note on sandboxing, the interface version and where installed plugins are kept; Install from a folder…, Add a plugin folder…, Reload; the table plugin, version, kind, provides, status with a plugin's row](../images/project/plugin-manager.png)
+
+File › Plugins › **Plugin manager…** (also on the start page, **Plugins…**).
+**Plugin manager: user guide ↗** at its top opens this section. Its
+controls, top to bottom:
+
+| Control | What it does |
+|---|---|
+| the note | WebAssembly plugins are sandboxed (no files, no network), Python plugins are **not**; the plugin interface version; the folder where installed plugins are kept. |
+| **Install from a folder…** | Copies a plugin (a folder with `ohl-plugin.toml`) into your plugins; one of the same name installed is replaced. *installed in …* or the error, under the table. |
+| **Add a plugin folder…** | Uses the plugins of a folder where they are; the folder is listed (*folder …*) with **✖** (stop using it). |
+| **Reload** | Looks for plugins again and reads the plugin settings shared with OHL-Structure again. |
+| the table: **plugin** | A tick per plugin: on or off (greyed out when it cannot be used). Remembered, shared with OHL-Structure. |
+| **version**, **kind** (WebAssembly or Python), **provides** | What the plugin's manifest says; a file-format plugin's formats; *a script* for a Python plugin; its description on hover. |
+| **status** | Why it cannot be used (red), or *not allowed yet (not sandboxed)* / *asks for more time or memory* with **Allow…**, or *off*, *allowed, not sandboxed*, *installed*, *in its folder*. |
+| **Help** (where the plugin has pages) | Its own user-guide pages: **Home** first, then the others. |
+| **Presets…** (a design-code or sheet-template plugin turned on) | Its presets value by value, changed for this project (above). |
+| **Remove** (an installed plugin) | The question below. |
+
+**Remove the plugin?** (**Remove the plugin: user guide ↗**, this
+section): *Delete … and everything in it?* — **Remove** deletes the
+installed copy's folder from the disk (not to the bin: it cannot be
+undone; install it again from its source) and forgets what you allowed
+it; **Cancel** keeps it. Only an installed copy can be removed, never a
+plugin in a folder you added.
+
+**Allow *plugin*?** (**Allow the plugin: user guide ↗**, this section):
+the plugin's name and version and what it asks — to run not sandboxed (a
+Python plugin: allow it only when you trust where it comes from), or more
+time or memory a call than the defaults (until allowed it runs with the
+defaults). **Allow** keeps the answer for that version in the shared
+settings (OHL-Design, OHL-Structure and `ohl` read it); **Cancel** asks
+again next time. A new version, or the plugin removed or installed
+again, asks again.
+
 ## Python console
 
-File › Plugins › **Python console** opens a page with a Python interpreter in the application (Python 3.10+, the one OpenOHL was built with). Type code and press Enter (Shift+Enter: a new line; ↑ ↓: history); the value of a last expression is printed. **Run a file…** runs a script as `__main__`; **Plugin scripts** lists the Python plugins turned on. **Stop** interrupts a script (`KeyboardInterrupt`); a script running longer than the **time limit** (default 300 s) is stopped.
+File › Plugins › **Python console** opens a page with a Python interpreter in the application (Python 3.10+, the one OpenOHL was built with). Type code and press Enter (Shift+Enter: a new line; ↑ ↓: history); the value of a last expression is printed. **Run a file…** runs a script as `__main__`; **Plugin scripts** lists the Python plugins turned on. **Stop** interrupts a script (`KeyboardInterrupt`); a script running longer than the **time limit** (default 300 s) is stopped. Not in the release files ([Installing](installing.md#the-release-files)): build from the sources to have it.
+
+![The Python console page: Python console: user guide ↗; the Python version and the ohl calls; Run a file…, Plugin scripts, Stop, Clear, time limit 300 s; the output; the input line](../images/project/python-console.png)
+
+| Control | Unit | Default | Range | What it does |
+|---|---|---|---|---|
+| **Python console: user guide ↗** | | | | This section. |
+| the first line | | | | The Python version and the calls of `import ohl`; in red why Python cannot be used. |
+| **Run a file…** | | | | Runs a `.py` file as `__main__` (greyed out while a script runs). |
+| **Plugin scripts** | | | | The Python plugins turned on (and allowed), each run with a click. |
+| **Stop** | | | | Interrupts the running script (`KeyboardInterrupt`). |
+| **Clear** | | | | Empties the output. |
+| **time limit** | s | 300 | 1–86 400 | A script running longer is stopped. *running … s* beside it while one runs. |
+| the output | | | | What was typed (`>>>`), printed and raised (red), newest at the bottom. |
+| the input line | | | | Python: Enter runs, Shift+Enter a new line, ↑ ↓ the history. |
+
+Every edit a script makes goes through `ohl.apply` or `ohl.batch` as the
+session's commands: checked, logged and undoable like a click in a view.
 
 The `ohl` module drives the open project:
 

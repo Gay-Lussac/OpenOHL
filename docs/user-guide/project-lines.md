@@ -111,12 +111,65 @@ Below the list: **New line from *name*…**, **Bring in changes…** and
   to another line. The line you work on and the project's only line cannot
   be deleted. Deleting is not undone with ⌘Z.
 
+![The Project lines window with the main line and stage 1: work on, show, line, made by, objects, Description…, Rename…, Delete…; New line from main…, Bring in changes…, Submit for review…, Working tree…](../images/project/project-lines.png)
+
+Every window of this page has **… : user guide ↗** at its top, opening
+its section here: **Project lines** this one, the others below.
+
+### The New project line window
+
+**Versions › New line from *name*…**, the Project lines window, or **New
+line from it…** on a revision (the Revisions window, the working tree).
+
+| Control | Default | What it does |
+|---|---|---|
+| **name** | the next free *phase N* (*phase 1*, *phase 2*…) | The new line's name. |
+| **copy of** | the line you work on as it is now (from a revision: that revision, in words) | What the new line starts from: a revision, or any line *as it is now* — its uncommitted changes included. |
+| **Create** | | Makes the line (yours: you and the admins may rename or delete it). You keep working on your line; choose the new one in Project lines. |
+| **Cancel** | | Nothing is made. |
+
+### The Bring in changes window
+
+![The Bring in changes window: the note; changes of main; Bring changes of main into stage 1, what it changes, Engineering impact; Bring in and Cancel](../images/project/bring-in-changes.png)
+
+**Versions › Bring in changes…** (the window *Bring changes into* ***your line***): what
+changed on another line, brought into the line you work on.
+
+| Control | Default | What it does, and what is kept |
+|---|---|---|
+| **changes of** | the main line | The line whose changes come in (each with who made it on hover). Choosing another drops what was settled. |
+| the merge, as on the [Merge page](versions.md#the-merge-page) | | Its heading, the objects both lines changed (*keep this line's* / *take name's* / *keep both*, **Show**), what it changes object by object, **Engineering impact**. |
+| **Bring in** | | Greyed out until every conflict is settled. First **records both lines' uncommitted work** as a revision of each line's own, then brings the changes in as listed: the merged working state and a merge revision on your line (or your line moved forward when it had no changes of its own) — all of it or nothing. The other line is not changed. |
+| **Cancel** | | Nothing is changed. Closing with choices made asks first (**Drop them and close** / **Keep settling**). |
+
+### The Submit for review window
+
+**Versions › Submit for review…** (the window *Submit* ***your line*** *for review*;
+not on the main line): asks for the line you work on to be merged into
+the main line.
+
+| Control | Default | What it does |
+|---|---|---|
+| **note** | empty | What to look at (*stage 1 ready: structures 12 to 20 replaced*). |
+| **Submit** | | Uncommitted work is first committed (the note as the message, else *name submitted for review*); then the review is made, into the main line, with no reviewers named. A reviewer or an admin approves and merges it on the [Reviews page](versions.md#the-reviews-page); the main line changes only then. |
+| **Cancel** | | Nothing is made. |
+
+### The Rename and Delete windows
+
+| Window | Controls | What is changed |
+|---|---|---|
+| **Rename project line *name*** | **new name**, **Rename**, **Cancel** | The line's name; its history, reviews and whoever works on it follow. |
+| **Delete project line *name*?** | **Delete**, **Cancel** | The line and its uncommitted work go; its revisions stay in the file (**New line from it…** brings it back); its open reviews are closed; whoever works on it is moved to another line. Not undone with ⌘Z. |
+
 ## The working tree
 
 **Versions › Working tree…** (also in the Project lines
 window) draws the history of the project lines. The oldest is on the left
 and time runs to the right: one column per revision, with the date under
-the first of each day.
+the first of each day. **Working tree: user guide ↗** at its top opens
+this section.
+
+![The Working tree window: the main line on top and stage 1 below, made from it, a dot per revision, the latest larger; the description of the line you work on below the tree](../images/project/working-tree.png)
 
 - **One lane per line**, the main line on top, each in its colour; *(you)*
   marks the line you work on. A line's lane starts where it was made from
@@ -162,6 +215,11 @@ Project lines window (**Description…** on its row) or from the Versions menu
 shows it below the tree (see there). Who may edit it is who may rename the
 line: its creator or an admin; the main line, an admin. The others read it.
 It is kept in the project and follows a rename.
+
+The window **Description of *name*** (**Description: user guide ↗**, this
+section): the text in its box, then **Save** and **Cancel**; for those
+who may not edit it the box is read only (*Read only:* why) with
+**Close**. **Save** is one change of the project, logged.
 
 ### Who may do what
 
