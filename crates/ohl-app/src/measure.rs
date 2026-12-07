@@ -203,9 +203,42 @@ fn closest_ground(model: &Model, p: P3, radius: f64) -> Option<(P3, f64)> {
 /// be: no farther than the ground straight under it (so its height above
 /// that, and a metre), else 100 m.
 fn ground_radius(model: &Model, p: P3) -> f64 {
-    model
-        .ground_at(p[0], p[1])
-        .map_or(100.0, |g| (p[2] - g).abs() + 1.0)
+    ground_here(model, p[0], p[1]).map_or(100.0, |g| (p[2] - g).abs() + 1.0)
+}
+
+/// The ground the checks use ([`Model::ground_for_checks`]) at `x`, `y`:
+/// the measuring tools measure to it (decided 2026-12-07: the values
+/// "here" as the clearance checks, not on the ground shown).
+fn ground_here(model: &Model, x: f64, y: f64) -> Option<f64> {
+    model.ground_for_checks()?.height(x, y)
+}
+
+/// The notes naming the measuring tools' ground ([`ground_here`]) as the
+/// clearance checks name theirs ([`crate::check_ground`]): the ground in
+/// words and, for a ground built from LiDAR, its NOT ON THE SAFE SIDE
+/// note.
+fn ground_notes(model: &Model) -> Vec<String> {
+    let g = crate::check_ground::of_checks(model);
+    let mut out = vec![format!(
+        "{}: {} (the ground the clearance checks use)",
+        crate::check_ground::PREFIX,
+        g.words
+    )];
+    if let Some(c) = g.lidar_cell {
+        out.push(crate::check_ground::lidar_note(c));
+    }
+    out
+}
+
+/// The wire's radius as the checks take it at a pick — as solved in case
+/// `case` (iced in a case with ice), else the pick's bare one — and the
+/// most the wire lies off its solved points there, m.
+fn solved_radius(model: &Model, case: usize, pick: &Pick) -> (f64, f64) {
+    let bare = pick.wire.as_ref().map_or(0.0, |w| w.radius);
+    match span_wire(model, case, &pick.anchor) {
+        Some(w) if pick.wire.is_some() => (w.surface_radius.max(bare), w.polyline_error),
+        _ => (bare, 0.0),
+    }
 }
 
 /// The wire an anchor is on, as the clearance checks take it in case
@@ -823,20 +856,25 @@ pub fn measure_with(
         }
         Kind::Height => {
             let a = &picks[0];
-            // A wire: the bottom of its lowest subconductor.
-            let (low, radius) = match &a.wire {
-                Some(w) => (
-                    w.axes
-                        .iter()
-                        .copied()
-                        .min_by(|x, y| x[2].total_cmp(&y[2]))
-                        .unwrap_or(a.at),
-                    w.radius,
-                ),
-                None => (a.at, 0.0),
+            let case = model
+                .cases
+                .iter()
+                .position(|c| c.case.name == case_name)
+                .unwrap_or(0);
+            // A wire: the bottom of its lowest subconductor, its radius as
+            // solved (decided 2026-12-07: as the checks).
+            let radius = solved_radius(model, case, a).0;
+            let low = match &a.wire {
+                Some(w) => w
+                    .axes
+                    .iter()
+                    .copied()
+                    .min_by(|x, y| x[2].total_cmp(&y[2]))
+                    .unwrap_or(a.at),
+                None => a.at,
             };
             let bottom = [low[0], low[1], low[2] - radius];
-            match model.ground_at(bottom[0], bottom[1]) {
+            match ground_here(model, bottom[0], bottom[1]) {
                 Some(g) => {
                     rows.push(row("height above ground", bottom[2] - g, "m"));
                     rows.push(row("point height", bottom[2], "m"));
@@ -846,20 +884,25 @@ pub fn measure_with(
                 None => notes.push("no ground surface under this point".into()),
             }
             if let Some(w) = &a.wire {
-                notes.push(if w.radius > 0.0 {
+                notes.push(if radius > 0.0 {
                     format!(
-                        "the bottom of the wire's lowest subconductor (radius {:.1} mm)",
-                        w.radius * 1e3
+                        "the bottom of the wire's lowest subconductor (radius as solved {:.1} mm{})",
+                        radius * 1e3,
+                        if radius > w.radius + 1e-6 {
+                            ", iced"
+                        } else {
+                            ""
+                        }
                     )
                 } else {
                     "the wire's axis (its cable is not in the library)".into()
                 });
             }
-            notes.push(
-                "ground: the project's ground surface (the one the checks use), straight under \
-                 the point"
-                    .into(),
-            );
+            // Named on the click (not with every move of the cursor).
+            if whole {
+                notes.extend(ground_notes(model));
+            }
+            notes.push("ground height: the ground straight under the point".into());
         }
         Kind::Stations => {
             let ends: Vec<Option<OnAlignment>> =
@@ -1023,15 +1066,37 @@ pub fn measure_with(
                 .position(|c| c.case.name == case_name)
                 .unwrap_or(0);
             let a = &picks[0];
-            let radius = a.wire.as_ref().map_or(0.0, |w| w.radius);
+            // As the clearance checks take the wire (decided 2026-12-07):
+            // its radius as solved (iced in a case with ice), less the most
+            // it lies off its solved points; vertically, the radius on the
+            // sloping piece.
+            let bare = a.wire.as_ref().map_or(0.0, |w| w.radius);
+            let (radius, off) = solved_radius(model, case, a);
+            let slope = wire_line(model, case, &a.anchor)
+                .and_then(|l| {
+                    l.windows(2)
+                        .map(|w| {
+                            (
+                                w[0],
+                                w[1],
+                                ohl_clearance::geometry::closest_on_segment(a.at, w[0], w[1]).1,
+                            )
+                        })
+                        .min_by(|x, y| x.2.total_cmp(&y.2))
+                })
+                .map_or(1.0, |(p, q, _)| {
+                    let h = (q[0] - p[0]).hypot(q[1] - p[1]);
+                    let rise = (q[2] - p[2]).abs();
+                    if h > 0.0 { h.hypot(rise) / h } else { 1.0 }
+                });
             let lowest = a
                 .wire
                 .as_ref()
                 .and_then(|w| w.axes.iter().copied().min_by(|x, y| x[2].total_cmp(&y[2])))
                 .unwrap_or(a.at);
-            let bottom = [lowest[0], lowest[1], lowest[2] - radius];
-            if let Some(g) = model.ground_at(bottom[0], bottom[1]) {
-                rows.push(row("vertical clearance here", bottom[2] - g, "m"));
+            let bottom = [lowest[0], lowest[1], lowest[2] - radius * slope];
+            if let Some(g) = ground_here(model, bottom[0], bottom[1]) {
+                rows.push(row("vertical clearance here", bottom[2] - g - off, "m"));
             }
             // Shortest: from each subconductor's surface.
             let axes = a.wire.as_ref().map_or(vec![a.at], |w| w.axes.clone());
@@ -1055,10 +1120,19 @@ pub fn measure_with(
                         },
                         q,
                     );
-                    rows.insert(0, row("shortest to the ground here", d - radius, "m"));
+                    rows.insert(0, row("shortest to the ground here", d - radius - off, "m"));
                     line = Some((p, q));
                 }
                 None => notes.push("no ground surface near this point".into()),
+            }
+            if a.wire.is_some() {
+                notes.push(format!(
+                    "here: as the clearance checks take the wire — less its radius as solved \
+                     ({:.1} mm{}) and the most it lies off its solved points ({:.1} mm)",
+                    radius * 1e3,
+                    if radius > bare + 1e-6 { ", iced" } else { "" },
+                    off * 1e3
+                ));
             }
             // Along the whole span (on the click): as the vertical and
             // radial clearance checks measure it (decided 2026-12-06:
@@ -1078,24 +1152,22 @@ pub fn measure_with(
                              it — every subconductor over the whole solved span, the vertical at \
                              every edge of the ground's triangles under each piece, the shortest \
                              every {} m with its sampling bound; less the wire's radius as solved \
-                             ({:.1} mm{}) and the most it lies off its solved points ({:.1} mm)",
+                             ({:.1} mm) and the most it lies off its solved points ({:.1} mm)",
                             ohl_clearance::checks::GROUND_STEP,
                             w.surface_radius * 1e3,
-                            if (w.surface_radius - radius).abs() > 1e-6 && radius > 0.0 {
-                                ", iced: the values here take the bare wire"
-                            } else {
-                                ""
-                            },
                             w.polyline_error * 1e3
                         ));
                     }
                     None => notes.push("along the span: no ground surface".into()),
                 }
             }
+            // Named on the click (not with every move of the cursor).
+            if whole {
+                notes.extend(ground_notes(model));
+            }
             notes.push(
-                "ground: the surface the checks use; the shortest distance over every triangle \
-                 that can be nearer than the ground straight under the point, exact; a \
-                 measurement, not a check (no rule, no limit)"
+                "the shortest distance over every triangle that can be nearer than the ground \
+                 straight under the point, exact; a measurement, not a check (no rule, no limit)"
                     .into(),
             );
         }
@@ -3045,6 +3117,144 @@ mod wire_tests {
                 .any(|n| n.starts_with("along the span: as the vertical and radial")),
             "{c:?}"
         );
+    }
+
+    /// The values here as the clearance checks take the wire (decided
+    /// 2026-12-07): its radius as solved (the example line's glaze ice
+    /// case: 12.7 mm of ice), less the most it lies off its solved points,
+    /// on the checks' ground — not the ground shown. Lower than the old
+    /// way (the bare radius, the ground shown) by exactly the ice, the
+    /// sloping piece's share and the polyline's bound; never below the
+    /// smallest along the span (the boundary: along ≤ here); a ground for
+    /// the checks 1 m above the one shown lowers them by 1 m and is named.
+    #[test]
+    fn clearance_here_as_the_checks() {
+        let mut m = crate::tests::synthetic();
+        let lines = Centrelines::of(&m);
+        let get = |c: &Measurement, name: &str| {
+            c.rows
+                .iter()
+                .find(|r| r.name == name)
+                .map(|r| r.value)
+                .unwrap_or_else(|| panic!("{name}: {c:?}"))
+        };
+        let shown = m.ground.clone().unwrap();
+        for case_name in ["everyday", "glaze ice"] {
+            let k = m
+                .cases
+                .iter()
+                .position(|c| c.case.name == case_name)
+                .unwrap();
+            // The case shown: the wires drawn (and picked) are its.
+            m.shown_cases = vec![k];
+            m.ensure_solved(k);
+            let mut smallest_change = f64::INFINITY;
+            for section in 0..2 {
+                let anchor = |f: f64| Anchor::Wire {
+                    section: m.line.sections[section].id.clone(),
+                    span: 0,
+                    fraction: f,
+                };
+                let all = measure(
+                    &m,
+                    &lines,
+                    Kind::Clearance,
+                    &[pick_of(&m, k, &anchor(0.5)).unwrap()],
+                    case_name,
+                );
+                let w = span_wire(&m, k, &anchor(0.5)).unwrap();
+                for f in [0.05, 0.25, 0.5, 0.75, 0.95] {
+                    let p = pick_of(&m, k, &anchor(f)).unwrap();
+                    let bare = p.wire.as_ref().unwrap().radius;
+                    if case_name == "glaze ice" {
+                        assert!(
+                            w.surface_radius > bare + 0.0127 - 1e-9,
+                            "{} {bare}",
+                            w.surface_radius
+                        );
+                    } else {
+                        assert!((w.surface_radius - bare).abs() < 1e-9);
+                    }
+                    let c =
+                        measure_with(&m, &lines, Kind::Clearance, &[p.clone()], case_name, false);
+                    let (v, s) = (
+                        get(&c, "vertical clearance here"),
+                        get(&c, "shortest to the ground here"),
+                    );
+                    // The old way: the bare radius on the ground shown.
+                    let low = p.wire.as_ref().unwrap().axes[0];
+                    let old = low[2] - bare - shown.height(low[0], low[1]).unwrap();
+                    let change = old - v;
+                    assert!(
+                        change >= w.surface_radius - bare + w.polyline_error - 1e-9,
+                        "{case_name} {f}: {old} {v}"
+                    );
+                    smallest_change = smallest_change.min(change);
+                    // The boundary: the smallest along the span is never
+                    // above the values here.
+                    assert!(
+                        get(&all, "smallest vertical along the span") <= v + 1e-9,
+                        "{f}"
+                    );
+                    assert!(
+                        get(&all, "smallest shortest along the span") <= s + 1e-9,
+                        "{f}"
+                    );
+                    assert!(s <= v + 1e-9);
+                }
+            }
+            eprintln!(
+                "{case_name}: here lower by at least {:.1} mm",
+                smallest_change * 1e3
+            );
+        }
+        // A ground for the checks 1 m above the one shown: 1 m less, named.
+        let (points, triangles) = shown.mesh();
+        let raised = ohl_terrain::Terrain::from_mesh(
+            points.iter().map(|p| [p[0], p[1], p[2] + 1.0]).collect(),
+            triangles
+                .iter()
+                .map(|t| [t[0] as u32, t[1] as u32, t[2] as u32])
+                .collect(),
+        )
+        .unwrap();
+        m.shown_cases = vec![0];
+        let case = m.cases[0].case.name.clone();
+        let p = pick_of(
+            &m,
+            0,
+            &Anchor::Wire {
+                section: m.line.sections[0].id.clone(),
+                span: 0,
+                fraction: 0.5,
+            },
+        )
+        .unwrap();
+        let before = measure(&m, &lines, Kind::Clearance, &[p.clone()], &case);
+        let height = measure(&m, &lines, Kind::Height, &[p.clone()], &case);
+        assert_ne!(m.surface_settings.active.as_deref(), Some("raised"));
+        m.check_surface = Some("raised".into());
+        m.check_ground = Some(Arc::new(raised));
+        let after = measure(&m, &lines, Kind::Clearance, &[p.clone()], &case);
+        let height_after = measure(&m, &lines, Kind::Height, &[p], &case);
+        for (b, a, name) in [
+            (&before, &after, "vertical clearance here"),
+            (&before, &after, "smallest vertical along the span"),
+            (&height, &height_after, "height above ground"),
+        ] {
+            assert!((get(b, name) - get(a, name) - 1.0).abs() < 1e-6, "{name}");
+        }
+        assert!(
+            get(&after, "shortest to the ground here")
+                < get(&before, "shortest to the ground here") - 0.5
+        );
+        for n in [&after.notes, &height_after.notes] {
+            assert!(
+                n.iter()
+                    .any(|n| n.starts_with("Ground: terrain surface \"raised\"")),
+                "{n:?}"
+            );
+        }
     }
 }
 

@@ -1381,6 +1381,20 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   Applies to*; the electric field's header naming the ground used; the
   menu path *Line › Sections › Electrical systems*; the jumpers' and
   the component load factors' NOT ON THE SAFE SIDE marks in full.
+  *Done 2026-12-07 (the tables' questions 18–23 of the help review and
+  the drawings' labels, decided 2026-12-07 as recommended; built, in
+  active development, not approved yet):* the string limits' hover texts
+  say they are checked by Checks › String checks; the Sections table's
+  **Value** carries its unit in each cell (kN, or m for a sag or
+  catenary constant; the other unit refused); the headers keep a unit's
+  case (kV) and show *name [unit]* everywhere (Ω, Ω·m, kN/m², Pa, N·m²
+  and the String library's and String shapes' sizes); after Apply a
+  target the line's solve misses beyond the rounding is said with the
+  value reached; *String builder…* instead of a glyph the fonts lack,
+  with a test that every text's glyphs are in the fonts; the drawings'
+  labels inside their drawings and off each other (41 fixed in 31
+  drawings), checked without a browser by `tools/check_svg_labels.py`
+  in `tools/check.sh`.
 - **U16. Terrain safe-side points of the help review** (questions 12,
   13, 16, 17 of batch D5a; decided 2026-12-06 as recommended). *Done
   2026-12-07 (built, in active development, not approved yet):* the
@@ -1390,7 +1404,13 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   one datum, when asked), warning when a file names none (kept in the
   cloud's notes); surface imports warn the same, report overlapping
   triangles and refuse those more than 1 cm apart; the LAS export's
-  rectangle said in its window. **Left:** a cell option *highest* or
+  rectangle said in its window. *Done 2026-12-07 (follow-ups, decided
+  2026-12-07 as recommended):* the measuring tools' values **here**
+  (Height above ground, Clearance at a point) take the ground the checks
+  use and the wire's radius as solved (iced) less the polyline's bound,
+  as the checks do, naming the ground with its note; the thermal
+  clearance window names its ground the same way and reads the checks'
+  surface before its run. **Left:** a cell option *highest* or
   *median* for a ground the checks use (the lowest point per cell stays
   the default, said NOT ON THE SAFE SIDE); reading a LandXML file's own
   coordinate system (`CoordinateSystem`) instead of the warning.

@@ -393,7 +393,7 @@ impl Workspace {
                 ("weight", "Its entry's"),
                 ("wind area", "Its entry's"),
                 ("compression", "The push it may take (none: tension only)"),
-                ("limits", "Rated load and swings: its entry's (kept, not checked by OpenOHL)"),
+                ("limits", "Rated load and swings: its entry's (checked by Checks › String checks)"),
                 ("counterweight", "A weight hanging at its wire point"),
                 ("description", "What it is, in words"),
                 ("", ""),
