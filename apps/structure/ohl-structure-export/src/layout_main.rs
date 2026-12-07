@@ -248,6 +248,12 @@ struct RunArgs {
     /// an end left for a hand detail.
     #[arg(long)]
     no_tilted_built_up_holds: bool,
+    /// O44 L34 (question 58; measured, off by default): an end whose
+    /// bolted leg's back faces away from the flange's outer face, at most
+    /// 20° off and leaving over the toe, tried on the flange's inner face
+    /// (a framing eccentricity, said NOT ON THE SAFE SIDE in the notes).
+    #[arg(long)]
+    back_to_inner_face: bool,
     /// O44 L34 (measured, off by default): a plate grown along the member
     /// it lies on for its holding bolts may be wider than the plate as
     /// planned where the bolts are — past the flange's heel on an outer
@@ -425,6 +431,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         bent_built_up: !a.no_bent_built_up,
         astride_face: !a.no_astride_face,
         tilted_built_up_holds: !a.no_tilted_built_up_holds,
+        back_to_inner_face: a.back_to_inner_face,
         hold_grown_wide: a.hold_grown_wide,
         short_grown: a.short_grown,
         turns_without_growth: !a.turns_with_growth,

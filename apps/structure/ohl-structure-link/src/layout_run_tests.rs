@@ -2724,3 +2724,31 @@ fn the_growth_is_weighed_by_the_runs_guard() {
         whole(&off)
     );
 }
+
+/// (O44 L34, question 58, [`LayoutSettings::back_to_inner_face`]) An end
+/// whose leg's back faces away from the flange's outer face tried on the
+/// inner face: off by default; with it on the invented tower is laid out
+/// the same run after run, and every end so seated is said NOT ON THE SAFE
+/// SIDE (printed: how many).
+#[test]
+fn an_end_with_its_back_away_is_tried_on_the_inner_face() {
+    assert!(!LayoutSettings::default().back_to_inner_face);
+    let text = tall();
+    let on = LayoutSettings {
+        back_to_inner_face: true,
+        ..settings()
+    };
+    let r = run(&text, &on, None, false);
+    assert_eq!(run(&text, &on, None, false).text, r.text);
+    let said: Vec<&String> = r
+        .joints
+        .iter()
+        .flat_map(|o| o.plan.notes.iter())
+        .filter(|n| n.contains(crate::joint_layout::BACK_INNER_NOTE))
+        .collect();
+    assert!(said.iter().all(|n| n.contains("NOT ON THE SAFE SIDE")));
+    eprintln!(
+        "back_to_inner_face on the invented tower: {} end(s) seated on the inner face",
+        said.len()
+    );
+}
