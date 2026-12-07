@@ -34,6 +34,7 @@ mod windows;
 pub(crate) use clearance_panel::*;
 pub(crate) use edits::*;
 use menu_bar::*;
+#[cfg(test)]
 pub use object_windows::ANGLES_HELP;
 pub(crate) use object_windows::*;
 pub(crate) use settings_windows::*;
