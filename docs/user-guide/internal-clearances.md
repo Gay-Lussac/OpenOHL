@@ -81,7 +81,8 @@ Earth wires have no voltage: they are never checked.
 
 *The rule's reach: the conductor is measured only this far from its clamp,
 in plan along the wire. Keep it at least as long as the body reaches from
-any clamp in plan ([theory › The reach along a span](../theory/internal-clearances.md#the-reach-along-a-span)).*
+any clamp in plan, plus the required distance; shorter, the results say
+so per structure ([theory › The reach along a span](../theory/internal-clearances.md#the-reach-along-a-span)).*
 
 ### 4. Measured to the members and the grounded fittings
 
@@ -161,7 +162,7 @@ footer says why, until it is set.
 | **Voltages** | kV | none ticked: every voltage | the line's voltages | only the parts of these nominal voltages | none | [Rules](../theory/internal-clearances.md#rules) |
 | **Insulation** | — | any insulation | any, low only, high only | *low* / *high only*: only the parts of systems of that level; a circuit that only rules of the other level take is **NOT CHECKED**, said in the results | none | [Rules](../theory/internal-clearances.md#rules) |
 | **Parts** | ticks | all four ticked | conductors, jumpers, string ends, shapes | the parts measured | fewer parts: a little faster | [What is measured](../theory/internal-clearances.md#what-is-measured) |
-| **Reach [m]** (with *conductors*) | m | 20 | 1–200 | how far along each span from its clamp, in plan, the conductor is measured; shorter: the conductor farther out is not checked (**not on the safe side** where the body reaches farther; not said) | none worth noting | [The reach along a span](../theory/internal-clearances.md#the-reach-along-a-span) |
+| **Reach [m]** (with *conductors*) | m | 20 | 1–200 | how far along each span from its clamp, in plan, the conductor is measured; shorter: the conductor farther out is not checked — where a member lies farther from a clamp in plan than the reach less the required distance, **NOT ON THE SAFE SIDE**, said per structure in the results with the reach that covers it | none worth noting | [The reach along a span](../theory/internal-clearances.md#the-reach-along-a-span) |
 | **Distance** | m | 0 (to set) | one value, a table by voltage, or a base plus an amount per kV | the distance to keep | none | [Rules](../theory/internal-clearances.md#rules) |
 | **With wind** | tick, m | off | as *Distance* | ticked: a distance of its own in the cases with wind (pressure above 0); off: the distance in every case | none | [Rules › With wind](../theory/internal-clearances.md#rules) |
 
@@ -288,10 +289,11 @@ On the safe side ([theory](../theory/internal-clearances.md#distances)):
 Not on the safe side, and said in the results each time it applies:
 
 - **Members without a known section** are measured to their centre
-  line: their size is left out (*… members to the members' centre lines:
-  their size not counted — on the unsafe side*, per structure; *To:
-  centre line* on the row). Give their sections a profile in the section
-  library.
+  line: their size is left out (*NOT ON THE SAFE SIDE: T3: 12 of 340
+  members measured to their centre lines, their size not counted, so the
+  real distances can be smaller; give their sections a profile*, per
+  structure; *To: centre line* on the row). Give their sections a profile
+  in the section library.
 - **Strings without shapes**: their fittings' size (clamps, horns, yokes)
   is not counted, the conductor measured from its clamp (*NOT ON THE
   SAFE SIDE: T3: 4 string(s) without volumes …*). Give their insulator
@@ -306,8 +308,12 @@ Not on the safe side, and said in the results each time it applies:
   the engineer's to justify (a code's least, e.g. 300 Pa, as **Least
   pressure** holds it; [theory](../theory/internal-clearances.md#wind-study-at-a-structure)).
 - **A reach shorter than the body**: the conductor beyond the reach is
-  not checked, and this is not said. Keep the reach at least as long as
-  the body reaches from any clamp in plan
+  not checked; where a member lies farther from a clamp in plan than the
+  reach less the required distance, said per structure and rule (*NOT ON
+  THE SAFE SIDE: T3: members up to 14.20 m from a conductor's clamp in
+  plan, which with the required 3.50 m is more than the reach of "rule"
+  (15 m): … a reach of at least 17.7 m covers them*). Keep the reach at
+  least that long
   ([theory](../theory/internal-clearances.md#the-reach-along-a-span)).
 - The way the shapes sit on a solved string is approximate (no twist or
   bending of the string; the strings of a double assembly parallel):

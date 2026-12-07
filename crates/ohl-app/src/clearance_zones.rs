@@ -916,7 +916,7 @@ impl ZoneWindow {
                     // Rarely changed: folded (check pages' guidelines).
                     let model_guide = check_ui::model_section(ui, footer, 5, |ui| {
                         self.method_ui(ui);
-                        self.search_ui(ui);
+                        self.search_ui(ui, model);
                         help::heading(ui, "These options", "clearances-model")
                     });
                     guide = guide.or(model_guide.flatten());
@@ -1073,8 +1073,9 @@ impl ZoneWindow {
     }
 
     /// *Ignore LiDAR points farther than* (in 5 Model): how far from the
-    /// wires the points are read.
-    fn search_ui(&mut self, ui: &mut egui::Ui) {
+    /// wires the points are read; below what a rule needs, said beside it
+    /// (decided 2026-12-06: NOT ON THE SAFE SIDE, the distance kept).
+    fn search_ui(&mut self, ui: &mut egui::Ui, model: &Model) {
         ui.horizontal(|ui| {
             let mut limited = self.zone.search.is_some();
             if ui
@@ -1108,6 +1109,18 @@ impl ZoneWindow {
                  distance reads fewer points: faster, never a different clearance within it.",
             );
         });
+        if let Some((needed, name)) = zone::search_short(
+            &self.zone,
+            &self.rules,
+            &line_voltages(model),
+            zone::line_top(&model.line),
+        ) && let Some(search) = self.zone.search
+        {
+            ui.colored_label(
+                ui.visuals().warn_fg_color,
+                egui::RichText::new(zone::search_note(search, needed, &name)).small(),
+            );
+        }
     }
 
     /// The vertical zone's width and depth.
