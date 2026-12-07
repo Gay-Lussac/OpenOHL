@@ -28,6 +28,12 @@ use ohl_session::working_set::{ExtentSummary, Pick, RouteDetail, WorkingSetSpec}
 
 use crate::remote::{JoinEvent, Remote};
 
+/// The manual's section of the Join a network window (the help pages'
+/// guidelines § 1: every window opens its own section).
+pub const JOIN_GUIDE: (&str, &str) = ("user-guide/working-set", "the-join-a-network-window");
+/// The manual's section of File › Working set.
+pub const WORKING_SET_GUIDE: (&str, &str) = ("user-guide/working-set", "the-working-set-window");
+
 /// What a desktop joined to a network keeps beside its replica.
 #[derive(Default)]
 pub struct NetState {
@@ -578,6 +584,7 @@ impl JoinNetworkWindow {
             .resizable(true)
             .default_width(780.0)
             .show(ctx, |ui| {
+                crate::help::guide_button(ui, "Join a network", JOIN_GUIDE);
                 ui.horizontal_top(|ui| {
                     ui.vertical(|ui| {
                         ui.set_width(390.0);
@@ -1029,6 +1036,7 @@ pub fn working_set_window(ctx: &egui::Context, remote: &mut Remote) -> Option<(S
         .open(&mut open)
         .default_width(460.0)
         .show(ctx, |ui| {
+            crate::help::guide_button(ui, "Working set", WORKING_SET_GUIDE);
             if let Some(why) = closed.as_ref() {
                 crate::menu::error_label(ui, format!("disconnected: {why}"));
                 if n.rejoin.is_some() {

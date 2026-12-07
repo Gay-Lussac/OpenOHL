@@ -472,6 +472,7 @@ terrain (32) and drawings (20) if two can run at once.
 | Plans & sheets › Plan set… | Its *How it works: user guide ↗* opened the plans' section of Drawings instead of its own section *Plan sets* | yes: `PlansWindow::guide`, test `each_plan_window_opens_its_section_of_the_manual` |
 | Every `("user-guide/…", "anchor")` pair and `open_section("user-guide/…", "anchor")` in the three applications | Not checked by the link check (only `help::heading` in files with a `GUIDE` was) — all 31 resolve today | guarded: `tools/check_doc_links.py` checks them now |
 | Edit on a string, a section, a jumper, an alignment point, a span point, a spacer, a LiDAR point (D4) | Their *user guide ↗* opened the general section *Edit* (or the Add tool's section) instead of the window's own subsection | yes: `Form::guide`, test `each_object_window_opens_its_own_section` |
+| OHL-Server's Invite a user, Invitation, Let a connection go, Change a setting, Import a line, Library change, Update library pins, Stop the server (V1) | Their *User guide ↗* opened their page's general section (Users and groups, Sessions, Settings, Lines, Libraries, Host mode) instead of the window's own | yes: each window its own section; the anchors in `tests/start_page.rs` and the link check (the pairs now written out in the code) |
 
 No other help entry opens a page or section that does not exist: the
 check windows', the tools', the joint windows' and the admin app's are
@@ -586,3 +587,51 @@ review.
     the structures, not a band along the spans: an angled line exports
     far more than needed. *Recommendation*: keep it (simple and never
     too little), say it in the window's note.
+
+### From the network windows (batch V1)
+
+No safe-side gap was found: the network's context wires are a drawing
+never used by a check, and every check on a working set or an offline
+file says NOT ALL CHECKED for what it did not pull in
+([theory](../theory/scoped-checks.md)). The questions are about work
+that can be lost or rights shown wrongly.
+
+V1-1. **Hosting stops without asking.** While OHL-Design hosts a
+    project, File › Open, Close, New project, the example and quitting
+    stop the server at once: every user is let go, and an edit of
+    theirs the server had not answered is lost. OHL-Server asks first
+    (*Stop the server*, naming who is connected). *Recommendation*: ask
+    the same in OHL-Design, naming who is connected; Escape keeps
+    hosting. (Said on the page now.)
+V1-2. **The Roles page on a network.** It shows the project file's three
+    roles (viewer, designer, admin) even when joined to a network's
+    server, where the network's roles and assignments decide.
+    *Recommendation*: on a network, the page says that the network's
+    rights decide, names the user's assignments (the server's *explain*
+    answers it) and hides the project file's table. (Said on the page
+    now.)
+V1-3. **The joined copy is replaced at every join.** File › Join a
+    server writes the project into OHL-Design's folder of joined
+    projects, one file per server and user, and replaces it at the next
+    join; Join a network does the same per line. Work done in that file
+    offline (opened with File › Open) is lost without a word.
+    *Recommendation*: before replacing it, keep a file that holds
+    revisions or changes the server does not have under a dated name and
+    say so; the offline way stays the bundle. (Said on the pages now.)
+V1-4. **The Working set window's note says "(phase 10)"**: *neighbours
+    beyond it … are not pulled in yet (phase 10)* — phase 10 is built on
+    the server; it is the desktop's check windows that do not pull them
+    in. *Recommendation*: "the check windows here do not pull them in
+    (NOT ALL CHECKED, said); the network's own checks do".
+V1-5. **Delete a saved working set** (Join a network) deletes at once,
+    without asking. Only the saved name and its picks go, never anything
+    of the line. *Recommendation*: keep it (said on the page).
+V1-6. **Import bundle is described twice**: the new section
+    [The Import bundle window](../user-guide/offline-working-set.md#the-import-bundle-window)
+    and a paragraph of Versions' *Offline work* (batch D7's page).
+    *Recommendation*: D7's paragraph keeps the command line and links to
+    the window's section.
+V1-7. **Host this project has no address field** (it listens on every
+    network of the computer; `ohl serve --bind` chooses one).
+    *Recommendation*: keep it (the port and the firewall decide who
+    reaches it); said on the page.

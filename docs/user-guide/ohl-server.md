@@ -86,13 +86,41 @@ network serve` ([deployment](server-deployment.md)) and connect to it.
 
 ![Host mode: the database looked at before the start](../images/ohl-server/ohl-server-host-form.png)
 
-Closing (the window's close button, or **Stop the server…**):
+**The form** (left half of the start page), top to bottom — every field
+text, each with its **(?)**; **nothing of it is saved**:
+
+| Field | Default | What it is — what changes |
+|---|---|---|
+| **Database** | empty | The connection string (`host=… dbname=… user=…` or `postgresql://…`), as `ohl network serve --database` takes it. Required. |
+| **Password file** | empty | A file holding the database's password (empty: none, or in the string). The password is never shown or kept. |
+| **TLS** | empty | `disable`, `require`, `verify-ca` or `verify-full` (empty: the string's, else the default). A database on another host is reached with TLS only ([security](server.md#security-sign-in-and-backups-phase-13-in-active-development)). |
+| **CA file** | empty | The database's CA (PEM), for `verify-ca` / `verify-full`. |
+| **Listen on** | `0.0.0.0:4433` | The address and UDP port (QUIC) the server listens on; its invitations name it. |
+| **Keys file** | empty | Keeps the personal invitations' key: with it, invitations survive a restart; empty, every invitation handed out stops working at the next start. |
+| **Backup folder** | empty | Where Operations › Backups writes (empty: no backups from the app). |
+| **Admin** | empty | You: a network admin of this database (the app signs in as you). |
+| **First network admin (only while the network has none)** | off | Makes **Admin** the network's first admin (as `ohl network rights bootstrap`, audited); refused once the network has one. |
+| **Look at the database** | | Reads the database without starting: its schema and its network admins (below the buttons; red when it cannot). |
+| **Host** | | Starts the server (*reading every line…*) and signs in to it. Red under the buttons when it cannot (the database unreachable, a migration refused without a recent backup). |
+
+### The Stop the server window
+
+Closing the app (its close button) or **Stop the server…** (top bar, host
+mode) asks first:
 
 ![Closing in host mode names who is connected](../images/ohl-server/ohl-server-closing.png)
 
-**Stop the server and close** lets every user go (they keep their
-offline work and join again once a server runs); **Cancel** keeps it
-running. The question never takes Enter.
+| Control or line | What it does |
+|---|---|
+| The sentence, **(?) more**, **User guide ↗** | Says that closing stops the server and lets every user go; **User guide ↗** opens this section. |
+| *Nobody else is connected.* / *N other connection(s):* and their list | Who is let go: each user and what they follow. |
+| **Stop the server and close** | Lets every user go (they keep their offline work and join again once a server runs), stops the server and closes the app. |
+| **Cancel** (or Escape, or the window's ✕) | Keeps it running. The question never takes Enter. |
+
+What is kept: every change the server accepted is in the database
+already; nothing of the app's own is lost. An edit a user sent that the
+server had not answered when it stopped is not in the database: they
+make it again.
 
 ## Connect mode
 
@@ -106,8 +134,41 @@ running. The question never takes Enter.
    OHL-Design's [sign-in](sign-in.md). The invitation then only names the
    server (its address and certificate).
 
+| Field or button | Default | What it does |
+|---|---|---|
+| **Invitation** | empty | `ohl://address/code/fingerprint`: the server's address, your access code, the server's certificate (only that server is talked to). With **Sign in…** its code is not used. |
+| **User** | empty | Your user name on the network. |
+| **Connect** | | Joins with the invitation (*joining…*). Greyed while a start, a join or a sign-in runs. |
+| **Sign in…** | | Your organisation's sign-in in your browser (*waiting for the browser…*, with **Cancel**); the token stays in memory only. |
+
 A server older than the admin messages is said ("update the server");
-the app connects to nothing else.
+the app connects to nothing else. A user who neither manages rights nor
+maintains a library is refused (and the refusal is audited).
+
+### The connection
+
+![The connection ended: the red line "The connection ended: the server stopped" at the bottom, with Connect again and Back to the start page](../images/ohl-server/ohl-server-connection-ended.png)
+
+The **top bar** says how you are connected — *Connected to ADDRESS as
+USER*, *Hosting on ADDRESS — signed in as USER* — with **Disconnect**
+(connect mode), **Stop the server…** (host mode) and the app's **User
+guide ↗**. The **bottom line** says what the server answered last (red
+when refused), and a spinner per request waiting.
+
+When the connection ends (the server stopped, the network dropped, you
+were let go), the bottom says *The connection ended: WHY*; the pages
+show what was read last and nothing can be changed until you connect
+again. Two buttons come:
+
+- **Connect again**: joins again as you joined last (the same invitation
+  or sign-in), on the page you were on.
+- **Back to the start page**: leaves it.
+
+**When your own rights change** (someone changed an assignment of yours,
+or an import added you to a line) the server lets your connection go;
+the app joins again by itself within 10 s, on the same page. Nothing you
+typed in a window that was open is sent: what the server had not
+answered is not done — look, and do it again.
 
 ## Overview
 
@@ -170,6 +231,17 @@ groups) to keep them out. Your own connection is not let go here.
 
 ![Sessions](../images/ohl-server/ohl-server-sessions.png)
 
+#### The Let a connection go window
+
+![The Let a connection go window: "bob's connection 7 is let go; they are shown why.", its (?) more and User guide buttons, the Reason field holding "the server restarts at 18:00", and the buttons Let go and Cancel](../images/ohl-server/ohl-server-let-go.png)
+
+| Control | Default | What it does |
+|---|---|---|
+| The sentence, **(?) more**, **User guide ↗** | | Whose connection goes; they may join again at once (disable the user to keep them out); **User guide ↗** opens this section. |
+| **Reason** | empty | Required: shown to the user and kept in the audit. |
+| **Let go** | | Closes that connection (greyed until a reason is typed: *Say why first*). The user's edits the server had not answered are not done. |
+| **Cancel** (Escape) | | Nothing happens. |
+
 ### Settings
 
 **start** settings are the server's start options (its command line or
@@ -180,6 +252,17 @@ are the network's own (`ohl network setting`, today
 the server checks the value and keeps the change in the audit).
 
 ![Settings](../images/ohl-server/ohl-server-settings.png)
+
+#### The Change a setting window
+
+![The Change a setting window: "The network's backup_max_age_hours changed.", its (?) more and User guide buttons, the Value field holding 48, and the buttons Change and Cancel](../images/ohl-server/ohl-server-change-setting.png)
+
+| Control | Default | What it does |
+|---|---|---|
+| The sentence, **(?) more**, **User guide ↗** | | Which network setting changes (kept in the database, in the audit; network admins only); **User guide ↗** opens this section. |
+| **Value** | the setting's value now (empty while it is the default) | Its new value. `backup_max_age_hours`: hours (24 by default) a backup may be old for a migration to start — a larger value lets a migration run on an older backup, so more work since that backup is at risk if the migration fails. The server checks the value and refuses one it cannot take. |
+| **Change** | | Sets it (greyed while empty: *A value first*). |
+| **Cancel** (Escape) | | Nothing changes. |
 
 ## Map
 
@@ -264,14 +347,41 @@ connected, their groups. Network admins change them; others see the list
    user is refused from now on, and they are let go if connected.
 3. **Disable…** / **Enable…**: a disabled user has no rights at all and
    is let go.
-4. **Groups**: add a group, add or take out members, delete a group
-   (with its assignments).
+4. **Groups** (a role given to a group reaches every member): a name and
+   **Add group…**; pick a *user…* and **Add** to make them a member, **✕**
+   takes one out; **Delete group…** removes the group with its
+   assignments.
 
 Each change goes through [what changes](#what-changes) first.
 
 ![Users and groups](../images/ohl-server/ohl-server-users.png)
 
+### The Invite a user window
+
+![The Invite a user window: the sentence and its (?) more and User guide buttons, Name dora, Display name empty, Valid 30 d, and the buttons Invite and Cancel](../images/ohl-server/ohl-server-invite.png)
+
+**Invite a user…** (network admins) opens it.
+
+| Control | Unit | Default | Range | What it does |
+|---|---|---|---|---|
+| The sentence, **(?) more**, **User guide ↗** | | | | A user is added to the network — **no rights until assigned** — and their personal invitation made; **User guide ↗** opens this section. |
+| **Name** | text | empty | not empty | Their user name, as they sign in. |
+| **Display name** | text | empty | optional | The name shown beside it. |
+| **Valid** | days | 90 | 1–3 650 | How long the invitation works; after it the user needs a new one (**Reissue invitation**) or the organisation's sign-in. |
+| **Invite** (Enter) | | | | Adds the user and makes the invitation; the [Invitation window](#the-invitation-window) shows it. Greyed until a name is typed (*A name first*). In the audit. |
+| **Cancel** (Escape) | | | | Nothing changes. |
+
+### The Invitation window
+
 ![An invitation, shown once](../images/ohl-server/ohl-server-invitation.png)
+
+| Control or line | What it does |
+|---|---|
+| The sentence, **(?) more**, **User guide ↗** | Whose personal invitation it is; it is **shown once and kept nowhere by this app** — anyone holding it signs in as that user: treat it like a password. **User guide ↗** opens this section. |
+| The invitation | `ohl://…`, to select or copy. |
+| *Valid until DATE (UTC).* / *Valid until reissued.* | When it stops working. |
+| **Copy** | Puts it on the clipboard. |
+| **Close** (Escape) | Closes the window; the invitation cannot be shown again — reissue one if it was lost (the old one then stops working). |
 
 ### Identities
 
@@ -279,7 +389,7 @@ For a server with the organisation's identity provider (OIDC, `--oidc-*`):
 each provider's subject signs in as the network user it is mapped to; a
 subject mapped to nobody is refused. Network admins only.
 
-1. Type the **Issuer** (exactly the server's `--oidc-issuer`) and the
+1. Type the **Issuer** (exactly as the server's `--oidc-issuer`) and the
    **Subject** (the ID token's `sub`), pick the **user**.
 2. **Map…**, then [what changes](#what-changes) and **Save**.
 3. **Unmap…** beside a row: that subject no longer signs in.
@@ -305,8 +415,9 @@ Who holds which role where: a user or a group × a role × a scope, down
 to a single object or library entry. Default deny: nothing is allowed
 that no assignment gives. A **deny** is set by network admins only.
 
-1. **Who**: a user or a group. **Role**. **Deny** (network admins).
-   **Note** (kept with the assignment).
+1. **Who**: a user or a group. **Role**: its permissions are given (or,
+   with deny, denied) on the scope. **Deny** (network admins). **Note**
+   (kept with the assignment).
 2. **Scope**: **Whole network** (network admins), or in the tree —
    network › line › route › structure (a route's structures are asked
    for when it is opened) — or in the **Libraries** list (kind › file ›
@@ -336,6 +447,16 @@ nothing changes.
 
 ![What changes, before saving](../images/ohl-server/ohl-server-what-changes.png)
 
+The window is titled **Change the rights**:
+
+| Control or line | What it does |
+|---|---|
+| *To DO WHAT.*, **(?) more**, **User guide ↗** | The change in words; what changes is worked out on a copy, nothing saved; **User guide ↗** opens this section. |
+| The count in bold, the notes | Who gains and who loses, counted; the notes. A spinner until the server answered. |
+| Per user: **+** each permission gained (green), **−** each lost (red), with its scope | Each user's gains and losses, in a box that scrolls. |
+| **Save** | Saves the change; the server decides again by your rights. Greyed until the answer came (*What changes comes first*). In the audit. A user whose rights changed is let go and joins again. |
+| **Cancel** (Escape) | Nothing changes. |
+
 ## See as user
 
 What a user sees: the server's own filter, as both you and they may (an
@@ -349,7 +470,8 @@ and the routes they see. **on the map** shows only the routes they see. Each loo
 
 Why the user picked above may or may not do something (as `ohl network
 rights explain`): pick the permission and the target — the network, a
-line, or an object of it (its kind and id) — then **Explain**. The
+line, or an object of it: **Kind** (an object kind — structure,
+section…; empty: the line whole) and **Id** — then **Explain**. The
 answer names the assignments granting and denying it there (their
 numbers, as on the Assignments page) and notes a user who is not active
 or a permission that needs *see*. Only about what you may see yourself;
@@ -367,7 +489,8 @@ editing it; shown to who manages rights on its line). **On the map**
 centres the map on it. The first 5000 are listed; the count is always
 whole.
 
-**Twin towers**: pick a line and a distance (0.5 m, the import's), then
+**Twin towers**: pick a line and the distance **within** (the plan
+distance, m: 0.5 m by default, the import's; 0.01–50 m), then
 **Find twins**: its towers within that distance of another line's tower
 of the same type — likely one tower in two models. They are **shown,
 never merged** (twins stay as they are, decided 2026-11-25). Only
@@ -417,6 +540,27 @@ and when the connection ends. Both are in the audit.
 |---|---|
 | ![](../images/ohl-server/ohl-server-lines.png) | ![](../images/ohl-server/ohl-server-import.png) |
 
+### The Import a line window
+
+![The Import a line window: "exported.ohl sent to the server and imported as a new line.", its (?) more and User guide buttons, Code COPY1, Name "a copy", Twins within 0.5 m, and the buttons Import and Cancel](../images/ohl-server/ohl-server-import-form.png)
+
+**Import a line…** (network admins), after a project file was picked,
+opens it.
+
+| Control | Unit | Default | Range | What it does — what changes |
+|---|---|---|---|---|
+| The sentence, **(?) more**, **User guide ↗** | | | | Which file goes to the server; its current state comes in (its history stays in the file), ids another line has are renamed `CODE-id`, twin towers are listed, never merged; **User guide ↗** opens this section. |
+| **Code** | text | the file's name, upper case (letters, digits, `-`, `_`; 32 at most) | not empty, a code no line has | The new line's code. |
+| **Name** | text | empty: the file's line's name | | The new line's name. |
+| **Twins within** | m | 0.5 | 0–50 | How near (in plan) a tower of the new line must be to another line's tower of the same type to be listed as its twin — likely one tower in two models. A larger distance lists more pairs; none is merged. |
+| **Import** | | | | Sends the file and imports it (progress at the bottom; the report on the Lines page). Greyed until a code is typed (*A code first*). In the audit. |
+| **Cancel** (Escape) | | | | Nothing is sent. |
+
+What is kept, and what can be lost: the import adds a **new** line —
+no line already on the network is changed. The file's users join with
+an assignment on the new line; **the connections whose rights changed
+are let go** and join again (above).
+
 ## Libraries
 
 The network's libraries (phase 9), as you may see them:
@@ -455,6 +599,36 @@ then moves them as one logged command of the line.
 | A refusal says why | Update library pins: the proposal |
 |---|---|
 | ![](../images/ohl-server/ohl-server-refuse.png) | ![](../images/ohl-server/ohl-server-pins.png) |
+
+### The Library change window
+
+Every library change of the list above opens it (the left picture:
+**Refuse…**), titled by what it does — *To grant …*, *To refuse …*,
+*To release …*, *To withdraw …*, *To restore …*, *To lock / unlock …*.
+
+| Control | Shown for | Default | What it does |
+|---|---|---|---|
+| The sentence, **(?) more**, **User guide ↗** | every change | | What changes; the server decides (maintainers of the kind; a grant by a maintainer who did not ask) and keeps it in the audit. **User guide ↗** opens this section. |
+| **Why** | Refuse | empty | Required: its requester is shown it. |
+| **Tag** and **Notes** | Release | empty | The release's name (`R2`, `2026-12…`; required) and what changed. |
+| **Note** | Grant, Withdraw, Lock / Unlock | empty | Kept in the audit (optional). |
+| **Grant**, **Refuse**, **Release**, **Withdraw**, **Restore**, **Lock** or **Unlock** | | | Carries it out. Greyed while what is required is empty (*Fill in what is asked*). |
+| **Cancel** (Escape) | | | Nothing changes. |
+
+What changes for the lines: a **release** changes no line until its pins
+are updated; a **withdrawn** entry stays for the lines that use it, with
+no new use; a **locked** kind takes no change until unlocked.
+
+### The Update library pins window
+
+**Update library pins…** beside a line opens it (the right picture).
+
+| Control or line | What it does |
+|---|---|
+| *Line L's library files moved to the latest releases.*, **(?) more**, **User guide ↗** | A proposal first, nothing saved; **User guide ↗** opens this section. |
+| The proposal (a box that scrolls) | Per kind from which release to which, the files and entries that change, those the line uses, the routes that go out of date, the line's own files kept. *Nothing to update.* when the pins are the latest. *You may not: WHY* in red when your rights do not allow it. |
+| **Update the pins** | Moves them as **one logged command of the line**; the routes using what changed are **marked out of date** (their results must be computed again). Greyed when there is nothing to update or it is not yours (*Nothing to update, or not yours to update*). |
+| **Cancel** (Escape) | Nothing changes. |
 
 ## Audit
 

@@ -996,9 +996,6 @@ impl App {
         let mut open = true;
         let mut close = escape;
         let mut keep = None;
-        let help = |section: &'static str| {
-            move || crate::help::open_section("user-guide/ohl-server", section)
-        };
         match w.clone() {
             Window::Library(mut a) => {
                 egui::Window::new("Library change")
@@ -1011,7 +1008,12 @@ impl App {
                             "The server decides it (maintainers of the kind; a grant by a \
                              maintainer who did not ask) and keeps it in the audit.",
                             "library",
-                            help("libraries"),
+                            || {
+                                crate::help::open_section(
+                                    "user-guide/ohl-server",
+                                    "the-library-change-window",
+                                )
+                            },
                         );
                         let ok = match &mut a {
                             LibraryAction::Refuse { note, .. } => {
@@ -1077,7 +1079,12 @@ impl App {
                              logged command of the line; the routes using what changed are marked \
                              out of date.",
                             "pins",
-                            help("libraries"),
+                            || {
+                                crate::help::open_section(
+                                    "user-guide/ohl-server",
+                                    "the-update-library-pins-window",
+                                )
+                            },
                         );
                         let plan = c.data.pins.as_ref().filter(|p| p.line == line);
                         match plan {
@@ -1138,7 +1145,12 @@ impl App {
                              line has are renamed CODE-id; twin towers are listed, never merged. \
                              Network admins only; in the audit.",
                             "import",
-                            help("lines"),
+                            || {
+                                crate::help::open_section(
+                                    "user-guide/ohl-server",
+                                    "the-import-a-line-window",
+                                )
+                            },
                         );
                         egui::Grid::new("import").num_columns(2).show(ui, |ui| {
                             tw::label(ui, "Code", "The new line's code (letters, digits, - and _)");
@@ -1191,7 +1203,12 @@ impl App {
                             "A network setting (ohl network setting): kept in the database, in the \
                              audit. Network admins only.",
                             "setting",
-                            help("settings"),
+                            || {
+                                crate::help::open_section(
+                                    "user-guide/ohl-server",
+                                    "the-change-a-setting-window",
+                                )
+                            },
                         );
                         tw::label(ui, "Value", "Its new value");
                         ui.text_edit_singleline(&mut value);

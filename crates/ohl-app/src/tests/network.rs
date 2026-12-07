@@ -461,6 +461,28 @@ fn offline_working_set_window_on_a_local_network() {
         .with_size(egui::vec2(1100.0, 800.0))
         .build_eframe(|_| App::with_model(m, None));
     harness.run_steps(2);
+    // File › Working set, open on joining: its user guide ↗ opens its own
+    // section (the help review's batch V1); with OHL_SHOTS its picture.
+    harness.run_steps(4);
+    super::network_windows::opens(
+        &mut harness,
+        "Working set",
+        crate::network_window::WORKING_SET_GUIDE,
+    );
+    if let Ok(shots) = ohl_core::env::var("OHL_SHOTS") {
+        assert_eq!(crate::files::user(), "tester", "made with USER=tester");
+        harness.input_mut().events.push(egui::Event::PointerGone);
+        harness.run_steps(2);
+        let image = harness.render().unwrap();
+        let ppp = image.width() as f32 / 1100.0;
+        let image = match super::tool_shots::window_rect(&harness, "Working set") {
+            Some(rect) => super::tool_shots::crop(&image, rect, ppp),
+            None => image,
+        };
+        image
+            .save(format!("{shots}/working-set-window.png"))
+            .unwrap();
+    }
     fn window(a: &mut App) -> &mut OfflineWindow {
         a.ready()
             .unwrap()
