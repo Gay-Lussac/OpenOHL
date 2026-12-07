@@ -52,6 +52,18 @@
 //! wire's polyline and each other wire of the same span (segment against
 //! segment, exact), less both wires' outer radii — the jumped wire's
 //! bare, the other's iced — and the polylines' error bounds.
+//!
+//! **The neighbouring spans** (decided 2026-12-06): each other wire of a
+//! span sharing one structure with the jumping span (the next span's
+//! phases and earth wires near that structure) is measured the same way,
+//! and listed when the jump brings the two closer than before (by
+//! [`NEXT_CLOSER`] or more); one whose closest place the jump leaves where
+//! it was (at the shared structure, where the rise is nil) is counted in
+//! the notes, with those closer than required already as iced — that
+//! clearance is the wires' at the structure, not the jump's, and the
+//! clearance checks between wires measure it. Another line's wires, the jumpers and
+//! the structures are not measured (NOT ON THE SAFE SIDE, said in every
+//! result: [`NOT_MEASURED_NOTE`]).
 
 use std::collections::BTreeSet;
 
@@ -76,6 +88,24 @@ fn default_factor() -> f64 {
 /// static displacement) — an upper bound from mechanics, conservative,
 /// not a published factor; awaiting a decision (2026-11-02).
 pub const DEFAULT_FACTOR: f64 = 2.0;
+
+/// Said in every result (decided 2026-12-06): what the jump is not
+/// measured against.
+pub const NOT_MEASURED_NOTE: &str = "NOT ON THE SAFE SIDE: the jump is measured against the \
+    other wires of its span and of the two neighbouring spans only — not against another line's \
+    wires, the jumpers or the structures (crossarms, strings). A jumping wire can come closer to \
+    one of them, and that clearance is not measured: where one is near, check the span's Jump \
+    [m] against its distance by hand.";
+
+/// The note on a rule using the default rebound factor (decided
+/// 2026-12-06: kept, said in the results).
+pub fn default_factor_note(rule: &str) -> String {
+    format!(
+        "\"{rule}\": rebound factor {DEFAULT_FACTOR} — the value used when a rule gives none: the \
+         undamped rebound of an elastic wire whose load is removed at once (it swings to twice \
+         its static rise), an upper bound from mechanics, not a published factor"
+    )
+}
 
 /// How the jump is found (decided 2026-11-02: the simplified method now; a
 /// dynamic time-domain solve may come later beside it).
@@ -690,20 +720,36 @@ fn span_key(w: &Wire) -> Option<[String; 2]> {
     Some(if a <= b { [a, b] } else { [b, a] })
 }
 
+/// How much closer, m, the jump must bring a neighbouring span's wire for
+/// a passing pair to be listed (1 mm: below the polylines' precision; at
+/// the shared structure the jumped wire leaves its end, so a wire there is
+/// brought closer by microns).
+pub const NEXT_CLOSER: f64 = 1e-3;
+
+/// What [`check_spans`] found: the rows, the jumped spans, and the pairs
+/// with a neighbouring span's wire left out because the jump does not
+/// bring them closer — how many, and how many of them are closer than
+/// required already as iced.
+pub type Checked = (Vec<IceSheddingRow>, Vec<JumpedSpan>, [usize; 2]);
+
 /// Checks the jumps of `jumping` (index `rule` of a rule `rule_def`)
 /// against `others` (every wire of the line in the iced case): each
 /// jumping span against each other wire hanging between the same two
-/// structures. Exit clause: `budget`, one step per pair.
+/// structures, and each other wire of a span sharing one structure with
+/// it (another section's: the next span's wires near that structure),
+/// listed when the jump brings the two closer. Exit
+/// clause: `budget`, one step per pair.
 pub fn check_spans(
     rule: usize,
     rule_def: &IceSheddingRule,
     jumping: &[JumpWire],
     others: &[Wire],
     run: &mut ohl_core::budget::Run<'_>,
-) -> Result<(Vec<IceSheddingRow>, Vec<JumpedSpan>), String> {
+) -> Result<Checked, String> {
     let keys: Vec<Option<[String; 2]>> = others.iter().map(span_key).collect();
     let mut rows = Vec::new();
     let mut drawn = Vec::new();
+    let mut unchanged = [0, 0];
     for j in jumping {
         let Some(key) = span_key(&j.wire) else {
             continue;
@@ -716,7 +762,13 @@ pub fn check_spans(
         };
         let mut short = false;
         for (o, k) in others.iter().zip(&keys) {
-            if k.as_ref() != Some(&key) || o.section == j.wire.section {
+            let Some(k) = k else {
+                continue;
+            };
+            // The same span, or a neighbouring one (one structure shared).
+            let same = k == &key;
+            let next = !same && k.iter().any(|s| key.contains(s));
+            if !(same || next) || o.section == j.wire.section {
                 continue;
             }
             run.step()
@@ -749,6 +801,15 @@ pub fn check_spans(
                 at: after.2,
                 points: after.1,
             };
+            // A neighbouring span's wire the jump does not bring closer
+            // (by less than NEXT_CLOSER): its closest place is the wires'
+            // as iced at the shared structure, not the jump's (counted,
+            // and counted apart when closer than required already).
+            if next && after.0 >= before.0 - NEXT_CLOSER {
+                unchanged[0] += 1;
+                unchanged[1] += usize::from(!row.passes());
+                continue;
+            }
             short |= !row.passes();
             rows.push(row);
         }
@@ -761,7 +822,7 @@ pub fn check_spans(
             short,
         });
     }
-    Ok((rows, drawn))
+    Ok((rows, drawn, unchanged))
 }
 
 /// One weather case solved by one calculation: (case, calculation, the
@@ -838,10 +899,14 @@ pub fn check(
             .map(|(c, _, s)| (*c, *s))
     };
     let mut noted = BTreeSet::new();
+    report.notes.push(NOT_MEASURED_NOTE.to_owned());
     for (k, rule) in rules.iter().enumerate() {
         if let Some(e) = rule.problem() {
             report.notes.push(format!("{e}: not checked"));
             continue;
+        }
+        if rule.factor == DEFAULT_FACTOR {
+            report.notes.push(default_factor_note(&rule.name));
         }
         for case in cases[..checked.min(cases.len())]
             .iter()
@@ -940,7 +1005,26 @@ pub fn check(
                     bare_radius: cable.diameter.si() / 2.0,
                 });
             }
-            let (mut rows, mut drawn) = check_spans(k, rule, &jumping, &wires, &mut run)?;
+            let (mut rows, mut drawn, unchanged) =
+                check_spans(k, rule, &jumping, &wires, &mut run)?;
+            if unchanged[0] > 0 {
+                report.notes.push(format!(
+                    "\"{label}\": {} pair(s) with a wire of a neighbouring span not listed: the \
+                     jump brings them less than 1 mm closer (their closest place stays at the \
+                     shared structure, as iced){}",
+                    unchanged[0],
+                    if unchanged[1] > 0 {
+                        format!(
+                            "; {} of them closer than required already as iced, before any \
+                             jump — a clearance between the wires at the structure: check it \
+                             with the clearance checks between wires",
+                            unchanged[1]
+                        )
+                    } else {
+                        String::new()
+                    }
+                ));
+            }
             for r in &mut rows {
                 r.case = case.name.clone();
                 r.bare = bare_case.name.clone();
@@ -1064,7 +1148,7 @@ mod tests {
         };
         let budget = Budget::new();
         let mut run = budget.start();
-        let (rows, drawn) = check_spans(
+        let (rows, drawn, _) = check_spans(
             0,
             &rule,
             std::slice::from_ref(&j),
@@ -1091,7 +1175,7 @@ mod tests {
             distance: Requirement::Fixed(0.8),
             ..rule.clone()
         };
-        let (rows, _) = check_spans(
+        let (rows, _, _) = check_spans(
             0,
             &loose,
             std::slice::from_ref(&j),
@@ -1109,23 +1193,102 @@ mod tests {
         lw.wire.surface_radius = 0.02;
         lw.wire.polyline_error = 0.002;
         lw.bare_radius = 0.01;
-        let (rows, _) = check_spans(0, &rule, &[lw], &[iced_upper], &mut run).unwrap();
+        let (rows, _, _) = check_spans(0, &rule, &[lw], &[iced_upper], &mut run).unwrap();
         assert!(
             (rows[0].after - (1.0 - 0.029)).abs() < 1e-5,
             "{:?}",
             rows[0]
         );
         assert!((rows[0].before - (before - 0.039)).abs() < 1e-9);
-        // A wire of another span: not paired.
+        // A wire of a span sharing no structure: not paired.
         let mut other = upper.clone();
-        other.ends = vec!["T2:1:U".into(), "T3:1:U".into()];
-        let (rows, _) =
+        other.ends = vec!["T3:1:U".into(), "T4:1:U".into()];
+        let (rows, _, unchanged) =
             check_spans(0, &rule, std::slice::from_ref(&j), &[other], &mut run).unwrap();
-        assert!(rows.is_empty());
+        assert!(rows.is_empty() && unchanged == [0, 0]);
         // Exit clause.
         let none = Budget::new().max_iterations(0);
         let mut stopped = none.start();
         assert!(check_spans(0, &rule, &[j], &[upper], &mut stopped).is_err());
+    }
+
+    /// The neighbouring spans (decided 2026-12-06; invented line): the
+    /// jumping span T1–T2 as above (a 10 m sag, a 16 t(1 − t) m rise) with
+    /// k = 3: the jumped wire 30 + 8 t(1 − t) m, 32 m at mid-span. A wire
+    /// of the next span T2–T3 reaching back over the jumping span (an
+    /// angle structure: level at 34 m from x = 200 to 600 m, straight
+    /// above) is paired — before, the jumping wire's end (400, 0, 30) is
+    /// nearest, 4 m; after, its mid-span at x = 200 m, 2 m. A wire of the
+    /// next span leaving the shared structure (from (400, 0, 33) on) is
+    /// not listed: its closest place stays at the structure, 3 m before
+    /// and microns less after — counted; with 3.5 m required it is
+    /// counted as closer than required already as iced. The same
+    /// section's next span is never paired.
+    #[test]
+    fn the_neighbouring_spans_wires_are_paired() {
+        let lower = wire("L", 0.0, 30.0, 10.0);
+        let rise: Vec<P3> = lower
+            .points
+            .iter()
+            .map(|p| {
+                let t = p[0] / 400.0;
+                [0.0, 0.0, 16.0 * t * (1.0 - t)]
+            })
+            .collect();
+        let j = JumpWire {
+            wire: lower.clone(),
+            rise,
+            bare_radius: 0.0,
+        };
+        let rule = IceSheddingRule {
+            factor: 3.0,
+            distance: Requirement::Fixed(1.0),
+            ..IceSheddingRule::blank("invented")
+        };
+        let straight = |section: &str, from: P3, to: P3| Wire {
+            points: (0..=40)
+                .map(|k| {
+                    let t = k as f64 / 40.0;
+                    [0, 1, 2].map(|i| from[i] + (to[i] - from[i]) * t)
+                })
+                .collect(),
+            ends: vec![format!("T2:1:{section}"), format!("T3:1:{section}")],
+            ..wire(section, 0.0, 0.0, 0.0)
+        };
+        let back = straight("B", [200.0, 0.0, 34.0], [600.0, 0.0, 34.0]);
+        let away = straight("A", [400.0, 0.0, 33.0], [800.0, 0.0, 33.0]);
+        let own = straight("L", [400.0, 0.0, 30.0], [800.0, 0.0, 30.0]);
+        let budget = Budget::new();
+        let mut run = budget.start();
+        let (rows, _, unchanged) = check_spans(
+            0,
+            &rule,
+            std::slice::from_ref(&j),
+            &[back.clone(), away.clone(), own],
+            &mut run,
+        )
+        .unwrap();
+        assert_eq!(rows.len(), 1, "{rows:?}");
+        assert_eq!(unchanged, [1, 0]);
+        let strict = IceSheddingRule {
+            distance: Requirement::Fixed(3.5),
+            ..rule.clone()
+        };
+        let (failing, _, counted) = check_spans(
+            0,
+            &strict,
+            std::slice::from_ref(&j),
+            &[back, away],
+            &mut run,
+        )
+        .unwrap();
+        assert_eq!((failing.len(), counted), (1, [1, 1]), "{failing:?}");
+        assert!(!failing[0].passes());
+        let r = &rows[0];
+        assert_eq!((r.other.as_str(), r.other_span), ("B", 0));
+        assert!((r.before - 4.0).abs() < 1e-9, "{r:?}");
+        assert!((r.after - 2.0).abs() < 1e-9 && r.passes(), "{r:?}");
+        assert!(r.at.abs() < 0.51 && r.at > 0.49, "{r:?}");
     }
 
     /// Every span shedding: the rise towards the bare polyline at the same
@@ -1257,10 +1420,13 @@ mod tests {
         )
         .unwrap();
         // S1 and S2 (circuit Example 1) four spans each, each paired with
-        // the other: 8 rows per rule.
+        // the other: 8 rows per rule; every span shedding, the strings
+        // swing (the line solved bare), so the jumped wires leave their
+        // iced ends and the neighbouring spans' wires near each shared
+        // structure come a little closer: 8 more rows (2026-12-06).
         let one: Vec<&IceSheddingRow> = report.rows.iter().filter(|r| r.rule == 0).collect();
         let all: Vec<&IceSheddingRow> = report.rows.iter().filter(|r| r.rule == 1).collect();
-        assert_eq!((one.len(), all.len()), (8, 8), "{:?}", report.notes);
+        assert_eq!((one.len(), all.len()), (8, 16), "{:?}", report.notes);
         assert!(
             report
                 .rows
@@ -1294,7 +1460,7 @@ mod tests {
         assert_eq!(a.bare, "glaze ice without ice");
         assert!(report.jumped.len() == 16);
         let csv = report.csv(&rules, &line);
-        assert_eq!(csv.lines().count(), 1 + 16);
+        assert_eq!(csv.lines().count(), 1 + 24);
         assert!(csv.starts_with(
             "rule,case,bare_case,section,span,from_structure,to_structure,other_section,\
              other_span,other_from_structure,other_to_structure,factor,"

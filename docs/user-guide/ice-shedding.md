@@ -13,8 +13,9 @@ its distance to the wires above and beside it?** Each span of the wires a
 rule names is raised from its iced position by the rule's **rebound
 factor** k times its **static rise** (the bare position at rest less the
 iced one); the clearance from the jumped wire to every other wire of the
-same span (phase to phase, phase to earth wire), the other wires keeping
-their ice, is compared with the rule's distance.
+same span and of the two neighbouring spans near the shared structures
+(phase to phase, phase to earth wire), the other wires keeping their
+ice, is compared with the rule's distance.
 
 ![A span from the side: the wire above iced; the lower wire iced, bare at rest and jumped; the static rise Δ, the jump k Δ and the clearance c](../images/theory/ice-jump.svg)
 
@@ -46,7 +47,15 @@ example's rule file (invented factors).*
 4. **The clearance.** Between the jumped wire (bare, its own radius) and
    each other wire hanging between the same two structures (iced), the
    shortest distance, segment against segment, less both wires' outer
-   radii; with both wires iced it is listed as *Before*
+   radii; with both wires iced it is listed as *Before*. Each other
+   wire of a **neighbouring span** (one sharing a structure with the
+   jumping span: the next span's phases and earth wires near that
+   structure) is measured the same way and listed when the jump brings
+   the two closer (by 1 mm or more); the others are counted in the
+   notes (their closest place stays at the shared structure, as iced;
+   since 2026-12-06), and so are those of them closer than required
+   already as iced — a clearance between the wires at the structure,
+   which the clearance checks between wires measure
    ([theory › The clearance](../theory/ice-shedding.md#the-clearance)).
 5. **The rule's distance** at the pair's voltage (the higher of the
    two, their sum, or the voltage between them): fixed, by voltage or a
@@ -122,7 +131,10 @@ the last run), **Run** and **Stop**
 
 ![The Ice shedding window, Results tab after a run on the example line: the verdict, the notes folded, the table of every pair with its span, other wire, rule, case, rise, jump, before, after, required, where and verdict, and Save in Performed checks below](../images/analyses/ice-shedding-results.png)
 
-*The Results tab after a run on the example line (every row shown).*
+*The Results tab after a run on the example line (every row shown): the
+branch S3 leaves T3 1.2 m from S2's wire, so its first span fails against
+S2's spans next to T3 — below 2 m already as iced, and the jump brings it
+closer.*
 
 The **verdict** first — red with the number of pairs below their distance
 and the worst one, green with the smallest margin, red too when nothing
@@ -135,7 +147,7 @@ one row per span × other wire × rule × case, the smallest margin first:
 | Column | Unit | What it is | How it is computed |
 |---|---|---|---|
 | **Span** | — | the span that jumps (*S1 span 2*; its structures on hover) | — |
-| **Other wire** | — | the other wire of the same span | every wire between the same two structures |
+| **Other wire** | — | the other wire: of the same span, or of a neighbouring span (its own span number) | every wire between the same two structures; a neighbouring span's wire where the jump brings it closer |
 | **Rule** | — | the rule | — |
 | **Case** | — | the iced case (and the rule's calculation, when it has one) | — |
 | **Rise [m]** | m | the largest static rise, iced to bare at rest | [The static rise](../theory/ice-shedding.md#the-static-rise) |
@@ -170,11 +182,16 @@ From the [theory](../theory/ice-shedding.md):
 - **Simplification**: in an iced case with wind, the rise is taken in the
   vertical, the sideways swing kept as iced (said in the notes); the
   jumped wire is the iced polyline moved point by point.
-- **NOT ON THE SAFE SIDE**: only the wires between the same two
-  structures are paired — a jump towards a wire of the next span near a
-  structure, or of another line, is not measured; where such a wire is
-  near, check the span's *Jump [m]* against it by hand
+- **NOT ON THE SAFE SIDE**: the jump is measured against the wires of
+  its span and of the two neighbouring spans only — not against another
+  line's wires, the jumpers or the structures (crossarms, strings); said
+  in the notes of every result. Where one of them is near, check the
+  span's *Jump [m]* against it by hand
   ([theory › The clearance](../theory/ice-shedding.md#the-clearance)).
+- **The rebound factor 2** is the value used when a rule gives none
+  (the undamped rebound, an upper bound from mechanics, not a published
+  factor); a rule using it says so in the notes
+  ([theory › The jump](../theory/ice-shedding.md#the-jump)).
 - No factor and no distance come from a regulation here: the factor is
   the published method's, the distance your regulation's.
 

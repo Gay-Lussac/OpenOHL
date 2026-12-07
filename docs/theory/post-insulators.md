@@ -387,9 +387,29 @@ tension against its ratings; no uplift row (it may push). With a hinge
 friction its hinge's moment is the bending moment at its base: compared
 with its cantilever rating as \( M / h \) (a section's post; a post held
 by jumpers only is not in the string check). The loads are
-the weather case's, unfactored, against the ratings as given — **no
-strength factor is applied**: a design code's factor on the ratings (from
-its plugin) is not built in, as for the strings' maximum load.
+the weather case's (unfactored unless the case carries a code's load
+factors); each rating is divided by the rule's **strength factor**
+\( \gamma_M \) where the rule gives one (decided 2026-12-06; the limit
+shown is the rating / \( \gamma_M \), *From* says *string / 2*), else
+taken as given.
+
+**NOT ON THE SAFE SIDE — a rule without a strength factor.** *What is
+left out:* the partial factor on the post's mechanical ratings. EN
+50341-1:2001, 10.7 (*Mechanical requirements*, p. 132) applies a partial
+factor for the material \( \gamma_M \) of at least 2.0 (empirical
+approach; a higher value may be specified in the project specification;
+with the general approach the national annexes may give other values,
+lower ones too) to the insulator's specified mechanical (or
+electro-mechanical) failing load (EN 60383-1 or IEC 61109). *Why it can
+be unsafe:* with the data sheet's failing loads as the ratings and no
+factor, a post loaded to 100 % passes with no margin against its
+failing load, where the code asks for twice that load before it fails.
+The results say so above the table:
+*NOT ON THE SAFE SIDE — no strength factor (…)*. *What makes it safe:*
+give the rule its **strength factor** (for EN 50341-1, 2.0 or the
+project's), or ratings already divided by it, or use a design-code
+plugin whose preset sets the factor. The same holds for the strings'
+maximum load ([String checks › Load](string-checks.md#load)).
 
 ## Not yet
 
