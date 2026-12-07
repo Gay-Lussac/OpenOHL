@@ -313,6 +313,19 @@ fn the_pages_of_stages_c_to_f() {
     let bytes = std::fs::read(&out).unwrap();
     assert!(bytes.starts_with(b"SQLite format 3"));
     assert!(shown_part(&h, &format!("line {} written to", t.codes[1])));
+    // The Import a line window as Import a line… opens it, filled in
+    // (the help review's batch V1); Cancel changes nothing.
+    h.state_mut().window = Some(Window::Import {
+        path: out.clone(),
+        code: "COPY1".into(),
+        name: "a copy".into(),
+        tolerance: 0.5,
+    });
+    h.run_steps(3);
+    assert!(shown(&h, "Import a line"));
+    shot(&mut h, "ohl-server-import-form.png");
+    click(&mut h, "Cancel");
+    assert!(h.state().window.is_none());
     conn(&mut h).import_line(out.clone(), "COPY1", Some("a copy".into()), Some(0.5));
     until(&mut h, "the import's report", |a| {
         a.pages.imported.is_some()

@@ -157,7 +157,10 @@ pub fn shown_part(h: &Harness<'static, App>, part: &str) -> bool {
 }
 
 /// Saves the window as `name` in `OHL_RENDER_PNG` (a GPU rendering; the
-/// user guide's pictures, made as USER=tester on the synthetic country).
+/// user guide's pictures, made as USER=tester on the synthetic country),
+/// and beside it the controls shown, read from its accessibility tree
+/// (`<name>-controls.txt`: role and label, top to bottom — counted against
+/// the user guide, the help review of 2026-12-06).
 pub fn shot(h: &mut Harness<'static, App>, name: &str) {
     if ohl_render::headless_device().is_ok()
         && let Some(dir) = std::env::var_os("OHL_RENDER_PNG")
@@ -165,5 +168,38 @@ pub fn shot(h: &mut Harness<'static, App>, name: &str) {
         h.run_steps(2);
         let image = h.render().unwrap();
         image.save(Path::new(&dir).join(name)).unwrap();
+        std::fs::write(
+            Path::new(&dir).join(format!("{name}-controls.txt")),
+            controls(h),
+        )
+        .unwrap();
     }
+}
+
+/// The controls shown, top to bottom, as `role: label = value` lines.
+fn controls(h: &Harness<'static, App>) -> String {
+    use egui::accesskit::Role;
+    use egui_kittest::kittest::NodeT;
+    let mut found: Vec<(f32, f32, String)> = Vec::new();
+    for role in [
+        Role::Button,
+        Role::CheckBox,
+        Role::RadioButton,
+        Role::ComboBox,
+        Role::TextInput,
+        Role::SpinButton,
+        Role::Slider,
+        Role::Tab,
+        Role::Link,
+    ] {
+        for n in h.query_all_by_role(role) {
+            let r = n.rect();
+            let a = n.accesskit_node();
+            let label = a.label().unwrap_or_default();
+            let value = a.value().map(|v| format!(" = {v}")).unwrap_or_default();
+            found.push((r.top(), r.left(), format!("{role:?}: {label}{value}")));
+        }
+    }
+    found.sort_by(|a, b| (a.0, a.1).partial_cmp(&(b.0, b.1)).unwrap());
+    found.into_iter().map(|f| f.2 + "\n").collect()
 }
