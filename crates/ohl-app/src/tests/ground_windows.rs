@@ -1,0 +1,551 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! The terrain, background, coordinate-system and LiDAR windows against
+//! their help (the help review's batch D5a, decided 2026-12-06: "Unless
+//! it's very critical go ahead with recommendations"): every window's
+//! **Title: user guide ↗** opens its own page at a section that is a
+//! heading of it; with `OHL_RENDER_PNG` naming a folder (and a GPU) each
+//! window is rendered as a user sees it (`<name>.png`, the window alone)
+//! with the controls it shows, read from its accessibility tree
+//! (`<name>-controls.txt`: role and label), to count them against the page
+//! (`OHL_RENDER_ONLY` a comma list of names). Made as `USER=tester`.
+
+use super::*;
+
+use egui::accesskit::Role;
+use egui_kittest::kittest::NodeT;
+
+use crate::tools::Tool;
+
+/// The anchors of the headings of the manual's page `page` (mdBook's:
+/// lower case, spaces as `-`, punctuation dropped).
+fn anchors_of(page: &str) -> Vec<String> {
+    std::fs::read_to_string(root().join(format!("docs/{page}.md")))
+        .unwrap()
+        .lines()
+        .filter_map(|l| l.strip_prefix('#'))
+        .map(|h| {
+            h.trim_start_matches('#')
+                .trim()
+                .to_lowercase()
+                .chars()
+                .filter_map(|c| match c {
+                    ' ' => Some('-'),
+                    c if c.is_alphanumeric() || c == '-' || c == '_' => Some(c),
+                    _ => None,
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// What **`title`: user guide ↗** opened (`ctx`'s record of the click): page
+/// `guide.0` at section `guide.1`, a heading of that page.
+fn opened(ctx: &egui::Context, title: &str, guide: (&str, &str)) {
+    let said = crate::help::guide_outcome(ctx, title)
+        .expect("clicked")
+        .unwrap_or_else(|e| panic!("{title}: {e}"));
+    let name = guide.0.rsplit('/').next().unwrap();
+    assert!(said.contains(name), "{title}: {said}");
+    assert!(said.contains(guide.1), "{title}: {said}");
+    let anchors = anchors_of(guide.0);
+    assert!(
+        anchors.iter().any(|a| a == guide.1),
+        "{title}: #{} not a heading of {}: {anchors:?}",
+        guide.1,
+        guide.0
+    );
+}
+
+/// Clicks **`title`: user guide ↗** in `h` and checks what it opened.
+fn opens(h: &mut Harness<'_, App>, title: &str, guide: (&str, &str)) {
+    let label = format!("{title}: user guide ↗");
+    h.get_by_label(&label).scroll_to_me();
+    h.run();
+    h.get_by_label(&label).click_accesskit();
+    h.run();
+    let ctx = h.ctx.clone();
+    opened(&ctx, title, guide);
+}
+
+fn harness(model: model::Model) -> Harness<'static, App> {
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1500.0, 950.0))
+        .build_eframe(|_| App::with_model(model, None));
+    h.run();
+    h
+}
+
+/// The synthetic project with the example's invented LiDAR tile in its
+/// point cloud "lidar" (the ASPRS classes), read again.
+fn lidar_project(name: &str) -> model::Model {
+    let first = synthetic_project(name);
+    let file = first.sources.file.clone();
+    drop(first);
+    let ex = root().join("examples/synthetic-line");
+    crate::survey_io::import(
+        &file,
+        &[ex.join("synthetic-lidar.las")],
+        "lidar",
+        "",
+        64.0,
+        Some(
+            &std::fs::read_to_string(root().join("libraries/lidar-classes/asprs-las-1.4.ohlc"))
+                .unwrap(),
+        ),
+        &|_, _| {},
+    )
+    .unwrap();
+    model::load(
+        Sources {
+            file,
+            library: Some(root().join("libraries/cables")),
+            weather: Some(ex.join("weather-cases.ohlwc")),
+            load_cases: Some(ex.join("load-cases.ohllc")),
+            point_budget: 100_000,
+            corridor: 60.0,
+            user: Some("tester".into()),
+            ..Sources::default()
+        },
+        &|_| {},
+    )
+    .unwrap()
+}
+
+/// The Edit tool on the ground point nearest the middle of span T2–T3.
+fn edit_a_point(h: &mut Harness<'_, App>) {
+    let p = {
+        let r = h.state_mut().ready().unwrap();
+        let a = r.model.line.structure("T2").unwrap().position;
+        let b = r.model.line.structure("T3").unwrap().position;
+        let mid = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+        *r.model
+            .points
+            .iter()
+            .filter(|p| p.1 == 2)
+            .min_by(|p, q| {
+                let d = |x: &crate::model::LidarPoint| {
+                    let at = crate::selection::lidar_xyz(&r.model, &x.0);
+                    (at[0] - mid[0]).hypot(at[1] - mid[1])
+                };
+                d(p).total_cmp(&d(q))
+            })
+            .expect("a ground point")
+    };
+    use_tool(h, Tool::Edit, Selection::LidarPoint(p), None);
+    h.run();
+}
+
+/// Every window of the batch opens its own section of its page: Terrain
+/// surfaces (TIN), the three background windows and the Backgrounds menu,
+/// the three coordinate-system windows, Import and Export LAS/LAZ, Survey
+/// data display options, Class colours, the LiDAR point editor and the
+/// menu Lines on the ground beside the line.
+#[test]
+fn each_ground_window_opens_its_own_page() {
+    type Open = fn(&mut crate::app::Ready);
+    let windows: [(&str, Open, (&str, &str)); 11] = [
+        (
+            "Terrain surfaces (TIN)",
+            |r| r.surfaces.show(&r.model),
+            crate::surfaces::HELP,
+        ),
+        (
+            "Import orthophotos or maps",
+            |r| r.backgrounds.images = Some(crate::backgrounds::ImageImport::new()),
+            crate::backgrounds::IMAGES_HELP,
+        ),
+        (
+            "Import DXF drawing",
+            |r| r.backgrounds.drawing = Some(Default::default()),
+            crate::backgrounds::DRAWING_HELP,
+        ),
+        (
+            "Remove backgrounds",
+            |r| r.backgrounds.remove = Some(None),
+            crate::backgrounds::REMOVE_HELP,
+        ),
+        (
+            "Coordinate system",
+            |r| r.crs.define = Some(crate::crs::Define::new(&r.model)),
+            crate::crs::DEFINE_HELP,
+        ),
+        (
+            "Coordinate system calculator",
+            |r| r.crs.calculator = Some(crate::crs::Calculator::new(&r.model)),
+            crate::crs::CALCULATOR_HELP,
+        ),
+        (
+            "Reproject project",
+            |r| r.crs.reproject = Some(crate::crs::Reproject::new()),
+            crate::crs::REPROJECT_HELP,
+        ),
+        (
+            "Import LAS/LAZ",
+            |r| r.survey_import = Some(crate::survey_io::ImportDialog::new(&r.model)),
+            crate::survey_io::IMPORT_HELP,
+        ),
+        (
+            "Export LAS/LAZ",
+            |r| r.survey_export = Some(Default::default()),
+            crate::survey_io::EXPORT_HELP,
+        ),
+        (
+            "Survey data display options",
+            |r| r.survey_window = Some(crate::app::SurveyDraft::of(&r.model)),
+            crate::app::SURVEY_HELP,
+        ),
+        (
+            "Class colours",
+            |r| {
+                r.class_window.get_or_insert_with(Default::default);
+            },
+            crate::class_colors::HELP,
+        ),
+    ];
+    let mut h = harness(lidar_project("help-d5a-windows"));
+    for (title, open, guide) in windows {
+        open(h.state_mut().ready().unwrap());
+        h.run();
+        h.run();
+        opens(&mut h, title, guide);
+    }
+    // The Edit tool on a LiDAR point: its window.
+    let mut h = harness(lidar_project("help-d5a-point"));
+    edit_a_point(&mut h);
+    opens(&mut h, "LiDAR points", crate::lidar_edit::HELP);
+    // Line › Terrain › Backgrounds (a menu that stays open).
+    let mut h = harness(super::backgrounds_lines::project_with_backgrounds(
+        "help-d5a-backgrounds",
+    ));
+    line_menu(&mut h, "Terrain");
+    h.get_by_label("Backgrounds ⏵").hover();
+    h.run();
+    opens(&mut h, "Backgrounds", crate::backgrounds::MENU_HELP);
+}
+
+/// View › Lines on the ground beside the line: the menu's **Lines on the
+/// ground: user guide ↗** opens its page.
+#[test]
+fn the_lines_on_the_ground_menu_opens_its_page() {
+    let mut settings = crate::ground_lines::Settings::default();
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(600.0, 900.0))
+        .build_ui(move |ui| {
+            let mut build = false;
+            crate::ground_lines::menu(ui, &mut settings, &[], "", &[], 60.0, None, &mut build);
+        });
+    h.run();
+    h.get_by_label("Lines on the ground: user guide ↗").click();
+    h.run();
+    let ctx = h.ctx.clone();
+    opened(&ctx, "Lines on the ground", crate::ground_lines::HELP);
+}
+
+/// A window to render: its name, the window's title (or its start), the
+/// project and how it is opened.
+struct Shot {
+    name: &'static str,
+    title: &'static str,
+    project: fn(&str) -> model::Model,
+    open: fn(&mut Harness<'_, App>),
+}
+
+/// Runs `h` until `done` or 180 s.
+fn until(h: &mut Harness<'_, App>, done: impl Fn(&mut crate::app::Ready) -> bool) {
+    h.run_steps(4);
+    let t0 = std::time::Instant::now();
+    while !done(h.state_mut().ready().unwrap()) {
+        assert!(t0.elapsed().as_secs() < 180, "not done in 180 s");
+        h.step();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    h.run_steps(6);
+}
+
+/// The surfaces window with the example's survey imported and a surface
+/// built from its LiDAR ground (class 2) kept beside it.
+fn surfaces_filled(h: &mut Harness<'_, App>) {
+    use crate::surfaces::Action;
+    let act = |h: &mut Harness<'_, App>, a: Action| {
+        let ctx = h.ctx.clone();
+        let app = h.state_mut();
+        let mut plugins = std::mem::take(&mut app.plugins);
+        let r = app.ready().unwrap();
+        let project = r.model.sources.file.clone();
+        r.surfaces
+            .act(a, &mut r.model, &mut plugins, "tester", &project, &ctx);
+        app.plugins = plugins;
+    };
+    {
+        let r = h.state_mut().ready().unwrap();
+        r.surfaces.show(&r.model);
+    }
+    let survey = root().join("examples/synthetic-line/synthetic-survey.csv");
+    act(h, Action::Import(survey));
+    until(h, |r| r.model.ground_source == "surface synthetic-survey");
+    act(h, Action::Lidar);
+    until(h, |r| !r.surfaces.busy());
+    let r = h.state_mut().ready().unwrap();
+    r.surfaces.show(&r.model);
+}
+
+const SHOTS: &[Shot] = &[
+    Shot {
+        name: "terrain-surfaces",
+        title: "Terrain surfaces (TIN)",
+        project: lidar_project,
+        open: surfaces_filled,
+    },
+    Shot {
+        name: "import-orthophotos",
+        title: "Import orthophotos or maps",
+        project: synthetic_project,
+        open: |h| {
+            let r = h.state_mut().ready().unwrap();
+            let mut w = crate::backgrounds::ImageImport::new();
+            w.files = vec![
+                PathBuf::from("/data/orthophoto/tile-2600-1200.tif"),
+                PathBuf::from("/data/orthophoto/tile-2601-1200.tif"),
+                PathBuf::from("/data/orthophoto/tile-2601-1201.ecw"),
+            ];
+            w.layer = "Orthophoto 2024".into();
+            r.backgrounds.images = Some(w);
+        },
+    },
+    Shot {
+        name: "import-dxf",
+        title: "Import DXF drawing",
+        project: synthetic_project,
+        open: |h| {
+            let r = h.state_mut().ready().unwrap();
+            let mut w = crate::backgrounds::DrawingImport::default();
+            w.file = Some(PathBuf::from("/data/cadastre/cadastre.dxf"));
+            w.name = "cadastre".into();
+            r.backgrounds.drawing = Some(w);
+        },
+    },
+    Shot {
+        name: "remove-backgrounds",
+        title: "Remove backgrounds",
+        project: super::backgrounds_lines::project_with_backgrounds,
+        open: |h| {
+            h.state_mut().ready().unwrap().backgrounds.remove = Some(None);
+            h.run();
+            h.query_all_by_label("Remove…").next().unwrap().click();
+        },
+    },
+    Shot {
+        name: "backgrounds-menu",
+        title: "Orthophotos and maps (plan view)",
+        project: super::backgrounds_lines::project_with_backgrounds,
+        open: |h| {
+            line_menu(h, "Terrain");
+            h.get_by_label("Backgrounds ⏵").hover();
+            h.run();
+        },
+    },
+    Shot {
+        name: "coordinate-system-define",
+        title: "Coordinate system: define",
+        project: synthetic_project,
+        open: |h| {
+            let r = h.state_mut().ready().unwrap();
+            let mut d = crate::crs::Define::new(&r.model);
+            d.picker.filter = "LV95".into();
+            d.picker.spec = "EPSG:2056".into();
+            d.datum_name = "LN02".into();
+            d.datum_epsg = "5728".into();
+            r.crs.define = Some(d);
+        },
+    },
+    Shot {
+        name: "coordinate-system-calculator",
+        title: "Coordinate system calculator",
+        project: synthetic_project,
+        open: |h| {
+            let r = h.state_mut().ready().unwrap();
+            let mut c = crate::crs::Calculator::new(&r.model);
+            c.from = crate::crs::Picker::new("EPSG:2056");
+            c.input =
+                "# easting northing height\n2600000 1200000 500\n2601250.5 1199870.2 512.3".into();
+            c.compute();
+            r.crs.calculator = Some(c);
+        },
+    },
+    Shot {
+        name: "reproject-project",
+        title: "Reproject project",
+        project: synthetic_project,
+        open: |h| {
+            let r = h.state_mut().ready().unwrap();
+            let mut rp = crate::crs::Reproject::new();
+            rp.to = crate::crs::Picker::new("EPSG:32632");
+            rp.to.filter = "UTM 32N".into();
+            rp.path = "/projects/example EPSG 32632.ohl".into();
+            r.crs.reproject = Some(rp);
+        },
+    },
+    Shot {
+        name: "import-las",
+        title: "Import LAS/LAZ",
+        project: synthetic_project,
+        open: |h| {
+            let r = h.state_mut().ready().unwrap();
+            let mut d = crate::survey_io::ImportDialog::new(&r.model);
+            d.files = vec![
+                PathBuf::from("/data/lidar/tile_2600_1200.laz"),
+                PathBuf::from("/data/lidar/tile_2601_1200.laz"),
+            ];
+            d.crs = "EPSG:2056".into();
+            r.survey_import = Some(d);
+        },
+    },
+    Shot {
+        name: "export-las",
+        title: "Export LAS/LAZ",
+        project: lidar_project,
+        open: |h| h.state_mut().ready().unwrap().survey_export = Some(Default::default()),
+    },
+    Shot {
+        name: "survey-data-display-options",
+        title: "Survey data display options",
+        project: lidar_project,
+        open: |h| {
+            let r = h.state_mut().ready().unwrap();
+            let mut d = crate::app::SurveyDraft::of(&r.model);
+            // Low vegetation hidden, not applied yet.
+            d.hidden.insert(3);
+            r.survey_window = Some(d);
+        },
+    },
+    Shot {
+        name: "class-colours",
+        title: "Class colours",
+        project: lidar_project,
+        open: |h| {
+            h.state_mut()
+                .ready()
+                .unwrap()
+                .class_window
+                .get_or_insert_with(Default::default);
+        },
+    },
+    Shot {
+        name: "lidar-point",
+        title: "LiDAR point",
+        project: lidar_project,
+        open: edit_a_point,
+    },
+    Shot {
+        name: "lines-on-the-ground",
+        title: "Show the lines",
+        project: lidar_project,
+        open: |h| {
+            {
+                let r = h.state_mut().ready().unwrap();
+                r.model.ground_lines.on = true;
+            }
+            h.run_steps(20);
+            h.get_by_label("View").click();
+            h.run();
+            h.get_by_label("Lines on the ground beside the line ⏵")
+                .hover();
+            h.run();
+        },
+    },
+];
+
+/// The roles of the controls a user works.
+const CONTROLS: [Role; 9] = [
+    Role::Button,
+    Role::CheckBox,
+    Role::RadioButton,
+    Role::ComboBox,
+    Role::TextInput,
+    Role::SpinButton,
+    Role::Slider,
+    Role::Tab,
+    Role::Link,
+];
+
+/// The controls inside `rect`, top to bottom, as `role: label` lines.
+fn controls(h: &Harness<'_, App>, rect: egui::Rect) -> String {
+    let mut found: Vec<(f32, f32, String)> = Vec::new();
+    for role in CONTROLS {
+        for n in h.query_all_by_role(role) {
+            let r = n.rect();
+            if !rect.expand(2.0).contains_rect(r) {
+                continue;
+            }
+            let a = n.accesskit_node();
+            let label = a.label().unwrap_or_default();
+            let value = a.value().map(|v| format!(" = {v}")).unwrap_or_default();
+            found.push((r.top(), r.left(), format!("{role:?}: {label}{value}")));
+        }
+    }
+    found.sort_by(|a, b| (a.0, a.1).partial_cmp(&(b.0, b.1)).unwrap());
+    found.into_iter().map(|f| f.2 + "\n").collect()
+}
+
+/// The menu (popup) holding the control labelled `inside`: the smallest
+/// node larger than it that contains it.
+fn menu_rect(h: &Harness<'_, App>, inside: &str) -> Option<egui::Rect> {
+    let r = h.query_all_by_label(inside).next()?.rect();
+    h.query_all(egui_kittest::kittest::By::new())
+        .map(|n| n.rect())
+        .filter(|m| m.contains_rect(r) && m.height() > 150.0 && m.width() < 900.0)
+        .min_by(|a, b| a.area().total_cmp(&b.area()))
+}
+
+/// Every window of the batch as a PNG and its controls in
+/// `OHL_RENDER_PNG` (made as `USER=tester`).
+#[test]
+fn ground_windows_rendered_for_review() {
+    let Some(dir) =
+        ohl_core::env::var_os("OHL_RENDER_PNG").filter(|_| ohl_render::headless_device().is_ok())
+    else {
+        return;
+    };
+    assert_eq!(crate::files::user(), "tester", "made with USER=tester");
+    let dir = PathBuf::from(dir);
+    let only = ohl_core::env::var_os("OHL_RENDER_ONLY").map(|s| s.to_string_lossy().into_owned());
+    for shot in SHOTS {
+        if only
+            .as_deref()
+            .is_some_and(|o| !o.split(',').any(|x| x == shot.name))
+        {
+            continue;
+        }
+        let name = format!("d5a-shots-{}", shot.name);
+        let model = (shot.project)(&name);
+        let mut harness = Harness::builder()
+            .with_size(egui::vec2(1400.0, 950.0))
+            .wgpu()
+            .build_eframe(|cc| App::with_model(model, cc.wgpu_render_state.clone()));
+        harness.run();
+        (shot.open)(&mut harness);
+        harness.run_steps(8);
+        harness.event(egui::Event::PointerGone);
+        harness.run_steps(2);
+        let image = harness.render().unwrap();
+        let ppp = image.width() as f32 / 1400.0;
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1400.0, 950.0));
+        let rect = super::tool_shots::window_rect(&harness, shot.title)
+            .filter(|r| r.area() > 20_000.0)
+            .or_else(|| menu_rect(&harness, shot.title));
+        let (image, rect) = match rect {
+            Some(r) => (super::tool_shots::crop(&image, r, ppp), r),
+            None => (image, screen),
+        };
+        let path = dir.join(format!("{}.png", shot.name));
+        crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
+        std::fs::write(
+            dir.join(format!("{}-controls.txt", shot.name)),
+            controls(&harness, rect),
+        )
+        .unwrap();
+    }
+}
