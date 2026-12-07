@@ -2112,8 +2112,11 @@ structure checks of the towers as laid out (ASCE 10-97) the same.
 | H (900) | 385 | 380 (−2 %) |
 | All | 2 627 | 2 585 (−1.6 %) |
 
-The profile had the reading at about 2 % of the busy samples on a large
-tower, which is about what it saved. The clock time was the same within the
+The machine's spread, measured the same way with the same program on both
+sides of a pair: 0.2 % in all, at most 1.7 % on a large tower (2.6 % on the
+small one) — the sum and four of the large towers lie outside it. The
+profile had the reading at about 2 % of the busy samples on a large tower,
+which is about what it saved. The clock time was the same within the
 machine's spread (1 821 → 1 817 s): the model is built on the other threads.
 
 ## OHL-Design: hundreds of weather cases (2026-11-29)
