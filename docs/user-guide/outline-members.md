@@ -86,6 +86,7 @@ measured in that run (*Last run: …*).
 | **Create the members** | | runs the creation | | shown when done (measured) |
 | The totals | | members that can be created, in how many groups; their mass, the largest usage, the joint-fit problems with the final choice; the time and rounds; in the warning colour how many members stay outline members | | |
 | The notes | | NOT ON THE SAFE SIDE notes in the warning colour, in a box of their own; the rest (the starting rule, the roles from the shape, the groups proposed, the sizer's notes) in a box that scrolls; members above the target in a box of their own | | |
+| **Tick all**, **Untick all** | | above the table: ticks **Take** on every group that can be created, or on none | | |
 | The table | | per group: **Take** (ticked where it can be created; greyed with why on hover where not), the group (*proposed* where it is not in the file; its members on hover), its role and where it comes from (*shape*, *generator*), how many members, its longest member's buckling length (m), the first choice (why on hover), the final choice (why on hover; *none passes* in the warning colour), the usage with the final choice (with the first on hover), the mass (kg), the joint-fit problems (in words on hover) | | |
 | **Apply (n group(s))** | | writes the ticked groups, one undo step | | |
 | Create again | | runs again with the settings above | | |
