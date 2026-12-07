@@ -629,8 +629,8 @@ const CONTROLS: [Role; 9] = [
     Role::Link,
 ];
 
-/// The controls of `areas` (a window's or menus' nodes; the whole screen:
-/// every control), area by area and top to bottom in each, as
+/// The controls of `areas` (a window's or menus' nodes; the whole screen
+/// or none: every control), area by area and top to bottom in each, as
 /// `role: label` lines.
 pub(super) fn controls(h: &Harness<'_, App>, areas: &[egui::Rect]) -> String {
     let same =
@@ -650,7 +650,8 @@ pub(super) fn controls(h: &Harness<'_, App>, areas: &[egui::Rect]) -> String {
                 }
                 up = p.parent();
             }
-            let Some(k) = k.or_else(|| (areas == [screen()]).then_some(0)) else {
+            let Some(k) = k.or_else(|| (areas.is_empty() || areas == [screen()]).then_some(0))
+            else {
                 continue;
             };
             let a = n.accesskit_node();

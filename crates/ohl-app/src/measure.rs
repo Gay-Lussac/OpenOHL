@@ -3175,8 +3175,14 @@ mod wire_tests {
                     } else {
                         assert!((w.surface_radius - bare).abs() < 1e-9);
                     }
-                    let c =
-                        measure_with(&m, &lines, Kind::Clearance, &[p.clone()], case_name, false);
+                    let c = measure_with(
+                        &m,
+                        &lines,
+                        Kind::Clearance,
+                        std::slice::from_ref(&p),
+                        case_name,
+                        false,
+                    );
                     let (v, s) = (
                         get(&c, "vertical clearance here"),
                         get(&c, "shortest to the ground here"),
@@ -3230,12 +3236,12 @@ mod wire_tests {
             },
         )
         .unwrap();
-        let before = measure(&m, &lines, Kind::Clearance, &[p.clone()], &case);
-        let height = measure(&m, &lines, Kind::Height, &[p.clone()], &case);
+        let before = measure(&m, &lines, Kind::Clearance, std::slice::from_ref(&p), &case);
+        let height = measure(&m, &lines, Kind::Height, std::slice::from_ref(&p), &case);
         assert_ne!(m.surface_settings.active.as_deref(), Some("raised"));
         m.check_surface = Some("raised".into());
         m.check_ground = Some(Arc::new(raised));
-        let after = measure(&m, &lines, Kind::Clearance, &[p.clone()], &case);
+        let after = measure(&m, &lines, Kind::Clearance, std::slice::from_ref(&p), &case);
         let height_after = measure(&m, &lines, Kind::Height, &[p], &case);
         for (b, a, name) in [
             (&before, &after, "vertical clearance here"),
