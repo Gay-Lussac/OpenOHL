@@ -500,6 +500,9 @@ fn a_section_not_solved_is_drawn_dashed_where_it_was() {
         .find(|s| s.section == "S1")
         .unwrap()
         .clone();
+    // (The example names a creep case: none here.)
+    m.line.creep_stretch = Default::default();
+    m.line.condition_cases = Default::default();
     m.line.sections[0].calculation = Calculation::CREEP_RS;
     let (line, library) = (m.line.clone(), m.library.clone());
     for c in &mut m.cases {
@@ -554,14 +557,16 @@ fn a_section_not_solved_is_drawn_dashed_where_it_was() {
     assert!(d.spans.iter().all(|s| s.len() == 2));
 }
 
-/// Checks › Structure loads with the ice case (after creep) not solved:
-/// the Usage page shows the structures as "not checked" in ice (grey,
-/// the sections not solved named), and coloured by usage they are
-/// marked so in the views.
+/// Checks › Structure loads with the ice case (after creep) not solved
+/// (the example's creep case taken away): the Usage page shows the
+/// structures as "not checked" in ice (grey, the sections not solved
+/// named), and coloured by usage they are marked so in the views.
 #[test]
 fn the_usage_page_shows_structures_not_checked() {
     use crate::loads::UsageMark;
-    let model = synthetic_project("incomplete");
+    let model = synthetic_project_with("incomplete", |l| {
+        l.creep_stretch = Default::default();
+    });
     let mut harness = Harness::builder()
         .with_size(egui::vec2(1500.0, 950.0))
         .build_eframe(|_| App::with_model(model, None));

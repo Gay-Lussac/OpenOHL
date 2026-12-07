@@ -26,9 +26,15 @@ pub struct RouteOptions {
     /// Horizontal tension of the wire in the design (maximum sag)
     /// condition, N.
     pub horizontal_tension: f64,
-    /// Temperature of that condition (still air), °C: the sections of the
-    /// spotted line are strung to the tension at it.
+    /// Temperature of that condition (still air), °C, [`TEMPERATURE_RANGE`]:
+    /// the sections of the spotted line are strung to the tension at it.
+    /// Not read when [`RouteOptions::weather`] is given (its temperature
+    /// is).
     pub temperature: f64,
+    /// The design condition as a weather case: its temperature, ice and
+    /// wind (decided 2026-12-06: an iced largest-sag case can be given);
+    /// none: the bare wire in still air at `temperature`, as before.
+    pub weather: Option<ohl_weather::WeatherCase>,
     /// Smallest vertical ground clearance, m.
     pub clearance: f64,
     /// Distance between candidate stations, m.
@@ -44,6 +50,44 @@ pub struct RouteOptions {
     /// Wires per span priced per metre (none: the fewest attachments of a
     /// candidate type).
     pub conductors: Option<u32>,
+}
+
+/// The design temperatures accepted, °C (decided 2026-12-06: from −50 to
+/// 250 °C; before, 0 °C up).
+pub const TEMPERATURE_RANGE: std::ops::RangeInclusive<f64> = -50.0..=250.0;
+
+/// The note every spotted route carries: the clearance is kept in the
+/// design condition only.
+pub const ONE_CONDITION_NOTE: &str = "the ground clearance is kept in this one design condition \
+     only: check the saved line in all its weather cases (Vertical clearances)";
+
+impl RouteOptions {
+    /// The design condition: the weather case given, else still air at
+    /// [`RouteOptions::temperature`].
+    pub fn condition(&self) -> ohl_weather::WeatherCase {
+        self.weather.clone().unwrap_or_else(|| {
+            ohl_weather::WeatherCase::still(
+                "still air",
+                ohl_core::units::Temperature::from_celsius(self.temperature),
+            )
+        })
+    }
+}
+
+/// The loads per metre of `cable` in `condition` at its temperature: the
+/// own weight (conserved as it lengthens, decision 2026-10-21), the ice
+/// and the wind (N/m).
+fn condition_loads(
+    cable: &ohl_cables::Cable,
+    condition: &ohl_weather::WeatherCase,
+) -> (f64, f64, f64) {
+    let weight = cable.weight_at(condition.temperature);
+    let load = condition.wire_load(cable.diameter, weight);
+    (
+        weight.si(),
+        load.vertical.si() - weight.si(),
+        load.horizontal.si(),
+    )
 }
 
 /// A spotting problem built from a route.
@@ -185,9 +229,9 @@ pub fn route_problem(
     let total: f64 = centreline.windows(2).map(|w| length2(w[0], w[1])).sum();
     // What spotting leaves out, not on the safe side (2026-11-08).
     let mut notes = vec![
-        "NOT ON THE SAFE SIDE: one catenary of the given tension for every span, in still air \
-         over the centreline — real spans differ in tension, the outer phases hang beside it \
-         and the wind swings them: check the placement as a line"
+        "NOT ON THE SAFE SIDE: one catenary of the given tension for every span, in the \
+         vertical plane over the centreline — real spans differ in tension, the outer phases \
+         hang beside it and the wind swings them aside: check the placement as a line"
             .to_owned(),
     ];
     let (ground, gaps) = ground_profile(&centreline, terrain);
@@ -211,6 +255,34 @@ pub fn route_problem(
     let cable = cables
         .get(&options.cable)
         .ok_or_else(|| format!("wire type {} not in the wire library", options.cable))?;
+    let condition = options.condition();
+    let t = condition.temperature.celsius();
+    if !TEMPERATURE_RANGE.contains(&t) {
+        return Err(format!(
+            "design temperature {t} °C: give {} to {} °C",
+            TEMPERATURE_RANGE.start(),
+            TEMPERATURE_RANGE.end()
+        ));
+    }
+    let (own, ice, wind) = condition_loads(cable, &condition);
+    // The catenary's load per metre: the own weight and the ice, and with
+    // wind their resultant with it (Conservative: the whole sag of the
+    // swung wire taken as vertical; its vertical part is smaller by the
+    // cosine of the swing angle).
+    let weight = (own + ice).hypot(wind);
+    notes.push(match &options.weather {
+        None => format!("design condition: still air at {t} °C, the bare wire"),
+        Some(c) => format!("design condition: weather case {} ({})", c.name, c.summary()),
+    });
+    if wind > 0.0 {
+        notes.push(format!(
+            "Conservative: with the wind of the design condition the wire's whole sag is taken \
+             as vertical (its load {weight:.2} N/m, the weight and ice with the wind); a swung \
+             wire's vertical sag is smaller by the cosine of its swing angle (here {:.1}°)",
+            wind.atan2(own + ice).to_degrees()
+        ));
+    }
+    notes.push(ONE_CONDITION_NOTE.to_owned());
     let found = candidates(types, insulators, cost, &mut notes);
     if found.is_empty() {
         return Err("no structure type has a price in the cost file".into());
@@ -252,12 +324,9 @@ pub fn route_problem(
             clearance: options.clearance,
             horizontal_tension: options.horizontal_tension,
             // Per metre of the cable at the condition's temperature, as
-            // the spotted sections are strung (decision 2026-10-21).
-            weight: cable
-                .weight_at(ohl_core::units::Temperature::from_celsius(
-                    options.temperature,
-                ))
-                .si(),
+            // the spotted sections are strung (decision 2026-10-21), with
+            // the condition's ice and wind.
+            weight,
             span_cost: cost.labour.per_span.unwrap_or(0.0),
             wire_cost_per_m: cable_price * f64::from(conductors),
         },
@@ -289,19 +358,101 @@ fn heading(centre: &[Point], station: f64) -> f64 {
     y.atan2(x).to_degrees()
 }
 
-/// A new line with the spotted structures along the route (`T1`, `T2`, …,
-/// typed, local x to the right of the line) and one section per
-/// attachment (set, phase) every structure has, strung at the design
-/// tension and temperature in still air. The rest of `line` (other routes,
-/// its structures, sections and electrical systems) is not carried over;
-/// its name and coordinate system are.
-pub fn spotted_line(
-    line: &Line,
+/// The horizontal tension (N) the spotted sections are strung to in still
+/// air at the design condition's temperature, and how it was found (none:
+/// the design condition is still air, the design tension itself).
+///
+/// With ice or wind in the design condition, the tension that gives the
+/// design tension in it: the spans between the lowest wire points of the
+/// spotted structures taken as one tension section in the blocks (equal
+/// horizontal tension in every span), linear elastic
+/// ([`TensionSection`](ohl_sagtension::TensionSection)), from the design
+/// condition back to the bare wire at the same temperature.
+pub fn stringing_tension(
     rp: &RouteProblem,
     result: &Spotting,
-    types: &StructureLibrary,
+    cables: &ohl_cables::Library,
     options: &RouteOptions,
-) -> Line {
+) -> Result<(f64, Option<String>), String> {
+    use ohl_core::units::{Force, ForcePerLength, Length};
+    use ohl_sagtension::{ElasticCable, LoadState, SpanGeometry, TensionSection};
+    let condition = options.condition();
+    let cable = cables
+        .get(&options.cable)
+        .ok_or_else(|| format!("wire type {} not in the wire library", options.cable))?;
+    let (own, ice, wind) = condition_loads(cable, &condition);
+    let h = options.horizontal_tension;
+    if ice == 0.0 && wind == 0.0 {
+        return Ok((h, None));
+    }
+    let wire = |p: &crate::Placed| p.ground + rp.problem.candidates[p.candidate].height;
+    let spans: Vec<SpanGeometry> = result
+        .structures
+        .windows(2)
+        .map(|w| {
+            SpanGeometry::inclined(
+                Length::from_si(w[1].station - w[0].station),
+                Length::from_si(wire(&w[1]) - wire(&w[0])),
+            )
+        })
+        .collect();
+    let elastic = ElasticCable {
+        axial_stiffness: cable.axial_stiffness(),
+        thermal_expansion: cable.thermal_expansion(),
+    };
+    let t = condition.temperature;
+    let at = |f: f64| ForcePerLength::from_si(f);
+    let section = TensionSection::from_known_state(
+        spans,
+        elastic,
+        LoadState::loaded(at(own), at(ice), at(wind), t),
+        Force::from_si(h),
+    )
+    .map_err(|e| format!("the stringing from the design condition: {e}"))?;
+    let bare = section
+        .solve(
+            LoadState::bare(at(own), t),
+            &ohl_sagtension::catenary::default_solver_budget(),
+        )
+        .map_err(|e| format!("the stringing from the design condition: {e}"))?
+        .horizontal_tension
+        .si();
+    Ok((
+        bare,
+        Some(format!(
+            "NOT ON THE SAFE SIDE: strung to {:.2} kN at {:.1} °C in still air, the tension \
+             giving the design tension {:.2} kN in {} over the spotted spans as one tension \
+             section (linear elastic) — the saved line's own solve (stress-strain curves and \
+             creep, the strings' swing, each span's tension) can give a smaller tension and a \
+             larger sag in that case: check the saved line in all its weather cases (Vertical \
+             clearances)",
+            bare / 1000.0,
+            t.celsius(),
+            h / 1000.0,
+            condition.name
+        )),
+    ))
+}
+
+/// A new line with the spotted structures along the route (`T1`, `T2`, …,
+/// typed, local x to the right of the line) and one section per
+/// attachment (set, phase) every structure has, strung in still air at the
+/// design condition's temperature to the design tension — or, with ice or
+/// wind in the design condition, to the tension giving the design tension
+/// in it ([`stringing_tension`]; its note added to `rp`'s notes). The rest
+/// of `line` (other routes, its structures, sections and electrical
+/// systems) is not carried over; its name and coordinate system are.
+pub fn spotted_line(
+    line: &Line,
+    rp: &mut RouteProblem,
+    result: &Spotting,
+    types: &StructureLibrary,
+    cables: &ohl_cables::Library,
+    options: &RouteOptions,
+) -> Result<Line, String> {
+    let (tension, note) = stringing_tension(rp, result, cables, options)?;
+    rp.notes.extend(note);
+    let temperature = options.condition().temperature.celsius();
     let mut out = line.clone();
     out.name = format!("{} (spotted)", line.name);
     out.structures = result
@@ -353,8 +504,8 @@ pub fn spotted_line(
                 .collect(),
             stringing: Stringing::Tension {
                 condition: ohl_line::StrungAt::Initial,
-                horizontal_tension: options.horizontal_tension,
-                temperature: options.temperature,
+                horizontal_tension: tension,
+                temperature,
             },
             color: None,
             calculation: Default::default(),
@@ -391,7 +542,7 @@ pub fn spotted_line(
     a.name = rp.route.name.clone();
     out.alignments = vec![a];
     out.set_alignment_points(&rp.route.id, rp.centreline.iter().map(|p| (*p, None)));
-    out
+    Ok(out)
 }
 
 /// The result as a table: one row per structure and the costs.

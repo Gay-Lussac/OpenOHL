@@ -10,7 +10,7 @@ How it works is in the [theory manual](../theory/spotting.md); the window, setti
 - **The ground**: a terrain surface (survey points). The profile under the route's centreline is used; holes in the surface are bridged in a straight line (and reported).
 - **Structure types** (`.ohls`) and a **cost file** (`.ohlcost`, see [Bill of materials](bom-and-cost.md)): every type and extension with a price in the cost file is a candidate, at its supply + foundation + erection price. A candidate's wire height is its lowest wire point (the clamp of a suspension string, the attachment of a strain string). A type whose attachments are all strain points is a **dead-end**: only dead-ends stand at the start and the end of the route.
 - **Allowable spans** (`[[capacity.spans]]` of the types, Method 1): a type may stand at a line angle only up to its last given angle; its wind span and weight span must stay within the values interpolated at its angle. A type without allowable spans has no span limits, and only a dead-end of that kind may turn.
-- **The wire**: a wire type and its **horizontal tension in the design (maximum sag) condition**, with the wire's own weight per metre. Each span is a catenary of that tension between the wire heights of its two structures.
+- **The wire**: a wire type and its **horizontal tension in the design (maximum sag) condition**. The design condition is still air at a temperature (the bare wire's own weight per metre), or one of the weather cases (its temperature, ice and wind: the wire's weight with its ice, and with wind their resultant). Each span is a catenary of that tension and load between the wire heights of its two structures.
 - **The clearance**: the smallest vertical distance from that wire to the ground.
 - **The step** between candidate stations, and optionally the longest and shortest span and zones where no structure may stand.
 
@@ -35,7 +35,8 @@ ohl spot examples/synthetic-line/synthetic-line-typed.ohl.json --route main \
 | `--insulators`, `--library` | shipped libraries | Insulator assemblies, wire library. |
 | `--cost` | | Unit costs. |
 | `--wire-type`, `--tension` | | Wire type id (`--cable` still read); horizontal tension in kN in the design condition. |
-| `--temperature` | 80 °C | Temperature of the design condition: the sections of the new line are strung to `--tension` at it, in still air. |
+| `--temperature` | 80 °C | −50 to 250 °C. Temperature of the still-air design condition: the sections of the new line are strung to `--tension` at it, in still air. Not read with `--case`. |
+| `--weather FILE --case NAME` | still air at `--temperature` | The design condition as a weather case of a weather case file (`.ohlwc`): its temperature, ice and wind ([The design condition](../theory/spotting.md#the-design-condition)). Both or neither. |
 | `--clearance` | | Vertical ground clearance, m. |
 | `--step` | 10 m | Distance between candidate stations. A step giving more than 1 000 000 stations on the route is refused (a limit of the computation; give a larger step). |
 | `--max-span`, `--min-span` | twice the largest allowable wind span; 0 | Span limits, m. |
@@ -69,7 +70,7 @@ ask, as a new line file. **Spot structures: user guide ↗** opens this
 section. The window floats, or docks as a panel with 📌, like the check
 windows.
 
-![The Spot structures window on the example line, before a run: the route main, the wire type, the design tension 20 kN at 80 °C, a ground clearance of 7 m, a step of 10 m, the longest span 0 (from the types), the example's invented cost file, and Run in the footer](../images/structures/spot-structures.png)
+![The Spot structures window on the example line, before a run: the route main, the wire type, the design tension 20 kN, the design condition still air at the design temperature, 80 °C, a ground clearance of 7 m, a step of 10 m, the longest span 0 (from the types), the example's invented cost file, and Run in the footer](../images/structures/spot-structures.png)
 
 *The window as it opens, on the example line with its invented cost file
 (`unit-costs.ohlcost`: no real prices).*
@@ -82,6 +83,13 @@ windows.
 structures in the design condition, the ground clearance it must keep, the
 candidate stations and the longest span.*
 
+![One span over the ground: the wire in still air at the design temperature, and below it the same span with the design tension in an iced weather case, sagging more and keeping less clearance; on the right, looking along the line, a wire swung by the wind by its swing angle, its whole sag taken as vertical instead of the sag times the cosine of the angle](../images/structures/spotting-design-condition.svg)
+
+*The design condition (schematic): the clearance is kept in that one
+condition only, so choose the one with the largest sag — an iced case can
+sag more than the hottest; with wind, the whole sag of the swung wire is
+taken as vertical (on the safe side).*
+
 ### The window, setting by setting
 
 Top to bottom. The settings are this window's, kept while OpenOHL runs (not
@@ -92,7 +100,8 @@ in the project); a change does not run it again — press **Run**.
 | **Route** | — | the model's first route | the routes of the line | The alignment the structures are spotted along: stations are measured along its centreline, its turning points are **alignment points**, where a structure must stand at the line angle there. Another route: another profile, other structures. | [The problem](../theory/spotting.md#the-problem) |
 | **Wire type** | — | the first section's wire type | the wire library's types | The wire strung on the proposal: its weight per metre (at the design temperature) makes the catenary with the design tension, its price per metre (cost file) the wire's cost. A heavier wire sags more: shorter spans or taller structures. | [The wire and the clearance](../theory/spotting.md#the-wire-and-the-clearance) |
 | **Design tension** | kN | 20 | 0 – 1 000 000 (above 0 to run) | The wire's **horizontal tension in the design (maximum sag) condition**, the same in every span. Higher: a flatter catenary, so longer spans keep the clearance — fewer structures. | [The wire and the clearance](../theory/spotting.md#the-wire-and-the-clearance) |
-| **Design temperature** | °C | 80 | 0 – 1 000 000 | The temperature of that condition (still air). The spotted line's sections are strung to the design tension at it; the wire's weight per metre is taken at it (the weight is conserved: per metre a little lighter when hot). Changes the proposal only through that weight. | [The proposal as a line](../theory/spotting.md#the-proposal-as-a-line) |
+| **Design condition** | — | still air at the design temperature | still air, or one of the model's weather cases (hover: the case's temperature, ice and wind) | The condition the clearance is kept in — give the one with the **largest sag**. A weather case brings its temperature, its **ice** (the wire's load per metre: its weight plus the ice) and its **wind** (the resultant of that load and the wind, the whole sag taken as vertical: on the safe side). Heavier: more sag — shorter spans, taller extensions or more structures. With ice or wind, the new line is strung in still air at the case's temperature to the tension that gives the design tension in the case. A case renamed or deleted after it was chosen: the run says so. | [The design condition](../theory/spotting.md#the-design-condition) |
+| **Design temperature** | °C | 80 | −50 – 250 | The temperature of the still-air design condition (greyed out with a weather case: the case's own is used). The spotted line's sections are strung to the design tension at it; the wire's weight per metre is taken at it (the weight is conserved: per metre a little lighter when hot). Changes the proposal only through that weight. | [The proposal as a line](../theory/spotting.md#the-proposal-as-a-line) |
 | **Ground clearance** | m | 7 | 0 – 1 000 000 | The smallest **vertical** distance from the wire to the ground anywhere in a span. Larger: shorter spans, taller extensions or more structures. The regulation's value is yours to give (none is offered). | [The wire and the clearance](../theory/spotting.md#the-wire-and-the-clearance) |
 | **Step** | m | 10 | above 0 (at most 1 000 000 stations on the route) | The distance between **candidate stations**, from the start of the route; the alignment points and the two ends are always candidates. Smaller: more places to stand (a placement at least as cheap), more time (the time grows with the square of the stations within a span). | [The problem](../theory/spotting.md#the-problem), [Cost](../theory/spotting.md#cost) |
 | **Longest span** | m | 0 | 0 – 1 000 000 | No span longer than this. 0: twice the largest allowable wind span of the candidate types (their first line angle), or 1 000 m where no type gives allowable spans. Shorter: more structures, quicker. | [The problem](../theory/spotting.md#the-problem) |
@@ -120,10 +129,17 @@ The proposal, one row per structure from the start of the route:
 Under the table: the number of structures and the **total cost** with its
 parts (structures, spans, wire) in the cost file's currency; the candidate
 stations, the states the calculation went through and its time; then the
-**notes** — what was assumed or left out, such as a type without a price,
-a wire type without a price, and the marks **NOT ON THE SAFE SIDE**: one
-catenary for every span and holes in the terrain bridged in a straight line
-([theory](../theory/spotting.md#the-wire-and-the-clearance)). When the line
+**notes** — what was assumed or left out: the **design condition** used
+(still air at its temperature, or the weather case with its ice and wind);
+that the clearance is kept in this one condition only, so the saved line
+must be checked in all its weather cases with the
+[vertical clearances](vertical-clearances.md); with wind, **Conservative**:
+the whole sag taken as vertical, with the swing angle; a type or a wire
+type without a price; and the marks **NOT ON THE SAFE SIDE**: one catenary
+for every span, holes in the terrain bridged in a straight line
+([theory](../theory/spotting.md#the-wire-and-the-clearance)) and, with ice
+or wind in the design condition, the stringing worked back from it
+([theory](../theory/spotting.md#the-proposal-as-a-line)). When the line
 or the ground change after a run, the results say *out of date* with what
 changed, and offer to run again.
 
@@ -134,7 +150,7 @@ not cover end to end, no priced type, no dead-end type among the candidates
 and no chain of spans that keeps every limit (try a smaller step, longer
 spans, taller extensions or more types).
 
-![The Spot structures window after a run on the example line: five structures along the route with their stations, types, line angles, spans and smallest clearances, the total cost with its parts, and the notes](../images/structures/spot-structures-results.png)
+![The Spot structures window after a run on the example line: five structures along the route with their stations, types, line angles, spans and smallest clearances, the total cost with its parts, and the notes: not on the safe side for every span, the design condition still air at 80 °C, the bare wire, and the clearance kept in this one condition only](../images/structures/spot-structures-results.png)
 
 *A proposal on the example line (invented prices).*
 
@@ -144,11 +160,11 @@ one design condition only ([Limits of this first version](#limits-of-this-first-
 
 ### The new line
 
-It has the route (its centreline as free alignment points), the structures `T1`, `T2`, … (typed, with their extension, on the ground, turned to the route — the bisector at alignment points), and one section for every attachment (set, phase) all chosen types have, strung to the design tension at the design temperature. The rest of the original line (its other routes, structures and sections) is not carried over; its name (with "(spotted)") and coordinate system are. Phases and electrical systems are for you to assign. Open it in the application or check it with `ohl line spotted.ohl.json --terrain … --clearance …`.
+It has the route (its centreline as free alignment points), the structures `T1`, `T2`, … (typed, with their extension, on the ground, turned to the route — the bisector at alignment points), and one section for every attachment (set, phase) all chosen types have, strung in still air at the design condition's temperature: to the design tension, or — with ice or wind in the design condition — to the tension that gives the design tension in it (said in the notes, with the value). The rest of the original line (its other routes, structures and sections) is not carried over; its name (with "(spotted)") and coordinate system are. Phases and electrical systems are for you to assign. Open it in the application or check it with `ohl line spotted.ohl.json --terrain … --clearance …`.
 
 ## Limits of this first version
 
-- The clearance is checked under the centreline, to the lowest wire, in one design condition (a catenary of the given tension, no wind, no string swing); conductors aside of the centreline over sloping ground across the line are not checked — check the proposal with the clearance checks.
+- The clearance is checked under the centreline, to the lowest wire, in one design condition (a catenary of the given tension, no string swing; with wind, the swung wire's whole sag taken as vertical, not moved aside); conductors aside of the centreline over sloping ground across the line are not checked — check the proposal with the clearance checks in all its weather cases.
 - One tension for the whole route (no tension sections broken at dead-ends).
 - Weight spans use the same design condition (normally the cold, heavy case governs uplift).
 - No crossing constraints (roads, other lines) besides forbidden zones.

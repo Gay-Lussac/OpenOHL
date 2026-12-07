@@ -952,6 +952,16 @@ spans iterated until stable; a report of what governed. Then a **pole
 selector** (the lightest pole class for each place) and the **choice of
 body and leg extensions**. (L + M + M)
 
+**Built 2026-12-07** (in active development, not approved yet; the
+[decision log](docs/development/decisions.md)): the **design condition
+as a weather case** — Spot structures' *Design condition* and `ohl spot
+--weather --case`: its temperature, ice and wind (an iced largest-sag
+case can be given; with wind the whole sag taken as vertical); the
+design temperature from −50 to 250 °C; the new line strung to the
+tension giving the design tension in that case; every proposal's notes
+say that the clearance is kept in that one condition only. Still one
+condition per run: several weather cases at once stay for this item.
+
 ### O34. Reports as documents
 A line summary (criteria, statistics, structures, attachment points with
 mid-span and low points and the ground under them, sections with sagging

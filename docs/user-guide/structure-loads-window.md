@@ -186,11 +186,12 @@ name, or the case's own list).
 
 *The example line's loads in the everyday case.*
 
-![The Results, Usage, governing over every case: in red, the ice case not solved for three sections or jumpers of the example line and the structures they hang on not checked there; every structure not checked (grey), its reason in governs; the line saying the structure types give no capacity to check against](../images/loads/structure-loads-usage.png)
+![The Results, Usage, governing over every case: every structure of the example line not checked (grey), its reason in governs (no structure type), with its governing angle, wind span and weight span; the line saying the structure types give no capacity to check against](../images/loads/structure-loads-usage.png)
 
 *The usage on the example line: its structures have no type with a
-capacity, so none is checked — said, never shown as passing; and the
-red line names a case that did not solve.*
+capacity, so none is checked — said, never shown as passing. A case
+that does not solve is named in red above the table (the example names
+its creep case since 2026-12-07, so its ice case after creep solves).*
 
 **Loads** — controls and columns:
 
