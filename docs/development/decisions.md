@@ -146,6 +146,26 @@ of Parts A, B and C).
      the browser draws it but for an italic letter's overhang), run by
      `tools/check.sh`: no finding on the drawings as they are.
 
+## 2026-12-07 (decided: the joint layout's open question 64, as recommended; L34)
+
+- **Decision (2026-12-07):** "go ahead with recommendations" — open
+  question 64 as recommended: a guard for the growth of question 41 (b)'s
+  two rules (`hold_grown_wide`, `short_grown`) as the run's guards for
+  L15, L20, the lap and decision 31 — a joint the two rules change that
+  lays out fewer ends after writing than its plan without them, or as
+  many on more plates, planned again without them; the two rules
+  measured again with it and turned on by default only if then no whole
+  joint is lost against the defaults and the time stays within a tenth
+  (the rule of question 63). **Built 2026-12-08** (in active development,
+  not approved yet; `LayoutSettings::grown_weighed`, on, acting only with
+  the two rules; `PlanCtx::no_grown`; no file format change). Measured on
+  the eight private towers with the two rules, against the defaults in
+  one sitting: joints whole 4 122 → 4 149 (29 gained, 2 lost, as without
+  the guard), 19 joints better and 2 worse than without the guard,
+  processor time 19.6 % more (9.0 % without the guard); with question 63's
+  reading as well 29 gained and 39 lost (not kept). The two rules stay
+  off by default.
+
 ## 2026-12-07 (decided: a jumper's wind side and the alignments kept between edits, as recommended; O35)
 
 - **Decision (2026-12-06):** "Unless it's very critical go ahead with
@@ -711,7 +731,15 @@ of Parts A, B and C).
     `angle`; decision 31's NOT ON THE SAFE SIDE note on the stitch bolts).
     Measured on the eight private towers: joints whole 4 093 → 4 122 (29
     gained, none lost) at 2.6 % more processor time — **on by default**.
-    59 and 58 not built yet.
+    **Built 2026-12-08, 58** (`LayoutSettings::back_to_inner_face`): an
+    end whose bolted leg's back faces away from its flange's outer face,
+    at most 20° off and leaving over the toe, tried on the same flange's
+    inner face where both flanges refuse it, kept in a plan only where
+    better, said NOT ON THE SAFE SIDE for its framing eccentricity.
+    Measured on the eight private towers: joints whole 4 122 → 4 123 (13
+    gained, 12 lost) at 1.3 % less processor time — **off by default**
+    (open question 65: a run guard for the seat). 59 counted (1 196 ends
+    at most 10° off at 766 joints), not built yet.
   - **57 and 61** — not built (counted: 2 joints and none).
   - **A speed part next (L35)**, before 41 (b) and 58 to 60: the run
     profiled first, the joints in detail kept in memory between rounds

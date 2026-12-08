@@ -8791,6 +8791,60 @@ question 64 of the roadmap).
 `hold_grown_wide` and `short_grown` stay **off by default**, `grown_clear`
 off, `turns_without_growth` on.
 
+### The guard for the growth (question 64)
+
+**Decision (2026-12-07):** "go ahead with recommendations" — a guard for
+the growth of question 41 (b)'s two rules as for L15, L20, the lap and
+decision 31; the two rules measured again with it and turned on by
+default only if then no whole joint is lost against the defaults and the
+time stays within a tenth. Built 2026-12-08, in active development, not
+approved yet; `LayoutSettings::grown_weighed`, **on** — it acts only with
+`hold_grown_wide` or `short_grown`, both off by default, so the defaults
+write the files of before byte for byte;
+`ohl-structure-layout run --hold-grown-wide --short-grown
+--grown-unweighed` weighs the growth in the plan only, as before.
+
+A joint whose plan says a plate grown along its member for its holding
+bolts (laid out or refused so) is also planned without the two rules
+(`PlanCtx::no_grown`: the plan with both rules off). Written with the
+growth and laid out with fewer ends after the checks after writing than
+that plan lays out, or as many on more plates, it is planned again
+without the growth; should it then lay out less than with the growth,
+it is planned with it again and kept so (never a third try) — as the
+run's guards weigh the plates between a built-up member's angles, the
+lap first and decision 31's holding bolts. The guard is the last of the
+run's guards in a pass: a joint another guard plans again is weighed
+after that.
+
+**Measured** on the eight private towers (6 852 joints, one-case load
+tables), four runs side by side tower by tower in one sitting (the
+defaults' 24 files the same byte for byte as before):
+
+| run | joints whole | gained / lost against the defaults | better / worse | written | ends laid out | plates (bent, with bolts of their own) | clashes left after writing | processor time |
+|---|---|---|---|---|---|---|---|---|
+| the defaults | 4 122 | — | — | 5 972 | 14 524 | 6 377 (846, 5 500) | 351 at 153 joints | 2 595 s |
+| the two rules, without the guard | 4 149 | 29 / 2 | 285 / 51 | 6 015 | 14 812 | 6 545 (825, 5 714) | 413 at 175 joints | 2 830 s (9.0 % more) |
+| the two rules with the guard | 4 149 | 29 / 2 | 286 / 35 | 6 024 | 14 832 | 6 561 (816, 5 721) | 413 at 175 joints | 3 104 s (19.6 % more) |
+| the two rules with the guard, the test keeping a turn read without the growth (question 63) | 4 112 | 29 / 39 | 297 / 75 | 6 023 | 14 802 | 6 503 (794, 5 685) | 413 at 175 joints | 3 073 s (18.4 % more) |
+
+Against the two rules without it, the guard makes no joint whole more
+and loses none; 19 joints are laid out better (more ends, or as many on
+fewer plates) and 2 worse, at 9.7 % more processor time. **The two
+joints still lost** are the joint of an arm and its mirror image of
+question 41 (b)'s second step: there the member's turn of decision 20 is
+taken back before any guard weighs the joint (no end of it laid out with
+the growth), so the guard never sees it. Reading the test that keeps a
+turn on the plans without the growth as well (question 63), so that the
+guard could plan such a joint without the growth, again loses 37 whole
+joints against the guard alone (none gained), as question 63's reading
+did without the guard (not traced further).
+
+**Result: off.** A whole joint is still lost and the time is above a
+tenth, so `hold_grown_wide` and `short_grown` stay **off by default**;
+question 63's reading is not kept (the code as before). The guard stays
+on: it changes nothing while the two rules are off, and with them it
+lays out fewer joints worse (35 against 51).
+
 ### A plate bent round an angle of a built-up member (question 50 (a))
 
 (Built 2026-12-05, in active development, not approved yet.
@@ -9322,6 +9376,72 @@ pair differs by 0.2 % in all). The structure checks of the towers as laid
 out (ASCE 10-97) run on the new files.
 
 **Result: on by default** — no whole joint lost, within the tenth.
+
+### An end whose leg's back faces away from the face it is planned on (question 58)
+
+**Decision (2026-12-05):** "Ok with recommendations, speed part after
+part 30" — built behind its own setting, off by default, and measured;
+turned on only with no whole joint lost and within the speed rule. Built
+2026-12-08, in active development, not approved yet;
+`LayoutSettings::back_to_inner_face`, **off** after the measurement;
+`ohl-structure-layout run --back-to-inner-face` turns it on.
+
+**Counted first.** On the eight private towers with the defaults, 745
+ends at 589 joints are refused with the words that their outstanding leg
+points towards the flange (it would stand on the plate) and lie at most
+20° off the flange, their line more than 2° out of the face towards the
+outer side, leaving the joint over the toe: the end lies on the right
+flange but the wrong way round, its back away from the flange's outer
+face.
+
+**The rule.** Where both flanges of what such an end bolts onto refuse
+it, it is tried on the same flange's **inner** face, where its back faces
+the flange — at most 20° off (`BACK_INNER_MAX`), its line more than the
+flat limit out of the face towards the outer side and leaving over the
+toe (so that it stays clear of the angle's other leg), and not across a
+built-up member's gap. On that face it then follows the rules of every
+end there: bolted flat within the pull-in, or on a plate bent by its few
+degrees. Within one plan the seat is kept only where the plan lays out
+more of the joint's ends, or as many on fewer plates, than without it; on
+a tie the plan without.
+
+The end's line then lies across the flange from where the outer face
+would put it. The notes say so for every such end: NOT ON THE SAFE SIDE —
+*left out:* that framing eccentricity, in the analysis (the member's line
+as the model has it) and in the codes' rules for angles bolted by one
+leg where they do not cover an end on a plate out of the flange's plane;
+*why it can be unsafe:* the bending it adds to the end and to the member
+it bolts onto is not checked; *what makes it safe:* the joint checked
+with its eccentricities (calculation level 4, the joint details on) or
+the end laid out by hand.
+
+**Measured** on the eight private towers (6 852 joints, one-case load
+tables) against the defaults, the two runs side by side tower by tower
+(the defaults' 24 files the same byte for byte as before):
+
+| | defaults | with the inner face |
+|---|---|---|
+| joints whole | 4 122 | 4 123 (13 gained, **12 lost**) |
+| joints better / worse | | 57 / 22 |
+| joints written | 5 972 | 5 977 |
+| ends laid out | 14 524 | 14 604 |
+| plates (bent; with bolts of their own) | 6 377 (846; 5 500) | 6 455 (888; 5 536) |
+| clashes left after writing | 351 at 153 joints | 351 at 153 joints |
+| processor time | 2 658 s | 2 623 s (1.3 % less) |
+
+The 12 joints lost are one joint of an arm, its mirror images and the
+same joint on two more towers: an end the defaults lay out on a bent
+plate is seated on the inner face and then left, the plate bent from
+there passing too close to another end's bolts. Not traced further: whether the plan already leaves it or the joint is
+written so (no run guard plans a joint again without the seat). Without
+the comparison within the plan (the inner face tried only after both
+flanges): 13 gained, 14 lost; with the inner face tried before the other
+flange: 13 gained, 14 lost as well, 61 joints better and 27 worse. The
+structure checks of the towers as laid out (ASCE 10-97) run on the new
+files with no error.
+
+**Result: off by default** — a whole joint is lost (open question 65: a
+run guard for the seat).
 
 ## The clash check
 
