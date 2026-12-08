@@ -4,7 +4,8 @@
   </defs>
   <rect width="1000" height="700" fill="#fff"/>
   <text x="20" y="30" font-size="18" font-weight="bold">How a clearance rule is set and read</text>
-  <text x="20" y="50" fill="#555">From docs/user-guide/terrain.md (Clearance rules; Clearances by voltage) and desktop-app.md (Distances by voltage). Rule names and values are examples.</text>
+  <text x="20" y="46" fill="#555">From docs/user-guide/terrain.md (Clearance rules; Clearances by voltage) and desktop-app.md (Distances by voltage).</text>
+  <text x="20" y="62" fill="#555">Rule names and values are examples.</text>
 
   <!-- A: rule table -->
   <text x="20" y="80" font-weight="bold">A  A rule table (one row per rule)</text>

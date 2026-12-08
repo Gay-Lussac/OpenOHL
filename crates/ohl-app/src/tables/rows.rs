@@ -266,15 +266,19 @@ impl TableKind {
                     let (condition, value) = match &s.stringing {
                         Stringing::Tension {
                             horizontal_tension, ..
-                        } => ("tension".to_owned(), f(horizontal_tension / 1000.0, 2)),
-                        Stringing::CatenaryConstant { constant, .. } => {
-                            ("catenary constant".to_owned(), f(*constant, 1))
-                        }
+                        } => (
+                            "tension".to_owned(),
+                            format!("{} kN", f(horizontal_tension / 1000.0, 2)),
+                        ),
+                        Stringing::CatenaryConstant { constant, .. } => (
+                            "catenary constant".to_owned(),
+                            format!("{} m", f(*constant, 1)),
+                        ),
                         Stringing::Sag { sag, span, .. } => (
                             span.map_or("sag, ruling span".into(), |k| {
                                 format!("sag, span {}", k + 1)
                             }),
-                            f(*sag, 3),
+                            format!("{} m", f(*sag, 3)),
                         ),
                         Stringing::UnstressedLengths { lengths, .. } => {
                             (format!("{} lengths", lengths.len()), String::new())
