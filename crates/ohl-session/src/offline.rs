@@ -448,6 +448,7 @@ impl Session {
             head,
             revisions,
             blobs,
+            plugins: self.offline_plugins()?,
         })
     }
 }

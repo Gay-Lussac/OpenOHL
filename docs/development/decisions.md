@@ -8,6 +8,53 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-08 (decided and built: the plugin set; O17)
+
+- **Decision (2026-12-08):** "Okay start with version check first before
+  we can install anything on the server. The server should not allow
+  someone with the wrong plugin or plugin versions".
+- **Decision (2026-12-08):** "Point 3 is kept for later" — running
+  sandboxed plugins on the server, installed by an admin, is not built:
+  a later item of the roadmap (O17) with its own plan first
+  ([ADR-0003](../adr/0003-plugin-mechanism.md)).
+- **Built (2026-12-08, in active development, not approved yet):**
+  1. **The required plugin set**, kept with a project file served from
+     OHL-Design (or `ohl serve`) and with each line of a network: each
+     plugin's name, version, content hash (SHA-256 of the installed
+     plugin's files, the build folder, hidden files and Python caches
+     left out; `ohl plugin hash` prints it) and who set it. Proposed
+     when hosting starts or a line is first served, from what the project
+     names (a library file's or setting's `plugin` value or `plugin:NAME`
+     reference); on the hosting computer the host's own plugins give the
+     versions, on a network a line admin sets them. Changed only by an
+     admin: OHL-Design's People page when hosting, OHL-Server's
+     [Plugins page](../user-guide/ohl-server.md#plugins), `ohl network
+     plugins` (each change in the network's audit). No manifest field and
+     no change of the plugin interface.
+  2. **Checked at every join** (Join a server, Join a network, the
+     command line): the client reports only the plugins the set names,
+     installed and allowed; missing, another version or another hash
+     refuses the join with a message listing each plugin and what to do.
+     A project's admins (a line's rights admin on a network) and
+     browsers join read-only instead, so the set can always be changed;
+     OHL-Server's sign-in is never refused for plugins. Protocol 3 → 4,
+     additive (the protocol refusal's words kept); admin messages 3 → 4.
+  3. **A change of the set** rechecks everyone connected: who no longer
+     matches is made read-only, never disconnected (unconfirmed edits
+     stay in their copy), told why, and writes again once they report
+     matching plugins. An edit naming a plugin outside the set is
+     refused for everyone (*ask an admin to add it first*) — the simpler
+     of the two ways: a second version never enters through an edit.
+  4. **OHL-Design**: the People page lists the set and the user's match;
+     the Plugin manager marks the plugins the joined project requires.
+  5. **Offline**: an offline working set carries the line's set and
+     records the plugins it is opened and bundled with; its return is
+     refused when it was worked on with other plugins.
+  - What it is not: a check that honest programs agree, not a lock
+    against a modified program (a client reports its own plugins).
+  - [User guide](../user-guide/server.md#the-plugin-set),
+    [data model](data-model.md#the-plugin-set-protocol-4).
+
 ## 2026-12-08 (built: the manual put together, the help coverage audited again; U19)
 
 - **Decision (2026-12-06):** "a complete manual of the software in the
@@ -49,6 +96,48 @@ of Parts A, B and C).
   Open: question 38 (SAFETY, wording: the buckling factor's hover says
   "unticked: 1" while the checks take the lengths from the bracing) and
   questions 39–42, each with a recommendation, not built.
+
+## 2026-12-08 (built: OHL-Structure's safe-side questions 36 and 37 of the help review, as recommended; U20)
+
+- **Decision (2026-12-08):** "go ahead with recommendations" — on
+  questions 36 and 37 of the
+  [help review](help-review-2026-12-06.md#from-ohl-structures-joints-loads-and-results-batch-s2),
+  each built as recommended (roadmap U20):
+  1. **Add ice starts with glaze ice (36).** The Load case editor's
+     **Add ice**, and its switch to *thickness and density*, start at
+     913 kg/m³, the density the weather cases take when they give none
+     (`ohl_weather::GLAZE_ICE_DENSITY`, as
+     `ohl_structure_link::ICE_START_DENSITY`); before, 1 kg/m³, so a case
+     added and not changed carried about a thousandth of the ice. A file
+     keeps the density it stores (nothing changed when read); a density
+     below 100 kg/m³ (`ohl_structure_loads::ICE_DENSITY_LOW`) is said
+     NOT ON THE SAFE SIDE in full — **low density** next to the value in
+     the editor, in each of the case's ice rows of the load table, and in
+     the FE results' notes naming the case
+     (`IceLoad::density_warning`). The other places a new ice density
+     starts were checked: OHL-Design's load case form (*own density*)
+     starts from the value it shows, and, showing none, now from glaze
+     ice (before, 900 kg/m³); the line's local ice and the weather cases
+     carry their own densities; the design-code plugins take theirs
+     from their parameters
+     ([user guide](../user-guide/structure-loads.md#a-low-ice-density)).
+  2. **A polygonal pole without a drag takes the member wind's
+     coefficient (37).** The member wind takes, for a polygonal tube,
+     SIA 261:2014 Tableau 71's boxes, the larger (2.1,
+     `wind_law::TAB71_BOX`; a polygon is not in the table: assumed,
+     conservative) on the width across the corners. The pole takes the
+     same force per metre: 2.1 / cos(π/n) on its diameter across flats
+     (`pole::polygon_drag`: 2.27 for 8 sides, 2.17 for 12, 2.14 for 16)
+     — a little more than the 2.1 the question named, which on the
+     diameter across flats would be below the member wind of the same
+     shape. The pole check's NOT ON THE SAFE SIDE note for it is gone
+     (`Pole::drag_not_safe` removed); the case's notes say the value and
+     where it comes from. A reference state's fingerprint hashes the
+     factor taken: only a polygonal pole without a drag gets another
+     ([theory](../theory/structures-fe.md#the-poles-drag)).
+  Tests: `case_editor_tests::add_ice_starts_with_glaze_ice`,
+  `structure_run::a_low_ice_density_is_said_naming_the_case`,
+  `pole_check` (the polygon against the member wind's polygonal tube).
 
 ## 2026-12-08 (built: the network windows' questions of the help review, as recommended; O17)
 

@@ -1468,6 +1468,20 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   and workflow), M1-d (tutorial chapters for the ground, drawings and
   OHL-Structure); open questions 38–42 of the review (38: the buckling
   factor's hover, SAFETY wording).
+- **U20. OHL-Structure's safe-side points of the help review**
+  (questions 31, 36 and 37 of batches S1 and S2). *Done 2026-12-07
+  (question 31, decided 2026-12-06 as recommended):* a round pole
+  without a drag takes SIA 261 Tableau 72's 1.2. *Done 2026-12-08
+  (questions 36 and 37, decided 2026-12-08 as recommended; built, in
+  active development, not approved yet):* the Load case editor's **Add
+  ice** starts at glaze ice, 913 kg/m³ (before, 1 kg/m³), and a stored
+  density below 100 kg/m³ is kept and said NOT ON THE SAFE SIDE in the
+  editor, the load table and the FE results naming the case; a
+  polygonal pole without a drag takes the member wind's 2.1 on its width
+  across the corners (2.1 / cos(180°/n) on the diameter across flats;
+  before, 1, said NOT ON THE SAFE SIDE), so a pole and a member of the
+  same shape get the same wind
+  ([decision](docs/development/decisions.md#2026-12-08-built-ohl-structures-safe-side-questions-36-and-37-of-the-help-review-as-recommended-u20)).
 - *Done and taken out:* U10, named terrain surfaces in the thermal limit
   (2026-10-23); U12, the old `ols` names no longer read (2026-10-26; the
   on-disk and protocol names `ols_meta`, ALPN `ols/2` and the storage ids
@@ -10240,6 +10254,29 @@ question `my_rights`, admin messages version 3); a joined copy worked on
 offline is kept beside it under a dated name before a join replaces it;
 the Working set window's note says what its check windows do not pull
 in.
+
+**The plugin set** (decided and built 2026-12-08,
+[decisions](docs/development/decisions.md#2026-12-08-decided-and-built-the-plugin-set-o17);
+in active development, not approved yet).
+> **Decision (2026-12-08):** "Okay start with version check first before
+> we can install anything on the server. The server should not allow
+> someone with the wrong plugin or plugin versions". And: "Point 3 is
+> kept for later" — sandboxed plugins installed by an admin and run on
+> the server.
+
+- [x] The required plugin set (name, version, content hash, what names
+  it) kept with a served project and with each network line, proposed
+  from what the project names, changed only by an admin (OHL-Design's
+  People page when hosting, OHL-Server's Plugins page, `ohl network
+  plugins`; in the audit); checked at every join (protocol 4, additive;
+  admin messages 4): missing, other version or other build refused with
+  each plugin listed; a set changed makes who stops matching read-only,
+  never disconnected; an edit naming a plugin outside the set refused for
+  everyone; an offline working set's return refused when worked on with
+  other plugins. [User guide](docs/user-guide/server.md#the-plugin-set).
+- [ ] **Later, its own plan first** (not built): plugins run on the server
+  — sandboxed, installed by an admin — so that a network's computations
+  can run there with the set's plugins.
 
 ### O46. The tests' speed and a flaky PostgreSQL test
 **Decision (2026-11-19):** "the server seems to have very long tests can they be

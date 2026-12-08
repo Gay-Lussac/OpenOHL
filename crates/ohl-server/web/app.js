@@ -21,7 +21,7 @@
 "use strict";
 
 (() => {
-  const PROTOCOL = 3;
+  const PROTOCOL = 4;
   // Tiles viewed at most at once (the nearest the view's middle).
   const MAX_TILES = 96;
   const PALETTE = ["#d0703a", "#4a9be0", "#58b368", "#c9b03c", "#b06ad0", "#40b5b0"];

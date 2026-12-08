@@ -308,6 +308,8 @@ pub(crate) enum To {
     Touching(Arc<Touch>),
     /// Each network client turns it into its own heartbeat.
     Heartbeat(Position),
+    /// One client alone (file mode, protocol 4: its plugin status).
+    Client(u64),
 }
 
 /// A change of a client's interest, applied in the stream's order.
@@ -390,6 +392,7 @@ impl View {
     pub(crate) fn broadcast(&mut self, to: &To, text: &Utf8Bytes, client: u64) -> Option<Deliver> {
         match to {
             To::All => Some(Deliver::Shared(text.clone())),
+            To::Client(c) => (*c == client).then(|| Deliver::Shared(text.clone())),
             To::Heartbeat(at) => (!self.all).then(|| {
                 Deliver::Own(Box::new(ServerMsg::Heartbeat {
                     at: *at,

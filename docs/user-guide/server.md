@@ -197,7 +197,7 @@ also when it merely might hold something (no note).
 
 ## The People page
 
-![The People page of a project hosted on this computer: its user guide button, "hosting on 127.0.0.1:… as tester (admin)", the general Invitation (its Copy button past the narrow page's edge), Personal invitation for carla with Copy it, then the table of the users connected — tester (you), admin; bob, viewer, with a role list — and their selection and what they edit](../images/user-guide/people-page.png)
+![The People page of a project hosted on this computer: its user guide button, "hosting on 127.0.0.1:… as tester (admin)", the general Invitation (its Copy button past the narrow page's edge), Personal invitation for carla with Copy it, then the table of the users connected — tester (you), admin; bob, viewer, with a role list — and their selection and what they edit; then Plugin set with its user guide button, "The project requires no plugin: nothing it holds names one.", Propose from the project and Refresh](../images/user-guide/people-page.png)
 
 **What it does**: who is connected to the project's server, with their
 role, their selection and what they hold; the invitations to hand out;
@@ -220,10 +220,95 @@ approved yet).
 | **selection** | What they have selected. |
 | **editing** | What they hold: a structure in their Move window ([soft locks](#working-together)). |
 | **Go to** | Looks where they look (3D view and plan). |
+| **Plugin set** and its **user guide ↗** | The plugins the project requires, each with its version, content hash, yours and what names it; in red when yours do not match (you are read-only). Hosting: **Require mine**, **Remove**, **Propose from the project**, **Refresh**; joined: **Report my plugins again**. See [The plugin set](#the-plugin-set). |
 
 **Who may do what** is the [Roles page](#the-roles-page)'s table;
 the server checks every edit against it. Others are drawn in the plan
 view as a diamond with their name.
+
+## The plugin set
+
+*Built 2026-12-08, in active development, not approved yet
+([decisions](../development/decisions.md#2026-12-08-decided-and-built-the-plugin-set-o17)).*
+
+A project hosted on this computer, and each line of a network, keeps a
+**plugin set**: the plugins a user needs to join it, each at a version and
+a **content hash** (SHA-256 of the installed plugin's files: `ohl plugin
+hash FOLDER` prints it), and what in the project names it (a library file
+such as a design code, a project setting). The server refuses a user whose
+plugins do not match, so two versions of one plugin never work on the
+same project.
+
+**How the set is made.** When hosting starts (or a line is imported or
+first served on a network) the set is **proposed** from what the project
+names: each plugin named and not yet in the set is added. On the hosting
+computer the host's own plugins give their versions and hashes; on a
+network an entry proposed stays *not set yet* until a line admin sets it
+— nobody matches an entry that is not set. Only an admin changes it
+afterwards: on the hosting computer at the foot of the People page
+(**Require mine**, **Remove**, **Propose from the project**), on a
+network on OHL-Server's [Plugins page](ohl-server.md#plugins) or with
+`ohl network plugins --line L001 --require FOLDER` (`--remove NAME`,
+`--propose`; the line's rights admin, in the audit). The set is kept
+with the project file (or the line) and in an offline working set
+exported from it.
+
+**When it is checked.** At every join — Join a server, Join a network,
+the command line, the bring-back of an offline working set — your
+OHL-Design reports the plugins of the set it has installed **and
+allowed** in the [Plugin manager](desktop-app.md#plugins) (never its whole list; a
+plugin installed but turned off or not allowed counts as missing). Each
+plugin missing, of another version or of another build (another content
+hash) refuses the join, with a message listing each one:
+
+> bob: your plugins do not match the plugin set this project requires
+> (every user computes with the same plugins):
+> - code-example 1.2.0 required; yours: 1.1.0
+> - check-example 0.3.0 required; yours: not installed (or not allowed)
+>
+> Install that version in File › Plugins › Plugin manager (and allow it
+> there), or ask an admin to change the plugin set.
+
+A **project admin** (on a network, whoever manages the line's rights)
+and a **browser** (the web client runs no plugins) join **read-only**
+instead of being refused, so an admin can still reach the set to change
+it. OHL-Server's own sign-in is never refused for plugins.
+
+**When the set changes** while people are connected, the server checks
+everyone again. A user who no longer matches is made **read-only, never
+disconnected**: their edits not yet confirmed stay in their copy (as
+when a connection drops: a copy kept before a join replaces it, [see
+above](#a-joined-copy-kept-before-it-is-replaced)), and a red line on the
+People page says why. They install or allow the plugins needed and press
+**Report my plugins again** (OHL-Design also reports by itself when a
+plugin is installed, turned on or allowed): once they match, they write
+again.
+
+**An edit naming a plugin outside the set** (a library file or setting
+naming a plugin the set does not require) is refused for everyone — *ask
+an admin to add it first* — so a second version never enters through an
+edit.
+
+**Offline:** an offline working set carries its line's set and records
+the plugins it is opened and worked on with; bringing it back is refused
+when it was worked on with other plugins (another version or build of
+one of the set's) — and, on the safe side, when it does not record one
+of the set's plugins (a file never opened in OHL-Design with it: not
+known what it was worked on with). The command line's `ohl network offline-bundle`
+records nothing itself: open the file in OHL-Design once before making
+the bundle, or make it there.
+
+**What it is not:** a check that honest programs agree, not a lock
+against a modified program (a client could report what it does not
+have); the server does not run plugins itself (kept for later: [ADR-0003](../adr/0003-plugin-mechanism.md)).
+
+![The People page while hosting after code-example 1.2.0 was required and this computer has not installed it: under Plugin set, in red, "read-only: your plugins do not match the plugin set (code-example 1.2.0 required; yours: not installed (or not allowed)). Install that version in File › Plugins › Plugin manager (and allow it there), or ask an admin; you write again once they match.", then the table — code-example, 1.2.0, yours: does not match (in red), its content hash — and Propose from the project and Refresh](../images/user-guide/people-plugins.png)
+
+**On the People page** the set is listed under **Plugin set**: each
+plugin, its version and hash, yours (in red when it does not match) and
+what names it. The [Plugin manager](desktop-app.md#plugins) marks the plugins the
+joined project requires (*required: VERSION*, in red when yours differs
+or is off).
 
 ## Web client
 
