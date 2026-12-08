@@ -43,14 +43,7 @@ example line's lattice tower `type-02`, invented values, level 3) from a
 temporary folder: change it freely, the example stays as it is; **File ›
 Save as…** keeps it where you choose (the copy is not added to the
 recent files). **New
-structure…** (also in the File menu) asks an id and a name and what to
-start from: **Empty** — one point where a string hangs, a level 1
-stick figure to build from — or a **structure template** (`.ohlpt`: the
-templates shipped with OpenOHL, or **Another template file (.ohlpt)…**), built
-for suspension or strain with the template's default dimensions (the
-line application's structure builder sets others). **Create…** asks where
-to write the file (`<id>.ohls`; an existing file is not replaced) and
-opens it.
+structure…** (also in the File menu): [below](#new-structure).
 
 From the line application, **Open in OHL-Structure…** on a structure (in its properties)
 and **Open this type in OHL-Structure…** (on the [structure
@@ -81,6 +74,27 @@ shows a warning (rebuild both). Not found, or stopped with an error right
 away: a window says why — where it looked and how to build it, or what
 the application wrote to its error output. The line application's log
 (info level) records each start, close and failure.
+
+### New structure
+
+**File › New structure…** (⌘N, or **New structure…** on the start page)
+makes a new structure file: an empty stick figure to build from, or a
+structure built from a template.
+
+![The New structure window: its user guide button, the id and name, Empty with its kind, the shipped templates, Another template file, the copy of the example cross-sections and insulators, and Create](../images/structure-app/structure-new-structure.png)
+
+| Control | Default | What it does |
+|---|---|---|
+| **New structure: user guide ↗** | — | this section |
+| **id** | `new-structure` | the structure's id: the file is written as `<id>.ohls`; the line refers to it |
+| **name** | *New structure* | its name in the lists |
+| **Empty: one point (level 1), to build from** | chosen | a level 1 stick figure with one attachment point `A1` 10 m up, to add points and strings to ([Geometry](structure-geometry.md)), then its body ([Body](structure-body.md)) |
+| **kind** | lattice tower | of an empty structure: **lattice tower**, **pole**, **portal** or **other** (Geometry › Structure kind changes it later) |
+| **Template *id*: *name*** | — | a structure template shipped with OpenOHL (`.ohlpt`, its path on hover); its id and name become `<template>-<role>` and *name (role)* unless typed |
+| **Another template file (.ohlpt)…** | — | a template file of your own, chosen on disk |
+| **built for** | suspension | a template's role: **suspension** or **strain**, built with the template's default dimensions (the line application's structure builder sets others: [New structure from a template](new-structure-from-a-template.md)) |
+| **Copy the example cross-sections and insulators beside it (to start from)** | ticked | the ones shipped with OpenOHL copied into `Sections/` and `Insulators/` beside the new file (a file there is kept); change or replace them later (File › Import, File › Export) |
+| **Create…** | — | asks where to write the file (`<id>.ohls`; an existing file is not replaced) and opens it: a lattice tower on **Generators**, a pole on **Pole** — the next step. Refused while the structure open has unsaved changes (save or undo them first) |
 
 ## Started for a placed structure
 
@@ -364,29 +378,7 @@ at level 3 (Pole design for a pole). Panels closed by default (Structure
 fields, Pole, Extensions, Cross-sections & materials, Pole design) open from
 their menu or from View.
 
-- **To do** (the Level panel; the header's **N to do** or **optional: …**
-  brings it to the front): the level is worked out from the file, never
-  stated (the header's badge). What is needed before a calculation (for
-  levels 2 and 3) is listed apart from what is optional: at level 3,
-  **For level 4, the joint details — optional** names the member ends
-  without joint details, one line for all and one per joint (the eight
-  joints with the most, then the rest counted; a click opens Joint
-  details on that joint), and **Advice (n) — optional**. **For level N + 1** lists what the next level still
-  lacks — no member yet,
-  a member without a cross-section (one item per member; more than three:
-  one line, set per group in Design › Groups), no supported joint, an
-  attachment point on no joint of the members (tick it in the peak or
-  crossarm generator, or link it), a support joint without a support,
-  and the same for each extension with a piece. A supported joint is one
-  with a `support`: a structure standing only on `spring`s does not
-  reach level 3 (this is how the level is worked out now). Each item is a link: it brings the panel and table
-  where it is done to the front (opening it if it was closed), picks
-  its row and selects its object. **Advice (n)** (folded while the next
-  level lacks something) lists what reads
-  but is worth a look, never counted in the level: a point on no joint
-  or member (it carries no load in an analysis), a joint on one member
-  or none, two members crossing without a joint (X-bracing bolted at the
-  crossing is a common case).
+- **To do** (the Level panel): [below](#to-do).
 - **3D view**, in the structure's own axes: x to the right of the
   line (red), y ahead (green), z up (blue), 0;0 at the centre, the ground
   grid at the level of the feet and a compass. **Attach joints** are
@@ -501,7 +493,7 @@ their menu or from View.
   drag), **Add a point** (on a joint clicked, else at the top of the stick
   figure), **One string below the point** (below the point clicked; **string length** in
   the strip), **Two strings to one wire point** (click two points),
-  **Link** (the Link tool, [below](#attachment-points-joints-and-the-link-tool)),
+  **Link** (the Link tool, [Geometry](structure-geometry.md#attachment-points-joints-and-the-link-tool)),
   **Add a joint** (above a joint clicked, or where you click — in the
   plane facing you through the structure's middle, snapped), **Add a
   member** (click two joints; the next member starts at the second),
@@ -512,263 +504,70 @@ their menu or from View.
   strip). Every change a tool makes is one undo step. Edit › Tools lists
   them all by group with their keys; the Geometry and Body menus have
   the same actions under the same names, on what is selected.
-- **Inspector** (right of the view): what is selected, with its fields
-  to edit — a **joint** (x, y, z, its kind, its support, the members
-  meeting it, the points linked to it), a **member** (its joints,
-  length, group, cross-section, kind, k), an **attachment point** (x, y,
-  z, its joint, its offset — the rigid link, with its length and moment
-  arm —, its strings; **Link to a joint…**, **Unlink**), a **wire
-  point** (where it is, typed when no string reaches it; the lengths of
-  the strings ending there; its set; its counterweight). Several of one
-  kind: the coordinates they share (one that differs says so) or, for
-  members, their cross-section and kind — a change is written to each,
-  one undo step. Every change goes through the same edits as the tables
-  (one undo step; a value dragged is one step). Nothing selected: a
-  one-line hint.
+- **Inspector**: [below](#inspector).
 - **Panels of tables**:
 
 | Menu | Tables | Tools |
 |---|---|---|
-| **Geometry** (level 1) | Attachment points (where it is — typed: a point on a joint stays on it, its offset follows —, its **joint** — chosen in its cell from the attach joints (with a search, or an id typed): the point moves there, asked onto the joint or its position kept when it is not on it, one undo step; **line differs** when the line links it elsewhere —, its **offset** x, y, z from it — typed for a point on a joint, one undo step —, the offset's length, the strings hanging from it; a right-click on its name: **Link to a joint…**, **Unlink**), Strings (top, wire point, kind, assembly, length, angle, direction, weight, wind area, compression, **post** — none, fixed or hinged, then its rating and its clamp's exit angle and direction, each ticked to give it ([below](#post-insulators-on-the-structure)) —, limits — max load, max swing, across, along, each optional and not checked, an assembly's shown dimmed —, description), Wire points (counterweight), Sets, Structure (name, height, feet, extensions) | **Add a point**, **One string below the point** and **Two strings to one wire point** for the points picked (the string's length: the tool strip of the string tools), **Link** (the Link tool), **Delete selected…** (everything picked, lists what goes with each first; one undo step); the grid a dragged joint or point snaps to is in the Move tool's strip |
-| **Body** (level 2) | Pole (pole structures: the outline by height, [below](#poles-and-extensions)), Joints (x, y, z), Members (ends, length, group, cross-section, made by; a group filter), Generators, Extensions (each one's piece and legs) — Joints: x, y, z, **kind** (*auto* — worked out: attach when a point is linked to it, support with a support —, **attach** or **support**; one undo step; a joint carrying a point cannot be made a support joint; an attach joint goes back to *auto* when its last point leaves, 2026-11-16), the members meeting it, the points linked to it | **Add a joint** (above the joint picked), **Add a member** between two joints picked, **Point on the joint** (not on a support joint: strings hang from attach joints), **Delete selected…**; the symmetry's icon (its option on hover; set in Body › Symmetry or with the Symmetry tool), **group** of the members picked ([below](#the-body-panels)) |
-| **Design** (level 3) | Pole (pole structures: material, cross-section, wall or solid, strength), Supports (**Support the feet** pins the lowest joints; the button is above the table, and in the Design menu), Members (a right-click on a member's name: **Insert a joint** at a fraction of its length — [below](#attachment-points-joints-and-the-link-tool); the analysis settings **stabilise joints**, **tension-only: no compression** (ticked: the tension-only members carry no compression at all and go slack once shortened, their compression going to the other members; a joint held only by shortened tension-only members is then held by nothing and that load case is refused, the joint named — see [Tension-only members](structure-analysis.md#tension-only-members); one undoable edit writing `tension_compression = "none"` in `[analysis]`, which raises the file to version 14; unticked, the default: compression up to their buckling load), the optional checks **redundant force [%]** (redundant members also checked for that percentage of the compression in the member they brace) and **climbing load** (every member but cables checked for that vertical load at mid-length, alone, whatever its slope; listed under *Climbing* in the FE results, apart from the cases' usage) — empty: off; each writes its key in `[analysis]` and raises the file to version 16, see [Optional checks](structure-analysis.md#structure-models-ohlfe) — and the **dead-load factor** — see [Structure models](structure-analysis.md#structure-models-ohlfe) —, and the **default bolt minimums [d]** (end, edge, spacing in bolt diameters; empty: 1.5, 1.5, 3 — a default minimum, assumed, not a code's: what the bolt tools, the bolt layout, the plate outlines and Lay out joints keep where the design code gives no minimum distances, never in place of a code's own; `[default_bolt_minimums]`, the file raised to version 18) —, each member's cross-section, kind (truss, frame, cable or tension — a truss in tension only, carrying compression up to its own buckling load (or none, with the setting before), see [Tension-only members](structure-analysis.md#tension-only-members); one undoable edit, which raises the file to version 5), buckling factor k, effective length lk, the legs of an angle, its own tension and compression capacities and dead-load factor (DLF) — values typed with units, written when the cell is left), Groups (a cross-section and kind per member group, and lk, the capacities and the dead-load factor for all its members), Cross-sections and Materials (their fields typed with units, e.g. `1500 mm2`), and **Cross-section library** (the cross-section library's cross-sections — new, edit, duplicate, delete, their properties computed as typed, each change one undo step; see [Typing cross-sections](section-library.md#typing-cross-sections-in-ohl-structure)); the cross-section lists of Members and Groups hold the library's cross-sections first, then the file's | — |
+| **Geometry** (level 1) | **Points & strings** (Attachment points, Strings), **Wire points & sets** (Wire points, Sets), **Structure fields**: [Geometry](structure-geometry.md) | the [tools row](structure-geometry.md#the-tools-row): **Add a point**, **One string below the point**, **Two strings to one wire point**, **Link**, **Delete selected…** |
+| **Body** (level 2) | **Joints**, **Members**, **Generators**, **Pole**, **Extensions**: [Body](structure-body.md) | the [tools row](structure-body.md#the-tools-row): **Add a joint**, **Add a member**, **Point on the joint**, **Delete selected…**; the members' **group** |
+| **Design** (level 3) | **Supports**, **Member cross-sections** (with the analysis settings), **Groups**, **Cross-sections & materials** (Cross-sections, Materials, Cross-section library), **Pole design**, **Weight & quantities**: [Design](structure-design.md) | **Support the feet (pinned)**; the windows **Choose the members…**, **Create the members from the outline…**, **Continuous members…** |
 | **Loads** (any level) | **Load case editor**: the structure's load cases (name, description, strength factor, the sentence of what each does), their line forces (a line case: a library case's unfactored forces, vertical / transverse / longitudinal factors, sets, a tick per point) and loads on the structure itself (self weight, wind on the body, ice and additional weight, point loads), and loads in the older form when a case has some. **Load table**: the line's forces, then the cases evaluated, per case and point, member or joint | **+ Case**, **Duplicate**, **🗑 Case**, **Mirror wind**, **Add line forces**, **Add wind**, **Add ice**, **Add point load**, **+ Load** and **Convert** (older form), 🗑; **Import / Export recipes…** (`.ohlslc` or CSV), **Import / Export table…** (CSV), **Store in the structure file…**; the case shown drawn as arrows (**m per kN**) |
 | **Results** (level 3): **FE results** | The usage per check (members, pole) with the governing case; per case: the governing member, the largest displacement, Σ loads and Σ reactions, reactions per support, members with axial force and usage, the pole check | **▶ Run** (one case or every case), **Extension** (solved again when changed), **Cancel**, **Report…**; deformed shape (**Deformed ×**), usage colours, reactions in the view |
 | **Loads**: **Line loads** | Started for a placed structure: the line's values per point and case, the other places of the structure with their governing values ([above](#started-for-a-placed-structure)); opened alone: what it would show | — |
 
-## Post insulators on the structure
+### To do
 
-*2026-11-15.* A string of the structure can be a **post insulator**
-([Post insulators on a type](structure-library.md#post-insulators-on-a-type),
-[theory](../theory/post-insulators.md)): in **Geometry › Points &
-strings › Strings**, its **post** column:
+**View › To do** (the Level panel; the header's **N to do** or
+**optional: …** brings it to the front): what the structure still lacks
+for the next level, each item a link to where it is done. The level is
+worked out from the file, never stated (the header's badge;
+[Building structures](../development/structure-building.md)).
 
-1. **—**: a plain string (or *library post* when its assembly is a post
-   of the insulator library: a post whatever the column says).
-2. **fixed**: a post on a fixed base, a cantilever. Its moment goes to
-   the structure with its force ([Load cases](#load-cases)): at the joint
-   carrying its point where a frame member meets it, else left out and
-   said **NOT ON THE SAFE SIDE** (the members there then carry more than
-   computed; make the joint a frame joint). A fixed post holds its wire point alone:
-   a second string there is refused.
-3. **hinged**: a post on a hinged base (a braced line post): it only
-   pushes or pulls and another string to its wire point, its **brace**,
-   holds it — forces only, no moment. Give the brace first (a string from
-   another point to the post's wire point while it is not yet a post),
-   then choose *hinged*: a hinged post without a brace is refused.
+![The To do panel on the example lattice tower at level 3: For level 4, the joint details — optional, with the member ends without joint details joint by joint, and the folded Advice](../images/structure-app/structure-to-do.png)
 
-Then, for a post, each ticked to give it: **rating** (its cantilever
-rating across it at its top, N; unticked: its library post's, else not
-checked), **exit** (the angle from the horizontal at which its clamp
-holds a jumper; unticked: level) and **in plan** (that clamp's direction,
-clockwise seen from above as the strings' directions; unticked: towards
-the jumper's other end), and for a hinged post **friction** (its hinge
-friction, N·m: the moment its hinge holds before the post turns — stick,
-then slip —, the moment going into the structure at the post's base;
-unticked: frictionless; the hover says its effect; the file is raised to
-version 15 when it gets one). Its compression rating is the **compression**
-column. Its length and direction are the string's (**angle** 180°:
-upright). Every change is one undo step; the file is raised to version
-13 when it gets a post field (an older program then says *newer
-version* instead of dropping the post). A strain post and a post standing
-on another string's wire point are refused, as in the line.
+| Part | What it lists |
+|---|---|
+| **For level N (n) — needed before a calculation** | what level N (2 or 3) still lacks: no member yet; a member without a cross-section (one item per member; more than three: one line, set per group in Design › Groups); no supported joint; an attachment point on no joint of the members (tick it in the peak or crossarm generator, or link it); a support joint without a support; the same for each extension with a piece. A supported joint is one with a `support`: a structure standing only on `spring`s does not reach level 3 |
+| *Nothing lacks for level N.* | nothing blocks a calculation |
+| **For level 4, the joint details — optional** (at level 3) | the member ends without joint details: one line for all and one per joint (the eight joints with the most, then the rest counted); a click opens Joint details on that joint ([Joint details](#joint-details-towers)) |
+| **Advice (n) — optional** (folded while the next level lacks something) | what reads but is worth a look, never counted in the level: a point on no joint or member (it carries no load in an analysis), a joint on one member or none, two members crossing without a joint (X-bracing bolted at the crossing is a common case) |
 
-**Drawn in the 3D view**: a post as a thick line from its base point to
-its wire point, in the strings' colour; at its base a **fixed** post's
-base plate (a small square across it) or a **hinged** post's **hinge**
-(a small circle about its base) — its brace is drawn as a string to the
-same wire point; where its clamp's direction in plan is given, a thin
-line from its top in that direction (its exit angle).
+Each item is a link (*Show it in its table and select it*): it brings
+the panel and table where it is done to the front (opening it if it was
+closed), picks its row and selects its object. The panel's **To do:
+user guide ↗** opens this section.
 
-## Attachment points, joints and the Link tool
+### Inspector
 
-An attachment point is linked to a **joint** of the structure
-([Glossary](glossary.md#structures)) — the joint it sits on — or, since
-2026-11-15, **stands alone**, linked to no joint (a new point does, and
-an unlinked one: **Decision:** *"an attachment point by itself then linked"*).
-A point and a joint are **separate objects**, even with the same name:
-a joint is found by its id, a point by its label, never one by the
-other. A **string hangs from an attachment point, never from a joint**
-(a file whose string names a joint as its top is refused, with the
-fix). A point standing alone belongs to the stick figure (level 1):
-on a structure with members, the strings hanging from it are not
-attached to the 3D structure — allowed, with a warning in the header's
-Advice and in the results (their loads left out, **NOT ON THE SAFE
-SIDE**), until it is linked. Files written before may give a point at a
-position of its own: read as before (on the joint at its place, said in
-the Advice, or — a stick figure's point — its own place). A point cannot
-be put on a member (a bar): it needs a joint. It may sit at an **offset** from its joint: a
-**rigid link**, drawn as a magenta rod, whose moment the analysis
-applies at the joint (where a frame member meets it; [Results](#results)).
-A joint has a **kind**: *attach* (strings hang here), *support* (the
-structure stands here), or none — set in the Joints table, or worked
-out (*auto*). A joint is an attach joint only while attachment points
-are on it (decided 2026-11-16): when its last point leaves — moved to
-another joint (the list, Link, Move attachment point, OHL-Design's Move
-attachment point on the type), unlinked or deleted — its kind goes back
-to *auto* (none, or support where the structure stands on it), in the
-same edit (one undo step brings back both). To put a point there again,
-set its kind to attach first. A joint that never had a point keeps the
-kind you gave it.
+**View › Inspector**: what is selected, with its fields to edit. Every
+change goes through the same edits as the tables (one undo step; a
+value dragged is one step). Nothing selected: a one-line hint. Its
+**Inspector: user guide ↗** opens this section.
 
-- **Link tool** (Edit › Tools › Link, **Link** on the Geometry and
-  Body panels, the hotbar's Link, or **Link to a joint…** in a point's
-  right-click menu): click an attachment point, then an attach joint — the
-  point is linked to that joint **where it is**, its distance from the
-  joint kept as its offset; one edit, one undo step. While a point is
-  chosen, only the **attach joints** are ringed in green and take the
-  link (2026-10-21); the one under the pointer is joined to the point
-  with the offset and its **moment arm** (its length across the
-  vertical, the arm of a vertical load) written beside it. Another joint
-  under the pointer says *not an attach joint: set its kind to attach in
-  OHL-Structure* — set it in the Joints table (**Kind**), then link. Relinking a linked point is the same two clicks. A
-  **right-click** or **Escape** cancels the point chosen; a second one
-  lets go of the tool.
-- **The list** (Geometry › Points & strings, the **joint** column): a
-  point's joint is chosen in its row — a list of the attach joints with
-  a search field, or a joint's id typed (**Link to joint …**). Another
-  joint moves the point there; the strings hanging from it follow. One
-  edit, one undo step.
-- **The question** (the list, Link, Move attachment point): a point not
-  on the joint it is linked to (farther than 1 mm) asks **Move the point
-  onto the joint** (the default: the point and its strings move, no
-  offset) or **Keep its position** (its distance kept as its offset);
-  within 1 mm it goes onto the joint without asking. The answer is part
-  of the one edit.
-- **Move attachment point** (the tool): click a joint carrying points
-  (several: a small window lists them, with what hangs from each), then
-  the joint to move the point to — [OHL-Structure tools](structure-tools.md#move-attachment-point).
-- **Unlink** (a point's menu, in the view or the Attachment points
-  table, or the Inspector): the point keeps its place, standing alone,
-  linked to no joint (its strings' loads then reach no member: the
-  header's Advice and the results say so until it is linked again).
-- **The link follows edits** (2026-10-21): an attachment point on a
-  joint that is moved — typed in the Attachment points table or the
-  Inspector, or dragged in the view with the Move tool — stays on its joint, its offset recomputed (the new
-  position less the joint's, in the structure's axes), one undo step;
-  the joint does not move. A joint moved takes its points along at
-  their offsets. **Offsets** can also be typed directly.
-- **Insert a joint** on a member (a right-click on the member in the 3D
-  view, or on its name in the Members table of the Design panel; the
-  Insert a joint tool): an attach joint at the
-  fraction **at** of its length from its first joint, the member split
-  there into two pieces that stay **continuous** — the same cross-section,
-  kind and other fields on both sides (a rigid connection, not a hinge),
-  the first keeping its id, the second `<id>-2`, each with the whole
-  member's buckling length written as `lk` (**conservative**: the joint
-  braces nothing; set `lk` when it is braced) — one undo step. Then link
-  a point to it with the Link tool. A point on a joint that only bars
-  (trusses) meet in a line cannot take a load across them: the results
-  refuse it with the fix (make the members frames, or add a member to
-  the joint). Files written before with points along a member open with
-  such joints inserted (shown as changes not saved).
+![The Inspector on a joint of the example lattice tower: its position, kind, support, the members meeting it and the points linked to it](../images/structure-app/structure-inspector-joint.png)
 
-## The Body panels
+| Selected | Its fields |
+|---|---|
+| a **joint** | **x**, **y**, **z** (m); **kind** (auto / attach / support, as in [Joints](structure-body.md#joints)); **support** (— / pinned / fixed, as in [Supports](structure-design.md#supports)); **members** meeting it; **points linked** to it |
+| a **member** | **joints**, **length [m]**, **group**, **made by** (read only); **cross-section**, **kind** (as in [Member cross-sections](structure-design.md#member-cross-sections)); **k** (tick + 0.1–5, unticked: 1); **roll** (with a cross-section: degrees −180–180 turning it about its axis after its orientation, its analysis axes turning with it; **−90°**, **+90°**, **180°**, and **Lay flat** — the turn that lays its leg bolted flat on what it bolts onto); **design data** (`[member.design]`: effective length ratios, end eccentricity and restraint, leg slenderness, bolts, class, crossing partner — read by the capacity method; shown, edited in the file; *— (the method's assumptions)* when none) |
+| an **attachment point** | **x**, **y**, **z**; its **joint** and its offset x, y, z — the rigid link, with its length and moment arm; its **strings**; **Link to a joint…** (the Link tool on this point), **Unlink** (it keeps its place, linked to no joint) ([Attachment points, joints and the Link tool](structure-geometry.md#attachment-points-joints-and-the-link-tool)) |
+| a **wire point** | **x**, **y**, **z** (typed only when no string reaches it); the **length** of each string ending there (0.01–50 m, its assembly's when it has one); its **set**; its **counterweight [N]** (0–1 000 000) |
+| several of one kind | the coordinates they share (one that differs says *differ*) or, for members, their **cross-section** and **kind**: a change is written to each, one undo step |
 
-The body is built from a few dimensions with **generators**, then
-completed by hand; the file keeps each generator's inputs, so it can be
-built again ([format](structure-library.md#body-generators-groups-and-symmetry)).
+![The Inspector on a member: its joints, length, group, the generator that made it, cross-section, kind, k, roll with its quarter-turn and Lay flat buttons, and its design data](../images/structure-app/structure-inspector-member.png)
 
-- **Generators** (a panel of the Body menu): **New** › *legs and panels*,
-  *crossarms*, *peak* or *copy a face* opens a form with the generator's
-  inputs; what it would build is drawn in the view (turquoise) and
-  counted under the form, or why it cannot be built is said. **Apply**
-  writes it into the file: one undo step. The table lists the
-  generators of the file with the joints and members each made:
-  **Edit** opens its form again, **Rebuild** builds it again from its
-  inputs, **Remove…** removes it and what it made (asks first),
-  **Rebuild all** builds every generator again in file order.
-  - *Legs and panels*: the widths at the feet and at the waist (across
-    and along the line), the level of the feet (default: the file's
-    foot), and per panel its top, its bracing (single diagonal, X, K,
-    diamond, Warren) and whether it has horizontals at its top; **+ Panel**
-    adds one on top. A new body goes up to the lowest arm (the waist
-    under the crossarms) in four X panels, then (since 2026-10-24) one
-    panel to each higher arm level at the waist's width, so every arm has
-    body joints beside it; without arms, four panels to the height. Options
-    per panel (all off by default, [format](structure-library.md#body-generators-groups-and-symmetry)):
-    a **width** at its top (ticked: the slope changes there, say legs
-    then a straight body; the last panel's is the waist), **redundants**
-    (*none*, *one* or *two* levels of secondary members in its faces,
-    group `body-redundant-<panel>`) and **plan** bracing at its top (*x*
-    or *diamond*, group `body-plan-<level>`). Above the table, **plan
-    bracing where the slope changes and at the crossarms' levels** puts
-    that plan bracing at those levels (a panel's own goes first; since
-    2026-10-24 a crossarm applied builds such a body again by itself, its
-    own undo step, so the body knows the new level).
-  - *Crossarms* (a new one ticks the points off the structure's axis;
-    those on it are the peak's): the points ticked each get an arm from the body face on
-    their side, triangular (four chords to the point) or rectangular (a
-    tip at the point and one above it); the point is put on the arm's
-    tip, so it carries its loads in the analysis. **Several points on one
-    arm**: the points on one side at one level (an inner and an outer
-    phase, the two upper points of two strings to one wire point) make one arm, the outermost at
-    its tip and the others each on a cross-section of the arm, every point on
-    a joint.
-  - *Peak*: a tip above the top of the body, or one at each earth-wire
-    point ticked (a new one ticks the points on the axis above the feet),
-    joined to the joints at the top. On a pole the crossarm generator
-    says so: a pole's points are checked where they are (Pole design).
-  - *Copy a face*: the members on one face of a legs-and-panels body (a
-    redundant added by hand, say) copied to the opposite face, without
-    doubling those there already.
-- **Rebuild** replaces only what the generator made. What was set on its
-  joints and members (a cross-section, a kind, a group, a support) stays when
-  they come again; joints and members made by hand are never touched; a
-  joint it no longer makes stays while a member made by hand or a point
-  uses it, and is listed under the table (*kept, as made by hand*).
-- **Symmetry** (Body › Symmetry, or the Symmetry tool — 2026-11-03: no longer on the Joints and Members panels; none, x, y or both): with it on, a joint or member
-  added, moved (dragged in the view or typed in the Joints table) or
-  deleted takes its mirror images along — about x = 0 (left and right of
-  the line), y = 0 (ahead and back) or both. A joint on a mirror plane
-  stays on it. **Make symmetric** adds the mirror images every joint and
-  member lacks.
-- **Member groups**: pick members (Shift + click adds one, in the view or
-  the Members table; **Pick them** picks the members the filter shows),
-  type a group and **Set on N member(s)**; **No group** takes them out.
-  The generators give their members groups (`body-leg`,
-  `body-bracing-3`, `arm1-top`…). In **Design › Groups** a cross-section and a
-  kind are chosen per group and written on each of its members; a member
-  joining a group whose members share a cross-section takes it.
+![The Inspector on an attachment point: its position, its joint and offset (the rigid link with its length and moment arm), its strings, Link to a joint and Unlink](../images/structure-app/structure-inspector-point.png)
 
-## Poles and extensions
+## Geometry, Body and Design
 
-- **Body › Pole** (a structure of kind pole, or with a pole): the
-  pole's cross-section (round, or a polygon with its sides), its
-  embedment, and its **outline** — a row per height with its z and
-  diameter (dragged or typed; the circumference shown), 🗑 per row,
-  **+ Height** (a height half-way up the top step; the first time, the
-  feet and the top). The view draws it as a wireframe: a ring at each
-  height and lines along the pole. A pole named by a `.ohlp` file is
-  shown as such; **Bring it into this file** writes its outline and
-  fields into the structure file (one undo step; the pole check gives
-  the same numbers). A `.ohlp` without a wall brings none: level 3
-  lists it until you type a thickness, tick solid or pick a cross-section. Diameters at two heights make level 2.
-- **Design › Pole design**: the material (wood, steel, concrete, other), a
-  **cross-section** of the cross-section library next to the file (a polygonal
-  hollow cross-section with the pole's sides, or a circular hollow one for a
-  round pole: its wall, and its material's elasticity and density), or
-  the wall typed, or **solid** ticked (`wall = "solid"`: no hollow; it
-  stands for the wall at level 3; unticked, the wall is not given again;
-  each one undo step; a word other than `solid` typed as the wall is
-  refused); fibre stress, moment capacity, elasticity, density,
-  drag. Under them what level 3 still lacks, or *The pole check can read
-  the pole (level 3)*.
-- **Body › Extensions**: the extensions (**+ Extension**: +3 m, +6 m…),
-  the one picked with its `dz` and **show in 3D** — the view then shows
-  the structure standing on it, its piece below the feet (lilac) and its
-  legs lowered, as the finite-element model has it. Its **piece**: built
-  in one go (**Build the piece**: under every foot a joint `dz` lower
-  along the foot's leg, with the foot's support, a leg to the foot, the
-  faces braced — legs only, single diagonal or X, horizontals on
-  request; it replaces the piece there), or by hand (**Joint** at the
-  bottom of the piece, **Member between the 2 picked joints**); its
-  joints (support) and members (cross-section) in two tables, 🗑 per row. Its
-  **legs**: a leg A–D one `dz` longer (**+ Leg**), the `dz` dragged, 🗑.
-  Every change is one undo step. The header lists, for level 3, an
-  extension member without a cross-section or a piece without a support, and
-  as advice an extension without members (*the FE model leaves it
-  out*).
+The panels of the Geometry, Body and Design menus, each with its user guide ↗ opening its section:
+
+- [Geometry](structure-geometry.md): Structure kind, [Points & strings](structure-geometry.md#points--strings) (attachment points, strings, [post insulators](structure-geometry.md#post-insulators-on-the-structure)), [Wire points & sets](structure-geometry.md#wire-points--sets), [Structure fields](structure-geometry.md#structure-fields), [attachment points, joints and the Link tool](structure-geometry.md#attachment-points-joints-and-the-link-tool).
+- [Body](structure-body.md): [Joints](structure-body.md#joints), [Members](structure-body.md#members) and their groups, [Generators](structure-body.md#generators), [Symmetry](structure-body.md#symmetry), [Pole](structure-body.md#pole), [Extensions](structure-body.md#extensions).
+- [Design](structure-design.md): [Supports](structure-design.md#supports), [Member cross-sections](structure-design.md#member-cross-sections) with the analysis settings, [Groups](structure-design.md#groups), [Cross-sections & materials](structure-design.md#cross-sections--materials), [Pole design](structure-design.md#pole-design), [Choose the members](structure-design.md#choose-the-members), [Create the members from the outline](structure-design.md#create-the-members-from-the-outline), [Continuous members](structure-design.md#continuous-members), [Weight & quantities](structure-design.md#weight--quantities).
+
+How the generators, extensions and a pole's outline are placed: [Structure geometry](../theory/structure-geometry.md).
 
 ## Joint details (towers)
 
@@ -1521,78 +1320,6 @@ layout follows later edits. The window, its settings and what it does:
 [Lay out joints](joint-layout.md); how it works: the
 [theory](../theory/joint-layout.md).
 
-## Weight & quantities
-
-(2026-11-19; built, in active development.) **Design › Weight &
-quantities** (a panel, towers only) counts and weighs what the tower is
-built from and says which self-weight a run takes. It counts again in the
-background whenever the file or the libraries change (a few tenths of a
-second on a real tower of 1 000 joints).
-
-![The Weight & quantities panel on an invented joint: the Self weight choices (larger of counted and factor, dead-load factor only, counted mass only), the totals of members, plates and bolts with their light count, the counted mass against the members × the dead-load factor, the bill of materials and the notes, those not on the safe side in red](../images/structure-quantities.png)
-
-1. **Self weight** — where a run's self-weight comes from once every joint
-   is defined (one undo step; `self_weight_from` in the file, version 19):
-   - **Larger of counted and factor** (the default, until the counting is
-     validated): where the weight loads the tower, the larger of the
-     counted mass (heavy count) and the members' steel × the dead-load
-     factor; where it holds the tower (cases whose self-weight factor is
-     below 1), the lesser of the light count and the members × the factor.
-     The counted mass can only raise a load.
-   - **Dead-load factor only**: as before; a run says NOT ON THE SAFE SIDE
-     where the counted mass is above it (the self-weight taken is then too
-     low).
-   - **Counted mass only**: the counted mass alone — NOT ON THE SAFE SIDE
-     until the counting is validated (galvanising, fillers and fittings
-     are not in it, so the weight can be too low where it loads the tower;
-     the default bounds both sides).
-
-   The line under it says what a run takes now; the run's notes say which
-   value governed.
-2. **The totals**: per kind (members, plates, covers, bolts, welds) the
-   pieces, the mass and the **light count**, the whole, and the counted
-   mass against the members × the dead-load factor (as a factor and in
-   per cent).
-3. **Bill of materials**: one line per kind and item — a member's
-   cross-section, `plate 10 mm S355`, `cover 8 mm`, a bolt by its library
-   id or `M16 8.8` and its grip, `fillet a 6 mm` — with the count, the
-   length, area or pieces, and the mass; *automatic* where the automatic
-   joint layout laid the parts out, *estimated* where a mass is estimated
-   (a bolt without a mass in its library, a weld without a size, a plate
-   outline worked out round its bolts).
-4. **Joints not defined**: each with why (members without a connection,
-   left for a hand detail, a bolted end without bolts, a plate without an
-   outline) — their parts are not counted.
-5. **Notes**: how each part was weighed and what was not counted; what is
-   **NOT ON THE SAFE SIDE** in red.
-6. **Bill of materials (xlsx)…** writes the bill, every part, the joints
-   not defined and the notes as a workbook (also File › Export).
-
-What is counted, from which records, both counts and the switch of the
-self-weight: [Weight and quantities of a lattice tower](../theory/structure-weight.md).
-
-| Field | What it does |
-|---|---|
-| Self weight | Larger of counted and factor (default) · Dead-load factor only · Counted mass only (not on the safe side) |
-| Bill of materials (xlsx)… | asks where, writes the workbook (greyed until counted) |
-
-**Good to know**
-
-- The **heavy count** takes each doubt on the heavy side (holes not
-  deducted, a weld without a size at the largest throat SIA 263 allows,
-  both sides): the weight that loads the tower. The **light count** takes
-  them on the light side (holes deducted, members to where their steel
-  stops): for the cases whose self-weight factor is below 1 (the weight
-  holding the tower: uplift, overturning) a run takes the lesser of it and
-  the members × the factor.
-- Not counted (said): galvanising, fillers and packs, step bolts, ladders
-  and other fittings not modelled as parts, the washers of a bolt without
-  a library mass, the welds of a welded member end.
-- A run says in its notes which self-weight it took and why; the
-  structure report has a section *Weight and quantities*.
-- The line's checks in OHL-Design keep the dead-load factor (the core has
-  no joint details).
-
 ## Load cases
 
 The **Load case editor** (Loads menu) edits the structure's
@@ -1738,7 +1465,7 @@ where only trusses meet, it is left out and the results say **NOT ON THE
 SAFE SIDE** — make that joint a frame joint, or brace the post (a hinged
 post sends forces only). See [Post insulators](../theory/post-insulators.md#in-ohl-structure-the-moment-on-the-pylon).
 Since 2026-11-15 the structure type itself may hold the posts ([Post
-insulators on the structure](#post-insulators-on-the-structure)): every
+insulators on the structure](structure-geometry.md#post-insulators-on-the-structure)): every
 structure of the type then sends them as a post made by hand in the line
 does.
 
@@ -2060,8 +1787,8 @@ members with cross-sections, a supported joint.
 | **IFC4 — members with their profiles** | `.ifc` | BIM viewers, coordination |
 | **IFC2x3 — members for steel-detailing programs** | `.ifc` | steel-detailing programs that take a reference model in IFC2x3 only |
 | **SAF (xlsx) — analysis model with load cases (analysis programs)** | `.xlsx` | analysis programs reading the Structural Analysis Format |
-| **CSV tables** | a folder | anything else: `materials`, `sections`, `nodes`, `supports`, `members`, `load_cases`, `loads`; with joint details `connections` and `plates`; the bill of materials `bill_of_materials` ([Weight & quantities](#weight--quantities)) |
-| **Bill of materials (xlsx)** | `.xlsx` | the weight and quantities: the bill, every part, the joints not defined, the notes ([Weight & quantities](#weight--quantities)) |
+| **CSV tables** | a folder | anything else: `materials`, `sections`, `nodes`, `supports`, `members`, `load_cases`, `loads`; with joint details `connections` and `plates`; the bill of materials `bill_of_materials` ([Weight & quantities](structure-design.md#weight--quantities)) |
+| **Bill of materials (xlsx)** | `.xlsx` | the weight and quantities: the bill, every part, the joints not defined, the notes ([Weight & quantities](structure-design.md#weight--quantities)) |
 
 Pre-alpha, in active development: the exports are checked with free tools (IfcOpenShell's IFC validation, a reader of the SAF workbook; [Structure exports › Checks with free tools](../development/structure-exports.md#checks-with-free-tools)), but no exported file has been imported into another program yet. Sample files to try in other programs are in `examples/exports/`.
 

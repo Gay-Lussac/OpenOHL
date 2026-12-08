@@ -57,5 +57,28 @@ mod tests {
         assert_eq!(unit_of("area, m² (of the face)"), Some("m²"));
         assert_eq!(unit_of("its strings, A wire each"), None);
         assert_eq!(unit_of("what it is, in words"), None);
+        // Help review 2026-12-06, questions 20 and 21: a unit symbol
+        // keeps its case; Ω, Ω·m, kN/m², Pa and N·m² in brackets; a help
+        // giving its unit first.
+        assert_eq!(column_header("kV", "nominal voltage"), "kV");
+        assert_eq!(column_header("max kV", "highest voltage"), "Max [kV]");
+        assert_eq!(sentence("kA peak"), "kA peak");
+        assert_eq!(
+            column_header("soil ρ Ω·m", "soil resistivity, Ω·m; …"),
+            "Soil ρ [Ω·m]"
+        );
+        assert_eq!(
+            column_header("earthing Ω", "resistance, Ω: …"),
+            "Earthing [Ω]"
+        );
+        assert_eq!(column_header("snow s_k kN/m²", "snow"), "Snow s_k [kN/m²]");
+        assert_eq!(column_header("wind study Pa", "wind"), "Wind study [Pa]");
+        assert_eq!(column_header("EI N·m²", "bending stiffness"), "EI [N·m²]");
+        assert_eq!(
+            column_header("max load", "N, the tension it is rated for"),
+            "Max load [N]"
+        );
+        assert_eq!(column_header("length", "m, end to end"), "Length [m]");
+        assert_eq!(unit_of("A wire, each"), None);
     }
 }

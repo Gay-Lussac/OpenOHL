@@ -189,7 +189,15 @@ engineering use yet. The most valuable contributions right now are:
    mdbook build
    cargo run -p ohl-cli -- validate benchmarks
    python3 -I tools/check_doc_links.py
+   python3 -I tools/check_svg_labels.py docs/images
    ```
+
+   The last one finds a drawing's labels that run past its edge or over each
+   other without a browser: it widens every character a little (a width table
+   measured in a browser over the system, Helvetica, Arial and Times fonts),
+   so a drawing it passes fits in every one of them. Fix a label in the
+   drawing's generator (`tools/*_figures.py`) by moving, wrapping or widening;
+   never by a smaller font.
 
    `OHL_REQUIRE_PLUGIN_TESTS=1` and `OHL_REQUIRE_GPU_TESTS=1` make the tests
    that need the built plugins or a GPU fail instead of being skipped.

@@ -760,7 +760,12 @@ impl App {
                     "Users keep their offline work; they join again once a server runs. For a \
                      server that keeps running without this app, use ohl network serve.",
                     "closing",
-                    || crate::help::open_section("user-guide/ohl-server", "host-mode"),
+                    || {
+                        crate::help::open_section(
+                            "user-guide/ohl-server",
+                            "the-stop-the-server-window",
+                        )
+                    },
                 );
                 let others: Vec<String> = self
                     .conn

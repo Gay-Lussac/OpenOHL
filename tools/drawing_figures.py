@@ -38,7 +38,7 @@ def line_width_band():
             "right of the axis positive looking ahead; the corridor's edges are drawn at "
             "their own half width.")
     f.text(20, 26, "The plan of a sheet: what Line width, Side profiles and the corridor change", "t")
-    x0, x1, ax = 70, 820, 215
+    x0, x1, ax = 70, 790, 215
     lw, cw, so = 110, 70, 40          # line width, corridor, side profile (px)
     f.add(f'<rect class="band" x="{x0}" y="{ax - lw}" width="{x1 - x0}" height="{2 * lw}"/>')
     f.path(f"M{x0},{ax} L{x1},{ax}", "inkl ds")
@@ -87,7 +87,7 @@ def clearance_line():
             "axis. Where the lowest wire comes below the clearance line, the clearance is "
             "short; the check gives the number, the sheet shows where.")
     f.text(20, 26, "Clearance line: the ground + d (typed, or from the ground rule)", "t")
-    x0, x1 = 80, 800
+    x0, x1 = 80, 790
 
     def g(x):
         return 290 - 30 * math.sin((x - x0) / 150) - 0.05 * (x - x0)
@@ -114,7 +114,7 @@ def clearance_line():
     f.vdim2(xm, g(xm), g(xm) - d, "d", left=True)
     low = min(range(a, b + 1), key=lambda x: -wire(x))
     f.dot(low, wire(low), 3.5, "acc")
-    f.label(low, wire(low), low + 40, wire(low) - 40,
+    f.label(low, wire(low), low + 30, 92,
             "the wire's lowest point: above the line, clear", "lab", end=False)
     return f
 

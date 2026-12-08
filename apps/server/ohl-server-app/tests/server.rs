@@ -134,6 +134,7 @@ fn a_network_admin_uses_every_page_and_saves_after_what_changes() {
         days: 30,
     });
     h.run_steps(2);
+    shot(&mut h, "ohl-server-invite.png");
     click(&mut h, "Invite");
     until(&mut h, "the invitation", |a| {
         a.conn.as_ref().is_some_and(|c| c.data.invitation.is_some())
@@ -245,7 +246,44 @@ fn a_network_admin_uses_every_page_and_saves_after_what_changes() {
             }
         }
         shot(&mut h, pic);
+        // The windows these tabs open (the help review's batch V1): shown,
+        // left with Cancel, nothing changed.
+        let window = match tab {
+            OpTab::Sessions => Some((
+                Window::Disconnect {
+                    client: 7,
+                    user: "bob".into(),
+                    reason: "the server restarts at 18:00".into(),
+                },
+                "Let a connection go",
+                "ohl-server-let-go.png",
+            )),
+            OpTab::Settings => Some((
+                Window::Setting {
+                    key: "backup_max_age_hours".into(),
+                    value: "48".into(),
+                },
+                "Change a setting",
+                "ohl-server-change-setting.png",
+            )),
+            _ => None,
+        };
+        if let Some((w, title, pic)) = window {
+            h.state_mut().window = Some(w);
+            h.run_steps(3);
+            assert!(shown(&h, title), "{title}");
+            shot(&mut h, pic);
+            click(&mut h, "Cancel");
+            assert!(h.state().window.is_none(), "{title}: Cancel closes it");
+        }
     }
+    // The connection ended: said, with Connect again and Back to the
+    // start page.
+    h.state_mut().conn.as_mut().unwrap().closed = Some("the server stopped".into());
+    h.run_steps(3);
+    assert!(shown_part(&h, "The connection ended: the server stopped"));
+    assert!(shown(&h, "Back to the start page"));
+    shot(&mut h, "ohl-server-connection-ended.png");
     drop(h);
     server.stop();
 }

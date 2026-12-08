@@ -309,6 +309,71 @@ pub struct Changes {
     pub display: Vec<String>,
     /// What deletions take with them, to confirm.
     pub takes: Vec<String>,
+    /// The targets typed in the Sections table (H, max sag): after Apply
+    /// the value the line's solve reaches is said when it differs
+    /// ([`targets_reached`]).
+    pub targets: Vec<TargetTyped>,
+}
+
+/// A target typed in the Sections table: reached for the section alone
+/// (help review 2026-12-06, question 22).
+#[derive(Debug, Clone, PartialEq)]
+pub struct TargetTyped {
+    /// The section.
+    pub section: String,
+    /// The largest sag, m (else the first span's horizontal tension, kN).
+    pub sag: bool,
+    /// The value typed.
+    pub target: f64,
+    /// The weather case it was reached in (index).
+    pub case: usize,
+}
+
+/// What the line's solve reached for each target typed (`targets`), in
+/// words, where it differs from the target by more than the table's
+/// rounding (H 0.01 kN, a sag 1 mm): the section is solved with the
+/// sections it shares strings or spacers with and with flexible
+/// structures, the target reached for it alone ([theory](docs/theory/sagtension.md#a-target-typed-in-the-sections-table)).
+pub fn targets_reached(model: &mut Model, targets: &[TargetTyped]) -> Vec<String> {
+    let mut out = Vec::new();
+    for t in targets {
+        model.ensure_solved(t.case);
+        let Some(shape) = model
+            .solved(t.case)
+            .and_then(|s| s.shapes.iter().find(|x| x.section == t.section))
+        else {
+            continue;
+        };
+        let (reached, decimals, unit, what) = if t.sag {
+            (
+                shape.spans.iter().map(|s| s.sag).fold(0.0, f64::max),
+                3,
+                "m",
+                "max sag",
+            )
+        } else {
+            (
+                shape
+                    .spans
+                    .first()
+                    .map_or(0.0, |s| s.horizontal_tension / 1000.0),
+                2,
+                "kN",
+                "H",
+            )
+        };
+        if f(reached, decimals) != f(t.target, decimals) {
+            out.push(format!(
+                "section {}: {what} {} {unit} in the line's solve (target {} {unit}, reached for \
+                 the section alone: it is solved with what it shares; type the target again to \
+                 come closer)",
+                t.section,
+                f(reached, decimals),
+                f(t.target, decimals)
+            ));
+        }
+    }
+    out
 }
 
 impl TableKind {

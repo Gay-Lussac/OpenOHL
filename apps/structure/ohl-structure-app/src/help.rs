@@ -169,6 +169,44 @@ pub fn open_section(page: &str, anchor: &str) -> Result<(), String> {
     open(&p)
 }
 
+/// A panel's or a window's **`title`: user guide ↗** (the help pages'
+/// guidelines, `docs/development/help-pages.md` § 1: every window opens
+/// its own page at its own section; the same widget as OHL-Design's):
+/// opens the manual's page `guide.0` (e.g. `user-guide/structure-geometry`)
+/// at section `guide.1`. Why it did not open is shown under it until the
+/// next click; what it opened, or why not, is kept ([`guide_outcome`]).
+pub fn guide_button(ui: &mut egui::Ui, title: &str, guide: (&str, &str)) {
+    let id = guide_id(title);
+    if ui
+        .small_button(format!("{title}: user guide ↗"))
+        .on_hover_text(format!(
+            "Help › User guide: {title} — every setting, what it changes, and its theory"
+        ))
+        .clicked()
+    {
+        let r = open_section(guide.0, guide.1).map(|()| format!("{}#{}", guide.0, guide.1));
+        ui.data_mut(|d| d.insert_temp(id, r));
+    }
+    if let Some(Err(e)) = ui.data(|d| d.get_temp::<Result<String, String>>(id)) {
+        ohl_ui::messages::error_label(
+            ui,
+            egui::RichText::new(format!("The user guide did not open: {e}")).small(),
+        );
+    }
+}
+
+/// What the **`title`: user guide ↗** ([`guide_button`]) opened last: the
+/// page and its section (`page#anchor`), or why it did not open; `None`
+/// before a click.
+#[cfg_attr(not(test), allow(dead_code))] // read by the panels' tests
+pub fn guide_outcome(ctx: &egui::Context, title: &str) -> Option<Result<String, String>> {
+    ctx.data(|d| d.get_temp::<Result<String, String>>(guide_id(title)))
+}
+
+fn guide_id(title: &str) -> egui::Id {
+    egui::Id::new(("user-guide-button", title))
+}
+
 /// The tools' page of the manual (OHL-Structure's tools, the Detail
 /// view's).
 pub const TOOLS_PAGE: &str = "user-guide/structure-tools";

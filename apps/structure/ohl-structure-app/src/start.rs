@@ -80,6 +80,10 @@ pub enum Source {
     Template(PathBuf, Role),
 }
 
+/// The manual's section the New structure window's **user guide ↗**
+/// opens (page, anchor).
+pub const NEW_STRUCTURE_PAGE: (&str, &str) = ("user-guide/structure-app", "new-structure");
+
 /// The New structure window.
 #[derive(Debug, Clone, PartialEq)]
 pub struct NewStructure {
@@ -410,6 +414,7 @@ impl StructureApp {
             .open(&mut open)
             .default_width(460.0)
             .show(ctx, |ui| {
+                crate::help::guide_button(ui, "New structure", NEW_STRUCTURE_PAGE);
                 egui::Grid::new("new-structure")
                     .num_columns(2)
                     .show(ui, |ui| {
