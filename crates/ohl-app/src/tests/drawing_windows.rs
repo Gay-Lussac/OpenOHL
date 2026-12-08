@@ -228,6 +228,20 @@ const SHOTS: &[Shot] = &[
             h.run_steps(2);
         },
     },
+    // The preset Plan submission on (help review, question 29): what it
+    // took, once every weather case is solved.
+    Shot {
+        name: "profile-sheets-plan-submission",
+        title: "Profile sheets",
+        size: [1400.0, 1700.0],
+        open: |h| {
+            sheets(h, |w| w.sheet.plan_submission = true);
+            h.run_steps(4);
+            h.get_by_label("Weather cases per circuit (drawn, stringing tension)")
+                .click_accesskit();
+            until(h, |r| r.model.cases.iter().all(|c| c.ready));
+        },
+    },
     Shot {
         name: "sheet-preview-window",
         title: "Sheet preview",

@@ -223,6 +223,10 @@ weather cases:
    and the preview wait until every case is solved.
 4. **On the sheet** the same sentence is the title's third line.
 
+![The weather cases per circuit with Plan submission ticked on the example line: under the tick what it took, every wire at its largest sag (case max temperature; no wire above the lowest), and the Drawn column showing Plan submission: max temperature for each circuit](../images/plans/profile-sheets-plan-submission.png)
+
+*Plan submission ticked on the example line, every case solved.*
+
 What changes: only the case each wire is drawn in (solid) — the top wires
 higher, the others lower than in a cold case; the dashed other cases and
 the stringing band are as without it. The preset is the profile's: the
