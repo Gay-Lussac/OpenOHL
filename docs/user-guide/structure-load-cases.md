@@ -246,7 +246,8 @@ wind.
 each member's outline: its weight per metre ρ g (P t + π t²), P the
 outline's **full perimeter** — an angle's inside faces too (decided 2026-10-25). *Conservative assumption*: a real layer bridges an angle's
 inside corner; taking every face is on the safe side. A load per metre is
-taken as given. Either × the member's length × the factor, down. Several
+taken as given (a density below 100 kg/m³ is said NOT ON THE SAFE SIDE,
+[A low ice density](structure-loads.md#a-low-ice-density)). Either × the member's length × the factor, down. Several
 ice loads each weigh on the bare outline. **With a wind on the body in
 the same case**, each iced member is 2 t wider for the wind (decided: yes;
 the sum of 2 t of each ice load on it). *Conservative assumption*: the
