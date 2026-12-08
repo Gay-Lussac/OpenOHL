@@ -234,6 +234,8 @@ pub fn start_open(
             working_set: Some(spec.clone()),
             file: Some(file.clone()),
             id_token: signed.as_ref().map(|s| s.id_token().to_owned()),
+            // 2026-12-08: the plugins the line requires, reported.
+            plugins: crate::plugins::local_plugins(),
             ..NetJoin::default()
         };
         let result = join_network(&invitation, &user, &how, &mut |g| {
@@ -1089,6 +1091,7 @@ pub fn working_set_window(ctx: &egui::Context, remote: &mut Remote) -> Option<(S
                             working_set: Some(spec),
                             held: true,
                             id_token: token,
+                            plugins: crate::plugins::local_plugins(),
                             ..NetJoin::default()
                         };
                         let r = join_network(&inv, &user, &how, &mut |_| {})

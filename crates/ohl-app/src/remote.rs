@@ -41,6 +41,8 @@ pub const HOST_GUIDE: (&str, &str) = ("user-guide/server", "the-host-this-projec
 pub const PEOPLE_GUIDE: (&str, &str) = ("user-guide/server", "the-people-page");
 /// The manual's section of the Roles page.
 pub const ROLES_GUIDE: (&str, &str) = ("user-guide/server", "the-roles-page");
+/// The manual's section of the People page's plugin set (2026-12-08).
+pub const PLUGINS_GUIDE: (&str, &str) = ("user-guide/server", "the-plugin-set");
 
 /// The connection of a joined project.
 pub struct Remote {
@@ -76,6 +78,16 @@ pub struct Remote {
     /// because it may hold work the server lacks (V1-3), said on the
     /// People page and in the status line.
     pub kept: Option<crate::joined_copy::Kept>,
+    /// 2026-12-08 (protocol 4): the plugin set of the project joined and
+    /// this user's match, as the server last sent it.
+    pub plugins: Option<ohl_server::PluginStatus>,
+    /// Hosting: the plugin set as its admins see it (what names each
+    /// plugin, who was refused), and a change (or a look) the People page
+    /// asks of the server (carried out by the application, which holds
+    /// the server).
+    pub plugin_view: Option<ohl_server::PluginSetView>,
+    /// See `plugin_view`.
+    pub plugin_change: Option<ohl_server::PluginChange>,
 }
 
 impl std::fmt::Debug for Remote {
@@ -106,6 +118,9 @@ impl Remote {
             web: None,
             network: None,
             kept: None,
+            plugins: None,
+            plugin_view: None,
+            plugin_change: None,
         }
     }
 }
@@ -185,13 +200,88 @@ impl Model {
                     self.viewer_session = Some(e.session);
                 }
             }
-            (Role::Designer | Role::Admin, false) => {
+            (Role::Designer | Role::Admin, false) if self.plugin_read_only().is_none() => {
                 if let Some(session) = self.viewer_session.take() {
                     self.editing = Ok(Editing { session, user });
                 }
             }
             _ => {}
         }
+    }
+
+    /// 2026-12-08: why this user is read-only for the plugin set, if
+    /// they are.
+    pub fn plugin_read_only(&self) -> Option<String> {
+        self.remote.as_ref()?.plugins.as_ref()?.read_only.clone()
+    }
+
+    /// 2026-12-08: the server's plugin status taken — read-only while not
+    /// matching (the copy kept, edits refused), editing again once
+    /// matching; this program's plugins reported again when the server
+    /// holds others for it than it has now. Returns what to say, if the
+    /// state changed.
+    fn take_plugins(&mut self, status: ohl_server::PluginStatus) -> Option<String> {
+        let r = self.remote.as_mut()?;
+        let was = r.plugins.as_ref().and_then(|p| p.read_only.clone());
+        // Reported again when what the server holds of ours differs from
+        // what is installed and allowed now (no loop: once reported, the
+        // two agree).
+        if let Some(local) = crate::plugins::local_plugins() {
+            let mine = ohl_server::client::plugins_for(&local, &status.required);
+            let stale = status
+                .mismatches
+                .iter()
+                .any(|m| m.yours.as_ref() != mine.iter().find(|h| h.name == m.required.name));
+            if stale {
+                let _ = r.link.send(ClientMsg::Plugins {
+                    model: r.network.as_ref().map(|n| n.model.clone()),
+                    have: mine,
+                });
+            }
+        }
+        let now = status.read_only.clone();
+        r.plugins = Some(status);
+        let role = r.role;
+        let user = r.link.user.clone();
+        match (&now, self.editing.is_ok()) {
+            (Some(why), true) => {
+                // The status bar says "read-only: " itself.
+                let why = why.trim_start_matches("read-only: ").to_owned();
+                if let Ok(e) = std::mem::replace(&mut self.editing, Err(why)) {
+                    self.viewer_session = Some(e.session);
+                }
+            }
+            (None, false) if role != Role::Viewer => {
+                if let Some(session) = self.viewer_session.take() {
+                    self.editing = Ok(Editing { session, user });
+                }
+            }
+            _ => {}
+        }
+        match (was, now) {
+            (None, Some(why)) => Some(why),
+            (Some(_), None) => Some("your plugins match the plugin set: you may edit again".into()),
+            _ => None,
+        }
+    }
+
+    /// 2026-12-08: this program's plugins (those the project joined
+    /// requires) reported to its server again — after a plugin was
+    /// installed, turned on or allowed.
+    pub fn report_plugins(&mut self) {
+        let Some(r) = &self.remote else {
+            return;
+        };
+        let (Some(status), Some(local)) = (&r.plugins, crate::plugins::local_plugins()) else {
+            return;
+        };
+        if r.closed.is_some() || status.required.is_empty() {
+            return;
+        }
+        let _ = r.link.send(ClientMsg::Plugins {
+            model: r.network.as_ref().map(|n| n.model.clone()),
+            have: ohl_server::client::plugins_for(&local, &status.required),
+        });
     }
 
     /// Takes one message of the server: an edit is applied to the replica
@@ -286,6 +376,13 @@ impl Model {
                     n.note = Some((text.clone(), true));
                 }
                 others.push(text);
+                None
+            }
+            // 2026-12-08: the plugin set and this user's match.
+            ServerMsg::Plugins(status) => {
+                if let Some(text) = self.take_plugins(*status) {
+                    others.push(text);
+                }
                 None
             }
             // A network (phase 6): the rows of the working set's replica.
@@ -715,10 +812,18 @@ pub fn start_join(
         };
         let p = tx.clone();
         let c = ctx.clone();
-        let result = ohl_server::client::join(&invitation, &user, &file, &mut |g| {
-            let _ = p.send(JoinEvent::Progress(g));
-            c.request_repaint();
-        });
+        // 2026-12-08: the plugins a server requires, reported.
+        let plugins = crate::plugins::local_plugins();
+        let result = ohl_server::client::join_reporting(
+            &invitation,
+            &user,
+            &file,
+            plugins.as_deref(),
+            &mut |g| {
+                let _ = p.send(JoinEvent::Progress(g));
+                c.request_repaint();
+            },
+        );
         let done = result.map(|j| {
             crate::joined_copy::note_file(&file);
             let mut remote = Remote::new(j, invitation, hosting);
@@ -1278,7 +1383,182 @@ pub fn people_ui(ui: &mut egui::Ui, model: &mut Model) -> Option<PeopleAction> {
         let what = format!("{name} made {}", role.as_str());
         return Some(PeopleAction::Op(what, Op::SetUser { name, role }));
     }
+    plugins_ui(ui, model);
     go
+}
+
+/// The People page's Plugin set (2026-12-08): the plugins the project
+/// requires and this user's match; hosting, the admin's changes.
+fn plugins_ui(ui: &mut egui::Ui, model: &mut Model) {
+    let Some(r) = &mut model.remote else {
+        return;
+    };
+    ui.separator();
+    ui.horizontal(|ui| {
+        ui.strong("Plugin set");
+        crate::help::guide_button(ui, "Plugin set", PLUGINS_GUIDE);
+    });
+    if r.hosting && r.plugin_view.is_none() && r.plugin_change.is_none() {
+        r.plugin_change = Some(ohl_server::PluginChange::View);
+    }
+    let required = r
+        .plugin_view
+        .as_ref()
+        .map(|v| v.plugins.iter().map(|p| p.plugin.clone()).collect())
+        .or_else(|| r.plugins.as_ref().map(|s| s.required.clone()))
+        .unwrap_or_default();
+    if required.is_empty() {
+        ui.label("The project requires no plugin: nothing it holds names one.");
+    }
+    if let Some(status) = &r.plugins {
+        if let Some(why) = &status.read_only {
+            // Wrapped at the page's visible width (the tables may be
+            // wider).
+            let w = (ui.clip_rect().right() - ui.cursor().left()).max(200.0);
+            ui.scope(|ui| {
+                ui.set_max_width(w);
+                crate::menu::error_label(ui, why);
+            });
+        } else if !status.required.is_empty() {
+            ui.label("Your plugins match the plugin set.");
+        }
+    }
+    let named_by = |name: &str| -> String {
+        r.plugin_view
+            .as_ref()
+            .and_then(|v| v.plugins.iter().find(|p| p.plugin.name == name))
+            .map(|p| p.named_by.join(", "))
+            .unwrap_or_default()
+    };
+    let mismatch = |name: &str| {
+        r.plugins
+            .as_ref()
+            .and_then(|s| s.mismatches.iter().find(|m| m.required.name == name))
+            .map(|m| m.describe())
+    };
+    let local = crate::plugins::local_plugins().unwrap_or_default();
+    let mut change = None;
+    if !required.is_empty() {
+        egui::Grid::new("plugin-set")
+            .striped(true)
+            .spacing([12.0, 4.0])
+            .show(ui, |ui| {
+                for h in ["plugin", "version", "yours", "content hash", "named by", ""] {
+                    ui.strong(h);
+                }
+                ui.end_row();
+                for p in &required {
+                    ui.label(&p.name);
+                    ui.label(if p.is_set() {
+                        p.version.as_str()
+                    } else {
+                        "not set yet"
+                    });
+                    match mismatch(&p.name) {
+                        Some(_) => crate::menu::error_label(ui, "does not match"),
+                        None if r.plugins.is_some() => ui.label("matches"),
+                        None => ui.label(""),
+                    }
+                    .on_hover_text(mismatch(&p.name).unwrap_or_default());
+                    ui.monospace(&p.hash[..p.hash.len().min(12)])
+                        .on_hover_text(&p.hash);
+                    ui.label(named_by(&p.name));
+                    if r.hosting {
+                        ui.horizontal(|ui| {
+                            if let Some(h) = local.iter().find(|h| h.name == p.name)
+                                && (h.version != p.version || h.hash != p.hash)
+                                && ui
+                                    .small_button("Require mine")
+                                    .on_hover_text(format!(
+                                        "Require {} {} as installed here: everyone not having \
+                                         it works read-only until they do",
+                                        h.name, h.version
+                                    ))
+                                    .clicked()
+                            {
+                                change = Some(ohl_server::PluginChange::Require {
+                                    name: h.name.clone(),
+                                    version: h.version.clone(),
+                                    hash: h.hash.clone(),
+                                });
+                            }
+                            if ui
+                                .small_button("Remove")
+                                .on_hover_text("No longer require it")
+                                .clicked()
+                            {
+                                change = Some(ohl_server::PluginChange::Remove {
+                                    name: p.name.clone(),
+                                });
+                            }
+                        });
+                    } else {
+                        ui.label("");
+                    }
+                    ui.end_row();
+                }
+            });
+    }
+    if let Some(v) = &r.plugin_view {
+        if !v.named_outside.is_empty() {
+            crate::menu::error_label(
+                ui,
+                format!(
+                    "Named by the project but not required (edits naming them are refused): {}",
+                    v.named_outside.join(", ")
+                ),
+            );
+        }
+        if !v.refused.is_empty() {
+            ui.label(format!("Refused for their plugins ({}):", v.refused.len()));
+            for row in v.refused.iter().take(10) {
+                let what: Vec<String> = row.mismatches.iter().map(|m| m.describe()).collect();
+                ui.label(
+                    egui::RichText::new(format!("{} {}: {}", row.time, row.user, what.join("; ")))
+                        .small(),
+                );
+            }
+        }
+        if !v.done.is_empty() {
+            ui.label(egui::RichText::new(&v.done).small());
+        }
+    }
+    if r.hosting {
+        ui.horizontal(|ui| {
+            if ui
+                .button("Propose from the project")
+                .on_hover_text(
+                    "Add every plugin the project names that the set lacks, at the version \
+                     installed here (one not installed here: version not set yet)",
+                )
+                .clicked()
+            {
+                change = Some(ohl_server::PluginChange::Propose {
+                    have: local.clone(),
+                });
+            }
+            if ui.button("Refresh").clicked() {
+                change = Some(ohl_server::PluginChange::View);
+            }
+        });
+    } else if r.plugins.as_ref().is_some_and(|s| !s.matches())
+        && ui
+            .button("Report my plugins again")
+            .on_hover_text(
+                "After installing or allowing the version required (File › Plugins › Plugin \
+                 manager): the server checks again",
+            )
+            .clicked()
+    {
+        let have = ohl_server::client::plugins_for(&local, &required);
+        let _ = r.link.send(ClientMsg::Plugins {
+            model: r.network.as_ref().map(|n| n.model.clone()),
+            have,
+        });
+    }
+    if change.is_some() {
+        r.plugin_change = change;
+    }
 }
 
 /// Versions › History: the operation log, newest first; admins roll back.
