@@ -6515,6 +6515,17 @@ only where it helps):
     63's reading with the guard: 29 gained, 39 lost, not kept. A whole
     joint is still lost and the time above a tenth: the two rules stay
     off. No file format, check, core, interface or plugin rule changed.
+  - [x] (2026-12-08) **An end whose leg's back faces away, on the
+    flange's inner face (question 58)** — in active development, not
+    approved yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#an-end-whose-legs-back-faces-away-from-the-face-it-is-planned-on-question-58);
+    `LayoutSettings::back_to_inner_face`, **off by default** — the
+    defaults' files the same byte for byte). With it, against the
+    defaults: joints whole 4 122 → 4 123 (13 gained, 12 lost), 57 joints
+    better and 22 worse, processor time 1.3 % less; each seated end NOT
+    ON THE SAFE SIDE for its framing eccentricity. A whole joint is lost:
+    off (open question 65). Question 59 counted (1 196 ends at 766
+    joints), not built yet. No file format, check, core, interface or
+    plugin rule changed.
   - [x] (2026-12-05) **Question 41 (b), first step: a grown plate kept
     to the side that is clear** — in active development, not approved
     yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-grown-plate-kept-to-the-side-that-is-clear-question-41-b-first-step);
@@ -7973,6 +7984,20 @@ only where it helps):
       > with no whole joint lost and within the speed rule (less than
       > about a tenth more time). For the part after the speed part
       > (L35).
+
+      **Built and measured 2026-12-08**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#an-end-whose-legs-back-faces-away-from-the-face-it-is-planned-on-question-58);
+      `LayoutSettings::back_to_inner_face`, **off**;
+      `--back-to-inner-face`): counted first, 745 such ends at 589 joints
+      at most 20° off and leaving over the toe; tried on the inner face
+      only where both flanges refuse the end, the seat kept in a plan
+      only where it lays out more ends (or as many on fewer plates), each
+      seated end said NOT ON THE SAFE SIDE with its three parts. Measured
+      on the eight private towers against the defaults in one sitting:
+      joints whole 4 122 → 4 123 (13 gained, **12 lost** — one joint, its
+      mirror images and the same joint on two more towers), 57 joints
+      better and 22 worse, processor time 1.3 % less. A whole joint is
+      lost: off by default (open question 65).
   59. **An end a few degrees off on a flange's inner face, running
       towards the other leg.** 459 ends at most 10° off (175 at most 5°),
       the only cause at 77 joints: on the inner face an end running
@@ -7990,6 +8015,17 @@ only where it helps):
       > its own setting, off by default, and measured; turned on only
       > with no whole joint lost and within the speed rule. For the part
       > after the speed part (L35).
+
+      **Counted 2026-12-08, not built yet** (question 58 built first:
+      this one needs a new plate shape). On the eight private towers with
+      the defaults, 1 196 ends at most 10° off run towards the other leg,
+      over the heel, on a flange's inner face (at 766 joints); at 802 of them (583
+      joints) the end's bolted leg holds the flange's direction within 1°,
+      so the far flat can be turned about the bend line into the end's
+      own plane; at the others the flat would need a twist as well. To
+      build: the bent plate's far flat turned about its bend line by the
+      end's few degrees (the bend made by 90° less them), the bend's angle
+      written and drawn as the plate's, the end bolted flat on it.
   60. **A plate bent by an end's few degrees on a built-up member's
       angle.** 186 ends, the only cause at 59 joints: the plate bent by
       as much as the end lies off would lie on a built-up member, and a
@@ -8166,6 +8202,20 @@ only where it helps):
       image) lose a member's turn of decision 20 before any guard weighs
       them. A whole joint is still lost and the time is above a tenth:
       the two rules stay off; question 63's reading is not kept.
+  65. **A run guard for question 58's seat on the inner face?**
+      (asked 2026-12-08.) With `back_to_inner_face` 12 whole joints are
+      lost (one joint, its mirror images and the same joint on two more
+      towers): an end the defaults lay out on a bent plate is seated on
+      the inner face and then left, though the plan compares itself with
+      the plan without the seat; the run's guards (L15, L20, the lap,
+      decision 31, question 64) plan a joint again after writing where it
+      lays out fewer ends than without their rule, the seat has none.
+      **Open — Recommended:** a guard for the seat as for question 64's
+      growth (its own sets, `PlanCtx` told to plan without the seat, the
+      flags 7 → 8), measured; the setting turned on only if then no whole
+      joint is lost and the time stays within a tenth. Expected: the 12
+      joints back (13 gained), time a few per cent at most (only joints
+      with a seated end planned again).
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not

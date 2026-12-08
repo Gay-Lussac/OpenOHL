@@ -593,7 +593,15 @@ of Parts A, B and C).
     `angle`; decision 31's NOT ON THE SAFE SIDE note on the stitch bolts).
     Measured on the eight private towers: joints whole 4 093 → 4 122 (29
     gained, none lost) at 2.6 % more processor time — **on by default**.
-    59 and 58 not built yet.
+    **Built 2026-12-08, 58** (`LayoutSettings::back_to_inner_face`): an
+    end whose bolted leg's back faces away from its flange's outer face,
+    at most 20° off and leaving over the toe, tried on the same flange's
+    inner face where both flanges refuse it, kept in a plan only where
+    better, said NOT ON THE SAFE SIDE for its framing eccentricity.
+    Measured on the eight private towers: joints whole 4 122 → 4 123 (13
+    gained, 12 lost) at 1.3 % less processor time — **off by default**
+    (open question 65: a run guard for the seat). 59 counted (1 196 ends
+    at most 10° off at 766 joints), not built yet.
   - **57 and 61** — not built (counted: 2 joints and none).
   - **A speed part next (L35)**, before 41 (b) and 58 to 60: the run
     profiled first, the joints in detail kept in memory between rounds

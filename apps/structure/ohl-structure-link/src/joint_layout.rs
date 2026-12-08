@@ -4976,6 +4976,22 @@ fn plan_joint_searched(
             direct = d1;
         }
     }
+    // (L34, question 58) The ends seated on a flange's inner face, their
+    // backs facing it, kept only where the plan lays out more ends, or as
+    // many on fewer plates, than without them (only where an end was so
+    // seated); on a tie the plan without — such a seat is not on the safe
+    // side.
+    if s.back_to_inner_face && plan.notes.iter().any(|n| n.contains(BACK_INNER_NOTE)) {
+        let s1 = LayoutSettings {
+            back_to_inner_face: false,
+            ..s.clone()
+        };
+        let (p1, d1) = once(&s1);
+        if !better(&plan, &p1) {
+            plan = p1;
+            direct = d1;
+        }
+    }
     // J6: the plates on a built-up member's angle kept the same way; else
     // the plan without (those landing bolted, the others left).
     if s.built_up_plates
@@ -5649,10 +5665,22 @@ fn plan_avoiding(
             ));
         }
         let who = (others.as_slice(), except);
-        let strip =
-            strip_of(j, a, host, s, edge, who, off, false, between, FLAT_OFF).or_else(|e| {
+        let no_gap = between.is_none();
+        let strip = strip_of(j, a, host, s, edge, who, off, false, between, FLAT_OFF)
+            .or_else(|e| {
                 if off.is_some() {
                     strip_of(j, a, host, s, edge, who, off, true, None, FLAT_OFF).map_err(|_| e)
+                } else {
+                    Err(e)
+                }
+            })
+            // (O44 L34, question 58) Neither flange takes it as it lies:
+            // the inner face where its leg's back faces away from the
+            // outer face (the first refusal said where this fails too).
+            .or_else(|e| {
+                if off.is_some() && s.back_to_inner_face && no_gap {
+                    strip_with(j, a, host, s, edge, who, off, false, None, FLAT_OFF, true)
+                        .map_err(|_| e)
                 } else {
                     Err(e)
                 }
@@ -9598,6 +9626,28 @@ fn strip_of(
     host: &Arrival,
     s: &LayoutSettings,
     edge: EdgeRule<'_>,
+    who: (&[&str], &BTreeMap<String, String>),
+    tilt: Option<f64>,
+    other: bool,
+    between: Option<(crate::joints::HostFlange, f64, bool)>,
+    flat_max: f64,
+) -> Result<Strip, String> {
+    strip_with(
+        j, a, host, s, edge, who, tilt, other, between, flat_max, false,
+    )
+}
+
+/// [`strip_of`]; `back_ok`: (O44 L34, question 58,
+/// [`LayoutSettings::back_to_inner_face`]) an end off the flange whose leg's
+/// back faces away from the outer face may be seated on the inner face —
+/// asked only after both flanges refused it as it lies.
+#[allow(clippy::too_many_arguments)]
+fn strip_with(
+    j: &JointDetail,
+    a: &Arrival,
+    host: &Arrival,
+    s: &LayoutSettings,
+    edge: EdgeRule<'_>,
     // The members not laid out here, and of those the ones left for a hand
     // detail by the run's rounds (their hand detail places their bolts).
     (others, except): (&[&str], &BTreeMap<String, String>),
@@ -9610,6 +9660,7 @@ fn strip_of(
     // on it, degrees: the flatness ([`FLAT_OFF`]); for an end pulled in
     // flat (L34, [`LayoutSettings::pull_flat`]) that angle.
     flat_max: f64,
+    back_ok: bool,
 ) -> Result<Strip, String> {
     let p = a.profile.as_ref().expect("checked");
     let g = p.angle.expect("checked");
@@ -9635,7 +9686,8 @@ fn strip_of(
     // flange by at most [`BACK_INNER_MAX`], its leg's back away from the
     // outer face, its axis not behind it, leaving over the toe: on the
     // inner face, where its back faces the flange.
-    let back_in = s.back_to_inner_face
+    let back_in = back_ok
+        && s.back_to_inner_face
         && tilt.is_some_and(|deg| deg <= BACK_INNER_MAX)
         && behind >= -sin_flat
         && dot(nb, f.out) < 0.0
