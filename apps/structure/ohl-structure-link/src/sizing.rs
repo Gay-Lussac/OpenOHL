@@ -100,6 +100,9 @@ pub struct Settings {
     pub split: Vec<String>,
     /// Groups left as they are.
     pub keep: Vec<String>,
+    /// How far a group goes back when a lighter choice makes the
+    /// structure not solve ([`TakeBack`]).
+    pub take_back: TakeBack,
 }
 
 impl Default for Settings {
@@ -110,6 +113,51 @@ impl Default for Settings {
             rounds: DEFAULT_ROUNDS,
             split: Vec::new(),
             keep: Vec::new(),
+            take_back: TakeBack::default(),
+        }
+    }
+}
+
+/// How far a group goes back when its lighter choice makes the structure
+/// not solve (a buckling mode through it; O49 question 9, Decision
+/// (2026-12-06)).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TakeBack {
+    /// All the way to the section that solved (the round's start), at
+    /// once — the rule until 2026-12-06.
+    Whole,
+    /// Half-way to the section that solved each time the structure does
+    /// not solve (a bisection on the family's ordered list): the group
+    /// steps back section by section, never lighter than a section it was
+    /// taken back to (the choice that failed is lighter), each step said.
+    Halving,
+    /// As [`TakeBack::Halving`], but the group may go lighter again in
+    /// the next round down to the section just above the one that failed
+    /// (a bisection over the rounds: the next round's choice is solved,
+    /// and taken back half-way again where it does not solve). The default
+    /// since 2026-12-07 (measured: the lightest of the three on eight real
+    /// towers, every member passing).
+    #[default]
+    Bisection,
+}
+
+impl TakeBack {
+    /// Its name on the command line.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            TakeBack::Whole => "whole",
+            TakeBack::Halving => "halving",
+            TakeBack::Bisection => "bisection",
+        }
+    }
+
+    /// The take-back of name `w`.
+    pub fn named(w: &str) -> Option<Self> {
+        match w {
+            "whole" => Some(TakeBack::Whole),
+            "halving" => Some(TakeBack::Halving),
+            "bisection" => Some(TakeBack::Bisection),
+            _ => None,
         }
     }
 }
@@ -127,6 +175,18 @@ pub const MIN_ROUNDS: usize = 2;
 /// back at once (the choice that solved). The program's bound on the
 /// work, not a standard's.
 pub const MAX_REPAIRS: usize = 20;
+
+/// With a take-back that steps half-way ([`TakeBack::Halving`],
+/// [`TakeBack::Bisection`]): the most tries stepping half-way, as a
+/// multiple of a round's most tries (each step goes back less, so a mode
+/// takes more tries to leave); then the groups named go back all the way
+/// for as many tries again as [`TakeBack::Whole`] has, and only then every
+/// group made lighter at once. Measured on eight real towers (2026-12-07):
+/// with the half-way steps bounded as the whole take-back alone, three
+/// towers ran out of tries and every group went back at once — heavier
+/// than the whole take-back. The program's bound on the work, not a
+/// standard's.
+pub const HALF_WAY_TRIES: usize = 2;
 
 /// What the sizer works on.
 pub struct SizingInput<'a> {
@@ -1506,6 +1566,8 @@ pub(crate) fn size_from(
     // Per group the lightest section it may take again, and why: a lighter
     // one made the structure not solve (a buckling mode through it).
     let mut floor: Vec<Option<(String, String)>> = vec![None; groups.len()];
+    // Per group each take-back: the section that failed, the one taken.
+    let mut steps: Vec<Vec<(String, String)>> = vec![Vec::new(); groups.len()];
     let group_of: HashMap<&str, usize> = groups
         .iter()
         .enumerate()
@@ -1558,7 +1620,18 @@ pub(crate) fn size_from(
                             (0..groups.len()).filter(|&g| is_lighter(g)).collect();
                         repairs += 1;
                         let mut back = Vec::new();
-                        if repairs < take_back.1 {
+                        // After the most tries every group made lighter
+                        // goes back at once, all the way (the choice that
+                        // solved), whatever the take-back.
+                        // The tries stepping half-way, then all the way
+                        // for the groups named, then every group at once.
+                        let half_tries = if s.take_back == TakeBack::Whole {
+                            0
+                        } else {
+                            take_back.1 * HALF_WAY_TRIES
+                        };
+                        let last_try = repairs >= half_tries + take_back.1;
+                        if !last_try {
                             back = lighter(&e.members);
                             if back.is_empty() {
                                 back = lighter(&e.around);
@@ -1608,21 +1681,34 @@ pub(crate) fn size_from(
                                 e.words
                             ));
                         }
+                        let halving = s.take_back != TakeBack::Whole && repairs < half_tries;
                         progress(&format!(
-                            "round {}: {} group(s) taken back (the structure did not solve with \
-                             them lighter)",
+                            "round {}: {} group(s) taken back{} (the structure did not solve \
+                             with them lighter)",
                             r + 1,
-                            back.len()
+                            back.len(),
+                            if halving { " half-way" } else { "" }
                         ));
                         for g in back {
+                            let to = if halving {
+                                half_way(lists[g].as_deref(), &choice[g], &solved[g])
+                            } else {
+                                solved[g].clone()
+                            };
+                            steps[g].push((choice[g].clone(), to.clone()));
+                            let lowest = if s.take_back == TakeBack::Bisection && halving {
+                                next_up(lists[g].as_deref(), &choice[g], &to)
+                            } else {
+                                to.clone()
+                            };
                             floor[g] = Some((
-                                solved[g].clone(),
+                                lowest,
                                 format!(
                                     "with {} the structure did not solve ({})",
                                     choice[g], e.words
                                 ),
                             ));
-                            choice[g] = solved[g].clone();
+                            choice[g] = to;
                         }
                     }
                 }
@@ -1941,7 +2027,18 @@ pub(crate) fn size_from(
         // with: said.
         let why = match &floor[g] {
             Some((at, words)) if *at == to => {
-                format!("{why}; not lighter than {at}: {words}")
+                format!(
+                    "{why}; not lighter than {at}: {words}{}",
+                    steps_words(&steps[g])
+                )
+            }
+            Some((_, words)) if !steps[g].is_empty() => {
+                let w = steps_words(&steps[g]);
+                if w.is_empty() {
+                    format!("{why}; taken back once: {words}")
+                } else {
+                    format!("{why}{w}: {words}")
+                }
             }
             _ => why,
         };
@@ -2106,6 +2203,27 @@ pub(crate) fn size_from(
              bolt): their joint fit not checked"
         ));
     }
+    let taken_back = steps.iter().filter(|x| !x.is_empty()).count();
+    if taken_back > 0 {
+        let times: usize = steps.iter().map(Vec::len).sum();
+        notes.push(format!(
+            "{taken_back} group(s) taken back ({times} time(s)) where a lighter choice made the \
+             structure not solve (a buckling mode through it): {}; never lighter again, each said \
+             with its steps",
+            match s.take_back {
+                TakeBack::Halving => {
+                    "each time half-way to the section that solved (a bisection on its family's \
+                     list), all the way only after the most tries"
+                }
+                TakeBack::Whole => "all the way to the section that solved, at once",
+                TakeBack::Bisection => {
+                    "each time half-way to the section that solved (a bisection on its family's \
+                     list), lighter again in a later round only down to the section above the one \
+                     that failed, all the way only after the most tries"
+                }
+            }
+        ));
+    }
     notes.push(
         "the choice is made with the forces of the structure as written (no extension, no foot \
          movements, the session's end releases and bolt slip off); the proposal's usage is \
@@ -2197,6 +2315,45 @@ pub(crate) fn size_from(
         took: started.elapsed(),
         joint_sizes: joint_sizes_words,
     })
+}
+
+/// The section half-way from `failed` back to `solved` in the family's
+/// ordered list `list` (the lightest first), rounded towards `solved`; the
+/// section that solved itself where they are next to each other or either
+/// is not in the list.
+pub(crate) fn half_way(list: Option<&[Candidate]>, failed: &str, solved: &str) -> String {
+    let at = |id: &str| list.and_then(|l| l.iter().position(|c| c.id == id));
+    match (list, at(failed), at(solved)) {
+        (Some(l), Some(a), Some(b)) if b > a + 1 => l[a + (b - a).div_ceil(2)].id.clone(),
+        _ => solved.to_owned(),
+    }
+}
+
+/// The section just above `failed` in the family's ordered list `list`,
+/// at most `to` (`to` itself where either is not in the list).
+pub(crate) fn next_up(list: Option<&[Candidate]>, failed: &str, to: &str) -> String {
+    let at = |id: &str| list.and_then(|l| l.iter().position(|c| c.id == id));
+    match (list, at(failed), at(to)) {
+        (Some(l), Some(a), Some(b)) if b > a => l[a + 1].id.clone(),
+        _ => to.to_owned(),
+    }
+}
+
+/// A group's take-backs in words: "; taken back 2 time(s): L50x5 → L60x6,
+/// L60x6 → L70x7" (empty: one or none — the one is said already).
+pub(crate) fn steps_words(steps: &[(String, String)]) -> String {
+    if steps.len() < 2 {
+        return String::new();
+    }
+    format!(
+        "; taken back {} time(s): {}",
+        steps.len(),
+        steps
+            .iter()
+            .map(|(a, b)| format!("{a} → {b}"))
+            .collect::<Vec<_>>()
+            .join(", ")
+    )
 }
 
 /// Per group the heaviest of `choices`' sections.
