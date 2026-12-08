@@ -405,9 +405,10 @@ be unsafe:* with the data sheet's failing loads as the ratings and no
 factor, a post loaded to 100 % passes with no margin against its
 failing load, where the code asks for twice that load before it fails.
 The results say so above the table:
-*NOT ON THE SAFE SIDE — no strength factor (…)*. *What makes it safe:*
+*Failing loads compared without a strength factor (…)*. *What makes it safe:*
 give the rule its **strength factor** (for EN 50341-1, 2.0 or the
-project's), or ratings already divided by it, or use a design-code
+project's), or state the ratings as **design values** (already divided
+by it: *ratings are* in the library or the structure), or use a design-code
 plugin whose preset sets the factor. The same holds for the strings'
 maximum load ([String checks › Load](string-checks.md#load)).
 

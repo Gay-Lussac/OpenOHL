@@ -13,7 +13,7 @@ Status: built, in active development (not approved yet)
 (`apps/structure/ohl-structure-loads`). The structure application edits
 the cases in the **Load case editor** and shows the **Load table**
 (Loads menu), and solves the table's cases in its **FE results**
-panel (Results menu) ([The structure application](structure-app.md#load-cases)).
+panel (Results menu) ([The structure application](structure-loads.md)).
 **Open in OHL-Structure…** on a placed structure in the line application
 opens the structure with that place's line values and keeps the values
 typed over its table with it ([Started for a placed
@@ -25,7 +25,7 @@ import and export come later; CSV works today.
 A placed structure gets the line's loads as its **library cases** — the
 cases of its structure groups of the line's load case library, with the
 library's factors, read-only here ([The line's load cases: the
-library](structure-app.md#the-lines-load-cases-the-library); [Load cases
+library](structure-loads.md#the-lines-load-cases-the-library); [Load cases
 per group](load-cases-per-group.md)) — and **nothing else** since
 2026-11-15 (decided: the weather cases once sent unfactored from Line ›
 Criteria › Loads for structures are gone; [How load cases reach a
@@ -246,7 +246,8 @@ wind.
 each member's outline: its weight per metre ρ g (P t + π t²), P the
 outline's **full perimeter** — an angle's inside faces too (decided 2026-10-25). *Conservative assumption*: a real layer bridges an angle's
 inside corner; taking every face is on the safe side. A load per metre is
-taken as given. Either × the member's length × the factor, down. Several
+taken as given (a density below 100 kg/m³ is said NOT ON THE SAFE SIDE,
+[A low ice density](structure-loads.md#a-low-ice-density)). Either × the member's length × the factor, down. Several
 ice loads each weigh on the bare outline. **With a wind on the body in
 the same case**, each iced member is 2 t wider for the wind (decided: yes;
 the sum of 2 t of each ice load on it). *Conservative assumption*: the
@@ -282,7 +283,7 @@ theirs is written as its name). Mirror wind turns θ into 180° − θ.
 its length projected on the ground, a vertical member none — down; rows
 of source `snow`, numbered from 5001. The line's load cases with snow on
 the structures give it ([The line's load cases: the
-library](structure-app.md#the-lines-load-cases-the-library)).
+library](structure-loads.md#the-lines-load-cases-the-library)).
 
 ## Convert and Mirror wind
 

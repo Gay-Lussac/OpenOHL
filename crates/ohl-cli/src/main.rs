@@ -1168,11 +1168,12 @@ enum PointcloudCommand {
         /// Chunk size, m.
         #[arg(long, default_value_t = ohl_pointcloud::DEFAULT_CHUNK)]
         chunk: f64,
-        /// Convert files in another coordinate system of the same datum
-        /// as the project's (a change of projection, exact to the
-        /// millimetre) into it; without it they are refused. Heights are
-        /// never converted.
-        #[arg(long)]
+        /// Kept for older scripts, no effect: files in another coordinate
+        /// system are converted into the project's whenever a conversion
+        /// is defined (decided 2026-12-08), the run saying from which to
+        /// which and the largest shift. Heights in another height system
+        /// are refused.
+        #[arg(long, hide = true)]
         convert: bool,
     },
     /// Write a point cloud of a project file to LAS / LAZ / COPC (by
@@ -1256,6 +1257,22 @@ enum PluginCommand {
     /// List the extension points, the world a plugin of each is built for
     /// and what the applications ask it.
     Points,
+    /// Print each plugin's name, version and content hash (SHA-256 of its
+    /// files as installed): what a server's plugin set requires
+    /// (`ohl network plugins --require`).
+    Hash {
+        /// Directories containing `ohl-plugin.toml` (one or more).
+        #[arg(required = true)]
+        dirs: Vec<PathBuf>,
+    },
+}
+
+/// A plugin folder's name, version and content hash (2026-12-08: a
+/// server's plugin set).
+pub(crate) fn plugin_hash(dir: &std::path::Path) -> Result<(String, String, String), String> {
+    let m = ohl_plugins::Manifest::load(dir).map_err(|e| e.to_string())?;
+    let hash = ohl_plugins::content_hash(dir)?;
+    Ok((m.plugin.name, m.plugin.version, hash))
 }
 
 fn main() -> ExitCode {
@@ -1359,6 +1376,23 @@ fn main() -> ExitCode {
             PluginCommand::New { name, kind, out } => plugin_new(&name, &kind, out),
             PluginCommand::Wit { out } => plugin_wit(&out),
             PluginCommand::Points => plugin_points(),
+            PluginCommand::Hash { dirs } => {
+                let mut ok = true;
+                for d in &dirs {
+                    match plugin_hash(d) {
+                        Ok((name, version, hash)) => println!("{name} {version} {hash}"),
+                        Err(e) => {
+                            eprintln!("{}: {e}", d.display());
+                            ok = false;
+                        }
+                    }
+                }
+                if ok {
+                    ExitCode::SUCCESS
+                } else {
+                    ExitCode::FAILURE
+                }
+            }
         },
         Some(Command::Formats { plugin }) => report(io_run::formats(&plugin)),
         Some(Command::Code { command }) => report(code_run::run(command)),
@@ -1684,16 +1718,22 @@ fn pointcloud(command: PointcloudCommand) -> ExitCode {
                     .map_or(crs.clone(), |c| c.crs);
                 let project =
                     ohl_lidar::crs::ProjectCrs::of_line(session.as_ref().map(|s| s.line()), &label);
-                let checked = ohl_lidar::crs::check_tiles(&tiles, &project, convert)?;
+                let _ = convert;
+                let checked = ohl_lidar::crs::check_tiles(&tiles, &project)?;
                 for w in &checked.notes {
                     eprintln!("warning: {w}");
                 }
                 let conversion = checked.conversion(&project)?;
                 if let Some(from) = &checked.convert_from {
+                    let shift = ohl_lidar::crs::largest_shift(from, &project.horizontal, &tiles);
                     eprintln!(
-                        "converting from {} to {} (one datum: exact to the millimetre; heights kept)",
-                        ohl_crs::describe(from),
-                        ohl_crs::describe(&project.horizontal)
+                        "{}",
+                        ohl_lidar::crs::conversion_words(
+                            from,
+                            &project.horizontal,
+                            checked.convert_exact,
+                            shift
+                        )
                     );
                 }
                 let moved = conversion

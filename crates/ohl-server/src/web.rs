@@ -543,6 +543,7 @@ async fn websocket<S: AsyncRead + AsyncWrite + Unpin>(
             protocol,
             user,
             code,
+            ..
         } => (protocol, user, code, JoinOptions::default(), None),
         // A viewer: no model's copy, its routes and tiles.
         ClientMsg::Join {
@@ -592,8 +593,8 @@ async fn websocket<S: AsyncRead + AsyncWrite + Unpin>(
     drop(entry.pending);
     let joined = match joined {
         Ok(j) => j,
-        Err(reason) => {
-            refuse(&mut ws, reason).await;
+        Err(refusal) => {
+            refuse(&mut ws, refusal.reason).await;
             return Ok(());
         }
     };

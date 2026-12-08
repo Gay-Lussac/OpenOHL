@@ -717,3 +717,36 @@ tension, creep) show up as temperature.
 span's sag within 2 cm and its temperature within 2 °C (in practice
 ±0.5 °C). *Validation:* `wirefit-001…002` (exact points of known catenaries;
 sag against a brute-force evaluation).
+
+### Time of scan
+
+(**Decision (2026-12-08):** "displaying the time of scan would help";
+*built, in active development (not approved yet)*.) A LAS point's time
+stamp \\( t \\) is its GPS time (ASPRS LAS 1.4, point formats 1 and 3 to
+10; formats 0 and 2 carry none). The header's global encoding (bit 0)
+says which:
+
+- **Adjusted standard GPS time**: \\( t = t_{GPS} - 10^9 \\), with
+  \\( t_{GPS} \\) the seconds since the GPS epoch, 1980-01-06 00:00:00
+  UTC. GPS time does not take leap seconds, so
+  \\[ t_{UTC} = 315\,964\,800 + t + 10^9 - \Delta_{leap}(t) \\]
+  (Unix seconds), with \\( \Delta_{leap} \\) the leap seconds since 1980
+  in force then (IERS Bulletin C: 13 s from 1999, 14 s from 2006, 15 s
+  from 2009, 16 s from 2012-07, 17 s from 2015-07, 18 s from 2017).
+  Shown in the computer's local time, its UTC offset said.
+- **GPS week time**: the seconds since the start of the GPS week (Sunday
+  00:00:00 GPS); the week is not in the file, so the day and time are
+  shown with no date (and without the leap seconds taken off: within
+  18 s).
+
+Per section: the first and last time stamp of the points of the wire
+classes inside the plan rectangles round its spans (the two structures'
+positions, *Points across* + 2 m round them). Points of a neighbouring
+circuit's wires inside the rectangle are counted too: the times span the
+whole pass over the section, which for a corridor flight is the same
+minutes. *Tests:* `ohl_lidar::scan_time` writes invented LAS files
+(standard time, a file without time, a missing file) and reads each
+area's first and last time back, to the second;
+`ohl-app`'s `the_time_of_scan_in_words` (a week time as a day and time,
+a standard time as a local date with its offset) and
+`span_areas_hold_the_structures`.

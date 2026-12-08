@@ -261,6 +261,92 @@ pub fn last_runs(check: &str) -> [Option<RunTime>; 2] {
         .unwrap_or_default()
 }
 
+/// Every line naming the spans whose wind is lowered starts with this.
+pub const LOW_WIND_PREFIX: &str = "NOT ON THE SAFE SIDE (local wind)";
+
+/// The spans of `line` whose local wind factor is below 1, in words —
+/// "S1 spans 2–3 × 0.7, 5 × 0" per section, spans counted from 1, a run
+/// of the same factor joined — at most `most` sections, then how many
+/// more; none without any.
+pub fn low_wind_spans(line: &Line, most: usize) -> Option<String> {
+    let num = |f: f64| {
+        let t = format!("{f:.3}");
+        t.trim_end_matches('0').trim_end_matches('.').to_owned()
+    };
+    let mut parts: Vec<String> = Vec::new();
+    let mut more = 0;
+    for sec in &line.sections {
+        let mut low: Vec<(usize, f64)> = sec
+            .wind_factors
+            .iter()
+            .filter(|w| w.factor < 1.0)
+            .map(|w| (w.span, w.factor))
+            .collect();
+        if low.is_empty() {
+            continue;
+        }
+        if parts.len() >= most {
+            more += 1;
+            continue;
+        }
+        low.sort_by_key(|w| w.0);
+        // Runs of consecutive spans with the same factor: (first, last,
+        // factor).
+        let mut runs: Vec<(usize, usize, f64)> = Vec::new();
+        for (span, f) in low {
+            match runs.last_mut() {
+                Some(r) if r.1 + 1 == span && r.2 == f => r.1 = span,
+                _ => runs.push((span, span, f)),
+            }
+        }
+        let words: Vec<String> = runs
+            .iter()
+            .map(|&(a, b, f)| {
+                if a == b {
+                    format!("{} × {}", a + 1, num(f))
+                } else {
+                    format!("{}–{} × {}", a + 1, b + 1, num(f))
+                }
+            })
+            .collect();
+        let one = runs.len() == 1 && runs[0].0 == runs[0].1;
+        parts.push(format!(
+            "{} span{} {}",
+            sec.id,
+            if one { "" } else { "s" },
+            words.join(", ")
+        ));
+    }
+    if parts.is_empty() {
+        return None;
+    }
+    let mut out = parts.join("; ");
+    if more > 0 {
+        out.push_str(&format!("; and {more} more section(s)"));
+    }
+    Some(out)
+}
+
+/// The NOT ON THE SAFE SIDE note of a check whose results a local wind
+/// factor below 1 lowers (help review 2026-12-06, D7-3): the spans named
+/// ([`low_wind_spans`]), what is left out, why it can be unsafe, what
+/// makes it safe. `line` is the line the check computes on (with the
+/// structures' local conditions on its spans when they are used). Empty
+/// when no span has a factor below 1.
+pub fn low_wind_notes(line: &Line) -> Vec<String> {
+    let Some(spans) = low_wind_spans(line, 8) else {
+        return Vec::new();
+    };
+    vec![format!(
+        "{LOW_WIND_PREFIX}: a local wind factor below 1 on {spans}. In every weather case with \
+         wind these spans take less than the case's wind, so their blowout, the wire tensions, \
+         the structure loads and the clearances are computed with the lower wind (left out: the \
+         case's full wind there). Unsafe if the shelter is not there for every wind direction \
+         and season, or is lost (trees felled, buildings removed). Safe where a wind study of \
+         the site or the design code's terrain factor gives the factor."
+    )]
+}
+
 /// The switch's hover: what it does for this check (`what_for`: what the
 /// check takes the wind for), its effect on this line, its time.
 pub fn hover(check: &str, purpose: Purpose, what_for: &str, line: &Line) -> String {

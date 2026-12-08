@@ -132,7 +132,8 @@ pub struct PoleInfo {
     pub ground_diameter: f64,
     /// At the top, m.
     pub top_diameter: f64,
-    /// Drag factor on the wind pressure.
+    /// Drag factor on the wind pressure the check takes (the pole's, else
+    /// [`ohl_structures_fe::pole::Pole::drag_factor`]).
     pub drag: f64,
     /// The moment capacity at the ground line, N·m.
     pub ground_capacity: f64,
@@ -761,7 +762,7 @@ fn pole_case(
         notes.push(format!(
             "wind on the pole: {:.0} Pa from the case's pressure on all members, × drag {}",
             wind[0].hypot(wind[1]),
-            pole.drag
+            pole.drag_text()
         ));
     }
     // The case's wind on the body: on the pole too, pressure × factor
@@ -782,7 +783,7 @@ fn pole_case(
                         "wind on the pole: wind {} ({}), × drag {}",
                         k + 1,
                         ohl_structure_loads::wind_text(w),
-                        pole.drag
+                        pole.drag_text()
                     ));
                 }
                 None => notes.push(format!(
@@ -1046,7 +1047,7 @@ pub fn analyse_structure_with(
             height: p.height(),
             ground_diameter: p.ground_diameter,
             top_diameter: p.top_diameter,
-            drag: p.drag,
+            drag: p.drag_factor(),
             ground_capacity: p.capacity_at(0.0),
         })
     });
@@ -1123,6 +1124,25 @@ pub fn analyse_structure_with(
                 outs.len(),
                 outs.iter().fold(0.0f64, |a, b| a.max(*b)) * 1000.0
             ));
+        }
+    }
+    // An ice density far below any ice's (help review question 36: a case
+    // added before 2026-12-08 started at 1 kg/m³): said, naming the case,
+    // never changed.
+    for c in cases {
+        let Some(own) = input
+            .recipes
+            .iter()
+            .find(|r| r.name == c.name)
+            .and_then(|r| r.structure.as_ref())
+        else {
+            continue;
+        };
+        for (k, ice) in own.ice.iter().enumerate() {
+            if let Some(why) = ice.density_warning() {
+                run.notes
+                    .push(format!("case \"{}\", ice {}: {why}", c.name, k + 1));
+            }
         }
     }
     let names: Vec<String> = cases.iter().map(|c| c.name.clone()).collect();

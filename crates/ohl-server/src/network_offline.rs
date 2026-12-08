@@ -668,7 +668,7 @@ impl NetHost {
             neighbour_lines: neighbours.len(),
             neighbour_sections,
         };
-        let meta = vec![
+        let mut meta = vec![
             ("network.name".to_owned(), self.name.clone()),
             ("network.line".to_owned(), code.clone()),
             (
@@ -684,6 +684,15 @@ impl NetHost {
                 serde_json::to_string(&pins).map_err(s)?,
             ),
         ];
+        // 2026-12-08: the line's plugin set travels with it (its return
+        // is refused when worked on with other plugins).
+        let plugins = &self.models[&code].plugins;
+        if !plugins.is_empty() {
+            meta.push((
+                ohl_session::plugin_set::PLUGIN_SET_KEY.to_owned(),
+                serde_json::to_string(plugins).map_err(s)?,
+            ));
+        }
         let message = format!(
             "Offline working set {number} of {user}: {} (from revision {}, {time})",
             spec.picks
@@ -893,6 +902,12 @@ impl NetHost {
         let code = row.model.clone();
         if !self.models.contains_key(&code) {
             return Err(refuse(self, format!("the network has no line {code} now")));
+        }
+        // 2026-12-08: worked on with the line's plugins only.
+        if let Some(why) =
+            crate::plugin_gate::bundle_refusal(&code, &self.models[&code].plugins, &bundle.plugins)
+        {
+            return Err(refuse(self, why));
         }
         let changes = match offline_changes(&bundle, &row.export, &row.tree) {
             Ok(c) => c,

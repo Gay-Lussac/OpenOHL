@@ -239,6 +239,53 @@ pub(crate) fn row(
     r
 }
 
+/// What string `s`'s ratings (its load limit, a post's ratings, its
+/// compression) are, in the Strings table (structure file version 37,
+/// decided 2026-12-08): not stated, failing loads or design values; its
+/// assembly's kind shown where it states none.
+fn ratings_cell(
+    ui: &mut egui::Ui,
+    s: &ohl_structures::TypeString,
+    a: Option<&ohl_structures::InsulatorAssembly>,
+    put: &mut impl FnMut(StringChange, Option<String>),
+) {
+    use ohl_structures::RatingKind;
+    let word = |k: Option<RatingKind>| match k {
+        None => "ratings: not stated",
+        Some(RatingKind::FailingLoad) => "failing loads",
+        Some(RatingKind::DesignValue) => "design values",
+    };
+    let tip = "What its ratings (load, a post's cantilever and compression, the push it may \
+               take) are. Failing loads: the data sheet's specified mechanical failing load, \
+               divided by the rule's strength factor in OHL-Design's String checks. Design \
+               values: already divided by the material factor, compared as given. Not stated: \
+               read as failing loads. Ratings taken from its assembly count as design values \
+               only where both say so.";
+    let now = s.ratings;
+    let mut pick = now;
+    let shown = match (now, a.and_then(|a| a.ratings)) {
+        (None, Some(k)) => format!("{} (its assembly's)", word(Some(k))),
+        (k, _) => word(k).to_owned(),
+    };
+    egui::ComboBox::from_id_salt(("string-ratings", &s.label))
+        .selected_text(shown)
+        .show_ui(ui, |ui| {
+            for k in [
+                None,
+                Some(RatingKind::FailingLoad),
+                Some(RatingKind::DesignValue),
+            ] {
+                ui.selectable_value(&mut pick, k, word(k))
+                    .on_hover_text(tip);
+            }
+        })
+        .response
+        .on_hover_text(tip);
+    if pick != now {
+        put(StringChange::Ratings(pick), None);
+    }
+}
+
 /// The post cell of string `s` in the Strings table (structure file
 /// version 13, 2026-11-15): none, fixed or hinged; a post's cantilever
 /// rating and its clamp's exit angle and direction in plan (shown with
@@ -1061,7 +1108,7 @@ impl StructureApp {
         }
         if t.points.is_empty() {
             ui.label(
-                egui::RichText::new("No point yet: + Point (or Point here on a joint, Body).")
+                egui::RichText::new("No point yet: Geometry › Add a point (or Body › Point on the joint, on a joint selected).")
                     .weak(),
             );
         }
@@ -1399,10 +1446,11 @@ impl StructureApp {
                 ),
                 (
                     "limits",
-                    "Kept with the string, not checked by OpenOHL (for a plugin or a report): \
-                     the tension it is rated for, the swing from straight down it may take (any \
-                     direction), across and along the line. Unticked: not given — its \
-                     assembly's, if it gives one (shown dimmed)",
+                    "Compared by OHL-Design's String checks (Checks › String checks) with the \
+                     string's force and swing in each weather case: the tension it is rated \
+                     for, the swing from straight down it may take (any direction), across and \
+                     along the line. Unticked: not given — its assembly's, if it gives one \
+                     (shown dimmed)",
                 ),
                 ("description", "What it is, in words"),
                 ("", ""),
@@ -1638,6 +1686,8 @@ impl StructureApp {
                             );
                         }
                     }
+                    // What its ratings are (decided 2026-12-08).
+                    ratings_cell(ui, s, a, &mut put);
                 });
                 let mut d = s.description.clone();
                 if ui
@@ -1782,7 +1832,8 @@ impl StructureApp {
         if t.nodes.is_empty() {
             ui.label(
                 egui::RichText::new(
-                    "No joint yet: Add joint, then Member between two joints picked.",
+                    "No joint yet: Body › Add a joint, then Body › Add a member between two \
+                     joints selected.",
                 )
                 .weak(),
             );

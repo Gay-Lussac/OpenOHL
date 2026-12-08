@@ -28,6 +28,232 @@ of Parts A, B and C).
   4 122 → 4 135 (13 gained, none lost), 53 joints better and 6 worse,
   processor time 0.7 % less — `back_to_inner_face` **on by default**.
 
+## 2026-12-08 (decided and built: the plugin set; O17)
+
+- **Decision (2026-12-08):** "Okay start with version check first before
+  we can install anything on the server. The server should not allow
+  someone with the wrong plugin or plugin versions".
+- **Decision (2026-12-08):** "Point 3 is kept for later" — running
+  sandboxed plugins on the server, installed by an admin, is not built:
+  a later item of the roadmap (O17) with its own plan first
+  ([ADR-0003](../adr/0003-plugin-mechanism.md)).
+- **Built (2026-12-08, in active development, not approved yet):**
+  1. **The required plugin set**, kept with a project file served from
+     OHL-Design (or `ohl serve`) and with each line of a network: each
+     plugin's name, version, content hash (SHA-256 of the installed
+     plugin's files, the build folder, hidden files and Python caches
+     left out; `ohl plugin hash` prints it) and who set it. Proposed
+     when hosting starts or a line is first served, from what the project
+     names (a library file's or setting's `plugin` value or `plugin:NAME`
+     reference); on the hosting computer the host's own plugins give the
+     versions, on a network a line admin sets them. Changed only by an
+     admin: OHL-Design's People page when hosting, OHL-Server's
+     [Plugins page](../user-guide/ohl-server.md#plugins), `ohl network
+     plugins` (each change in the network's audit). No manifest field and
+     no change of the plugin interface.
+  2. **Checked at every join** (Join a server, Join a network, the
+     command line): the client reports only the plugins the set names,
+     installed and allowed; missing, another version or another hash
+     refuses the join with a message listing each plugin and what to do.
+     A project's admins (a line's rights admin on a network) and
+     browsers join read-only instead, so the set can always be changed;
+     OHL-Server's sign-in is never refused for plugins. Protocol 3 → 4,
+     additive (the protocol refusal's words kept); admin messages 3 → 4.
+  3. **A change of the set** rechecks everyone connected: who no longer
+     matches is made read-only, never disconnected (unconfirmed edits
+     stay in their copy), told why, and writes again once they report
+     matching plugins. An edit naming a plugin outside the set is
+     refused for everyone (*ask an admin to add it first*) — the simpler
+     of the two ways: a second version never enters through an edit.
+  4. **OHL-Design**: the People page lists the set and the user's match;
+     the Plugin manager marks the plugins the joined project requires.
+  5. **Offline**: an offline working set carries the line's set and
+     records the plugins it is opened and bundled with; its return is
+     refused when it was worked on with other plugins.
+  - What it is not: a check that honest programs agree, not a lock
+    against a modified program (a client reports its own plugins).
+  - [User guide](../user-guide/server.md#the-plugin-set),
+    [data model](data-model.md#the-plugin-set-protocol-4).
+
+## 2026-12-08 (decided: the eighth round of answers; built: the ratings' kind, coordinates converted, several surfaces, the time of scan)
+
+Answers given 2026-12-08 to the questions page; each is also recorded
+under its roadmap item and, for the help review's questions, in the
+[help review](help-review-2026-12-06.md#open-questions).
+
+- **Decision (2026-12-08):** "Well the strength given has to say if it
+  needs to include the already divided strength or not. Only keep a
+  good description instead of 'not on the safe side'" — on question 8
+  of the help review (the string check's strength factor). *Built
+  (2026-12-08):* each string's or post's ratings carry their kind,
+  `ratings` = `failing_load` / `design_value` (line file 27, `.ohli` 7,
+  `.ohls` 37; written only when given; a string takes its assembly's,
+  a design value only where every rating taken says so); a design value
+  is compared as given, a failing load divided by the strength factor;
+  a failing load meeting no factor gives the description *Failing loads
+  compared without a strength factor — …* (what is compared, EN
+  50341-1:2001 10.7 p. 132: γM ≥ 2.0, what to do); not stated: read as
+  a failing load, said once in the notes; the CSV's last column
+  `rating`.
+- **Decision (2026-12-08):** "It should be converted to the current
+  system if coordinates are detected from another system" — on question
+  13 of the help review (coordinates on import). *Built (2026-12-08):*
+  another plan system is converted into the project's at LAS/LAZ,
+  survey-point and TIN import (a surface's system from the option `crs`,
+  a LandXML `CoordinateSystem` or a `.prj` beside it), the result saying
+  from which to which and the largest shift; within one datum exact,
+  else through the Helmert parameters — NOT ON THE SAFE SIDE where a
+  datum needs a distortion grid, said with what makes it safe; refused
+  only where no conversion is defined; the Import LAS/LAZ window's
+  *Convert* tick is gone (`--convert` kept, without effect). Heights
+  in another height system stay refused, with the reason: no
+  transformation between two height systems is defined offline (a geoid
+  model is not included; downloading one is asked).
+- **Decision (2026-12-08):** "This applies to only one ground. Multiple
+  could be imported as this might be needed for foundation calculations
+  later" — on question 16 of the help review (overlapping triangles).
+  *Built (2026-12-08):* the overlap check is within one surface; a
+  surface over another's ground is imported, kept apart and named, the
+  import saying which surfaces it overlaps in plan; importing it
+  changes neither the active surface nor the checks' surface.
+- **Decision (2026-12-08):** "This comes later for now it's manually
+  built. Maybe displaying the time of scan would help you can go ahead"
+  — on the thermal calculation from the survey's weather (roadmap O7):
+  not built; the sections' weather cases at the scan's condition are
+  made by hand for now. *Built (2026-12-08):* the time of scan per
+  section — Checks › As-built wires › *4 Time of scan* and the Sections
+  table's *scanned*: the first and last GPS time stamp of the wire
+  classes' points over its spans, read from the files the cloud was
+  imported from (the store keeps none), in this computer's local time
+  with its UTC offset (leap seconds taken off; GPS week time as a day
+  and time), or *no time stamps*; no weather case made. `chrono`
+  (MIT OR Apache-2.0, already built in through `las`) became a direct
+  dependency of OHL-Design for the local time.
+- **Decision (2026-12-08):** "keep as is, I'll give the documents later"
+  — on the terrain theory's sources (help review question 14), the
+  paper sizes' sources (question 30) and the packing reduction of SN EN
+  1993-1-8 (roadmap O19): nothing changed, nothing downloaded; the
+  sources are cited when their documents are in the reference library.
+- **Decision (2026-12-08):** as suggested — spotting by station (O27):
+  first a station window with the 3D view snapping to the alignment; a
+  spotting tool in the profile later, if wanted.
+- **Decision (2026-12-08):** as suggested — survey codes (O28): the
+  same classes and roles as the LiDAR points, one rule set for both.
+- **Decision (2026-12-08):** as suggested — existing lines from LiDAR
+  (O29): 1, the as-built fit written into the model; 2, a line built
+  from the scan later, import first.
+- **Decision (2026-12-08):** "In some of the examples from [the established line-design program] the
+  data can give you insights I don't know what more can be needed" —
+  on the setting-out conventions (O30): derived from the example data
+  kept privately (nothing of it in public text).
+- **Decision (2026-12-08):** "Probably a library can be necessary or at
+  least implementable with also the possibility to simply connect an
+  erp let's keep it flexible" — on material management (O31): a parts
+  library possible, and a connection to an ERP; kept flexible.
+- **Decision (2026-12-08):** "Not now only eu" — on units other than SI
+  (O32): not now.
+- **Decision (2026-12-08):** as suggested — map services (O37): only to
+  a server the user names, off by default.
+- **Decision (2026-12-08):** as suggested — the plans of a plan set and
+  their naming (O14): the plugin's list, as today.
+- **Decision (2026-12-08):** as recommended — post insulators (O40):
+  the case in mind is a line entry first; on the ground the pedestal is
+  part of the post support; the tube's sizes given on the jumper;
+  short-circuit forces only with the standard's text; busbars on the
+  ground later.
+- **Decision (2026-12-08):** as recommended — the LiDAR editing plan
+  (O41), validated: delete as *withheld* (the LAS flag; a purge later);
+  duplicates within 5 mm, the first imported kept, those of another
+  class reported only; isolated points later; saved selections for the
+  whole project; deletion and the area first. Building it is a later
+  round.
+- Distribution and joint use (O36): the answer was not clear; the
+  question stays open, asked again 2026-12-08.
+
+## 2026-12-08 (built: the manual put together, the help coverage audited again; U19)
+
+- **Decision (2026-12-06):** "a complete manual of the software in the
+  end so that people can use it" — after the batches D1–D7, S1–S2 and
+  V1 (each window's page to the [help pattern](help-pages.md)), batch M1
+  puts the manual together (2026-12-08, roadmap U19; built, in active
+  development, not approved yet):
+  1. **The coverage audited again from the code**: 174 windows of the
+     three applications, all with a help entry opening a section that
+     exists, 171 to the pattern, 3 rows of small dialogs lacking only
+     their picture
+     ([review](help-review-2026-12-06.md#the-audit-again-2026-12-08-batch-m1)).
+     Fixed on the way: OHL-Structure's About and Unsaved changes got
+     their user guide button and section (test
+     `every_panel_opens_its_section`), About names level 4; the
+     vegetation save button's second label; the members' *k* unticked
+     taking the buckling lengths from what braces the member; the
+     materials' theory linked; the tutorial no longer said unwritten.
+     Gaps left M1-a to M1-d, each with a recommendation.
+  2. **The book's order**: Introduction, Getting started (installing),
+     Tutorial, Workflows, the reference of each application grouped as
+     its menus are (OHL-Design, OHL-Structure, OHL-Server), Theory
+     manual, Validation, Glossary, then the design and development
+     documents. `tools/check_summary.py`, in `tools/check.sh`, checks
+     that every page is in the summary once, none is missing, and the
+     parts come in that order.
+  3. **Three workflow pages**: [a line from survey to plan
+     submission](../user-guide/workflow-line.md), [a structure from
+     geometry to joints](../user-guide/workflow-structure.md),
+     [working on a network](../user-guide/workflow-network.md) — each
+     step names its window and links its section; existing pictures
+     reused.
+  4. **The glossary** takes every term the reference pages define or use
+     in a special sense, each with a link; two words for one thing are
+     open questions 39–42 of the review.
+  5. **Getting started and the introduction** describe the applications
+     as they are: the three applications, their start pages and menus,
+     the user guide ↗ button of every window and the Help menu.
+  Open: question 38 (SAFETY, wording: the buckling factor's hover says
+  "unticked: 1" while the checks take the lengths from the bracing) and
+  questions 39–42, each with a recommendation, not built.
+
+## 2026-12-08 (built: OHL-Structure's safe-side questions 36 and 37 of the help review, as recommended; U20)
+
+- **Decision (2026-12-08):** "go ahead with recommendations" — on
+  questions 36 and 37 of the
+  [help review](help-review-2026-12-06.md#from-ohl-structures-joints-loads-and-results-batch-s2),
+  each built as recommended (roadmap U20):
+  1. **Add ice starts with glaze ice (36).** The Load case editor's
+     **Add ice**, and its switch to *thickness and density*, start at
+     913 kg/m³, the density the weather cases take when they give none
+     (`ohl_weather::GLAZE_ICE_DENSITY`, as
+     `ohl_structure_link::ICE_START_DENSITY`); before, 1 kg/m³, so a case
+     added and not changed carried about a thousandth of the ice. A file
+     keeps the density it stores (nothing changed when read); a density
+     below 100 kg/m³ (`ohl_structure_loads::ICE_DENSITY_LOW`) is said
+     NOT ON THE SAFE SIDE in full — **low density** next to the value in
+     the editor, in each of the case's ice rows of the load table, and in
+     the FE results' notes naming the case
+     (`IceLoad::density_warning`). The other places a new ice density
+     starts were checked: OHL-Design's load case form (*own density*)
+     starts from the value it shows, and, showing none, now from glaze
+     ice (before, 900 kg/m³); the line's local ice and the weather cases
+     carry their own densities; the design-code plugins take theirs
+     from their parameters
+     ([user guide](../user-guide/structure-loads.md#a-low-ice-density)).
+  2. **A polygonal pole without a drag takes the member wind's
+     coefficient (37).** The member wind takes, for a polygonal tube,
+     SIA 261:2014 Tableau 71's boxes, the larger (2.1,
+     `wind_law::TAB71_BOX`; a polygon is not in the table: assumed,
+     conservative) on the width across the corners. The pole takes the
+     same force per metre: 2.1 / cos(π/n) on its diameter across flats
+     (`pole::polygon_drag`: 2.27 for 8 sides, 2.17 for 12, 2.14 for 16)
+     — a little more than the 2.1 the question named, which on the
+     diameter across flats would be below the member wind of the same
+     shape. The pole check's NOT ON THE SAFE SIDE note for it is gone
+     (`Pole::drag_not_safe` removed); the case's notes say the value and
+     where it comes from. A reference state's fingerprint hashes the
+     factor taken: only a polygonal pole without a drag gets another
+     ([theory](../theory/structures-fe.md#the-poles-drag)).
+  Tests: `case_editor_tests::add_ice_starts_with_glaze_ice`,
+  `structure_run::a_low_ice_density_is_said_naming_the_case`,
+  `pole_check` (the polygon against the member wind's polygonal tube).
+
 ## 2026-12-08 (built: the network windows' questions of the help review, as recommended; O17)
 
 - **Decision (2026-12-07):** "go ahead with recommendations" — on
@@ -71,6 +297,77 @@ of Parts A, B and C).
   `joined_copy::tests::dated_names_never_overwrite`, the Roles page in
   `tests::network::offline_working_set_window_on_a_local_network` and
   the server's answer in `rights_tests::grants_denies_and_groups_while_connected`.
+
+## 2026-12-08 (built: the project, file and version windows' questions of the help review, and three follow-ups; U18, U17, U14)
+
+- **Decision (2026-12-07):** "go ahead with recommendations" — on
+  questions D7-1 to D7-3 of the
+  [help review](help-review-2026-12-06.md#from-the-project-file-and-version-windows-batch-d7)
+  and two points of the earlier follow-ups, each built as recommended
+  (2026-12-08; roadmap U18, U17, U14):
+  1. **The export solves every weather case first (D7-1, safe side).**
+     File › Export › The line… wrote each weather case as it was: a case
+     not solved since an edit (OHL-Design solves a case when it is
+     needed) went out with no wires while the window said *the line and
+     its N solved weather case(s)*. The export now asks for every case,
+     solved in the background, and writes once all are (*solving weather
+     case(s) … first: the export starts then*); sent with a case not
+     solved, it refuses rather than write it empty. The window says *The
+     line and all its N weather case(s), each with its wires: a case not
+     solved yet is solved first* (`plugins::export_note`,
+     `Plugins::export_when_solved`). Test
+     `tests::lazy_cases::the_export_writes_every_weather_case_with_its_wires`
+     (the problem shown first on the invented line: the pending cases
+     had no wire; then every case in the file with every section's
+     points, as a full solve).
+     ([user guide](../user-guide/import-export.md#the-import-into-the-line-and-export-windows))
+  2. **A local wind below 1 said NOT ON THE SAFE SIDE (D7-3, safe
+     side).** A span's **Local wind ×** keeps its range 0 to 10; a factor
+     below 1 lowers the wind there, and every check whose results it
+     lowers now says *NOT ON THE SAFE SIDE (local wind)* in its notes,
+     naming the spans (*S1 spans 2–3 × 0.7*), what is left out, why it
+     can be unsafe and what makes it safe (`local_solve::low_wind_notes`,
+     on the line the check computes on): the clearances, the clearance
+     zones, safety volumes, the vegetation check, the distance between
+     wires, the string and tension checks, the internal clearances and
+     the structure loads. The theory carries the same mark. Test
+     `tests::local_winds::a_local_wind_below_one_is_said_in_the_checks`.
+     ([theory](../theory/wirefe.md#local-winds-per-span))
+  3. **The Operation log's line column (D7-2).** Each entry shows the
+     project line it changed; **Reverse** is greyed out on another line's
+     entries, its hover saying to work on that line (the session refuses
+     it as before). Test
+     `tests::project_windows::the_operation_log_names_each_entrys_line`;
+     the window's picture again.
+     ([user guide](../user-guide/versions.md#the-operation-log-window))
+  4. **Profile sheets' weather cases per circuit: a branch by its
+     circuit** (follow-ups, round 4, question 3). A section without a
+     system of its own on a conductor path that has one (the example's
+     *Branch*, jumpered onto circuit Example 1) was keyed and shown as
+     *earth wires*; it is now its circuit's row, by name. Only sections
+     with no system on their whole conductor path (earthed, as the
+     electrical model takes them) are earth wires, taking the template's
+     earth-wire case (`drawings::circuit_keys`).
+     A choice kept for such a section under the earth wires' key is no
+     longer read: it takes the template's conductor case until chosen
+     again. Test
+     `tests::types_drawings::a_section_without_a_system_is_keyed_by_its_circuit`.
+     ([user guide](../user-guide/profile-sheets.md))
+  5. **The load cases' flow drawing's generator** (follow-ups, round 3):
+     `tools/theory_figures.py` wrote an older form of
+     `load-cases-flow.svg` (case sets, Loads for structures); brought up
+     to the committed drawing (groups of structures, one arrow out of the
+     line), it writes it byte for byte again. The tutorial's set numbers
+     (`tools/glossary_figures.py`) already did.
+- **Fixed (2026-12-08): the window's ✕ asks about unsaved changes.**
+  Closing OHL-Design's window with its ✕ asked only while hosting (Stop
+  hosting); otherwise it closed at once and a library page not saved
+  or a table edit not applied was lost without a word. The ✕ now goes
+  the way of File › Quit (`App::close_requested`): the unsaved changes
+  first, then, while hosting, Stop hosting; with nothing to ask it
+  closes at once, and the quit's own close is not held back. Test
+  `tests::project_windows::closing_the_window_asks_about_unsaved_changes`.
+  ([user guide](../user-guide/project-windows.md#unsaved-changes))
 
 ## 2026-12-07 (built: the drawing windows' questions of the help review, as recommended; U17)
 
@@ -421,6 +718,29 @@ of Parts A, B and C).
   4. **The LAS export's "only around the line" (17)** stays the
      rectangle round the structures (never too little); the window's
      note and the page say so.
+
+## 2026-12-07 (built: OHL-Structure's questions 31–34 of the help review, as recommended)
+
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — on questions 31–34 of the
+  [help review](help-review-2026-12-06.md#from-ohl-structures-model-and-design-windows-batch-s1),
+  built with the joints, loads and results pages (batch S2):
+  1. **A pole's drag when none is given (31, safety).** A round pole
+     takes 1.2, SIA 261:2014 Tableau 72's largest for smooth and slightly
+     rough bars and tubes (the larger where in doubt: the check's
+     pressure is factored and the roughness not known), at every height;
+     a polygonal pole takes 1 and its pole check's result says NOT ON THE
+     SAFE SIDE in full (`Pole::drag_factor`, `Pole::drag_not_safe`; the
+     case's notes say the drag taken). Before, 1 for every pole, not
+     said. A drag given is taken as it is; the example steel pole gives
+     0.8 and is unchanged
+     ([theory](../theory/structures-fe.md#the-poles-drag)).
+  2. **The Strings table's limits (32)**: the hover says OHL-Design's
+     String checks compare them.
+  3. **Empty tables (33)** name the buttons as they are.
+  4. **Continuous members' (?) (34)** says what the theory says: no cut,
+     no shift, no bolts there, never released by the end releases
+     option, the analysis otherwise unchanged.
 
 ## 2026-12-06 (decided: a full review of the help pages; the pattern and the inventory)
 

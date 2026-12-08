@@ -774,8 +774,26 @@ fn run(r: &mut Ready, w: &mut OfflineWindow, ctx: &egui::Context) {
 
 /// The bundle of the open offline working set written to `out` (must
 /// not exist), in words.
+/// Records with an offline working set which of this program's plugins
+/// its line's plugin set names (2026-12-08: the return is refused when it
+/// was worked on with other plugins). Nothing when the project is not an
+/// offline working set or its set is empty.
+pub(crate) fn record_offline_plugins(s: &ohl_session::Session) -> Result<(), String> {
+    if !matches!(s.offline_meta(), Ok(Some(_))) {
+        return Ok(());
+    }
+    let set = s.plugin_set().map_err(|e| e.to_string())?;
+    if set.is_empty() {
+        return Ok(());
+    }
+    let local = crate::plugins::local_plugins().unwrap_or_default();
+    let have = ohl_server::client::plugins_for(&local, &set.plugins);
+    s.record_offline_plugins(&have).map_err(|e| e.to_string())
+}
+
 fn make_bundle(r: &Ready, out: &Path) -> Result<String, String> {
     let s = r.model.session().ok_or("no project open")?;
+    record_offline_plugins(s)?;
     let b = s.offline_bundle().map_err(|e| e.to_string())?;
     let text = serde_json::to_string(&b).map_err(|e| e.to_string())?;
     let mut f = std::fs::OpenOptions::new()

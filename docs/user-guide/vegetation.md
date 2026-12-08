@@ -145,9 +145,12 @@ both give each span's **From structure** and **To structure** beside it
 (its first and last structure in the line's direction; 2026-12-02, only
 in the files; a grow-in or danger-tree point without a span: empty);
 **Export lines (CSV)…** the isoclearance lines. **Save in Performed
-checks** keeps the run (settings, cases, results, every point found):
-reopened from Checks › Performed checks, it says *out of date* when the
-line, the LiDAR points or the ground changed since.
+checks** keeps the run under the name typed in **save as** (settings,
+cases, results, every point found): reopened from Checks › Performed
+checks, it says *out of date* when the line, the LiDAR points or the
+ground changed since. A name already saved is not overwritten at the
+first click: the window says it exists and the button reads **Replace
+the saved run**; a second click replaces it.
 
 ## The window, setting by setting
 

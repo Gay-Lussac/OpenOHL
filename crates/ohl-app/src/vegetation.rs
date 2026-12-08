@@ -1129,6 +1129,7 @@ impl VegetationWindow {
             )?;
             let at = |v: i32, k: usize| v as f64 / 1000.0 + origin[k];
             let mut notes = local.with_reference();
+            notes.extend(crate::local_solve::low_wind_notes(local.line()));
             if blowouts_only {
                 notes.push(BLOWOUTS_ONLY.to_owned());
             }

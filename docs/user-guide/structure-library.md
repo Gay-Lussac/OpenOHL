@@ -135,6 +135,7 @@ length = "2.83 m"
 | `post` | A post insulator: rigid, a cantilever — its wire point is fixed where it puts it, its load goes to its base with the moment of its length. A string naming a library post (`kind = "post"`) is one whatever this says. |
 | `hinged` | A post on a hinged base (a braced line post): it turns about its base and only pushes or pulls; another string to its wire point (its brace) must hold it. No moment goes to the structure. |
 | `cantilever_load` | Its rating across it at its top (a force; default: its library post's; none: not checked). |
+| `ratings` | What its ratings (`max_load`, `compression`, `cantilever_load`) are: `"failing_load"` or `"design_value"` (version 37, 2026-12-08; none: not stated, read as failing loads) — see the limits' table below. |
 | `exit_angle` | The angle from the horizontal at which its clamp holds a jumper ending at its wire point, −90° to 90° (negative: down; none: level), fixed to the structure. |
 | `exit_direction` | The same clamp's direction in plan, in the type's axes (0 ahead, 90 right; none: towards the jumper's other end). |
 | `hinge_friction_nm` | Version 15, a hinged post's: the moment its hinge holds before the post turns, N·m (a plain number; none: frictionless — [below](#post-insulators-on-a-type)). |
@@ -274,7 +275,7 @@ A file with design data is version 8 (an older program says it is newer); the st
 
 **Buckling lengths from what braces a member** (2026-11-19; built, in active development, not approved yet). A member that gives none of `lk`, a `k` other than 1 or `length_ratios` has its buckling lengths **worked out from what braces it** by its design code (ASCE 10-97 and SIA 263): along the members continuing it in line through its joints, from joint to joint where another member — or a support — holds it in the direction of each axis's buckling; a `crossing` partner holds it where it crosses. A joint held across one axis only (a redundant member on one face of a leg) holds that axis only; under ASCE 10-97 a crossing holds a diagonal out of its plane only while the other diagonal pulls at least 20 % of its compression. The member's result says *from the bracing* with the axis, the length and between which joints (`KL/r 85 (v over 1.20 m, N3–N5, from the bracing)`), its notes all three lengths; where the bracing gives the member its own length between its joints about every axis, its result reads as before and its notes say the lengths were worked out; a member giving its own lengths keeps them (*given*). The ends of the line of members, at joints other members frame into, are held as before; a stretch to a free end (nothing frames into it) is a cantilever (twice its length), said; a member nothing holds at all is said not on the safe side (it is taken at twice its length, but it may buckle over more; give `lk` or `length_ratios`). Give `length_ratios` where you know better (a code's more exact verification): they win. How each code decides: [ASCE 10-97](../theory/asce10.md#buckling-lengths-from-what-braces-the-member), [SIA 263](../theory/sia263.md#flexural-buckling).
 
-**Connections and plates** (version 9, 2026-11-02; built, in active development, not approved yet; [Joint details of towers](../development/joint-details.md), stage 1). Where a member's end says more than its design data — the two ends differ, or the end bolts onto a plate — a `[[connection]]` gives that end, and a `[[plate]]` a gusset plate at a joint. All optional; what a connection does not give comes from the member's `[member.design]` (the same at both ends). OHL-Structure shows each value as given, the member's, worked out, assumed or not given ([Joint details](structure-app.md#joint-details-towers)). The ASCE 10-97 check reads them since 2026-11-02 (each end's eccentricity, restraint, bolts and net section; [theory](../theory/joint-plates.md)); a file without connections computes as before.
+**Connections and plates** (version 9, 2026-11-02; built, in active development, not approved yet; [Joint details of towers](../development/joint-details.md), stage 1). Where a member's end says more than its design data — the two ends differ, or the end bolts onto a plate — a `[[connection]]` gives that end, and a `[[plate]]` a gusset plate at a joint. All optional; what a connection does not give comes from the member's `[member.design]` (the same at both ends). OHL-Structure shows each value as given, the member's, worked out, assumed or not given ([Joint details](structure-joints.md#joint-details)). The ASCE 10-97 check reads them since 2026-11-02 (each end's eccentricity, restraint, bolts and net section; [theory](../theory/joint-plates.md)); a file without connections computes as before.
 
 ```toml
 [[connection]]
@@ -495,7 +496,7 @@ made_by = "body"                     # written by generator body: a rebuild repl
 
 ### The joint layout's record
 
-**Lay out joints** ([OHL-Structure](structure-app.md#lay-out-joints), 2026-11-18; built, in active development) writes its values into the ordinary fields — a `[[connection]]`'s `cut`, `shift`, `onto`, `bolts`, `gauge_lines`, a `[[plate]]`, a member's `roll` — and lists what it set in one more `[[generator]]`, so that a run again (or a later edit near the joint) may replace its own values and keeps the ones given by hand:
+**Lay out joints** ([OHL-Structure](structure-joints.md#lay-out-joints), 2026-11-18; built, in active development) writes its values into the ordinary fields — a `[[connection]]`'s `cut`, `shift`, `onto`, `bolts`, `gauge_lines`, a `[[plate]]`, a member's `roll` — and lists what it set in one more `[[generator]]`, so that a run again (or a later edit near the joint) may replace its own values and keeps the ones given by hand:
 
 ```toml
 [[generator]]
@@ -544,7 +545,7 @@ material = "steel"                   # wood | steel | concrete | other
 wall = "8 mm"                        # or "solid", or section = "P-12x500" (below); none: not given
 elasticity = "210 GPa"               # P-Delta
 density = "7850 kg/m3"               # the pole's weight
-drag = 0.8                           # shape factor on the wind (default 1)
+drag = 0.8                           # shape factor on the wind (none: round 1.2, polygon 2.1 across the corners)
 # fibre_stress = "55 MPa"            # wood: the moment capacity from the taper
 # moment_capacity = "900 kN m"       # at the ground line
 
@@ -846,6 +847,7 @@ A string may carry **limits**: kept with the string, shown and edited, and compa
 | `max_swing` | angle (`"60 deg"`) | the swing from straight down it may take, in any direction |
 | `max_swing_across` | angle | the swing across the line it may take (in the structure's x–z plane), either side |
 | `max_swing_along` | angle | the swing along the line it may take (in the structure's y–z plane), either way |
+| `ratings` | `"failing_load"` / `"design_value"` | (version 7 of an assembly, 37 of a structure type; 2026-12-08, *built, in active development — not approved yet*) what its `max_load`, `compression` / `compression_load` and `cantilever_load` are: **failing loads** (the data sheet's specified mechanical failing load: the string checks divide them by the rule's strength factor) or **design values** (already divided by the material factor γM: compared as given). None: not stated, read as failing loads and said once in the [string checks](string-checks.md#what-is-assumed)' notes. A string's own and its assembly's count as design values only where both say so |
 
 Angles from 0 to 180°, a load above 0; other values and unknown keys are refused. They go on an **insulator assembly** (`.ohli`, version 2) as defaults and on a **string** (`[[string]]` of a structure type, version 4; a line's own string, line file version 6): a string naming an assembly takes each limit the assembly gives where the string gives none of its own — the string's own value wins. The compression a string may take is not one of them: that is `compression`, which the solve uses (a string with it acts both ways and is flagged beyond it).
 

@@ -757,12 +757,15 @@ pub struct App {
     /// The New project window.
     new_project: Option<crate::files::NewProject>,
     /// An action waiting for "discard the unsaved changes?".
-    confirm_discard: Option<crate::files::FileAction>,
+    pub(crate) confirm_discard: Option<crate::files::FileAction>,
     /// An action waiting for "stop hosting?" (V1-1: hosting is never
     /// stopped without asking), with whether its unsaved changes may go.
     pub(crate) confirm_stop_hosting: Option<(crate::files::FileAction, bool)>,
     /// The next file action was confirmed in the Stop hosting window.
     stop_hosting_confirmed: bool,
+    /// File › Quit (or the window's ✕ through it) asked for nothing more:
+    /// the window closes, its close request no longer held back.
+    pub(crate) quitting: bool,
     /// The "Customize the quick bar" window is open.
     customize: bool,
     /// Help › About is open.
@@ -845,6 +848,7 @@ impl App {
             confirm_discard: None,
             confirm_stop_hosting: None,
             stop_hosting_confirmed: false,
+            quitting: false,
             customize: false,
             about: false,
             help_status: None,
@@ -1088,8 +1092,27 @@ impl App {
             }
             FileAction::Quit => {
                 self.close();
+                self.quitting = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
+        }
+    }
+
+    /// The window's ✕ (or the system's quit): asked as File › Quit is —
+    /// the unsaved changes first, then, while hosting, Stop hosting — and
+    /// closed at once when there is nothing to ask. Before (help review
+    /// follow-ups, round 6), the ✕ asked only while hosting: unsaved
+    /// changes went without a word.
+    fn close_requested(&mut self, ctx: &egui::Context) {
+        if self.quitting || !ctx.input(|i| i.viewport().close_requested()) {
+            return;
+        }
+        if self.hosting.is_none() && self.unsaved().is_empty() {
+            return;
+        }
+        ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+        if self.confirm_stop_hosting.is_none() && self.confirm_discard.is_none() {
+            self.file_action = Some(crate::files::FileAction::Quit);
         }
     }
 
@@ -1137,6 +1160,18 @@ impl App {
         };
         match ohl_server::server::Server::start(&file, options) {
             Ok(server) => {
+                // 2026-12-08: the plugin set proposed from what the project
+                // names, at the versions installed here.
+                let _ = self.plugins.publish_haves();
+                if let Err(e) = server.plugin_set(
+                    None,
+                    None,
+                    ohl_server::PluginChange::Propose {
+                        have: crate::plugins::local_plugins().unwrap_or_default(),
+                    },
+                ) {
+                    log::warn!("the plugin set: {e}");
+                }
                 let mut own = server.invitation_for(&user);
                 own.address = format!("127.0.0.1:{}", server.local_addr.port());
                 self.hosting_join = Some(crate::remote::start_join(
@@ -1359,6 +1394,7 @@ impl App {
             confirm_discard: None,
             confirm_stop_hosting: None,
             stop_hosting_confirmed: false,
+            quitting: false,
             customize: false,
             about: false,
             help_status: None,
@@ -2370,13 +2406,7 @@ impl eframe::App for App {
         self.loading_frame();
         let file = self.sources.file.display().to_string();
         let ctx = ui.ctx().clone();
-        // The window's ✕ while hosting: asked as File › Quit is.
-        if self.hosting.is_some() && ctx.input(|i| i.viewport().close_requested()) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            if self.confirm_stop_hosting.is_none() && self.confirm_discard.is_none() {
-                self.file_action = Some(crate::files::FileAction::Quit);
-            }
-        }
+        self.close_requested(&ctx);
         crate::files::file_keys(&ctx, &mut self.file_action);
         self.bare_menu(ui);
         match &mut self.state {
@@ -2456,6 +2486,14 @@ impl App {
                         ready.status = Some((k.message(), false));
                     }
                     ready.catalogue_strings();
+                    // An offline working set notes the plugins it is
+                    // worked on with (2026-12-08).
+                    let _ = self.plugins.publish_haves();
+                    if let Some(s) = ready.model.session()
+                        && let Err(e) = crate::network_offline::record_offline_plugins(s)
+                    {
+                        log::warn!("offline working set's plugins: {e}");
+                    }
                     ready.view3d.controls = self.controls.clone();
                     ready.snaps = self.snaps.clone();
                     ready.hotbar = self.hotbar.clone();
@@ -2654,6 +2692,24 @@ impl App {
             });
         }
         self.plugins.manager_ui(ctx);
+        // 2026-12-08: the Plugin manager marks what the project joined
+        // requires; hosting, the People page's change of the plugin set is
+        // carried out on the server.
+        self.plugins.required = ready
+            .model
+            .remote
+            .as_ref()
+            .and_then(|r| r.plugins.as_ref())
+            .map(|s| s.required.clone())
+            .unwrap_or_default();
+        if let (Some(server), Some(r)) = (&self.hosting, ready.model.remote.as_mut())
+            && let Some(change) = r.plugin_change.take()
+        {
+            match server.plugin_set(None, None, change) {
+                Ok(v) => r.plugin_view = Some(v),
+                Err(e) => ready.status = Some((format!("the plugin set: {e}"), true)),
+            }
+        }
         // The plugins' table columns (installed, removed, turned
         // on or off).
         let columns = self.plugins.table_columns();
@@ -2692,6 +2748,7 @@ impl App {
             });
         }
         let wirefit = ready.wirefit.ui(ctx, &ready.model);
+        ready.wirefit.take_scan_times(&mut ready.model);
         if let Some(target) = galloping {
             // The span drawn in the results' weather case.
             ready.go_to(target.clone());
@@ -3003,7 +3060,7 @@ impl App {
             ready.refresh_views();
         }
         let editable = ready.model.can_edit().map_err(|e| e.to_string());
-        self.plugins.format_ui(ctx, &ready.model, editable);
+        self.plugins.format_ui(ctx, &mut ready.model, editable);
         if let Some(path) = ready.open_project.take() {
             self.file_action = Some(crate::files::FileAction::Open(Some(path)));
         } else if std::mem::take(&mut ready.reopen) {
@@ -3099,6 +3156,19 @@ impl App {
                 .default_width(420.0)
                 .show(ctx, crate::help::about_ui);
             self.about = open;
+        }
+        // 2026-12-08: this program's plugins published for the joins;
+        // reported again to the server of the project joined when they
+        // changed (installed, turned on, allowed).
+        if self.plugins.publish_haves()
+            && let State::Ready(r) = &mut self.state
+        {
+            r.model.report_plugins();
+            if let Some(s) = r.model.session()
+                && let Err(e) = crate::network_offline::record_offline_plugins(s)
+            {
+                log::warn!("offline working set's plugins: {e}");
+            }
         }
         // The File menu's windows and actions.
         self.share_windows(ctx);

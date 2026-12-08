@@ -51,7 +51,9 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 pub use extensions::{ExtendedBody, Extension, LegExtension};
-pub use insulators::{AssemblyKind, InsulatorAssembly, InsulatorLibrary, InsulatorLimits};
+pub use insulators::{
+    AssemblyKind, InsulatorAssembly, InsulatorLibrary, InsulatorLimits, RatingKind,
+};
 pub use pole::{InlinePole, PoleRef, PoleRing, PoleShape, PoleWall};
 pub use string_volumes::{
     Along, Arrangement, ElectricalState, Freedom, ShapeKind, StringShape, StringVolumes,

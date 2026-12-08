@@ -91,10 +91,16 @@ to them), **Run** and
 
 The **verdict** first: every string within its limits, or the number of
 limits exceeded and the worst (clicked, it selects the structure). While
-a rule checks a load against a rating with **no strength factor**, the
-line under it says so, not folded: *NOT ON THE SAFE SIDE — no strength
-factor ("rule"): the loads are compared with the strings' and posts'
-ratings as given (factor 1) …* ([theory › Load](../theory/string-checks.md#load)).
+a rule checks a load against a **failing load** with **no strength
+factor**, the line under it says so, not folded, as a description:
+*Failing loads compared without a strength factor — rule(s) "rule": N
+row(s) compare the load with a string's or post's failing load as given
+…* — what is compared, what EN 50341-1:2001, 10.7 (p. 132) asks (a
+partial factor γM of at least 2.0 on the failing load) and what to do:
+state the ratings as design values, or give the rule its strength
+factor ([theory › Load](../theory/string-checks.md#load)). Ratings
+stated as **design values** are compared as given and raise no such
+line.
 The **notes**, folded: a rule's strength factor where it gives one, the strings without a maximum load or swing limits,
 the posts without ratings, a rule none of whose cases is solved, and at
 calculation level 3 the level, the structures taken rigid and the largest
@@ -115,27 +121,40 @@ the plan and the profile while the window is open.
 | **Check** | — | *load*, *swing from vertical*, *swing across the line*, *swing along the line*, *uplift*, *post cantilever load*, *post compression* |
 | **Value** | kN or ° | the axial force, the swing, or for uplift the axial force (negative: pushed) |
 | **Limit** | kN or ° | the limit — a load limit is the rating divided by the rule's strength factor; for uplift *hangs*, *slack* or *pushed* |
-| **From** | — | where the limit comes from: *string* (its own or its library entry's), *string / 2* (its rating divided by the rule's strength factor 2) or *rule* |
+| **From** | — | where the limit comes from: *string* (its own or its library entry's), *string / 2* (its rating divided by the rule's strength factor 2), *string (design value)* (a rating stated as a design value: compared as given) or *rule* |
 | **Usage [%]** | % | value / limit (none for uplift) |
 | **Verdict** | — | *pass* or *fail* |
 
 **Export CSV…** writes the rows shown (`string-checks-table.csv`);
 **Full report (CSV)…** (`string-checks.csv`) every row with every field —
 section, point, the strength factor of a load row (`strength_factor`,
-1.0 without one), forces in N, the point — as `ohl strings` writes it. The
+1.0 without one; 1.0 for a design value), forces in N, the point, and
+last `rating` (*failing_load*, *design_value*, *failing_load_not_stated*)
+— as `ohl strings` writes it. The
 results are marked *out of date* when the line changes
 ([Results out of date](desktop-app.md#results-out-of-date)).
 
 ## What is assumed
 
-- **NOT ON THE SAFE SIDE — a rule without a strength factor.** The
+- **What the ratings are.** Each string's and post's ratings are either
+  **failing loads** (the specified mechanical failing load of the data
+  sheet: divided by the rule's strength factor) or **design values**
+  (already divided by γM: compared as given). Say which with **ratings
+  are** — in the insulator library (the *ratings* column), on a
+  structure type's string (OHL-Structure's Strings table) or in
+  OHL-Design's structure editor. Ratings stated as neither are read as
+  failing loads, said once in the notes. A string combining ratings of
+  both kinds (its own and its library entry's) counts as failing loads.
+- **NOT ON THE SAFE SIDE — failing loads without a strength factor.** The
   loads are the weather case's as solved; without a strength factor
-  they are compared with the ratings as given. A design code asks for a
+  failing loads are compared as given, so a load up to the failing load
+  passes with no margin. A design code asks for a
   partial factor on the insulator's failing load (EN 50341-1:2001,
   10.7: at least 2.0 on the specified mechanical failing load). Give the
-  rule its **Strength factor** (or ratings already divided by it, or a
-  design-code plugin's preset that sets it); until then every result
-  says so above the table — see
+  rule its **Strength factor**, or state the ratings as design values
+  (already divided by it), or use a
+  design-code plugin's preset that sets it; until then every result
+  says so above the table, as a description — see
   [theory › Load](../theory/string-checks.md#load).
 - The swing at calculation level 3 is measured from the moved top in the
   structure's axes as drawn, the structure's tilt left out (said in the

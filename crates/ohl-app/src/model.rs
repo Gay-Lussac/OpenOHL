@@ -651,6 +651,10 @@ pub struct Model {
     /// The surface the checks use, for everyone (a project setting;
     /// `None`: this user's ground).
     pub check_surface: Option<String>,
+    /// The time of scan per section, in words, as last read by Checks ›
+    /// As-built wires › Time of scan (decided 2026-12-08; shown in the
+    /// Sections table's *scanned*); empty: not read.
+    pub scan_times: std::collections::BTreeMap<String, String>,
     /// That surface, read.
     pub check_ground: Option<std::sync::Arc<Terrain>>,
     /// The point cloud read (`FILE.ohl` or `FILE.ohl#name`).
@@ -3334,6 +3338,7 @@ pub fn load(mut sources: Sources, progress: &dyn Fn(String)) -> Result<Model, St
         cases: solved,
         ground: ground.map(std::sync::Arc::new),
         check_surface,
+        scan_times: Default::default(),
         check_ground,
         ground_source,
         surface_settings,

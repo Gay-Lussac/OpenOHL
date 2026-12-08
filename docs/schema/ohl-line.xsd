@@ -516,6 +516,17 @@
                   <xs:attribute name="cantilever_load" type="xs:double"/>
                   <xs:attribute name="exit_angle_deg" type="xs:double"/>
                   <xs:attribute name="exit_direction_deg" type="xs:double"/>
+                  <xs:attribute name="hinge_friction_nm" type="xs:double"/>
+                  <!-- Version 27: what its ratings (max_load, compression,
+                       cantilever_load) are; absent: not stated, read as failing loads. -->
+                  <xs:attribute name="ratings">
+                    <xs:simpleType>
+                      <xs:restriction base="xs:string">
+                        <xs:enumeration value="failing_load"/>
+                        <xs:enumeration value="design_value"/>
+                      </xs:restriction>
+                    </xs:simpleType>
+                  </xs:attribute>
                 </xs:complexType>
               </xs:element>
               <xs:element name="attachment" minOccurs="0" maxOccurs="unbounded">

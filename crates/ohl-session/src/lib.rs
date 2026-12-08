@@ -4409,6 +4409,7 @@ mod part_tests;
 pub mod places;
 #[cfg(test)]
 mod places_tests;
+pub mod plugin_set;
 pub mod points;
 pub mod replace;
 pub mod reports;

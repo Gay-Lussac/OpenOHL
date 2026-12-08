@@ -125,7 +125,7 @@ strings › Strings**, its **post** column:
 1. **—**: a plain string (or *library post* when its assembly is a post
    of the insulator library: a post whatever the column says).
 2. **fixed**: a post on a fixed base, a cantilever. Its moment goes to
-   the structure with its force ([Load cases](structure-app.md#load-cases)): at the joint
+   the structure with its force ([Load cases](structure-loads.md)): at the joint
    carrying its point where a frame member meets it, else left out and
    said **NOT ON THE SAFE SIDE** (the members there then carry more than
    computed; make the joint a frame joint). A fixed post holds its wire point alone:
@@ -232,7 +232,7 @@ position of its own: read as before (on the joint at its place, said in
 the Advice, or — a stick figure's point — its own place). A point cannot
 be put on a member (a bar): it needs a joint. It may sit at an **offset** from its joint: a
 **rigid link**, drawn as a magenta rod, whose moment the analysis
-applies at the joint (where a frame member meets it; [Results](structure-app.md#results)).
+applies at the joint (where a frame member meets it; [Results](structure-results.md#fe-results)).
 A joint has a **kind**: *attach* (strings hang here), *support* (the
 structure stands here), or none — set in the Joints table, or worked
 out (*auto*). A joint is an attach joint only while attachment points

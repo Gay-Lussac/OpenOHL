@@ -43,6 +43,7 @@ are not shown and the app says nothing more.
 | Shared towers | every tower, who may edit | the towers they may see; who may edit on their lines |
 | Lines | export, import | export the lines they may export whole |
 | Libraries | every kind, every change | their libraries' changes; the rest read-only |
+| Plugins | every line's plugin set | the plugin sets of the lines whose rights they manage |
 | Audit | yes | not shown |
 
 ![The start page: host a network, or connect to a server](../images/ohl-server/ohl-server-start.png)
@@ -629,6 +630,52 @@ no new use; a **locked** kind takes no change until unlocked.
 | The proposal (a box that scrolls) | Per kind from which release to which, the files and entries that change, those the line uses, the routes that go out of date, the line's own files kept. *Nothing to update.* when the pins are the latest. *You may not: WHY* in red when your rights do not allow it. |
 | **Update the pins** | Moves them as **one logged command of the line**; the routes using what changed are **marked out of date** (their results must be computed again). Greyed when there is nothing to update or it is not yours (*Nothing to update, or not yours to update*). |
 | **Cancel** (Escape, or the window's ✕) | Nothing changes. |
+
+## Plugins
+
+*Built 2026-12-08, in active development, not approved yet
+([decisions](../development/decisions.md#2026-12-08-decided-and-built-the-plugin-set-o17));
+needs a server of admin messages 4.* A line's **plugin set**: the
+plugins a user needs, at the version and build given, to join the line
+([The plugin set](server.md#the-plugin-set)). A join with a plugin
+missing, of another version or of another build is refused, the message
+listing each plugin and what to do. Whoever manages the line's rights
+(a network admin, the line's admin) sees and changes it here; the
+command line's `ohl network plugins` does the same.
+
+1. Pick the **Line**. Its set is shown and refreshed every 10 seconds.
+2. **The set**: each plugin required, its **Version** (*not set yet*, in
+   red: nobody matches it until it is set), its **Content hash** (the
+   first 12 digits; all of them on hover) and what in the line **names**
+   it (a library file `kind/name`, a setting). **Remove** no longer
+   requires it (an edit naming it is then refused until it is added
+   again). In red under the table: plugins the line names that the set
+   lacks.
+3. **Propose from the line** adds each plugin the line names that the
+   set lacks, its version not set yet.
+4. **Require a plugin**: its **Name**, **Version** and **Hash** (64
+   hexadecimal digits: `ohl plugin hash FOLDER` prints them for an
+   installed plugin), then **Require** (in place of what was required of
+   it).
+5. **Connected**: who is connected to the line now, and who is
+   **read-only** because their plugins no longer match.
+6. **Refused**: the joins refused for plugins since the server started
+   (the newest 100), with what did not match. **Require theirs** takes
+   that user's version and hash of the plugin into the set — the others
+   then have to match it.
+
+After every change the server checks everyone connected to the line
+again: a user who no longer matches is made **read-only, never
+disconnected** (their edits not yet confirmed stay in their copy) until
+they install or allow the plugins and report them again; they write
+again once they match. Every change is in the [audit](#audit) (action
+`plugin_set`, target `line:CODE`, what changed in words), and so is
+every join refused for plugins (`refused`). This app's own sign-in is
+never refused for plugins, and a line admin whose plugins do not match
+joins the line in OHL-Design read-only, so the set can always be
+changed.
+
+![The Plugins page of line L001: the set with code-example 2.0.0 (named by nothing: added by an admin), its Remove button, Propose from the line, the Require a plugin fields, Connected with bob read-only, and Refused with vic's join (code-example 1.2.0 required; yours: 1.1.0) and its Require theirs button](../images/ohl-server/ohl-server-plugins.png)
 
 ## Audit
 

@@ -348,6 +348,9 @@ impl TableKind {
                             s.description.clone(),
                             s.wind_factors_text(),
                             s.ice_factors_text(),
+                            // When its wires were scanned (decided
+                            // 2026-12-08), as last read.
+                            model.scan_times.get(&s.id).cloned().unwrap_or_default(),
                         ],
                     }
                 })
