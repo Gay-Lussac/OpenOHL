@@ -364,6 +364,7 @@ points = ["A1"]
 #[test]
 fn a_low_ice_density_is_said_naming_the_case() {
     let lib = ohl_sections::SectionLibrary::parse(TUBE).unwrap();
+    let mut first: Option<f64> = None;
     for (density, rho, said) in [("1 kg/m3", 1.0, true), ("913 kg/m3", 913.0, false)] {
         let text = format!(
             "{COLUMN}\n[[load_case]]\nname = \"iced\"\n[load_case.structure]\n\
@@ -378,12 +379,22 @@ fn a_low_ice_density_is_said_naming_the_case() {
             .filter(|r| r.source == ohl_structure_loads::Source::Ice)
             .collect();
         assert_eq!(rows.len(), 1, "{table:#?}");
-        // The weight as stored: ρ g (π D t + π t²) × 10 m.
+        // The weight as stored: ρ g (P t + π t²) × 10 m, P the tube's
+        // outline (a polygon within π D: within 1 %).
         let w = rho
             * ohl_core::units::STANDARD_GRAVITY
             * (std::f64::consts::PI * 0.2 * 0.01 + std::f64::consts::PI * 1e-4)
             * 10.0;
-        assert!((rows[0].force[2] - w).abs() < 1e-9 * w, "{:?} {w}", rows[0]);
+        assert!((rows[0].force[2] - w).abs() < 1e-2 * w, "{:?} {w}", rows[0]);
+        // Exactly proportional to the density stored (nothing changed).
+        match first {
+            None => first = Some(rows[0].force[2] / rho),
+            Some(per) => assert!(
+                (rows[0].force[2] - per * rho).abs() < 1e-12 * rows[0].force[2],
+                "{:?} {per}",
+                rows[0]
+            ),
+        }
         assert_eq!(
             rows[0].note.contains("NOT ON THE SAFE SIDE"),
             said,
