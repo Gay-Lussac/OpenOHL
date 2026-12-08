@@ -21,7 +21,7 @@ use crate::tools::Tool;
 
 /// The anchors of the headings of the manual's page `page` (mdBook's:
 /// lower case, spaces as `-`, punctuation dropped).
-fn anchors_of(page: &str) -> Vec<String> {
+pub(super) fn anchors_of(page: &str) -> Vec<String> {
     std::fs::read_to_string(root().join(format!("docs/{page}.md")))
         .unwrap()
         .lines()
@@ -60,7 +60,7 @@ fn opened(ctx: &egui::Context, title: &str, guide: (&str, &str)) {
 }
 
 /// Clicks **`title`: user guide ↗** in `h` and checks what it opened.
-fn opens(h: &mut Harness<'_, App>, title: &str, guide: (&str, &str)) {
+pub(super) fn opens(h: &mut Harness<'_, App>, title: &str, guide: (&str, &str)) {
     let label = format!("{title}: user guide ↗");
     h.get_by_label(&label).scroll_to_me();
     h.run();
@@ -70,7 +70,7 @@ fn opens(h: &mut Harness<'_, App>, title: &str, guide: (&str, &str)) {
     opened(&ctx, title, guide);
 }
 
-fn harness(model: model::Model) -> Harness<'static, App> {
+pub(super) fn harness(model: model::Model) -> Harness<'static, App> {
     let mut h = Harness::builder()
         .with_size(egui::vec2(1500.0, 950.0))
         .build_eframe(|_| App::with_model(model, None));
@@ -303,6 +303,64 @@ fn clearance_results_name_their_ground() {
             ohl_lidar::crs::NOT_GIVEN
         )]
     );
+}
+
+/// Checks › Thermal rating › Clearance names its ground above its results
+/// as the clearance checks do (decided 2026-12-07): the notes of
+/// [`crate::check_ground::notes`] for its ground rules, shown in the window
+/// as a user sees it (a LiDAR ground's NOT ON THE SAFE SIDE note comes from
+/// the same notes: [`clearance_results_name_their_ground`]).
+#[test]
+fn the_thermal_clearance_names_its_ground() {
+    use crate::thermal::{ClearanceMode, Page};
+    let mut h = harness(synthetic());
+    h.get_by_label("Checks").click();
+    h.run();
+    h.get_by_label("Thermal rating…").click();
+    h.run();
+    {
+        let r = h.state_mut().ready().unwrap();
+        if r.thermal.file.is_none() {
+            r.thermal
+                .choose(root().join("examples/synthetic-line/thermal-ambient.ohlta"));
+        }
+        r.thermal.page = Page::Clearance;
+        r.thermal.mode = ClearanceMode::AtCurrent;
+        r.thermal.current = Some(400.0);
+    }
+    h.run();
+    h.get_by_label("Run").click();
+    h.step();
+    super::plugins_hosting::run_until(&mut h, |a| {
+        let r = a.ready().unwrap();
+        r.thermal.poll();
+        !r.thermal.running() && r.thermal.checks.is_some()
+    });
+    h.step();
+    h.step();
+    h.run();
+    let notes = {
+        let r = h.state_mut().ready().unwrap();
+        let rules = match &r.clearances.rules {
+            Some(Ok(rules)) => rules.clone(),
+            other => panic!("the example's rules: {other:?}"),
+        };
+        let expected = crate::check_ground::notes(
+            &r.model,
+            rules
+                .iter()
+                .filter(|x| x.target == ohl_clearance::Target::Ground)
+                .map(|x| (x.name.as_str(), x.surface.as_deref())),
+        );
+        assert_eq!(r.thermal.ground_notes, expected);
+        expected
+    };
+    assert!(!notes.is_empty());
+    assert!(notes[0].starts_with("Ground"), "{notes:?}");
+    // Shown above the results.
+    for n in &notes {
+        h.get_by_label(n);
+    }
 }
 
 /// View › Lines on the ground beside the line: the menu's **Lines on the
@@ -571,10 +629,10 @@ const CONTROLS: [Role; 9] = [
     Role::Link,
 ];
 
-/// The controls of `areas` (a window's or menus' nodes; the whole screen:
-/// every control), area by area and top to bottom in each, as
+/// The controls of `areas` (a window's or menus' nodes; the whole screen
+/// or none: every control), area by area and top to bottom in each, as
 /// `role: label` lines.
-fn controls(h: &Harness<'_, App>, areas: &[egui::Rect]) -> String {
+pub(super) fn controls(h: &Harness<'_, App>, areas: &[egui::Rect]) -> String {
     let same =
         |a: egui::Rect, b: egui::Rect| (a.min - b.min).length() + (a.max - b.max).length() < 2.0;
     let mut found: Vec<(usize, f32, f32, String)> = Vec::new();
@@ -592,7 +650,8 @@ fn controls(h: &Harness<'_, App>, areas: &[egui::Rect]) -> String {
                 }
                 up = p.parent();
             }
-            let Some(k) = k.or_else(|| (areas == [screen()]).then_some(0)) else {
+            let Some(k) = k.or_else(|| (areas.is_empty() || areas == [screen()]).then_some(0))
+            else {
                 continue;
             };
             let a = n.accesskit_node();

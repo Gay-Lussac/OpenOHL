@@ -306,7 +306,7 @@ def weather_loads():
 
 
 def wind_angles():
-    f = Fig("wind-angles", 760, 420, "The wind's direction, relative to the line",
+    f = Fig("wind-angles", 820, 420, "The wind's direction, relative to the line",
             "Plan view of an angle structure: the line deviates by 20° at the structure; the "
             "angles are counted from the line's direction ahead, the bisector at the structure, "
             "clockwise: 0° from ahead, 90° from the right, 180° from behind, 270° from the "
@@ -387,7 +387,7 @@ def wind_angles():
 
 
 def wind_normal():
-    f = Fig("wind-normal", 760, 360, "A span at an angle to the wind",
+    f = Fig("wind-normal", 800, 360, "A span at an angle to the wind",
             "A span's chord with its unit tangent t; the wind blows towards w at the angle θ to "
             "the wire. Its part normal to the wire, w_n = w − (w·t) t, of length sin θ, gives "
             "the normal force: q·D·sin θ by the projected area (the default) or q·D·sin² θ by "
@@ -738,15 +738,15 @@ def heat_balance():
         f.poly(wave(cx + (r + 6) * math.cos(a), cy + (r + 6) * math.sin(a),
                     cx + (r + 52) * math.cos(a), cy + (r + 52) * math.sin(a)), "w3l")
     f.text(cx + r + 30, cy - 62, "radiative cooling P_{R}")
-    # the balance
-    x = 400
+    # the balance (right of the radiative cooling's label)
+    x = 420
     f.text(x, 80, "m c_{p} dT/dt = P_{J} + P_{S} − P_{C} − P_{R}", "t")
     f.text(x, 108, "steady state: the left side is zero; the ampacity", "lab")
     f.text(x, 124, "for a maximum temperature T_{max}:", "lab")
     f.text(x, 148, "I = √((P_{C} + P_{R} − P_{S}) / R_{ac}(T_{max}))")
     f.text(x, 176, "P_{R} = π D σ ε [(T + 273)^{4} − (T_{a} + 273)^{4}]", "lab")
     # plan: the wind's angle to the axis
-    px, py = 520, 318
+    px, py = 505, 318
     f.text(x, 270, "in plan:", "lab")
     f.path(f"M{px - 60},{py} L{px + 150},{py}", "", "stroke:var(--wire);stroke-width:5;stroke-linecap:round")
     f.text(px + 156, py + 4, "conductor axis", "lab")
@@ -754,7 +754,7 @@ def heat_balance():
     f.text(px - 86, py + 58, "wind", "e lab")
     f.arc(px, py, 40, 180 - math.degrees(math.atan2(52, 80)), 180, "thin")
     f.text(px - 48, py + 18, "φ", "e")
-    f.text(x, 404, "K_{angle}: 1 with the wind across the conductor, 0.388 along it", "lab")
+    f.text(400, 404, "K_{angle}: 1 with the wind across the conductor, 0.388 along it", "lab")
     return f
 
 
@@ -894,7 +894,7 @@ def spotting_profile():
     f.label(xx + 2, (wy + g(xx)) / 2, xx + 40, 132, "least clearance: on each ground piece where the")
     f.text(xx + 44, 148, "wire's slope equals the piece's slope m (clamped to it)", "")
     f.path(f"M{gx0},{gy0} L{gx1},{gy1}", "", "stroke:var(--ink);stroke-width:2.6")
-    f.label(500, g(500) - clr, 524, 232, "required clearance c above the ground")
+    f.label(500, g(500) - clr, 506, 232, "required clearance c above the ground")
     return f
 
 
@@ -1154,7 +1154,7 @@ def face_solidity():
     f.text(410, 254, "breadth b = A_{o} / h", "")
     f.text(410, 272, "(h: the extent along z, in the plane)", "lab")
     # a waisted face
-    ox = 670
+    ox = 655
     W = [(ox - 60, 340), (ox - 25, 210), (ox - 48, 80), (ox + 48, 80), (ox + 25, 210), (ox + 60, 340)]
     f.add(f'<path class="dash" d="M{W[0][0] - 6},{W[0][1] + 5} L{W[2][0] - 5},{W[2][1] - 5} '
           f'L{W[3][0] + 5},{W[3][1] - 5} L{W[5][0] + 6},{W[5][1] + 5} Z"/>')
@@ -1360,7 +1360,7 @@ def galloping_sag():
     f.text(500, 62, "A = k_{D} D + k_{L} L + … (the file's terms)", "")
     f.text(500, 80, "B = … + k_{A} A", "")
     f.label(rx + 5, ry + 3, 690, 300, "wire at rest", "lab")
-    f.text(500, 346, "With wind: the wire swung, D its vertical sag.", "lab")
+    f.text(490, 346, "With wind: the wire swung, D its vertical sag.", "lab")
     return f
 
 
@@ -1659,8 +1659,8 @@ def fall_in():
     ax, ay = Hx + L * ux, g + L * uy
     f.path(f"M{Hx},{g} L{ax:.1f},{ay:.1f}", "thin dt")
     f.path(f"M{ax:.1f},{ay:.1f} L{qx - 8 * ux:.1f},{qy - 8 * uy:.1f}", "", "stroke:var(--ink);stroke-width:2.2")
-    f.label((ax + qx) / 2, (ay + qy) / 2, 600, 220, "d_{fall} = |q − H| − L")
-    f.text(604, 238, "(within the sector's angles)", "lab")
+    f.label((ax + qx) / 2, (ay + qy) / 2, 590, 220, "d_{fall} = |q − H| − L")
+    f.text(594, 238, "(within the sector's angles)", "lab")
     f.text(420, 60, "A danger tree when d_{fall} − r < A", "t")
     f.text(420, 78, "(r: the conductor's radius and the polyline's bound;", "lab")
     f.text(420, 94, " A: the clearance allowance)", "lab")
@@ -1711,7 +1711,7 @@ def safety_section():
     tx = cx + r * math.sin(math.radians(a))
     f.vdim2(tx + 28, cy, cy + r * math.cos(math.radians(a)) - D, "3.978 m")
     f.path(f"M{tx},{cy + r * math.cos(math.radians(a)) - D:.1f} L{tx + 34},{cy + r * math.cos(math.radians(a)) - D:.1f}", "thin dt")
-    x = 548
+    x = 536
     f.text(x, 110, "band: r = 8 m (still air)", "")
     f.text(x, 128, "to R = 10 m (blown), −40° to +40°", "")
     f.text(x, 156, "D = 2.15 m: d = 2 m and", "")
@@ -2065,8 +2065,9 @@ def bs_segment():
     f.text(x, 258, "exact for the straight piece;", "lab")
     f.text(x, 276, "a long piece: cos α_{1} → 1, cos α_{2} → −1,", "lab")
     f.text(x, 294, "the infinite wire's μ_{0} I ⁄ (2π ρ).", "lab")
-    f.text(20, 344, "The line: every piece of every subconductor, its current a phasor; the "
-           "pieces' fields summed per component, B = √(|B_{x}|² + |B_{y}|² + |B_{z}|²).", "lab")
+    f.text(20, 334, "The line: every piece of every subconductor, its current a phasor;", "lab")
+    f.text(20, 350, "the pieces' fields summed per component, B = √(|B_{x}|² + |B_{y}|² + |B_{z}|²).",
+           "lab")
     return f
 
 
@@ -2446,7 +2447,7 @@ def field_grid_step():
 
 
 def field_parts():
-    f = Fig("field-parts", 760, 330, "A long volume in parts",
+    f = Fig("field-parts", 760, 350, "A long volume in parts",
             "Along a long run: the volume's lattice computed part after part, two parts "
             "sharing the plane where they meet; in the electric field, a run too large for one "
             "floor has a floor per part, each over the ground within the margin m of its part "
@@ -2466,9 +2467,10 @@ def field_parts():
     f.add(f'<rect x="{a - m}" y="{y0 - m}" width="{b - a + 2 * m}" height="{y1 - y0 + 2 * m}" rx="40" class="fa"/>')
     f.text(a - m + 6, y0 - m + 14, "part 2's floor: the ground within m", "sm")
     f.hdim2(b, b + m, y0 - 20, "m", above=True)
-    f.text(20, 300, "Memory: a part's lattice at most some 20 M points (160 MB); a part's floor a few "
-           "thousand tiles (tens of MB) instead of one floor's gigabytes.", "lab")
-    f.text(20, 318, "The same surfaces as one piece (tested); the floors as close to the exact field "
+    f.text(20, 300, "Memory: a part's lattice at most some 20 M points (160 MB); a part's floor",
+           "lab")
+    f.text(20, 318, "a few thousand tiles (tens of MB) instead of one floor's gigabytes.", "lab")
+    f.text(20, 336, "The same surfaces as one piece (tested); the floors as close to the exact field "
            "as one floor (measured).", "lab")
     return f
 
@@ -2782,7 +2784,7 @@ def laps_splices():
     return f
 
 def polygon_shaft():
-    f = Fig("polygon-shaft", 820, 440, "A polygonal pole shaft in section",
+    f = Fig("polygon-shaft", 820, 452, "A polygonal pole shaft in section",
             "A 12-sided steel pole shaft in cross-section: D across the flats (outside), the wall "
             "t, the inside bend radius r at each corner, the flat width w of the inside face less "
             "the bends, and c, the farthest fibre at a corner, D / (2 cos(π/n)).")
@@ -2986,7 +2988,7 @@ def pole_buckling():
     f.vdim2(cx - 70, g, top, "H", left=True)
     mid = (g + top) / 2
     f.path(f"M{cx - 50},{mid} L{cx + 50},{mid}", "thin dt")
-    f.text(cx - 78, mid - 6, "mid-height: D, i = D/4", "e lab")
+    f.text(cx + 56, mid + 4, "mid-height: D, i = D/4", "lab")
     x = 420
     f.text(x, 120, "Fixed at the foot, free at the top:", "")
     f.text(x, 138, "half of a pin-ended column 2H long", "lab")

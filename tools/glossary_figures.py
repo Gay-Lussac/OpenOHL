@@ -377,7 +377,7 @@ def route_plan():
     s1 = line1[3]
     f.label(s1[0], s1[1], 300, 330, "reached along it by a span: on it", end=True)
     f.label(x1[0], x1[1], 360, 120, "crossing line beside it: not on it")
-    f.label(430, 230, 580, 250, "junction (on both alignments)")
+    f.label(430, 230, 550, 250, "junction (on both alignments)")
     f.text(70, 285, "alignment 1", "lab")
     f.text(640, 300, "alignment 2", "lab")
     f.text(20, 50, "route: both alignments together (the path of the line)", "lab")
@@ -596,7 +596,8 @@ def rigid_link():
     # The force at the point.
     f.add(f'<path class="wire" style="stroke-width:2.6" d="M{px+28},{py+20} L{px+28},{py+70} '
           f'M{px+22},{py+60} L{px+28},{py+72} L{px+34},{py+60}"/>')
-    f.text(px + 36, py + 52, "F (the string's force)")
+    f.text(px + 36, py + 46, "F")
+    f.text(px + 36, py + 62, "(the string's force)", "lab")
     # The offset e and the moment at the joint.
     f.dim(jx, px, 300, "e (offset)")
     f.add(f'<path class="dash" d="M{jx},{jy+15} L{jx},293 M{px},{py+95} L{px},293"/>')

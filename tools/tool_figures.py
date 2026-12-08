@@ -119,13 +119,15 @@ def attachment_offset():
     f.path("M40,170 L360,110", "thin")
     jx, jy = 320, 110
     f.add(f'<circle cx="{jx}" cy="{jy}" r="7" style="fill:var(--bg);stroke:var(--ink);stroke-width:2"/>')
-    f.label(jx, jy - 8, 250, 56, "attach joint (ringed while the tool is held)", end=True)
+    f.label(jx, jy - 8, 250, 56, "attach joint", end=True)
+    f.text(246, 76, "(ringed while the tool is held)", "e lab")
     px, py = 450, 160
     f.path(f"M{jx},{jy} L{px},{py}", "", "stroke:var(--acc);stroke-width:4;stroke-dasharray:6 3")
     gf.ap(f, px, py)
     gf.string(f, px, py, px, py + 100)
     gf.wp(f, px, py + 100)
-    f.label(px + 6, py - 2, 520, 110, "attachment point (where the string hangs)")
+    f.label(px + 6, py - 2, 520, 110, "attachment point")
+    f.text(524, 130, "(where the string hangs)", "lab")
     f.label((jx + px) / 2, (jy + py) / 2 + 4, 520, 160, "offset x, y, z from the joint")
     f.text(524, 178, "(structure axes, m): the rigid link", "lab")
     f.label(px, py + 50, 520, 220, "string, its wire point below")
@@ -144,7 +146,7 @@ def attachment_offset():
 # Add post insulator: the three shapes and the jumper exit angle
 # =====================================================================================
 def post_shapes():
-    f = Fig("post-shapes", 860, 360, "The post insulator shapes",
+    f = Fig("post-shapes", 900, 360, "The post insulator shapes",
             "Three structures seen across the line. Upright: a station post standing on a point, "
             "its wire point straight above (down/up 180°). Horizontal: a line post, its wire point "
             "level out to the side (90°), held rigidly as a cantilever; the cantilever rating is "

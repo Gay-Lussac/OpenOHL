@@ -864,7 +864,7 @@ pub(crate) fn optional_value(
     changed
 }
 
-/// A string's limits (kept, shown, not checked by OpenOHL): the tension
+/// A string's limits (kept, shown, checked by Checks › String checks): the tension
 /// it is rated for and the swings it may take, each optional. Whether one
 /// changed.
 pub(crate) fn limits_ui(ui: &mut egui::Ui, l: &mut ohl_line::StringLimits) -> bool {

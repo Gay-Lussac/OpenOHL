@@ -31,7 +31,7 @@ Fig = tf.Fig
 # Build from LiDAR: the lowest point of each cell
 # =====================================================================================
 def lowest_per_cell():
-    f = Fig("lowest-per-cell", 860, 400, "The lowest point of each cell",
+    f = Fig("lowest-per-cell", 860, 414, "The lowest point of each cell",
             "A cut through the ground. Ground-class points scatter a little above and below "
             "the true ground; one point is kept in each square cell of the cell size, the "
             "lowest, and the surface is the triangles between the points kept. On even ground "
@@ -73,8 +73,9 @@ def lowest_per_cell():
     f.dot(52, 356, 2.6, "muted")
     f.dot(250, 356, 4.2, "acc")
     f.text(258, 360, "the point kept in its cell; the line: the surface between them", "lab")
-    f.text(60, 384, "grey line: the real ground. The surface lies on the lowest points: on the "
-           "unsafe side for a clearance to it by up to the points' spread in a cell", "lab")
+    f.text(60, 384, "grey line: the real ground. The surface lies on the lowest points:", "lab")
+    f.text(60, 400, "on the unsafe side for a clearance to it by up to the points' spread in a cell",
+           "lab")
     return f
 
 

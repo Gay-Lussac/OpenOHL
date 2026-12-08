@@ -102,15 +102,15 @@ structure's x axis (its cross-arms, to the right of the line).*
 | **Sections** | — | — | derived | The sections through it. |
 | **Routes** | — | from the alignments it stands on (dimmed) | the line's routes (tick list) | The routes it is on — needed for a structure on no alignment (a crossing line); the route filters and profiles follow. |
 | **Description** | — | none | free text | |
-| **Soil ρ Ω·m** | Ω·m | not measured: the line's | more than 0 | The soil resistivity measured at it: the Line parameters take on each span the geometric mean of its two structures' ([theory](../theory/line-parameters.md#series-impedance)). |
-| **Earthing Ω** | Ω | the line's (Line parameters), else 10 Ω | more than 0 | Its footing resistance to remote earth: the Magnetic field leads the earth wires' current into the ground through it ([theory](../theory/magnetic-field.md#earth-wire-currents)). |
+| **Soil ρ [Ω·m]** | Ω·m | not measured: the line's | more than 0 | The soil resistivity measured at it: the Line parameters take on each span the geometric mean of its two structures' ([theory](../theory/line-parameters.md#series-impedance)). |
+| **Earthing [Ω]** | Ω | the line's (Line parameters), else 10 Ω | more than 0 | Its footing resistance to remote earth: the Magnetic field leads the earth wires' current into the ground through it ([theory](../theory/magnetic-field.md#earth-wire-currents)). |
 | **Wind static** | — (factor) | 1 | 0 or more | Its **local condition** for strength: the factor on the weather cases' wind on its spans' wires (structure loads, string checks, wire tensions, ice shedding, galloping) and on its own body, with *Use local conditions* ticked or a load case's own; a span takes the worst (or the mean) of its two structures' ([Local conditions](weather.md#local-conditions), [theory](../theory/structure-loads.md#local-conditions)). |
 | **Wind clearance** | — (factor) | 1 | 0 or more | The factor on the wind for clearances: the swing of the wires, strings and jumpers on its spans in the clearance checks, with *Use local conditions* ticked ([theory](../theory/wirefe.md#local-ice-and-local-conditions)). |
 | **Wire ice** | — (factor) | 1 | 0 or more | The factor on the weather cases' ice (and wet snow) on its spans' wires, in every check with *Use local conditions* ticked. |
 | **Structure ice [mm]** | mm | none | 0 or more | Ice on its members, taken by the load cases giving the structures their local ice ([theory](../theory/structure-loads.md#ice-and-snow-on-the-structures)). |
-| **Snow s_k kN/m²** | kN/m² | from *Snow h0* if given, else none | 0 or more | The snow on the ground there, for the load cases with snow on the structures. |
+| **Snow s_k [kN/m²]** | kN/m² | from *Snow h0* if given, else none | 0 or more | The snow on the ground there, for the load cases with snow on the structures. |
 | **Snow h0 [m]** | m | none | a number | Its reference altitude h₀ (SIA 261, 5.2.6, Annex D): with no s_k given, s_k = [1 + (h₀/350)²] · 0.4 kN/m², at least 0.9 kN/m² (SIA 261 (10); [theory](../theory/structure-loads.md#ice-and-snow-on-the-structures)). |
-| **Wind study Pa** | Pa | none | above 0 | A wind study's pressure at this structure: Internal clearances with *Use local conditions* ticked checks the wind study's cases at it, raised to the check's least ([theory](../theory/internal-clearances.md#wind-study-at-a-structure)). |
+| **Wind study [Pa]** | Pa | none | above 0 | A wind study's pressure at this structure: Internal clearances with *Use local conditions* ticked checks the wind study's cases at it, raised to the check's least ([theory](../theory/internal-clearances.md#wind-study-at-a-structure)). |
 | **Load cases** | — | — | derived | Its structure groups and the load cases they give it (*no group: every case*; *none: takes no load case* — no loads and no structure check for it, said in the results; ⚠ a case not in the library): set in [Load cases per group](load-cases-per-group.md). |
 
 The local conditions do nothing until a check ticks *Use local
@@ -143,9 +143,9 @@ as [Edit on a string](tools-general.md#edit-on-a-string).
 | **Clamp** | — | suspension (shown dimmed as strain where a section ends at its set: so it is solved) | suspension, strain | **Suspension**: the wire runs through, the string hangs and swings; **strain**: a dead end, lined up with its conductor ([theory](../theory/wirefe.md#sections-sagging-and-clamping)). |
 | **Wind area [m²]** | m² | its assembly's, if any | 0 or more | The area the wind blows on, half at each end ([wind](../theory/wind.md#strings-objects-spacers-jumpers-posts)): larger, more swing. |
 | **Max load [N]** | N | not given (its assembly's, dimmed) | above 0 | The tension it is rated for: compared with its axial force by **Checks › [String checks](string-checks.md)** ([theory](../theory/string-checks.md#load)). |
-| **Max swing [°]** | ° | not given (its assembly's, dimmed) | 0 – 180 | The swing from straight down it may take, any direction ([theory](../theory/string-checks.md#swing)). |
-| **Max across [°]** | ° | not given (its assembly's, dimmed) | 0 – 180 | The swing across the line, either side. |
-| **Max along [°]** | ° | not given (its assembly's, dimmed) | 0 – 180 | The swing along the line, either way. |
+| **Max swing [°]** | ° | not given (its assembly's, dimmed) | 0 – 180 | The swing from straight down it may take, any direction: checked by **Checks › [String checks](string-checks.md)** ([theory](../theory/string-checks.md#swing)). |
+| **Max across [°]** | ° | not given (its assembly's, dimmed) | 0 – 180 | The swing across the line, either side: checked by String checks. |
+| **Max along [°]** | ° | not given (its assembly's, dimmed) | 0 – 180 | The swing along the line, either way: checked by String checks. |
 | **Sections** | — | — | derived | The sections through its wire points. |
 | **Description** | — | none | free text | |
 
@@ -162,7 +162,7 @@ wire points); a used entry deleted is confirmed first, and its strings
 keep its values under a matching or new label. See [Insulator
 assemblies](structure-library.md#insulator-assemblies-ohli) and [Library
 labels](structure-library.md#library-labels-every-string-in-the-library).
-**String builder ▾** above the table opens the [String
+**String builder…** above the table opens the [String
 builder](string-builder.md) on an assembly (its shapes with a preview).
 
 ![The String library table: label, name, kind, length, weight, wind area, stiffness, half width and the limits of each assembly](../images/tables/insulators.png)
@@ -172,23 +172,23 @@ builder](string-builder.md) on an assembly (its shapes with a preview).
 | **Label** | — | refused | unique; typed in new rows only | The label strings carry. |
 | **Name** | — | none | free text | What it is. |
 | **Kind** | — | refused | suspension, strain, two strings, post | One string; a dead end; two strings to one wire point (`legs = 2`); a post insulator standing on its point ([post insulators](../theory/post-insulators.md)). |
-| **Length** | m | refused | above 0, below 50 | Top to wire point (a post: its height): its strings take it, their wire points move — heights, sags and clearances follow. |
-| **Weight** | N | refused | 0 or more | The whole assembly (two strings: shared). |
-| **Wind area** | m² | refused | 0 or more | The area the wind blows on: more swing. |
-| **Stiffness** | N | refused | above 0 | Axial stiffness EA ([truss element](../theory/wirefe.md#truss-elements); new strings' default: [Default values](default-values.md#insulator)). |
-| **Half width** | m | none (needed for two strings) | above 0, shorter than the length; two strings only | From the centre to each one's top. |
-| **Max load** | N | not given | above 0 | The tension it is rated for (two strings: each one's); its strings take it unless they give their own; checked by [String checks](string-checks.md) ([theory](../theory/string-checks.md#load)). |
-| **Max swing**, **Max across**, **Max along** | ° | not given | 0 – 180; none on a post | The swing limits its strings take unless they give their own ([theory](../theory/string-checks.md#swing)). |
+| **Length [m]** | m | refused | above 0, below 50 | Top to wire point (a post: its height): its strings take it, their wire points move — heights, sags and clearances follow. |
+| **Weight [N]** | N | refused | 0 or more | The whole assembly (two strings: shared). |
+| **Wind area [m²]** | m² | refused | 0 or more | The area the wind blows on: more swing. |
+| **Stiffness [N]** | N | refused | above 0 | Axial stiffness EA ([truss element](../theory/wirefe.md#truss-elements); new strings' default: [Default values](default-values.md#insulator)). |
+| **Half width [m]** | m | none (needed for two strings) | above 0, shorter than the length; two strings only | From the centre to each one's top. |
+| **Max load [N]** | N | not given | above 0 | The tension it is rated for (two strings: each one's); its strings take it unless they give their own; checked by [String checks](string-checks.md) ([theory](../theory/string-checks.md#load)). |
+| **Max swing [°]**, **Max across [°]**, **Max along [°]** | ° | not given | 0 – 180; none on a post | The swing limits its strings take unless they give their own ([theory](../theory/string-checks.md#swing)). |
 | **Source** | — | none | free text | Where its values come from (a data sheet). |
 | **Used** | — | — | derived | Strings with this label (the structures' own and their types'). |
 | **Swing across**, **Swing along** | — | free | free, blocked | Whether its shapes (String shapes) turn with the string's swing across / along the line; blocked: they keep their still-air angle in the internal clearances ([theory](../theory/internal-clearances.md#placing-the-volumes-on-a-solved-string)). |
 | **Twist** | — | free | free, blocked | About the string's axis: free, its shapes' across axis is across the conductor at the wire point; blocked: the structure's. |
 | **Strings** | — | 1 | 1 – 4 | Several strings in one assembly: the line's string stands for all of them, on their middle; each carries a copy of its shapes (a shared one: once). |
 | **Arrangement** | — | across | across, along, triangle | How several strings stand: side by side across the line, one behind the other, three in a triangle. |
-| **Spacing** | m | one string | above 0 | Between the strings' axes. |
+| **Spacing [m]** | m | one string | above 0 | Between the strings' axes. |
 | **Shapes** | — | — | derived | Its shapes (String shapes table). |
-| **Cantilever** | N | not given | above 0; a post only | A post's rated load across it at its top ([its ratings](../theory/post-insulators.md#its-ratings-checked)). |
-| **Compression** | N | not given | above 0; a post only | A post's rated load in compression along it. |
+| **Cantilever [N]** | N | not given | above 0; a post only | A post's rated load across it at its top ([its ratings](../theory/post-insulators.md#its-ratings-checked)). |
+| **Compression [N]** | N | not given | above 0; a post only | A post's rated load in compression along it. |
 
 ## The String shapes table
 
@@ -196,7 +196,7 @@ Line › Structures › **String shapes table**: one row per shape on an
 insulator assembly — the clamp, yoke, horns and grading rings the
 internal clearances measure to. Every string with the assembly's label
 carries them; each Apply writes the assemblies changed (one undo).
-**String builder ▾** opens the [String builder](string-builder.md) on an
+**String builder…** opens the [String builder](string-builder.md) on an
 assembly, with presets and a preview. See [Volumes on the
 strings](structure-library.md#volumes-on-the-strings).
 
@@ -213,12 +213,12 @@ strings](structure-library.md#volumes-on-the-strings).
 | **Kind** | — | refused | sphere, cylinder, box, cone, torus | Its form. |
 | **State** | — | refused | grounded, electrified, insulated | **Grounded**: at the structure's potential (top fittings, a tower-side horn); **electrified**: at the line's (the clamp, a line-side horn, a ring, the yoke); **insulated**: the insulator itself, drawn, no clearance target. The internal clearances measure from the electrified shapes to the grounded parts ([theory](../theory/internal-clearances.md#placing-the-volumes-on-a-solved-string)). |
 | **At** | — or m | refused | 0 – 1, or metres with m (`0.3 m`) | Its centre along the string from its top: a fraction of the length (0 the top, 1 the wire point) or metres. |
-| **Diameter** | m | 0 | 0 or more | Sphere, cylinder; a cone's at its end nearer the top; a torus's outer diameter. |
-| **End diameter** | m | 0 (a point) | 0 or more | A cone's at its end nearer the wire point. |
-| **Length** | m | 0 | 0 or more | Along the string's axis: cylinder, cone, box. |
-| **Width**, **Depth** | m | 0 | 0 or more | A box's across and along. |
-| **Tube** | m | 0 | less than half the diameter | A torus's tube diameter. |
-| **Offset across**, **Offset along** | m | 0 | any | Its centre off the string's axis (an arcing horn beside it). |
+| **Diameter [m]** | m | 0 | 0 or more | Sphere, cylinder; a cone's at its end nearer the top; a torus's outer diameter. |
+| **End diameter [m]** | m | 0 (a point) | 0 or more | A cone's at its end nearer the wire point. |
+| **Length [m]** | m | 0 | 0 or more | Along the string's axis: cylinder, cone, box. |
+| **Width [m]**, **Depth [m]** | m | 0 | 0 or more | A box's across and along. |
+| **Tube [m]** | m | 0 | less than half the diameter | A torus's tube diameter. |
+| **Offset across [m]**, **Offset along [m]** | m | 0 | any | Its centre off the string's axis (an arcing horn beside it). |
 | **Shared** | — | no | yes, no | Yes: one for an assembly of several strings, on its axis (a yoke plate); else one on each string. |
 
 A larger electrified shape, or one nearer the structure, makes the
@@ -250,12 +250,12 @@ section](tools-general.md#edit-on-a-section-a-span).
 | **Bundle angle [°]** | ° | 0: the two highest subconductors level | any | The bundle turned counter-clockwise looking ahead (drawing above): moves the subconductors about the wire, as drawn and as the magnetic field and the surface gradient take them ([theory](../theory/conventions.md#a-bundles-subconductors)). |
 | **Status** | — | refused | in the blocks, clipped in | **In the blocks**: the wire rolls over the suspension clamps; **clipped in**: each span keeps its unstressed length, worked out from the condition on Apply ([theory](../theory/wirefe.md#sections-sagging-and-clamping)). |
 | **Condition** | — | refused (in the blocks) | tension · catenary constant · sag, ruling span · sag, span *N*; clipped in: *N* lengths; add `, after creep` or `, after load` | What the stringing gives ([Tension criteria](../theory/sagtension.md#tension-criteria)); after creep or load the initial stringing is worked back from it and is higher ([theory](../theory/sagtension.md#stringing-given-at-a-final-condition)). Changing it needs its value. |
-| **Value [kN]** | kN, or m for a sag or catenary constant | refused (clipped in: empty) | above 0 | The tension, the sag or the constant: higher tension, smaller sags, more ground clearance, higher loads. (The header says kN for every condition: see [Open questions](../development/help-review-2026-12-06.md#from-the-tables-batch-d6).) |
+| **Value** | kN for a tension, m for a sag or catenary constant — in the cell (`32.50 kN`, `1450.0 m`) | refused (clipped in: empty) | above 0 | The tension, the sag or the constant: higher tension, smaller sags, more ground clearance, higher loads. Typed without a unit: the condition's; with the other unit (`8 kN` for a sag): refused, the message says which. |
 | **Temp [°C]** | °C | refused | any | The temperature of the condition (or of the clipped lengths). |
 | **Points** | — | refused | `structure set`, at least two, separated by commas | Its strings in line order: typed, it is strung again through them. |
 | **Display cases** | — | the case shown | the weather cases (tick list; typed: names separated by `;`) | The cases it is drawn in, in every view; the first gives its own conditions in *Each section's own case*, the others are drawn beside it. Saved with the line. |
 | **Display [°C]** | °C | its first display case's temperature | any | Its conductor temperature for display (e.g. at the time of a scan), in its own conditions; still air without ice when the case has none ([theory](../theory/structure-flexibility.md#each-section-in-its-own-case)). |
-| **H [kN]** | kN | — | above 0 (a target) | Horizontal tension of its first span in each display case (`12.31 / 9.87`; *above RTS* where a span exceeds the wire's rated strength at its most tensioned support). One number typed is a **target** in the first display case: the condition giving it is found ([theory](../theory/sagtension.md#a-target-typed-in-the-sections-table)). |
+| **H [kN]** | kN | — | above 0 (a target) | Horizontal tension of its first span in each display case (`12.31 / 9.87`; *above RTS* where a span exceeds the wire's rated strength at its most tensioned support). One number typed is a **target** in the first display case: the condition giving it is found for the section alone; where the line's solve (shared strings or spacers, flexible structures) gives another value beyond the rounding, the message after Apply says the value reached ([theory](../theory/sagtension.md#a-target-typed-in-the-sections-table)). |
 | **Max sag [m]** | m | — | above 0 (a target) | The largest sag of its spans in each display case; one number typed: a target, as H. |
 | **Calculation** | — | Initial, FE | Initial, Creep, Load, Max Sag; RS or FE (`Creep RS`) | The wire condition it is solved in and the method ([Calculations](line-file.md#calculations-condition-and-method)); Creep and Load use Line › Criteria › Creep-Stretch. |
 | **Colour** | — | its phase's (dimmed) | `#rrggbb` | Display colour; every section of its conductor path takes it. |
@@ -288,7 +288,7 @@ also holds its suspension strings.
 | **Temp [°C]** | °C | 20 | any | The temperature of the length or sag: in every weather case it lengthens and shortens with the temperature like the line's wires. |
 | **Bundle** | — | its section's (dimmed) | 1 – 8 | Its own subconductors. |
 | **Spacing [m]** | m | its section's (dimmed) | above 0 | Its subconductor spacing. |
-| **EI N·m²** | N·m² | estimated from the wire with the factor (dimmed) | 0 or more (0: hinged ends) | Its bending stiffness: stiffer, a rounder loop that sags less between its clamps ([theory](../theory/jumpers.md#clamped-jumper-an-elastic-rod); 0: [one catenary element](../theory/jumpers.md#hinged-jumper-one-catenary-element)). |
+| **EI [N·m²]** | N·m² | estimated from the wire with the factor (dimmed) | 0 or more (0: hinged ends) | Its bending stiffness: stiffer, a rounder loop that sags less between its clamps ([theory](../theory/jumpers.md#clamped-jumper-an-elastic-rod); 0: [one catenary element](../theory/jumpers.md#hinged-jumper-one-catenary-element)). |
 | **EI factor** | — | 0.2 (the project's) | 0.01 – 1 | The estimated EI as this share of the wire's solid-bar stiffness ([default](default-values.md#jumper)). |
 | **Angle from [°]**, **Angle to [°]** | ° | 30 (the project's) | any (0 – 45 usual; 0: along the string) | The angle it leaves each clamp at, from the strain string's line, turned towards the load (drawing above): larger, steeper out of the clamps, a deeper loop, other clearances to the structure. |
 | **Rigid** | — | no | yes, no | Yes: a tube or bar, straight between its clamps, no length or sag ([theory](../theory/jumpers.md#rigid-jumpers)). |
@@ -404,7 +404,7 @@ conductor path carry.
 | **Id** | — | refused | unique | Its id; renamed, the sections follow. |
 | **Name** | — | none | free text | |
 | **Kind** | — | refused | AC, DC | |
-| **KV** | kV | refused | above 0 | Nominal voltage between phases (DC: pole to earth): the electric field and the rules by voltage take it ([theory](../theory/electric-field.md#the-voltage)). |
+| **kV** | kV | refused | above 0 | Nominal voltage between phases (DC: pole to earth): the electric field and the rules by voltage take it ([theory](../theory/electric-field.md#the-voltage)). |
 | **Max [kV]** | kV | not given (none is filled in) | at least the nominal | The highest operating voltage: the electric field and the conductor surface gradient are computed at it; without it at the nominal, a lower field, said as not on the safe side in their results ([theory](../theory/electric-field.md#the-voltage)). No other check reads it. |
 | **Insulation** | — | high (dimmed) | high, low | Read by Internal clearances only: a rule with the condition *insulation low* (or *high*) applies to the conductors of the systems of that level ([rules](internal-clearances.md#every-field-of-a-rule)); no values of a standard are attached to it. |
 | **Hz** | Hz | none (DC) | a number | Frequency (AC). |

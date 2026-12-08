@@ -335,8 +335,9 @@ def fields_stations():
     mean_y = chord_low + mean
     f.path(f"M{low[0] - 60:.1f},{mean_y:.1f} L{low[0] + 60:.1f},{mean_y:.1f}", "", "stroke:var(--wire2);stroke-width:1.8;stroke-dasharray:6 4")
     f.add(f'<path class="ldr" d="M{low[0] + 60:.1f},{mean_y:.1f} L{low[0] + 90:.1f},{mean_y - 60:.1f}"/>')
-    f.text(low[0] + 94, mean_y - 72, "the span's mean height (2D option,", "sm")
-    f.text(low[0] + 94, mean_y - 57, "magnetic): higher, a lower field", "sm")
+    f.text(low[0] + 94, mean_y - 72, "the span's mean height", "sm")
+    f.text(low[0] + 94, mean_y - 57, "(2D option, magnetic):", "sm")
+    f.text(low[0] + 94, mean_y - 42, "higher, a lower field", "sm")
     f.text(20, 392, "2D only: each wire where it crosses the profile — at the lowest point the lowest, the largest field.", "lab")
     return f
 
@@ -493,7 +494,7 @@ def fields_bundle():
     one = [(0.0, h, q)]
     d1 = abs(e_at(0, h - 1.0, subs) / e_at(0, h - 1.0, one) - 1) * 100
     dg = abs(e_at(0, 1.0, subs) / e_at(0, 1.0, one) - 1) * 100
-    f = Fig("fields-bundle", 760, 330, "A bundle as one equivalent wire",
+    f = Fig("fields-bundle", 760, 346, "A bundle as one equivalent wire",
             "Left: a bundle of four subconductors of radius r on a circle of radius R, s apart. "
             "Right: the one wire at its centre that the electric field's charges take, of the "
             "equivalent radius (n r R^(n-1))^(1/n) and the bundle's whole charge. Away from the "
@@ -519,11 +520,12 @@ def fields_bundle():
     f.text(ox + 80, cy + req * S + 22, f"r_eq = (n r R^{{n−1}})^{{1/n}} = {req * 1000:.0f} mm", "c sm")
     f.text(ox, 70, "For the charges (q = P⁻¹ V): one wire,", "")
     f.text(ox, 88, "the bundle's whole charge at its centre", "lab")
-    f.text(ox, 262, f"The bundle 15 m up, the same charge: 1 m below it the two", "lab")
+    f.text(ox, 262, "The bundle 15 m up, the same charge:", "lab")
     small = "under 0.001 %" if dg < 0.001 else f"{dg:.3f} %"
-    f.text(ox, 278, f"differ by {d1:.2f} %, 1 m above the ground by {small}.", "lab")
-    f.text(ox, 300, "At the surface they differ: the surface gradient takes", "lab")
-    f.text(ox, 316, "every subconductor (a charge simulation round each).", "lab")
+    f.text(ox, 278, f"1 m below it the two differ by {d1:.2f} %,", "lab")
+    f.text(ox, 294, f"1 m above the ground by {small}.", "lab")
+    f.text(ox, 316, "At the surface they differ: the surface gradient takes", "lab")
+    f.text(ox, 332, "every subconductor (a charge simulation round each).", "lab")
     return f
 
 
