@@ -506,5 +506,8 @@ fn the_reference_bodies_from_the_setups_models_are_those_of_before() {
     }
 }
 
-/// The part pinned (see above).
-const PINNED_BEFORE: &str = "69f24c941206db20927e10e8e0dc6560";
+/// The part pinned (see above). Renewed when the insulators gained the kind
+/// of their ratings (2026-12-08): the types are hashed field by field, so a
+/// state stored before has another part and is solved again once (the safe
+/// side).
+const PINNED_BEFORE: &str = "ec8eff3a16a99698b303ac852bfe1454";

@@ -19,18 +19,20 @@ fn small(seed: u64) -> Country {
 /// version is part of it: line file version 24 (2026-11-29) changed only
 /// that number (the hashes with the version set back to 23 are those of
 /// before, checked); so did version 25 (2026-12-06, set back to 24:
-/// those of before, checked) and version 26 (2026-12-06, the sections'
-/// display settings; set back to 25: those of before, checked).
+/// those of before, checked), version 26 (2026-12-06, the sections'
+/// display settings; set back to 25: those of before, checked) and
+/// version 27 (2026-12-08, the strings' ratings kind; set back to 26:
+/// those of before, checked).
 #[test]
 fn hash_per_seed() {
     for (seed, hash) in [
         (
             1,
-            "f9f7f90318fc9885f10bf26ae4f6d8b1aeee9a163ee83f5eb590c71bed158e3f",
+            "072ba3d0b9c19167c194909e439b5e63657dd2de9ced99ddf4bd5d825c9c1072",
         ),
         (
             2,
-            "558e9a6b808f22243d44d0b34d6fe79757ba2e1fab7ca35c77ddc9c5a5d6ab9a",
+            "d959f309a5ad4dda20bac6e84de959c10d7a753813ba346f1308bd5191697d9f",
         ),
     ] {
         let c = small(seed);
