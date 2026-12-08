@@ -1099,8 +1099,8 @@ pub struct LayoutSettings {
     pub back_in_weighed: bool,
     /// O44 L34, question 59 (decided 2026-12-05): **an end a few degrees
     /// off on a flange's inner face, leaving over the heel** — at most 10°
-    /// off ([`TURNED_OVER_MAX`]), its bolted leg holding the direction of
-    /// the member it bolts onto within 1° ([`TURNED_OVER_TWIST`]) — goes
+    /// off (`TURNED_OVER_MAX`), its bolted leg holding the direction of
+    /// the member it bolts onto within 1° (`TURNED_OVER_TWIST`) — goes
     /// onto the plate bent round that angle's other leg (J2b) with the far
     /// flat turned about the bend line into the end's own plane: the bend
     /// line where the two flats' middle planes meet, the bend made by the
