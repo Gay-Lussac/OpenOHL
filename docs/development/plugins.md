@@ -172,6 +172,15 @@ error) and the name and version `describe` gives with the manifest's. One
 line each, `ok`, `warn` or `ERROR`; the exit status is 1 when something is
 in error.
 
+**`ohl plugin hash DIR…`** (2026-12-08) prints each plugin's name,
+version and **content hash**: SHA-256 over the plugin folder's files
+(their paths and bytes, sorted; the build folder `target`, hidden files
+and Python caches left out) and the WebAssembly entry file wherever the
+manifest puts it. A server's [plugin set](../user-guide/server.md#the-plugin-set)
+requires each plugin at a version and this hash, so a plugin rebuilt or
+changed without a new version is told apart; nothing is added to the
+manifest.
+
 **The interface version.** A manifest's `sdk = "0.3"` is the interface
 version the plugin is built for; the host loads only its own (0.3) before
 1.0. The WIT package keeps its name `ohl:plugin@0.1.0`, the name every

@@ -304,6 +304,35 @@ pub enum NetworkCommand {
         #[arg(long)]
         i_have_a_backup: bool,
     },
+    /// 2026-12-08: a line's plugin set — the plugins every user of the
+    /// line must have (name, version, content hash), what in the line
+    /// names each, who was refused — shown; or changed (the line's admins
+    /// and network admins; in the audit; everyone on the line checked
+    /// again). Prints the set as JSON.
+    Plugins {
+        /// The line's code.
+        #[arg(long)]
+        line: String,
+        /// Require the plugin in this folder (a plugin folder or an
+        /// installed plugin: its name, version and content hash, as
+        /// `ohl plugin hash` shows them).
+        #[arg(long, conflicts_with_all = ["remove", "propose"])]
+        require: Option<PathBuf>,
+        /// No longer require this plugin.
+        #[arg(long, conflicts_with = "propose")]
+        remove: Option<String>,
+        /// Add the plugins the line names that the set lacks (their
+        /// version not set yet: nobody matches them until one is required
+        /// with --require).
+        #[arg(long)]
+        propose: bool,
+        /// Database (default: OHL_DATABASE_URL).
+        #[arg(long)]
+        database: Option<String>,
+        /// Who looks or changes it.
+        #[arg(long)]
+        user: String,
+    },
     /// Phase 13: a network setting shown, or set (network admins; in the
     /// audit). Settings: backup_max_age_hours.
     Setting {
@@ -1129,6 +1158,57 @@ pub fn run(command: NetworkCommand) -> Result<(), String> {
             } else {
                 println!("network schema {from} brought to {to}");
             }
+            Ok(())
+        }
+        NetworkCommand::Plugins {
+            line,
+            require,
+            remove,
+            propose,
+            database: db,
+            user,
+        } => {
+            let change = match (require, remove, propose) {
+                (Some(dir), _, _) => {
+                    let (name, version, hash) = crate::plugin_hash(&dir)?;
+                    ohl_server::PluginChange::Require {
+                        name,
+                        version,
+                        hash,
+                    }
+                }
+                (None, Some(name), _) => ohl_server::PluginChange::Remove { name },
+                (None, None, true) => ohl_server::PluginChange::Propose { have: Vec::new() },
+                (None, None, false) => ohl_server::PluginChange::View,
+            };
+            let server = crate::network_offline_run::host(&database(db)?)?;
+            let r = server.plugin_set(Some(&user), Some(&line), change);
+            server.stop();
+            let v = r?;
+            if !v.done.is_empty() {
+                eprintln!("line {line}: {}", v.done);
+            }
+            for p in &v.plugins {
+                eprintln!(
+                    "  {}{}",
+                    p.plugin.label(),
+                    if p.named_by.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" — named by {}", p.named_by.join(", "))
+                    }
+                );
+            }
+            if !v.named_outside.is_empty() {
+                eprintln!(
+                    "  named by the line but not required (edits naming them are refused): {}",
+                    v.named_outside.join(", ")
+                );
+            }
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&v).map_err(|e| e.to_string())?
+            );
             Ok(())
         }
         NetworkCommand::Setting {

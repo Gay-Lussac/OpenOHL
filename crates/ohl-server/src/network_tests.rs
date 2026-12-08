@@ -428,8 +428,10 @@ fn a_network_serves_by_interest() {
             protocol: 2,
             user: "vic".into(),
             code: server.invitation.code.clone(),
+            plugins: None,
         },
         Some(t.dir.join("old.ohl")),
+        None,
         &mut |_| {},
     )
     .err()

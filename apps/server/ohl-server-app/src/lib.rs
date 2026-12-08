@@ -25,5 +25,6 @@ pub mod host;
 pub mod map;
 pub mod pages;
 pub mod pages_cf;
+pub mod pages_plugins;
 
 pub use app::App;
