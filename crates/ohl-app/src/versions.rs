@@ -40,7 +40,7 @@ use crate::model::Model;
 
 /// The pages of the window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-enum Page {
+pub(crate) enum Page {
     #[default]
     History,
     Changes,
@@ -48,6 +48,37 @@ enum Page {
     Reviews,
     Rights,
 }
+
+impl Page {
+    /// The page's section of the manual (the window's **Revisions, tags
+    /// and reviews: user guide ↗** opens the section of the page shown).
+    pub(crate) fn help(self) -> (&'static str, &'static str) {
+        match self {
+            Page::History => ("user-guide/versions", "the-history-page"),
+            Page::Changes => ("user-guide/versions", "the-changes-page"),
+            Page::Merge => ("user-guide/versions", "the-merge-page"),
+            Page::Reviews => ("user-guide/versions", "the-reviews-page"),
+            Page::Rights => ("user-guide/versions", "the-rights-page"),
+        }
+    }
+
+    /// Every page, in the window's order (tests).
+    #[cfg(test)]
+    pub(crate) const ALL: [Page; 5] = [
+        Page::History,
+        Page::Changes,
+        Page::Merge,
+        Page::Reviews,
+        Page::Rights,
+    ];
+}
+
+/// The section of the manual of the Merge a review and Revert a revision
+/// windows.
+pub const SETTLE_HELP: (&str, &str) = (
+    "user-guide/versions",
+    "merge-a-review-and-revert-a-revision",
+);
 
 /// What the window shows, read again when the project changes.
 struct Snapshot {
@@ -275,6 +306,7 @@ fn settle_window(
         .collapsible(false)
         .default_width(640.0)
         .show(ctx, |ui| {
+            crate::help::guide_button(ui, title, SETTLE_HELP);
             let mut resp = crate::merge_conflicts::panel(ui, r, &mut st);
             if resp.commit_first {
                 w.open_commit();
@@ -321,6 +353,13 @@ fn settle_window(
 }
 
 impl VersionsWindow {
+    /// Shows page `page` (tests).
+    #[cfg(test)]
+    pub(crate) fn show_page(&mut self, page: Page) {
+        self.open = true;
+        self.page = page;
+    }
+
     /// Versions › Commit: the History page, the message field ready.
     pub fn open_commit(&mut self) {
         self.open = true;
@@ -354,6 +393,7 @@ impl VersionsWindow {
         };
         let can_edit = r.model.can_edit().is_ok();
         let admin = r.model.my_role() == Some(Role::Admin) && can_edit;
+        crate::help::guide_button(ui, TITLE, self.page.help());
         ui.horizontal(|ui| {
             match &snap.status {
                 Ok(st) => {

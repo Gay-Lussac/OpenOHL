@@ -317,6 +317,9 @@ impl TreeWindow {
     }
 }
 
+/// The window's section of the manual.
+pub const HELP: (&str, &str) = ("user-guide/project-lines", "the-working-tree");
+
 /// The window (when open).
 pub fn window(ctx: &egui::Context, r: &mut Ready) {
     if !r.working_tree.open {
@@ -339,6 +342,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
         .default_size([900.0, 420.0])
         .resizable(true)
         .show(ctx, |ui| {
+            crate::help::guide_button(ui, "Working tree", HELP);
             ui.label(
                 egui::RichText::new(
                     "The project lines through time, oldest on the left: a dot per revision, \
