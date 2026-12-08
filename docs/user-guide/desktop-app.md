@@ -82,10 +82,10 @@ When the first point of a new alignment is typed or clicked on an empty line, th
 
 ## Views
 
-- **3D** — ground (shaded), LiDAR points coloured by class role (vegetation green, buildings red, water blue, wires yellow…), structures, strings, wires in their phase colours (bundles as their subconductors, `bundle_spacing` apart — one section, solved and selected as one — held at every clamp by a yoke: a bar for two, a triangle for three, a polygon for more; the back and ahead spans and the jumpers end on its corners), alignments. Navigation: see [Controls](#controls). Height exaggeration in the Model panel.
-- **Plan** — alignments, wires and structures from above, north up, with a scale bar and, at the bottom right, the easting and northing under the cursor. Drag, scroll at the pointer, double-click to centre. With View › Sheet preview ticked, each sheet of the drawing export is shown as its band along the alignment (the line width each side), its match lines and its number (see [Sheet preview](drawings.md#sheet-preview)).
-- **Profile** — per route, or **All alignments, in order** (the first, then the second… each starting where the one before ends, its name at the start): ground along the centreline, structures and wires by station: the spans between the structures following each other along the alignment, and those to a structure of the route **away from the alignment** (more than 5 m beside it and not tied to one of its points — a connection or termination beside the line, on the route because it gives it): projected at its station, fainter, its distance from the alignment written after its name (*C1 (80 m right)*); the spans along the alignment go on past it. The same holds for the drawings, and the line angles and spans ahead (stationing, structure loads) are taken along the alignment's structures, without those away. **line width ±** (m, default 40 m) is the drawings' line width — one setting with **Line width** in Plans & sheets › Profile sheets…, kept with the project line (see [Drawings](drawings.md#line-width)) — and shows what lies that far left and right of the alignment: the ground at both edges (thin, darker), the survey points of the terrain surface (dots), the LiDAR points loaded (in their class colours; classes hidden in Line › Terrain › LiDAR classes shown are left out) and the 3D lines and points of the drawings (DXF, in their colours; flat 2D drawings have no heights and are left out; hidden drawings are not drawn), projected on the profile; a structure away from the alignment is shown only within it, and wires out to one beyond it are cut at it (as in the drawings); heights fit the visible stretch, or keep the ratio chosen in View › Profile aspect ratio (written at the top left). Scroll zooms at the pointer (at a fixed ratio the height under the pointer stays under it), drag moves (also up and down at a fixed ratio), double-click shows the whole route. The profile view is **continuous** along the route: it never breaks into sheets. Sheets — their format, scales and breaks — belong to the drawing exports (**Plans & sheets › Profile sheets…**, see [Drawings](drawings.md#sheets)). The **Profile sheets** menu above the view (also View › Sheet preview; a menu of ticks, it stays open) shows the export's sheets over the profile and the plan when ticked (off by default): match lines at the sheet ends, sheet numbers in a strip along the bottom, the export's warnings above the view, laid out by the export itself with the settings of the export window and following them as they change (see [Sheet preview](drawings.md#sheet-preview)).
-- **Cross-section** — a cut across the line at a station or a structure, opened with **C**: a 3D panel holding only the slab, opening in a 2D-like front view; several at once, each a tab of its own (see [Cross-section view](#cross-section-view)).
+- **3D** — the ground, LiDAR points, structures, strings, wires (bundles as their subconductors) and alignments in 3D; the tools act here. See [The 3D view](views.md#the-3d-view).
+- **Plan** — alignments, wires and structures from above, north up, a scale bar and the coordinates under the cursor; the sheet preview's bands. See [The plan view](views.md#the-plan-view).
+- **Profile** — per route, alignment, or all alignments in order: the ground, structures and wires by station, continuous along the route; its bar: **Profile of**, **line width ±** (the drawings' line width), **Profile sheets** (the sheet preview). See [The profile view](views.md#the-profile-view).
+- **Cross-section** — a cut across the line at a station or a structure, opened with **C**: a 3D panel holding only the slab, opening in a front view; several at once, each a tab of its own (see [Cross-section](cross-section.md)).
 - **Properties** — the selected structure (position, type, attachments, spans through it) or span (wire type, circuit, electrical system and voltage, bundle, horizontal and maximum tension, sag and lowest point in every weather case; **Tension against strain** (2026-11-01, folded): its wire's tension per subconductor against its total strain at the weather case's temperature — the initial curve, the creep curve where the wire has one, the final lines after creep and after load where Criteria › Creep-Stretch gives their cases — the span marked in red from its horizontal to its largest tension on the line of its section's calculation (Max Sag: the final line of more strain), the rated tensile strength dashed). Links select related objects. On a span, **Assign to circuit…** puts the wire's whole conductor path (its connected sections) into the [circuit](line-file.md#circuits) chosen — or into none —, out of the one it was in, as one command; another path of the same phase in that circuit that is not connected to it is refused (connect them with a jumper to make them one). New circuits are added in Line › Sections › Circuits. Every row and control: [Properties](project-windows.md#properties).
 - **Model** — layers, sections or jumpers that failed to solve, by weather case (click one: that case is shown, the object selected and the views brought to it), the solved sections' **warnings** by weather case in the same way (a span whose tension at its most tensioned support exceeds the wire type's **rated tensile strength** — always, in every calculation, 2026-10-22 —, a state beyond the wire's stress-strain curves' range, a string beyond the compression it may take; a long list scrolls; the Sections table's **H kN** says "above RTS" for such a case), what was loaded and how long it took (folded: **Loaded**; library files of the project are named by their name, not by their working copy's temporary path). Every control: [Model](project-windows.md#model).
 - **Next steps** — see [Starting from nothing](#starting-from-nothing) and [Next steps](project-windows.md#next-steps).
@@ -97,104 +97,10 @@ When the first point of a new alignment is typed or clicked on an empty line, th
 
 ## Cross-section view
 
-A **cross-section view** is a cut across the line, shown as a **3D panel
-of its own** that holds only what lies in the cut's slab. The cut's
-plane is vertical: perpendicular to the alignment at a station — at an
-alignment point, along the bisector of the line angle, as a structure stands
-there — or, at a structure, the plane holding its cross-arms (its local
-x axis). Built, in active development (not approved yet).
-
-**Opening one.** Press **C** (not while typing in a field; ⌘C / Ctrl+C
-is left alone), or **View › Cross-section…**, to open the
-**Cross-section** window:
-
-- **At a station**: the **alignment** (by default the first of the route
-  the profile shows) and the **station** on it, as shown along it (its
-  start station and station equations, [Stations](tools-alignments.md#stations-start-station-station-equations-reversing-an-alignment);
-  one in a gap of the equations is refused, saying why);
-- **At a structure**: pick it in the list (the search field filters it
-  as you type) or click it in any view while the window is open;
-- **Depth ±** (default **±10 m**): half the thickness of the slab along
-  the line — what lies this far before and behind the plane is shown;
-- **Width ±** (default: the line width, the profile's): half the width
-  across the line;
-- **Open cut** (or Enter) opens it; Escape closes the window.
-
-The window opens at the structure selected, at mid-span of the span
-selected, else at the start of the alignment. A cut also opens at once
-from a structure's menu — a right-click on the structure in a view, on
-the structure's name in Properties, or on its ⤴ in the Structures table:
-**Cross-section here** — and from the profile: its right-click menu
-offers **Cross-section here (station …)**, at the station under the
-pointer.
-
-**The panel.** Each cut is a tab of its own, beside the profile; several
-can be open. It is the 3D view of the line — the same layers, the same
-weather case(s), the same **Layers** ticks — with only what lies within
-± the depth of the plane and ± the width across drawn: the terrain
-surface, the LiDAR points (from the spatial index), the wires and
-jumpers, the structures (members or stick figure, strings, attachment
-points, joints), the lines on the ground, the drawings and every other
-layer of the 3D view, each cut exactly at the slab's sides.
-
-It opens in the **front view**: orthographic (one scale everywhere),
-looking **ahead** along the line (increasing stations), perpendicular to
-the plane — the left of the line on the left, offsets across horizontal,
-heights vertical, **1:1** — with the whole width in view. The panel
-shows the station or structure, the alignment, depth and width, the
-bearing looked along and the weather case at the top; the slab's sides
-(dashed brown) and the line's axis (dashed blue); small axes (offset,
-height, ahead) and a scale bar at the bottom.
-
-**Moving around.** From there it works **exactly as the 3D view**: the
-same control scheme and keys (Help › Controls › 3D), orbit, pan, zoom
-and fly, the mouse captured in the first-person scheme.
-**Back to the cut view** (or **Home** with the pointer over the panel)
-returns to the front view. While a field is drawn in the panel (the
-Magnetic or Electric field window's *Cross-sections*), the front view is
-**on the wires** — the conductors crossing the cut with 15 m around them
-(2026-10-31: across a valley the whole cut left the isolines a few pixels
-at the top); **Whole cut** / **Zoom to the wires** switch between the
-two. **Orthographic** / **Perspective** in the
-panel's bar switch the projection (it starts orthographic). There is no
-vertical exaggeration in the panel (heights are always 1:1).
-
-**Working in it.** Everything works as in the 3D view: a click selects
-(a wire's span, a structure, a string, a point, a LiDAR point… on every
-weather case drawn), shared with the other views; the tool held acts on
-the tool click (Move, Edit, Delete, the Link tool, Add string…), the
-drag handles of the structure being edited show, Alt + drag selects
-LiDAR points; what is outside the slab is never picked. An edit shows
-at once. The **measuring tools** work as in the 3D view (decided 2026-11-12:
-the cut is "just an extraction of the 3D view"): the red
-snap point under the pointer where the click picks, the measurement
-following the pointer, the measurements drawn, the same results — a
-click with a measuring tool measures, it does not select. The only
-thing of its own is the start: the front view, and **Back to the cut
-view** (Home) to return to it. Hovering gives, where the pointer's ray meets the plane, the
-**offset**, the **height**, the **height above the ground** (the ground
-surface cut by the plane, else the lowest LiDAR ground point of every
-half metre across) and the **distance** (in the plane) to the nearest
-conductor crossing it.
-
-**Moving the cut.** **◀ ▶** (or **,** and **.** with the pointer over the
-panel) move the cut one step along the line — the **step** is twice the
-depth by default — and **⏮ ⏭** to the structure before or after on the
-alignment. **depth** and **width** can be changed in the panel's bar. The
-camera moves with the cut: it keeps where it is and how it is turned
-relative to the plane (its height follows the ground at the plane).
-
-**In the main 3D view** every cut's slab is outlined (light blue, with
-its name); a click on an outline (where nothing else is) brings the
-cut's panel to the front.
-
-The panel draws only when it is shown and something changed, like the
-3D view: only the chunks and point-cloud nodes meeting the slab are
-built, the indexes of the large layers are shared with the 3D view, and
-the LiDAR points of the readouts come from a grid index of the points
-loaded (8 m cells), never from the whole cloud. Not yet: the swing band,
-the clearance required around each conductor, a gizmo to drag the plane
-in the 3D view, and an export of the front view (SVG, PNG, DXF).
+A cut across the line at a station or a structure (**C**, **View ›
+Cross-section…**): a 3D panel of its own holding only the slab, opening
+in a front view; several at once, each a tab of its own. The window, the
+panel's bar, the readouts and the theory: [Cross-section](cross-section.md).
 
 ## Level of detail
 
@@ -761,41 +667,16 @@ by column and what is not on the safe side:
 
 ## Tables
 
-**Descriptions**: structures, their points, strings and wire points, sections, jumpers, electrical systems and alignment points each have a description (free text): typed in their windows and in the tables' last column, shown in italics under the heading of their properties, and next to their labels when Display options say so.
-
-**Tables** shows the line one object per row (headers with the unit below the name, a grid, every row the same column widths), in a floating window (each table a page): structures, strings, string library, sections, jumpers, span points and loads, point and spread load types, spacers, electrical systems, conductor paths, routes, alignments, alignment points, weather cases. **Every value shown can be typed in**, except counts derived from other rows (shown dimmed) and what a string or an alignment point belongs to (typed in new rows). Where an object leaves a value to its **default**, the value used is shown, dimmed (hover: "default"): a jumper's bundle and spacing (its section's), bending stiffness (estimated from its wire type) and clamp exit angles (30°); a section's electrical system (from its conductor path; "earthed") and the weather cases it is drawn in (those shown); a strain string's weight estimated from its position (strings given without a weight). Applying other changes leaves defaults unset; typing over one sets it on the object:
-
-| Table | Columns |
-|---|---|
-| Structures | id, type, extension, orientation, E, N, z · *strings, sections* · routes (empty: from the alignments), description, soil ρ Ω·m (the soil resistivity measured at it, used by the line parameters on its spans; empty: not measured; also in the structure's window), earthing Ω, and its **local conditions** (2026-11-03): **wind static**, **wind clearance**, **wire ice** (factors; empty: 1), **structure ice mm**, **snow s_k kN/m²**, **snow h0 m**, **wind study Pa** (2026-11-04: a wind study's pressure, taken by Internal clearances) — taken by the checks with **Use local conditions** ticked (see [Local conditions](weather.md#local-conditions)), the structure ice by the load cases taking the local conditions in a weather case with ice or putting it on the structures, the snow by the load cases putting it on them; typed over a selection of rows, each takes it; and **load cases** (derived, not typed; 2026-11-15): its structure groups and the cases they give it, how many and which (`suspension, angle: 3: everyday, wind, ice`, `no group: every case`, `none: takes no load case (…)`; a case not in the library begins the cell with ⚠, in the error colour, and says which — not checked in it), set in Line › Structures › [Load cases per group](load-cases-per-group.md); its Properties › **Load cases** shows the same. The **weather groups** column is gone (2026-11-03): a structure's groups in its file are kept, no longer used |
-| Sections | id, wire type, circuit, phase, system, bundle, spacing, **bundle angle °** (counter-clockwise looking ahead; 0, shown dimmed: the two highest subconductors level — a triple bundle two side by side above one), status (in the blocks / clipped in), condition (tension · catenary constant · sag, ruling span · sag, span N; with ", after creep" or ", after load" for a value that holds in that condition — the initial stringing is worked back from it, 2026-11-11), value (kN or m), temperature, points (`T1 1:1, T2 1:1, …`), display cases, H kN, max sag m, **calculation** (Initial, Creep, Load, Max Sag × RS, FE — also in the section's Edit window; see [Calculations](line-file.md#calculations-condition-and-method)), colour, description, **local winds**, **local ice** (2026-11-03: spans whose ice is the case's times a factor, `2–3: 1.5`, the format of local winds). The **weather groups** column is gone (2026-11-03) |
-| Strings | structure (new rows), string, from (its top), to (its wire point), *sets*, *length*, weight, library label (its entry in the string library), compression, **clamp** — suspension or strain (shown dimmed when it follows from where the string is: a section ends at its set), wind area (empty: its assembly's), the **limits** max load, max swing, max across, max along (checked by [String checks](#string-checks); empty: not given; its assembly's shown dimmed) · *sections* (points and wire points: the string window) |
-| String library | label (new rows), name, kind (suspension, strain, two strings — `legs = 2` in the file; `v_string` still read), length m, weight N, wind area m², stiffness N, half width m (two strings), the limits max load, max swing, max across, max along, source, *used* (strings with this label); edited: every string with the label follows (a new length moves their wire points), rows added, a used row deleted after confirmation (its strings keep its values under a matching or new label) — see [Library labels](structure-library.md#library-labels-every-string-in-the-library); since 2026-10-25 also the volumes' *swing across*, *swing along*, *twist* (free or blocked), *strings*, *arrangement*, *spacing* and *shapes* (their count) |
-| String shapes | 2026-10-25 (roadmap O6): one row per shape of each insulator assembly — library label (new rows), shape (its name), kind (sphere, cylinder, box, cone, torus — 2026-10-31), state (grounded, electrified, insulated), at (a fraction of the length, or metres with `m`), diameter (a torus's outer), end diameter (a cone's), length, width, depth (a box's), tube (a torus's), offset across, offset along, shared (`yes`: one for several strings); rows added and deleted; each Apply writes the assemblies changed (one undo); **String builder ▾** opens [the String builder](structure-library.md#the-string-builder) on an assembly — see [Volumes on the strings](structure-library.md#volumes-on-the-strings) |
-| Jumpers | id, from, to (`T3 2:1`), wire type, length or sag, temperature, bundle and spacing (empty: its section's), bending stiffness EI (empty: estimated from the wire type; 0: hinged ends), EI factor, the angles at which it leaves its clamps at from and to, below the conductor (empty: 30°), rigid; *its helping strings* (structure, wire point, where along, clamp length; edited in its Edit window) — see [Jumpers](line-file.md#jumpers) |
-| Span points and loads | one row per point of the sections' spans and of the jumpers, and per spread: on (section or jumper), span, kind (point; body or clamp with its library type; spread), label (a point's: typed, it relabels the point, and its spreads, spacers and taps follow), **at** (a span point: `0.25`, `120 m`, `st. 1520 m`; a jumper point: `0.25`, `3 m along`, `2.5 m` from its `from` clamp; a spread: its first point), end (a spread's last point), load (an object's weight N; a spread's N/m), **shape** and its **sizes** (sphere and cylinder: diameter; cylinder: length; box: along, across, height; areas: wind and ice m²), axis, drag — the advanced geometry, typed in (an object changed from its type has its own values) —, **load on** (a spread: `bundle`, its load on the whole bundle, or `each`, on each subconductor). A spread's row selects the spread. Added with the Add on span tool; deleting a point deletes the spacers clamped and the jumpers hanging on it, and the spreads ending on it |
-| Point and spread load types | the templates shipped with OpenOHL and the project's own types: id, source (template or project), name, kind (body, tap clamp, spacer clamp, clamp — either —, spread; see [Tap clamp or spacer clamp](../theory/line-objects.md#tap-clamp-or-spacer-clamp)), weight (one object's when on each subconductor), shape and sizes, axis, drag, clamp length, a spread's N/m, description, load on (`bundle` or `each` subconductor: a spread's load, or a body's or clamp's objects one on each subconductor, drawn on each — the tap and spacer clamp templates are `each`). A template changed (or a type added) is kept as the project's own, in the project (its library file); the project's copy deleted brings the template back; a template stays. The Add on span tool offers them |
-| Spacers | id, its ends (section, span point), insulator, length (empty: as strung), weight, wind area, EA, compression limit (empty: tension only), the **force** and **state** (ok, slack, over its compression limit) in the case shown, description. Added with Add string between two span points |
-| Electrical systems | id, name, AC/DC, kV, **max kV** — the highest operating voltage (2026-11-11; optional, at least the nominal, your value: none is filled in; the Electric field and the Conductor surface gradient are computed at it, else at the nominal, which their results say is not on the safe side) —, **insulation** — the system's insulation level, `high` or `low` (2026-11-11; empty: high, the default, shown grey; read by the internal clearances: a rule with the condition *low insulation only* / *high insulation only* applies to the conductors of the systems of that level; no other check reads it; a plugin's own column of that name is another column) —, Hz, phases (`L1 L2 L3`; angles kept by position), **line codes** — how each phase is drawn when wires are coloured by system, in the phases' order separated by spaces: `-` solid, else its dots and dashes repeated, e.g. `- .- .--` (the default) or `- --. ..-`; fewer: the rest by place —, **colour** (`#rrggbb`; default by the system's place) · *sections* |
-| Conductor paths | one row per conductor path, made from the connections (sections joined by jumpers or a shared attachment; none added or deleted here): *path (P1…)*; **circuit** — the name of the circuit it is in, **phase**, **system** for all its sections ("mixed: …" when its sections differ — one value puts them right; a new circuit name makes the circuit; what contradicts the connections is refused, see Circuits); **starts** — tick which of its ends are starts (power flows in; several possible, at least one start and one end) — and *ends*, the others along it (a path with taps has several); *sections and jumpers in order from its starts*; **colour** for the whole path at once (all its sections, and its jumpers that have a colour of their own; listed to confirm).  **⇄** on a row reverses it: its starts become its ends and back (on Apply); its jumpers turn to point along it. Nothing physical changes. |
-| Circuits | one row per [circuit](line-file.md#circuits) (the conductor paths that form one circuit, e.g. the three phases of *North*): **id**, **name** (renamed: its sections follow; another circuit's name is refused — circuits are not merged, they become one only when connected by a jumper or a wire strung through), **system** (optional: the system its paths are of), **members** — its conductor paths, each by its first section (as the Conductor paths table; a section typed takes its whole path) —, *phases*, *sections*, *notes* (no conductor path: allowed; what contradicts the connections, in files written so), description. Rows added (an empty circuit is allowed) and deleted (its paths are in no circuit after; confirmed). A path still in another circuit is refused: take it out there in the same Apply, or use **Assign to circuit…** in Properties, which moves it. Two paths of one phase in a circuit that are not connected are refused. Every Apply is one command (one undo). Files written before circuits were objects are read into one circuit per name on their sections, results unchanged |
-| Routes (Line › Terrain) | route, name, *alignments, structures, sections*, description — see [Routes and alignments](#routes-and-alignments) |
-| Alignments (Line › Terrain) | alignment, name, route, #, *points*, description |
-| Alignment points (Line › Terrain) | alignment (another name moves the point there, a new name makes a new alignment), #, point, E, N, z, structure (tied under it, following it; empty: free), *also on*, description |
-| Weather cases | #, name, description, tags, air density factor (Pa/(m/s)², empty: 0.613), wind velocity (m/s; typed in, the pressure becomes Q·V²), wind pressure (Pa), ice thickness (mm), ice density (kg/m³), ice load (N/m), wire temperature, ambient temperature (°C) — Line › Criteria › Weather cases |
-
-- **Plugin columns**: plugins may add columns after a table's own (e.g. a check plugin's **insulation level**, low or high, in Conductor paths — read by its distance between conductors; not set: its default, shown dimmed). The values are kept with the objects and saved with the project; opened where the plugin is not installed, the column still shows, marked "(unused)", its values kept and typed as text. See [Writing plugins](../development/plugins.md#table-columns).
-- A structure's **type** cell is a button showing its type: it opens the [structure picker](#structure-picker); **Choose** writes the type and the extension ticked there in the row (pending until Apply, one change with the rest).
-- Cells with a known set of values are **dropdowns**: wire types, systems, insulators, status, condition, AC/DC, strain, tied structure; **display cases** lists the model's weather cases to tick, several at once.
-- **Colour** cells (sections, electrical systems, conductor paths) are drawn in their colour, the text dark or light to stay readable. A default colour is shown dimmed. Text that is not a colour has no colour behind it. You can still type `#rrggbb`. The small striped button at the left of the cell opens the [colour tool](#colour-tool); its **OK** writes the colour in the cell as a change (pending until Apply). A colour picked for a default sets it, even the same colour.
-- A changed cell turns yellow and stays **pending**; **+ Add row** adds an object typed in a green row (🗑 removes it); 🗑 on a row marks it for deletion (struck through; click again to keep it). **Apply N changes** makes one command for all of them (one undo, ⌘Z), with the same checks as the editor windows — a cell that does not read is named and nothing is applied; **Revert** drops them. When the changes reach further than the rows changed, everything they also change is listed first and **Apply all that** confirms:
-- deletions that take other objects with them (a structure's sections and jumpers, a string's sections…);
-- a section's circuit name, phase or system, which also go on the other sections of its conductor path.
-- **Renaming** a structure, section, jumper or system, or renumbering a string, keeps its place, and what refers to it follows (section points, jumper ends, routes, tied alignment points, sections' system).
-- Sections: changing the **condition** needs its value; **status** clipped in computes the lengths of its condition (as the section window does); **points** restring it. **Display cases** draws the section in each weather case listed, separated by `;` (e.g. `max temperature; glaze ice`), in every view; the first one is the one picked and reported in the properties (empty: the case shown) — sections can be shown each in their own cases. **H kN** and **max sag m** give one value per display case (`12.31 / 9.87`); typing one number is a **target** in the first display case: the section's condition (tension or sag) is found that gives it (a section clipped in must go back to the blocks for that).
-- **#** orders alignment points and weather cases: `3.5` goes between 3 and 4.
-- Weather cases are not part of the project but the model's case file: **Apply** writes it (comments and layout kept, values with their units) and the model is solved again; not undone with ⌘Z. Without a case file (the default 15 °C case), a project takes new cases in the table: **+ Add row**, then **Apply** writes its first case file (the 15 °C case and those added) and keeps it in the project. A line file without one: make one in the Weather cases library editor (Line › Criteria) and choose **Use for the model**.
-- Click a column title to sort (again: descending, again: unsorted). Numbers sort by value, and names in natural order, the numbers in them counted as numbers: sec2, sec10, sec100 (not sec10, sec100, sec2), whatever their leading zeros. the filter keeps rows with the text in any cell. **⤴** selects the row's object and brings the views to it (a weather case: shows it). A page with pending changes shows * on its tab and does not close.
+**Tables** shows the line one object per row, in a floating window (each
+table a page): structures, strings, string library, string shapes,
+sections, jumpers, span points and loads, point and spread load types,
+spacers, electrical systems, conductor paths, circuits, routes,
+alignments, alignment points, weather cases. Every value shown can be
+typed in, except what is derived from other rows; changes stay pending
+until **Apply**, one command (one undo) for all of them. Every table,
+column by column: [Tables](tables.md) (the weather cases: [The Weather
+cases window](weather-cases-window.md)); each table's **Title table:
+user guide ↗** opens its section there.
 
 ### Structure picker
 

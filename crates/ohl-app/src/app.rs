@@ -1686,6 +1686,7 @@ impl Ready {
             display,
             library,
             project_library,
+            targets,
             ..
         } = changes;
         let mut done = true;
@@ -1767,6 +1768,19 @@ impl Ready {
                     format!("{done_what}warning: {}", warnings.join("; ")),
                     false,
                 ));
+            }
+        }
+        // A target typed in the Sections table, reached for the section
+        // alone: the value the line's solve reaches, when it differs
+        // (help review 2026-12-06, question 22).
+        if done && !targets.is_empty() {
+            let said = crate::tables::targets_reached(&mut self.model, &targets);
+            if !said.is_empty() {
+                let done_what = self
+                    .status
+                    .clone()
+                    .map_or(String::new(), |s| format!("{}; ", s.0));
+                self.status = Some((format!("{done_what}{}", said.join("; ")), false));
             }
         }
         if let Some(page) = self.tables.get_mut(&kind) {

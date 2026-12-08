@@ -7,7 +7,8 @@ every setting. The window's **How it works: user guide ↗** button opens
 this page. Everything the drawings hold in detail (structures, line
 width, elevations, files, the profile CSV and XML):
 [Drawings and profile exports](drawings.md); the template's every key:
-[Sheet templates](sheet-templates.md); how the profile's height range is
+[Sheet templates](sheet-templates.md); how the sheets end, the paper is
+chosen, the plan is straightened and the profile's height range is
 chosen: [theory › Plan and profile drawings](../theory/drawings.md).
 
 ## What they are for
@@ -35,7 +36,8 @@ break ([Sheet preview](drawings.md#sheet-preview)).
 
 The route plan, the situation plans and the phase plan take this window's
 weather cases, each with its own template and route
-([Route plan](route-plan.md), [Plans](drawings.md#plans-route-plan-situation-plans-phase-plan)).
+([Route plan](route-plan.md), [Situation plans](situation-plans.md),
+[Phase plan](phase-plan.md)).
 
 ## How it works, step by step
 
@@ -122,56 +124,127 @@ The drawing is written in the formats ticked, one set of files per route
 
 ## The window, setting by setting
 
+![The Profile sheets window on the example line: the template, the route, the paper A3 split at structures, the scales 1:2000 and 1:200, the line width ±40 m, the sheet breaks 2 mm, the stations, the clearance line, side profiles, plan across, logos, elevations, PNG, the formats, the folded sections, the ticks, the name and folder, Export](../images/plans/profile-sheets-window.png)
+
+*The window as it opens on the example line (the defaults).*
+
 In the window's order. The settings are kept in the project per project
 line (project setting `app.drawings.<line>`), except the route and the
-folder ([In the desktop app](drawings.md#in-the-desktop-app)).
+folder ([In the desktop app](drawings.md#in-the-desktop-app)). They are
+for the export only: the Profile page stays one continuous view and no
+computed number changes with them.
 
 ### The settings grid
 
-| Setting | Default | What it changes in the drawing | Time |
+| Setting | Unit, default, range | What it does, what changes in the drawing | Theory |
 |---|---|---|---|
 | **How it works: user guide ↗** | — | Opens this page. | — |
-| **Template** | the built-in template | The page, frame, title block, band rows, legend, key map and styles. A list (built in, the project's, the library folder's, a plugin's), **Load file…** (a `.ohlsheet` kept in the project) and **Save as file…**. A template that does not read is said under it. | — |
-| **Route** | every route | *every route*, or one route: each route on sheets of its own. | one drawing per route |
-| **Paper** | A3, split at structures | **one continuous drawing** (no sheets); **the template's: …, split at structures** (when the template gives a page); **optimised: size and orientation from the ticked sizes**; or a ticked size, **split at structures**. | optimised: one layout per candidate (longer than a fixed paper; not measured yet) |
-| **portrait** (beside a fixed paper) | off | The sheets turned to portrait. Greyed for one continuous drawing. | — |
-| with optimised: orientation | landscape or portrait | **landscape or portrait**, **landscape only**, **portrait only**: the orientations tried. | both: more candidates |
-| with optimised: **different sizes allowed** | off | A route's sheets may take different sizes of one standard (e.g. A3 and A4), to use less paper. | more candidates |
-| with optimised: **same paper on every route** | off | One paper for every route (only with *every route* and more than one route). | — |
-| with optimised: **Compare sizes** / **Hide** | — | Lists every candidate for the first route drawn, best first. | lays out every candidate |
-| **Paper sizes (n ticked)** (folded) | ISO A0–A4 | The sizes offered in the list and those the optimiser may choose from, by standard (ISO A with the long A sizes, ISO B, ANSI, ARCH). | — |
-| **Scale** horizontal 1: / vertical 1: | 2000 / 200 (10 to 100 000) | Along the route (plan and profile) and the profile's heights; their ratio is the exaggeration. A larger horizontal number: more route per sheet, fewer sheets. | — |
-| **Line width** ± m | 40 (1 to 2000) | How far either side of the axis the plan shows, and which structures beside the line and wires are drawn. The same setting as the Profile page's **line width ±**. Not where sheets end. | — |
-| **Sheet breaks** mm | 2 (0 to 20) | The clearance on paper between a sheet break and what is drawn of every other structure (step 2). Larger: breaks move back more often. | — |
-| **Stations** from … to … m | off (0 to 1000 when ticked) | Only this station range: the first sheet starts and the last ends at it. | fewer sheets |
-| **Clearance line** | from the ground rule, when the project has one | **ground +** m: a line that far above the ground in the profile (typed, when not from a rule). With the project's ground rules: which rule (**the largest for each circuit**, or one by name) and **from the ground rule "…" (… m)**: its largest vertical distance over the line's voltages. | — |
-| **Side profiles** | none | **+** adds a ground profile beside the axis (dashed in the profile) at an offset, right positive; **×** removes it. | — |
-| **Plan across** **own scale 1:** | off | The plan across the line at its own scale (along it the horizontal scale stays, to line up with the profile). | — |
-| **Logos** | none | **Add a logo…** (SVG, PNG, JPEG) into the title block, its width in mm (30 by default); **×** removes it. | — |
-| **Elevations** | off | **off**, **above**, **below**: each structure seen along the line on the plan, a leader from where it stands; **base** mm from the line (10), **at** ° to the line (90: perpendicular). The plan panel grows to hold them. See [Elevations](drawings.md#elevations). | — |
-| **PNG** dpi | 150 (30 to 600) | The PNG images' resolution (also the route plan's). | higher: larger images, longer |
-| **Formats** | PDF | **SVG**, **DXF**, **PDF**, **PNG**, **CSV**, **XML** (each says what it writes on hover). | PNG: rendering each sheet |
+| **Template** | the built-in template | The page, frame, title block, band rows, legend, key map and styles. A list (built in, the project's, the library folder's, a plugin's), **Load file…** (a `.ohlsheet` kept in the project) and **Save as file…**. A template that does not read is said under it. Every key: [Sheet templates](sheet-templates.md). | — |
+| **Route** | every route | *every route*, or one route (*id name*): each route on sheets of its own, in its own files. More routes: more files, one drawing each. | — |
+| **Paper** | A3, split at structures | **one continuous drawing** (no sheets: the route at the scales, as long as it is); **the template's: …, split at structures** (when the template gives a page); **optimised: size and orientation from the ticked sizes**; or a ticked size, **split at structures**. A larger paper holds more route per sheet: fewer sheets. Optimised lays out every candidate (longer than a fixed paper; the time is not measured yet). | [Where a sheet ends](../theory/drawings.md#where-a-sheet-ends), [The paper](../theory/drawings.md#the-paper-of-the-sheets) |
+| **portrait** (beside a fixed paper) | off | The sheets turned to portrait: less route per sheet, a taller profile panel (fewer datum steps). Greyed for one continuous drawing. | [Height range](../theory/drawings.md#the-profiles-height-range-on-a-sheet) |
+| with optimised: orientation | landscape or portrait | **landscape or portrait**, **landscape only**, **portrait only**: the orientations tried. Both: also a layout with each sheet turned as suits it. | [The paper](../theory/drawings.md#the-paper-of-the-sheets) |
+| with optimised: **different sizes allowed** | off | A route's sheets may take different sizes of one standard (e.g. A3 and A4), to use less paper. More candidates. | [The paper](../theory/drawings.md#the-paper-of-the-sheets) |
+| with optimised: **same paper on every route** | off | One paper for every route (only with *every route* and more than one route; greyed otherwise). | [The paper](../theory/drawings.md#the-paper-of-the-sheets) |
+| with optimised: **Compare sizes** / **Hide** | — | Lists every candidate for the first route drawn, best first (its warnings, paper and how full its sheets are), in a box that scrolls. The note above it says how the choice is made. | [The paper](../theory/drawings.md#the-paper-of-the-sheets) |
+| **Paper sizes (n ticked)** (folded) | ISO A0–A4 ticked | A tick per size, by standard (ISO A with the long A sizes, ISO B, ANSI, ARCH): the sizes offered in **Paper** and those the optimiser may choose from. | [Paper size and orientation](drawings.md#paper-size-and-orientation) |
+| **Scale** horizontal 1: | 2000 (10 to 100 000) | Along the route, plan and profile. A larger number: more route per sheet, fewer sheets, everything smaller. | [Scales](../theory/drawings.md#scales-and-what-a-submission-asks) |
+| **Scale** vertical 1: | 200 (10 to 100 000) | The profile's heights. Its ratio to the horizontal scale is the exaggeration (10 × by default). A larger number: a flatter profile, fewer datum steps. | [Height range](../theory/drawings.md#the-profiles-height-range-on-a-sheet) |
+| **Line width** ± | m, 40 (1 to 2000) | How far either side of the axis the plan shows, and which structures beside the line and wires are drawn (a wire leaving it is cut at its edge). The same setting as the Profile page's **line width ±**. Not where sheets end. | [The plan straightened](../theory/drawings.md#the-plan-straightened-along-the-route) |
+| **Sheet breaks** | mm on paper, 2 (0 to 20, 0.1 steps) | The clearance on paper between a sheet break and what is drawn of every other structure (2 mm = 4 m at 1:2000). Larger: breaks move back more often, sheets end earlier, maybe more sheets. | [Where a sheet ends](../theory/drawings.md#where-a-sheet-ends) |
+| **Stations** **from** … **to** … | m, off; 0 to 1000 when ticked first | Only this station range, as shown along the alignment (its start station and equations): the first sheet starts and the last ends at it. Fewer sheets. | [Where a sheet ends](../theory/drawings.md#where-a-sheet-ends) |
+| **Clearance line**: **ground +** | m, off; 7 when ticked (0 to 100) | A line that far above the ground on the axis in the profile (typed; greyed while it comes from a rule). | [The clearance line](../theory/drawings.md#the-clearance-line) |
+| **Clearance line**: which ground rule | **the largest for each circuit** | Shown when the project has ground rules: the rule the clearance line and the lines below the lowest conductor take — one by name, or for each circuit the largest of its voltage. Kept with the project's drawing settings. | [The clearance line](../theory/drawings.md#the-clearance-line), [Lines below the lowest conductor](../theory/drawings.md#lines-below-the-lowest-conductor) |
+| **Clearance line**: **from the ground rule "…" (… m)** | on, when the project has a ground rule with a vertical distance | The line at that rule's largest vertical distance over the line's voltages (Checks › Ground clearances, else the rule file chosen) instead of the typed one. | [The clearance line](../theory/drawings.md#the-clearance-line) |
+| **Side profiles** | m, none (−2000 to 2000 each) | **+** adds a ground profile beside the axis at an offset (right positive looking ahead; the first at 10 m, the next on the other side), dashed in the profile; **×** removes it. | [The plan straightened](../theory/drawings.md#the-plan-straightened-along-the-route) |
+| **Plan across** **own scale 1:** | off; half the horizontal scale's number when ticked (10 to 100 000) | The plan across the line at its own scale (along it the horizontal scale stays, to line up with the profile): a wider or narrower band on the same paper. | [The plan straightened](../theory/drawings.md#the-plan-straightened-along-the-route) |
+| **Logos** | none; mm width 30 (1 to 500) | **Add a logo…** (SVG, PNG, JPEG) into the title block, its width in mm; **×** removes it. DXF holds no images: PNG and JPEG logos are left out of it. | — |
+| **Elevations** | **off** | **off**, **above**, **below**: each structure seen along the line on the plan, a leader from where it stands. The plan panel grows to hold them. See [Elevations](drawings.md#elevations). | [Elevations](../theory/drawings.md#elevations) |
+| **Elevations**: **base** | mm on paper, 10 (0 to 500) | From the line to the elevation's base. Greyed while off. | [Elevations](../theory/drawings.md#elevations) |
+| **Elevations**: **at** | °, 90 (−180 to 180) | The angle between the line and the elevation's height (90°: perpendicular; 0°: along the line). Greyed while off. | [Elevations](../theory/drawings.md#elevations) |
+| **PNG** | dpi, 150 (30 to 600) | The PNG images' resolution (also the route plan's and the other plans'). Higher: larger images, longer to write. | — |
+| **Formats** | PDF | **SVG**, **DXF**, **PDF**, **PNG**, **CSV**, **XML** (each says what it writes on hover). PNG renders each sheet: the longest. | [The files](#the-files) |
+
+![The plan of a sheet: the axis, the line width either side, the corridor's edges, the side profiles; a structure beside the line within the line width drawn, one beyond it not, a crossing wire cut at the edge](../images/plans/line-width-band.svg)
+
+*Line width, side profiles and the corridor in the plan.*
+
+![A profile panel: the ground on the axis, the side profiles dashed, a span's wire and the clearance line d above the ground](../images/plans/clearance-line.svg)
+
+*The clearance line: the ground on the axis + d.*
+
+![Three elevations along the line: above at 90°, below at 90°, above at 60°; the base offset from the line and the dashed leaders](../images/plans/elevation-placement.svg)
+
+*Elevations: above or below, the base offset and the angle.*
+
+![The Profile sheets window with the optimised paper: the orientation, different sizes allowed, same paper on every route, Compare sizes; elevations above; two side profiles; a station range](../images/plans/profile-sheets-optimised.png)
+
+*With **optimised from the ticked sizes**, elevations above, two side
+profiles and a station range.*
 
 ### Below the grid (folded sections)
 
-| Section | What it holds |
-|---|---|
-| **Values of the template (title block, band rows)** | The values of the template's fields; required ones marked `*` (the export says which are missing); a field per sheet takes **+ a sheet's value**. |
-| **Weather cases per circuit (drawn, stringing tension)** | For each circuit (and the earth wires) the case its wires are **Drawn** in and the **Stringing** case (written by a `stringing` band row): a case's name, else the template's, else the case shown. |
-| **Revisions (n)** (when the template has a revision table) | The rows: **Add a row**, **Add the last version commit**, × to delete. |
-| **Versions of the line, roles** | **This line**: its role (*as it is*, or a role of the template, e.g. new, thick); **Add a project line…** draws another version of the line with it in a role, with its label. |
-| **More of the template** | **corridor ±** m (default the template's); **profile side lines** (as the template says, the corridor's edges, at a distance from the axis, under the lowest arm — then **Circuits: n of m**); **LiDAR classes** (where the template draws LiDAR points); the project's drawings and orthophotos under the plan and under the key map; **lines below the lowest conductor (the project's ground rules)**; **the template's band rows** (on); **elevations at 1:**; **elevation labels** (number, type, height, vertical string length, heights to and between the arms, arm heights); **elevations as stick figures**. Each key in [Sheet templates](sheet-templates.md). |
+![The folded sections open: weather cases per circuit with the drawn and stringing case of each circuit, the versions of the line, more of the template with the corridor, LiDAR classes, the profile side lines, the backgrounds under the plan and the key map, the lines below the lowest conductor, the band rows and the elevation options](../images/plans/profile-sheets-sections.png)
+
+*The folded sections opened (the example line).*
+
+**Values of the template (title block, band rows)** — a field per value
+the template asks for (its label; **\*** when required, the export says
+which are missing): a text field, or for a value per sheet a row per
+sheet (**sheet** n, its text, **×**) and **+ a sheet's value**. Empty
+template: *The template asks for no values.*
+
+**Weather cases per circuit (drawn, stringing tension)** — a row per
+circuit (and **earth wires**), two choices each:
+
+| Column | Default | What it does |
+|---|---|---|
+| **Drawn** | the template's `[cases]` case, else **the case shown** | The case the circuit's wires are drawn in, solid. A case not solved yet is solved while the window is open; the export waits for it. |
+| **Stringing** | the template's stringing case, else **none** | The case whose tension a `stringing` band row writes. |
+
+A template's case given as a temperature takes the still case at it.
+
+**Revisions (n)** (when the template has a revision table) — the rows,
+oldest first, each **Rev**, **Date**, **What changed**, **By**,
+**Checked** (text) and **×** (delete); **Add a row** (the next index:
+A → B, 3 → 4; today's date) and **Add the last version commit** (its
+date, message and author; greyed without one).
+
+**Versions of the line, roles** — **This line**: its role (**as it is**,
+or a role of the template's `[roles]` or the usual ones — new, existing,
+to remove …): its pens. Each other project line drawn with it: its role,
+its label (`{name}`, `{voltage}`) and **×**; **Add a project line…**
+adds one (role *existing*). Without other project lines: *No other
+project line (Versions › Project lines)*.
+
+**More of the template** — the template's own options, over its values:
+
+| Setting | Unit, default, range | What it does | Theory |
+|---|---|---|---|
+| **corridor ±** | m; the template's width, else 25 (0 to 10 000) | Its edges in the plan, the key map and the route and situation plans (their **the corridor**). | [The corridor's sides](../theory/drawings.md#the-corridors-sides) |
+| **LiDAR classes** | the template's (greyed when it draws none) | The classes drawn as dots where the template draws LiDAR points, typed `2, 3, 5`. | [LiDAR points](../theory/drawings.md#lidar-points) |
+| **profile side lines** | as the template says | Where the profile's two side ground lines run: the corridor's edges, **at a distance** (m, 0.1 to 10 000), or under the lowest arm (then **Circuits: n of m**, a tick menu that stays open: the phase circuits ticked, earthed ones marked; **Default**). | [The corridor's sides](../theory/drawings.md#the-corridors-sides) |
+| **the project's drawings under the plan** | the template's | Its DXF drawings straightened along the line under the plan (layer `OHL_BACKGROUND_DRAWINGS`); greyed when the project has none. | [Sheet templates](sheet-templates.md#drawings-and-orthophotos-under-the-plan) |
+| **the project's orthophotos under the plan** | the template's | Its orthophotos resampled along the line under a white veil (SVG, PDF, PNG; DXF has no images). | [Sheet templates](sheet-templates.md#drawings-and-orthophotos-under-the-plan) |
+| **the project's drawings under the key map**, **… orthophotos under the key map** | the template's | The same around the route in the small map, north up; greyed when the template has no key map. | — |
+| **lines below the lowest conductor (the project's ground rules)** | off | For each circuit its lowest conductor lowered by the ground clearance its rule requires. | [Lines below the lowest conductor](../theory/drawings.md#lines-below-the-lowest-conductor) |
+| **the template's band rows** | on (greyed without rows) | The rows under the profile. | — |
+| **elevations at 1:** | off; the template's, else 1000 (10 to 100 000) | The elevations' own scale instead of the horizontal one. | [Elevations](../theory/drawings.md#elevations) |
+| **elevation labels:** **number**, **type**, **height**, **vertical string length**, **heights to and between the arms**, **arm heights** | the template's | The texts written beside each elevation. | [Drawings › Elevations](drawings.md#elevations) |
+| **elevations as stick figures** | the template's, else off | The stick figure even where members or a pole's outline exist: easier to read at a small scale. | [Elevations](../theory/drawings.md#elevations) |
+
+Each key: [Sheet templates](sheet-templates.md).
 
 ### The ticks under them
 
 | Setting | Default | What it changes |
 |---|---|---|
-| **Preview sheet**, **sheet n** | off, 1 | One sheet as the export draws it, in a window of its own (its route and sheet chosen there too). Drawn in the background once the settings stay unchanged for half a second. |
-| **the profile alone (no plan)** | off | No plan panel; the files are named `…-profile`. |
-| **the other weather cases too (dashed)** | off | Every other weather case's wires, dashed, each from its own solution; the cases not solved yet are solved in the background while the window is open (not kept up by edits at once), and the export waits for all of them (since 2026-11-29: before, only the cases solved at the time were drawn). |
-| **the violations of the last clearance check (n) as markers** | on (shown when there are any) | The violations of the last clearance check as markers. |
+| **Preview sheet**, **sheet** n | off, 1 (1 to 999) | One sheet as the export draws it, in a window of its own ([The Sheet preview window](#the-sheet-preview-window)). |
+| **the profile alone (no plan)** | off | No plan panel: a taller profile; the files are named `…-profile`. |
+| **the other weather cases too (dashed)** | off | Every other weather case's wires, dashed, each from its own solution; the cases not solved yet are solved in the background while the window is open (not kept up by edits at once), and the export waits for all of them. |
+| **the violations of the last clearance check (n) as markers** | on (shown only when there are any) | The violations of the last clearance check as markers. |
 | **Show the export's sheets over the profile and the plan** | off | The [sheet preview](drawings.md#sheet-preview) over the views; nothing computed differently. |
-| **Isoclearance lines of Checks › Vegetation** / **Leave them out** | shown after a vegetation run that computed them | The isoclearance lines on the plan (layer `OHL_ISOCLEARANCE`), or not. |
+| **Isoclearance lines of Checks › Vegetation: n on the plan** / **Leave them out** | shown after a vegetation run that computed them | The isoclearance lines on the plan (layer `OHL_ISOCLEARANCE`), or not ([Vegetation](vegetation.md)). |
 
 ### Name, folder, Export
 
@@ -180,6 +253,31 @@ folder ([In the desktop app](drawings.md#in-the-desktop-app)).
 | **Name** | empty: *the route's name* | The name of the files in place of the route's. Several routes at once: each route's id follows the name. **×** clears it. Kept in the project. |
 | **Folder** | none | **Choose…** the folder written into. The plan windows write here too when they have none of their own. |
 | **Export** | — | Writes the files in the background with a progress window; the window stays open for the next export. What went wrong is written above it. 30 minutes per route at most (exit clause). |
+
+## The Sheet preview window
+
+![The Sheet preview window: its user guide button, the route, Sheet 1 of 2 with ◀ ▶, the sheet's size (420 × 297 mm) and the sheet as the export draws it: the plan, the profile with T1 to T3 and the title line](../images/plans/sheet-preview-window.png)
+
+*Sheet 1 of the example line, A3 at 1:2000 / 1:200 (the Profile sheets
+window open beside it).*
+
+**Preview sheet** (in the ticks above) opens it: **one sheet drawn by
+the export itself** with the window's settings, as a picture, with the
+export's warnings for it. Nothing is written.
+
+| Control | What it does |
+|---|---|
+| **Sheet preview: user guide ↗** | Opens this section. |
+| **Route** (when the drawing has more than one route) | The route whose sheet is shown; choosing one shows its sheet 1. |
+| **◀**, **Sheet n of N**, **▶** | The sheet before or after (greyed at the ends); the number is also the window's **sheet** n. |
+| *updating…* | Shown while the sheet is being drawn: in the background, the windows usable meanwhile; a new route or sheet at once, other settings once they have stayed unchanged for half a second (typing a value draws once, not at every key). |
+| the size line | The sheet's paper in mm, as the export draws it. |
+| the warnings (⚠) | The export's warnings for this route (a sheet running on, a span longer than the sheet, a stepped datum, structure tops cut, elevations overlapping), in a box that scrolls. |
+| the sheet | The page at the window's width; scroll to see the rest. |
+
+Closing the window unticks **Preview sheet**. The sheets over the
+profile and the plan (all of them, as bands and match lines) are the
+other preview: [Sheet preview](drawings.md#sheet-preview).
 
 ## The files
 

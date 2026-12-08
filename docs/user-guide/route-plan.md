@@ -66,7 +66,8 @@ margin all round), and is centred on that stretch. The next sheet starts
 **a tenth** of that stretch back, so neighbouring sheets overlap. Every
 sheet is **north up**: it is never turned to follow the route, so a route
 running north–south takes taller sheets or more of them. A route that
-fits takes one sheet.
+fits takes one sheet. How the sheets and the automatic paper are found:
+[theory › Route plan and situation plans](../theory/drawings.md#route-plan-and-situation-plans-the-sheets-along-the-route).
 
 ### 5. What is drawn on each sheet
 
@@ -85,26 +86,30 @@ The sheets are written in the formats ticked, one set of files per route
 
 ## The window, setting by setting
 
+![The Route plan window on the example line: How it works: user guide, the template, every route, Paper Automatic, Scale 1:10 000, Under it the project's drawings, orthophotos and the corridor ticked, the formats, Values of the template, the name and folder, Export](../images/plans/route-plan-window.png)
+
+*The window as it opens (the defaults).*
+
 In the window's order. Only the template, its values and the **Name** are
 kept in the project (per project line, project setting
 `app.plan_sheets.route.<line>`); the other settings stay for the session.
 
-| Setting | Default | What it changes in the drawing | Time |
+| Setting | Unit, default, range | What it does, what changes in the drawing | Theory |
 |---|---|---|---|
 | **How it works: user guide ↗** | — | Opens this page. | — |
 | **Template** | the Profile sheets window's template, the first time; then its own | The frame, title block, legend, north arrow, scale bar, pens and words of the route plan. A list (built in, the project's, the library folder's, a plugin's), **Load file…** (a `.ohlsheet` kept in the project) and **Save as file…**. See [Sheet templates](sheet-templates.md#which-drawing-uses-what). | — |
-| **Route** | every route | *every route*, or one route. Each route drawn is a plan of its own, in its own files. | one plan per route |
-| **Paper** | **Automatic** | **Automatic** (step 3), or a fixed **A0**, **A1**, **A2**, **A3** or **A4**, landscape. A fixed paper too small for the route gives more sheets. | Automatic: none worth measuring |
-| **Scale** 1: | 10 000 (5000 to 25 000) | The map's scale. A larger number: the route smaller on paper, fewer sheets or a smaller automatic paper. | — |
-| **Under it**: **the project's drawings** | on | The project's DXF drawings (Line › Terrain › Backgrounds) under the map, thin, in the legend by name. Off: none. | reading them |
-| **Under it**: **orthophotos** | on | The project's orthophotos under the map, under a white veil (SVG, PDF and PNG; DXF holds no images). Off: none. | reading and resampling them |
+| **Route** | every route | *every route*, or one route. Each route drawn is a plan of its own, in its own files. | — |
+| **Paper** | **Automatic** | **Automatic** (step 3), or a fixed **A0**, **A1**, **A2**, **A3** or **A4**, landscape. A fixed paper too small for the route gives more sheets. Automatic takes no time worth measuring (the sheets are counted, not drawn). | [The automatic paper](../theory/drawings.md#route-plan-and-situation-plans-the-sheets-along-the-route) |
+| **Scale** 1: | 10 000 (5000 to 25 000, steps of 50) | The map's scale. A larger number: the route smaller on paper, fewer sheets or a smaller automatic paper. The range is the overview plan's of the plan submission rules. | [Scales](../theory/drawings.md#scales-and-what-a-submission-asks) |
+| **Under it**: **the project's drawings** | on | The project's DXF drawings (Line › Terrain › Backgrounds) under the map, thin, in the legend by name. Off: none. Reading them takes the time. | — |
+| **Under it**: **orthophotos** | on | The project's orthophotos under the map, under a white veil (SVG, PDF and PNG; DXF holds no images). Off: none. Reading and resampling them takes the time. | — |
 | **Under it**: **the corridor** | on | The corridor's two edges along the axis. Their distance from the axis: the Profile sheets window's **corridor ±** (More of the template) when ticked, else the template's corridor width, else the Profile sheets window's **Line width**. Off: no corridor drawn — unless the template or the Profile sheets window gives a corridor width, which is drawn anyway. | — |
-| **Formats** | PDF | **SVG**, **DXF**, **PDF**, **PNG** (each says what it writes on hover). At least one, else *tick a format*. | PNG: rendering each sheet |
-| **Values of the template (title block)** (folded) | the template's defaults | The values of the template's fields (required ones marked `*`), as in the Profile sheets window. | — |
+| **Formats** | PDF | **SVG**, **DXF**, **PDF**, **PNG** (each says what it writes on hover). At least one, else *tick a format*. PNG renders each sheet: the longest. | [The files](#the-files) |
+| **Values of the template (title block)** (folded) | the template's defaults | The values of the template's fields (required ones marked `*`), as in the [Profile sheets window](profile-sheets.md#below-the-grid-folded-sections). | — |
 | **Revisions (n)** (folded; when the template has a revision table) | none | The rows of the revision table: **Add a row**, **Add the last version commit**, × to delete. | — |
 | **Name** | empty: *route-plan, after the route* | The name of the files in place of the application's. Several routes at once: each route's id follows the name, so no file overwrites another. **×** clears it. | — |
 | **Folder** | the Profile sheets window's folder | **Choose…** the folder written into. None chosen and none in the Profile sheets window: *choose a folder*. | — |
-| **Export** | — | Writes the plans in the background, with a progress window; the window stays open. Greyed while an export runs. What went wrong is written above it. | 30 minutes per route at most (exit clause) |
+| **Export** | — | Solves the weather cases it draws first (*solving weather case … first: the export starts then*), then writes the plans in the background, with a progress window; the window stays open. Greyed while an export runs. What went wrong is written above it. 30 minutes per route at most (exit clause). | — |
 
 The PNG resolution is the Profile sheets window's **PNG** dpi.
 

@@ -104,26 +104,36 @@ pub fn field(ui: &mut egui::Ui, drag: egui::DragValue<'_>) -> egui::Response {
 }
 
 /// `text` in sentence case: its first letter a capital (the rest kept:
-/// "H \[kN\]" stays as it is, being a symbol).
+/// "H \[kN\]" stays as it is, being a symbol; a unit symbol first, as
+/// "kV", keeps its case — help review 2026-12-06, question 20).
 pub fn sentence(text: &str) -> String {
     // A one-letter symbol (x, y, z, H), alone or with its unit, stays.
     let symbol = text.chars().nth(1).is_none_or(|s| s == ' ');
+    let first = text.split([' ', '[']).next().unwrap_or_default();
+    let unit = UNITS.contains(&first);
     let mut c = text.chars();
     match c.next() {
-        Some(f) if !symbol => f.to_uppercase().chain(c).collect(),
+        Some(f) if !symbol && !unit => f.to_uppercase().chain(c).collect(),
         _ => text.to_owned(),
     }
 }
 
-/// The units a column's help may end with (", m", ", kN (…)"), longest
-/// first so "m²" is not read as "m".
-const UNITS: [&str; 16] = [
-    "kg/m", "N/m", "m/s", "m²", "°C", "kN", "kV", "mm", "kA", "MPa", "N", "m", "°", "A", "s", "%",
+/// The units a column's help may end with (", m", ", kN (…)") or start
+/// with ("N, the tension …"), longest first so "m²" is not read as "m".
+const UNITS: [&str; 21] = [
+    "kN/m²", "N·m²", "kg/m", "N/m", "m/s", "Ω·m", "m²", "°C", "kN", "kV", "mm", "kA", "MPa", "Pa",
+    "N", "m", "°", "A", "s", "%", "Ω",
 ];
 
 /// The unit of a table column whose help gives it after a comma ("base
-/// height, m (new rows …)" → "m"), none when it gives none.
+/// height, m (new rows …)" → "m") or first ("N, the tension it is rated
+/// for", "m: a cone's …" → "N", "m"), none when it gives none.
 pub fn unit_of(help: &str) -> Option<&'static str> {
+    if let Some((first, _)) = help.split_once([',', ':'])
+        && let Some(u) = UNITS.into_iter().find(|u| *u == first)
+    {
+        return Some(u);
+    }
     let (_, rest) = help.split_once(", ")?;
     // The first word after the first comma (the unit), then nothing, a
     // bracket, a comma or a semicolon ("A wire …" is no unit).

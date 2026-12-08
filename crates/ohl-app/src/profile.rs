@@ -15,6 +15,11 @@ use crate::model::Model;
 use crate::scene::rgb;
 use crate::selection::Selection;
 
+/// The profile page's section of the views' page: its bar's **Profile:
+/// user guide ↗** (the help review, decided 2026-12-06: every window
+/// opens its own section).
+pub const HELP: (&str, &str) = ("user-guide/views", "the-profile-view");
+
 /// State of the profile view.
 #[derive(Default)]
 pub struct ProfileView {
@@ -712,6 +717,8 @@ impl ProfileView {
             ui.separator();
             // Ticks keep it open.
             crate::menu::options_menu(ui, "Profile sheets", |ui| drawings.preview_menu(ui));
+            ui.separator();
+            crate::help::guide_button(ui, "Profile", HELP);
         });
     }
 

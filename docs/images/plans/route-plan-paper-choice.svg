@@ -25,7 +25,7 @@
     <text y="165" fill="#c0392b">2 sheets: no</text>
   </g>
   <!-- A3 portrait -->
-  <g transform="translate(450,250)">
+  <g transform="translate(450,280)">
     <text y="0" fill="#555" font-size="12">then A3 portrait: 2 sheets: no</text>
   </g>
   <!-- A2 landscape: 594x420*0.42 = 249x176 -->

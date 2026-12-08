@@ -391,6 +391,7 @@ fn view_menu(
             page(ui, tab);
         }
     });
+    crate::help::guide_button(ui, "Views", crate::plan::VIEWS_HELP);
     ui.separator();
     // Ticks keep it open.
     crate::menu::options_menu(ui, "Work on route", |ui| {

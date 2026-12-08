@@ -1551,6 +1551,15 @@ impl Input {
 /// 2026-11-13).
 pub const SHEETS_GUIDE: &str = "user-guide/profile-sheets";
 
+/// The Sheet preview window's section of the Profile sheets page (the
+/// help review, decided 2026-12-06: every window opens its own section).
+pub const SHEET_WINDOW_HELP: (&str, &str) =
+    ("user-guide/profile-sheets", "the-sheet-preview-window");
+
+/// The sheet preview over the views' section (View › Sheet preview, the
+/// Profile page's Profile sheets menu).
+pub const PREVIEW_MENU_HELP: (&str, &str) = ("user-guide/drawings", "sheet-preview");
+
 /// Which of the other plans (Plans & sheets › Route plan…, Situation plans…, Phase plan…; decided 2026-10-24).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlanKind {
@@ -3407,6 +3416,7 @@ impl Drawings {
             .open(&mut open)
             .default_size([900.0, 680.0])
             .show(ctx, |ui| {
+                crate::help::guide_button(ui, "Sheet preview", SHEET_WINDOW_HELP);
                 let image = self.sheet_image.as_ref().and_then(|(_, r)| r.as_ref().ok());
                 ui.horizontal(|ui| {
                     if let Some(img) = image
@@ -3710,6 +3720,7 @@ impl Drawings {
             self.open();
             ui.close();
         }
+        crate::help::guide_button(ui, "Sheet preview", PREVIEW_MENU_HELP);
     }
 }
 
