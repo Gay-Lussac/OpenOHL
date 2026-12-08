@@ -284,6 +284,13 @@ pub struct ThermalWindow {
     steps: Kept<Vec<StepCurve>>,
     /// The pages' table rows as last built.
     rows: PageRows,
+    /// The Clearance page's ground, named as the clearance checks name
+    /// theirs ([`crate::check_ground::notes`]; decided 2026-12-07): set
+    /// when a run starts, shown above its results.
+    pub ground_notes: Vec<String>,
+    /// The checks' surface last asked to be read for the Clearance page
+    /// (read once per surface, not every frame when it cannot be).
+    pub ground_read: Option<String>,
 }
 
 /// The table rows of each page, built again only when what they are
@@ -339,6 +346,8 @@ impl Default for ThermalWindow {
             heats: Default::default(),
             steps: Default::default(),
             rows: Default::default(),
+            ground_notes: Vec::new(),
+            ground_read: None,
         }
     }
 }
@@ -580,6 +589,15 @@ impl ThermalWindow {
         };
         let only = self.scope.keeps(&model.line);
         let mode = self.mode;
+        // The ground of the ground rules, named with the results as the
+        // clearance checks name theirs (decided 2026-12-07).
+        self.ground_notes = crate::check_ground::notes(
+            model,
+            rules
+                .iter()
+                .filter(|r| r.target == Target::Ground)
+                .map(|r| (r.name.as_str(), r.surface.as_deref())),
+        );
         // At the current: the temperatures first (microseconds each).
         let temps: Vec<(String, f64)> = match mode {
             ClearanceMode::Limit => Vec::new(),
@@ -1761,6 +1779,8 @@ fn results(
             {
                 w.start(model, r.clone(), ui.ctx());
             }
+            // The ground measured to (decided 2026-12-07).
+            crate::check_ground::show(ui, &w.ground_notes);
             match w.mode {
                 ClearanceMode::Limit => limit_table(ui, w, model),
                 ClearanceMode::AtCurrent => check_table(ui, w, &model.line),

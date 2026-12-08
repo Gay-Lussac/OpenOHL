@@ -32,6 +32,16 @@ use ohl_session::{Applied, Role};
 use crate::edit::EditError;
 use crate::model::{Editing, Model};
 
+/// The manual's section of File › Join a server (the help pages'
+/// guidelines § 1: every window opens its own section).
+pub const JOIN_GUIDE: (&str, &str) = ("user-guide/server", "the-join-a-server-window");
+/// The manual's section of File › Host this project.
+pub const HOST_GUIDE: (&str, &str) = ("user-guide/server", "the-host-this-project-window");
+/// The manual's section of the People page.
+pub const PEOPLE_GUIDE: (&str, &str) = ("user-guide/server", "the-people-page");
+/// The manual's section of the Roles page.
+pub const ROLES_GUIDE: (&str, &str) = ("user-guide/server", "the-roles-page");
+
 /// The connection of a joined project.
 pub struct Remote {
     /// The link to the server.
@@ -734,6 +744,7 @@ impl JoinWindow {
             .resizable(false)
             .default_width(520.0)
             .show(ctx, |ui| {
+                crate::help::guide_button(ui, "Join a server", JOIN_GUIDE);
                 ui.label("Invitation (from the person hosting the project)");
                 ui.add(
                     egui::TextEdit::singleline(&mut self.invitation)
@@ -838,6 +849,7 @@ impl HostWindow {
             .resizable(false)
             .default_width(480.0)
             .show(ctx, |ui| {
+                crate::help::guide_button(ui, "Host this project", HOST_GUIDE);
                 ui.label(
                     egui::RichText::new(
                         "Others join with the invitation shown in People once the server runs. \
@@ -922,6 +934,7 @@ pub fn roles_ui(ui: &mut egui::Ui, model: &Model) {
         .ok()
         .and_then(|e| e.session.role(&e.user).ok().flatten());
     egui::ScrollArea::vertical().show(ui, |ui| {
+        crate::help::guide_button(ui, "Roles", ROLES_GUIDE);
         ui.label(
             "Each user of a project has one role. Admins give the roles (People); a \
              designer's edits may be narrowed further by edit grants.",
@@ -974,6 +987,7 @@ fn capitalised(s: &str) -> String {
 /// The People page: who is connected, the invitation, roles (admins).
 pub fn people_ui(ui: &mut egui::Ui, model: &mut Model) -> Option<PeopleAction> {
     let mut go = None;
+    crate::help::guide_button(ui, "People", PEOPLE_GUIDE);
     let Some(r) = &mut model.remote else {
         ui.label("Not connected to a server. File › Host this project, or File › Join a server.");
         return None;

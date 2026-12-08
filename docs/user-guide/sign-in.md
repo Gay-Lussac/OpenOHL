@@ -36,11 +36,12 @@ personal invitation or your organisation's account.
 
 | Field | What it does |
 |---|---|
+| The sentence, **(?) more**, **User guide ↗** | What the window is for; **(?)** and *more* say that OHL-Design never sees your password and how long an invitation lasts; **User guide ↗** opens this section. |
 | Invitation | Your invitation from the network's administrator: the server's address, your access code, the server's certificate. Under it: *Personal invitation, valid until …* (green), *Invitation without an end* (valid until reissued), or *This invitation expired on …* (red). To sign in with your organisation, an invitation's address and certificate are enough (its code is not used). |
 | User name | Your user name on the network — the one your invitation, or your organisation's account, is for. |
 | Sign in with your organisation | Asked of the server as soon as the invitation gives its address: *This network also takes your organisation's sign-in (provider)* with its button, or *This network takes invitations only*. While you sign in in the browser: *Finish signing in in your browser*; then *Signed in as …*. |
 | **Join with the invitation** / **Join with your sign-in** | Joins (Enter). Greyed while the invitation or the user name is missing, or while you sign in in the browser; its hover says why. |
-| **Cancel** | Closes the window (Escape); a sign-in in the browser under way is stopped. Nothing changes. |
+| **Cancel** (or the window's ✕) | Closes the window (Escape); a sign-in in the browser under way is stopped. Nothing changes. |
 
 **Good to know**:
 

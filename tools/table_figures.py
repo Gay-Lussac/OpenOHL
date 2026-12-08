@@ -332,7 +332,7 @@ def stations():
                        (xs[3], y - 20, "4")]:
         f.ring(x, yy, 6, "acc")
         f.text(x, yy - 16, f"point {lab}", "c lab")
-    f.text(xs[0], y + 30, "1250 (start station)", "c")
+    f.text(xs[0] - 12, y + 30, "1250 (start station)")
     f.text(xs[1], y + 2, "1500 = 1600", "c")
     f.text(xs[2], y + 40, "1850", "c")
     f.text(xs[3], y + 10, "2090", "c")

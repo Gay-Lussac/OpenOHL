@@ -26,6 +26,11 @@ use crate::model::Model;
 /// The file extension offered for bundles (any name is read).
 pub const EXTENSION: &str = "json";
 
+/// The manual's section of the Import bundle window (the help pages'
+/// guidelines § 1: every window opens its own section).
+pub const IMPORT_GUIDE: (&str, &str) =
+    ("user-guide/offline-working-set", "the-import-bundle-window");
+
 /// Versions › Offline copy › Import bundle: the bundle read, the name its
 /// line gets, then what the import did.
 pub struct ImportWindow {
@@ -218,6 +223,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready) {
         .collapsible(false)
         .default_width(520.0)
         .show(ctx, |ui| {
+            crate::help::guide_button(ui, "Import bundle", IMPORT_GUIDE);
             ui.label(format!(
                 "{}: project line {} with {} revision(s), up to {}.",
                 w.file.display(),

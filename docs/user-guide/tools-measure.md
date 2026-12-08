@@ -125,10 +125,14 @@ a LiDAR point, a structure, or anywhere. One click.
 | Row | Unit | What it is |
 |---|---|---|
 | height above ground | m | the point less the ground straight under it |
-| point height | m | the point (a wire: the bottom of its lowest subconductor) |
-| ground height | m | the project's ground surface there, the one the checks use |
+| point height | m | the point (a wire: the bottom of its lowest subconductor, its radius as solved — iced in a case with ice) |
+| ground height | m | the ground the clearance checks use, straight under the point |
 
-With no ground surface under the point, the details say so.
+The details name that ground — the surface chosen for the checks, else
+your ground — and, for a ground built from LiDAR (the lowest point per
+cell), add its **NOT ON THE SAFE SIDE** note ([The ground in the
+results](terrain-surfaces.md#the-ground-in-the-results)). With no ground
+surface under the point, the details say so.
 
 ## Stations
 
@@ -191,8 +195,8 @@ and the smallest along its span.
 
 | Row | Unit | What it is |
 |---|---|---|
-| shortest to the ground here | m | at the point clicked, from each subconductor's surface to the nearest point of the ground surface (every triangle that can be nearer than the ground straight under it, exact) |
-| vertical clearance here | m | at the point clicked, from the bottom of the lowest subconductor straight down |
+| shortest to the ground here | m | at the point clicked, from each subconductor's surface to the nearest point of the ground surface (every triangle that can be nearer than the ground straight under it, exact), less the most the wire lies off its solved points |
+| vertical clearance here | m | at the point clicked, from the bottom of the lowest subconductor (its radius measured vertically on the sloping wire) straight down, less the most the wire lies off its solved points |
 | smallest vertical along the span | m | the smallest vertical clearance over the whole span: the lowest subconductor, at every edge of the ground's triangles under each piece of the solved wire, as the [vertical clearance check](vertical-clearances.md) measures it |
 | smallest shortest along the span | m | the smallest shortest distance over the whole span: every subconductor every 0.5 m with the sampling bound, as the [radial clearance check](radial-clearances.md) measures it |
 
@@ -205,6 +209,16 @@ Before, they were taken on the bundle's axis at the solved points only
 (up to half the bundle's height too high). On the example line (single
 wires, no ice) they are lower by the polyline's bound and what lies
 between the solved points: millimetres.
+
+**The two values here** (since 2026-12-07) take the wire and the ground
+as the clearance checks do: the radius as solved (iced in a case with
+ice), less the most the wire lies off its solved points, to the ground
+the checks use — named in the details, with its NOT ON THE SAFE SIDE
+note for a LiDAR ground. **Height above ground** takes the same radius
+and ground. Before, the values here took the bare wire and your ground
+shown; they can only be lower now. On the example line: lower by at
+least 1.8 mm in the everyday case and 14.6 mm in the
+glaze-ice case (12.7 mm of ice), with your ground the checks' ground.
 
 A measurement, not a check: no rule, no limit. For checks see [Vertical
 clearances](vertical-clearances.md) and [Radial
