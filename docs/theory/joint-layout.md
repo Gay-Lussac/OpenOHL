@@ -9557,14 +9557,65 @@ leg's face holds a plate already that the flat cannot be part of, and 45
 for want of room for the holding bolts there; the others are refused as
 before, now with the bent plate's words, so the run's turns that laid
 some of them out before (decision 20) are most likely no longer asked
-(not traced yet) — the 6 joints lost (three joints, each with one mirror
-image, on two towers).
+— the 6 joints lost (three joints, each with one mirror image, on two
+towers). Traced since: not the words — the inner face took the end before
+the other flange was tried
+([below](#the-six-joints-lost-with-the-turned-flat-traced-question-66)).
 The structure checks of the towers as laid out (ASCE 10-97) run on the
 new files with no error.
 
 **Result: off by default** (open question 66: the flat turned about the
 plate's own bend line, the end moved square onto it as every end on a
 bent plate is drawn).
+
+### The six joints lost with the turned flat, traced (question 66)
+
+**Decision (2026-12-08):** "go ahead with recommendations" — first the 6
+joints lost with question 59's first form traced, then the far flat turned
+about the bent plate's own bend line (below). Built 2026-12-08, in active
+development, not approved yet.
+
+**Traced.** The six joints are three joints, each with its mirror image,
+on two towers; at every one an end a few degrees off leaves over the heel
+on a flange's inner face, and the member it bolts onto is built up. Without
+the setting that face refuses the end ("turn it, or lay it out by hand")
+and the plan tries the end on the member's other flange, where it lies on
+the outer face of the angle facing it: a plate bent by its few degrees
+there, held by bolts of its own through that angle
+([question 60](#a-plate-bent-by-an-ends-few-degrees-on-a-built-up-members-angle-question-60))
+— the joint whole. With the setting the inner face took the end at once
+(the bent plate with its far flat turned), so the other flange was no
+longer tried; the turned flat then asked more pull-back than the longest
+(304 and 383 mm against 300 mm), and the end was left. The run's turns
+were still asked (the refusal says the end runs towards the angle's other
+leg, and the pull-back's words are among those the run turns for): the
+words were not the cause.
+
+**Fixed:** the turned flat is tried **last** — only where neither flange
+takes the end as it lies and the seat on the inner face (question 58) does
+not either, on the flange it lies along first, then the other.
+
+**Measured** on the eight private towers (6 852 joints, one-case load
+tables) against the defaults, the two runs side by side tower by tower in
+one sitting (the defaults' 24 files the same byte for byte as before):
+
+| | defaults | with the turned flat, tried last |
+|---|---|---|
+| joints whole | 4 135 | 4 135 (none gained, none lost) |
+| joints better / worse | | 30 / 6 |
+| joints written | 5 981 | 5 986 |
+| ends laid out | 14 604 | 14 620 |
+| plates (bent; with bolts of their own) | 6 483 (900; 5 552) | 6 484 (900; 5 552) |
+| clashes left after writing | 351 at 153 joints | 351 at 153 joints |
+| processor time | 2 654 s | 2 570 s (3.2 % less) |
+
+The six joints are whole again. Still **no end is laid out on a turned
+flat** as question 59's first form draws it (its plane as drawn above the
+angle's corner, a plate on the other leg's face, no room for the holding
+bolts); the joints better and worse (not traced one by one) change where
+an end the turned flat takes is then refused with the bent plate's words
+instead of at once — the run's turns and rounds then go another way at
+that joint and at the joints of the members they turn.
 
 ## The clash check
 

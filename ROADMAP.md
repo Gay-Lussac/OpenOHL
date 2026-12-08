@@ -6685,6 +6685,17 @@ only where it helps):
     gained, **none lost**), 53 joints better and 6 worse, processor time
     0.7 % less — on by default. No file format, check, core, interface or
     plugin rule changed.
+  - [x] (2026-12-08) **The joints lost with the turned flat traced
+    (question 66, first step)** — in active development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-six-joints-lost-with-the-turned-flat-traced-question-66);
+    `LayoutSettings::tilted_over_heel`, **off by default** — the defaults'
+    files the same byte for byte). Question 59's first form took an end
+    on the inner face before the other flange, where a plate bent by its
+    few degrees on a built-up member's angle lays it out; the turned flat
+    is now tried last. With it on, against the defaults: joints whole
+    4 135 → 4 135 (none lost), 30 joints better and 6 worse, processor
+    time 3.2 % less. No file format, check, core, interface or plugin
+    rule changed.
   - [x] (2026-12-05) **Question 41 (b), first step: a grown plate kept
     to the side that is clear** — in active development, not approved
     yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-grown-plate-kept-to-the-side-that-is-clear-question-41-b-first-step);
@@ -8216,6 +8227,30 @@ only where it helps):
       ends there lie on, as the bent plate's flat is today; behind the same
       setting, measured. Expected: up to 77 joints whole (the count of
       2026-12-05); the 6 lost joints traced first.
+      > **Decision (2026-12-08):** *"go ahead with recommendations"* — as
+      > recommended: the 6 lost joints traced first; then the far flat
+      > turned about the bent plate's own bend line (depth t_a − tp/2), the
+      > end moved square onto it as the joint details already do within
+      > 10°, its bolts by their distances along the flat (s = (Q − B)·w,
+      > s ≥ 0), the flat on the other leg merged into a plate already on
+      > that face, the turn words kept in the refusals; behind the same
+      > setting, off by default, measured; on by default only if no whole
+      > joint is lost and the time stays within a tenth (question 63's
+      > rule).
+
+      **Traced and fixed 2026-12-08**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-six-joints-lost-with-the-turned-flat-traced-question-66)):
+      at the 6 joints the member the end bolts onto is built up; without
+      the setting the end goes onto the other flange, on a plate bent by
+      its few degrees on the angle facing it (question 60), and the joint
+      is whole; with it the inner face took the end first and the turned
+      flat then asked more than the longest pull-back. Not the words: the
+      refusals still carry those the run turns for. The turned flat is now
+      tried last (after both flanges and the inner-face seat). Measured
+      with the setting on against the defaults: joints whole 4 135 →
+      4 135 (none gained, none lost), 30 joints better and 6 worse,
+      processor time 3.2 % less; still no end laid out on a turned flat
+      (the flat as the first form draws it).
   60. **A plate bent by an end's few degrees on a built-up member's
       angle.** 186 ends, the only cause at 59 joints: the plate bent by
       as much as the end lies off would lie on a built-up member, and a
