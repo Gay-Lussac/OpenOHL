@@ -896,10 +896,17 @@ D7-1. **SAFETY — Export writes the weather cases not solved yet as
     that governs. From the code, not seen in a run. *Recommendation*:
     solve every case before an export (as the checks do), or export only
     the solved ones and name the others in the window and the file.
+    **Answered:** Decision (2026-12-07), as recommended (the first form)
+    — built 2026-12-08: the export solves every case first and waits,
+    the window says so; the problem confirmed first in a test
+    ([Import and export](../user-guide/import-export.md#the-import-into-the-line-and-export-windows)).
 D7-2. **The operation log has no line column.** It lists every
     project line's entries, but **Reverse** is refused for an entry of
     another line than the one you work on. *Recommendation*: a *line*
     column, and Reverse greyed out (with why) on other lines' entries.
+    **Answered:** Decision (2026-12-07), as recommended — built
+    2026-12-08, the picture again
+    ([Versions › The Operation log window](../user-guide/versions.md#the-operation-log-window)).
 D7-3. **SAFETY — A local wind factor below 1 is not said.** A span's
     **Local wind ×** (Properties, Sections table) takes 0 to 10; below 1
     it lowers the wind on the span — blowout, tensions, structure loads
@@ -908,3 +915,6 @@ D7-3. **SAFETY — A local wind factor below 1 is not said.** A span's
     check run with a factor below 1 on a span (naming the spans), and the
     mark in the theory (what it leaves out, why it can be unsafe, what
     makes it safe: a wind study or the code's terrain factor).
+    **Answered:** Decision (2026-12-07), as recommended — built
+    2026-12-08, the input range kept
+    ([theory](../theory/wirefe.md#local-winds-per-span)).

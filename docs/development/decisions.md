@@ -52,6 +52,77 @@ of Parts A, B and C).
   `tests::network::offline_working_set_window_on_a_local_network` and
   the server's answer in `rights_tests::grants_denies_and_groups_while_connected`.
 
+## 2026-12-08 (built: the project, file and version windows' questions of the help review, and three follow-ups; U18, U17, U14)
+
+- **Decision (2026-12-07):** "go ahead with recommendations" — on
+  questions D7-1 to D7-3 of the
+  [help review](help-review-2026-12-06.md#from-the-project-file-and-version-windows-batch-d7)
+  and two points of the earlier follow-ups, each built as recommended
+  (2026-12-08; roadmap U18, U17, U14):
+  1. **The export solves every weather case first (D7-1, safe side).**
+     File › Export › The line… wrote each weather case as it was: a case
+     not solved since an edit (OHL-Design solves a case when it is
+     needed) went out with no wires while the window said *the line and
+     its N solved weather case(s)*. The export now asks for every case,
+     solved in the background, and writes once all are (*solving weather
+     case(s) … first: the export starts then*); sent with a case not
+     solved, it refuses rather than write it empty. The window says *The
+     line and all its N weather case(s), each with its wires: a case not
+     solved yet is solved first* (`plugins::export_note`,
+     `Plugins::export_when_solved`). Test
+     `tests::lazy_cases::the_export_writes_every_weather_case_with_its_wires`
+     (the problem shown first on the invented line: the pending cases
+     had no wire; then every case in the file with every section's
+     points, as a full solve).
+     ([user guide](../user-guide/import-export.md#the-import-into-the-line-and-export-windows))
+  2. **A local wind below 1 said NOT ON THE SAFE SIDE (D7-3, safe
+     side).** A span's **Local wind ×** keeps its range 0 to 10; a factor
+     below 1 lowers the wind there, and every check whose results it
+     lowers now says *NOT ON THE SAFE SIDE (local wind)* in its notes,
+     naming the spans (*S1 spans 2–3 × 0.7*), what is left out, why it
+     can be unsafe and what makes it safe (`local_solve::low_wind_notes`,
+     on the line the check computes on): the clearances, the clearance
+     zones, safety volumes, the vegetation check, the distance between
+     wires, the string and tension checks, the internal clearances and
+     the structure loads. The theory carries the same mark. Test
+     `tests::local_winds::a_local_wind_below_one_is_said_in_the_checks`.
+     ([theory](../theory/wirefe.md#local-winds-per-span))
+  3. **The Operation log's line column (D7-2).** Each entry shows the
+     project line it changed; **Reverse** is greyed out on another line's
+     entries, its hover saying to work on that line (the session refuses
+     it as before). Test
+     `tests::project_windows::the_operation_log_names_each_entrys_line`;
+     the window's picture again.
+     ([user guide](../user-guide/versions.md#the-operation-log-window))
+  4. **Profile sheets' weather cases per circuit: a branch by its
+     circuit** (follow-ups, round 4, question 3). A section without a
+     system of its own on a conductor path that has one (the example's
+     *Branch*, jumpered onto circuit Example 1) was keyed and shown as
+     *earth wires*; it is now its circuit's row, by name. Only sections
+     with no system on their whole conductor path (earthed, as the
+     electrical model takes them) are earth wires, taking the template's
+     earth-wire case (`drawings::circuit_keys`).
+     A choice kept for such a section under the earth wires' key is no
+     longer read: it takes the template's conductor case until chosen
+     again. Test
+     `tests::types_drawings::a_section_without_a_system_is_keyed_by_its_circuit`.
+     ([user guide](../user-guide/profile-sheets.md))
+  5. **The load cases' flow drawing's generator** (follow-ups, round 3):
+     `tools/theory_figures.py` wrote an older form of
+     `load-cases-flow.svg` (case sets, Loads for structures); brought up
+     to the committed drawing (groups of structures, one arrow out of the
+     line), it writes it byte for byte again. The tutorial's set numbers
+     (`tools/glossary_figures.py`) already did.
+- **Fixed (2026-12-08): the window's ✕ asks about unsaved changes.**
+  Closing OHL-Design's window with its ✕ asked only while hosting (Stop
+  hosting); otherwise it closed at once and a library page not saved
+  or a table edit not applied was lost without a word. The ✕ now goes
+  the way of File › Quit (`App::close_requested`): the unsaved changes
+  first, then, while hosting, Stop hosting; with nothing to ask it
+  closes at once, and the quit's own close is not held back. Test
+  `tests::project_windows::closing_the_window_asks_about_unsaved_changes`.
+  ([user guide](../user-guide/project-windows.md#unsaved-changes))
+
 ## 2026-12-07 (built: the drawing windows' questions of the help review, as recommended; U17)
 
 - **Decision (2026-12-07):** "go ahead with recommendations" — on

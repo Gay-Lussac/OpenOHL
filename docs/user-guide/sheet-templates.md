@@ -547,7 +547,9 @@ stringing = "10 °C"     # the stringing band's tension
 Each is a weather case's name, or a temperature: the project's first case at that
 temperature with no wind and no ice. None given: the case shown (the stringing band
 empty). The export window's **Weather cases per circuit** chooses, per circuit (each
-system, and the earth wires), the case drawn and the stringing case over these. Each
+system, a branch without a system of its own by its circuit's name, and the earth
+wires: no system on their whole conductor path), the case drawn and the stringing case
+over these. Each
 wire is drawn in its circuit's case, the jumpers in their circuit's (that of the
 section at their first end). `ohl drawing` takes them among the cases given with
 `--case` (one missing is an error naming it).
