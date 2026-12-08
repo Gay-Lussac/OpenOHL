@@ -8,6 +8,53 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-08 (decided and built: the plugin set; O17)
+
+- **Decision (2026-12-08):** "Okay start with version check first before
+  we can install anything on the server. The server should not allow
+  someone with the wrong plugin or plugin versions".
+- **Decision (2026-12-08):** "Point 3 is kept for later" — running
+  sandboxed plugins on the server, installed by an admin, is not built:
+  a later item of the roadmap (O17) with its own plan first
+  ([ADR-0003](../adr/0003-plugin-mechanism.md)).
+- **Built (2026-12-08, in active development, not approved yet):**
+  1. **The required plugin set**, kept with a project file served from
+     OHL-Design (or `ohl serve`) and with each line of a network: each
+     plugin's name, version, content hash (SHA-256 of the installed
+     plugin's files, the build folder, hidden files and Python caches
+     left out; `ohl plugin hash` prints it) and who set it. Proposed
+     when hosting starts or a line is first served, from what the project
+     names (a library file's or setting's `plugin` value or `plugin:NAME`
+     reference); on the hosting computer the host's own plugins give the
+     versions, on a network a line admin sets them. Changed only by an
+     admin: OHL-Design's People page when hosting, OHL-Server's
+     [Plugins page](../user-guide/ohl-server.md#plugins), `ohl network
+     plugins` (each change in the network's audit). No manifest field and
+     no change of the plugin interface.
+  2. **Checked at every join** (Join a server, Join a network, the
+     command line): the client reports only the plugins the set names,
+     installed and allowed; missing, another version or another hash
+     refuses the join with a message listing each plugin and what to do.
+     A project's admins (a line's rights admin on a network) and
+     browsers join read-only instead, so the set can always be changed;
+     OHL-Server's sign-in is never refused for plugins. Protocol 3 → 4,
+     additive (the protocol refusal's words kept); admin messages 3 → 4.
+  3. **A change of the set** rechecks everyone connected: who no longer
+     matches is made read-only, never disconnected (unconfirmed edits
+     stay in their copy), told why, and writes again once they report
+     matching plugins. An edit naming a plugin outside the set is
+     refused for everyone (*ask an admin to add it first*) — the simpler
+     of the two ways: a second version never enters through an edit.
+  4. **OHL-Design**: the People page lists the set and the user's match;
+     the Plugin manager marks the plugins the joined project requires.
+  5. **Offline**: an offline working set carries the line's set and
+     records the plugins it is opened and bundled with; its return is
+     refused when it was worked on with other plugins.
+  - What it is not: a check that honest programs agree, not a lock
+    against a modified program (a client reports its own plugins).
+  - [User guide](../user-guide/server.md#the-plugin-set),
+    [data model](data-model.md#the-plugin-set-protocol-4).
+
 ## 2026-12-08 (built: the network windows' questions of the help review, as recommended; O17)
 
 - **Decision (2026-12-07):** "go ahead with recommendations" — on
