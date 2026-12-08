@@ -132,7 +132,8 @@ pub struct PoleInfo {
     pub ground_diameter: f64,
     /// At the top, m.
     pub top_diameter: f64,
-    /// Drag factor on the wind pressure.
+    /// Drag factor on the wind pressure the check takes (the pole's, else
+    /// [`ohl_structures_fe::pole::Pole::drag_factor`]).
     pub drag: f64,
     /// The moment capacity at the ground line, N·m.
     pub ground_capacity: f64,
@@ -761,7 +762,7 @@ fn pole_case(
         notes.push(format!(
             "wind on the pole: {:.0} Pa from the case's pressure on all members, × drag {}",
             wind[0].hypot(wind[1]),
-            pole.drag
+            pole.drag_text()
         ));
     }
     // The case's wind on the body: on the pole too, pressure × factor
@@ -782,7 +783,7 @@ fn pole_case(
                         "wind on the pole: wind {} ({}), × drag {}",
                         k + 1,
                         ohl_structure_loads::wind_text(w),
-                        pole.drag
+                        pole.drag_text()
                     ));
                 }
                 None => notes.push(format!(
@@ -1046,7 +1047,7 @@ pub fn analyse_structure_with(
             height: p.height(),
             ground_diameter: p.ground_diameter,
             top_diameter: p.top_diameter,
-            drag: p.drag,
+            drag: p.drag_factor(),
             ground_capacity: p.capacity_at(0.0),
         })
     });

@@ -619,6 +619,10 @@ const LOAD_TIPS: [(&str, &str); 13] = [
     ("note", "Free text"),
 ];
 
+/// The manual's section of Loads › Store the line's cases… (its window's
+/// **user guide ↗**).
+pub const STORE_GUIDE: (&str, &str) = ("user-guide/structure-loads", "store-in-the-structure-file");
+
 impl StructureApp {
     /// The case shown and the arrows, at the top of both panels.
     fn loads_header(&mut self, ui: &mut egui::Ui) {
@@ -2037,6 +2041,7 @@ impl StructureApp {
             .resizable(false)
             .open(&mut open)
             .show(ctx, |ui| {
+                crate::help::guide_button(ui, "Store in the structure file", STORE_GUIDE);
                 ui.label(
                     "The line's cases ticked are written into the structure file as load cases \
                      of given values (a value and direction per point and component): the file \

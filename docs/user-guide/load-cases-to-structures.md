@@ -185,7 +185,7 @@ in OHL-Structure and read its results there.
 
 A value typed over a row whose case was later renamed lands on no row:
 it is **not run**, and the Load table lists it with **Move** to the case
-it belongs to ([OHL-Structure › Load cases](structure-app.md#load-cases)).
+it belongs to ([OHL-Structure › Load cases](structure-loads.md)).
 
 See also: [Load cases](loads.md), [Load cases per
 group](load-cases-per-group.md), [OHL-Structure ›

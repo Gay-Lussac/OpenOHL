@@ -1326,7 +1326,7 @@ pub(crate) fn pole_body_loads(
     if b.wind != [0.0; 2] {
         for k in 0..z.len().saturating_sub(1) {
             let length = z[k + 1] - z[k];
-            let q = pole.drag * pole.diameter_at(0.5 * (z[k] + z[k + 1])) * length;
+            let q = pole.drag_factor() * pole.diameter_at(0.5 * (z[k] + z[k + 1])) * length;
             for node in [k, k + 1] {
                 nodal.push(crate::model::NodalLoad {
                     node,

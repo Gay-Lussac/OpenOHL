@@ -13,7 +13,7 @@ Status: built, in active development (not approved yet)
 (`apps/structure/ohl-structure-loads`). The structure application edits
 the cases in the **Load case editor** and shows the **Load table**
 (Loads menu), and solves the table's cases in its **FE results**
-panel (Results menu) ([The structure application](structure-app.md#load-cases)).
+panel (Results menu) ([The structure application](structure-loads.md)).
 **Open in OHL-Structure…** on a placed structure in the line application
 opens the structure with that place's line values and keeps the values
 typed over its table with it ([Started for a placed
@@ -25,7 +25,7 @@ import and export come later; CSV works today.
 A placed structure gets the line's loads as its **library cases** — the
 cases of its structure groups of the line's load case library, with the
 library's factors, read-only here ([The line's load cases: the
-library](structure-app.md#the-lines-load-cases-the-library); [Load cases
+library](structure-loads.md#the-lines-load-cases-the-library); [Load cases
 per group](load-cases-per-group.md)) — and **nothing else** since
 2026-11-15 (decided: the weather cases once sent unfactored from Line ›
 Criteria › Loads for structures are gone; [How load cases reach a
@@ -282,7 +282,7 @@ theirs is written as its name). Mirror wind turns θ into 180° − θ.
 its length projected on the ground, a vertical member none — down; rows
 of source `snow`, numbered from 5001. The line's load cases with snow on
 the structures give it ([The line's load cases: the
-library](structure-app.md#the-lines-load-cases-the-library)).
+library](structure-loads.md#the-lines-load-cases-the-library)).
 
 ## Convert and Mirror wind
 

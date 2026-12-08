@@ -403,10 +403,10 @@ impl Panel {
 
     /// The page and section of the manual its **user guide ↗** opens
     /// (help pages' pattern § 1), for the table `sheet` it shows (its
-    /// first when none); none: a panel whose help is elsewhere (the views,
-    /// the libraries, the load and result panels, Joint and Member details,
-    /// Weight & quantities with its own intro). Written out as pairs, so
-    /// that `tools/check_doc_links.py` checks each.
+    /// first when none); none: a panel whose help is elsewhere (the 3D
+    /// view, whose tools open their own sections; Weight & quantities with
+    /// its own intro). Written out as pairs, so that
+    /// `tools/check_doc_links.py` checks each.
     pub fn guide(self, sheet: Option<Sheet>) -> Option<(&'static str, &'static str)> {
         let sheet = sheet.or_else(|| self.sheets().first().map(|s| s.0));
         Some(match (self, sheet) {
@@ -435,6 +435,14 @@ impl Panel {
             }
             (Panel::SectionsMaterials, _) => ("user-guide/structure-design", "cross-sections"),
             (Panel::PoleDesign, _) => ("user-guide/structure-design", "pole-design"),
+            (Panel::JointDetails, _) => ("user-guide/structure-joints", "joint-details"),
+            (Panel::MemberDetails, _) => ("user-guide/structure-joints", "member-details"),
+            (Panel::JointView, _) => ("user-guide/structure-joints", "the-detail-view"),
+            (Panel::LoadRecipes, _) => ("user-guide/structure-loads", "load-case-editor"),
+            (Panel::LoadTable, _) => ("user-guide/structure-loads", "load-table"),
+            (Panel::InTheLine, _) => ("user-guide/structure-loads", "line-loads"),
+            (Panel::Results, _) => ("user-guide/structure-results", "fe-results"),
+            (Panel::Libraries, _) => ("user-guide/structure-app", "libraries"),
             _ => return None,
         })
     }

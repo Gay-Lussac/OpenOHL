@@ -434,7 +434,7 @@ fn uniform_pole(elasticity: Option<f64>) -> Pole {
         capacity: Vec::new(),
         elasticity,
         density: 600.0,
-        drag: 1.0,
+        drag: Some(1.0),
         sides: None,
         profile: Vec::new(),
     }

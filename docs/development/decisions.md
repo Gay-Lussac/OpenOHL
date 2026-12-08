@@ -244,6 +244,29 @@ of Parts A, B and C).
      rectangle round the structures (never too little); the window's
      note and the page say so.
 
+## 2026-12-07 (built: OHL-Structure's questions 31–34 of the help review, as recommended)
+
+- **Decision (2026-12-06):** "Unless it's very critical go ahead with
+  recommendations" — on questions 31–34 of the
+  [help review](help-review-2026-12-06.md#from-ohl-structures-model-and-design-windows-batch-s1),
+  built with the joints, loads and results pages (batch S2):
+  1. **A pole's drag when none is given (31, safety).** A round pole
+     takes 1.2, SIA 261:2014 Tableau 72's largest for smooth and slightly
+     rough bars and tubes (the larger where in doubt: the check's
+     pressure is factored and the roughness not known), at every height;
+     a polygonal pole takes 1 and its pole check's result says NOT ON THE
+     SAFE SIDE in full (`Pole::drag_factor`, `Pole::drag_not_safe`; the
+     case's notes say the drag taken). Before, 1 for every pole, not
+     said. A drag given is taken as it is; the example steel pole gives
+     0.8 and is unchanged
+     ([theory](../theory/structures-fe.md#the-poles-drag)).
+  2. **The Strings table's limits (32)**: the hover says OHL-Design's
+     String checks compare them.
+  3. **Empty tables (33)** name the buttons as they are.
+  4. **Continuous members' (?) (34)** says what the theory says: no cut,
+     no shift, no bolts there, never released by the end releases
+     option, the analysis otherwise unchanged.
+
 ## 2026-12-06 (decided: a full review of the help pages; the pattern and the inventory)
 
 - **Decision (2026-12-06):** "I would like to review all the help pages
