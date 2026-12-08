@@ -440,6 +440,18 @@ pub struct LayoutSettings {
     /// by default; it changes nothing while both rules are off (the
     /// default). Off: the turns weighed with the grown plates, as before.
     pub turns_without_growth: bool,
+    /// O44 L34 (question 64, decided 2026-12-07): a joint written with a
+    /// plate grown by [`LayoutSettings::hold_grown_wide`] or
+    /// [`LayoutSettings::short_grown`] is weighed, after the checks after
+    /// writing, against its plan without the two rules — laid out with
+    /// fewer ends, or as many on more plates, it is planned again without
+    /// them (`PlanCtx::no_grown`), and should that then lay out less than
+    /// the rules did, with them again and kept so (never a third try). As
+    /// the run's guards weigh the plates between a built-up member's angles
+    /// (L15, L16), the lap first and decision 31's holding bolts. On by
+    /// default; it changes nothing while both rules are off (the default).
+    /// Off: the growth weighed in the plan only, as before.
+    pub grown_weighed: bool,
     /// O44 L34 (open question 41 (b), its first step): a plate grown for
     /// its holding bolts by [`LayoutSettings::hold_grown_wide`] or
     /// [`LayoutSettings::short_grown`] grows **only as far as its outline
@@ -1055,6 +1067,20 @@ pub struct LayoutSettings {
     /// over the toe. Onto a plate only, as every end astride a gusset. Off:
     /// as before (such an end left, "no single angle").
     pub astride_face: bool,
+    /// O44 L34, question 58 (decided 2026-12-05): **an end whose bolted
+    /// leg's back faces away from the flange's outer face** — off the
+    /// flange by at most 20° (`BACK_INNER_MAX`), leaving the joint over the
+    /// flange's toe, refused on the outer face because its outstanding leg
+    /// points towards the flange (it would stand on the plate) — tried on
+    /// the same flange's **inner** face, where its back faces the flange:
+    /// then by the rules of an end off the flange on that face (a plate
+    /// bent by its few degrees, or welded, in its own plane). Its line lies
+    /// across the flange from where the outer face would put it (a framing
+    /// eccentricity, said in the notes, NOT ON THE SAFE SIDE where the
+    /// codes' rules for angles bolted by one leg do not cover it). **Off by
+    /// default** (theory page: measured). Off: the files the same byte for
+    /// byte.
+    pub back_to_inner_face: bool,
     /// O44 L34, question 60 (decided 2026-12-05, built 2026-12-07): **a
     /// plate bent by an end's few degrees on a built-up member's angle**.
     /// A plate on the outer face of an angle of a built-up member that
@@ -1333,6 +1359,7 @@ impl Default for LayoutSettings {
             hold_grown_wide: false,
             short_grown: false,
             turns_without_growth: true,
+            grown_weighed: true,
             grown_clear: false,
             as_drawn: true,
             partner_bolts: true,
@@ -1395,6 +1422,7 @@ impl Default for LayoutSettings {
             bent_built_up: true,
             astride_face: true,
             tilted_built_up_holds: true,
+            back_to_inner_face: false,
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,
             pull_flat: PULL_FLAT_START,
@@ -1436,11 +1464,13 @@ impl LayoutSettings {
             hold_grown_wide: false,
             short_grown: false,
             turns_without_growth: false,
+            grown_weighed: false,
             grown_clear: false,
             gusset_practice: false,
             bent_built_up: false,
             astride_face: false,
             tilted_built_up_holds: false,
+            back_to_inner_face: false,
             plate_free_ratio: 0.0,
             plate_least: 0.0,
             own_plane_welded: true,
@@ -2114,6 +2144,10 @@ struct Strip {
     /// far of that its own line runs out of the flange's face, degrees.
     pulled: Option<f64>,
     pulled_axis: f64,
+    /// (O44 L34, question 58, [`LayoutSettings::back_to_inner_face`]) Off
+    /// the flange and seated on its inner face because its leg's back faces
+    /// away from the outer face.
+    back_in: bool,
     /// Its plane in 3D, from the work point: the face it lies on (a point
     /// on the heel line), out of the steel, along what it bolts onto,
     /// across the flange; the heel (the plane's 2D origin).
@@ -3740,6 +3774,12 @@ pub(crate) fn clear_reach(reach: f64, mut clear: impl FnMut(f64) -> bool) -> Opt
 /// (O44 L34, [`LayoutSettings::grown_clear`]) Said where a plate grown by
 /// question 41 (b)'s two rules finds no way along its member that stays
 /// clear.
+/// (O44 L34, question 64) Said in a plan wherever a plate is grown along
+/// the member it lies on for its holding bolts (laid out or refused so):
+/// the run's guard on the growth of question 41 (b)'s two rules weighs
+/// only such joints ([`LayoutSettings::grown_weighed`]).
+pub(crate) const GROWN_NOTE: &str = "grown along";
+
 pub const GROWN_NOT_CLEAR: &str = "grown only where its outline stays clear, L34 question 41 (b)";
 
 /// [`hold_flat`] with the plate as planned, or (`grow`) grown along the
@@ -4642,6 +4682,11 @@ pub(crate) struct PlanCtx {
     /// on such a plate running into another part after writing, a plate
     /// found held by nothing as written).
     pub no_built: bool,
+    /// Planned without the growth of question 41 (b)'s two rules (O44 L34,
+    /// question 64, [`LayoutSettings::grown_weighed`]): the run's guard
+    /// found the joint laid out with fewer ends after writing with a plate
+    /// grown by them than without, or as many on more plates.
+    pub no_grown: bool,
     /// (O44 L34, decision 23) Member → (thickness, m; why): the plate that
     /// member's end lies on is at least that thick — asked by the checks
     /// with the load cases' forces after a run
@@ -4772,8 +4817,12 @@ fn plan_joint_ctx_work(
     // (L34, decision 31) Without the holding bolts of a plate on a
     // built-up member's angle.
     let built_off = ctx.no_built && s.built_up_holds;
-    let s = if l11_off || between_off || level_off || lap_off || built_off {
+    // (L34, question 64) Without the growth of question 41 (b)'s two rules.
+    let grown_off = ctx.no_grown && (s.hold_grown_wide || s.short_grown);
+    let s = if l11_off || between_off || level_off || lap_off || built_off || grown_off {
         plain = LayoutSettings {
+            hold_grown_wide: s.hold_grown_wide && !grown_off,
+            short_grown: s.short_grown && !grown_off,
             lap_first: s.lap_first && !lap_off,
             built_up_holds: s.built_up_holds && !built_off,
             plate_shift: s.plate_shift && !l11_off,
@@ -4923,6 +4972,22 @@ fn plan_joint_searched(
                     x.push_str(why);
                 }
             }
+            plan = p1;
+            direct = d1;
+        }
+    }
+    // (L34, question 58) The ends seated on a flange's inner face, their
+    // backs facing it, kept only where the plan lays out more ends, or as
+    // many on fewer plates, than without them (only where an end was so
+    // seated); on a tie the plan without — such a seat is not on the safe
+    // side.
+    if s.back_to_inner_face && plan.notes.iter().any(|n| n.contains(BACK_INNER_NOTE)) {
+        let s1 = LayoutSettings {
+            back_to_inner_face: false,
+            ..s.clone()
+        };
+        let (p1, d1) = once(&s1);
+        if !better(&plan, &p1) {
             plan = p1;
             direct = d1;
         }
@@ -5600,16 +5665,47 @@ fn plan_avoiding(
             ));
         }
         let who = (others.as_slice(), except);
-        let strip =
-            strip_of(j, a, host, s, edge, who, off, false, between, FLAT_OFF).or_else(|e| {
+        let no_gap = between.is_none();
+        let strip = strip_of(j, a, host, s, edge, who, off, false, between, FLAT_OFF)
+            .or_else(|e| {
                 if off.is_some() {
                     strip_of(j, a, host, s, edge, who, off, true, None, FLAT_OFF).map_err(|_| e)
                 } else {
                     Err(e)
                 }
+            })
+            // (O44 L34, question 58) Neither flange takes it as it lies:
+            // the inner face where its leg's back faces away from the
+            // outer face (the first refusal said where this fails too).
+            .or_else(|e| {
+                if off.is_some() && s.back_to_inner_face && no_gap {
+                    strip_with(j, a, host, s, edge, who, off, false, None, FLAT_OFF, true)
+                        .map_err(|_| e)
+                } else {
+                    Err(e)
+                }
             });
         match strip {
-            Ok(x) => strips.push(x),
+            Ok(x) => {
+                if x.back_in {
+                    plan.notes.push(format!(
+                        "{}: {BACK_INNER_NOTE} of {} (its bolted leg {:.0}° off the flange, its back \
+                         away from the outer face; question 58) — its line lies across the flange \
+                         from where the outer face would put it: NOT ON THE SAFE SIDE — left out: \
+                         that framing eccentricity, in the analysis (the member's line as the model \
+                         has it) and in the codes' rules for angles bolted by one leg where they do \
+                         not cover an end on a plate out of the flange's plane; why it can be \
+                         unsafe: the bending it adds to the end and to {} is not checked; what \
+                         makes it safe: the joint checked with its eccentricities (calculation \
+                         level 4, the joint details on) or the end laid out by hand",
+                        a.member,
+                        host.member,
+                        off.unwrap_or(0.0),
+                        host.member
+                    ));
+                }
+                strips.push(x)
+            }
             Err(e) => {
                 let why = match off {
                     Some(deg) => format!(
@@ -9530,6 +9626,28 @@ fn strip_of(
     host: &Arrival,
     s: &LayoutSettings,
     edge: EdgeRule<'_>,
+    who: (&[&str], &BTreeMap<String, String>),
+    tilt: Option<f64>,
+    other: bool,
+    between: Option<(crate::joints::HostFlange, f64, bool)>,
+    flat_max: f64,
+) -> Result<Strip, String> {
+    strip_with(
+        j, a, host, s, edge, who, tilt, other, between, flat_max, false,
+    )
+}
+
+/// [`strip_of`]; `back_ok`: (O44 L34, question 58,
+/// [`LayoutSettings::back_to_inner_face`]) an end off the flange whose leg's
+/// back faces away from the outer face may be seated on the inner face —
+/// asked only after both flanges refused it as it lies.
+#[allow(clippy::too_many_arguments)]
+fn strip_with(
+    j: &JointDetail,
+    a: &Arrival,
+    host: &Arrival,
+    s: &LayoutSettings,
+    edge: EdgeRule<'_>,
     // The members not laid out here, and of those the ones left for a hand
     // detail by the run's rounds (their hand detail places their bolts).
     (others, except): (&[&str], &BTreeMap<String, String>),
@@ -9542,6 +9660,7 @@ fn strip_of(
     // on it, degrees: the flatness ([`FLAT_OFF`]); for an end pulled in
     // flat (L34, [`LayoutSettings::pull_flat`]) that angle.
     flat_max: f64,
+    back_ok: bool,
 ) -> Result<Strip, String> {
     let p = a.profile.as_ref().expect("checked");
     let g = p.angle.expect("checked");
@@ -9563,7 +9682,18 @@ fn strip_of(
     // ([`crate::joints::seat_face`]; before: as it sat on what it bolted
     // onto while planning — for an end naming nothing, the joint's leg
     // worked out, not always this host).
+    // (O44 L34, question 58, [`LayoutSettings::back_to_inner_face`]) Off the
+    // flange by at most [`BACK_INNER_MAX`], its leg's back away from the
+    // outer face, its axis not behind it, leaving over the toe: on the
+    // inner face, where its back faces the flange.
+    let back_in = back_ok
+        && s.back_to_inner_face
+        && tilt.is_some_and(|deg| deg <= BACK_INNER_MAX)
+        && behind >= -sin_flat
+        && dot(nb, f.out) < 0.0
+        && dot(a.direction, f.across) > 1e-6;
     let inside = match tilt {
+        _ if back_in => true,
         None if between.is_some() => false,
         None if s.seat_as_drawn => {
             crate::joints::seat_face(a, host).or(a.sits.value) == Some(Face::Inside)
@@ -9971,6 +10101,7 @@ fn strip_of(
         tilted,
         pulled: None,
         pulled_axis: 0.0,
+        back_in,
         inside,
         obstacles,
         partners,
@@ -10221,6 +10352,17 @@ fn concentric_of(x: &Strip) -> f64 {
 /// plate would stand nearly square to the flat one and the member high
 /// over the flange. A starting value of the program's, not a standard's.
 pub const TILT_MAX: f64 = 75.0;
+
+/// (O44 L34, question 58, [`LayoutSettings::back_to_inner_face`]) The most an
+/// end whose leg's back faces away from the flange's outer face may lie off
+/// the flange to be tried on its inner face, degrees: the program's bound
+/// (the recommendation's), not a standard's.
+pub const BACK_INNER_MAX: f64 = 20.0;
+
+/// (O44 L34, question 58) Said of an end seated on a flange's inner face by
+/// [`LayoutSettings::back_to_inner_face`].
+pub(crate) const BACK_INNER_NOTE: &str =
+    "seated on the inner face, its leg's back facing the flange";
 
 /// A plate in a member's own plane where it is (from the work point, m).
 #[derive(Debug, Clone)]
