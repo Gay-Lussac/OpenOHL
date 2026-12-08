@@ -8075,6 +8075,35 @@ only where it helps):
       build: the bent plate's far flat turned about its bend line by the
       end's few degrees (the bend made by 90° less them), the bend's angle
       written and drawn as the plate's, the end bolted flat on it.
+
+      **Built (first form) and measured 2026-12-08, off**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-bent-plates-far-flat-turned-into-the-ends-own-plane-question-59-first-form);
+      `LayoutSettings::tilted_over_heel`, **off by default**;
+      `--tilted-over-heel`): an end at most 10° off, its bolted leg holding
+      the direction of what it bolts onto within 1°, onto the plate bent
+      round the other leg with its far flat in the end's own plane as drawn,
+      the bend line where the two flats' middle planes meet; no file
+      format change (`[plate.bend]` holds any angle, each flat its own
+      outline). Measured on the eight private towers against the defaults
+      in one sitting: joints whole 4 135 → 4 129 (none gained, **6 lost**),
+      34 joints better and 49 worse, processor time 5.0 % less; **no end**
+      laid out on a turned flat — refused because the end's plane as drawn
+      passes above the corner of the angle (60 ends), the other leg's face
+      holds a plate already (121), no room for the holding bolts (45). Off
+      (open question 66).
+  66. **The turned flat about the bent plate's own bend line?** (asked
+      2026-12-08.) Question 59's first form lays the far flat in the end's
+      own plane as drawn; that plane often passes above the angle's corner
+      or far from the flange's inner face, and no end is laid out.
+      **Open — Recommended:** the far flat turned about the bend line of
+      the plate as it is bent today (its flat in the flange's inner face's
+      plane, J2b), the end moved square onto it as every end on a bent
+      plate is drawn, its bolts placed on the flat by their own distances
+      along it (read across the bend from the end as drawn, the pull-back
+      checked there); the flat on the other leg merged into a plate the
+      ends there lie on, as the bent plate's flat is today; behind the same
+      setting, measured. Expected: up to 77 joints whole (the count of
+      2026-12-05); the 6 lost joints traced first.
   60. **A plate bent by an end's few degrees on a built-up member's
       angle.** 186 ends, the only cause at 59 joints: the plate bent by
       as much as the end lies off would lie on a built-up member, and a

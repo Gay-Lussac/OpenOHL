@@ -2812,3 +2812,50 @@ fn the_seat_on_the_inner_face_is_weighed_by_the_runs_guard() {
         whole(&off)
     );
 }
+
+/// (O44 L34, question 59, [`LayoutSettings::tilted_over_heel`]) An end a
+/// few degrees off on a flange's inner face, leaving over the heel, onto
+/// the plate bent round the other leg with its far flat turned into the
+/// end's own plane: off by default; with it on the invented tower is laid
+/// out the same run after run, every end so laid out is said NOT ON THE
+/// SAFE SIDE, and its plate's bend is the right angle and the end's few
+/// degrees (at most [`crate::joint_layout::TURNED_OVER_MAX`]) — printed:
+/// how many.
+#[test]
+fn an_end_a_few_degrees_off_over_the_heel_goes_onto_a_turned_flat() {
+    assert!(!LayoutSettings::default().tilted_over_heel);
+    let text = tall();
+    let on = LayoutSettings {
+        tilted_over_heel: true,
+        ..settings()
+    };
+    let r = run(&text, &on, None, false);
+    assert_eq!(run(&text, &on, None, false).text, r.text);
+    let mut turned = 0;
+    for o in &r.joints {
+        for n in o
+            .plan
+            .notes
+            .iter()
+            .filter(|n| n.contains(crate::joint_layout::TURNED_OVER_NOTE))
+        {
+            assert!(n.contains("NOT ON THE SAFE SIDE"), "{n}");
+            turned += 1;
+            let m = n.split(':').next().unwrap_or_default();
+            let bend = o
+                .plan
+                .plates
+                .iter()
+                .filter(|p| p.members.iter().any(|x| x == m))
+                .find_map(|p| p.own.as_ref().and_then(|w| w.bend.as_ref()))
+                .expect("its plate is bent");
+            assert!(
+                (bend.angle - 90.0).abs() <= crate::joint_layout::TURNED_OVER_MAX + 1e-6,
+                "{}: bent by {}",
+                o.joint,
+                bend.angle
+            );
+        }
+    }
+    eprintln!("tilted_over_heel on the invented tower: {turned} end(s) on a turned flat");
+}

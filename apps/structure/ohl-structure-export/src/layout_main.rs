@@ -261,6 +261,13 @@ struct RunArgs {
     /// planned again without the seat where that lays out more).
     #[arg(long)]
     back_in_unweighed: bool,
+    /// O44 L34 (question 59; measured, off by default): an end at most 10°
+    /// off on a flange's inner face, leaving over the heel, its bolted leg
+    /// holding the direction of what it bolts onto within 1°, goes onto the
+    /// plate bent round the other leg with the far flat turned into its own
+    /// plane (said NOT ON THE SAFE SIDE for the twist left).
+    #[arg(long)]
+    tilted_over_heel: bool,
     /// O44 L34 (measured, off by default): a plate grown along the member
     /// it lies on for its holding bolts may be wider than the plate as
     /// planned where the bolts are — past the flange's heel on an outer
@@ -440,6 +447,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         tilted_built_up_holds: !a.no_tilted_built_up_holds,
         back_to_inner_face: !a.no_back_to_inner_face,
         back_in_weighed: !a.back_in_unweighed,
+        tilted_over_heel: a.tilted_over_heel,
         hold_grown_wide: a.hold_grown_wide,
         short_grown: a.short_grown,
         turns_without_growth: !a.turns_with_growth,

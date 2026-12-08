@@ -761,7 +761,12 @@ of Parts A, B and C).
     (open question 65: a run guard for the seat). 59 counted (1 196 ends
     at most 10° off at 766 joints), not built yet. **On by default since
     2026-12-08, 58** (question 65: the plan's leak fixed, the run's guard
-    built; joints whole 4 122 → 4 135, none lost).
+    built; joints whole 4 122 → 4 135, none lost). **Built 2026-12-08,
+    59, first form** (`LayoutSettings::tilted_over_heel`): the bent
+    plate's far flat in the end's own plane as drawn. Measured on the
+    eight private towers: joints whole 4 135 → 4 129 (none gained, 6
+    lost), no end laid out on a turned flat — **off by default** (open
+    question 66: the flat turned about the plate's own bend line).
   - **57 and 61** — not built (counted: 2 joints and none).
   - **A speed part next (L35)**, before 41 (b) and 58 to 60: the run
     profiled first, the joints in detail kept in memory between rounds
