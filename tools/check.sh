@@ -7,7 +7,8 @@
 # keeps `main` green). Runs what CI runs, stopping at the first failure:
 # formatting, both clippy runs, the WebAssembly plugins the tests need,
 # every test (plugin and GPU tests required, not skipped), rustdoc, the
-# book, the documentation links, the validation benchmarks, every plugin
+# book, the documentation links, the book's table of contents (every page
+# once, the manual's parts in order), the validation benchmarks, every plugin
 # checked (`ohl plugin check`) and a plugin of every kind built from its
 # template. Prints one
 # line per step (`fmt-ok`, `clippy1-ok`, …, `218 cases: 218 passed, 0
@@ -136,6 +137,11 @@ fi
 RUSTDOCFLAGS="-D warnings" $C doc -q --no-deps --workspace --exclude ohl-py && ok doc-ok || { echo doc-FAILED; exit 1; }
 mdbook build > /dev/null 2>&1 && ok mdbook-ok || { echo mdbook-FAILED; exit 1; }
 python3 -I tools/check_doc_links.py > /dev/null && ok links-ok || { echo links-FAILED; exit 1; }
+python3 -I tools/check_summary.py > /dev/null && ok summary-ok || {
+    python3 -I tools/check_summary.py | head -30
+    echo summary-FAILED
+    exit 1
+}
 python3 -I tools/check_svg_labels.py docs/images | tail -1 | grep -q ' 0 labels' && ok drawing-labels-ok || {
     python3 -I tools/check_svg_labels.py docs/images | head -30
     echo drawing-labels-FAILED
