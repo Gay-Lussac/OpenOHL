@@ -697,26 +697,37 @@ target typed in the Sections table).
     readout says "to the axis of …", with a hover text that the
     clearances are the checks' and that the LiDAR ground is its lowest
     points.
+    **Answered:** Decision (2026-12-07), as recommended — built
+    2026-12-07 ([Cross-section › The panel](../user-guide/cross-section.md#the-panel),
+    [theory](../theory/drawings.md#the-cross-section)).
 25. **The Phase plan window's intro is stale.** It still describes each
     structure's figure seen along the line with "arrangement unchanged"
     between; the drawing is tracks and columns. The page says so under
     *What is not there yet*. *Recommendation*: the intro rewritten to the
     tracks and columns (a text change in `plans_window.rs`).
+    **Answered:** Decision (2026-12-07), as recommended — built
+    2026-12-07.
 26. **A plan set ignores the plan windows' *Under it* ticks.** Its route
     and situation plans always draw the project's drawings, the
     orthophotos and the corridor. The page says so. *Recommendation*:
     keep it (a set is the full submission) and say it in the Plan set
     window's intro.
+    **Answered:** Decision (2026-12-07), as recommended — built
+    2026-12-07.
 27. **The optimised paper's note in Profile sheets** says "the fewest
     warnings, then the least paper (fuller sheets), then the fewest
     sheets"; the ranking (`ohl_drawing::paper`) takes the least empty
     paper in the panels before the least paper, as the page and the
     theory say. *Recommendation*: the window's note names the four steps
     in the ranking's order.
+    **Answered:** Decision (2026-12-07), as recommended — built
+    2026-12-07 (with the fifth, the smallest largest sheet).
 28. **A hover text with a gap.** The hover text of *lines below the
     lowest conductor (the project's ground rules)* has a run of spaces in
     the middle (a line break in the string without its `\`).
     *Recommendation*: fix the string.
+    **Answered:** Decision (2026-12-07), as recommended — fixed
+    2026-12-07.
 29. **The weather cases a plan submission asks for are not chosen by
     themselves.** The longitudinal profile is to show the top conductor
     at its least sag and the lowest at its largest sag (ESTI No. 235,
@@ -724,6 +735,9 @@ target typed in the Sections table).
     per circuit. *Recommendation*: a preset *Plan submission* in the
     weather-case choice that takes the least-sag case for the top
     conductor and the largest-sag case for the lowest, said on the sheet.
+    **Answered:** Decision (2026-12-07), as recommended — built
+    2026-12-07 ([Profile sheets › Plan submission](../user-guide/profile-sheets.md#plan-submission),
+    [theory](../theory/drawings.md#the-weather-cases-of-a-plan-submission)).
 30. **Sources of the paper sizes.** ISO 216 (A sizes) and ISO 5457
     (drawing sheets, frames) are not in the reference library: the
     theory gives the sizes without a section or page. *Recommendation*:

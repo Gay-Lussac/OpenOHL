@@ -24,8 +24,9 @@
 //! brings its panel forward.
 //!
 //! The hover readouts are where the pointer's ray meets the plane:
-//! offset, height, height above the ground and the distance to the
-//! nearest conductor crossing the plane ([`contents`]). The ground for
+//! offset, height, height above the ground and the distance to the axis
+//! of the nearest conductor crossing the plane ([`contents`]), with a
+//! hover text that they are not clearances ([`readout_hover`]). The ground for
 //! that comes from the ground surface cut by the plane, else from the
 //! LiDAR points of the slab, found on a grid index of the points loaded
 //! ([`PointGrid`]): only the cells meeting the slab are looked at.
@@ -441,6 +442,9 @@ pub struct Slab {
     pub ground: Vec<Vec<[f64; 2]>>,
     /// Where the ground comes from, in words.
     pub ground_from: String,
+    /// The ground is the LiDAR ground (the lowest ground point of every
+    /// half metre across), not a surface.
+    pub ground_lidar: bool,
     /// How many points the query looked at (those of the cells meeting
     /// the slab).
     pub tested: usize,
@@ -593,6 +597,7 @@ pub fn slab(model: &Model, grid: &PointGrid, plane: &Plane, depth: f64, width: f
             out.ground.push(run);
         }
         out.ground_from = "the LiDAR ground (lowest point every 0.5 m)".into();
+        out.ground_lidar = true;
     }
     out
 }
@@ -627,6 +632,46 @@ pub struct Readout {
     /// The nearest conductor where it crosses the plane: its label and
     /// the distance in the plane, m.
     pub nearest: Option<(String, f64)>,
+}
+
+impl Readout {
+    /// The readout as the panel writes it: the distance to a wire is to
+    /// its axis (help review, question 24).
+    pub fn text(&self) -> String {
+        let side = if self.offset < 0.0 { "left" } else { "right" };
+        let mut s = format!(
+            "in the plane: offset {:.2} m {side}, height {:.2} m",
+            self.offset.abs(),
+            self.height
+        );
+        if let Some(g) = self.above_ground {
+            s += &format!(", {g:.2} m above the ground");
+        }
+        if let Some((label, d)) = &self.nearest {
+            s += &format!(", {d:.2} m to the axis of {label}");
+        }
+        s
+    }
+}
+
+/// The readout's hover text: for looking, not clearances (NOT ON THE
+/// SAFE SIDE when read as one: the theory's *The cross-section*); the
+/// clearances are the checks'; a LiDAR ground (`lidar`) is its lowest
+/// points.
+pub fn readout_hover(lidar: bool) -> String {
+    let mut s = String::from(
+        "For looking, not a clearance (NOT ON THE SAFE SIDE read as one): the distance is in the \
+         plane to the wire's axis where it crosses the plane — its radius and a bundle's spread \
+         not deducted, a wire nearer just off the plane not counted. The clearances are the \
+         checks': Checks › Ground clearances › Vertical clearances and Radial clearances (to \
+         the wire's surface, along the whole span), Checks › Wire clearances.",
+    );
+    if lidar {
+        s += " The ground here is the LiDAR ground: the lowest ground point of every 0.5 m \
+              across, so the height above it can be larger than above the ground points over \
+              it, by up to their spread.";
+    }
+    s
 }
 
 /// What the slab was made for: the plane, depth, width (bits), the
@@ -1380,18 +1425,17 @@ fn panel_ui(
             }
         ),
     };
+    // Writes `s` at `at` on a dark ground; where it is drawn.
     let text = |at: egui::Pos2, s: String, size: f32, gray: u8| {
         let galley = painter.layout_no_wrap(
             s,
             egui::FontId::proportional(size),
             egui::Color32::from_gray(gray),
         );
-        painter.rect_filled(
-            egui::Rect::from_min_size(at, galley.size()).expand(2.0),
-            2.0,
-            egui::Color32::from_black_alpha(150),
-        );
+        let drawn = egui::Rect::from_min_size(at, galley.size());
+        painter.rect_filled(drawn.expand(2.0), 2.0, egui::Color32::from_black_alpha(150));
         painter.galley(at, galley, egui::Color32::from_gray(gray));
+        drawn
     };
     text(
         rect.left_top() + egui::vec2(8.0, 6.0),
@@ -1447,19 +1491,16 @@ fn panel_ui(
         })
     });
     if let Some(r) = &view.readout {
-        let side = if r.offset < 0.0 { "left" } else { "right" };
-        let mut s = format!(
-            "in the plane: offset {:.2} m {side}, height {:.2} m",
-            r.offset.abs(),
-            r.height
-        );
-        if let Some(g) = r.above_ground {
-            s += &format!(", {g:.2} m above the ground");
-        }
-        if let Some((label, d)) = &r.nearest {
-            s += &format!(", {d:.2} m to {label}");
-        }
-        text(rect.left_bottom() + egui::vec2(8.0, -22.0), s, 11.5, 220);
+        let at = rect.left_bottom() + egui::vec2(8.0, -22.0);
+        let drawn = text(at, r.text(), 11.5, 220);
+        // Its hover text: to the axis, not a clearance; the ground's
+        // lowest points (help review, question 24).
+        ui.interact(
+            drawn.expand(2.0),
+            ui.id().with("xsection-readout"),
+            egui::Sense::hover(),
+        )
+        .on_hover_text(readout_hover(slab.ground_lidar));
     }
     used
 }

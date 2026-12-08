@@ -483,9 +483,16 @@ impl PlansWindow {
             else {
                 return Vec::new();
             };
-            let mut v = crate::drawings::SheetCases::of(model, &t, &drawings.sheet.circuit_cases)
-                .map(|p| p.needed())
-                .unwrap_or_default();
+            // The preset Plan submission is the profile's (the sheets of a
+            // set), not the plans'.
+            let mut v = crate::drawings::SheetCases::of(
+                model,
+                &t,
+                &drawings.sheet.circuit_cases,
+                sheets && drawings.sheet.plan_submission,
+            )
+            .map(|p| p.needed())
+            .unwrap_or_default();
             if sheets {
                 v.extend(crate::drawings::still_wanted(
                     model,
@@ -560,7 +567,9 @@ impl PlansWindow {
                 if self.set_mode {
                     "Several drawings in one go, as a plugin's plan set lists them: each with \
                      its plan's own template (the profile sheets with Profile sheets'), the set's \
-                     when it names one."
+                     when it names one. A set is the full submission: its route and situation \
+                     plans always draw the project's drawings, the orthophotos and the corridor \
+                     (the plan windows' Under it ticks are not read)."
                 } else {
                     match self.kind {
                         PlanKind::Route => {
@@ -575,9 +584,11 @@ impl PlansWindow {
                              parcels and their numbers) and orthophotos."
                         }
                         PlanKind::Phase => {
-                            "Each structure's figure seen along the line, every wire labelled \
-                             with its circuit (numbered, a key) and phase — only where the \
-                             arrangement changes; between, \"arrangement unchanged\"."
+                            "A schematic of the line's wires: each wire a track along the page \
+                             at its place across the line, in its circuit's colour; a column per \
+                             run of structures with the same arrangement, the tracks crossing \
+                             where the phases change places; at the ends each track's phase, \
+                             circuit and conductors, and the circuits' table under it."
                         }
                     }
                 },

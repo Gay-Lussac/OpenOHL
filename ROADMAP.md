@@ -1414,6 +1414,21 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   *median* for a ground the checks use (the lowest point per cell stays
   the default, said NOT ON THE SAFE SIDE); reading a LandXML file's own
   coordinate system (`CoordinateSystem`) instead of the warning.
+- **U17. Drawing windows' points of the help review** (questions 24–29
+  of batch D5b; decided 2026-12-06 as recommended). *Done 2026-12-07
+  (built, in active development, not approved yet):* the cross-section's
+  readout says *to the axis of …* and its hover text that it is no
+  clearance (the checks' are), and that a LiDAR ground is its lowest
+  points; the Phase plan window's intro describes the tracks and columns;
+  the Plan set window's intro says a set always draws the drawings,
+  orthophotos and corridor; the optimised paper's note names the
+  ranking's steps in order; the hover text of the lines below the lowest
+  conductor without its gap; the preset **Plan submission** of the
+  Profile sheets' weather cases (the top wires at their least sag, the
+  others at their largest, ESTI No. 235, 2.2.2 a)), said on the sheet.
+  **Left:** the preset on the command line (a template's `[cases]`
+  value); question 30 (the paper sizes' sources, ISO 216 and ISO 5457,
+  to add to the reference library).
 - *Done and taken out:* U10, named terrain surfaces in the thermal limit
   (2026-10-23); U12, the old `ols` names no longer read (2026-10-26; the
   on-disk and protocol names `ols_meta`, ALPN `ols/2` and the storage ids

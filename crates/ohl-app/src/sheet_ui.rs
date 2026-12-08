@@ -92,6 +92,12 @@ pub struct SheetChoice {
     /// `[cases]` (2026-10-23).
     #[serde(default)]
     pub circuit_cases: std::collections::BTreeMap<String, CircuitCases>,
+    /// The preset *Plan submission* of the weather cases drawn: the top
+    /// wires at their least sag, the others at their largest, over
+    /// `circuit_cases`' drawn cases (the profile sheets only;
+    /// [`crate::drawings::plan_submission`]; 2026-12-07).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub plan_submission: bool,
     /// The project's drawings (DXF) under the plan, on or off (none: as
     /// the template's `[plan_background] drawings` says).
     pub background_drawings: Option<bool>,
@@ -338,6 +344,7 @@ impl Default for SheetChoice {
             elevation_stick: None,
             lidar_classes: None,
             circuit_cases: Default::default(),
+            plan_submission: false,
             background_drawings: None,
             background_photo: None,
             key_map_drawings: None,
