@@ -558,13 +558,65 @@ fn practice_fields(
                         )
                         .changed();
                     if a || b {
-                        if on {
-                            p.classes.entry(class.to_owned()).or_default().bolt_count = Some(n);
-                        } else {
+                        let c = p.classes.entry(class.to_owned()).or_default();
+                        c.bolt_count = on.then_some(n);
+                        if c.is_empty() {
                             p.classes.remove(class);
                         }
                     }
                 });
+                ui.end_row();
+            }
+        });
+    // (O49 question 11) The member sizer's values: no effect on the layout.
+    heading(ui, "6. Member sizing", effect("sizing.longest_piece"));
+    egui::Grid::new("practice-sizing")
+        .num_columns(2)
+        .show(ui, |ui| {
+            label(
+                ui,
+                "Longest piece of a leg (m)",
+                effect("sizing.longest_piece"),
+            );
+            ui.horizontal(|ui| {
+                let mut on = p.longest_piece.is_some();
+                let mut l = p.longest_piece.unwrap_or(12.0);
+                let a = ui.checkbox(&mut on, "own").changed();
+                let b = ui
+                    .add_enabled(
+                        on,
+                        egui::DragValue::new(&mut l)
+                            .range(
+                                practice::LONGEST_PIECE_RANGE.0..=practice::LONGEST_PIECE_RANGE.1,
+                            )
+                            .speed(0.1)
+                            .suffix(" m"),
+                    )
+                    .changed();
+                if a || b {
+                    p.longest_piece = on.then_some(l);
+                }
+            });
+            ui.end_row();
+            for class in practice::STEEL_CLASSES {
+                label(ui, &format!("Steel for {class}"), effect("classes"));
+                let now = p.classes.get(class).and_then(|c| c.steel.clone());
+                let mut text = now.clone().unwrap_or_default();
+                if ui
+                    .add(
+                        egui::TextEdit::singleline(&mut text)
+                            .hint_text("the default family's steel")
+                            .desired_width(160.0),
+                    )
+                    .changed()
+                {
+                    let c = p.classes.entry(class.to_owned()).or_default();
+                    let t = text.trim();
+                    c.steel = (!t.is_empty()).then(|| t.to_owned());
+                    if c.is_empty() {
+                        p.classes.remove(class);
+                    }
+                }
                 ui.end_row();
             }
         });

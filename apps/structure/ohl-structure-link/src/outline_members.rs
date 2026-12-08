@@ -1166,15 +1166,42 @@ pub fn create(
     }
     progress("the roles and the groups");
     let roles = roles(t);
+    // The detailing practice's values for the sizer (O49 question 11): the
+    // longest piece and the steel per class, where the settings give none
+    // (the command line and the window win).
+    let practice =
+        crate::joint_fit::practice_for(t.layout_practice.as_ref(), input.text, input.dir)
+            .0
+            .map(|p| p.practice);
+    let (longest, longest_from_practice) = match (s.longest_piece, &practice) {
+        (Some(l), _) => (Some(l), false),
+        (None, Some(p)) => (p.longest_piece, p.longest_piece.is_some()),
+        (None, None) => (None, false),
+    };
     let (proposed, splices) = if s.propose_groups {
-        proposed_groups_with(t, &roles, s.longest_piece)
+        proposed_groups_with(t, &roles, longest)
     } else {
         (BTreeMap::new(), Splices::default())
     };
     let default = default_family(input.sections);
+    let practice_steel = |r: Role| -> Option<&str> {
+        s.families[r.place()]
+            .is_none()
+            .then(|| practice.as_ref().and_then(|p| p.steel_of(r.class())))
+            .flatten()
+    };
     let family_of = |r: Role| -> Result<Family, String> {
         s.families[r.place()]
             .clone()
+            .or_else(|| {
+                practice_steel(r).map(|m| Family {
+                    shape: default
+                        .as_ref()
+                        .map_or(DEFAULT_SHAPE, |d| d.shape.as_str())
+                        .to_owned(),
+                    material: Some(m.to_owned()),
+                })
+            })
             .or_else(|| default.clone())
             .ok_or_else(|| {
                 "the section library has no section with a known mass (a material with a \
@@ -1688,11 +1715,16 @@ pub fn create(
     let groups_effect = if s.propose_groups {
         format!(
             "{} group(s) proposed for {} member(s) without a group (the same role; pieces in \
-             line within 1° one part; mirror images about x and y one group){}; {} group(s) of \
-             the file kept",
+             line within 1° one part; mirror images about x and y one group){}{}; {} group(s) \
+             of the file kept",
             n_proposed.len(),
             proposed.len(),
             splice_words(&splices),
+            if longest_from_practice {
+                " (the longest piece the detailing practice's)"
+            } else {
+                ""
+            },
             created.iter().filter(|g| !g.proposed).count()
         )
     } else {
@@ -1802,7 +1834,16 @@ pub fn create(
             let n =
                 sizing::family_candidates(input.sections, &(f.shape.clone(), f.material.clone()))
                     .len();
-            format!("{}s: {} ({n} section(s))", r.as_str(), f.words())
+            format!(
+                "{}s: {} ({n} section(s){})",
+                r.as_str(),
+                f.words(),
+                if practice_steel(r).is_some() {
+                    "; the detailing practice's steel"
+                } else {
+                    ""
+                }
+            )
         })
         .collect::<Vec<_>>()
         .join("; ");

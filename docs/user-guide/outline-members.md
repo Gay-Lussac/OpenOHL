@@ -175,9 +175,20 @@ longer than that is split into groups at its joints, from the foot up —
 each piece as long as it can be in whole members —, so the upper legs
 can be lighter. The notes say how many leg runs were split into how many
 pieces, and name a leg member longer than the bar on its own (a piece by
-itself: a splice within it needs a joint there). Only on the command
-line for now; the window and the detailing practice will take it once
-its place in the practice is decided.
+itself: a splice within it needs a joint there).
+
+**From the detailing practice** (2026-12-09, O49 question 11): the
+structure's [detailing practice](detailing-practice.md) may give the
+longest piece (`[layout_practice.sizing] longest_piece`) and a steel per
+member class (`[layout_practice.classes.<class>] steel`, for `leg`,
+`bracing` and `redundant`); the window and the command line then take
+them without a setting of their own, and the notes say so ("the longest
+piece the detailing practice's", "the detailing practice's steel" beside
+a role's family). **Which wins:** `--longest-piece` on the command line
+over the practice's longest piece; a family chosen in the window's
+*Section families* or with `--family` over the practice's steel for that
+role. A steel the section library has no equal angles of is refused,
+said with the family.
 
 ## Good to know
 

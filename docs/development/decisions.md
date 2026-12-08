@@ -8,6 +8,35 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-09 (decided: the member sizer's questions 11 and 12 and stage 1c's question 6, each as recommended; O49)
+
+- **Decision (2026-12-09):** "Unless it's very critical go ahead with
+  recommendations" — the standing direction (given 2026-11-18, renewed
+  2026-12-06), applied to the questions part A of the member sizer left
+  (roadmap O49):
+  - **Question 11 — yes:** the longest piece of a proposed leg group and
+    the steel per member class as optional values of the detailing
+    practice, `[layout_practice.sizing] longest_piece` and
+    `[layout_practice.classes.<class>] steel` — practice format 5,
+    additive (older files read unchanged); the command line's value wins
+    over the practice's. **Built 2026-12-09**: read and checked with the
+    practice (the longest piece 1 to 30 m; a steel for `leg`, `bracing`,
+    `redundant` — for `crossing` refused, the sizer sizing those members
+    as bracing), written only where given (practice version 5, structure
+    file version 38), no effect on Lay out joints; Create the members
+    from the outline takes them where its settings give none (the command
+    line's `--longest-piece` and `--family`, the window's family per role,
+    win), said in the groups' and families' effect; the Detailing practice
+    window's new section 6, Member sizing. No plugin interface change (a
+    plugin's `layout-practice` answer may carry them as text).
+  - **Question 12 — yes:** one section family may span one steel grade's
+    thickness variants (e.g. a grade and its material for thicker
+    sections, a lower yield strength) — a section library format change,
+    additive; the sizer steps across the variants in one ordered list,
+    each section with its own strength.
+  - **Stage 1c question 6 — yes:** fix the validation case
+    structsize-002's geometry.
+
 ## 2026-12-08 (decided: the joint layout's open question 65, as recommended; L34)
 
 - **Decision (2026-12-08):** "go ahead with recommendations" — open
