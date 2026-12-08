@@ -382,8 +382,8 @@ What a reader needs, in the order they need it:
 | Solve the clashes | Joint details › Solve the clashes | [joint-layout#solve-the-clashes](../user-guide/joint-layout.md#solve-the-clashes) | same | ~1 | — | yes | no | 1 link(s) | ~1 | — | controls table and theory link added (batch S2) | S |
 | Apply this joint's detail to similar joints | Joint details › Apply… | [joint-layout#apply-this-joints-detail-to-similar-joints](../user-guide/joint-layout.md#apply-this-joints-detail-to-similar-joints) | same | ~1 | 1 of 1 | yes | no | 1 link(s) | ~1 | — | — | S |
 | Joint details | Design menu; Detail view | [structure-joints#joint-details](../user-guide/structure-joints.md#joint-details) | same | ~6 | 3 of 5 | yes | yes | 6 link(s) | ~6 | — | own page with a section per panel, help entry, cropped screenshot, controls as rendered (batch S2) | S |
-| Member details | Design menu | [structure-joints#member-details](../user-guide/structure-joints.md#member-details) | same | ~2 | 1 of 1 | stale? | no | 3 link(s) | ~2 | — | own section, help entry, screenshot, theory links (batch S2); screenshot older than the window | S |
-| Detail view (close-up, face, member flat) | Joint details › Detail view | [structure-joints#the-detail-view](../user-guide/structure-joints.md#the-detail-view) | same | ~6 | 2 of 2 | stale? | partly | 3 link(s) | ~3 | — | own section, help entry, three screenshots, theory links (batch S2); screenshot older than the window | S |
+| Member details | Design menu | [structure-joints#member-details](../user-guide/structure-joints.md#member-details) | same | ~2 | 1 of 1 | yes | no | 3 link(s) | ~2 | — | own section, help entry, screenshot, theory links (batch S2) | S |
+| Detail view (close-up, face, member flat) | Joint details › Detail view | [structure-joints#the-detail-view](../user-guide/structure-joints.md#the-detail-view) | same | ~6 | 2 of 2 | yes | partly | 3 link(s) | ~3 | — | own section, help entry, three screenshots, theory links (batch S2) | S |
 | Detail view tools (gauge line, edit…) | Detail view hotbar | [structure-tools#the-detail-views-tools](../user-guide/structure-tools.md#the-detail-views-tools) | same | ~21 | 8 of 8 | yes | no | 3 link(s) | ~3 | — | toolbar, strip and forms in one table, theory links (batch S2); no drawing of the effect | M |
 | 3D view tools (inventory, link, move point, delete) | E; hotbar | [structure-tools](../user-guide/structure-tools.md) | same | ~5 | 3 of 3 | yes | partly | 7 link(s) | ~5 | — | theory links added (batch S2) | S |
 
@@ -391,25 +391,25 @@ What a reader needs, in the order they need it:
 
 | Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Load case editor | Loads menu | [structure-loads#load-case-editor](../user-guide/structure-loads.md#load-case-editor) | same | ~21 | 5 of 5 | stale? | yes | 6 link(s) | ~6 | — | page Loads, help entry, screenshot, two drawings (batch S2); screenshot older than the window | M |
-| Load table | Loads menu | [structure-loads#load-table](../user-guide/structure-loads.md#load-table) | same | ~1 | — | stale? | no | 2 link(s) | ~1 | — | own section, help entry, screenshot, columns (batch S2); screenshot older than the window | S |
-| Line loads | Loads menu | [structure-loads#line-loads](../user-guide/structure-loads.md#line-loads) | same | ~0 | — | stale? | no | 4 link(s) | ~0 | — | own section, help entry, screenshot, columns (batch S2); screenshot older than the window | S |
-| Store in the structure file | Loads › Store the line's cases… | [structure-loads#store-in-the-structure-file](../user-guide/structure-loads.md#store-in-the-structure-file) | same | ~1 | — | stale? | no | 1 link(s) | ~1 | — | own section, help entry, screenshot (batch S2); screenshot older than the window | S |
-| Load cases from a design code | Plugins › … | [structure-loads#load-cases-from-a-design-code](../user-guide/structure-loads.md#load-cases-from-a-design-code) | same | ~3 | 2 of 2 | stale? | no | 1 link(s) | ~1 | — | own section, help entry, screenshot (batch S2); screenshot older than the window | S |
+| Load case editor | Loads menu | [structure-loads#load-case-editor](../user-guide/structure-loads.md#load-case-editor) | same | ~21 | 5 of 5 | yes | yes | 6 link(s) | ~6 | — | page Loads, help entry, screenshot, two drawings (batch S2) | M |
+| Load table | Loads menu | [structure-loads#load-table](../user-guide/structure-loads.md#load-table) | same | ~1 | — | yes | no | 2 link(s) | ~1 | — | own section, help entry, screenshot, columns (batch S2) | S |
+| Line loads | Loads menu | [structure-loads#line-loads](../user-guide/structure-loads.md#line-loads) | same | ~0 | — | yes | no | 4 link(s) | ~0 | — | own section, help entry, screenshot, columns (batch S2) | S |
+| Store in the structure file | Loads › Store the line's cases… | [structure-loads#store-in-the-structure-file](../user-guide/structure-loads.md#store-in-the-structure-file) | same | ~1 | — | yes | no | 1 link(s) | ~1 | — | own section, help entry, screenshot (batch S2) | S |
+| Load cases from a design code | Plugins › … | [structure-loads#load-cases-from-a-design-code](../user-guide/structure-loads.md#load-cases-from-a-design-code) | same | ~3 | 2 of 2 | yes | no | 1 link(s) | ~1 | — | own section, help entry, screenshot (batch S2) | S |
 
 ### Results
 
 | Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| FE results | Results menu | [structure-results#fe-results](../user-guide/structure-results.md#fe-results) | same | ~15 | 9 of 9 | stale? | no | 7 link(s) | ~7 | — | page Results, help entry, screenshot, columns, theory (batch S2); screenshot older than the window; no drawing of the effect | M |
+| FE results | Results menu | [structure-results#fe-results](../user-guide/structure-results.md#fe-results) | same | ~15 | 9 of 9 | yes | no | 7 link(s) | ~7 | — | page Results, help entry, screenshot, columns, theory (batch S2); no drawing of the effect | M |
 
 ### Files, libraries, plugins
 
 | Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Libraries | File › Import | [structure-app#libraries](../user-guide/structure-app.md#libraries) | same | ~0 | — | stale? | no | none | ~0 | — | help entry, screenshot (batch S2); screenshot older than the window | S |
-| Plugin manager | File › Plugins | none | [structure-app#plugins](../user-guide/structure-app.md#plugins) | ~1 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
-| Export options | File › Export › Export options… | [structure-app#export-options](../user-guide/structure-app.md#export-options) | same | ~0 | — | stale? | no | none | ~0 | — | own section, help entry, screenshot (batch S2); screenshot older than the window | S |
+| Libraries | File › Import | [structure-app#libraries](../user-guide/structure-app.md#libraries) | same | ~0 | — | yes | no | none | ~0 | — | help entry, screenshot (batch S2) | S |
+| Plugin manager | File › Plugins | [structure-app#plugin-manager](../user-guide/structure-app.md#plugin-manager) | same | ~1 | — | yes | no | none | ~0 | — | own section, help entry, screenshot, controls (batch S2) | S |
+| Export options | File › Export › Export options… | [structure-app#export-options](../user-guide/structure-app.md#export-options) | same | ~0 | — | yes | no | none | ~0 | — | own section, help entry, screenshot (batch S2) | S |
 | About / Delete / Unsaved changes | Help › About; Delete; closing | none | none | ~0 | — | no | no | none | ~0 | — | no help link; no page | M |
 
 ## OHL-Server
