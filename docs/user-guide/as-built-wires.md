@@ -61,6 +61,37 @@ Fixed, not in the window: 5 % of the span left out at each end (clamps,
 jumpers, strings) and at least 20 points for a fit (the command line has
 them).
 
+### 4 Time of scan
+
+*Built, in active development (not approved yet)* (**Decision
+(2026-12-08):** "displaying the time of scan would help"). **Read the
+time of scan** reads, in the background, when each section's wires of
+the scope were scanned: the first and last time stamp of the points of
+the wire classes over its spans (as wide as *Points across* plus 2 m),
+one line per section — the same text as the Sections table's
+**Scanned** column ([Tables › The Sections table](tables.md#the-sections-table)).
+Use it to set a section's **Display [°C]** (or the reference case) for
+the scan's condition; no weather case is made.
+
+| What it shows | When |
+|---|---|
+| `2026-05-12 12:41–13:05 local time (UTC+02:00)` | the files hold adjusted standard GPS time: a date and time in this computer's local time, its offset from UTC said (GPS time is ahead of UTC by the leap seconds, taken off) |
+| `Tue 10:41–11:05 GPS time of week (no date in the files)` | the files hold GPS week time: a day of the week and a time, no date |
+| *no time stamps (N wire points without: LAS point format 0 or 2)* | the points have no time (LAS point formats 0 and 2) |
+| *no time stamps (no wire point read over its spans)* | no wire point found over its spans in the files |
+
+The notes under the list say which files were not read (moved, deleted)
+and whether the files mix both kinds of GPS time.
+
+**Where the times come from.** The project's point store keeps no time
+stamps: they are read from the LAS/LAZ files the cloud was imported
+from, where they still are — each file read whole, about 1 minute per
+10⁸ points (exit clause: 30 minutes). Files whose extent misses every
+span are skipped. A cloud converted from another coordinate system at
+import keeps its files in that system: its points do not meet the spans
+(*no time stamps*). A cloud that names no files (a COPC file read in
+place, a project joined from a server) has none to read.
+
 ### The footer
 
 The line saying what a run will do (the spans in the scope), **Run** and

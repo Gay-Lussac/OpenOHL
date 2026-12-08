@@ -638,6 +638,16 @@ review.
    **Strength factor** (`strength_factor`) divides every rating; without
    one the results say *NOT ON THE SAFE SIDE — no strength factor* above
    the table ([decision log](decisions.md)).
+   **Answered again:** Decision (2026-12-08): "Well the strength given
+   has to say if it needs to include the already divided strength or
+   not. Only keep a good description instead of 'not on the safe side'"
+   ([decision log](decisions.md#2026-12-08-decided-the-eighth-round-of-answers-built-the-ratings-kind-coordinates-converted-several-surfaces-the-time-of-scan)).
+   *Built (2026-12-08):* the ratings say what they are — failing load
+   or design value (*ratings are*; `ratings` in the files); a design
+   value is compared as given; where a failing load meets no strength
+   factor the results give a description (what is compared, what EN
+   50341-1:2001 10.7 asks, what to do) instead of the bare mark
+   ([String checks › What is assumed](../user-guide/string-checks.md#what-is-assumed)).
 9. **SAFETY — Ice shedding pairs only wires of the same span (D1).** A
    jump towards the next span's wires near a structure, or another
    line's, is not measured. Marked NOT ON THE SAFE SIDE in the theory and
@@ -694,11 +704,22 @@ review.
    heights refused, none given warned in the result and the cloud's
    notes; surface and survey imports warned
    ([The files' coordinate systems](../user-guide/lidar-points.md#the-files-coordinate-systems)).
+   **Answered again:** Decision (2026-12-08): "It should be converted to
+   the current system if coordinates are detected from another system"
+   ([decision log](decisions.md#2026-12-08-decided-the-eighth-round-of-answers-built-the-ratings-kind-coordinates-converted-several-surfaces-the-time-of-scan)).
+   *Built (2026-12-08):* another plan system converted into the
+   project's at LAS/LAZ, survey and TIN import, from which to which and
+   the largest shift said; refused only where no conversion is defined;
+   other heights still refused, with the reason (a geoid model is not
+   included)
+   ([The files' coordinate systems](../user-guide/lidar-points.md#the-files-coordinate-systems)).
 14. **Sources of the terrain theory.** The ASPRS LAS 1.4 specification,
     the LandXML schema, the world-file convention and the EPSG / IOGP
     guidance notes are not in the reference library, so the theory
     cites no section or page. *Recommendation*: add them to
     local-data/documents and cite sections in the theory.
+    **Answered:** Decision (2026-12-08): "keep as is, I'll give the
+    documents later" — kept as is until the documents are given.
 15. **Two help entries in the LiDAR point window.** The tool form's intro
     opens the Edit tool's section; the new *LiDAR points: user guide ↗*
     opens [Editing LiDAR points](../user-guide/lidar-points.md#editing-lidar-points).
@@ -715,6 +736,15 @@ review.
     2026-12-07: reported at import (how many, where), refused when the
     heights differ by more than 1 cm
     ([Overlapping triangles](../theory/terrain.md#overlapping-triangles)).
+    **Answered again:** Decision (2026-12-08): "This applies to only one
+    ground. Multiple could be imported as this might be needed for
+    foundation calculations later"
+    ([decision log](decisions.md#2026-12-08-decided-the-eighth-round-of-answers-built-the-ratings-kind-coordinates-converted-several-surfaces-the-time-of-scan)).
+    *Built (2026-12-08):* the overlap check is within one surface; a
+    second surface over the same ground is kept apart and named, the
+    import saying which it overlaps; the checks keep measuring to the
+    one surface chosen for them
+    ([Terrain surfaces › Import ground data](../user-guide/terrain-surfaces.md#import-ground-data)).
 17. **"Only around the line" of the LAS export** is the rectangle round
     the structures, not a band along the spans: an angled line exports
     far more than needed. *Recommendation*: keep it (simple and never
@@ -846,6 +876,8 @@ target typed in the Sections table).
     (drawing sheets, frames) are not in the reference library: the
     theory gives the sizes without a section or page. *Recommendation*:
     add them to local-data/documents and cite them.
+    **Answered:** Decision (2026-12-08): "keep as is, I'll give the
+    documents later" — kept as is until the documents are given.
 
 ### From OHL-Structure's model and design windows (batch S1)
 

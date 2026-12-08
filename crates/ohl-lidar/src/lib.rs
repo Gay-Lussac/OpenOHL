@@ -28,6 +28,7 @@
 pub mod classes;
 pub mod classify;
 pub mod crs;
+pub mod scan_time;
 
 pub use classes::ClassScheme;
 

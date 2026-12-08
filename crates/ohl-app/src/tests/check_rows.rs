@@ -174,11 +174,14 @@ fn string_checks_shows_the_rows_of_the_new_run() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// String checks, the strength factor (decided 2026-12-06): every string
-/// given an INVENTED maximum load (not from any code), the rule without a
-/// strength factor — "NOT ON THE SAFE SIDE — no strength factor" stands
-/// above the results and the limits are the ratings; with 2 the warning
-/// goes and the limits halve ("string / 2" in From).
+/// String checks, the strength factor (decided 2026-12-06) and what the
+/// ratings are (decided 2026-12-08): every string given an INVENTED
+/// maximum load (not from any code), not saying what it is, the rule
+/// without a strength factor — the description "Failing loads compared
+/// without a strength factor" stands above the results and the limits are
+/// the ratings; with 2 it goes and the limits halve ("string / 2" in
+/// From); the ratings stated as design values: compared as given with the
+/// factor ("string (design value)"), and without a factor no description.
 #[test]
 fn string_checks_say_when_no_strength_factor_is_applied() {
     use ohl_clearance::strings::{Measure, StringRule};
@@ -218,7 +221,7 @@ fn string_checks_say_when_no_strength_factor_is_applied() {
             _ => panic!("no report"),
         }
     };
-    let warning = "NOT ON THE SAFE SIDE — no strength factor";
+    let warning = "Failing loads compared without a strength factor";
     run_again(&mut h, start, answers);
     let plain = limits(&mut h);
     assert!(!plain.is_empty() && plain.iter().all(|l| *l == 1.0e6));
@@ -236,6 +239,26 @@ fn string_checks_say_when_no_strength_factor_is_applied() {
     h.run();
     h.run();
     assert!(cells(&h, "string / 2") > 0);
+    // The ratings stated as design values: as given, with or without the
+    // factor; nothing to describe.
+    {
+        let r = h.state_mut().ready().unwrap();
+        for s in &mut r.model.line.structures {
+            for st in &mut s.strings {
+                st.ratings = Some(ohl_structures::RatingKind::DesignValue);
+            }
+        }
+    }
+    run_again(&mut h, start, answers);
+    assert!(limits(&mut h).iter().all(|l| *l == 1.0e6));
+    assert!(h.query_by_label_contains(warning).is_none());
+    h.run();
+    h.run();
+    assert!(cells(&h, "string (design value)") > 0);
+    h.state_mut().ready().unwrap().string_checks.rules = vec![StringRule::blank("own")];
+    run_again(&mut h, start, answers);
+    assert!(limits(&mut h).iter().all(|l| *l == 1.0e6));
+    assert!(h.query_by_label_contains(warning).is_none());
     let _ = std::fs::remove_dir_all(&dir);
 }
 

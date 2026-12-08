@@ -592,6 +592,7 @@ fn write_structure(out: &mut String, s: &Structure) {
             exit_angle_deg,
             exit_direction_deg,
             hinge_friction_nm,
+            ratings,
         } = x;
         out.push_str("    <string");
         attr(out, "label", label);
@@ -635,6 +636,10 @@ fn write_structure(out: &mut String, s: &Structure) {
         }
         if *hinged {
             attr(out, "hinged", "true");
+        }
+        // What its ratings are (line file version 27).
+        if let Some(k) = ratings {
+            attr(out, "ratings", k.as_str());
         }
         if shapes.is_empty() {
             out.push_str("/>\n");
@@ -1913,6 +1918,7 @@ fn read_structure(e: &Element) -> Result<Structure, String> {
                     "exit_angle_deg",
                     "exit_direction_deg",
                     "hinge_friction_nm",
+                    "ratings",
                 ],
                 &["shape"],
             )?;
@@ -1940,6 +1946,12 @@ fn read_structure(e: &Element) -> Result<Structure, String> {
                 exit_angle_deg: optional(x, "exit_angle_deg")?,
                 exit_direction_deg: optional(x, "exit_direction_deg")?,
                 hinge_friction_nm: optional(x, "hinge_friction_nm")?,
+                ratings: match owned(x, "ratings") {
+                    None => None,
+                    Some(t) => Some(ohl_structures::RatingKind::parse(&t).ok_or_else(|| {
+                        format!("ratings \"{t}\": use failing_load or design_value")
+                    })?),
+                },
                 shapes: x
                     .children_named("shape")
                     .map(read_shape)

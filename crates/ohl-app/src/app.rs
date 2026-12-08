@@ -2748,6 +2748,7 @@ impl App {
             });
         }
         let wirefit = ready.wirefit.ui(ctx, &ready.model);
+        ready.wirefit.take_scan_times(&mut ready.model);
         if let Some(target) = galloping {
             // The span drawn in the results' weather case.
             ready.go_to(target.clone());

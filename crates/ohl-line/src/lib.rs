@@ -89,7 +89,12 @@ use legacy::{SpanLoad, SpreadLoad};
 
 /// File format identifier.
 pub const LINE_FILE_FORMAT: &str = "ohl-line";
-/// Latest line file version: 26 adds the
+/// Latest line file version: 27 adds what a string's ratings are (a
+/// string's `ratings`: `"failing_load"` or `"design_value"`,
+/// [`InsulatorString::ratings`]; decided 2026-12-08), written only by a
+/// line that states one (else 26 or older, [`Line::to_json`]: an older
+/// program must not read a design value as a failing load and divide it
+/// again — nor the other way round); 26 adds the
 /// sections' display settings (a section's `display_cases` by name and
 /// `display_temperature_c`: [`Section::display_cases`]; decided
 /// 2026-12-06), written only by a line that has one (else 25 or older,
@@ -188,7 +193,12 @@ pub const LINE_FILE_FORMAT: &str = "ohl-line";
 /// [`JumperPlace`]); 4 gave alignments points of their own, 3 routes with
 /// alignments, 2 structures as points and strings. Older files are read
 /// into the current form.
-pub const LINE_FILE_VERSION: u32 = 26;
+pub const LINE_FILE_VERSION: u32 = 27;
+
+/// The version before what a string's ratings are (`ratings`; decided
+/// 2026-12-08): what a line without them is written as (when it has a
+/// section's display settings).
+const BEFORE_RATINGS_VERSION: u32 = 26;
 
 /// The version before the sections' display settings
 /// (`display_cases`, `display_temperature_c`; decided 2026-12-06): what a
@@ -4246,7 +4256,14 @@ impl Line {
             .iter()
             .any(|a| a.start_station != 0.0 || !a.station_equations.is_empty());
         let written = match (sheaves, winds, shapes) {
-            _ if self.sections.iter().any(Section::has_display) => LINE_FILE_VERSION,
+            _ if self
+                .structures
+                .iter()
+                .any(|s| s.strings.iter().any(|x| x.ratings.is_some())) =>
+            {
+                LINE_FILE_VERSION
+            }
+            _ if self.sections.iter().any(Section::has_display) => BEFORE_RATINGS_VERSION,
             _ if stationing => BEFORE_DISPLAY_VERSION,
             _ if self.reference.as_ref().is_some_and(|r| {
                 r.each_section || r.state.as_ref().is_some_and(|s| s.each_section())
@@ -5016,9 +5033,9 @@ mod tests {
         line.sections[0].display_cases = vec!["hot".into(), "cold".into()];
         line.sections[1].display_temperature_c = Some(26.5);
         let text = line.to_json();
-        assert!(text.contains(&format!("\"version\": {LINE_FILE_VERSION},")));
+        assert!(text.contains("\"version\": 26,"));
         assert!(text.contains("\"display_temperature_c\": 26.5"));
-        assert_eq!(LINE_FILE_VERSION, 26);
+        assert_eq!(LINE_FILE_VERSION, 27);
         let again = Line::from_json(&text).unwrap();
         assert_eq!(again.sections[0].display_cases, ["hot", "cold"]);
         assert_eq!(again.sections[1].display_temperature_c, Some(26.5));
@@ -5029,6 +5046,15 @@ mod tests {
         assert!(ladder.to_json().contains("\"version\": 25,"));
         ladder.sections[1].display_temperature_c = Some(26.5);
         assert!(ladder.to_json().contains("\"version\": 26,"));
+        // What a string's ratings are (decided 2026-12-08): 27, read back.
+        ladder.structures[0].strings[0].ratings = Some(ohl_structures::RatingKind::DesignValue);
+        let rated = ladder.to_json();
+        assert!(rated.contains("\"version\": 27,"));
+        assert!(rated.contains("\"ratings\": \"design_value\""));
+        assert_eq!(
+            Line::from_json(&rated).unwrap().structures[0].strings[0].ratings,
+            Some(ohl_structures::RatingKind::DesignValue)
+        );
 
         let mut hot = ohl_weather::WeatherCase::still("hot", Temperature::from_celsius(80.0));
         hot.wind_pressure = ohl_core::units::Stress::from_si(100.0);

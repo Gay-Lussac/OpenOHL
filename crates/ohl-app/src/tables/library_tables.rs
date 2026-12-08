@@ -70,6 +70,8 @@ pub(super) fn insulator_rows(model: &Model) -> Vec<Row> {
                 a.volumes.shapes.len().to_string(),
                 a.cantilever_load.map_or(String::new(), |v| f(v.si(), 0)),
                 a.compression_load.map_or(String::new(), |v| f(v.si(), 0)),
+                a.ratings
+                    .map_or(String::new(), |k| k.as_str().replace('_', " ")),
             ],
             defaulted: Vec::new(),
         })
@@ -161,6 +163,15 @@ pub(super) fn insulator_changes(
             opt_num(&c.get(col("cantilever")), &what("cantilever"))?.map(Force::from_newtons);
         a.compression_load =
             opt_num(&c.get(col("compression")), &what("compression"))?.map(Force::from_newtons);
+        // What the ratings are (decided 2026-12-08): empty, not stated.
+        a.ratings = match c.get(col("ratings")).trim() {
+            "" => None,
+            t => Some(
+                ohl_structures::RatingKind::parse(&t.replace(' ', "_")).ok_or_else(|| {
+                    format!("{}: ratings \"{t}\": failing load or design value", a.id)
+                })?,
+            ),
+        };
         a.validate().map_err(|e| format!("{}: {e}", a.id))
     };
     let mut out = Changes::default();
@@ -246,6 +257,7 @@ pub(super) fn insulator_changes(
             max_swing_along: None,
             cantilever_load: None,
             compression_load: None,
+            ratings: None,
             volumes: Default::default(),
         };
         read(&mut a, &c)?;
@@ -282,7 +294,14 @@ pub(super) fn insulator_changes(
                     x.wind_area = a.wind_area.si();
                 }
                 x.stiffness.get_or_insert(a.axial_stiffness.si());
-                // Its limits too, where the string gives none.
+                // Its limits too, where the string gives none, and what
+                // they are.
+                x.ratings = ohl_structures::RatingKind::combined(
+                    x.ratings,
+                    x.max_load.is_some(),
+                    a.ratings,
+                    x.max_load.is_none() && a.max_load.is_some(),
+                );
                 let l = a.limits();
                 x.set_limits(x.limits().or(ohl_line::StringLimits {
                     max_load: l.max_load,

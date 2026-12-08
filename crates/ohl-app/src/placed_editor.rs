@@ -92,7 +92,10 @@ pub fn as_type(s: &Structure) -> DocumentMut {
     // Version 4 only where a string gives limits, 13 where one is a post
     // (an older program reads the rest).
     let limits = s.strings.iter().any(|x| !x.limits().is_empty());
-    let version = if s.strings.iter().any(|x| x.hinge_friction_nm.is_some()) {
+    let version = if s.strings.iter().any(|x| x.ratings.is_some()) {
+        // What the ratings are (2026-12-08).
+        i64::from(ohl_structures::structures::RATINGS_VERSION)
+    } else if s.strings.iter().any(|x| x.hinge_friction_nm.is_some()) {
         // A hinge friction (2026-11-15).
         i64::from(ohl_structures::structures::HINGE_FRICTION_VERSION)
     } else if s.strings.iter().any(|x| x.post) {
@@ -154,6 +157,9 @@ pub fn as_type(s: &Structure) -> DocumentMut {
         }
         if let Some(l) = x.max_load {
             t.insert("max_load", toml_edit::value(format!("{l} N")));
+        }
+        if let Some(k) = x.ratings {
+            t.insert("ratings", toml_edit::value(k.as_str()));
         }
         for (k, a) in [
             ("max_swing", x.max_swing_deg),
@@ -323,6 +329,7 @@ impl PlacedEditor {
                 exit_angle_deg: x.exit_angle_deg,
                 exit_direction_deg: x.exit_direction_deg,
                 hinge_friction_nm: x.hinge_friction_nm,
+                ratings: x.ratings,
                 // From its wire point as placed here.
                 ..Default::default()
             })
