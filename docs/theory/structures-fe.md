@@ -488,8 +488,9 @@ with the factored attachment loads \\( \mathbf F_i \\) at the type's attachment 
 ### The pole's drag
 
 The drag factor \\( c_d \\) is the pole's `drag` (Pole design, or the
-`.ohlp` file) when given. Without one (decided 2026-12-06, help review
-question 31; before, 1 for every pole, not said):
+`.ohlp` file) when given. Without one (decided 2026-12-06 and
+2026-12-08, help review questions 31 and 37; before, 1 for every pole,
+not said):
 
 - **A round shaft: \\( c_d = 1.2 \\)**, SIA 261:2014, Tableau 72 (p. 110),
   "Coefficients pour fils, barres, tubes et câbles": smooth and slightly
@@ -509,23 +510,40 @@ question 31; before, 1 for every pole, not said):
   gives 0.5–0.7: give the pole's drag to take it. The case's notes say the
   drag taken (*× drag 1.2 (none given: SIA 261:2014 Tab. 72, round bars
   and tubes, the largest)*).
-- **A polygonal shaft: \\( c_d = 1 \\)**, **NOT ON THE SAFE SIDE**, said in
-  the pole check's result (*[not on the safe side: the wind on the shaft
-  taken with the drag factor 1 — no drag given for this polygon of n
-  sides …]*). What is left out: the polygon's own force coefficient — SIA
-  261:2014 has none for it; its Tableau 71 (p. 109) gives sharp-edged
-  boxes about 2 (the member wind takes 2.1 for a polygonal tube, an
-  assumption). Why it can be unsafe: the wind moment on the shaft is too
-  low by the ratio of the true coefficient to 1. What makes it safe: the
-  pole's drag given from the design code or the manufacturer.
+- **A polygonal shaft of \\( n \\) sides: the member wind's coefficient,
+  \\( c_d = 2.1 / \cos(\pi/n) \\)** on the diameter across flats \\( D \\)
+  (`ohl_structures_fe::pole::polygon_drag`; decided 2026-12-08). SIA
+  261:2014 has no coefficient for a polygon. The member wind takes, for a
+  polygonal tube, the larger of Tableau 71's (p. 109) two boxes — 2.1
+  for the box 0.5 h × h at φ = 0°, 2.0 for the square h × h, on the
+  reference area \\( h\,\ell \\) — on the width across the corners
+  \\( D / \cos(\pi/n) \\) ([Force coefficient when no drag is given](structure-wind.md#force-coefficient-when-no-drag-is-given),
+  `wind_law::TAB71_BOX`). The pole takes the same force per metre:
+  \\( 2.1 \cdot D / \cos(\pi/n) = c_d\,D \\) — 2.27 for 8 sides, 2.17 for
+  12, 2.14 for 16. **Assumed, conservative**: a polygon is not in the
+  table; a box's sharp edges and flat face give it the largest
+  coefficients of the table's closed shapes, and a polygon of more sides
+  is nearer round (Tableau 72: 1.2 at most), so the boxes' value and the
+  width across the corners overstate it. The case's notes say it
+  (*× drag 2.174 (none given: a polygon of 12 sides takes the member
+  wind's 2.1 — SIA 261:2014 Tab. 71, boxes, the larger; not in the
+  table: assumed, conservative — on its width across the corners, 2.1 /
+  cos(180°/12) on the diameter across flats)*). The pole's drag given
+  (from the design code or the manufacturer) is taken instead. From
+  2026-12-07 to 2026-12-08 a polygon took 1, said NOT ON THE SAFE
+  SIDE; that note is gone. A reference state's fingerprint hashes the
+  factor taken, so only a polygonal pole without a drag gets another
+  (its state is computed again).
 
 Example (invented, the validation case `structfe-006` with no drag): a
 wood pole of 300 mm at the ground line and 200 mm at the top, 10 m above
 ground, 700 Pa: the wind's ground-line moment
 \\( p\\,(D_0H^2/2 + (D_1-D_0)H^2/3) = 8.17 \\) kN·m with \\( c_d = 1 \\), 9.80 kN·m
-with 1.2 (the test `pole_check` checks both, and the polygon's note).
+with 1.2; a polygon of 8 sides of the same diameters across flats,
+\\( 2.1/\cos(22.5°) = 2.273 \\): 18.56 kN·m, the force per metre of the
+member wind's polygonal tube (the test `pole_check` checks all three).
 
-![The pole's drag: SIA 261 Tableau 72's force coefficient of smooth and slightly rough bars and tubes against d·√q — 1.2 up to 0.07, 0.5 or 0.7 above — and the 1.2 taken for a round pole without a drag](../images/structure-app/pole-drag.svg)
+![The pole's drag: SIA 261 Tableau 72's force coefficient of smooth and slightly rough bars and tubes against d·√q — 1.2 up to 0.07, 0.5 or 0.7 above — and the 1.2 taken for a round pole without a drag; a polygonal pole without one takes the member wind's 2.1 on its width across the corners](../images/structure-app/pole-drag.svg)
 
 **P-Delta amplification**: when the pole gives its modulus \\( E \\), a frame model of the pole above ground (12 tapered steps plus a node at every load, fixed at the ground line, solid or hollow, round or polygonal cross-sections, its own weight when it gives a density) is solved first order and second order with the same loads (offsets as moments); the ratio of the ground-line moments multiplies the moment at every height — exact at the ground line, a simplification above.
 

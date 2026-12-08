@@ -1088,7 +1088,7 @@ impl StructureApp {
                         if kind {
                             ice.load = None;
                             ice.thickness = Some(0.01);
-                            ice.density = Some(1.0);
+                            ice.density = Some(ohl_structure_link::ICE_START_DENSITY);
                         } else {
                             ice.thickness = None;
                             ice.density = None;
@@ -1131,6 +1131,12 @@ impl StructureApp {
                             }
                             Err(e) => self.message = Some((e, true)),
                         }
+                    }
+                    // A density far below any ice's (help review question
+                    // 36): said here and in the case's results, never
+                    // changed.
+                    if let Some(why) = ice.density_warning() {
+                        error_label(ui, "low density").on_hover_text(why);
                     }
                 } else {
                     if let Some(t) = cell(
@@ -1201,13 +1207,17 @@ impl StructureApp {
         });
         if ui
             .button("Add ice")
-            .on_hover_text("Ice on every member: a thickness and a density to type, factor 1")
+            .on_hover_text(format!(
+                "Ice on every member: 10 mm of glaze ice ({} kg/m³, the weather cases' density \
+                 when none is given), factor 1 — type your own",
+                shown(ohl_structure_link::ICE_START_DENSITY)
+            ))
             .clicked()
         {
             with(&mut next, &mut |s| {
                 s.ice.push(IceLoad {
                     thickness: Some(0.01),
-                    density: Some(1.0),
+                    density: Some(ohl_structure_link::ICE_START_DENSITY),
                     load: None,
                     members: Pick::All,
                     factor: 1.0,

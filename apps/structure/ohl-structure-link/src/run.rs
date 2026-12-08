@@ -1126,6 +1126,25 @@ pub fn analyse_structure_with(
             ));
         }
     }
+    // An ice density far below any ice's (help review question 36: a case
+    // added before 2026-12-08 started at 1 kg/m³): said, naming the case,
+    // never changed.
+    for c in cases {
+        let Some(own) = input
+            .recipes
+            .iter()
+            .find(|r| r.name == c.name)
+            .and_then(|r| r.structure.as_ref())
+        else {
+            continue;
+        };
+        for (k, ice) in own.ice.iter().enumerate() {
+            if let Some(why) = ice.density_warning() {
+                run.notes
+                    .push(format!("case \"{}\", ice {}: {why}", c.name, k + 1));
+            }
+        }
+    }
     let names: Vec<String> = cases.iter().map(|c| c.name.clone()).collect();
     let poles: Vec<Option<Result<PoleResult, String>>> =
         crate::in_case_order(cases.len(), crate::threads(cases.len()), |k| {

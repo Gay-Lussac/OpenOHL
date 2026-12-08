@@ -490,6 +490,10 @@ impl BodyWindLoad {
     }
 }
 
+/// A density below which an ice load's density is said to be suspect,
+/// kg/m³ ([`IceLoad::density_warning`]): far below any ice's.
+pub const ICE_DENSITY_LOW: f64 = 100.0;
+
 /// Ice, or another weight, on members: a radial thickness of a density
 /// all round each member's outline, or a load per metre; down.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
@@ -583,6 +587,24 @@ impl IceLoad {
                 )
             }
             _ => Err("no thickness and density, no load".into()),
+        }
+    }
+
+    /// Why its density is suspect (none: it is not): a thickness with a
+    /// density below [`ICE_DENSITY_LOW`], far below any ice's — a case
+    /// added before 2026-12-08 started at 1 kg/m³ (help review question
+    /// 36). Said in the case's results and the load table, never changed:
+    /// the stored value is the user's.
+    pub fn density_warning(&self) -> Option<String> {
+        match (self.thickness, self.density, self.load) {
+            (Some(_), Some(r), None) if r < ICE_DENSITY_LOW => Some(format!(
+                "NOT ON THE SAFE SIDE: ice density {} kg/m³, below {} kg/m³ — far below any \
+                 ice's, so the ice weighs almost nothing and the case's usage can be too low; \
+                 type the ice's density (glaze ice 913 kg/m³) if that is not meant",
+                plain(r),
+                plain(ICE_DENSITY_LOW)
+            )),
+            _ => None,
         }
     }
 

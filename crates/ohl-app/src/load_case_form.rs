@@ -2210,10 +2210,12 @@ fn ice_snow_ui(
                 .on_hover_text(hover)
                 .changed()
             {
-                // Starts from the value shown.
+                // Starts from the value shown; none shown, glaze ice, the
+                // weather cases' density when none is given (help review
+                // question 36; before 2026-12-08, 900).
                 let start = match &density {
                     Some(Ok((d, _))) => *d,
-                    _ => 900.0,
+                    _ => ohl_weather::GLAZE_ICE_DENSITY,
                 };
                 o.ice_density = has.then_some(start);
                 changed = true;
