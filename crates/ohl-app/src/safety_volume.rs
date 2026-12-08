@@ -868,6 +868,8 @@ impl SafetyVolumeWindow {
                 &Default::default(),
             )?;
             v.notes.splice(0..0, local.with_reference());
+            v.notes
+                .splice(0..0, crate::local_solve::low_wind_notes(local.line()));
             local.finish(LOCAL.1, started.elapsed());
             let colors = v
                 .volumes

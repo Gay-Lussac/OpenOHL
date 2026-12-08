@@ -137,10 +137,11 @@ def pole_drag():
             "SIA 261:2014 Tableau 72's force coefficient of smooth and slightly rough round bars "
             "and tubes against d·√q (d in m, q in kN/m²): 1.2 up to 0.07, then 0.5 (smooth) or "
             "0.7 (slightly rough). A round pole without a drag takes 1.2, the largest; a "
-            "polygonal pole without one takes 1, said not on the safe side.")
+            "polygonal pole without one takes the member wind's 2.1 (Tableau 71's boxes, an "
+            "assumption) on its width across the corners.")
     f.text(20, 26, "The pole's drag when none is given", "t")
     x0, y0, w, h = 90, 330, 360, 250       # plot origin (bottom left), size
-    xmax, ymax = 0.20, 1.4
+    xmax, ymax = 0.20, 2.4
 
     def X(v):
         return x0 + v / xmax * w
@@ -151,11 +152,11 @@ def pole_drag():
     for v in (0.0, 0.05, 0.07, 0.10, 0.15, 0.20):
         f.path(f"M{X(v):.1f},{y0} L{X(v):.1f},{y0 + 5}", "thin")
         f.text(X(v), y0 + 19, f"{v:g}", "c sm")
-    for c in (0.0, 0.5, 0.7, 1.0, 1.2):
+    for c in (0.0, 0.5, 0.7, 1.0, 1.2, 2.1):
         f.path(f"M{x0 - 5},{Y(c):.1f} L{x0},{Y(c):.1f}", "thin")
         f.text(x0 - 9, Y(c) + 4, f"{c:g}", "e sm")
     f.text(x0 + w / 2, y0 + 40, "d·√q  [m·√(kN/m²)]", "c")
-    f.text(x0 - 60, Y(1.3) - 8, "force coefficient c_{f}", "")
+    f.text(x0 - 60, Y(2.3) - 8, "force coefficient c_{f}", "")
     # the table's values
     f.path(f"M{X(0):.1f},{Y(1.2):.1f} L{X(0.07):.1f},{Y(1.2):.1f} L{X(0.07):.1f},{Y(0.7):.1f} "
            f"L{X(0.2):.1f},{Y(0.7):.1f}", "w2l")
@@ -166,18 +167,18 @@ def pole_drag():
     # what is taken
     f.path(f"M{X(0):.1f},{Y(1.2):.1f} L{X(0.2):.1f},{Y(1.2):.1f}", "acc")
     f.text(X(0.2) + 8, Y(1.2) + 4, "taken: 1.2", "")
-    f.path(f"M{X(0):.1f},{Y(1.0):.1f} L{X(0.2):.1f},{Y(1.0):.1f}", "inkl ds")
-    f.text(X(0.2) + 8, Y(1.0) + 4, "polygon: 1", "")
+    f.path(f"M{X(0):.1f},{Y(2.1):.1f} L{X(0.2):.1f},{Y(2.1):.1f}", "inkl ds")
+    f.text(X(0.2) + 8, Y(2.1) + 4, "polygon: 2.1", "")
     x = 550
     f.text(x, 196, "Round pole, no drag: 1.2", "")
     f.text(x, 212, "at every height, the table's", "lab")
     f.text(x, 228, "largest (conservative): the", "lab")
     f.text(x, 244, "pressure is factored, the", "lab")
     f.text(x, 260, "roughness not known.", "lab")
-    f.text(x, 288, "Polygon, no drag: 1,", "")
-    f.text(x, 304, "NOT ON THE SAFE SIDE", "lab")
-    f.text(x, 320, "(none in SIA 261; sharp-", "lab")
-    f.text(x, 336, "edged boxes about 2).", "lab")
+    f.text(x, 288, "Polygon, no drag: 2.1", "")
+    f.text(x, 304, "on the width across the", "lab")
+    f.text(x, 320, "corners, as the member wind", "lab")
+    f.text(x, 336, "(Tab. 71's boxes; assumed).", "lab")
     f.text(x, 364, "A drag given is taken.", "")
     return f
 

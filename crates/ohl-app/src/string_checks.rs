@@ -210,6 +210,7 @@ impl StringChecksWindow {
             let started = std::time::Instant::now();
             let line = local.line();
             let mut notes = local.notes();
+            notes.extend(crate::local_solve::low_wind_notes(local.line()));
             // At level 3 the structures set up once for every case.
             let at = level.prepare(line, &library, &cases);
             let flexible = at.setup.is_some();

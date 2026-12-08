@@ -199,6 +199,35 @@ fn line_forces_are_added_a_point_unticked_and_the_wind_mirrored() {
     std::fs::remove_dir_all(path.parent().unwrap()).ok();
 }
 
+/// Add ice starts with glaze ice's density, the weather cases' when none
+/// is given (help review question 36; before, 1 kg/m³, so a case left at
+/// it carried almost no ice); a stored density below 100 kg/m³ is kept
+/// as it is and said, in the load table's row and the run's notes naming
+/// the case.
+#[test]
+fn add_ice_starts_with_glaze_ice() {
+    let (path, at) = placed("ice");
+    let mut h = harness(&path, &at);
+    menu(&mut h, "Loads", "Load case editor");
+    press(&mut h, "+ Case");
+    press(&mut h, "Add ice");
+    let c = last_case(&h);
+    let ice = &c.structure.as_ref().unwrap().ice[0];
+    assert_eq!(ice.thickness, Some(0.01));
+    assert_eq!(ice.density, Some(ohl_structure_link::ICE_START_DENSITY));
+    assert_eq!(ohl_structure_link::ICE_START_DENSITY, 913.0);
+    assert!(ice.density_warning().is_none());
+    // A stored 1 kg/m³ (a file of before): kept, said.
+    let mut old = ice.clone();
+    old.density = Some(1.0);
+    let why = old.density_warning().unwrap();
+    assert!(
+        why.starts_with("NOT ON THE SAFE SIDE: ice density 1 kg/m³, below 100 kg/m³"),
+        "{why}"
+    );
+    std::fs::remove_dir_all(path.parent().unwrap()).ok();
+}
+
 /// The example's case of the two parts mirrored from the menu's case:
 /// its name, line result and body wind turned to the right.
 #[test]

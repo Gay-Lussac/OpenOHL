@@ -545,7 +545,7 @@ material = "steel"                   # wood | steel | concrete | other
 wall = "8 mm"                        # or "solid", or section = "P-12x500" (below); none: not given
 elasticity = "210 GPa"               # P-Delta
 density = "7850 kg/m3"               # the pole's weight
-drag = 0.8                           # shape factor on the wind (none: round 1.2, polygon 1)
+drag = 0.8                           # shape factor on the wind (none: round 1.2, polygon 2.1 across the corners)
 # fibre_stress = "55 MPa"            # wood: the moment capacity from the taper
 # moment_capacity = "900 kN m"       # at the ground line
 

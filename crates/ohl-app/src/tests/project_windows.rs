@@ -87,6 +87,21 @@ fn history(r: &mut crate::app::Ready) {
     );
 }
 
+/// The operation log on two project lines: [`history`], then work on
+/// *stage 1* and T4 moved there.
+fn log_on_two_lines(r: &mut crate::app::Ready) {
+    history(r);
+    r.model.switch_line("stage 1").unwrap();
+    let p = r.model.line.structure("T4").unwrap().position;
+    assert!(r.perform(crate::edit::Action::Command {
+        what: "T4".into(),
+        command: ohl_session::Command::MoveStructure {
+            id: "T4".into(),
+            position: [p[0] + 1.0, p[1], p[2]],
+        },
+    }));
+}
+
 /// The newest revision's id.
 fn newest(r: &crate::app::Ready) -> String {
     let s = r.model.session().unwrap();
@@ -214,7 +229,11 @@ fn windows() -> Vec<(&'static str, Open, (&'static str, &'static str))> {
         ),
         (
             "Operation log",
-            |h| h.state_mut().ready().unwrap().history_open = true,
+            |h| {
+                let r = h.state_mut().ready().unwrap();
+                log_on_two_lines(r);
+                r.history_open = true;
+            },
             crate::app::OPERATION_LOG_HELP,
         ),
         (
@@ -362,6 +381,131 @@ fn the_start_page_opens_its_own_section() {
         .build_eframe(|cc| App::empty(Sources::default(), cc.wgpu_render_state.clone()));
     h.run();
     opens(&mut h, "Start page", crate::files::START_HELP);
+}
+
+/// The Operation log names each entry's project line in a column of its
+/// own, and **Reverse** is greyed out on another line's entries, its hover
+/// saying why (help review 2026-12-06, D7-2): entries on *main* and on
+/// *stage 1*, worked on *stage 1*.
+#[test]
+fn the_operation_log_names_each_entrys_line() {
+    use egui_kittest::kittest::NodeT as _;
+    let mut h = harness(synthetic_project("help-d7-log-lines"));
+    let (current, entries) = {
+        let r = h.state_mut().ready().unwrap();
+        log_on_two_lines(r);
+        r.history_open = true;
+        let s = r.model.session().unwrap();
+        let log = s.log().unwrap();
+        // (Reverse is shown on the entries not reversed yet.)
+        let entries: Vec<(String, i64)> = log
+            .iter()
+            .filter(|e| e.undone_by.is_none())
+            .map(|e| (e.line.clone(), e.seq))
+            .collect();
+        (s.current_line().to_owned(), entries)
+    };
+    assert_eq!(current, "stage 1");
+    let other = entries.iter().filter(|e| e.0 != current).count();
+    let own = entries.len() - other;
+    assert!(other > 0 && own > 0, "{entries:?}");
+    h.run_steps(4);
+    assert!(h.query_all_by_label("line").count() >= 1, "the line column");
+    assert!(h.query_all_by_label("main").count() >= other);
+    assert!(h.query_all_by_label("stage 1").count() >= own);
+    let reverse: Vec<bool> = h
+        .query_all_by_label("Reverse")
+        .map(|n| n.accesskit_node().is_disabled())
+        .collect();
+    assert_eq!(reverse.len(), entries.len());
+    assert_eq!(reverse.iter().filter(|d| **d).count(), other, "greyed out");
+    assert_eq!(reverse.iter().filter(|d| !**d).count(), own);
+    let why = crate::remote::reverse_other_line_hover("main");
+    assert!(why.contains("\"main\"") && why.contains("work on"), "{why}");
+}
+
+/// The window's ✕ (a close request) goes the way of File › Quit (help
+/// review follow-ups, round 6: before, it asked only while hosting, and
+/// unsaved changes went without a word): nothing unsaved, it closes at
+/// once; a table edit not applied, the close is held back and Unsaved
+/// changes asks — Cancel keeps the window and the edit; Discard them
+/// quits, and the close then goes through. (While hosting, Stop hosting
+/// is asked after the unsaved changes, as File › Quit does:
+/// `network_windows::hosting_stops_only_when_asked_and_offline_work_is_kept`.)
+#[test]
+fn closing_the_window_asks_about_unsaved_changes() {
+    let held = |h: &Harness<'_, App>| {
+        h.output()
+            .viewport_output
+            .get(&egui::ViewportId::ROOT)
+            .is_some_and(|v| {
+                v.commands
+                    .iter()
+                    .any(|c| matches!(c, egui::ViewportCommand::CancelClose))
+            })
+    };
+    let closes = |h: &Harness<'_, App>| {
+        h.output()
+            .viewport_output
+            .get(&egui::ViewportId::ROOT)
+            .is_some_and(|v| {
+                v.commands
+                    .iter()
+                    .any(|c| matches!(c, egui::ViewportCommand::Close))
+            })
+    };
+    // The ✕, for one frame.
+    let cross = |h: &mut Harness<'_, App>| {
+        h.input_mut()
+            .viewports
+            .entry(egui::ViewportId::ROOT)
+            .or_default()
+            .events
+            .push(egui::ViewportEvent::Close);
+        h.step();
+    };
+    // Nothing unsaved: closed at once.
+    let mut h = harness(synthetic_project("close-cross-clean"));
+    cross(&mut h);
+    assert!(!held(&h), "nothing to ask: not held back");
+    assert!(h.state().confirm_discard.is_none());
+    // A table edit not applied: asked.
+    let mut h = harness(synthetic_project("close-cross-unsaved"));
+    let s1 = h.state_mut().ready().unwrap().model.line.sections[0]
+        .id
+        .clone();
+    super::objects::set_cell(
+        &mut h,
+        crate::tables::TableKind::Sections,
+        &s1,
+        "local winds",
+        "2: 1.2",
+    );
+    h.run();
+    cross(&mut h);
+    assert!(held(&h), "held back");
+    assert!(matches!(
+        h.state().confirm_discard,
+        Some(crate::files::FileAction::Quit)
+    ));
+    h.run_steps(2);
+    assert!(h.query_by_label("Unsaved changes").is_some());
+    assert!(h.query_by_label_contains("changes not applied").is_some());
+    // Cancel: the window and the edit stay.
+    h.get_by_label("Cancel").click();
+    h.run_steps(2);
+    assert!(h.state().confirm_discard.is_none() && !h.state().quitting);
+    assert!(h.state_mut().ready().is_some());
+    // Again, Discard them: quit; its own close goes through.
+    cross(&mut h);
+    assert!(held(&h));
+    h.run_steps(2);
+    h.get_by_label("Discard them").click();
+    h.step();
+    assert!(h.state().quitting);
+    assert!(closes(&h), "the window closes");
+    cross(&mut h);
+    assert!(!held(&h), "the quit's close not held back");
 }
 
 /// The window titled `title`: of the nodes so named, the largest; none

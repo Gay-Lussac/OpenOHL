@@ -352,16 +352,17 @@ or nothing:
 
 ### The Operation log window
 
-![The Operation log window: its user guide button; the number of entries and what Reverse and Back to here do; the table #, time (UTC), user, kind, what, with Reverse and Back to here per row](../images/project/operation-log.png)
+![The Operation log window: its user guide button; the number of entries and what Reverse and Back to here do; the table #, time (UTC), user, line, kind, what, with Reverse and Back to here per row; worked on stage 1, Reverse greyed out on the entries of main](../images/project/operation-log.png)
 
 **Versions › Operation log…**: every command made on the project, newest
-first (the newest 1000), each with its number, time (UTC), user, kind and
-what it did (a note, or the objects it touched), *(reversed by #n)* when
-it was. **Operation log: user guide ↗** at its top opens this section.
+first (the newest 1000), each with its number, time (UTC), user, the
+**project line** it changed, kind and what it did (a note, or the
+objects it touched), *(reversed by #n)* when it was. The log is the
+project's: it lists every project line's entries. **Operation log: user guide ↗** at its top opens this section.
 
 | Control | Who | What it does |
 |---|---|---|
-| **Reverse** | admins | Undoes that one entry, anyone's, as a new entry. Refused for an entry of another project line (work on that line), for an import and a move into another coordinate system, for an entry reversed already, and when an object it changed was changed again since (undo those first). |
+| **Reverse** | admins | Undoes that one entry, anyone's, as a new entry. Greyed out on an entry of another project line than the one you work on, its hover saying so (work on that line — [Project lines](project-lines.md#the-project-lines-window) — to reverse it); not shown on an entry reversed already. Refused for an import and a move into another coordinate system, and when an object it changed was changed again since (undo those first). |
 | **Back to here** | admins | Brings the line back to its state just after that entry, as **one** new entry (undoable); the later entries still in effect are marked reversed by it. |
 
 Nothing is ever taken out of the log: a reverse is an entry of its own.

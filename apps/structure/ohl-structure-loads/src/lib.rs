@@ -119,9 +119,9 @@ mod recipe;
 mod table;
 
 pub use parts::{
-    BodyWindLoad, Converted, IceLoad, LineForces, OwnLoads, PART_BLOCK, Part, PointLoad,
-    SPAN_SHARE_ASSUMPTION, SnowLoad, WindFrom, convert_older, describe, ice_text, line_forces_text,
-    mirror_wind, point_text, snow_text, span_share_text, wind_text,
+    BodyWindLoad, Converted, ICE_DENSITY_LOW, IceLoad, LineForces, OwnLoads, PART_BLOCK, Part,
+    PointLoad, SPAN_SHARE_ASSUMPTION, SnowLoad, WindFrom, convert_older, describe, ice_text,
+    line_forces_text, mirror_wind, point_text, snow_text, span_share_text, wind_text,
 };
 pub use placed::{
     CaseSource, Governing, LINE_VALUES_FILE_FORMAT, LINE_VALUES_FILE_VERSION,
