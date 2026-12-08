@@ -34,7 +34,8 @@ fn read(page: &str) -> String {
 /// Every table of every panel of the Geometry, Body and Design menus (but
 /// Joint and Member details and Weight & quantities, whose help is their
 /// own), the To do list and the Inspector have their section; the New
-/// structure window and Weight & quantities too.
+/// structure window, Weight & quantities, Continuous members, About and
+/// Unsaved changes too (help batch M1: the last two).
 #[test]
 fn every_panel_opens_its_section() {
     let mut with = 0;
@@ -68,6 +69,8 @@ fn every_panel_opens_its_section() {
         crate::start::NEW_STRUCTURE_PAGE,
         crate::quantities_panel::QUANTITIES_PAGE,
         crate::joint_tools::CONTINUOUS_PAGE,
+        crate::menus::ABOUT_GUIDE,
+        crate::app::UNSAVED_GUIDE,
     ] {
         assert!(
             ohl_ui::tool_window::has_heading(&read(page), anchor),

@@ -8,6 +8,48 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-08 (built: the manual put together, the help coverage audited again; U19)
+
+- **Decision (2026-12-06):** "a complete manual of the software in the
+  end so that people can use it" — after the batches D1–D7, S1–S2 and
+  V1 (each window's page to the [help pattern](help-pages.md)), batch M1
+  puts the manual together (2026-12-08, roadmap U19; built, in active
+  development, not approved yet):
+  1. **The coverage audited again from the code**: 174 windows of the
+     three applications, all with a help entry opening a section that
+     exists, 171 to the pattern, 3 rows of small dialogs lacking only
+     their picture
+     ([review](help-review-2026-12-06.md#the-audit-again-2026-12-08-batch-m1)).
+     Fixed on the way: OHL-Structure's About and Unsaved changes got
+     their user guide button and section (test
+     `every_panel_opens_its_section`), About names level 4; the
+     vegetation save button's second label; the members' *k* unticked
+     taking the buckling lengths from what braces the member; the
+     materials' theory linked; the tutorial no longer said unwritten.
+     Gaps left M1-a to M1-d, each with a recommendation.
+  2. **The book's order**: Introduction, Getting started (installing),
+     Tutorial, Workflows, the reference of each application grouped as
+     its menus are (OHL-Design, OHL-Structure, OHL-Server), Theory
+     manual, Validation, Glossary, then the design and development
+     documents. `tools/check_summary.py`, in `tools/check.sh`, checks
+     that every page is in the summary once, none is missing, and the
+     parts come in that order.
+  3. **Three workflow pages**: [a line from survey to plan
+     submission](../user-guide/workflow-line.md), [a structure from
+     geometry to joints](../user-guide/workflow-structure.md),
+     [working on a network](../user-guide/workflow-network.md) — each
+     step names its window and links its section; existing pictures
+     reused.
+  4. **The glossary** takes every term the reference pages define or use
+     in a special sense, each with a link; two words for one thing are
+     open questions 39–42 of the review.
+  5. **Getting started and the introduction** describe the applications
+     as they are: the three applications, their start pages and menus,
+     the user guide ↗ button of every window and the Help menu.
+  Open: question 38 (SAFETY, wording: the buckling factor's hover says
+  "unticked: 1" while the checks take the lengths from the bracing) and
+  questions 39–42, each with a recommendation, not built.
+
 ## 2026-12-08 (built: the network windows' questions of the help review, as recommended; O17)
 
 - **Decision (2026-12-07):** "go ahead with recommendations" — on
