@@ -87,6 +87,21 @@ fn history(r: &mut crate::app::Ready) {
     );
 }
 
+/// The operation log on two project lines: [`history`], then work on
+/// *stage 1* and T4 moved there.
+fn log_on_two_lines(r: &mut crate::app::Ready) {
+    history(r);
+    r.model.switch_line("stage 1").unwrap();
+    let p = r.model.line.structure("T4").unwrap().position;
+    assert!(r.perform(crate::edit::Action::Command {
+        what: "T4".into(),
+        command: ohl_session::Command::MoveStructure {
+            id: "T4".into(),
+            position: [p[0] + 1.0, p[1], p[2]],
+        },
+    }));
+}
+
 /// The newest revision's id.
 fn newest(r: &crate::app::Ready) -> String {
     let s = r.model.session().unwrap();
@@ -214,7 +229,11 @@ fn windows() -> Vec<(&'static str, Open, (&'static str, &'static str))> {
         ),
         (
             "Operation log",
-            |h| h.state_mut().ready().unwrap().history_open = true,
+            |h| {
+                let r = h.state_mut().ready().unwrap();
+                log_on_two_lines(r);
+                r.history_open = true;
+            },
             crate::app::OPERATION_LOG_HELP,
         ),
         (
@@ -362,6 +381,47 @@ fn the_start_page_opens_its_own_section() {
         .build_eframe(|cc| App::empty(Sources::default(), cc.wgpu_render_state.clone()));
     h.run();
     opens(&mut h, "Start page", crate::files::START_HELP);
+}
+
+/// The Operation log names each entry's project line in a column of its
+/// own, and **Reverse** is greyed out on another line's entries, its hover
+/// saying why (help review 2026-12-06, D7-2): entries on *main* and on
+/// *stage 1*, worked on *stage 1*.
+#[test]
+fn the_operation_log_names_each_entrys_line() {
+    use egui_kittest::kittest::NodeT as _;
+    let mut h = harness(synthetic_project("help-d7-log-lines"));
+    let (current, entries) = {
+        let r = h.state_mut().ready().unwrap();
+        log_on_two_lines(r);
+        r.history_open = true;
+        let s = r.model.session().unwrap();
+        let log = s.log().unwrap();
+        // (Reverse is shown on the entries not reversed yet.)
+        let entries: Vec<(String, i64)> = log
+            .iter()
+            .filter(|e| e.undone_by.is_none())
+            .map(|e| (e.line.clone(), e.seq))
+            .collect();
+        (s.current_line().to_owned(), entries)
+    };
+    assert_eq!(current, "stage 1");
+    let other = entries.iter().filter(|e| e.0 != current).count();
+    let own = entries.len() - other;
+    assert!(other > 0 && own > 0, "{entries:?}");
+    h.run_steps(4);
+    assert!(h.query_all_by_label("line").count() >= 1, "the line column");
+    assert!(h.query_all_by_label("main").count() >= other);
+    assert!(h.query_all_by_label("stage 1").count() >= own);
+    let reverse: Vec<bool> = h
+        .query_all_by_label("Reverse")
+        .map(|n| n.accesskit_node().is_disabled())
+        .collect();
+    assert_eq!(reverse.len(), entries.len());
+    assert_eq!(reverse.iter().filter(|d| **d).count(), other, "greyed out");
+    assert_eq!(reverse.iter().filter(|d| !**d).count(), own);
+    let why = crate::remote::reverse_other_line_hover("main");
+    assert!(why.contains("\"main\"") && why.contains("work on"), "{why}");
 }
 
 /// The window titled `title`: of the nodes so named, the largest; none

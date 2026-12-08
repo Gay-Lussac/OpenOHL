@@ -1394,7 +1394,8 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   with a test that no text uses a glyph the fonts lack (▾); the drawings'
   labels inside their drawings and off each other (41 fixed in 31
   drawings), checked without a browser by `tools/check_svg_labels.py`
-  in `tools/check.sh`.
+  in `tools/check.sh`. *Done 2026-12-07:* the load cases' flow drawing's
+  generator writes the committed drawing again.
 - **U16. Terrain safe-side points of the help review** (questions 12,
   13, 16, 17 of batch D5a; decided 2026-12-06 as recommended). *Done
   2026-12-07 (built, in active development, not approved yet):* the
@@ -1426,9 +1427,26 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   conductor without its gap; the preset **Plan submission** of the
   Profile sheets' weather cases (the top wires at their least sag, the
   others at their largest, ESTI No. 235, 2.2.2 a)), said on the sheet.
+  *Done 2026-12-07 (follow-up, decided 2026-12-07 as recommended):* the
+  Profile sheets' weather cases per circuit key a section without a
+  system of its own on a path that has one (a branch) by its circuit's
+  name; only sections with no system on their whole path show as earth
+  wires.
   **Left:** the preset on the command line (a template's `[cases]`
   value); question 30 (the paper sizes' sources, ISO 216 and ISO 5457,
-  to add to the reference library).
+  to add to the reference library); the sheet's sag and stringing bands
+  still name a branch's wires by its system, else as earth wires (to
+  follow the same key).
+- **U18. Project, file and version windows' points of the help review**
+  (questions D7-1 to D7-3 of batch D7; decided 2026-12-07 as
+  recommended). *Done 2026-12-07 (built, in active development, not
+  approved yet):* File › Export › The line… solves every weather case
+  not solved yet and writes once all are (before, such a case went out
+  without wires), the window saying so; every check whose results a
+  span's local wind factor below 1 lowers says NOT ON THE SAFE SIDE,
+  naming the spans, with the same mark in the theory; the Operation log
+  shows each entry's project line, Reverse greyed out on another line's
+  entries with why.
 - *Done and taken out:* U10, named terrain surfaces in the thermal limit
   (2026-10-23); U12, the old `ols` names no longer read (2026-10-26; the
   on-disk and protocol names `ols_meta`, ALPN `ols/2` and the storage ids

@@ -1212,7 +1212,11 @@ impl LoadsPage {
                     },
                 );
             }
-            let _ = tx.send((r, local.notes()));
+            // A local wind below 1 on a span lowers the loads: said
+            // (help review 2026-12-06, D7-3).
+            let mut notes = local.notes();
+            notes.extend(crate::local_solve::low_wind_notes(local.line()));
+            let _ = tx.send((r, notes));
             c.request_repaint();
         });
         self.running = Some((Instant::now(), rx, stages));

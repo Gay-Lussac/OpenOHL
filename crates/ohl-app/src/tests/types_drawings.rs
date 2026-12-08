@@ -1132,10 +1132,11 @@ fn the_drawing_settings_are_kept_in_the_project_per_line() {
     assert_eq!(w.formats, [ohl_drawing::export::Format::Svg]);
 }
 
-/// Each circuit drawn in a weather case of its own: the earth wires in
-/// another case than the one shown take that case's shapes; a stringing
-/// case gives the stringing band its sections; a case no name or
-/// temperature matches is an error naming it.
+/// Each circuit drawn in a weather case of its own: the branch (a section
+/// without a system of its own, keyed by its circuit) in another case
+/// than the one shown takes that case's shapes; a stringing case gives
+/// the stringing band its sections; a case no name or temperature
+/// matches is an error naming it.
 #[test]
 fn each_circuit_is_drawn_in_its_own_weather_case() {
     let m = synthetic();
@@ -1149,13 +1150,15 @@ fn each_circuit_is_drawn_in_its_own_weather_case() {
         .map(|s| s.id.as_str())
         .collect();
     assert!(!earth.is_empty());
+    let key = crate::drawings::circuit_keys(&m.line)[earth[0]].clone();
+    assert_eq!(key, "Branch");
     let mut w = crate::drawings::DrawingsWindow {
         route: Some(0),
         out: Some(std::env::temp_dir()),
         ..Default::default()
     };
     w.sheet.circuit_cases.insert(
-        String::new(),
+        key.clone(),
         crate::sheet_ui::CircuitCases {
             drawn: Some(other.case.name.clone()),
             stringing: Some(other.case.name.clone()),
@@ -1173,9 +1176,55 @@ fn each_circuit_is_drawn_in_its_own_weather_case() {
     assert_eq!(case, &other.case.name);
     assert_eq!(stringing.len(), earth.len());
     // No such case: refused, named.
-    w.sheet.circuit_cases.get_mut("").unwrap().drawn = Some("no such case".into());
+    w.sheet.circuit_cases.get_mut(&key).unwrap().drawn = Some("no such case".into());
     let e = crate::drawings::Input::new(&m, 0, &w).err().unwrap();
     assert!(e.contains("no such case"), "{e}");
+}
+
+/// Profile sheets' weather cases per circuit (help review fix round 4,
+/// Q3): a conductor section without a system of its own — the example's
+/// branch S3, jumpered onto circuit Example 1's path — is keyed and shown
+/// by its circuit's name, no longer as "earth wires"; a section with no
+/// system on its whole conductor path (S3 without its jumper: earthed,
+/// as the electrical model takes it) is a real earth wire and shows as
+/// such, taking the template's earth-wire case.
+#[test]
+fn a_section_without_a_system_is_keyed_by_its_circuit() {
+    let m = synthetic();
+    let keys = crate::drawings::circuit_keys(&m.line);
+    let s3 = &m.line.sections[2];
+    assert!(s3.system.is_none() && s3.circuit_name == "Branch");
+    assert_eq!(keys[&s3.id], "Branch");
+    for s in &m.line.sections[..2] {
+        assert_eq!(keys[&s.id], *s.system.as_ref().unwrap());
+        assert_eq!(crate::drawings::circuit_key(&m.line, s), keys[&s.id]);
+    }
+    // In the window: a row "Branch", none "earth wires".
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1500.0, 1200.0))
+        .build_eframe(|_| App::with_model(synthetic(), None));
+    h.run();
+    h.state_mut().ready().unwrap().drawings.open();
+    h.run_steps(4);
+    let fold = "Weather cases per circuit (drawn, stringing tension)";
+    h.get_by_label(fold).scroll_to_me();
+    h.run_steps(2);
+    h.get_by_label(fold).click();
+    h.run_steps(4);
+    assert!(
+        h.query_all_by_label("Branch").count() >= 1,
+        "a row of the branch"
+    );
+    assert!(
+        h.query_by_label("earth wires").is_none(),
+        "no earth wires row"
+    );
+    // Without its jumper S3 is earthed: an earth wire.
+    let mut line = m.line.clone();
+    line.jumpers.clear();
+    let keys = crate::drawings::circuit_keys(&line);
+    assert_eq!(keys[&s3.id], "");
+    assert_eq!(keys[&m.line.sections[0].id], "ex220");
 }
 
 /// The preset *Plan submission* (help review, question 29; decided

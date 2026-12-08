@@ -674,10 +674,49 @@ fn preview_of(input: &Input) -> Result<Preview, String> {
     })
 }
 
-/// The key of a section's circuit for [`crate::sheet_ui::CircuitCases`]: its system's
-/// name, "" for the earth wires (no system).
-pub fn circuit_key(section: &ohl_line::Section) -> String {
-    section.system.clone().unwrap_or_default()
+/// The key of a section's circuit for [`crate::sheet_ui::CircuitCases`]
+/// ([`circuit_keys`]): its system's name; a section without a system on
+/// a conductor path that has one (a branch jumpered to a circuit) its
+/// circuit's name (else the path's system); "" for the earth wires — no
+/// system on their whole conductor path, as the electrical model takes
+/// them ([`ohl_line::Line::section_phases`]; a line whose systems do not
+/// resolve: every section without a system). Before (help review fix
+/// round 4, Q3), every section without a system was keyed as the earth
+/// wires.
+pub fn circuit_key(line: &ohl_line::Line, section: &ohl_line::Section) -> String {
+    let phases = line.section_phases().unwrap_or_default();
+    key_on_path(line, section, &phases)
+}
+
+/// [`circuit_key`] of every section of `line`, by section id (the
+/// conductor paths worked out once).
+pub fn circuit_keys(line: &ohl_line::Line) -> std::collections::BTreeMap<String, String> {
+    let phases = line.section_phases().unwrap_or_default();
+    line.sections
+        .iter()
+        .map(|s| (s.id.clone(), key_on_path(line, s, &phases)))
+        .collect()
+}
+
+/// [`circuit_key`] with the conductor paths' phases worked out.
+fn key_on_path(
+    line: &ohl_line::Line,
+    section: &ohl_line::Section,
+    phases: &std::collections::BTreeMap<String, Option<(usize, usize)>>,
+) -> String {
+    if let Some(system) = &section.system {
+        return system.clone();
+    }
+    let path_system = phases
+        .get(&section.id)
+        .copied()
+        .flatten()
+        .and_then(|(k, _)| line.systems.get(k));
+    match path_system {
+        None => String::new(),
+        Some(_) if !section.circuit_name.is_empty() => section.circuit_name.clone(),
+        Some(system) => system.id.clone(),
+    }
 }
 
 /// The weather cases the sheets draw and take the stringing tension
@@ -879,7 +918,7 @@ impl SheetCases {
                     }),
             }
         };
-        let mut keys: Vec<String> = model.line.sections.iter().map(circuit_key).collect();
+        let mut keys: Vec<String> = circuit_keys(&model.line).into_values().collect();
         keys.sort();
         keys.dedup();
         let t = &template.cases;
@@ -1166,15 +1205,8 @@ impl Input {
                 ))
             }
         };
-        let key_of = |id: &str| {
-            model
-                .line
-                .sections
-                .iter()
-                .find(|s| s.id == id)
-                .map(circuit_key)
-                .unwrap_or_default()
-        };
+        let circuit_keys = circuit_keys(&model.line);
+        let key_of = |id: &str| circuit_keys.get(id).cloned().unwrap_or_default();
         // A jumper's case: that of the section at its first wire end.
         let jumper_case = |id: &str| {
             let j = model.line.jumpers.iter().find(|j| j.id == id)?;
@@ -1182,7 +1214,7 @@ impl Input {
                 return None;
             };
             let s = model.line.sections.iter().find(|s| s.points.contains(p))?;
-            picks.drawn_for(&s.id, &circuit_key(s))
+            picks.drawn_for(&s.id, &key_of(&s.id))
         };
         let first_mixed = if picks.mixed() {
             let mut names: Vec<String> = Vec::new();
@@ -1232,7 +1264,7 @@ impl Input {
             let mut names: Vec<String> = Vec::new();
             let mut shapes = Vec::new();
             for s in &model.line.sections {
-                if let Some(k) = picks.stringing.get(&circuit_key(s)).copied().flatten() {
+                if let Some(k) = picks.stringing.get(&key_of(&s.id)).copied().flatten() {
                     let c = solved_case(k)?;
                     if !names.contains(&c.case.name) {
                         names.push(c.case.name.clone());
@@ -3070,7 +3102,8 @@ fn circuit_cases_ui(
     t: &ohl_drawing::SheetTemplate,
     model: &Model,
 ) {
-    let mut keys: Vec<String> = model.line.sections.iter().map(circuit_key).collect();
+    let circuit_keys = circuit_keys(&model.line);
+    let mut keys: Vec<String> = circuit_keys.values().cloned().collect();
     keys.sort();
     keys.dedup();
     let names: Vec<String> = model.cases.iter().map(|c| c.case.name.clone()).collect();
@@ -3142,7 +3175,12 @@ fn circuit_cases_ui(
                     if id == "drawn" && s_plan {
                         let mut taken: Vec<&str> = Vec::new();
                         if let Some(p) = &plan {
-                            for sec in model.line.sections.iter().filter(|x| circuit_key(x) == k) {
+                            for sec in model
+                                .line
+                                .sections
+                                .iter()
+                                .filter(|x| circuit_keys.get(&x.id) == Some(&k))
+                            {
                                 if let Some(n) =
                                     p.by_section.get(&sec.id).and_then(|&c| names.get(c))
                                     && !taken.contains(&n.as_str())
