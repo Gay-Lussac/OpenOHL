@@ -485,6 +485,48 @@ with the factored attachment loads \\( \mathbf F_i \\) at the type's attachment 
 
 *The pole check: the moment at each height h from the attachment loads and the wind on the shaft above it (schematic).*
 
+### The pole's drag
+
+The drag factor \\( c_d \\) is the pole's `drag` (Pole design, or the
+`.ohlp` file) when given. Without one (decided 2026-12-06, help review
+question 31; before, 1 for every pole, not said):
+
+- **A round shaft: \\( c_d = 1.2 \\)**, SIA 261:2014, Tableau 72 (p. 110),
+  "Coefficients pour fils, barres, tubes et câbles": smooth and slightly
+  rough bars and tubes take 1.2 where \\( d\sqrt{q_{p0}\\,(z/10)^{\alpha_r}} \le
+  0.07 \\) (d in m, q in kN/m²) and 0.5 (smooth) or 0.7 (slightly rough)
+  above, on the reference area \\( d\\,\ell \\); the table's note asks
+  \\( \ell : d \ge 100 \\), shorter bars taking the end-effect factor of
+  Tableau 71 (smaller than 1). **Conservative**: 1.2 is the table's
+  largest for these surfaces. The lower values are not taken because the
+  check's pressure \\( p = p_s\\,\gamma_s \\) is factored (so \\( d\sqrt{p} \\)
+  overstates the table's parameter and could pass 0.07 where the
+  characteristic pressure does not), the surface's roughness is not known,
+  and the end-effect factor is left out (on the safe side). It is the
+  coefficient the member wind takes for round bars and tubes
+  ([Force coefficient when no drag is given](structure-wind.md#force-coefficient-when-no-drag-is-given)).
+  For most poles at a design pressure \\( d\sqrt{q} > 0.07 \\) and the table
+  gives 0.5–0.7: give the pole's drag to take it. The case's notes say the
+  drag taken (*× drag 1.2 (none given: SIA 261:2014 Tab. 72, round bars
+  and tubes, the largest)*).
+- **A polygonal shaft: \\( c_d = 1 \\)**, **NOT ON THE SAFE SIDE**, said in
+  the pole check's result (*[not on the safe side: the wind on the shaft
+  taken with the drag factor 1 — no drag given for this polygon of n
+  sides …]*). What is left out: the polygon's own force coefficient — SIA
+  261:2014 has none for it; its Tableau 71 (p. 109) gives sharp-edged
+  boxes about 2 (the member wind takes 2.1 for a polygonal tube, an
+  assumption). Why it can be unsafe: the wind moment on the shaft is too
+  low by the ratio of the true coefficient to 1. What makes it safe: the
+  pole's drag given from the design code or the manufacturer.
+
+Example (invented, the validation case `structfe-006` with no drag): a
+wood pole of 300 mm at the ground line and 200 mm at the top, 10 m above
+ground, 700 Pa: the wind's ground-line moment
+\\( p\\,(D_0H^2/2 + (D_1-D_0)H^2/3) = 8.17 \\) kN·m with \\( c_d = 1 \\), 9.80 kN·m
+with 1.2 (the test `pole_check` checks both, and the polygon's note).
+
+![The pole's drag: SIA 261 Tableau 72's force coefficient of smooth and slightly rough bars and tubes against d·√q — 1.2 up to 0.07, 0.5 or 0.7 above — and the 1.2 taken for a round pole without a drag](../images/structure-app/pole-drag.svg)
+
 **P-Delta amplification**: when the pole gives its modulus \\( E \\), a frame model of the pole above ground (12 tapered steps plus a node at every load, fixed at the ground line, solid or hollow, round or polygonal cross-sections, its own weight when it gives a density) is solved first order and second order with the same loads (offsets as moments); the ratio of the ground-line moments multiplies the moment at every height — exact at the ground line, a simplification above.
 
 **Simplification:** that ratio above the ground line. The second-order share of the moment differs with the height (either way), so for a critical section above the ground line the amplified moment is approximate. Exact: the second-order moment at every height from the frame model.

@@ -665,16 +665,41 @@ fn pole_check() {
     // ground-line ratio.
     let cap0 = 50e6 * PI * 0.3f64.powi(3) / 32.0;
     assert!(c.usage >= f * 9.0 / cap0 - 1e-12);
-    // Wind only.
+    // Wind only: no drag given, a round pole takes SIA 261 Tab. 72's 1.2
+    // (help review question 31); a drag given is taken as given.
     let p = 700.0;
     let c = check_pole(&pole, &[], [p, 0.0], 1.0, false, &default_budget()).unwrap();
     let hh: f64 = 10.0;
     let exact = p * (0.3 * hh * hh / 2.0 + (0.2 - 0.3) * hh * hh / 3.0);
     assert!(
+        close(c.wind_moment, 1.2 * exact, 1e-4),
+        "{} {exact}",
+        c.wind_moment
+    );
+    assert!(!c.governs.contains("drag factor 1"), "{}", c.governs);
+    let given = Pole::parse(&format!("{text}drag = 1.0\n")).unwrap();
+    let c = check_pole(&given, &[], [p, 0.0], 1.0, false, &default_budget()).unwrap();
+    assert!(
         close(c.wind_moment, exact, 1e-4),
         "{} {exact}",
         c.wind_moment
     );
+    // A polygon without a drag: 1, said NOT ON THE SAFE SIDE.
+    let mut polygon = pole.clone();
+    polygon.sides = Some(8);
+    polygon.drag = crate::pole::PoleDrag::new(None, polygon.sides);
+    let c = check_pole(&polygon, &[], [p, 0.0], 1.0, false, &default_budget()).unwrap();
+    assert!(
+        close(c.wind_moment, exact, 1e-4),
+        "{} {exact}",
+        c.wind_moment
+    );
+    assert!(
+        c.governs.contains("drag factor 1") && c.governs.contains("polygon of 8 sides"),
+        "{}",
+        c.governs
+    );
+    assert_eq!(polygon.drag_text(), "1 (none given: a polygon of 8 sides)");
     // Offset vertical load: moment V·x.
     let c = check_pole(
         &pole,

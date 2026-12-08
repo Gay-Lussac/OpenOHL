@@ -301,7 +301,7 @@ id = "structfe-006"
 title = "Wood pole: ground-line moment of a load and of the wind on the taper"
 calculation = "structures.pole"
 reference = "Statics: M = F·h + p·(D₀H²/2 + (D₁ − D₀)H²/3) for a linear taper; capacity f·πD₀³/32"
-notes = "12 m pole, 2 m embedded, D 300 mm at the ground line, 200 mm at the top, fibre stress 50 MPa (invented); 5 kN at 9 m, 700 Pa wind; no P-Delta"
+notes = "12 m pole, 2 m embedded, D 300 mm at the ground line, 200 mm at the top, fibre stress 50 MPa (invented); drag 1 given (the reference has no drag factor; without one a round pole takes SIA 261 Tab. 72's 1.2); 5 kN at 9 m, 700 Pa wind; no P-Delta"
 max_seconds = 1.0
 inputs.pole = '''
 id = "wood"
@@ -311,6 +311,7 @@ embedment = "2 m"
 top_diameter = "200 mm"
 ground_diameter = "300 mm"
 fibre_stress = "50 MPa"
+drag = 1.0
 '''
 inputs.load_point_x = "0 m"
 inputs.load_point_y = "0 m"

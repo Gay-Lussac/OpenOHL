@@ -1061,7 +1061,7 @@ impl StructureApp {
         }
         if t.points.is_empty() {
             ui.label(
-                egui::RichText::new("No point yet: + Point (or Point here on a joint, Body).")
+                egui::RichText::new("No point yet: Geometry › Add a point (or Body › Point on the joint, on a joint selected).")
                     .weak(),
             );
         }
@@ -1399,10 +1399,11 @@ impl StructureApp {
                 ),
                 (
                     "limits",
-                    "Kept with the string, not checked by OpenOHL (for a plugin or a report): \
-                     the tension it is rated for, the swing from straight down it may take (any \
-                     direction), across and along the line. Unticked: not given — its \
-                     assembly's, if it gives one (shown dimmed)",
+                    "Compared by OHL-Design's String checks (Checks › String checks) with the \
+                     string's force and swing in each weather case: the tension it is rated \
+                     for, the swing from straight down it may take (any direction), across and \
+                     along the line. Unticked: not given — its assembly's, if it gives one \
+                     (shown dimmed)",
                 ),
                 ("description", "What it is, in words"),
                 ("", ""),
@@ -1782,7 +1783,8 @@ impl StructureApp {
         if t.nodes.is_empty() {
             ui.label(
                 egui::RichText::new(
-                    "No joint yet: Add joint, then Member between two joints picked.",
+                    "No joint yet: Body › Add a joint, then Body › Add a member between two \
+                     joints selected.",
                 )
                 .weak(),
             );

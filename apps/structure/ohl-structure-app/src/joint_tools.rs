@@ -2790,7 +2790,9 @@ impl StructureApp {
                     "Tick the pairs of members that run on through their joint as one part.",
                     "Members in line (within 1°) of the same section, roll and reference at a \
                      joint can run on through it as one part: no cut, no shift, no bolts there; \
-                     the analysis joins them rigidly; one solid drawn; one part in the lists. \
+                     never released by the end releases option (the analysis is otherwise \
+                     unchanged: both share the joint's node); one solid drawn; one part in the \
+                     lists. \
                      Nothing is written before Apply (one undo step).",
                     CONTINUOUS_ANCHOR,
                     || crate::help::open_section(CONTINUOUS_PAGE.0, CONTINUOUS_PAGE.1),
