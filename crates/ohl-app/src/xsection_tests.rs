@@ -1285,3 +1285,70 @@ fn measuring_in_a_cut_is_the_3d_views() {
     let r = h.state_mut().ready().unwrap();
     assert_eq!(r.xsections.views[&id].view.controls, cad);
 }
+
+/// The readout says the distance to a wire is to its axis, and its hover
+/// text that the clearances are the checks' and, on a LiDAR ground, that
+/// the ground is its lowest points (help review, question 24; decided
+/// 2026-12-06: "Unless it's very critical go ahead with
+/// recommendations").
+#[test]
+fn the_readout_says_the_axis_and_points_to_the_checks() {
+    let mut h = harness(synthetic());
+    h.state_mut()
+        .ready()
+        .unwrap()
+        .open_cut(spec(At::Structure("T2".into())));
+    h.run_steps(3);
+    let id = only_cut(&mut h);
+    // 1 m above a wire's crossing.
+    let w = {
+        let r = h.state_mut().ready().unwrap();
+        let plane = placed(&r.model, At::Structure("T2".into())).plane;
+        let c = crate::xsection::contents(&r.model, r.case, &plane, DEFAULT_DEPTH, 40.0);
+        c.wires
+            .iter()
+            .find(|w| !w.crossings.is_empty())
+            .unwrap()
+            .crossings[0]
+    };
+    let p = in_plane(&mut h, id, w[0], w[1] + 1.0);
+    let q = on_screen(&mut h, id, p).unwrap();
+    hover(&mut h, q);
+    let (readout, rect) = {
+        let r = h.state_mut().ready().unwrap();
+        let v = &r.xsections.views[&id];
+        (v.readout.clone().expect("a readout"), v.rect.unwrap())
+    };
+    let (label, d) = readout.nearest.clone().expect("a wire nearest");
+    assert!((d - 1.0).abs() < 0.1, "{d}");
+    let text = readout.text();
+    assert!(
+        text.contains(&format!(" m to the axis of {label}")),
+        "{text}"
+    );
+    // Over the readout: its hover text.
+    h.ctx.all_styles_mut(|s| s.interaction.tooltip_delay = 0.0);
+    hover(&mut h, rect.left_bottom() + egui::vec2(30.0, -15.0));
+    h.run_steps(3);
+    let shown = |h: &Harness<'_, App>, s: &str| h.query_by_label_contains(s).is_some();
+    assert!(
+        shown(&h, "The clearances are the checks'"),
+        "the readout's hover text shown"
+    );
+    assert!(shown(&h, "to the wire's axis where it crosses the plane"));
+    assert!(shown(&h, "Vertical clearances and Radial clearances"));
+    // The example's ground is its surface: no LiDAR note.
+    assert!(!shown(&h, "The ground here is the LiDAR ground"));
+    // Without a surface the ground is the LiDAR ground, and said.
+    let mut m = synthetic();
+    m.ground = None;
+    let plane = placed(&m, At::Structure("T2".into())).plane;
+    let grid = crate::xsection::PointGrid::new(&m);
+    let s = crate::xsection::slab(&m, &grid, &plane, DEFAULT_DEPTH, 40.0);
+    assert!(s.ground_lidar && s.ground_from.contains("lowest point"));
+    let lidar = crate::xsection::readout_hover(true);
+    assert!(
+        lidar.contains("lowest ground point of every 0.5 m"),
+        "{lidar}"
+    );
+}
