@@ -611,8 +611,10 @@ fn alpha_clients_are_refused() {
             protocol: 2,
             user: "dave".into(),
             code: server.invitation.code.clone(),
+            plugins: None,
         },
         Some(dir.join("old.ohl")),
+        None,
         &mut |_| {},
     )
     .err()

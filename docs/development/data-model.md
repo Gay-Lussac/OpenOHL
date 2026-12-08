@@ -5421,6 +5421,54 @@ read is copied beside it as `NAME-kept-YYYY-MM-DD-HHMMSS.ohl` (UTC;
 `-2` … when taken; `joined_copy::keep_before_join`); OpenOHL never
 deletes it.
 
+### The plugin set (protocol 4)
+
+**Built 2026-12-08** (built, in active development, not approved yet;
+[decisions](decisions.md#2026-12-08-decided-and-built-the-plugin-set-o17),
+[user guide](../user-guide/server.md#the-plugin-set)). **Protocol 4**:
+the messages below added, nothing of protocol 3 changed (a client of
+protocol 3 is refused with the same words as before, saying which side
+to update; the web client speaks 4 and sends no plugins). Admin messages
+**version 4**.
+
+**Stored** (`ohl_session::plugin_set`): meta key `plugin_set` of a
+project file, and of each line of a network (`line_meta`), JSON
+`{"plugins": [{"name", "version", "hash", "by"}]}` sorted by name —
+`hash` the plugin's content hash (64 hex digits, SHA-256:
+`ohl_plugins::content_hash`, over each file's relative path, a zero
+byte, its length as 8 bytes little-endian and its bytes, sorted by path;
+`target/`, hidden entries and `__pycache__` left out, the WebAssembly
+entry added wherever it lies), `by` who set the entry (`proposed`: the
+proposal; `version` and `hash` empty while not set yet, matching
+nobody). Not logged, not in revisions (as the settings); the key is
+removed when the set is empty. An offline working set's export carries
+its line's `plugin_set` in its meta, and the file records meta key
+`offline_plugins`: `[{"name", "version", "hash"}]`, each plugin of the
+set it was opened or bundled with (kept once each). The bundle
+(`ohl_session::versions::Bundle`) gains `plugins` (the same list; left
+out when empty, so older bundles read as before). The desktop project
+format is otherwise unchanged. What a project **names**
+(`Session::named_plugins`): in each library file (`kind/name`) and
+project setting (`setting KEY`), every string value `plugin:NAME` and
+every value of a `"plugin"` key (JSON nested in strings read too).
+
+| Message | Fields | Meaning |
+|---|---|---|
+| client `hello`, `join` | + `plugins`? (`[{name, version, hash}]`) | the plugins of the set the client has installed and allowed (never its whole list). Left out on a first try: a server with a set then answers `plugins` and `refused` (not recorded), and the client joins again with the plugins the answer names (`ohl_server::client::plugins_for`) |
+| server `plugins` | `model`?, `required` (`[{name, version, hash, by}]`), `mismatches` (`[{required, yours?}]`), `read_only`? | the set and the client's match (`PluginStatus`): before `refused` when refused for plugins; after the welcome when the set is not empty; again to everyone connected after a change of the set (`read_only`: why the client may not write) |
+| client `plugins` | `model`?, `have` | the client reports its plugins again (installed, turned on, allowed): answered with `plugins`; once matching it writes again. At most 64 entries; paced |
+| admin ask `plugins` | `model` | a line's set (`PluginSetView`: `plugins` — `{plugin, named_by}` —, `named_outside`, `connected` — `[user, matching]` —, `refused` — `{user, time, mismatches}`, the newest 100 —, `done`); needs *manage rights* on the line |
+| admin ask `change_plugins` | `model`, `change` (`{"do": "view"}`, `{"do": "require", name, version, hash}`, `{"do": "require_theirs", name, user}`, `{"do": "remove", name}`, `{"do": "propose", have}`) | changes the set, everyone on the line checked again; audit action `plugin_set`, target `line:CODE`, what changed in words |
+| admin reply `plugins` | `PluginSetView` | the answer to both |
+
+A join refused for plugins is audited as `refused` on a network. An
+edit (`request`, `request_on`) naming a plugin outside the set
+(`plugin_gate::outside_set`) is refused for everyone; a read-only
+client's edits are refused with its `read_only` text. A bundle whose
+`plugins` differ from the line's set in version or hash, or lack one of
+its plugins (on the safe side: not known what it was worked on with), is
+refused (`plugin_gate::bundle_refusal`).
+
 ## What a plugin sees
 
 Plugin tiers and manifests: [Writing plugins](plugins.md) and ADR-0003.
