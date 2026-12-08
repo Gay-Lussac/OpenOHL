@@ -1069,7 +1069,7 @@ pub struct LayoutSettings {
     pub astride_face: bool,
     /// O44 L34, question 58 (decided 2026-12-05): **an end whose bolted
     /// leg's back faces away from the flange's outer face** — off the
-    /// flange by at most [`BACK_INNER_MAX`], leaving the joint over the
+    /// flange by at most 20° (`BACK_INNER_MAX`), leaving the joint over the
     /// flange's toe, refused on the outer face because its outstanding leg
     /// points towards the flange (it would stand on the plate) — tried on
     /// the same flange's **inner** face, where its back faces the flange:
