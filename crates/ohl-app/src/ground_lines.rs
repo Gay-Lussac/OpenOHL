@@ -208,6 +208,17 @@ impl Displayed {
         let mut ids: BTreeSet<&str> = BTreeSet::new();
         if model.cases_shown == crate::model::CasesShown::PerSection {
             ids.extend(display.keys().map(String::as_str));
+            // A display temperature alone puts a section in the case
+            // "Each section's own case" too (2026-12-08: such sections
+            // were left in the line's cases here).
+            ids.extend(
+                model
+                    .line
+                    .sections
+                    .iter()
+                    .filter(|s| model.has_own_conditions(&s.id))
+                    .map(|s| s.id.as_str()),
+            );
         }
         if let Some(r) = &model.result_case {
             ids.extend(r.sections.iter().map(String::as_str).filter(|id| {
@@ -1055,6 +1066,7 @@ fn key(
             model.cases.get(k).map(|c| c.ready).hash(&mut h);
         }
         let mut all = solutions(&model.cases, &chosen, others, None).0;
+        all.extend(own_solution(model, &chosen).0);
         for (p, o) in projects.iter().zip(project_others) {
             all.extend(solutions(p.cases, &chosen, o, Some(p.name)).0);
         }
@@ -1075,6 +1087,32 @@ fn key(
     model.scheme.codes_with_role("ground").hash(&mut h);
     model.class_counts.hash(&mut h);
     h.finish()
+}
+
+/// The solution of the case "Each section's own case (Sections table)"
+/// when it is among the cases `chosen` (the working line only, not among
+/// its weather cases: [`crate::own_case::OWN_CASE`]): solved, or not yet
+/// (in words).
+pub fn own_solution<'a>(
+    model: &'a Model,
+    chosen: &[usize],
+) -> (Vec<(usize, &'a Solved)>, Vec<String>) {
+    let k = crate::own_case::OWN_CASE;
+    if !chosen.contains(&k) {
+        return (Vec::new(), Vec::new());
+    }
+    let own = &model.own.solved;
+    if own.ready {
+        (own.sides().map(|s| (k, s)).collect(), Vec::new())
+    } else {
+        (
+            Vec::new(),
+            vec![format!(
+                "{}: not solved yet (taken when it is)",
+                crate::own_case::OWN_CASE_NAME
+            )],
+        )
+    }
 }
 
 /// The solutions of a line solved in `cases` (the model's, or a project
@@ -1199,27 +1237,34 @@ pub fn compute_on(
     }
     let keep = |section: Option<&str>, k: usize| displayed.counts(section, k);
     // The graph of a line: its axes, or its wires in the cases displayed.
+    // (The working line's own case: `own`.)
     let mut graph_of = |line: &ohl_line::Line,
                         cases: &[Solved],
                         others: &[(usize, Arc<Solved>)],
                         name: Option<&str>,
-                        views: &[ohl_line::route::AlignmentView]|
+                        views: &[ohl_line::route::AlignmentView],
+                        own: bool|
      -> Graph {
         match settings.from {
             From::Axis => Graph::of_axes(views),
             From::OutermostConductor => {
-                let (s, notes) = solutions(cases, &chosen, others, name);
+                let (mut s, notes) = solutions(cases, &chosen, others, name);
                 out.notes.extend(notes);
+                if own {
+                    let (o, notes) = own_solution(model, &chosen);
+                    s.extend(o);
+                    out.notes.extend(notes);
+                }
                 Graph::of_wires_in(line, &s, views, &keep)
             }
         }
     };
     let views = line.alignment_views();
-    let mut graph = graph_of(line, &model.cases, others, None, &views);
+    let mut graph = graph_of(line, &model.cases, others, None, &views, true);
     let envelope = settings.route_lines == RouteLines::Envelope;
     for (p, o) in projects.iter().zip(project_others) {
         let views = p.line.alignment_views();
-        let g = graph_of(p.line, p.cases, o, Some(p.name), &views);
+        let g = graph_of(p.line, p.cases, o, Some(p.name), &views, false);
         graph.add(g, envelope, p.name);
     }
     if settings.from == From::OutermostConductor && graph.edges.is_empty() {
