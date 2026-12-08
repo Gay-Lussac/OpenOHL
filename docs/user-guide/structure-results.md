@@ -51,6 +51,13 @@ level 3 the panel says what is missing.
 
 ### What it shows
 
+**The run's notes**, under *Solved …* in the warning colour: what holds
+for every case (the form the member ends were taken in, the bolt grades,
+the self-weight counted, the foot movements, …) and what concerns one
+case by name — e.g. an ice density below 100 kg/m³ (*case "…", ice 1:
+NOT ON THE SAFE SIDE: ice density 1 kg/m³, …*; [A low ice
+density](structure-loads.md#a-low-ice-density)).
+
 **Usage per check.** Over the cases the panel lists each check —
 *members (FE)* and *pole* — with its **usage** (the largest), the
 **governing case** and **what governs**; cases that did not solve are
@@ -125,7 +132,8 @@ pole and its points rise together, so the moments about the pole's own
 ground line are the same; the piece below the feet is not checked), the
 horizontal pressures of the case's surface loads on **all members** as
 the wind pressure on the pole (times the pole's drag — none given: a
-round pole 1.2, a polygon 1, [below](#the-poles-drag)), the case's
+round pole 1.2, a polygon the member wind's 2.1 on its width across
+the corners, [below](#the-poles-drag)), the case's
 strength factor, P-Delta when the pole gives its modulus. Rows on
 joints or members are not on the pole (said). The case shows **Pole
 check** with the usage, what governs (moment against capacity at a
@@ -147,16 +155,26 @@ drag is the one typed in Pole design (or the `.ohlp` file); none given
   factored one and the surface's roughness is not known, so the lower
   values are not taken; give the drag (e.g. 0.7 for a galvanised tube
   where d·√q > 0.07) to take them. The case's notes say the drag taken;
-- a **polygonal** pole takes **1** and the pole check's result says
-  **NOT ON THE SAFE SIDE**: SIA 261 has no coefficient for a polygon (its
-  Tableau 71 gives sharp-edged boxes about 2), so the wind on the shaft
-  can be too low; give the pole's drag from the design code.
+- a **polygonal** pole takes the **member wind's 2.1** for a polygonal
+  tube (SIA 261:2014, Tableau 71's boxes, the larger — a polygon is not
+  in the table: *assumed, conservative*) on its width across the
+  corners, as the member wind takes it: on the diameter across flats
+  that is 2.1 / cos(180°/n) — 2.27 for 8 sides, 2.17 for 12, 2.14 for
+  16 — the same force per metre as a member of the same shape
+  (**Decision (2026-12-08):** "go ahead with recommendations", help
+  review question 37). The case's notes say the value and where it comes
+  from (*× drag 2.174 (none given: a polygon of 12 sides takes the
+  member wind's 2.1 — …)*). A pole of many sides is nearer round and
+  takes less in the wind: give its drag (Pole design) to take it.
 
-Before 2026-12-07 every pole without a drag took 1, not said. The
-example steel pole (`steel-pole-30m.ohlp`) gives its drag (0.8): its
-results do not change.
+Before 2026-12-07 every pole without a drag took 1, not said; from
+2026-12-07 to 2026-12-08 a polygon took 1, said NOT ON THE SAFE SIDE.
+The example steel pole (`steel-pole-30m.ohlp`) gives its drag (0.8): its
+results do not change. A saved reference state of a polygonal pole
+without a drag is computed again (its factor changed); every other
+pole's is kept.
 
-![The pole's drag: SIA 261 Tableau 72's force coefficient of smooth and slightly rough bars and tubes against d·√q — 1.2 up to 0.07, 0.5 or 0.7 above — and the 1.2 taken for a round pole without a drag](../images/structure-app/pole-drag.svg)
+![The pole's drag: SIA 261 Tableau 72's force coefficient of smooth and slightly rough bars and tubes against d·√q — 1.2 up to 0.07, 0.5 or 0.7 above — and the 1.2 taken for a round pole without a drag; a polygonal pole without one takes the member wind's 2.1 on its width across the corners](../images/structure-app/pole-drag.svg)
 
 ## Structure report
 

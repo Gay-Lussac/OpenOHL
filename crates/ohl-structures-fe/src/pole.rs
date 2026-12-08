@@ -34,7 +34,8 @@
 //! elasticity = "11 GPa"          # optional: P-Delta amplification
 //! density = "650 kg/m3"          # optional: the pole's weight (P-Delta)
 //! drag = 1.0                     # shape factor on the wind pressure (none:
-//!                                #   round 1.2, SIA 261 Tab. 72; polygon 1)
+//!                                #   round 1.2, SIA 261 Tab. 72; polygon
+//!                                #   2.1 / cos(π/n), [`polygon_drag`])
 //!
 //! [[capacity]]                   # or: moment capacity by height
 //! height = "0 m"
@@ -153,8 +154,8 @@ pub struct PoleDrag {
     /// As given in the pole's file (none: not given).
     pub given: Option<f64>,
     /// As taken by the check: the value given; none given, a round shaft
-    /// SIA 261:2014 Tableau 72's 1.2, a polygonal shaft 1
-    /// ([`Pole::drag_factor`]).
+    /// SIA 261:2014 Tableau 72's 1.2, a polygonal shaft the member wind's
+    /// 2.1 on its width across the corners ([`Pole::drag_factor`]).
     pub taken: f64,
 }
 
@@ -164,10 +165,22 @@ impl PoleDrag {
         let taken = match (given, sides) {
             (Some(d), _) => d,
             (None, None) => crate::wind_law::TAB72_ROUND,
-            (None, Some(_)) => 1.0,
+            (None, Some(n)) => polygon_drag(n),
         };
         Self { given, taken }
     }
+}
+
+/// The drag a polygonal shaft of `sides` without a drag given takes, on its
+/// diameter across flats (help review 2026-12-08, question 37): the member
+/// wind's force coefficient of a polygonal tube — SIA 261:2014 Tableau
+/// 71's boxes, the larger ([`crate::wind_law::TAB71_BOX`], 2.1; a polygon
+/// is not in the table: assumed, conservative) — on the member wind's
+/// reference width, the width across the corners D / cos(π / n)
+/// ([`crate::wind_law::code_drag`]), so the same force per metre as the
+/// member wind of the same shape: 2.1 / cos(π / n).
+pub fn polygon_drag(sides: u32) -> f64 {
+    crate::wind_law::TAB71_BOX / (std::f64::consts::PI / f64::from(sides.max(3))).cos()
 }
 
 /// Written as the factor taken alone, as the pole's drag was before the
@@ -563,7 +576,9 @@ impl Pole {
     /// side: the table gives 0.5–0.7 where d·√q > 0.07, but the check's
     /// pressure is factored and the surface's roughness not known, so the
     /// lower values are not taken) — and a polygonal shaft, which SIA 261
-    /// does not cover, 1 ([`Pole::drag_not_safe`] says it).
+    /// does not cover, the member wind's 2.1 on its width across the
+    /// corners ([`polygon_drag`]: assumed, conservative; before 2026-12-08,
+    /// 1, said not on the safe side).
     pub fn drag_factor(&self) -> f64 {
         self.drag.taken
     }
@@ -578,22 +593,15 @@ impl Pole {
                 crate::wind_law::TAB72_ROUND,
                 crate::wind_law::SIA261
             ),
-            (None, Some(n)) => format!("1 (none given: a polygon of {n} sides)"),
-        }
-    }
-
-    /// Why the drag factor taken is not on the safe side (none: it is):
-    /// a polygonal shaft without a drag given takes 1, while SIA 261:2014
-    /// has no coefficient for it and Tableau 71 gives sharp-edged boxes
-    /// about 2.
-    pub fn drag_not_safe(&self) -> Option<String> {
-        match (self.drag.given, self.sides) {
-            (None, Some(n)) => Some(format!(
-                "the wind on the shaft taken with the drag factor 1 — no drag given for this \
-                 polygon of {n} sides, which SIA 261:2014 does not cover (Tab. 71's \
-                 sharp-edged boxes about 2): give the pole's drag (Pole design)"
-            )),
-            _ => None,
+            (None, Some(n)) => format!(
+                "{:.3} (none given: a polygon of {n} sides takes the member wind's {} — {} \
+                 Tab. 71, boxes, the larger; not in the table: assumed, conservative — on its \
+                 width across the corners, {} / cos(180°/{n}) on the diameter across flats)",
+                self.drag.taken,
+                crate::wind_law::TAB71_BOX,
+                crate::wind_law::SIA261,
+                crate::wind_law::TAB71_BOX
+            ),
         }
     }
 
@@ -994,10 +1002,6 @@ pub fn check_pole_leaning(
              the amplification"
                 .to_owned(),
         ),
-    }
-    // A polygon's drag 1 when none is given (help review question 31).
-    if let Some(why) = pole.drag_not_safe() {
-        not_safe.push(why);
     }
     // The clauses that apply but are not covered (2026-11-08).
     if c.governs.starts_with(crate::sia263::TITLE) {

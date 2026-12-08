@@ -35,6 +35,9 @@ pub(crate) fn shortcut(keys: &str) -> String {
     }
 }
 
+/// The page and section the About window's **About: user guide ↗** opens.
+pub const ABOUT_GUIDE: (&str, &str) = ("user-guide/structure-app", "about-ohl-structure");
+
 /// Why a menu of the work is greyed out.
 const NO_FILE: &str = "Open a structure first (File › Open…, or New structure…)";
 
@@ -1113,6 +1116,7 @@ impl StructureApp {
                 .resizable(false)
                 .open(&mut open)
                 .show(ctx, |ui| {
+                    crate::help::guide_button(ui, "About", ABOUT_GUIDE);
                     ui.horizontal(|ui| {
                         ui.add(crate::icons::mark(ui.ctx(), 48.0));
                         ui.vertical(|ui| {
@@ -1122,8 +1126,8 @@ impl StructureApp {
                     });
                     ui.label(
                         "The structure application of OpenOHL: one structure file (.ohls), from \
-                         level 1 (stick figure) to level 3 (full design), its loads and its \
-                         finite-element results.",
+                         level 1 (stick figure) to level 3 (full design) and level 4 (joint details), \
+                         its loads and its finite-element results.",
                     );
                     ui.label(
                         egui::RichText::new(
