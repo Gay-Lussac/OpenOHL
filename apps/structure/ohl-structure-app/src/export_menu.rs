@@ -32,6 +32,10 @@ pub struct ExportSettings {
     pub bolts: Option<PathBuf>,
 }
 
+/// The manual's section of File › Export › Export options… (its window's
+/// **user guide ↗**).
+pub const OPTIONS_GUIDE: (&str, &str) = ("user-guide/structure-app", "export-options");
+
 impl StructureApp {
     /// File › Export's file formats (each asks where), the file-format
     /// plugins listed greyed out.
@@ -72,6 +76,7 @@ impl StructureApp {
             .resizable(false)
             .open(&mut open)
             .show(ctx, |ui| {
+                crate::help::guide_button(ui, "Export options", OPTIONS_GUIDE);
                 ui.label(
                     egui::RichText::new(
                         "What File › Export's file formats take besides the structure (until \

@@ -2,6 +2,11 @@
 
 [Introduction](introduction.md)
 
+# Getting started
+
+- [Installing](user-guide/installing.md)
+- [Getting started](user-guide/getting-started.md)
+
 # Tutorial, part 1: your first line
 
 - [Start from scratch — your first line](tutorial/index.md)
@@ -20,24 +25,22 @@
 - [9. Loads for the structures](tutorial/09-ohl-structure.md)
 - [10. Saving and versions](tutorial/10-saving.md)
 
-# User guide
+# Workflows
 
-- [Installing](user-guide/installing.md)
-- [Getting started](user-guide/getting-started.md)
-- [Glossary](user-guide/glossary.md)
+- [A line from survey to plan submission](user-guide/workflow-line.md)
+- [A structure from geometry to joints](user-guide/workflow-structure.md)
+- [Working on a network](user-guide/workflow-network.md)
+
+# Reference: OHL-Design — the window and its tools
+
 - [OHL-Design, the line application (ohl-design)](user-guide/desktop-app.md)
   - [Start page, new projects and the window's pages](user-guide/project-windows.md)
-  - [Structures in the wire solve (calculation level)](user-guide/calculation-level.md)
-  - [Library editors](user-guide/library-editors.md)
-  - [Colour tool](user-guide/colour-tool.md)
-  - [Tables](user-guide/tables.md)
-  - [Calculation options](user-guide/calculation-options.md)
-  - [Default values](user-guide/default-values.md)
-  - [Creep-Stretch and the bimetallic conductor model](user-guide/creep-and-bimetallic.md)
-  - [Wire colours from a plugin](user-guide/wire-colours.md)
-  - [Lines on the ground beside the line](user-guide/lines-on-the-ground.md)
   - [The 3D, plan and profile views](user-guide/views.md)
   - [Cross-section](user-guide/cross-section.md)
+  - [Lines on the ground beside the line](user-guide/lines-on-the-ground.md)
+  - [Tables](user-guide/tables.md)
+  - [Library editors](user-guide/library-editors.md)
+  - [Colour tool](user-guide/colour-tool.md)
 - [Tools](user-guide/tools.md)
   - [General](user-guide/tools-general.md)
   - [Alignments](user-guide/tools-alignments.md)
@@ -48,84 +51,119 @@
   - [Wires](user-guide/tools-wires.md)
     - [Join two conductor paths](user-guide/join-conductor-paths.md)
   - [Measure](user-guide/tools-measure.md)
+
+# Reference: OHL-Design — the project (File, Versions)
+
+- [Project files and point clouds (.ohl)](user-guide/project.md)
+  - [Line files (.ohl.json)](user-guide/line-file.md)
+- [Import and export](user-guide/import-export.md)
+  - [OHL XML schema](schema/ohl-line.md)
+  - [Join routes from another project](user-guide/join-routes.md)
+- [Versions, branches and reviews](user-guide/versions.md)
+  - [Project lines and stages](user-guide/project-lines.md)
+
+# Reference: OHL-Design — the ground (Line › Terrain)
+
+- [Terrain and ground clearance](user-guide/terrain.md)
+  - [Terrain surfaces (TIN)](user-guide/terrain-surfaces.md)
+  - [Backgrounds](user-guide/backgrounds.md)
+  - [LiDAR points in OHL-Design](user-guide/lidar-points.md)
+  - [Coordinate systems](user-guide/coordinates.md)
+
+# Reference: OHL-Design — wires and weather (Line › Sections, Line › Criteria)
+
 - [Wire library files (.ohlw)](user-guide/wire-library.md)
-- [Line files (.ohl.json)](user-guide/line-file.md)
+  - [Sagging outputs](user-guide/sagging.md)
+  - [Wire colours from a plugin](user-guide/wire-colours.md)
 - [Weather cases (.ohlwc)](user-guide/weather.md)
   - [The Weather cases window](user-guide/weather-cases-window.md)
   - [Weather case groups, merging duplicates and the cases shown](user-guide/weather-case-groups.md)
+- [Calculation options](user-guide/calculation-options.md)
+  - [Structures in the wire solve (calculation level)](user-guide/calculation-level.md)
+  - [Default values](user-guide/default-values.md)
+  - [Creep-Stretch and the bimetallic conductor model](user-guide/creep-and-bimetallic.md)
+- [Design codes](user-guide/design-codes.md)
+
+# Reference: OHL-Design — structures and loads (Line › Structures)
+
+- [Structure and insulator libraries (.ohls, .ohli)](user-guide/structure-library.md)
+  - [The structure screen](user-guide/structure-screen.md)
+  - [String builder](user-guide/string-builder.md)
+  - [Towers shared by several routes](user-guide/shared-towers.md)
+- [Staking table](user-guide/staking-table.md)
+- [Optimum structure spotting](user-guide/spotting.md)
 - [Load cases and structure loads (.ohllc)](user-guide/loads.md)
   - [The Load cases library](user-guide/load-case-library.md)
   - [How load cases reach a structure](user-guide/load-cases-to-structures.md)
   - [Load cases per group](user-guide/load-cases-per-group.md)
   - [The Structure loads window](user-guide/structure-loads-window.md)
-- [Design codes](user-guide/design-codes.md)
-- [Structure and insulator libraries (.ohls, .ohli)](user-guide/structure-library.md)
-  - [The structure screen](user-guide/structure-screen.md)
-  - [String builder](user-guide/string-builder.md)
 - [Structure analysis (.ohlfe, .ohlp)](user-guide/structure-analysis.md)
-- [OHL-Structure, the structure application (ohl-structure)](user-guide/structure-app.md)
-  - [Geometry](user-guide/structure-geometry.md)
-  - [Body](user-guide/structure-body.md)
-  - [Design](user-guide/structure-design.md)
-  - [OHL-Structure tools](user-guide/structure-tools.md)
-  - [Lay out joints](user-guide/joint-layout.md)
-  - [Detailing practice](user-guide/detailing-practice.md)
-  - [Review the joints left](user-guide/joint-review.md)
-  - [Bolt grade](user-guide/bolt-grade.md)
-  - [Choose the members](user-guide/member-sizing.md)
-  - [Create the members from the outline](user-guide/outline-members.md)
-- [Cross-section library (.ohlsec)](user-guide/section-library.md)
-- [Structure load cases (.ohlslc)](user-guide/structure-load-cases.md)
-- [Terrain and ground clearance](user-guide/terrain.md)
-  - [Vertical clearances](user-guide/vertical-clearances.md)
-  - [Radial clearances](user-guide/radial-clearances.md)
-  - [Internal clearances](user-guide/internal-clearances.md)
-  - [Wire clearances](user-guide/wire-clearances.md)
-  - [Terrain surfaces (TIN)](user-guide/terrain-surfaces.md)
-  - [Backgrounds](user-guide/backgrounds.md)
-  - [LiDAR points in OHL-Design](user-guide/lidar-points.md)
+
+# Reference: OHL-Design — checks (Checks)
+
+- [Vertical clearances](user-guide/vertical-clearances.md)
+- [Radial clearances](user-guide/radial-clearances.md)
+- [Internal clearances](user-guide/internal-clearances.md)
+- [Wire clearances](user-guide/wire-clearances.md)
+- [Safety volumes](user-guide/safety-volumes.md)
+- [Distance between conductors](user-guide/distance-between-conductors.md)
 - [Wire tensions](user-guide/wire-tensions.md)
 - [String checks](user-guide/string-checks.md)
 - [Thermal rating (.ohlta)](user-guide/thermal.md)
   - [Thermal rating window](user-guide/thermal-rating.md)
-- [Bill of materials and cost estimate (.ohlcost)](user-guide/bom-and-cost.md)
-- [Staking table](user-guide/staking-table.md)
-- [Optimum structure spotting](user-guide/spotting.md)
-- [Analyses: galloping, ice shedding, vegetation, safety volumes, as-built wires, fields](user-guide/analyses.md)
+- [Analyses: galloping, ice shedding, vegetation, as-built wires, fields](user-guide/analyses.md)
   - [Galloping ellipses](user-guide/galloping.md)
   - [Ice shedding](user-guide/ice-shedding.md)
+  - [Vegetation and danger trees](user-guide/vegetation.md)
+  - [As-built wires](user-guide/as-built-wires.md)
   - [Line parameters](user-guide/line-parameters.md)
   - [Magnetic field](user-guide/magnetic-field.md)
   - [Electric field](user-guide/electric-field.md)
   - [Buildings (fields)](user-guide/building-fields.md)
   - [Lightning shielding](user-guide/lightning-shielding.md)
-  - [Vegetation and danger trees](user-guide/vegetation.md)
-  - [As-built wires](user-guide/as-built-wires.md)
-  - [Performed checks](user-guide/performed-checks.md)
-  - [Safety volumes](user-guide/safety-volumes.md)
-  - [Distance between conductors](user-guide/distance-between-conductors.md)
-- [Sagging outputs](user-guide/sagging.md)
+- [Performed checks](user-guide/performed-checks.md)
+
+# Reference: OHL-Design — plans and sheets (Plans & sheets)
+
 - [Drawings and profile exports](user-guide/drawings.md)
   - [Profile sheets](user-guide/profile-sheets.md)
   - [Route plan](user-guide/route-plan.md)
   - [Situation plans](user-guide/situation-plans.md)
   - [Phase plan](user-guide/phase-plan.md)
   - [Sheet templates (.ohlsheet)](user-guide/sheet-templates.md)
-- [Coordinate systems](user-guide/coordinates.md)
-- [Import and export](user-guide/import-export.md)
-  - [OHL XML schema](schema/ohl-line.md)
-- [Project files and point clouds (.ohl)](user-guide/project.md)
+- [Bill of materials and cost estimate (.ohlcost)](user-guide/bom-and-cost.md)
+
+# Reference: OHL-Design — on a network (File)
+
 - [Server mode (pre-alpha)](user-guide/server.md)
   - [Signing in to a network](user-guide/sign-in.md)
   - [Working sets on a network](user-guide/working-set.md)
   - [Offline working sets in OHL-Design](user-guide/offline-working-set.md)
-  - [A network on the command line](user-guide/network-commands.md)
-  - [Deploying a network's server](user-guide/server-deployment.md)
-  - [OHL-Server, the admin app](user-guide/ohl-server.md)
-- [Project lines and stages](user-guide/project-lines.md)
-- [Towers shared by several routes](user-guide/shared-towers.md)
-- [Join routes from another project](user-guide/join-routes.md)
-- [Versions, branches and reviews](user-guide/versions.md)
+
+# Reference: OHL-Structure
+
+- [OHL-Structure, the structure application (ohl-structure)](user-guide/structure-app.md)
+  - [Geometry](user-guide/structure-geometry.md)
+  - [Body](user-guide/structure-body.md)
+  - [Design](user-guide/structure-design.md)
+  - [Choose the members](user-guide/member-sizing.md)
+  - [Create the members from the outline](user-guide/outline-members.md)
+  - [Joint details](user-guide/structure-joints.md)
+  - [Lay out joints](user-guide/joint-layout.md)
+  - [Detailing practice](user-guide/detailing-practice.md)
+  - [Review the joints left](user-guide/joint-review.md)
+  - [Bolt grade](user-guide/bolt-grade.md)
+  - [Loads](user-guide/structure-loads.md)
+  - [Results](user-guide/structure-results.md)
+  - [OHL-Structure tools](user-guide/structure-tools.md)
+- [Cross-section library (.ohlsec)](user-guide/section-library.md)
+- [Structure load cases (.ohlslc)](user-guide/structure-load-cases.md)
+
+# Reference: OHL-Server
+
+- [OHL-Server, the admin app](user-guide/ohl-server.md)
+- [Deploying a network's server](user-guide/server-deployment.md)
+- [A network on the command line](user-guide/network-commands.md)
 
 # Theory manual
 
@@ -173,6 +211,15 @@
 - [Distance between conductors](theory/distance-between-conductors.md)
 - [Wire tensions](theory/wire-tensions.md)
 - [Checks on a working set: what is pulled in](theory/scoped-checks.md)
+
+# Validation
+
+- [Validation report](validation/report.md)
+- [Textbook and published cases](validation/textbook.md)
+
+# Glossary
+
+- [Glossary](user-guide/glossary.md)
 
 # Design
 
@@ -225,8 +272,3 @@
 - [Structure exports: IFC, SAF, CSV](development/structure-exports.md)
 - [Joint details of towers (roadmap, proposal)](development/joint-details.md)
 - [Built-up members (plan)](development/built-up-members.md)
-
-# Validation
-
-- [Validation report](validation/report.md)
-- [Textbook and published cases](validation/textbook.md)

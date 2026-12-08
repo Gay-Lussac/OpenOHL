@@ -4327,6 +4327,7 @@ dependencies = [
 name = "ohl-app"
 version = "0.0.2"
 dependencies = [
+ "chrono",
  "clap",
  "eframe",
  "egui_dock",
@@ -4614,6 +4615,7 @@ dependencies = [
  "ohl-core",
  "pulldown-cmark",
  "serde",
+ "sha2 0.10.9",
  "toml 0.9.12+spec-1.1.0",
  "wasmtime",
  "wasmtime-wasi",

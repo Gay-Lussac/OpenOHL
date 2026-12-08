@@ -84,6 +84,20 @@ pub struct WireFitWindow {
     pub scope: check_ui::Scope,
     kept: check_ui::Kept,
     pub(crate) job: Job<Vec<Row>>,
+    /// The time of scan per section (decided 2026-12-08): read from the
+    /// files the cloud was imported from.
+    pub(crate) scan: Job<ScanTimes>,
+    /// The answer of `scan` given to the model (its generation).
+    scan_given: u64,
+}
+
+/// The time of scan per section, in words, and what was not read.
+#[derive(Debug, Clone, Default)]
+pub struct ScanTimes {
+    /// Section id, the time of its scan in words.
+    pub sections: Vec<(String, String)>,
+    /// Files not found, mixed GPS times, a cloud without source files.
+    pub notes: Vec<String>,
 }
 
 /// The project setting the window's scope is kept in, per project line.
@@ -101,8 +115,81 @@ impl Default for WireFitWindow {
             scope: check_ui::Scope::default(),
             kept: check_ui::Kept::default(),
             job: Job::default(),
+            scan: Job::default(),
+            scan_given: 0,
         }
     }
+}
+
+/// The time span of `t` in words: local date and time of this computer
+/// (its UTC offset said) for adjusted standard GPS time; the GPS day of
+/// the week and time for GPS week time (no date in the file).
+pub fn scan_words(t: &ohl_lidar::scan_time::ScanTime) -> String {
+    use ohl_lidar::scan_time::{unix_seconds, week_day_time};
+    if t.week {
+        const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+        let hm = |s: f64| {
+            let m = (s / 60.0).floor() as u32;
+            format!("{:02}:{:02}", m / 60, m % 60)
+        };
+        let (d0, s0) = week_day_time(t.first);
+        let (d1, s1) = week_day_time(t.last);
+        let day = |d: u32| DAYS[d as usize % 7];
+        return if d0 == d1 {
+            format!(
+                "{} {}–{} GPS time of week (no date in the files)",
+                day(d0),
+                hm(s0),
+                hm(s1)
+            )
+        } else {
+            format!(
+                "{} {} – {} {} GPS time of week (no date in the files)",
+                day(d0),
+                hm(s0),
+                day(d1),
+                hm(s1)
+            )
+        };
+    }
+    let local = |t: f64| {
+        chrono::DateTime::from_timestamp(unix_seconds(t).floor() as i64, 0)
+            .map(|d| d.with_timezone(&chrono::Local))
+    };
+    match (local(t.first), local(t.last)) {
+        (Some(a), Some(b)) => {
+            let to = if a.date_naive() == b.date_naive() {
+                b.format("%H:%M").to_string()
+            } else {
+                b.format("%Y-%m-%d %H:%M").to_string()
+            };
+            format!(
+                "{}–{to} local time (UTC{})",
+                a.format("%Y-%m-%d %H:%M"),
+                a.format("%:z")
+            )
+        }
+        _ => "time stamps out of range".to_owned(),
+    }
+}
+
+/// The plan rectangles round each span of `section` (its structures'
+/// positions, `margin` m round them), for [`ohl_lidar::scan_time`].
+fn span_areas(line: &ohl_line::Line, section: &ohl_line::Section, margin: f64) -> Vec<[f64; 4]> {
+    let at = |p: &ohl_line::SectionPoint| line.structure(&p.structure).map(|s| s.position);
+    section
+        .points
+        .windows(2)
+        .filter_map(|w| {
+            let (a, b) = (at(&w[0])?, at(&w[1])?);
+            Some([
+                a[0].min(b[0]) - margin,
+                a[1].min(b[1]) - margin,
+                a[0].max(b[0]) + margin,
+                a[1].max(b[1]) + margin,
+            ])
+        })
+        .collect()
 }
 
 impl WireFitWindow {
@@ -129,6 +216,119 @@ impl WireFitWindow {
             kept.loaded(serde_json::to_string(&self.scope).unwrap_or_default());
         }
         self.kept = kept;
+    }
+
+    /// Gives the model the last time of scan read, once (the Sections
+    /// table's *scanned*).
+    pub fn take_scan_times(&mut self, model: &mut Model) {
+        self.scan.poll();
+        if self.scan.generation == self.scan_given {
+            return;
+        }
+        self.scan_given = self.scan.generation;
+        if let Some(Ok(r)) = &self.scan.result {
+            model.scan_times = r.sections.iter().cloned().collect();
+        }
+    }
+
+    /// Reads the time of scan of each section of the scope (decided
+    /// 2026-12-08): the time stamps of the points of the wire classes over
+    /// its spans, from the files the cloud was imported from, in the
+    /// background.
+    pub(crate) fn start_scan(&mut self, model: &Model, ctx: &egui::Context) {
+        let Some(spec) = model.cloud.clone() else {
+            self.scan.result = Some(Err(check_ui::NO_CLOUD.into()));
+            return;
+        };
+        let mut classes: Vec<u8> = ["conductor", "shield_wire"]
+            .iter()
+            .flat_map(|r| model.scheme.codes_with_role(r))
+            .collect();
+        classes.sort_unstable();
+        classes.dedup();
+        if classes.is_empty() {
+            self.scan.result = Some(Err(format!(
+                "no class of \"{}\" has the role conductor or shield_wire",
+                model.scheme.name
+            )));
+            return;
+        }
+        let keep = self.scope.keeps(&model.line);
+        let margin = self.params.lateral + 2.0;
+        let mut areas: Vec<[f64; 4]> = Vec::new();
+        let mut of: Vec<usize> = Vec::new();
+        let mut sections: Vec<String> = Vec::new();
+        for s in &model.line.sections {
+            if keep.as_ref().is_some_and(|k| !k.contains(&s.id)) {
+                continue;
+            }
+            for a in span_areas(&model.line, s, margin) {
+                areas.push(a);
+                of.push(sections.len());
+            }
+            sections.push(s.id.clone());
+        }
+        self.scan.start(ctx, move || {
+            let (file, name) = ohl_lidar::cloud_spec(&spec);
+            let store = ohl_pointcloud::Store::open(file).map_err(|e| e.to_string())?;
+            let cloud = store.cloud(name).map_err(|e| e.to_string())?;
+            let tiles = store.sources(&cloud).map_err(|e| e.to_string())?;
+            let mut out = ScanTimes::default();
+            if tiles.is_empty() {
+                out.notes.push(
+                    "the cloud names no files it was imported from (a COPC file or points \
+                     imported otherwise): no time stamps to read"
+                        .into(),
+                );
+            }
+            // Exit clause: every file read whole, ~1 min per 10⁸ points;
+            // 30 min is far beyond a line's files.
+            let budget =
+                ohl_core::budget::Budget::new().time_limit(std::time::Duration::from_secs(1800));
+            let read =
+                ohl_lidar::scan_time::scan_times(&tiles, &areas, Some(classes.as_slice()), &budget)
+                    .map_err(|e| e.to_string())?;
+            for (path, why) in &read.unread {
+                out.notes.push(format!(
+                    "{} not read ({why}): its points' times are missing",
+                    path.display()
+                ));
+            }
+            if read.mixed {
+                out.notes.push(
+                    "files of both kinds of GPS time (standard and week time): a section's \
+                     times mix them"
+                        .into(),
+                );
+            }
+            out.notes.push(
+                "if the cloud was converted from another coordinate system at import, its files \
+                 are in that system and their points do not meet the spans (no time stamps)"
+                    .into(),
+            );
+            for (k, id) in sections.iter().enumerate() {
+                let mut t: Option<ohl_lidar::scan_time::ScanTime> = None;
+                let mut without = 0;
+                for (a, _) in of.iter().enumerate().filter(|(_, s)| **s == k) {
+                    without += read.without[a];
+                    if let Some(x) = read.areas[a] {
+                        let y = t.get_or_insert(x);
+                        y.first = y.first.min(x.first);
+                        y.last = y.last.max(x.last);
+                        y.week |= x.week;
+                    }
+                }
+                let words = match t {
+                    Some(t) => scan_words(&t),
+                    None if without > 0 => format!(
+                        "no time stamps ({without} wire points without: LAS point format 0 or 2)"
+                    ),
+                    None => "no time stamps (no wire point read over its spans)".to_owned(),
+                };
+                out.sections.push((id.clone(), words));
+            }
+            Ok(out)
+        });
     }
 
     pub(crate) fn start(&mut self, model: &Model, ctx: &egui::Context) {
@@ -340,6 +540,10 @@ impl WireFitWindow {
                         // The modelling settings, folded (check pages'
                         // guidelines), a labelled row each.
                         check_ui::model_section(ui, WINDOW, 3, |ui| self.settings_ui(ui));
+                        ui.separator();
+                        // The time of scan (decided 2026-12-08).
+                        check_ui::section(ui, 4, "Time of scan", None);
+                        self.scan_ui(ui, model, ctx);
                     }),
                     check_ui::Tab::Results => check_ui::results_area(ui, WINDOW, |ui| {
                         let rows = match &self.job.result {
@@ -450,6 +654,63 @@ impl WireFitWindow {
 const WINDOW: &str = "wirefit-window";
 
 impl WireFitWindow {
+    /// *4 Time of scan*: a button reading it, then a line per section
+    /// (also in the Sections table's *scanned*).
+    fn scan_ui(&mut self, ui: &mut egui::Ui, model: &Model, ctx: &egui::Context) {
+        self.scan.poll();
+        help::explain(
+            ui,
+            "When each section's wires were scanned: the first and last time stamp of the \
+             points of the wire classes over its spans.",
+            "Read from the LAS/LAZ files the cloud was imported from (the point store keeps no \
+             time stamps), where they still are: each file read whole (about 1 min per 10⁸ \
+             points). Adjusted standard GPS time is shown as a date and time in this \
+             computer's local time, the leap seconds taken off; GPS week time as a day of the \
+             week and a time (the files hold no date). No weather case is made: type the \
+             section's display °C for the scan's condition (Sections table).",
+        );
+        ui.horizontal(|ui| {
+            let running = self.scan.running();
+            if ui
+                .add_enabled(
+                    !running && model.cloud.is_some(),
+                    egui::Button::new("Read the time of scan"),
+                )
+                .on_hover_text(
+                    "Reads the time stamps of the wire points over each section's spans of the \
+                     scope, in the background",
+                )
+                .clicked()
+            {
+                self.start_scan(model, ctx);
+            }
+            if running {
+                ui.spinner();
+                ui.label("reading the files…");
+            }
+        });
+        match &self.scan.result {
+            None => {}
+            Some(Err(e)) => {
+                crate::menu::error_label(ui, e);
+            }
+            Some(Ok(r)) => {
+                egui::Grid::new("wirefit-scan-times")
+                    .num_columns(2)
+                    .show(ui, |ui| {
+                        for (id, words) in &r.sections {
+                            ui.label(id);
+                            ui.label(words);
+                            ui.end_row();
+                        }
+                    });
+                for n in &r.notes {
+                    ui.label(egui::RichText::new(n).small().weak());
+                }
+            }
+        }
+    }
+
     /// *3 Model*: the model's temperature, which points belong to a wire,
     /// the temperature at the survey — a labelled row each, what it
     /// changes under it.
@@ -531,5 +792,58 @@ impl WireFitWindow {
              (searched from -30 to 120 °C, about six section solves a span): longer runs when \
              ticked.",
         );
+    }
+}
+
+#[cfg(test)]
+mod scan_tests {
+    use super::*;
+    use ohl_lidar::scan_time::ScanTime;
+
+    /// The time of scan in words (decided 2026-12-08): GPS week time as a
+    /// day and time without a date; standard GPS time as a local date and
+    /// time with its UTC offset said.
+    #[test]
+    fn the_time_of_scan_in_words() {
+        // Tuesday 10:41 to 11:05 of a GPS week.
+        let day = 86_400.0;
+        let week = ScanTime {
+            first: 2.0 * day + 10.0 * 3600.0 + 41.0 * 60.0,
+            last: 2.0 * day + 11.0 * 3600.0 + 5.0 * 60.0,
+            points: 10,
+            week: true,
+        };
+        assert_eq!(
+            scan_words(&week),
+            "Tue 10:41–11:05 GPS time of week (no date in the files)"
+        );
+        // Adjusted standard GPS time of 2026-05-12 10:41 UTC.
+        let unix = 1_778_582_460.0;
+        let t = unix - 315_964_800.0 - 1e9 + 18.0;
+        let standard = ScanTime {
+            first: t,
+            last: t + 1440.0,
+            points: 10,
+            week: false,
+        };
+        let words = scan_words(&standard);
+        assert!(words.contains("local time (UTC"), "{words}");
+        assert!(words.starts_with("2026-05-1"), "{words}");
+    }
+
+    /// Each span's rectangle holds its two structures with the margin.
+    #[test]
+    fn span_areas_hold_the_structures() {
+        let line = crate::tests::synthetic().line;
+        let section = &line.sections[0];
+        let areas = span_areas(&line, section, 5.0);
+        assert_eq!(areas.len(), section.points.len() - 1);
+        for (w, a) in section.points.windows(2).zip(&areas) {
+            for p in w {
+                let q = line.structure(&p.structure).unwrap().position;
+                assert!(q[0] >= a[0] + 5.0 - 1e-9 && q[0] <= a[2] - 5.0 + 1e-9);
+                assert!(q[1] >= a[1] + 5.0 - 1e-9 && q[1] <= a[3] - 5.0 + 1e-9);
+            }
+        }
     }
 }

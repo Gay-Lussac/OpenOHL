@@ -108,7 +108,7 @@ edited.
 
 **Good to know.** Edit itself changes nothing: the change is made in the
 Inspector, a table or the Detail view (each one undo step). See [Joint
-details](structure-app.md#joint-details-towers).
+details](structure-joints.md#joint-details).
 
 ## Move
 
@@ -198,7 +198,9 @@ point.
 m (4 m at first).
 
 **Good to know.** The new wire point has **no set**: put its set in the
-**Sets** table (the message says so). **Undo**: one step.
+**Sets** table (the message says so). **Undo**: one step. Where the
+string places its wire point: [A string places its wire
+point](../theory/structure-geometry.md#a-string-places-its-wire-point).
 
 ## Two strings to one wire point
 
@@ -216,7 +218,8 @@ point below their middle (a V).
 
 **Good to know.** As for one string, the new wire point has no set: put
 it in the **Sets** table. A click on nothing between the two clicks
-starts again. **Undo**: one step.
+starts again. **Undo**: one step. How the wire point is found: [Two
+strings to one wire point](../theory/structure-geometry.md#two-strings-to-one-wire-point).
 
 ## Link
 
@@ -380,6 +383,7 @@ from its first joint (0.5 at first).
   braced.
 - Then link a point to it with the [Link](#link) tool.
 - **Undo**: one step.
+- Theory: [Insert a joint on a member](../theory/structure-geometry.md#insert-a-joint-on-a-member).
 
 ## Symmetry
 
@@ -398,12 +402,13 @@ take their mirror images along when added, moved or deleted.
 
 **Good to know.** A click in the view selects while Symmetry is held. A
 joint on a mirror plane stays on it. Each change is one undo step. See
-[Body](structure-body.md).
+[Body](structure-body.md) and the theory's
+[Symmetry](../theory/structure-geometry.md#symmetry).
 
 ## The Detail view's tools
 
 The Detail view of a tower's joint ([Joint
-details](structure-app.md#joint-details-towers)) has its own tools: a
+details](structure-joints.md#joint-details)) has its own tools: a
 toolbar over the bottom of the drawing — click a slot to hold its tool —
 and, above the drawing, the tool held with what a click does. **Rotate
 member** acts in the close-up, the others in the face view and the member
@@ -416,6 +421,21 @@ end drawn blue, the bolt ringed blue, with a thin outline on what a click
 would pick — and a drag moves only what is picked. A drag started on
 something else picks that and moves nothing, so it is always clear what
 a drag will change. Every change is one undo step.
+
+**The toolbar, the strip and the forms the tools open:**
+
+| Control | Unit, default, range | What it does |
+|---|---|---|
+| Toolbar slots **Edit**, **Add bolt**, **Move bolt**, **Remove bolt**, **Member end**, **Rotate member** | — | hold that tool (the sections below); hover a slot: what a click does |
+| The strip: the tool's icon and name | — | the tool held; hover: what a click does; a note when it acts in the other view |
+| **step … mm** (Member end) | mm; 5 to start; 0.5–100 | the step the drag snaps to (kept between runs) |
+| **step …°** (Rotate member) | degrees; 5 to start; 0.5–90 | the same for the roll |
+| **Roll** row (Rotate member, a member picked) | degrees; **−90°**, **+90°** (a quarter turn back, on), **180°** (the outstanding leg the other way), **Lay flat** (the smallest turn that lays its leg bolted flat on what it bolts onto; greyed with nothing drawn it bolts onto) | the member's `roll`, one undo step; the hover lists each end's angle off what it bolts onto |
+| **to the other leg** (Move bolt, a bolt picked), key **L** | — | the bolt onto the angle's other leg ([below](#move-bolt)) |
+| **New gauge line?** › **Add the line and the bolt**, **Cancel** | — | when a bolt has no room on its line ([Add bolt](#add-bolt)) |
+| The **bolt layout form** (Edit: a click beside the bolts in the member view) | **Bolt of the library ▾** or typed: **Bolts** (1–40) **× diameter** (mm, the bolt's diameter), **hole** (mm; empty: not written), **grade** (as the standard names it); **Gauge lines** 1, 2 (the second staggered by half a pitch) or 3 (the middle one staggered by half a pitch), each **gauge** from the heel; pitch, end and edge distance | that end's bolts, checked against the code's distances; **Apply** writes them ([Joint details](structure-joints.md#defining-the-joints)) |
+| **Welds** table (Edit: a plate's details) | **Weld** (the two parts), **Kind ▾**, **Sides**, **Size a mm**, **Length mm** | a welded plate's welds ([A weld's sides](../theory/joint-plates.md#a-welds-sides-j7b)) |
+| **Save … as a preset** › **Name**, **Save**, **Close** | — | what is given at this end saved as a preset ([Presets](structure-joints.md#presets)) |
 
 ### Edit in the Detail view
 
@@ -435,7 +455,7 @@ the joint.
    - a **plate**: what it is welded to (its *Welded to* menu) and the
      welded plate it belongs to, its thickness, the leg it lies on, the
      members onto it, and its **Plate details / outline** ([A plate
-     corrected by hand](structure-app.md#joint-details-towers));
+     corrected by hand](structure-joints.md#joint-details));
    - a **member** (face view): the member in detail (**‹ Joint** or
      Escape: back). In the member view, a click beside the bolts opens
      that end's bolt layout form.
@@ -470,7 +490,8 @@ writes both (one undo step); **Cancel** or **Escape** writes nothing.
 
 **Good to know.** Where the design code gives no minimum distances (the
 simple check, a plugin without them) the bolt is placed by the
-structure's **default minimums** — end and edge 1.5, spacing 3 bolt
+structure's **default minimums** ([Where no code gives minimum bolt
+distances](../theory/joint-plates.md#where-no-code-gives-minimum-bolt-distances)) — end and edge 1.5, spacing 3 bolt
 diameters to start with, set in Design › Analysis — said as *default
 minimum, assumed, not a code's* (2026-11-18). Bolts that break the
 minimums are drawn red, the clause on hover. Without an analysis the
@@ -519,7 +540,8 @@ and shifting its end sideways so it fits.
    half picks that end): drawn blue.
 3. Drag it: along it, where its steel stops; across it (in the face
    view), its end's shift — its force then passes beside the work point,
-   an eccentricity the analysis takes into account.
+   an eccentricity the analysis takes into account ([Eccentric member
+   ends](../theory/structures-fe.md#eccentric-member-ends-rigid-end-offsets)).
 
 **Options (the strip above the drawing).** **step**: what a drag snaps
 to (5 mm unless set; kept between runs).

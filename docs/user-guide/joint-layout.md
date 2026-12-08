@@ -317,6 +317,25 @@ clashes…** opens this window.
 4. **Apply** writes it as one undo step; **Cancel** or **Escape** closes
    the window, nothing changed.
 
+**The window**, top to bottom:
+
+| Control | What it shows or does |
+|---|---|
+| (?) | the window's help (nothing written before Apply) |
+| **Joint n** | the joint solved; "Working out the solution on copies of the structure…" meanwhile |
+| *Clashes a to b, other problems c to d; e member(s) left for a hand detail* | the counts before → after of the way chosen |
+| *Chosen: … Worked out in s (measured).* | the way chosen (the table below) and the time; where nothing is better: *No better solution found …* with why |
+| **Proposed, not applied** (?) (only when some) | a leg or chord turn its joints ask for: *Turn m by +x° (…): here clashes a to b, …* and at the joints the turned members reach; never applied here ([below](#leg-or-chord-turned-against-its-joints)) |
+| **What it changes** (?) | each change at the joint as Joint details reads the file; turns, ends moved sideways and proposals confirmed in the warning colour, members left with why |
+| **Before and after:** two close-ups | the joint before and with the solution; drag either to turn both |
+| **Usage before and after** (?) › **Work it out** | each member's largest usage over the last run's cases, before and after (the analysis runs twice; the cuts and plates do not enter the members' check); then *n case(s), s (measured); m member(s) change* and a **Member · Before · After** table |
+| **▸ Everything tried (n)** | closed; each way with its clashes, other problems and members left, *chosen:* before the one taken, *refused:* with why |
+| **Apply** | greyed while working out or when nothing is better (hover says which); writes the solution, one undo step |
+| **Cancel**, Escape | nothing changes |
+
+How the ways are weighed and why a way is refused:
+[Solve the clashes: one solution of a joint, weighed](../theory/joint-layout.md#solve-the-clashes-one-solution-of-a-joint-weighed).
+
 **What it tries**, each on a copy, in this order:
 
 | Way | What it does |
@@ -1122,16 +1141,30 @@ legs or chords (a peak of two legs). An angle running on in line that lies
 in a face of the legs (a diagonal through its crossing, a horizontal
 through a redundant's joint) is a face member, not a chord.
 
+![Orient angles in plan, a section through a square tower: each leg heel out with its two flanges in the two faces meeting at it; a face member with one flange in the face, on the outer face of the legs' flanges, the other pointing out of the tower](../images/structure-app/orient-angles.svg)
+
+Why these turns, and what is left open:
+[The angles' orientation first](../theory/joint-layout.md#the-angles-orientation-first)
+in the joint layout's theory.
+
 **The window:**
 
-| Field | What it does |
-|---|---|
-| Members | the members picked · a member group's · the whole tower (the faces are always found from all the tower's legs and chords) |
-| Legs and chords turned | **from their joints' planes** (default) · from the tower's outline (as before, for comparison) |
-| Replace rolls given by hand | off: a member's `roll`, `reference` or `orientation` given by hand is kept (listed with the turn it would get); on: replaced — for an import whose rolls are not as built |
-| Preview | how many members turn (legs and chords, plan members), those already so, the rolls kept, the legs left with why, the time it took (measured); from the joints' planes: the runs turned and the member ends within 2° before and after; **What turns**: each member's turn and its roll before and after |
-| **Apply (n members)** | one undo step; laid-out joints at the members turned are laid out again in the same step |
-| Cancel, Escape | nothing changes |
+| Control | Choices, default | What it does, what changes in the results |
+|---|---|---|
+| (?) **more**, **User guide ↗** | — | the window's longer help; this section |
+| **Members** › **The members picked (n)** | default when members are picked | only those turn (the faces are always found from all the tower's legs and chords) |
+| **Members** › **A member group's** + group **▾** | the first group | the group's members |
+| **Members** › **The whole tower (n members)** | default when nothing is picked | every member |
+| **Legs and chords turned** | **from their joints' planes** (default) · from the tower's outline | planes: the outline's turn, then each run turned (at most 22.5°) so that the most member ends lie within 2° of its flanges, weighed by the next Lay out joints run; outline: the middle of the angle's legs on the middle of the two faces (as before, for comparison; hover each for the rule) |
+| **Replace rolls given by hand** | off | off: a member's `roll`, `reference` or `orientation` given by hand is kept (listed with the turn it would get); on: replaced — for an import whose rolls are not as built |
+| Preview (text) | — | how many members turn (legs and chords, face members, plan members), those already so, the rolls kept, the legs left, the time it took (measured); from the joints' planes: the runs turned beyond the outline's and the member ends within 2° of their flange's plane before → after |
+| **▸ Runs turned from their joints' planes (n)** | closed | each run turned, its turn, its ends within 2° before and after; on hover every end's angle at each joint |
+| **▸ What turns (n)** | closed | each member's turn and its roll before and after; each flange's angle off its face where the faces are not square (more than 2°: said) |
+| **▸ Rolls given by hand kept (n)** | closed (only when some) | each with the turn it would get |
+| **▸ Rolls the joint layout chose for both ends kept (n)** | closed (only when some) | each with the turn the shape alone would give (hover: why they are kept) |
+| **▸ Legs left (n)** | open when 1–5, else closed | each with why (no corner of the section, fewer than two neighbours, faces under 45° or over 135°) |
+| **Apply (n members)** | greyed while working out | one undo step; laid-out joints at the members turned are laid out again in the same step |
+| **Cancel**, Escape | — | nothing changes |
 
 What it set is **automatic** (the record's `oriented`, with each roll
 before): a run again replaces it, a roll you change becomes yours. A plan

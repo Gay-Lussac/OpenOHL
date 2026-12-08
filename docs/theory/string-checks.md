@@ -39,7 +39,21 @@ divided by the rule's **strength factor** \\( \gamma_M \\)
 \\[ N_{lim} = \frac{N_{max}}{\gamma_M}, \qquad \text{usage} = \frac{N}{N_{lim}} = \frac{\gamma_M N}{N_{max}}, \qquad \text{pass: } N \le N_{lim} \\]
 
 The **Limit** shown is \\( N_{lim} \\); *From* says *string / 2* for
-\\( \gamma_M = 2 \\). The same factor divides every force rating the rule
+\\( \gamma_M = 2 \\).
+
+**What the ratings are** (**Decision (2026-12-08):** the ratings say
+what they are, a clear description where a failing load meets no
+factor). A string's or post's ratings are either the **failing load**
+(the specified mechanical failing load of the data sheet, EN 60383-1 or
+IEC 61109) — divided by \\( \gamma_M \\) as above — or a **design
+value** \\( N_{Rd} \\), already divided by the material factor, compared
+as given: \\( N_{lim} = N_{Rd} \\) (*From*: *string (design value)*).
+Stated in the insulator library, on a structure type's string or in the
+structure editor (*ratings are*); not stated: read as a failing load,
+said once in the notes. A string taking ratings from both its own entry
+and its library entry is a design value only where every rating taken
+says so; one failing load among them makes all failing loads — the
+smaller limit, on the safe side. The same factor divides every force rating the rule
 checks: a post's cantilever, compression and tension ratings, and the
 compression a suspension string may take before it fails for uplift
 (**Decision (2026-12-06):** "Unless it's very critical go ahead
@@ -47,10 +61,10 @@ with recommendations"; optional data, a design-code
 plugin's preset may set it; at least 1). A string without a maximum
 load is not checked for its load (the notes count them).
 
-**NOT ON THE SAFE SIDE — a rule without a strength factor.** \\( N \\) is
+**NOT ON THE SAFE SIDE — failing loads without a strength factor.** \\( N \\) is
 the weather case's load as solved: unfactored unless the weather case
-itself carries the code's load factors. Without a strength factor
-\\( N_{max} \\) is compared as given. EN 50341-1:2001, 10.7 (*Mechanical
+itself carries the code's load factors. Without a strength factor a
+failing load \\( N_{max} \\) is compared as given. EN 50341-1:2001, 10.7 (*Mechanical
 requirements*, p. 132) applies a partial factor for the material
 \\( \gamma_M \\) of at least 2.0 to the insulator's specified mechanical
 (or electro-mechanical) failing load (empirical approach; a higher
@@ -60,10 +74,11 @@ approach the national annexes may give other values, lower ones too).
 specified mechanical failing load as `max_load`, a string loaded to
 100 % passes with no margin against its failing load, where the code
 asks for twice that load before it fails. Every result says so above
-the table (*NOT ON THE SAFE SIDE — no strength factor (…)*, naming the
-rules; `ohl strings` prints it as a warning). *What makes it safe:* give
+the table as a description (*Failing loads compared without a strength
+factor — …*: the rules and the rows, what is compared, what the code
+asks, what to do; `ohl strings` prints it as a warning). *What makes it safe:* give
 the rule its strength factor (for EN 50341-1, 2.0 or the project's), or
-`max_load` already divided by it, or use a design-code plugin whose
+state the ratings as design values (already divided by it), or use a design-code plugin whose
 preset sets the factor or whose weather cases carry the factors on the
 loads. The same holds for the post insulators' ratings
 ([Post insulators › Its ratings checked](post-insulators.md#its-ratings-checked)).
@@ -132,4 +147,9 @@ with 2.0, the post's cantilever likewise, the swing rows unchanged, the
 warning only without a factor); the window's tests in `crates/ohl-app`
 (`string_checks`, and `string_checks_say_when_no_strength_factor_is_applied`:
 the warning above the results, gone with a factor of 2, the limits
-halved).
+halved; ratings stated as design values: the limits as given, *string
+(design value)*, no warning). The ratings' kind read and written: the
+`.ohli` (`insulators` tests, version 7), the structure type (`ratings =
+"design_value"` read, an unknown word refused), the line file (version
+27 only with one, read back), the Strings table's edit
+(`ohl_structure_edit`, version 37, the key removed with none).

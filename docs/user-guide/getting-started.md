@@ -1,40 +1,93 @@
 # Getting started
 
-OpenOHL is pre-alpha: the engines and both applications are in active development, nothing is approved yet, and every result must be checked by a qualified engineer. Install the release files or build it with a Rust toolchain (`cargo`): [Installing](installing.md); the examples below run from the top of the source tree.
+OpenOHL is pre-alpha: the engines and the applications are built, in
+active development (not approved yet), and every result must be checked
+by a qualified engineer. Get it from the release files or build it from
+the sources: [Installing](installing.md). Its programs:
+
+| Program | What it does | See |
+|---|---|---|
+| **OHL-Design** (`ohl-design`) | the line application: projects, the ground, routes, structures, wires, checks, drawings, versions, working on a network | [OHL-Design](desktop-app.md) |
+| **OHL-Structure** (`ohl-structure`) | the structure application: one structure file, from detail level 1 to 4, its loads, results and joints | [OHL-Structure](structure-app.md) |
+| **OHL-Server** | the admin app of a network's server: users, rights, lines, libraries | [OHL-Server](ohl-server.md) |
+| `ohl` | the command line: every calculation without a window | [below](#command-line-tool) |
+| `ohl-structure-export`, `ohl-structure-layout` | a level 3 structure as IFC, SAF or CSV; the joint layout of a structure file (`run`) and the joints it leaves, by reason (`left`) — without a window | [Export](structure-app.md#export), [Lay out joints](joint-layout.md#the-joints-left-by-reason) |
+
+Where to go next: the [tutorial](../tutorial/index.md) (your first line,
+step by step), the [workflows](workflow-line.md) (the order of the work,
+each step linking its window), or the reference of a window from its
+**user guide ↗** ([below](#help-in-every-window)).
 
 ## OHL-Design, the line application
 
+**Starting it.** Installed: open **OHL-Design** (macOS: from
+Applications; Windows: the Start menu; Linux: the `ohl-design` program of
+the unpacked folder — [Installing](installing.md)). From the sources: on
+macOS double-click **Start OHL-Design.command** at the top of the source
+tree (it builds both applications), or
+
 ```bash
+cargo run --release -p ohl-app                       # the start page
 cargo run --release -p ohl-app -- examples/synthetic-line/synthetic-line.ohl.json \
     --terrain examples/synthetic-line/synthetic-survey.csv \
     --weather examples/synthetic-line/weather-cases.ohlwc
 ```
 
-See [OHL-Design](desktop-app.md). On macOS, double-click
-**Start OHL-Design.command** at the top of the source tree: it builds both
-applications and starts the line application on its start page.
+**The start page** ([The start page](project-windows.md#the-start-page)):
+**New project from the starter template…** and **Open the example
+(copy)…** for learning; **New project…**, **Open…**, **New project from
+another program…**, **Plugins…**, **Join a server…**, **Join a
+network…**; the files opened recently.
 
-### The structure application
+**The window** ([Menus, quick bar and pages](desktop-app.md#menus-quick-bar-and-pages)):
 
-**OHL-Structure** (`ohl-structure`) edits one structure file on its own —
-its points and strings, body, design, loads and finite-element results,
-its libraries and plugins. Without a file it opens on a start page (Open a
-structure…, the recent files, New structure…).
+- the **menus**, by task: **File, Edit, View, Line, Checks, Plans &
+  sheets, Versions, Help** — the line's data under **Line** (Terrain,
+  Structures, Sections, Criteria), the tools under **Edit › Tools**;
+- right of them the **quick bar** (Undo, Redo, Save all, Fit views,
+  Check wire clearances);
+- the **pages** — 3D, Plan, Profile, Properties, Model, Next steps… —
+  as tabs, dragged where you want them;
+- the **tools**: hold one from the hotbar or the inventory (**E**), then
+  click in the views ([Tools](tools.md)).
+
+![OHL-Design with the example line: the layers on the left, the 3D view and the profile in the middle, the selected span's properties and its tensions in each weather case on the right](../images/ohl-design-window.png)
+
+## OHL-Structure, the structure application
+
+**Starting it.** Installed: open **OHL-Structure**; OHL-Design also
+starts it on a structure (**Open in OHL-Structure…** in its
+properties). From the sources: **Start OHL-Structure.command** (macOS),
+or
 
 ```bash
 cargo run --release -p ohl-structure-app --bin ohl-structure
 cargo run --release -p ohl-structure-app --bin ohl-structure -- examples/synthetic-line/Structures/type-02.ohls
 ```
 
-On macOS, double-click **Start OHL-Structure.command**. See
-[OHL-Structure](structure-app.md#starting-it).
+**Its start page**: **Open a structure…**, **New structure…**, **Open
+the example**, **Plugins…** and the recent files
+([Starting it](structure-app.md#starting-it)). **Its menus**: **File,
+Edit, View, Geometry, Body, Design, Loads, Results, Help** — Geometry,
+Body and Design follow the detail levels, each opening its panels
+([The window](structure-app.md#the-window)); the order of the work:
+[A structure from geometry to joints](workflow-structure.md).
 
-| Program | What it does | See |
-|---|---|---|
-| `ohl-design` (**Start OHL-Design.command**) | OHL-Design, the line application: projects, lines, terrain, checks | [OHL-Design](desktop-app.md) |
-| `ohl-structure` (**Start OHL-Structure.command**) | OHL-Structure, the structure application: one structure file, detail levels 1 to 4, its libraries and plugins | [OHL-Structure](structure-app.md) |
-| `ohl-structure-export` | a level 3 structure as IFC, SAF or CSV, without a window | [OHL-Structure](structure-app.md#export) |
-| `ohl-structure-layout` | the joint layout of a structure file without a window (`run`), and the joints it leaves for a person to check, by reason (`left`) | [Lay out joints](joint-layout.md#the-joints-left-by-reason) |
+## Help in every window
+
+- **Title: user guide ↗** at the top of every window, panel, table and
+  tool (*Vertical clearances: user guide ↗*, *Structures table: user
+  guide ↗*…) opens **that window's section** of this manual: every
+  control in the window's order, what it does and what changes in the
+  results, a picture, and the theory it follows. A **(?)** beside a
+  setting says more on hover.
+- **Help** (both applications): **User guide…**, **Start from scratch
+  (tutorial)…**, **Glossary…** — the manual on this computer (the built
+  book, else its sources; nothing is fetched from the internet) —,
+  **Controls ›** (the views' mouse and keys) and **About**; in
+  OHL-Design also **Next steps**, in OHL-Structure **To do**.
+- The words are those of the [Glossary](glossary.md): one name per
+  object, in both applications, the files and this manual.
 
 ### A new line, step by step
 
@@ -85,7 +138,7 @@ cargo run -p ohl-cli -- plugin info plugins/examples/hello-wasm   # the example 
 | `ohl sheet-templates` | the sheet templates the drawings may use; with `--out`, written as `.ohlsheet` files | [Sheet templates](sheet-templates.md) |
 | `ohl plugin` | `info`: loads a plugin of any kind and prints what it describes; `check`: checks a plugin folder as the applications will use it; `new`: a new plugin from a template; `wit`: the plugin interface's files; `points`: the extension points | [Plugins](../development/plugins.md) |
 | `ohl drawing` | plan and profile sheets and profile exports | [Drawings](drawings.md) |
-| `ohl structures` (or `ohl structure`) | `derive` structure types; `fe` frame/truss and `pole` analysis; `points` and `link`: a structure's attachment points and their joints; `analyse` / `report`: a structure's results and report from OHL-Structure's headless tool `ohl-structure-report` (asked in JSON, found next to `ohl`, on the `PATH` or through `OHL_STRUCTURE_REPORT`) | [Structure libraries](structure-library.md), [Structure analysis](structure-analysis.md), [OHL-Structure](structure-app.md#results) |
+| `ohl structures` (or `ohl structure`) | `derive` structure types; `fe` frame/truss and `pole` analysis; `points` and `link`: a structure's attachment points and their joints; `analyse` / `report`: a structure's results and report from OHL-Structure's headless tool `ohl-structure-report` (asked in JSON, found next to `ohl`, on the `PATH` or through `OHL_STRUCTURE_REPORT`) | [Structure libraries](structure-library.md), [Structure analysis](structure-analysis.md), [OHL-Structure](structure-results.md#from-ohl) |
 | `ohl code` | weather and load cases from a design-code plugin | [Design codes](design-codes.md) |
 | `ohl thermal` | ampacity and clearance-limited temperature | [Thermal rating](thermal.md) |
 | `ohl bom` | bill of materials and cost estimate | [Bill of materials](bom-and-cost.md) |

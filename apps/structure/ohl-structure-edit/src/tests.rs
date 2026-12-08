@@ -416,6 +416,25 @@ fn insulators_are_made_posts() {
     assert!(change(&mut doc, &s, StringChange::HingeFriction(Some(-1.0))).is_err());
     change(&mut doc, &s, StringChange::HingeFriction(None)).unwrap();
     assert!(!doc.to_string().contains("hinge_friction_nm"));
+    // What its ratings are (decided 2026-12-08): written, the file raised
+    // to version 37; not stated again: the key goes.
+    change(
+        &mut doc,
+        &s,
+        StringChange::Ratings(Some(ohl_structures::RatingKind::DesignValue)),
+    )
+    .unwrap();
+    let text = doc.to_string();
+    assert!(
+        text.contains("ratings = \"design_value\"") && text.contains("version = 37"),
+        "{text}"
+    );
+    assert_eq!(
+        read(&doc).strings[0].ratings,
+        Some(ohl_structures::RatingKind::DesignValue)
+    );
+    change(&mut doc, &s, StringChange::Ratings(None)).unwrap();
+    assert!(!doc.to_string().contains("ratings ="));
     // Saved to the library: a post, rated as the string.
     change(&mut doc, &s, StringChange::CantileverLoad(Some(5000.0))).unwrap();
     let t = read(&doc);

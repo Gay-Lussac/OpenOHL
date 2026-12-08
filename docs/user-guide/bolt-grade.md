@@ -33,13 +33,15 @@ set here (or its bolt library gives them).
 
 **The window:**
 
-| Field | What it does |
-|---|---|
-| 1. Which bolts | the members picked (how many) · a member group's · the whole tower (how many members) |
-| 2. The grade | 4.6, 4.8, 5.6, 5.8, 6.8, 8.8 or 10.9 with its f_ub and f_yb (MPa) — the values of SIA 263:2013, 3.4.2, Table 2 (4.8, 5.8 and 6.8 marked "not used in Switzerland", the table's footnote: their elongation too low) — or **None**: the grade taken away |
-| Set now | each grade set on the tower's bolts, in words ("bolt grade 8.8 set by command: f_ub 800 MPa, f_yb 640 MPa (SIA 263:2013, 3.4.2, Table 2)") with how many members; the members without a grade, in the warning colour |
-| **Apply (n members)** | writes the grade, one undo step (said on the status line: how many changed, how many had it already) |
-| Cancel, Escape | nothing changes |
+| Control | Choices, default | What it does, what changes in the results |
+|---|---|---|
+| **1. Which bolts** › **The members picked (n)** | default when members are picked | the bolts of those members: their ends' bolts, their design data's bolts and a gusset plate's own bolts onto them (the (?) says so) |
+| **1. Which bolts** › **A member group's** + group **▾** | the first group; greyed when the tower has none | the group's members' bolts |
+| **1. Which bolts** › **The whole tower (n members)** | default when nothing is picked | every member's bolts |
+| **2. The grade ▾** | **8.8** first; 4.6, 4.8, 5.6, 5.8, 6.8, 8.8, 10.9, or **None: take the grade away** | each with its f_ub and f_yb (MPa) — the values of SIA 263:2013, 3.4.2, Table 2 (4.8, 5.8 and 6.8 marked *not used in Switzerland*, the table's footnote: their elongation too low); None: the bolts take their own strengths again, if they have any. The line below names the values' source |
+| **Set now** (text) | — | each grade set on the tower's bolts, in words (*bolt grade 8.8 set by command: f_ub 800 MPa, f_yb 640 MPa (SIA 263:2013, 3.4.2, Table 2)*) with how many members; the members without a grade, in the warning colour, *NOT ON THE SAFE SIDE* (their tension and prying not checked) |
+| **Apply (n members)** | greyed with no members (hover says why) | writes the grade, one undo step (said on the status line: how many changed, how many had it already) |
+| **Cancel**, Escape | — | nothing changes |
 
 ![The Bolt grade window after Apply: Set now says the grade 8.8 set by command on every member, its values and their source](../images/structure-tools/tool-bolt-grade-after.png)
 
@@ -67,7 +69,8 @@ footnote).
   given (ASCE 10-97 4.3.2; SIA 263 (73)–(75), the factor by the grade),
   its bearing (the lower of the ply's and the bolt's F_u, ASCE 10-97 4.4),
   and **its tension with prying** (ASCE 10-97 4.3.3, 4.3.4; SIA 263 (77),
-  (78)) — see [bolts in tension, with prying](../theory/joint-groups.md#bolts-in-tension-with-prying).
+  (78)) — see [bolts in tension, with prying](../theory/joint-groups.md#bolts-in-tension-with-prying)
+  and [Bolt strengths: a grade set by command](../theory/joint-groups.md#bolt-strengths-a-grade-set-by-command).
 - **A capacity given for another grade** — the bolt library's or the
   design data's ultimate strength or grade differing from the one set —
   is dropped, and the grade's worked out by the code instead (said in the

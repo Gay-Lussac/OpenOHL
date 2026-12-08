@@ -172,11 +172,20 @@ beyond it find no ground there and say so.
   breaklines and the option `max_edge`.
 - **Terrain plugins**: the triangles the plugin returns.
 
-The surface is taken in the project's coordinate system and height
-datum, as it is (no transformation; a file in another system has to be
-moved first): these formats carry no system, so every import says
-*coordinate system not given in the file — taken as the project's*
-(`ohl_io::surfaces::NOT_GIVEN`). A finished mesh is checked for finite
+**Its coordinate system** (**Decision (2026-12-08):** converted into the
+project's where a conversion is defined). A surface file names its plan
+system by the import option `crs=EPSG:<code>`, else (LandXML) by its
+`<CoordinateSystem epsgCode="…">`, else by a `.prj` file beside it (ESRI
+WKT). Another system than the project's is converted into it before the
+surface is checked and stored (`ohl_io::surfaces::import_into`), as a
+point cloud is ([The files' coordinate systems](#the-files-coordinate-systems)):
+exact within one datum, else through the Helmert parameters (NOT ON THE
+SAFE SIDE where the datum needs a grid, said), from which to which and
+the largest shift over its points said; heights kept. A system without
+a defined conversion (a `.prj` naming none the registry holds) is
+refused. A file naming none is taken in the project's system and height
+datum as it is: *coordinate system not given in the file — taken as the
+project's* (`ohl_io::surfaces::NOT_GIVEN`). A finished mesh is checked for finite
 coordinates and triangles that name existing points; triangles without
 area are dropped (`Terrain::from_mesh`).
 
@@ -202,6 +211,17 @@ at a corner of the overlap polygon:
 - **Conservative:** 1 cm is below the accuracy of any survey; a surface
   refused can be imported once the triangles above the ground are taken
   out.
+
+**Within one surface only** (**Decision (2026-12-08):** "This applies
+to only one ground. Multiple could be imported as this might be needed
+for foundation calculations later"). Two stored surfaces over the same
+ground (a planned excavation under the survey) are not one mesh: each
+is one height per plan position on its own, so they are not checked
+against each other. A new surface whose plan extent meets another's is
+kept apart and named, and the import says which it overlaps. A check
+never mixes them: it measures to one surface (the next section), so a
+second surface cannot raise or lower the ground a clearance is measured
+to unless it is chosen for that check.
 
 ## Which surface a check uses
 
@@ -370,11 +390,15 @@ ellipsoidal** passes them through the datum shift as \\( h \\) (the
   low makes every clearance to it too large. What makes it safe: every
   source in the same height system. A LAS/LAZ file that names its height
   system is refused when it is another than the project's height datum
-  ([The files' coordinate systems](#the-files-coordinate-systems)); a
-  file naming none, a survey file and a terrain surface (whose formats
-  carry no system) are imported with the warning *coordinate system not
-  given in the file — taken as the project's*: check them when imported
-  (the structures' foundations on the ground, a known point compared).
+  ([The files' coordinate systems](#the-files-coordinate-systems)): no
+  transformation between two height systems is defined offline (decided
+  2026-12-08: converted only where one is; a geoid model, which would
+  convert ellipsoidal heights, is not included). A file naming none, a
+  survey file and a terrain surface (whose formats name no height
+  system) are imported with the warning *coordinate system not given in
+  the file — taken as the project's* (or their plan system converted, the
+  heights kept): check them when imported (the structures' foundations
+  on the ground, a known point compared).
 
 ### Grid distances
 

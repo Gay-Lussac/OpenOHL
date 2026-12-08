@@ -69,6 +69,8 @@ enum Want {
     Audit(bool),
     Identities,
     Explain,
+    /// A line's plugin set (2026-12-08).
+    Plugins(String),
     /// Its answer said nothing (a transfer ended).
     Quiet,
 }
@@ -199,6 +201,8 @@ pub struct Data {
     pub identities: Option<Vec<IdentityRow>>,
     /// "Explain".
     pub explain: Option<ExplainView>,
+    /// The Plugins page: the line's plugin set (2026-12-08).
+    pub plugins: Option<ohl_server::PluginSetView>,
 }
 
 impl Data {
@@ -206,6 +210,13 @@ impl Data {
     pub fn stages_cf(&self) -> bool {
         self.info.as_ref().is_some_and(|i| i.admin >= 2)
             || self.overview.as_ref().is_some_and(|o| o.admin >= 2)
+    }
+
+    /// The server speaks the plugin set's admin messages (admin messages
+    /// 4, 2026-12-08).
+    pub fn plugin_set(&self) -> bool {
+        self.info.as_ref().is_some_and(|i| i.admin >= 4)
+            || self.overview.as_ref().is_some_and(|o| o.admin >= 4)
     }
 
     /// The user is a network admin (the Overview says so).
@@ -562,6 +573,7 @@ impl Conn {
                                 self.data.upload = None;
                             }
                             Want::Audit(true) => self.data.audit_export = None,
+                            Want::Plugins(_) => self.data.plugins = None,
                             _ => {}
                         }
                         self.data.said.push((e, true));
@@ -613,6 +625,12 @@ impl Conn {
             (_, AdminReply::Audit(page)) => d.audit = Some(page),
             (_, AdminReply::Identities(i)) => d.identities = Some(i),
             (_, AdminReply::Explain(e)) => d.explain = Some(e),
+            (_, AdminReply::Plugins(v)) => {
+                if !v.done.is_empty() {
+                    d.said.push((v.done.clone(), false));
+                }
+                d.plugins = Some(*v);
+            }
             (_, AdminReply::Overview(o)) => d.overview = Some(*o),
             (_, AdminReply::Sessions(s)) => d.sessions = s,
             (_, AdminReply::Log(page)) => {
@@ -760,6 +778,31 @@ impl Conn {
                 kinds: Vec::new(),
             },
             Want::Act(format!("updating the library pins of line {line}")),
+        );
+    }
+
+    /// Asks for line `line`'s plugin set (2026-12-08).
+    pub fn ask_plugins(&mut self, line: &str) {
+        let want = Want::Plugins(line.to_owned());
+        if !self.awaits(&want) {
+            self.send(
+                AdminAsk::Plugins {
+                    model: line.to_owned(),
+                },
+                want,
+            );
+        }
+    }
+
+    /// Changes line `line`'s plugin set (the server rechecks everyone
+    /// connected to it: a user who stops matching is made read-only).
+    pub fn change_plugins(&mut self, line: &str, change: ohl_server::PluginChange) {
+        self.send(
+            AdminAsk::ChangePlugins {
+                model: line.to_owned(),
+                change,
+            },
+            Want::Plugins(line.to_owned()),
         );
     }
 

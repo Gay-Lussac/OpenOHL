@@ -48,17 +48,20 @@ pub enum Page {
     Lines,
     /// The audit (stage F; network admins).
     Audit,
+    /// A line's plugin set (2026-12-08; admin messages 4).
+    Plugins,
 }
 
 impl Page {
     /// Every page, in the order shown.
-    pub const ALL: [Page; 11] = [
+    pub const ALL: [Page; 12] = [
         Page::Overview,
         Page::Operations,
         Page::Map,
         Page::Shared,
         Page::Lines,
         Page::Libraries,
+        Page::Plugins,
         Page::Users,
         Page::Roles,
         Page::Assignments,
@@ -80,6 +83,7 @@ impl Page {
             Page::Libraries => "Libraries",
             Page::Lines => "Lines",
             Page::Audit => "Audit",
+            Page::Plugins => "Plugins",
         }
     }
 
@@ -92,7 +96,7 @@ impl Page {
     pub fn stages_cf(self) -> bool {
         matches!(
             self,
-            Page::Shared | Page::Libraries | Page::Lines | Page::Audit
+            Page::Shared | Page::Libraries | Page::Lines | Page::Audit | Page::Plugins
         )
     }
 }
@@ -300,7 +304,9 @@ impl App {
         let Some(c) = &self.conn else {
             return !page.admins_only() && !page.stages_cf();
         };
-        (!page.admins_only() || c.data.network_admin()) && (!page.stages_cf() || c.data.stages_cf())
+        (!page.admins_only() || c.data.network_admin())
+            && (!page.stages_cf() || c.data.stages_cf())
+            && (page != Page::Plugins || c.data.plugin_set())
     }
 
     /// True once `key` was last done `every` ago (or never): done now.

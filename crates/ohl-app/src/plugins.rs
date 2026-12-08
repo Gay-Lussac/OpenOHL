@@ -383,6 +383,34 @@ pub struct FormatWindow {
     pub busy: bool,
     /// The last error.
     pub error: Option<String>,
+    /// The file an export goes to once every weather case is solved (it
+    /// waits for them: [`Plugins::export_when_solved`]).
+    pub waiting: Option<PathBuf>,
+}
+
+/// The weather cases of `model` not solved yet, by name.
+fn unsolved_cases(model: &crate::model::Model) -> Vec<String> {
+    model
+        .cases
+        .iter()
+        .filter(|c| !c.ready)
+        .map(|c| format!("\"{}\"", c.case.name))
+        .collect()
+}
+
+/// What File › Export › The line… writes, in words (under its options):
+/// the line and every weather case, each solved first.
+pub fn export_note(model: &crate::model::Model) -> String {
+    let n = model.cases.len();
+    let pending = model.cases.iter().filter(|c| !c.ready).count();
+    let mut out = format!(
+        "The line and all its {n} weather case(s), each with its wires: a case not solved yet \
+         is solved first (the export waits for it)."
+    );
+    if pending > 0 {
+        out.push_str(&format!(" {pending} of {n} not solved yet."));
+    }
+    out
 }
 
 /// The Plugin manager window's section of the manual (and of its Remove
@@ -451,6 +479,46 @@ pub struct Plugins {
     /// Which of the plugins listed can be used, as looked last
     /// ([`Plugins::usable`]).
     usable: std::sync::Mutex<Option<Usable>>,
+    /// 2026-12-08 (a server's plugin set): listings made ([`Plugins::refresh`]),
+    /// what the plugins reported were worked out from last (the listing,
+    /// what is turned off, what is allowed), and each plugin's content
+    /// hash by directory with the times of its manifest and entry file.
+    generation: u64,
+    published: Option<(u64, BTreeSet<String>, BTreeMap<String, Consent>)>,
+    hashes: BTreeMap<
+        PathBuf,
+        (
+            Option<std::time::SystemTime>,
+            Option<std::time::SystemTime>,
+            String,
+        ),
+    >,
+    /// The plugin set of the project joined, as its server sent it (the
+    /// manager marks the plugins it requires).
+    pub required: Vec<ohl_server::RequiredPlugin>,
+}
+
+/// 2026-12-08: this program's plugins as a server's plugin set compares
+/// them — each plugin in use ([`Plugins::enabled`]: installed or of a
+/// folder added, without a problem, not turned off, allowed) with its
+/// version and content hash — published by the application
+/// ([`Plugins::publish_haves`]); none before. Only those a server
+/// requires leave the program ([`ohl_server::client::plugins_for`]).
+static LOCAL_PLUGINS: std::sync::Mutex<Option<Vec<ohl_server::PluginHave>>> =
+    std::sync::Mutex::new(None);
+
+/// The Plugin manager's note on a plugin the project joined requires.
+const REQUIRED_HOVER: &str = "The project joined requires this plugin at this version and \
+    content hash (its server's plugin set): every user computes with the same plugins. Not \
+    matching, or turned off, you are refused at the join or work read-only — install that \
+    version, or ask an admin of the project.";
+
+/// This program's plugins in use, as last published (none before).
+pub fn local_plugins() -> Option<Vec<ohl_server::PluginHave>> {
+    LOCAL_PLUGINS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clone()
 }
 
 /// Which of the plugins listed have no problem ([`Listed::problem`]: the
@@ -615,6 +683,10 @@ impl Plugins {
         }
         self.listed = listed;
         self.stale = true;
+        self.generation += 1;
+        // Content hashes worked out again (a data file changed without
+        // its manifest or entry would otherwise keep its old hash).
+        self.hashes.clear();
         // Listed again (Reload, an install, a removal): looked at once.
         *self.usable_kept() = None;
     }
@@ -665,6 +737,70 @@ impl Plugins {
         self.usable(l)
             && !self.disabled.contains(&l.found.name())
             && self.to_allow(l).is_none_or(|c| !c.unsandboxed)
+    }
+
+    /// 2026-12-08: each plugin in use with its version and content hash
+    /// (`ohl_plugins::content_hash`, worked out again only when its
+    /// manifest or entry file changed); a plugin turned off or not allowed
+    /// is not among them (a server requiring it counts it missing).
+    pub fn haves(&mut self) -> Vec<ohl_server::PluginHave> {
+        let mtime = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+        let used: Vec<(PathBuf, String, String, PathBuf)> = self
+            .listed
+            .iter()
+            .filter(|l| !l.duplicate && self.enabled(l))
+            .filter_map(|l| {
+                let m = l.found.manifest.as_ref().ok()?;
+                Some((
+                    l.found.dir.clone(),
+                    m.plugin.name.clone(),
+                    m.plugin.version.clone(),
+                    m.entry_path(),
+                ))
+            })
+            .collect();
+        let mut out = Vec::new();
+        for (dir, name, version, entry) in used {
+            let times = (mtime(&ohl_plugins::manifest_path(&dir)), mtime(&entry));
+            let hash = match self.hashes.get(&dir) {
+                Some((a, b, h)) if (*a, *b) == times => h.clone(),
+                _ => match ohl_plugins::content_hash(&dir) {
+                    Ok(h) => {
+                        self.hashes
+                            .insert(dir.clone(), (times.0, times.1, h.clone()));
+                        h
+                    }
+                    Err(e) => {
+                        log::warn!("plugin {name}: no content hash ({e})");
+                        continue;
+                    }
+                },
+            };
+            out.push(ohl_server::PluginHave {
+                name,
+                version,
+                hash,
+            });
+        }
+        out.sort();
+        out
+    }
+
+    /// Publishes [`Plugins::haves`] for the joins ([`local_plugins`]) when
+    /// the plugins listed, turned off or allowed changed since; whether it
+    /// did (the application then reports them again to the server of the
+    /// project joined).
+    pub fn publish_haves(&mut self) -> bool {
+        let now = (self.generation, self.disabled.clone(), self.allowed.clone());
+        if self.published.as_ref() == Some(&now) {
+            return false;
+        }
+        let haves = self.haves();
+        *LOCAL_PLUGINS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(haves);
+        self.published = Some(now);
+        true
     }
 
     /// What the user has still to allow the plugin, if anything
@@ -989,6 +1125,25 @@ impl Plugins {
                     });
                 }
                 ui.separator();
+                // 2026-12-08: what the project joined requires and is not
+                // here at all.
+                let missing: Vec<String> = self
+                    .required
+                    .iter()
+                    .filter(|r| !self.listed.iter().any(|l| l.found.name() == r.name))
+                    .map(|r| r.label())
+                    .collect();
+                if !missing.is_empty() {
+                    crate::menu::error_label(
+                        ui,
+                        format!(
+                            "The project joined requires, not installed: {} (install that \
+                             version: Install…)",
+                            missing.join(", ")
+                        ),
+                    )
+                    .on_hover_text(REQUIRED_HOVER);
+                }
                 if self.listed.is_empty() {
                     ui.label("No plugins.");
                 }
@@ -1022,7 +1177,38 @@ impl Plugins {
                                     }
                                     match &l.found.manifest {
                                         Ok(m) => {
-                                            ui.label(&m.plugin.version);
+                                            // 2026-12-08: required by the
+                                            // project joined (its server's
+                                            // plugin set), matching or not.
+                                            match self.required.iter().find(|r| r.name == name) {
+                                                Some(r) => {
+                                                    let hash = self
+                                                        .hashes
+                                                        .get(&l.found.dir)
+                                                        .map(|h| h.2.as_str());
+                                                    let same = r.is_set()
+                                                        && r.version == m.plugin.version
+                                                        && hash == Some(r.hash.as_str());
+                                                    let text = format!(
+                                                        "{} — required: {}",
+                                                        m.plugin.version,
+                                                        if r.is_set() {
+                                                            r.version.as_str()
+                                                        } else {
+                                                            "not set yet"
+                                                        }
+                                                    );
+                                                    if same && on {
+                                                        ui.label(text)
+                                                    } else {
+                                                        crate::menu::error_label(ui, text)
+                                                    }
+                                                    .on_hover_text(REQUIRED_HOVER);
+                                                }
+                                                None => {
+                                                    ui.label(&m.plugin.version);
+                                                }
+                                            }
                                             ui.label(m.plugin.tier.to_string());
                                             let provides = if l.is_io() {
                                                 self.formats_of(&name)
@@ -1304,7 +1490,7 @@ impl Plugins {
     pub fn format_ui(
         &mut self,
         ctx: &egui::Context,
-        model: &crate::model::Model,
+        model: &mut crate::model::Model,
         editable: Result<(), String>,
     ) {
         let Some(mut w) = self.window.take() else {
@@ -1366,14 +1552,7 @@ impl Plugins {
                         .desired_width(480.0),
                 );
                 if w.export {
-                    ui.label(
-                        egui::RichText::new(format!(
-                            "The line and its {} solved weather case(s).",
-                            model.cases.len()
-                        ))
-                        .small()
-                        .weak(),
-                    );
+                    ui.label(egui::RichText::new(export_note(model)).small().weak());
                 } else {
                     ui.label(
                         egui::RichText::new(
@@ -1389,7 +1568,15 @@ impl Plugins {
                 if let Some(e) = &w.error {
                     crate::menu::error_label(ui, e);
                 }
-                if w.busy {
+                if w.waiting.is_some() {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(format!(
+                            "solving weather case(s) {} first: the export starts then",
+                            unsolved_cases(model).join(", ")
+                        ));
+                    });
+                } else if w.busy {
                     ui.spinner();
                 } else if let Some(f) = chosen {
                     let can = w.export || editable.is_ok();
@@ -1412,10 +1599,40 @@ impl Plugins {
                 }
             });
         if let Some(path) = start {
-            self.run(&mut w, model, path);
+            if w.export {
+                w.waiting = Some(path);
+            } else {
+                self.run(&mut w, model, path);
+            }
+        }
+        if w.waiting.is_some() {
+            self.export_when_solved(&mut w, model, ctx);
         }
         if open {
             self.window = Some(w);
+        }
+    }
+
+    /// An export waiting for its weather cases (`w.waiting`): the cases
+    /// not solved yet are solved in the background (as the drawings with
+    /// every case wait for them), and the export is sent once every case
+    /// is — never a case written without its wires (help review
+    /// 2026-12-06, D7-1; before, a case not shown since an edit went out
+    /// empty). Called each frame while it waits.
+    pub fn export_when_solved(
+        &mut self,
+        w: &mut FormatWindow,
+        model: &mut crate::model::Model,
+        ctx: &egui::Context,
+    ) {
+        if unsolved_cases(model).is_empty() {
+            if let Some(path) = w.waiting.take() {
+                self.run(w, model, path);
+            }
+        } else {
+            w.error = None;
+            model.want_later(0..model.cases.len(), ctx);
+            ctx.request_repaint_after(std::time::Duration::from_millis(250));
         }
     }
 
@@ -1432,6 +1649,16 @@ impl Plugins {
             return;
         };
         let job = if w.export {
+            // Every case solved (the window waits for them first): none
+            // goes out without its wires.
+            let unsolved = unsolved_cases(model);
+            if !unsolved.is_empty() {
+                w.error = Some(format!(
+                    "weather case(s) {} not solved yet: export again once they are",
+                    unsolved.join(", ")
+                ));
+                return;
+            }
             let cases: Vec<_> = model
                 .cases
                 .iter()
@@ -1551,6 +1778,49 @@ mod tests {
         age(&p);
         assert_eq!(p.python_scripts().len(), 1);
         assert_eq!(looked(), before + 6);
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    /// 2026-12-08: the plugins reported to a server are those in use —
+    /// one turned off or not allowed is left out (the server counts it
+    /// missing) — each with its version and content hash.
+    #[test]
+    fn the_plugins_reported_are_those_in_use() {
+        let root = std::env::temp_dir().join(format!("ohl-app-haves-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let dir = root.join("hello-python");
+        std::fs::create_dir_all(&dir).unwrap();
+        let from = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../plugins/examples/hello-python");
+        for f in ["ohl-plugin.toml", "hello.py"] {
+            std::fs::copy(from.join(f), dir.join(f)).unwrap();
+        }
+        let mut p = Plugins {
+            folders: vec![root.clone()],
+            ..Default::default()
+        };
+        p.refresh();
+        // Not sandboxed and not allowed yet: not in use, not reported.
+        assert!(p.haves().is_empty());
+        let l = &p.listed[0];
+        let (key, asked) = (
+            l.found.manifest.as_ref().unwrap().consent_key(),
+            p.to_allow(l).unwrap(),
+        );
+        p.allowed.insert(key, asked);
+        let h = p.haves();
+        assert_eq!(h.len(), 1);
+        assert_eq!(h[0].name, "hello-python");
+        assert_eq!(h[0].hash, ohl_plugins::content_hash(&dir).unwrap());
+        assert_eq!(h[0].hash.len(), 64);
+        // Turned off: not reported.
+        p.disabled.insert("hello-python".into());
+        assert!(p.haves().is_empty());
+        p.disabled.clear();
+        // Changed: another hash once listed again.
+        std::fs::write(dir.join("hello.py"), "# changed\n").unwrap();
+        p.refresh();
+        assert_ne!(p.haves()[0].hash, h[0].hash);
         std::fs::remove_dir_all(&root).unwrap();
     }
 

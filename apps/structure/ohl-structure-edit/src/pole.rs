@@ -185,7 +185,11 @@ pub const POLE_FIELDS: [(&str, &str); 9] = [
     ("moment_capacity", "at the ground line, e.g. 900 kN m"),
     ("elasticity", "e.g. 210 GPa (P-Delta)"),
     ("density", "e.g. 7850 kg/m3 (the pole's weight)"),
-    ("drag", "a number: shape factor on the wind (default 1)"),
+    (
+        "drag",
+        "a number: shape factor on the wind on the shaft (empty: a round pole 1.2, SIA 261 \
+         Tab. 72; a polygon the member wind's 2.1 on its width across the corners)",
+    ),
     ("embedment", "depth in the ground, e.g. 3 m"),
 ];
 

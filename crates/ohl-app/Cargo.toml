@@ -14,6 +14,9 @@ name = "ohl-design"
 path = "src/main.rs"
 
 [dependencies]
+# The local time of a scan (decided 2026-12-08), already in the build
+# through `las` (MIT OR Apache-2.0).
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 ohl-core.workspace = true
 ohl-cables.workspace = true
 ohl-line.workspace = true

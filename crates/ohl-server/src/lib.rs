@@ -47,6 +47,16 @@
 //! up after a disconnect from its [`Position`]. **Protocol 3**: clients of
 //! protocol 2 (the alpha) are refused with a message saying so; a file
 //! server speaks it too, its messages unchanged.
+//!
+//! **Protocol 4** (2026-12-08, [`plugin_gate`]): the server keeps the
+//! **plugin set** each project (each line of a network) requires — every
+//! plugin it names, with the version and content hash every user must
+//! have — and a client reports, at its join and when asked again
+//! ([`ClientMsg::Plugins`]), the version and hash of those plugins only.
+//! A user who does not match is refused (an admin joins read-only, to
+//! change the set); one who stops matching while connected (the set
+//! changed) is made read-only, never disconnected. The server runs no
+//! plugin: it compares names, versions and hashes.
 
 pub mod admin;
 pub mod base64;
@@ -64,6 +74,7 @@ pub mod offline_checks;
 pub mod oidc;
 #[cfg(feature = "offline-checks")]
 pub(crate) mod packager;
+pub mod plugin_gate;
 #[cfg(feature = "offline-checks")]
 pub(crate) mod scoped_report;
 pub mod server;
@@ -71,6 +82,8 @@ pub mod sign_in;
 pub mod stream;
 pub mod web;
 
+pub use ohl_session::plugin_set::{PluginHave, PluginMismatch, PluginSet, RequiredPlugin};
+pub use plugin_gate::{PluginChange, PluginSetView, PluginStatus};
 pub use stream::{
     Change, ContextLabel, ContextRoute, ContextStructure, ContextWire, HeldTile, ModelInfo,
     NetworkInfo, Position, RouteInfo, TileKey, TilePackage,
@@ -88,8 +101,11 @@ use serde::{Deserialize, Serialize};
 
 /// Version of the protocol; client and server must agree. 3 since
 /// 2026-11-19 (a server on a network: the stream by interest, tiles,
-/// heartbeats, catch-up; the messages of 2 unchanged).
-pub const PROTOCOL: u32 = 3;
+/// heartbeats, catch-up; the messages of 2 unchanged); 4 since 2026-12-08
+/// (the plugin set: a join reports the required plugins it has,
+/// [`ClientMsg::Plugins`], [`ServerMsg::Plugins`]; the messages of 3
+/// unchanged).
+pub const PROTOCOL: u32 = 4;
 
 /// The refusal of a client speaking another protocol.
 pub fn protocol_refusal(protocol: u32) -> String {
@@ -795,6 +811,15 @@ pub enum ClientMsg {
         user: String,
         /// The access code of the invitation.
         code: String,
+        /// Protocol 4: the plugins of the project's plugin set this client
+        /// has (installed and allowed), each with its version and content
+        /// hash — only those the server named in the
+        /// [`ServerMsg::Plugins`] of a first try, never the client's whole
+        /// list. None: not told the set yet (a first try: a server
+        /// requiring plugins answers with the set, then refuses without
+        /// keeping the refusal; the client joins again reporting them).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        plugins: Option<Vec<PluginHave>>,
     },
     /// Asked first instead of joining (2026-11-20, the sign-in window):
     /// how the server takes sign-ins, answered with [`ServerMsg::SignIn`],
@@ -869,6 +894,21 @@ pub enum ClientMsg {
         /// subject signs in as the user a network admin mapped it to.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         id_token: Option<String>,
+        /// Protocol 4: the required plugins this client has (as
+        /// [`ClientMsg::Hello`]'s).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        plugins: Option<Vec<PluginHave>>,
+    },
+    /// Protocol 4: the plugins of the plugin set this client has, reported
+    /// again (the set changed, or the user installed or allowed one):
+    /// answered with [`ServerMsg::Plugins`] — writing again once they
+    /// match, read-only while they do not.
+    Plugins {
+        /// The line (network; none: the one followed).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        model: Option<String>,
+        /// Each required plugin the client has: name, version, hash.
+        have: Vec<PluginHave>,
     },
     /// The routes and tiles a client of a network follows from now on (in
     /// place of the last ones): tiles new to it come as packages at their
@@ -1292,6 +1332,12 @@ pub enum ServerMsg {
         /// Why.
         reason: String,
     },
+    /// Protocol 4: the plugin set the project (a network's line) requires
+    /// and how this user matches it — sent before a [`ServerMsg::Refused`]
+    /// of a user whose plugins do not match (the client may join again
+    /// with the plugins named), after the welcome, and whenever the set or
+    /// the user's match changes (read-only while not matching).
+    Plugins(Box<PluginStatus>),
     /// An edit applied (in the server's order); `seq`: the log entry it
     /// made, if any.
     Applied {
@@ -2065,6 +2111,10 @@ mod library_tests;
 mod network_tests;
 #[cfg(all(test, feature = "network"))]
 mod offline_tests;
+#[cfg(all(test, feature = "network"))]
+mod plugin_network_tests;
+#[cfg(test)]
+mod plugin_tests;
 #[cfg(test)]
 mod points_tests;
 #[cfg(all(test, feature = "network"))]

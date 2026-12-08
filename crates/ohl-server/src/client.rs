@@ -291,6 +291,33 @@ pub struct NetJoin {
     /// Phase 13: an ID token of the network's identity provider in place
     /// of the invitation's access code (OIDC sign-in).
     pub id_token: Option<String>,
+    /// Protocol 4: the plugins this client has (installed and allowed:
+    /// name, version, content hash), of which only those the server
+    /// requires are reported ([`plugins_for`]); none: none reported (a
+    /// server requiring plugins refuses then).
+    pub plugins: Option<Vec<crate::PluginHave>>,
+}
+
+/// Protocol 4: of the plugins a client has, those the server requires
+/// (by name) — the only ones it reports.
+pub fn plugins_for(
+    have: &[crate::PluginHave],
+    required: &[crate::RequiredPlugin],
+) -> Vec<crate::PluginHave> {
+    have.iter()
+        .filter(|h| required.iter().any(|r| r.name == h.name))
+        .cloned()
+        .collect()
+}
+
+/// The hello `hello` reporting `plugins`.
+fn with_plugins(hello: &ClientMsg, plugins: Option<Vec<crate::PluginHave>>) -> ClientMsg {
+    let mut hello = hello.clone();
+    match &mut hello {
+        ClientMsg::Hello { plugins: p, .. } | ClientMsg::Join { plugins: p, .. } => *p = plugins,
+        _ => {}
+    }
+    hello
 }
 
 /// Joins the network's server of `invitation` as `user` (protocol 3's
@@ -322,8 +349,16 @@ pub fn join_network(
         working_set: how.working_set.clone(),
         see_as: how.see_as.clone(),
         id_token: how.id_token.clone(),
+        plugins: None,
     };
-    join_with(invitation, user, hello, how.file.clone(), progress)
+    join_with(
+        invitation,
+        user,
+        hello,
+        how.file.clone(),
+        how.plugins.as_deref(),
+        progress,
+    )
 }
 
 /// Trusts the server whose certificate has the invitation's fingerprint.
@@ -411,6 +446,8 @@ pub struct Progress {
 
 enum Handshake {
     Progress(Progress),
+    /// Protocol 4: the plugin set, before a refusal.
+    Plugins(Box<crate::PluginStatus>),
     Done(Result<Box<Joined>, String>),
 }
 
@@ -423,12 +460,36 @@ pub fn join(
     file: &Path,
     progress: &mut dyn FnMut(Progress),
 ) -> Result<Joined, String> {
+    join_reporting(invitation, user, file, None, progress)
+}
+
+/// [`join`], reporting the plugins of `plugins` (this client's: installed
+/// and allowed) that the server requires (protocol 4): a first try reports
+/// none; a server requiring plugins answers with its set
+/// ([`crate::ServerMsg::Plugins`]) and refuses, and the join is tried once
+/// more with the plugins it named. A refusal then is the server's word
+/// (each plugin that does not match, what to do).
+pub fn join_reporting(
+    invitation: &Invitation,
+    user: &str,
+    file: &Path,
+    plugins: Option<&[crate::PluginHave]>,
+    progress: &mut dyn FnMut(Progress),
+) -> Result<Joined, String> {
     let hello = ClientMsg::Hello {
         protocol: PROTOCOL,
         user: user.to_owned(),
         code: invitation.code.clone(),
+        plugins: None,
     };
-    join_with(invitation, user, hello, Some(file.to_owned()), progress)
+    join_with(
+        invitation,
+        user,
+        hello,
+        Some(file.to_owned()),
+        plugins,
+        progress,
+    )
 }
 
 pub(crate) fn join_with(
@@ -436,8 +497,36 @@ pub(crate) fn join_with(
     user: &str,
     hello: ClientMsg,
     file: Option<std::path::PathBuf>,
+    plugins: Option<&[crate::PluginHave]>,
     progress: &mut dyn FnMut(Progress),
 ) -> Result<Joined, String> {
+    let first = join_once(invitation, user, hello.clone(), file.clone(), progress);
+    match (first, plugins) {
+        (Err((_, Some(status))), Some(have)) => {
+            let report = plugins_for(have, &status.required);
+            join_once(
+                invitation,
+                user,
+                with_plugins(&hello, Some(report)),
+                file,
+                progress,
+            )
+            .map_err(|(e, _)| e)
+        }
+        (r, _) => r.map_err(|(e, _)| e),
+    }
+}
+
+/// One try of a join: the refusal with the plugin set sent before it, if
+/// one was.
+#[allow(clippy::type_complexity)]
+fn join_once(
+    invitation: &Invitation,
+    user: &str,
+    hello: ClientMsg,
+    file: Option<std::path::PathBuf>,
+    progress: &mut dyn FnMut(Progress),
+) -> Result<Joined, (String, Option<Box<crate::PluginStatus>>)> {
     let (hs_tx, hs_rx) = std_mpsc::channel::<Handshake>();
     let (out, out_rx) = mpsc::unbounded_channel::<ClientMsg>();
     let (in_tx, inbox) = std_mpsc::channel::<Incoming>();
@@ -458,10 +547,12 @@ pub(crate) fn join_with(
             };
             rt.block_on(run(invitation, hello, file, hs_tx, out_rx, in_tx));
         })
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| (e.to_string(), None))?;
+    let mut status = None;
     loop {
         match hs_rx.recv() {
             Ok(Handshake::Progress(p)) => progress(p),
+            Ok(Handshake::Plugins(s)) => status = Some(s),
             Ok(Handshake::Done(Ok(mut j))) => {
                 j.link = Link {
                     out,
@@ -473,8 +564,8 @@ pub(crate) fn join_with(
                 };
                 return Ok(*j);
             }
-            Ok(Handshake::Done(Err(e))) => return Err(e),
-            Err(_) => return Err("the connection thread stopped".into()),
+            Ok(Handshake::Done(Err(e))) => return Err((e, status)),
+            Err(_) => return Err(("the connection thread stopped".into(), None)),
         }
     }
 }
@@ -613,9 +704,17 @@ async fn connect(
     .map_err(|e| format!("{}: {e}", invitation.address))?;
     let (mut send, mut recv) = conn.open_bi().await.map_err(|e| e.to_string())?;
     write_msg(&mut send, hello).await?;
-    let welcome = tokio::time::timeout(Duration::from_secs(60), read_msg::<ServerMsg>(&mut recv))
-        .await
-        .map_err(|_| "no welcome in 60 s".to_owned())??;
+    let mut welcome =
+        tokio::time::timeout(Duration::from_secs(60), read_msg::<ServerMsg>(&mut recv))
+            .await
+            .map_err(|_| "no welcome in 60 s".to_owned())??;
+    // Protocol 4: the plugin set before a refusal (kept for a second try).
+    if let Some(ServerMsg::Plugins(status)) = welcome {
+        let _ = hs.send(Handshake::Plugins(status));
+        welcome = tokio::time::timeout(Duration::from_secs(10), read_msg::<ServerMsg>(&mut recv))
+            .await
+            .map_err(|_| "no answer in 10 s".to_owned())??;
+    }
     let (project, role, seq, size, peers, locks) = match welcome {
         Some(ServerMsg::Welcome {
             project,

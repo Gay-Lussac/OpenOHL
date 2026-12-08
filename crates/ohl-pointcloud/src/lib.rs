@@ -519,6 +519,20 @@ impl Store {
         Ok(())
     }
 
+    /// The files a cloud was imported from, as their paths were then
+    /// (oldest first; points imported otherwise — a COPC file, a test —
+    /// leave none). Where they still are, what the store does not keep can
+    /// be read from them (the points' time stamps:
+    /// `ohl_lidar::scan_time`; decided 2026-12-08).
+    pub fn sources(&self, cloud: &CloudInfo) -> Result<Vec<PathBuf>, StoreError> {
+        let paths: Vec<String> = self
+            .conn
+            .prepare("SELECT path FROM pointcloud_source WHERE cloud = ?1 ORDER BY rowid")?
+            .query_map(params![cloud.id], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        Ok(paths.into_iter().map(PathBuf::from).collect())
+    }
+
     /// The notes kept with a cloud ([`Store::add_notes`]), oldest first.
     pub fn notes(&self, cloud: &CloudInfo) -> Result<Vec<String>, StoreError> {
         if !self.has_notes_table()? {

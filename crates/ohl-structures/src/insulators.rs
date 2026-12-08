@@ -51,6 +51,15 @@
 //! (`swing_across`, `swing_along`, `twist`: free or blocked) and several
 //! strings in one assembly (`strings`, `arrangement`, `spacing`) — for the
 //! internal clearances (roadmap O6). Written only when given.
+//!
+//! **What the ratings are** (version 7, decided 2026-12-08, optional,
+//! [`RatingKind`]): `ratings = "failing_load"` — the specified mechanical
+//! failing load, not divided by a material factor (the string check
+//! divides it by its rule's strength factor) — or `ratings =
+//! "design_value"` — already divided by the material factor, compared as
+//! given. One kind for all the assembly's ratings (`max_load`,
+//! `cantilever_load`, `compression_load`). Not given: read as failing
+//! loads, as before, and the string check says so.
 
 use crate::string_volumes::{Arrangement, Freedom, StringShape, StringVolumes};
 use ohl_core::units::{Angle, Area, Force, Length};
@@ -60,7 +69,9 @@ use serde::Deserialize;
 pub const INSULATOR_FILE_EXTENSION: &str = "ohli";
 /// Format identifier.
 pub const INSULATOR_FILE_FORMAT: &str = "ohl-insulator";
-/// Newest format version read: 6 adds the post insulator (`kind =
+/// Newest format version read: 7 adds what the ratings are (`ratings`:
+/// [`RatingKind`]; decided 2026-12-08), written only by an assembly that
+/// states it (else 6 or older); 6 adds the post insulator (`kind =
 /// "post"`, `cantilever_load`, `compression_load`; decided 2026-11-14),
 /// written only by a post (else 5 or older); 5 adds the torus among the shapes on the
 /// strings (`kind = "torus"`, `tube`: a grading ring; decided 2026-10-31),
@@ -70,7 +81,7 @@ pub const INSULATOR_FILE_FORMAT: &str = "ohl-insulator";
 /// versions before still read); 2 adds the optional limits (`max_load`,
 /// `max_swing`, `max_swing_across`, `max_swing_along`,
 /// [`InsulatorLimits`]); version 1 files read as before.
-pub const INSULATOR_FILE_VERSION: u32 = 6;
+pub const INSULATOR_FILE_VERSION: u32 = 7;
 
 /// The version that brought `legs` (written only by an assembly of two
 /// strings).
@@ -83,6 +94,84 @@ const VOLUMES_VERSION: u32 = 4;
 const TORUS_VERSION: u32 = 5;
 /// The version that brought the post insulator.
 pub const POST_VERSION: u32 = 6;
+/// The version that brought what the ratings are (`ratings`).
+pub const RATINGS_VERSION: u32 = 7;
+
+/// What a string's or a post's **ratings** are (decided 2026-12-08: "the
+/// strength given has to say if it needs to include the already divided
+/// strength or not") — its maximum load, a post's cantilever and
+/// compression ratings, a string's compression limit. In files
+/// `ratings = "failing_load"` or `"design_value"`; not given (`None` where
+/// it is an `Option`): read as failing loads, as files written before.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RatingKind {
+    /// The specified mechanical failing load (EN 50341-1:2001, 10.7: the
+    /// load the partial factor γM applies to), **not** divided by a
+    /// material factor: the string check divides it by its rule's strength
+    /// factor.
+    #[default]
+    FailingLoad,
+    /// A design value: already divided by the material factor, compared
+    /// as given (the rule's strength factor not applied to it).
+    DesignValue,
+}
+
+impl RatingKind {
+    /// Both, in the order offered.
+    pub const ALL: [RatingKind; 2] = [RatingKind::FailingLoad, RatingKind::DesignValue];
+
+    /// Its name in files: `"failing_load"`, `"design_value"`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            RatingKind::FailingLoad => "failing_load",
+            RatingKind::DesignValue => "design_value",
+        }
+    }
+
+    /// From its name in files.
+    pub fn parse(text: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|k| k.as_str() == text)
+    }
+
+    /// In words, for windows and tables.
+    pub fn describe(self) -> &'static str {
+        match self {
+            RatingKind::FailingLoad => "failing loads (divided by the rule's strength factor)",
+            RatingKind::DesignValue => "design values (already divided; compared as given)",
+        }
+    }
+
+    /// The kind of ratings taken partly from a string (`own`: its own kind,
+    /// `own_given`: whether it gives a rating of its own) and partly from
+    /// its insulator (`library`, `library_used`: whether a rating of the
+    /// insulator's is taken): a design value only when every rating taken
+    /// is stated as one; a failing load when one taken is stated as either
+    /// but not all as design values; else not stated (on the safe side: a
+    /// design value is never assumed for a rating that does not say so).
+    pub fn combined(
+        own: Option<Self>,
+        own_given: bool,
+        library: Option<Self>,
+        library_used: bool,
+    ) -> Option<Self> {
+        let taken: Vec<Option<Self>> = [(own, own_given), (library, library_used)]
+            .into_iter()
+            .filter(|(_, used)| *used)
+            .map(|(k, _)| k)
+            .collect();
+        if taken.is_empty() {
+            return own;
+        }
+        if taken.iter().all(|k| *k == Some(Self::DesignValue)) {
+            Some(Self::DesignValue)
+        } else if taken.iter().any(Option::is_some) {
+            Some(Self::FailingLoad)
+        } else {
+            None
+        }
+    }
+}
 
 /// An insulator's axial stiffness EA when it gives none, N (the line's
 /// default too: `ohl_line::solve::DEFAULT_INSULATOR_STIFFNESS`).
@@ -159,6 +248,8 @@ struct AssemblyFile {
     cantilever_load: Option<Force>,
     #[serde(default)]
     compression_load: Option<Force>,
+    #[serde(default)]
+    ratings: Option<RatingKind>,
 }
 
 impl TryFrom<AssemblyFile> for InsulatorAssembly {
@@ -197,6 +288,7 @@ impl TryFrom<AssemblyFile> for InsulatorAssembly {
             max_swing_along: f.max_swing_along,
             cantilever_load: f.cantilever_load,
             compression_load: f.compression_load,
+            ratings: f.ratings,
             volumes: StringVolumes {
                 shapes: f.shape,
                 swing_across: f.swing_across.unwrap_or_default(),
@@ -266,6 +358,10 @@ pub struct InsulatorAssembly {
     /// A post's rating in compression along it, N (version 6).
     #[serde(default)]
     pub compression_load: Option<Force>,
+    /// What its ratings are (version 7, decided 2026-12-08): failing loads
+    /// or design values; none: not stated, read as failing loads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ratings: Option<RatingKind>,
     /// The volumes on its strings, their freedoms, several strings in one
     /// assembly (version 4; none given: [`StringVolumes::is_empty`]).
     #[serde(skip)]
@@ -429,7 +525,9 @@ impl InsulatorAssembly {
             AssemblyKind::Strain => "strain",
             AssemblyKind::Post => "post",
         };
-        let version = if self.kind == AssemblyKind::Post {
+        let version = if self.ratings.is_some() {
+            RATINGS_VERSION
+        } else if self.kind == AssemblyKind::Post {
             POST_VERSION
         } else if self.volumes.has_torus() {
             TORUS_VERSION
@@ -471,6 +569,9 @@ impl InsulatorAssembly {
             if let Some(l) = l {
                 out += &format!("{key} = \"{} N\"\n", l.si());
             }
+        }
+        if let Some(k) = self.ratings {
+            out += &format!("ratings = \"{}\"\n", k.as_str());
         }
         out += &self.volumes.to_toml();
         out
@@ -533,9 +634,12 @@ mod tests {
             max_swing_along: None,
             cantilever_load: None,
             compression_load: None,
+            ratings: Some(RatingKind::DesignValue),
             volumes: Default::default(),
         };
+        assert!(a.to_toml().contains("version = 7\n"));
         let b: InsulatorAssembly = toml::from_str(&a.to_toml()).unwrap();
+        assert_eq!(b.ratings, Some(RatingKind::DesignValue));
         assert_eq!(b.id, a.id);
         assert_eq!((b.kind, b.source.clone()), (a.kind, a.source.clone()));
         for (x, y) in [
@@ -663,7 +767,7 @@ mod tests {
         ] {
             assert!(parse(&format!("{base}{bad}\n")).is_err(), "{bad}");
         }
-        let e = parse(&format!("format = \"ohl-insulator\"\nversion = 7\n{base}")).unwrap_err();
+        let e = parse(&format!("format = \"ohl-insulator\"\nversion = 8\n{base}")).unwrap_err();
         assert!(e.to_string().contains("newer"), "{e}");
     }
 

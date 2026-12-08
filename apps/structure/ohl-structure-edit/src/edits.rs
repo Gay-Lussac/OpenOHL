@@ -915,6 +915,10 @@ pub enum StringChange {
     /// A hinged post's hinge friction, N·m (none: frictionless; decided
     /// 2026-11-15).
     HingeFriction(Option<f64>),
+    /// What its ratings are (structure file version 37, decided
+    /// 2026-12-08): failing loads or design values (none: not stated,
+    /// read as failing loads).
+    Ratings(Option<ohl_structures::RatingKind>),
 }
 
 /// The structure file version that has a string's limits.
@@ -1141,6 +1145,7 @@ pub fn set_string(
             | StringChange::ExitDirection(Some(_))
     );
     let friction_given = matches!(change, StringChange::HingeFriction(Some(_)));
+    let ratings_given = matches!(change, StringChange::Ratings(Some(_)));
     let e = entry(doc, "string", "label", label).ok_or_else(|| format!("no string {label}"))?;
     match change {
         StringChange::Top(top) => {
@@ -1276,6 +1281,14 @@ pub fn set_string(
                 }
             }
         }
+        StringChange::Ratings(v) => match v {
+            Some(k) => {
+                e.insert("ratings", toml_edit::value(k.as_str()));
+            }
+            None => {
+                e.remove("ratings");
+            }
+        },
         StringChange::CantileverLoad(v) => {
             if v.is_some_and(|c| !(c.is_finite() && c > 0.0)) {
                 return Err("the cantilever load must be > 0".into());
@@ -1320,6 +1333,9 @@ pub fn set_string(
             doc,
             i64::from(ohl_structures::structures::HINGE_FRICTION_VERSION),
         );
+    }
+    if ratings_given {
+        raise_version(doc, i64::from(ohl_structures::structures::RATINGS_VERSION));
     }
     if moves {
         // The other insulators to it (a V) without a length (written
