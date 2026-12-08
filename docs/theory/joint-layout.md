@@ -9503,6 +9503,69 @@ worse). The structure checks of the towers as laid out with the guard
 **Result: on by default** — no whole joint lost, the time within the
 tenth. Each seated end keeps its NOT ON THE SAFE SIDE note (above).
 
+### The bent plate's far flat turned into the end's own plane (question 59, first form)
+
+**Decision (2026-12-05):** "Ok with recommendations, speed part after
+part 30" — built behind its own setting, off by default, and measured;
+turned on only with no whole joint lost and within the speed rule. Built
+2026-12-08, in active development, not approved yet;
+`LayoutSettings::tilted_over_heel`, **off**;
+`ohl-structure-layout run --tilted-over-heel` turns it on.
+
+**The rule.** An end on a flange's inner face running towards the
+angle's other leg goes onto a plate bent round that leg
+([J2b](#measured-j2b-the-bent-plate-2026-11-19)) only where it lies flat.
+With the setting, an end at most 10° off (`TURNED_OVER_MAX`) whose bolted
+leg holds the direction of the member it bolts onto within 1°
+(`TURNED_OVER_TWIST`) goes onto such a plate with its far flat in the
+end's own plane: the flat made along the member it bolts onto (the 1°
+twist at most left between the end's leg and the flat), through the
+end's heel as drawn, the bend line where the two flats' middle planes
+meet, the bend made by the right angle and the end's few degrees
+(written in `[plate.bend]`'s `angle`, each flat its own outline: no file
+format change). The end's lengths are read on the flange's plane as a
+plate in its own plane's are; its pull-back past the bend is read there
+too, with half the plate's thickness times the tangent of its few
+degrees more (*on the safe side*: the distance in the flat's own plane
+is at least the one read on the flange's plane less that). The holding
+bolts on the other leg keep their distance from the bend wherever it
+lies. Each such end is said NOT ON THE SAFE SIDE — *left out:* the twist
+its leg keeps against the flat (at most 1°), pulled out by its bolts,
+and the stress that locks into the end, its bolts and the plate; *why it
+can be unsafe:* that stress adds to the end's own at its bolts; *what
+makes it safe:* a twist within the flatness every end is bolted flat
+with, else the end laid out by hand.
+
+**Measured** on the eight private towers (6 852 joints, one-case load
+tables) against the defaults (now with question 65), the two runs side by
+side tower by tower (the defaults' 24 files the same byte for byte):
+
+| | defaults | with the turned flat |
+|---|---|---|
+| joints whole | 4 135 | 4 129 (none gained, **6 lost**) |
+| joints better / worse | | 34 / 49 |
+| joints written | 5 981 | 5 968 |
+| ends laid out | 14 604 | 14 547 |
+| plates (bent; with bolts of their own) | 6 483 (900; 5 552) | 6 386 (866; 5 500) |
+| clashes left after writing | 351 at 153 joints | 351 at 153 joints |
+| processor time | 2 584 s | 2 454 s (5.0 % less) |
+
+**No end is laid out on a turned flat.** Of the ends the setting takes,
+60 are refused because their own plane as drawn passes above the corner
+of the angle (the bend would lie outside it), 121 because the other
+leg's face holds a plate already that the flat cannot be part of, and 45
+for want of room for the holding bolts there; the others are refused as
+before, now with the bent plate's words, so the run's turns that laid
+some of them out before (decision 20) are most likely no longer asked
+(not traced yet) — the 6 joints lost (three joints, each with one mirror
+image, on two towers).
+The structure checks of the towers as laid out (ASCE 10-97) run on the
+new files with no error.
+
+**Result: off by default** (open question 66: the flat turned about the
+plate's own bend line, the end moved square onto it as every end on a
+bent plate is drawn).
+
 ## The clash check
 
 Every solid at a joint — each member's steel as placed from its cut to
