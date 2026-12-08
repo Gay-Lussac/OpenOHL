@@ -75,6 +75,18 @@ struct Args {
     /// Leave this group as it is (repeatable).
     #[arg(long)]
     keep: Vec<String>,
+    /// How far a group goes back when its lighter choice makes the
+    /// structure not solve: `bisection` (the default: half-way to the
+    /// section that solved each time, a later round down to the section
+    /// above the one that failed), `halving` (half-way, never lighter than
+    /// the section taken back to) or `whole` (all the way at once, the rule
+    /// until 2026-12-06).
+    #[arg(
+        long,
+        default_value = "bisection",
+        value_name = "bisection|halving|whole"
+    )]
+    take_back: String,
     /// Print each group's joint-fit problems before and after, in words.
     #[arg(long)]
     problems: bool,
@@ -103,6 +115,12 @@ struct Args {
     /// sized alone).
     #[arg(long, requires = "create")]
     no_groups: bool,
+    /// With --create: the longest piece of a proposed leg group, m (the
+    /// shop's longest bar): a leg running on in line longer than it is
+    /// spliced at a joint, from its lowest end up (default: none, a leg in
+    /// line one group).
+    #[arg(long, requires = "create", value_name = "METRES")]
+    longest_piece: Option<f64>,
     /// With --create: the section family of a role, as
     /// `leg=equal_angle:s355` (a shape's name in files and a material's id;
     /// repeatable; default: the library's equal angles of its most used
@@ -131,6 +149,7 @@ fn create_settings(args: &Args, sizing: Settings) -> Result<outline::Settings, S
         sizing,
         start_stress: args.start_stress,
         propose_groups: !args.no_groups,
+        longest_piece: args.longest_piece,
         replace: args.replace.clone(),
         ..outline::Settings::default()
     };
@@ -189,6 +208,12 @@ fn run(args: &Args) -> Result<bool, String> {
         rounds: args.rounds,
         split: args.split.clone(),
         keep: args.keep.clone(),
+        take_back: sizing::TakeBack::named(&args.take_back).ok_or_else(|| {
+            format!(
+                "--take-back {}: \"halving\", \"bisection\" or \"whole\" expected",
+                args.take_back
+            )
+        })?,
     };
     if args.create {
         let set = create_settings(args, settings)?;

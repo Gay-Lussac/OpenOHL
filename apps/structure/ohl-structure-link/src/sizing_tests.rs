@@ -908,3 +908,37 @@ fn one_bolt_size_per_joint() {
     let (single, mixed) = joints.count(&model, &none);
     assert_eq!((single, mixed.len()), (5, 0));
 }
+
+#[test]
+fn the_take_back_goes_half_way() {
+    // (O49 question 9) The family L40×4 … L100×10 (eight angles, the
+    // lightest first); a choice at L40×4 failing where L100×10 solved goes
+    // back to L70×7 (index 0 + ⌈7 / 2⌉ = 4), then L90×9 (4 + ⌈3 / 2⌉ = 6),
+    // then L100×10 (6 + 1): never lighter than a section it was taken
+    // back to, all the way in three steps instead of one.
+    let lib = library();
+    let list = sizing::family_candidates(&lib, &("equal_angle".into(), Some("s355".into())));
+    let ids: Vec<&str> = list.iter().map(|c| c.id.as_str()).collect();
+    assert_eq!(
+        ids,
+        [
+            "L40x4", "L45x4", "L50x5", "L60x6", "L70x7", "L80x8", "L90x9", "L100x10"
+        ]
+    );
+    let step = |a: &str, b: &str| sizing::half_way(Some(&list), a, b);
+    assert_eq!(step("L40x4", "L100x10"), "L70x7");
+    assert_eq!(step("L70x7", "L100x10"), "L90x9");
+    // Next to each other, or a section not in the family: all the way.
+    assert_eq!(step("L90x9", "L100x10"), "L100x10");
+    assert_eq!(step("T60", "L100x10"), "L100x10");
+    assert_eq!(sizing::half_way(None, "L40x4", "L100x10"), "L100x10");
+    // The steps in words: one is said already, two and more listed.
+    assert_eq!(sizing::steps_words(&[("L40x4".into(), "L70x7".into())]), "");
+    assert_eq!(
+        sizing::steps_words(&[
+            ("L40x4".into(), "L70x7".into()),
+            ("L70x7".into(), "L90x9".into())
+        ]),
+        "; taken back 2 time(s): L40x4 → L70x7, L70x7 → L90x9"
+    );
+}
