@@ -135,6 +135,7 @@ length = "2.83 m"
 | `post` | A post insulator: rigid, a cantilever — its wire point is fixed where it puts it, its load goes to its base with the moment of its length. A string naming a library post (`kind = "post"`) is one whatever this says. |
 | `hinged` | A post on a hinged base (a braced line post): it turns about its base and only pushes or pulls; another string to its wire point (its brace) must hold it. No moment goes to the structure. |
 | `cantilever_load` | Its rating across it at its top (a force; default: its library post's; none: not checked). |
+| `ratings` | What its ratings (`max_load`, `compression`, `cantilever_load`) are: `"failing_load"` or `"design_value"` (version 37, 2026-12-08; none: not stated, read as failing loads) — see the limits' table below. |
 | `exit_angle` | The angle from the horizontal at which its clamp holds a jumper ending at its wire point, −90° to 90° (negative: down; none: level), fixed to the structure. |
 | `exit_direction` | The same clamp's direction in plan, in the type's axes (0 ahead, 90 right; none: towards the jumper's other end). |
 | `hinge_friction_nm` | Version 15, a hinged post's: the moment its hinge holds before the post turns, N·m (a plain number; none: frictionless — [below](#post-insulators-on-a-type)). |
@@ -846,6 +847,7 @@ A string may carry **limits**: kept with the string, shown and edited, and compa
 | `max_swing` | angle (`"60 deg"`) | the swing from straight down it may take, in any direction |
 | `max_swing_across` | angle | the swing across the line it may take (in the structure's x–z plane), either side |
 | `max_swing_along` | angle | the swing along the line it may take (in the structure's y–z plane), either way |
+| `ratings` | `"failing_load"` / `"design_value"` | (version 7 of an assembly, 37 of a structure type; 2026-12-08, *built, in active development — not approved yet*) what its `max_load`, `compression` / `compression_load` and `cantilever_load` are: **failing loads** (the data sheet's specified mechanical failing load: the string checks divide them by the rule's strength factor) or **design values** (already divided by the material factor γM: compared as given). None: not stated, read as failing loads and said once in the [string checks](string-checks.md#what-is-assumed)' notes. A string's own and its assembly's count as design values only where both say so |
 
 Angles from 0 to 180°, a load above 0; other values and unknown keys are refused. They go on an **insulator assembly** (`.ohli`, version 2) as defaults and on a **string** (`[[string]]` of a structure type, version 4; a line's own string, line file version 6): a string naming an assembly takes each limit the assembly gives where the string gives none of its own — the string's own value wins. The compression a string may take is not one of them: that is `compression`, which the solve uses (a string with it acts both ways and is flagged beyond it).
 

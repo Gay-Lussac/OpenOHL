@@ -351,8 +351,16 @@ pub const STRUCTURE_FILE_FORMAT: &str = "ohl-structure";
 /// joint layout's L34, question 50 (a)) lets a plate's own bolts onto a
 /// built-up member name the angle they pass through (`[plate.leg_bolts]`
 /// `angle`: [`crate::connections::PLATE_LEG_BOLTS_ANGLE_VERSION`]); a file
-/// is written at 36 only when a plate's bolts name one.
-pub const STRUCTURE_FILE_VERSION: u32 = 36;
+/// is written at 36 only when a plate's bolts name one. Version 37
+/// (2026-12-08) adds what a string's ratings are (`ratings =
+/// "failing_load"` or `"design_value"`: [`TypeString::ratings`],
+/// [`RATINGS_VERSION`]); a file is written at 37 only when a string states
+/// it.
+pub const STRUCTURE_FILE_VERSION: u32 = 37;
+
+/// The structure file version of what a string's ratings are (`ratings`;
+/// decided 2026-12-08).
+pub const RATINGS_VERSION: u32 = 37;
 
 /// The structure file version of a joint's review tick (`reviewed` on a
 /// `[[node]]`, O44 L31, 2026-11-26).
@@ -1031,6 +1039,13 @@ pub struct TypeString {
     /// `hinge_friction_nm`.
     #[serde(default)]
     pub hinge_friction_nm: Option<f64>,
+    /// Version 37 (decided 2026-12-08): what its ratings are — failing
+    /// loads or design values ([`crate::RatingKind`]), for its own
+    /// `max_load`, `compression` and `cantilever_load`. None: not stated
+    /// (its insulator's kind for the ratings taken from it; read as
+    /// failing loads). The line's `ratings`.
+    #[serde(default)]
+    pub ratings: Option<crate::RatingKind>,
 }
 
 /// The structure file version of a string's post fields (`post`, `hinged`,
@@ -1912,6 +1927,9 @@ pub struct PlacedString {
     /// A hinged post's hinge friction, N·m ([`TypeString::hinge_friction_nm`];
     /// none: frictionless).
     pub hinge_friction_nm: Option<f64>,
+    /// What its own ratings are ([`TypeString::ratings`]; none: not
+    /// stated).
+    pub ratings: Option<crate::RatingKind>,
 }
 
 /// The points, strings and wire points of a placed structure (version 2
@@ -2500,6 +2518,7 @@ impl StructureType {
                         exit_angle_deg: s.exit_deg().0,
                         exit_direction_deg: s.exit_deg().1,
                         hinge_friction_nm: s.hinge_friction_nm.filter(|_| s.post && s.hinged),
+                        ratings: s.ratings,
                     })
                 })
                 .collect::<Result<_, String>>()?,
@@ -3322,6 +3341,17 @@ mod tests {
         let hinged = t.strings.iter().find(|s| s.hinged).unwrap();
         assert_eq!(hinged.hinge_friction_nm, Some(250.0));
         assert!(hinged.uses_hinge_friction() && !t.strings[0].uses_hinge_friction());
+        // What the ratings are (version 37): read, carried to the placed
+        // string; another word refused.
+        let rated = friction.replace(
+            "post = true\nhinged = true\n",
+            "post = true\nhinged = true\nratings = \"design_value\"\n",
+        );
+        let t = parse(&rated).unwrap();
+        let s = t.strings.iter().find(|s| s.hinged).unwrap();
+        assert_eq!(s.ratings, Some(crate::RatingKind::DesignValue));
+        assert!(parse(&rated.replace("design_value", "design")).is_err());
+        const { assert!(RATINGS_VERSION <= STRUCTURE_FILE_VERSION) };
     }
 
     /// Points at a joint follow it; one written along a member is on a

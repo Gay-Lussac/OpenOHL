@@ -13,9 +13,14 @@
 //! - **load**: the string's axial force (tension) against **its own
 //!   maximum load** (`max_load`, the string's, else its insulator's)
 //!   divided by the rule's **strength factor** (`strength_factor`,
-//!   decided 2026-12-06; none: 1, the rating as given, and every result
-//!   says so — [`StringReport::strength_warning`]). A string without one
-//!   is not checked (counted in the notes).
+//!   decided 2026-12-06) where the rating is a **failing load**; a rating
+//!   stated as a **design value** (already divided by the material factor;
+//!   the string's `ratings`, decided 2026-12-08) is compared as given. A
+//!   failing load meeting no strength factor is compared as given and
+//!   every result describes it — what is compared, what EN 50341-1 asks,
+//!   what to do ([`StringReport::strength_warning`]); a rating whose kind
+//!   is not stated is read as a failing load (said once in the notes). A
+//!   string without a maximum load is not checked (counted in the notes).
 //! - **swing**: its swing as solved (from straight down; across and
 //!   along the line in its structure's axes, either side) against **its
 //!   own swing limits** where it has them, and against the rule's own
@@ -446,6 +451,35 @@ pub struct StringRow {
     pub levels: Option<[f64; 2]>,
     /// Which solve the row is (2: rigid, 3: the level-3 solve).
     pub level: u8,
+    /// What the rating compared is (a force limit's; decided 2026-12-08):
+    /// a failing load (divided by the rule's strength factor) or a design
+    /// value (compared as given); none: not stated (read as a failing
+    /// load), or not a rating (a swing).
+    pub rating: Option<ohl_structures::RatingKind>,
+}
+
+impl StringRow {
+    /// The factor its rating was divided by: 1 for a design value or a
+    /// swing, else the rule's strength factor (none: 1).
+    pub fn divided_by(&self, rule: &StringRule) -> f64 {
+        if !self.measure.is_force() || self.rating == Some(ohl_structures::RatingKind::DesignValue)
+        {
+            1.0
+        } else {
+            rule.factor()
+        }
+    }
+
+    /// Whether its limit is a failing load (stated or not) compared with
+    /// no strength factor: a rating row of a rule without one, not a
+    /// design value.
+    pub fn failing_load_undivided(&self, rule: &StringRule) -> bool {
+        matches!(
+            self.measure,
+            Measure::Load | Measure::Cantilever | Measure::Compression
+        ) && rule.strength_factor.is_none()
+            && self.rating != Some(ohl_structures::RatingKind::DesignValue)
+    }
 }
 
 /// The report of the rigid solves (`rigid`) and of the level-3 solves of
@@ -550,21 +584,30 @@ pub struct StringReport {
 }
 
 impl StringReport {
-    /// The warning shown above every result while a rule checks a force
-    /// against a rating with no strength factor (decided 2026-12-06):
-    /// "NOT ON THE SAFE SIDE — no strength factor …" naming those rules;
-    /// none when every force row's rule has one (or nothing is a force).
+    /// The description shown above every result while a rule compares a
+    /// load with a **failing load** and has no strength factor (decided
+    /// 2026-12-06; worded 2026-12-08: "only keep a good description"):
+    /// what is compared (the failing load as given, not divided by a
+    /// material factor), what the design code asks (EN 50341-1:2001,
+    /// 10.7, p. 132: γM ≥ 2.0 on the specified mechanical failing load)
+    /// and what to do; naming those rules and how many ratings. None when
+    /// every rating row is a design value or its rule has a factor.
     pub fn strength_warning(&self, rules: &[StringRule]) -> Option<String> {
         let mut names: Vec<&str> = Vec::new();
+        let mut rows = 0;
+        let mut unstated = 0;
         for r in &self.rows {
-            let rated = matches!(
-                r.measure,
-                Measure::Load | Measure::Cantilever | Measure::Compression
-            );
             let Some(rule) = rules.get(r.rule) else {
                 continue;
             };
-            if rated && rule.strength_factor.is_none() && !names.contains(&rule.name.as_str()) {
+            if !r.failing_load_undivided(rule) {
+                continue;
+            }
+            rows += 1;
+            if r.rating.is_none() {
+                unstated += 1;
+            }
+            if !names.contains(&rule.name.as_str()) {
                 names.push(&rule.name);
             }
         }
@@ -572,11 +615,20 @@ impl StringReport {
             return None;
         }
         let names: Vec<String> = names.iter().map(|n| format!("\"{n}\"")).collect();
+        let unstated = if unstated > 0 {
+            format!(" ({unstated} of them not stated as either, read as failing loads)")
+        } else {
+            String::new()
+        };
         Some(format!(
-            "NOT ON THE SAFE SIDE — no strength factor ({}): the loads are compared with the \
-             strings' and posts' ratings as given (factor 1). EN 50341-1:2001, 10.7 asks a \
-             partial factor of at least 2.0 on an insulator's specified mechanical failing \
-             load: give the rule its strength factor, or ratings already divided by it.",
+            "Failing loads compared without a strength factor — rule(s) {}: {rows} row(s) compare \
+             the load with a string's or post's failing load as given, not divided by a material \
+             factor{unstated}: a load up to the failing load passes, with no margin against \
+             failure. EN 50341-1:2001, 10.7 (p. 132) asks a partial factor γM of at \
+             least 2.0 on an insulator's specified mechanical failing load (the empirical \
+             approach; a project specification may ask more). To check against the design \
+             strength: state the rating as a design value (already divided by γM), or give the \
+             rule its strength factor.",
             names.join(", ")
         ))
     }
@@ -607,13 +659,13 @@ impl StringReport {
         use std::fmt::Write;
         let q = ohl_core::text::csv_field;
         let mut out = String::from(
-            "rule,case,structure,string,kind,section,point,measure,limit_from,strength_factor,value,limit,unit,usage_pct,status,x,y,z\n",
+            "rule,case,structure,string,kind,section,point,measure,limit_from,strength_factor,value,limit,unit,usage_pct,status,x,y,z,rating\n",
         );
         for r in &self.rows {
             let unit = if r.measure.is_force() { "N" } else { "deg" };
             let _ = writeln!(
                 out,
-                "{},{},{},{},{},{},{},{},{},{},{:.2},{:.2},{unit},{:.2},{},{:.3},{:.3},{:.3}",
+                "{},{},{},{},{},{},{},{},{},{},{:.2},{:.2},{unit},{:.2},{},{:.3},{:.3},{:.3},{}",
                 q(&rules[r.rule].name),
                 q(&crate::calculation::label(&r.case, r.calculation)),
                 q(&r.structure),
@@ -626,9 +678,10 @@ impl StringReport {
                     Source::String => "string",
                     Source::Rule => "rule",
                 },
-                // The factor the rating was divided by (force limits).
+                // The factor the rating was divided by (force limits; a
+                // design value: 1).
                 if r.measure.is_force() && r.measure != Measure::Uplift {
-                    format!("{:?}", rules[r.rule].factor())
+                    format!("{:?}", r.divided_by(&rules[r.rule]))
                 } else {
                     String::new()
                 },
@@ -639,6 +692,16 @@ impl StringReport {
                 r.at[0],
                 r.at[1],
                 r.at[2],
+                // What the rating is (force limits): failing_load,
+                // design_value, or failing_load_not_stated.
+                if r.measure.is_force() {
+                    match r.rating {
+                        Some(k) => k.as_str(),
+                        None => "failing_load_not_stated",
+                    }
+                } else {
+                    ""
+                },
             );
         }
         out
@@ -698,6 +761,8 @@ pub fn check(
         let mut no_load: BTreeSet<(String, String)> = BTreeSet::new();
         let mut no_swing: BTreeSet<(String, String)> = BTreeSet::new();
         let mut no_rating: BTreeSet<(String, String)> = BTreeSet::new();
+        let mut design: BTreeSet<(String, String)> = BTreeSet::new();
+        let mut unstated: BTreeSet<(String, String)> = BTreeSet::new();
         for (case, calc, shapes) in solved {
             if !rule.applies(case) || rule.calculation != *calc {
                 continue;
@@ -727,6 +792,12 @@ pub fn check(
                             continue;
                         }
                         let key = (structure.clone(), st.label.clone());
+                        // What its ratings are (decided 2026-12-08): as
+                        // resolved, its own and its insulator's.
+                        let rating = line
+                            .structure(&structure)
+                            .and_then(|s| s.string(&st.label))
+                            .and_then(|x| x.ratings);
                         let row =
                             |measure, source, value: f64, limit: f64, usage: f64, pass| StringRow {
                                 rule: k,
@@ -746,10 +817,39 @@ pub fn check(
                                 at: st.bottom,
                                 levels: None,
                                 level: 2,
+                                rating: if Measure::is_force(measure) {
+                                    rating
+                                } else {
+                                    None
+                                },
                             };
                         // The ratings divided by the rule's strength
-                        // factor (none: 1).
-                        let gm = rule.factor();
+                        // factor (none: 1) — a design value compared as
+                        // given.
+                        let gm = if rating == Some(ohl_structures::RatingKind::DesignValue) {
+                            1.0
+                        } else {
+                            rule.factor()
+                        };
+                        let rated = rule.load
+                            && (st.limits.max_load.is_some()
+                                || line
+                                    .structure(&structure)
+                                    .and_then(|s| s.string(&st.label))
+                                    .is_some_and(|x| {
+                                        x.compression.is_some() || x.cantilever_load.is_some()
+                                    }));
+                        if rated {
+                            match rating {
+                                Some(ohl_structures::RatingKind::DesignValue) => {
+                                    design.insert(key.clone());
+                                }
+                                None => {
+                                    unstated.insert(key.clone());
+                                }
+                                Some(ohl_structures::RatingKind::FailingLoad) => {}
+                            }
+                        }
                         if rule.load {
                             match st.limits.max_load {
                                 Some(max) if max > 0.0 => rows.push(row(
@@ -899,11 +999,28 @@ pub fn check(
                 if ratings.iter().all(|(_, r, _)| r.is_none()) {
                     no_rating.insert((p.structure.clone(), p.label.clone()));
                 }
+                let kind = x.ratings;
+                if ratings.iter().any(|(_, r, _)| r.is_some()) {
+                    let key = (p.structure.clone(), p.label.clone());
+                    match kind {
+                        Some(ohl_structures::RatingKind::DesignValue) => {
+                            design.insert(key);
+                        }
+                        None => {
+                            unstated.insert(key);
+                        }
+                        Some(ohl_structures::RatingKind::FailingLoad) => {}
+                    }
+                }
                 for (measure, rating, value) in ratings {
                     let Some(max) = rating.filter(|r| *r > 0.0) else {
                         continue;
                     };
-                    let gm = rule.factor();
+                    let gm = if kind == Some(ohl_structures::RatingKind::DesignValue) {
+                        1.0
+                    } else {
+                        rule.factor()
+                    };
                     rows.push(StringRow {
                         rule: k,
                         case: (*case).to_owned(),
@@ -922,6 +1039,7 @@ pub fn check(
                         at: p.top,
                         levels: None,
                         level: 2,
+                        rating: kind,
                     });
                 }
             }
@@ -947,10 +1065,40 @@ pub fn check(
         }
         if let Some(f) = rule.strength_factor.filter(|_| rule.load) {
             report.notes.push(format!(
-                "\"{}\": strength factor {f}: every load limit is the rating divided by it \
-                 (the maximum loads, the posts' ratings, the compression limits for uplift)",
+                "\"{}\": strength factor {f}: every load limit given as a failing load is the \
+                 rating divided by it (the maximum loads, the posts' ratings, the compression \
+                 limits for uplift)",
                 rule.name
             ));
+        }
+        if rule.load && !design.is_empty() {
+            report.notes.push(format!(
+                "\"{}\": {} string(s) or post(s) with ratings stated as design values (already \
+                 divided by the material factor): compared as given{}",
+                rule.name,
+                design.len(),
+                if rule.strength_factor.is_some() {
+                    ", the rule's strength factor not applied to them"
+                } else {
+                    ""
+                }
+            ));
+        }
+        if rule.load && !unstated.is_empty() {
+            let note = format!(
+                "{} string(s) or post(s) do not state what their ratings are: read as failing \
+                 loads (divided by the rule's strength factor where it has one), as files \
+                 written before 2026-12-08 are",
+                unstated.len()
+            );
+            // Said once, not per rule.
+            if !report
+                .notes
+                .iter()
+                .any(|n| n.contains("do not state what their ratings are"))
+            {
+                report.notes.push(note);
+            }
         }
         if !no_load.is_empty() {
             report.notes.push(format!(
@@ -1377,7 +1525,9 @@ mod tests {
         // The warning names the rule without a factor only.
         let w = r.strength_warning(&rules).unwrap();
         assert!(
-            w.starts_with("NOT ON THE SAFE SIDE") && w.contains("\"plain\""),
+            w.starts_with("Failing loads compared without a strength factor")
+                && w.contains("\"plain\"")
+                && w.contains("γM of at least 2.0"),
             "{w}"
         );
         assert!(!w.contains("\"factored\""), "{w}");
