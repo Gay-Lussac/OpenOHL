@@ -1160,6 +1160,18 @@ impl App {
         };
         match ohl_server::server::Server::start(&file, options) {
             Ok(server) => {
+                // 2026-12-08: the plugin set proposed from what the project
+                // names, at the versions installed here.
+                let _ = self.plugins.publish_haves();
+                if let Err(e) = server.plugin_set(
+                    None,
+                    None,
+                    ohl_server::PluginChange::Propose {
+                        have: crate::plugins::local_plugins().unwrap_or_default(),
+                    },
+                ) {
+                    log::warn!("the plugin set: {e}");
+                }
                 let mut own = server.invitation_for(&user);
                 own.address = format!("127.0.0.1:{}", server.local_addr.port());
                 self.hosting_join = Some(crate::remote::start_join(
@@ -2474,6 +2486,14 @@ impl App {
                         ready.status = Some((k.message(), false));
                     }
                     ready.catalogue_strings();
+                    // An offline working set notes the plugins it is
+                    // worked on with (2026-12-08).
+                    let _ = self.plugins.publish_haves();
+                    if let Some(s) = ready.model.session()
+                        && let Err(e) = crate::network_offline::record_offline_plugins(s)
+                    {
+                        log::warn!("offline working set's plugins: {e}");
+                    }
                     ready.view3d.controls = self.controls.clone();
                     ready.snaps = self.snaps.clone();
                     ready.hotbar = self.hotbar.clone();
@@ -2672,6 +2692,24 @@ impl App {
             });
         }
         self.plugins.manager_ui(ctx);
+        // 2026-12-08: the Plugin manager marks what the project joined
+        // requires; hosting, the People page's change of the plugin set is
+        // carried out on the server.
+        self.plugins.required = ready
+            .model
+            .remote
+            .as_ref()
+            .and_then(|r| r.plugins.as_ref())
+            .map(|s| s.required.clone())
+            .unwrap_or_default();
+        if let (Some(server), Some(r)) = (&self.hosting, ready.model.remote.as_mut())
+            && let Some(change) = r.plugin_change.take()
+        {
+            match server.plugin_set(None, None, change) {
+                Ok(v) => r.plugin_view = Some(v),
+                Err(e) => ready.status = Some((format!("the plugin set: {e}"), true)),
+            }
+        }
         // The plugins' table columns (installed, removed, turned
         // on or off).
         let columns = self.plugins.table_columns();
@@ -3117,6 +3155,19 @@ impl App {
                 .default_width(420.0)
                 .show(ctx, crate::help::about_ui);
             self.about = open;
+        }
+        // 2026-12-08: this program's plugins published for the joins;
+        // reported again to the server of the project joined when they
+        // changed (installed, turned on, allowed).
+        if self.plugins.publish_haves()
+            && let State::Ready(r) = &mut self.state
+        {
+            r.model.report_plugins();
+            if let Some(s) = r.model.session()
+                && let Err(e) = crate::network_offline::record_offline_plugins(s)
+            {
+                log::warn!("offline working set's plugins: {e}");
+            }
         }
         // The File menu's windows and actions.
         self.share_windows(ctx);

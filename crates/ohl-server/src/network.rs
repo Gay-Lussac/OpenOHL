@@ -410,6 +410,10 @@ struct Model {
     /// libraries, as of the last command (the use index's rows written
     /// only when they change; a new use of a withdrawn entry told apart).
     uses: nr::UsesCache,
+    /// 2026-12-08 (protocol 4): the plugin set the line requires (kept in
+    /// its `line_meta`), and the joins refused for it (the newest first).
+    plugins: crate::PluginSet,
+    plugins_refused: Vec<crate::plugin_gate::RefusedRow>,
 }
 
 impl Model {
@@ -461,6 +465,8 @@ struct NetClient {
     /// 2026-11-28 (the admin app's sessions): connected since (Unix time,
     /// s).
     since: u64,
+    /// 2026-12-08 (protocol 4): the required plugins it reported.
+    plugins: Vec<crate::PluginHave>,
 }
 
 /// Phase 13: a check, an export or a bundle waiting for its turn.
@@ -672,6 +678,9 @@ pub(crate) struct NetHost {
     /// 2026-11-28 (stage E): the files held for admin connections (a line
     /// exported, to fetch; a project file uploaded, to import), by token.
     transfers: BTreeMap<String, admin_cf::Transfer>,
+    /// 2026-12-08: the plugin status of the last join refused for its
+    /// plugins (sent before the refusal).
+    refused_status: Option<Box<crate::PluginStatus>>,
 }
 
 /// A tile package's rights class: the objects of the tile its client may
@@ -780,6 +789,7 @@ impl NetHost {
             admin_jobs,
             admin_busy: Arc::default(),
             transfers: BTreeMap::new(),
+            refused_status: None,
         };
         host.load()?;
         host.stats.start_s = started.elapsed().as_secs_f64();
@@ -899,6 +909,9 @@ impl NetHost {
             })));
             let places = Places::of_session(&mut session);
             let uses = nr::uses_cache(&session);
+            // 2026-12-08: its plugin set, what it names added.
+            let plugins = crate::server::proposed_set(&session)
+                .map_err(|x| format!("line {row_id}: the plugin set: {x}"))?;
             Ok((
                 Model {
                     code: Arc::from(row_id.as_str()),
@@ -909,6 +922,8 @@ impl NetHost {
                     libs: None,
                     places,
                     uses,
+                    plugins,
+                    plugins_refused: Vec::new(),
                 },
                 seq,
             ))
@@ -1728,6 +1743,36 @@ impl NetHost {
                     .max()
             })
             .unwrap_or(Role::Viewer);
+        // 2026-12-08 (protocol 4): the line's plugin set; a line's admin
+        // and a web client join read-only instead of being refused.
+        let have = o.plugins.clone().unwrap_or_default();
+        if let Some(m) = followed {
+            let model = &self.models[m];
+            let mismatches = model.plugins.check(&have);
+            let admin = rights.allows(Permission::ManageRights, &Target::Line(m));
+            if !mismatches.is_empty() && !admin && !o.web {
+                let why = ohl_session::plugin_set::refusal(user, &mismatches);
+                self.refused_status = Some(Box::new(crate::plugin_gate::status(
+                    Some(m),
+                    &model.plugins,
+                    &have,
+                )));
+                // A first try (not told the set yet) is not kept.
+                if o.plugins.is_some() {
+                    let m = m.clone();
+                    let model = self.models.get_mut(&m).expect("checked");
+                    crate::plugin_gate::keep_refused(
+                        &mut model.plugins_refused,
+                        crate::plugin_gate::refused_row(user, mismatches),
+                    );
+                    self.audit_refused(user, &format!("join line {m}"), "plugins do not match");
+                }
+                return Err(why);
+            }
+        }
+        let status = followed
+            .filter(|m| !self.models[*m].plugins.is_empty())
+            .map(|m| crate::plugin_gate::status(Some(m), &self.models[m].plugins, &have));
         // A working set: worked out (refused when its picks do not hold, or
         // it reaches what the user may not see).
         let ws = match &o.working_set {
@@ -1780,6 +1825,7 @@ impl NetHost {
                     self.options.tiles_burst,
                 ),
                 since: crate::admin::unix_now(),
+                plugins: have,
             },
         );
         // In the stream's order: what it follows, what the network holds,
@@ -1789,6 +1835,14 @@ impl NetHost {
         }
         let info = self.info(&rights);
         self.push(client, None, None, Some(ServerMsg::Network(Box::new(info))));
+        if let Some(status) = status {
+            self.push(
+                client,
+                None,
+                None,
+                Some(ServerMsg::Plugins(Box::new(status))),
+            );
+        }
         let (copy, seq) = match (&o.model, &ws) {
             (Some(m), _) if o.copy && !o.web => {
                 let seq = self.models[m]
@@ -2445,6 +2499,18 @@ impl NetHost {
         let model = model
             .or_else(|| c.model.clone())
             .ok_or("name the line (model) of the network the edit is on")?;
+        // 2026-12-08: read-only while the user's plugins do not match the
+        // line's set; an edit naming a plugin outside it waits for an
+        // admin.
+        if let Some(m) = self.models.get(&model) {
+            let mismatches = m.plugins.check(&c.plugins);
+            if !mismatches.is_empty() {
+                return Err(crate::plugin_gate::read_only_text(&mismatches));
+            }
+            if let Some(why) = crate::plugin_gate::outside_set(&op, &m.plugins) {
+                return Err(why);
+            }
+        }
         let rights = self.rights_of(user);
         // Phase 9: Update library pins planned here and carried out as the
         // server plans it; its carried-out form is never a client's.
@@ -4155,6 +4221,112 @@ impl NetHost {
     }
 }
 
+impl NetHost {
+    /// The line client `client` follows (whole, or its working set's).
+    fn followed(&self, client: u64) -> Option<String> {
+        let c = self.clients.get(&client)?;
+        c.model
+            .clone()
+            .or_else(|| c.ws.as_ref().map(|w| w.spec.model.clone()))
+    }
+
+    /// 2026-12-08: a client's plugins reported again: its status on line
+    /// `model` (default: the one it follows) sent.
+    fn plugins_reported(
+        &mut self,
+        client: u64,
+        model: Option<String>,
+        have: Vec<crate::PluginHave>,
+    ) -> Result<(), String> {
+        let model = model.or_else(|| self.followed(client));
+        let Some(c) = self.clients.get_mut(&client) else {
+            return Err("not joined (let go): join again".into());
+        };
+        c.plugins = have.clone();
+        if let Some(m) = model.and_then(|m| self.models.get(&m)) {
+            let status = crate::plugin_gate::status(Some(&m.code), &m.plugins, &have);
+            self.push(
+                client,
+                None,
+                None,
+                Some(ServerMsg::Plugins(Box::new(status))),
+            );
+        }
+        Ok(())
+    }
+
+    /// 2026-12-08: line `model`'s plugin set looked at or changed by `by`
+    /// (who manages rights on the line, or the network); the clients on
+    /// the line checked again and told (read-only while not matching).
+    pub(super) fn plugin_set_job(
+        &mut self,
+        by: Option<&str>,
+        model: Option<&str>,
+        change: &crate::PluginChange,
+    ) -> Result<crate::PluginSetView, String> {
+        let by = by.ok_or("a network's plugin set is changed by its admins")?;
+        let model = model.ok_or("name the line whose plugin set it is")?;
+        if !self.models.contains_key(model) {
+            return Err(format!("the network has no line {model}"));
+        }
+        let rights = self.rights_of(by);
+        if !rights.allows(Permission::ManageRights, &Target::Line(model)) {
+            let why = format!(
+                "{by} may not see or change line {model}'s plugin set: its line admins and \
+                 network admins only"
+            );
+            self.audit_refused(by, &format!("plugin set of line {model}"), &why);
+            return Err(why);
+        }
+        let m = self.models.get_mut(model).expect("checked");
+        let named = m.session.named_plugins().map_err(|e| e.to_string())?;
+        let mut done = String::new();
+        if !change.is_view() {
+            let mut set = m.plugins.clone();
+            done =
+                crate::plugin_gate::apply_change(&mut set, change, by, &m.plugins_refused, &named)?;
+            if set != m.plugins {
+                m.session.set_plugin_set(&set).map_err(|e| e.to_string())?;
+                m.plugins = set;
+                if let Err(e) = self
+                    .net
+                    .audit(by, "plugin_set", &format!("line:{model}"), &done)
+                {
+                    log(&format!("the audit: {e}"));
+                }
+                log(&format!("{by} changed line {model}'s plugin set: {done}"));
+                let on: Vec<u64> = self
+                    .clients
+                    .keys()
+                    .copied()
+                    .filter(|c| self.followed(*c).as_deref() == Some(model))
+                    .collect();
+                for c in on {
+                    let have = self.clients[&c].plugins.clone();
+                    let m = &self.models[model];
+                    let status = crate::plugin_gate::status(Some(model), &m.plugins, &have);
+                    self.push(c, None, None, Some(ServerMsg::Plugins(Box::new(status))));
+                }
+            }
+        }
+        let m = &self.models[model];
+        let connected = self
+            .clients
+            .iter()
+            .filter(|(c, _)| self.followed(**c).as_deref() == Some(model))
+            .map(|(_, c)| (c.user.clone(), m.plugins.check(&c.plugins).is_empty()))
+            .collect();
+        Ok(crate::plugin_gate::view(
+            Some(model),
+            &m.plugins,
+            &named,
+            connected,
+            &m.plugins_refused,
+            done,
+        ))
+    }
+}
+
 impl Host for NetHost {
     fn common(&mut self) -> &mut Common {
         &mut self.common
@@ -4183,11 +4355,36 @@ impl Host for NetHost {
                 options,
                 reply,
             } => {
-                let joined = self.guarded("joining", |h| h.join(client, &user, &code, options));
+                self.refused_status = None;
+                let joined = self
+                    .guarded("joining", |h| h.join(client, &user, &code, options))
+                    .map_err(|reason| crate::server::Refusal {
+                        reason,
+                        plugins: self.refused_status.take(),
+                    });
                 if joined.is_err() {
                     self.clients.remove(&client);
                 }
                 let _ = reply.send(joined);
+            }
+            Job::Plugins {
+                client,
+                model,
+                have,
+                reply,
+                ..
+            } => {
+                let _ = reply.send(self.plugins_reported(client, model, have));
+            }
+            Job::PluginSet {
+                by,
+                model,
+                change,
+                reply,
+            } => {
+                let _ = reply.send(self.guarded("the plugin set", |h| {
+                    h.plugin_set_job(by.as_deref(), model.as_deref(), &change)
+                }));
             }
             Job::Request {
                 client,

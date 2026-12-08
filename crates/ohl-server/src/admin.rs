@@ -38,8 +38,9 @@ use serde::{Deserialize, Serialize};
 /// 0: a server of before them; 1: stages A and B; 2: stages C to F — the
 /// shared towers and twins, the Libraries, Lines and Audit pages, the
 /// identities, "explain", the network's settings changed; 3 (2026-12-08):
-/// [`crate::ClientMsg::MyRights`], any user's own rights).
-pub const ADMIN: u32 = 3;
+/// [`crate::ClientMsg::MyRights`], any user's own rights; 4 (2026-12-08):
+/// the Plugins page — [`AdminAsk::Plugins`], [`AdminAsk::ChangePlugins`]).
+pub const ADMIN: u32 = 4;
 
 /// The oldest admin messages' version the app works with (stages A and
 /// B; the pages of stages C to F need [`ADMIN`] 2).
@@ -330,6 +331,22 @@ pub enum AdminAsk {
         /// Its value.
         value: String,
     },
+    /// 2026-12-08 (the Plugins page): line `model`'s plugin set, what
+    /// names each plugin, who is connected and matching, the joins
+    /// refused ([`AdminReply::Plugins`]; the line's admins and network
+    /// admins).
+    Plugins {
+        /// The line.
+        model: String,
+    },
+    /// 2026-12-08: line `model`'s plugin set changed (audited; everyone
+    /// on the line checked again) ([`AdminReply::Plugins`]).
+    ChangePlugins {
+        /// The line.
+        model: String,
+        /// The change.
+        change: crate::PluginChange,
+    },
 }
 
 /// A library maintainer's change from the admin app (the maintainers'
@@ -489,6 +506,8 @@ pub enum AdminReply {
     Identities(Vec<IdentityRow>),
     /// [`AdminAsk::Explain`].
     Explain(ExplainView),
+    /// [`AdminAsk::Plugins`], [`AdminAsk::ChangePlugins`].
+    Plugins(Box<crate::PluginSetView>),
 }
 
 /// A route of a shared tower.

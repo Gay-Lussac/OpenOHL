@@ -242,8 +242,9 @@ How the pole is checked from its outline: [Pole check](structures-fe.md#pole-che
 **The wind on the shaft** is the pressure × the pole's **drag** × \\( D(z) \\)
 per metre of height: [The pole's drag](structures-fe.md#the-poles-drag)
 (the drag given; none given, a round pole 1.2 by SIA 261:2014 Tableau 72,
-conservative, and a polygon 1, said NOT ON THE SAFE SIDE in the result;
-decided 2026-12-06, before 1 for every pole, not said).
+conservative, and a polygon the member wind's 2.1 on its width across
+the corners, assumed, conservative; decided 2026-12-06 and 2026-12-08,
+before 1 for every pole, not said).
 
 ![A polygonal shaft's cross-section](../images/theory/polygon-shaft.svg)
 

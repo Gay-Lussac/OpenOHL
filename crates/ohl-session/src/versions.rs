@@ -514,6 +514,11 @@ pub struct Bundle {
     pub revisions: Vec<Revision>,
     /// The blobs they use: hash → text.
     pub blobs: BTreeMap<String, String>,
+    /// An offline working set's bundle (2026-12-08): the plugins it was
+    /// worked on with ([`crate::plugin_set::OFFLINE_PLUGINS_KEY`]); the
+    /// network refuses it when one of its line's plugin set differs.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub plugins: Vec<crate::plugin_set::PluginHave>,
 }
 
 /// Format id of bundles.
@@ -2812,6 +2817,7 @@ impl Session {
             head,
             revisions,
             blobs,
+            plugins: Vec::new(),
         })
     }
 

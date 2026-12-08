@@ -78,6 +78,15 @@ pub struct PageState {
     pub explain_permission: Permission,
     /// See `explain_permission`.
     pub explain_line: String,
+    /// The Plugins page: the line, a plugin required by hand (name,
+    /// version, content hash).
+    pub plugins_line: String,
+    /// See `plugins_line`.
+    pub plugin_name: String,
+    /// See `plugins_line`.
+    pub plugin_version: String,
+    /// See `plugins_line`.
+    pub plugin_hash: String,
     /// See `explain_permission`.
     pub explain_kind: String,
     /// See `explain_permission`.
@@ -117,6 +126,10 @@ impl Default for PageState {
             explain_kind: String::new(),
             explain_id: String::new(),
             pins_asked: false,
+            plugins_line: String::new(),
+            plugin_name: String::new(),
+            plugin_version: String::new(),
+            plugin_hash: String::new(),
         }
     }
 }
@@ -207,6 +220,7 @@ impl App {
             Page::Libraries => self.libraries_page(ui),
             Page::Lines => self.lines_page(ui),
             Page::Audit => self.audit_page(ui),
+            Page::Plugins => self.plugins_page(ui),
         }
     }
 

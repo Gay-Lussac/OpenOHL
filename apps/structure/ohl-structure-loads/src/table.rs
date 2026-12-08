@@ -958,7 +958,11 @@ fn part_rows(
     }
     for (k, ice) in own.ice.iter().enumerate() {
         let number = Some(Part::Ice.number(k));
-        let text = crate::parts::ice_text(ice);
+        let mut text = crate::parts::ice_text(ice);
+        if let Some(why) = ice.density_warning() {
+            text.push_str("; ");
+            text.push_str(&why);
+        }
         let chosen: Vec<&str> = match &ice.members {
             Pick::All => ids.iter().map(String::as_str).collect(),
             Pick::These(v) => v.iter().map(String::as_str).collect(),
