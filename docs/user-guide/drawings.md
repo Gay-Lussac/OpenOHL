@@ -296,7 +296,7 @@ the layout kept is the one with
    (since 2026-10-28; the furniture the template places — title block,
    legend, key map — is not counted),
 3. then the least paper (the sum of the sheets' areas),
-4. then the fewest sheets, then the smallest sheet.
+4. then the fewest sheets, then the smallest largest sheet.
 
 With **both orientations allowed** (no `--orientation`, the window's
 *landscape or portrait*), one more layout **turns each sheet as suits
@@ -686,7 +686,8 @@ the profile sheets' options, the weather cases per circuit, the PNG
 resolution) are the Profile sheets window's, each plan's template and
 values its own window's. The route and situation plans of a set are
 always drawn with the project's drawings, orthophotos and the corridor
-under them (their windows' **Under it** ticks are not read).
+under them (their windows' **Under it** ticks are not read): a set is the
+full submission, as the window's intro says.
 
 ```toml
 format = "ohl-plan-set"

@@ -1516,7 +1516,7 @@ mod tests {
             r.lightning.show(&r.model);
         }
         h.run();
-        h.query_all_by_label("user guide ↗")
+        h.query_all_by_label(&crate::check_ui::guide_label("What it checks"))
             .next()
             .expect("a user guide button")
             .click();

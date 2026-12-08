@@ -202,7 +202,7 @@ fn controls(h: &Harness<'_, App>, rect: egui::Rect) -> String {
 
 /// The rectangle of a page of the dock holding **`title`: user guide ↗**:
 /// the first of the button's containers at least 400 × 150 points.
-fn page_rect(h: &Harness<'_, App>, title: &str) -> Option<egui::Rect> {
+pub(super) fn page_rect(h: &Harness<'_, App>, title: &str) -> Option<egui::Rect> {
     let ppp = h.ctx.pixels_per_point();
     let label = format!("{title}: user guide ↗");
     let n = h.query_by_label(&label)?;
@@ -360,7 +360,246 @@ fn network_windows_rendered_for_review() {
         h.run_steps(8);
         save(&mut h, &dir, name, title, size);
     }
+    // V1-1: File › Close while hosting asks first, naming bob.
+    h.state_mut().file_action = Some(crate::files::FileAction::Close);
+    h.run_steps(6);
+    save(&mut h, &dir, "stop-hosting", "Stop hosting", size);
+    h.key_press(egui::Key::Escape);
+    h.run_steps(2);
     drop(b);
+    stop_hosting(&mut h);
+}
+
+/// File › Stop hosting, confirmed in the Stop hosting window.
+fn stop_hosting(h: &mut Harness<'_, App>) {
     h.state_mut().file_action = Some(crate::files::FileAction::Leave);
-    run_until(&mut h, |a| a.hosting.is_none());
+    h.run_steps(3);
+    h.get_by_role_and_label(egui::accesskit::Role::Button, "Stop hosting")
+        .click();
+    run_until(h, |a| a.hosting.is_none());
+}
+
+/// Help review V1-1 and V1-3 (decided 2026-12-07: "go ahead with
+/// recommendations"): while hosting, Close, Open and Stop hosting ask
+/// first, naming who is connected — Escape and Cancel keep hosting —;
+/// and a join keeps the copy of the last join beside it, under a dated
+/// name, when it was worked on offline (never when it holds just what
+/// the server gave it).
+#[test]
+fn hosting_stops_only_when_asked_and_offline_work_is_kept() {
+    let model = synthetic_project("v1-followups-host");
+    let file = model.sources.file.clone();
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1400.0, 950.0))
+        .build_eframe(|_| App::with_model(model, None));
+    {
+        let app = h.state_mut();
+        app.joined_dir = file.parent().unwrap().join("joined");
+        app.template.user = Some("tester".into());
+        app.file_action = Some(crate::files::FileAction::Host);
+    }
+    h.step();
+    {
+        let w = h.state_mut().host_window.as_mut().unwrap();
+        w.port = 0;
+        w.bind = std::net::IpAddr::from([127, 0, 0, 1]);
+    }
+    h.step();
+    h.get_by_label("Start hosting").click();
+    run_until(&mut h, |a| {
+        if let Some(e) = a.host_window.as_ref().and_then(|w| w.error.clone()) {
+            panic!("hosting: {e}");
+        }
+        a.hosting.is_some()
+            && a.ready()
+                .is_some_and(|r| r.model.remote.is_some() && !r.model.cases.is_empty())
+    });
+    let mut general = h.state().hosting.as_ref().unwrap().invitation.clone();
+    general.address = format!(
+        "127.0.0.1:{}",
+        h.state().hosting.as_ref().unwrap().local_addr.port()
+    );
+    // Bob joins with the general invitation (a newcomer: a viewer), then
+    // with his personal one (a user of the project now).
+    let mut personal = h.state().hosting.as_ref().unwrap().invitation_for("bob");
+    personal.address = general.address.clone();
+    let bob_dir = file.parent().unwrap().join("joined-bob");
+    let _ = std::fs::remove_dir_all(&bob_dir);
+    let bob_file = crate::remote::joined_file(&bob_dir, &general, "bob");
+    let joins = std::cell::Cell::new(0);
+    let join_bob = || {
+        let mut bob = App::empty(Sources::default(), None);
+        bob.joined_dir = bob_dir.clone();
+        let invitation = if joins.replace(joins.get() + 1) == 0 {
+            &general
+        } else {
+            &personal
+        };
+        bob.join_window = Some(crate::remote::JoinWindow {
+            invitation: invitation.to_string(),
+            user: "bob".into(),
+            ..Default::default()
+        });
+        let mut b = Harness::builder()
+            .with_size(egui::vec2(1000.0, 700.0))
+            .build_eframe(|_| bob);
+        b.step();
+        b.get_by_label("Join").click();
+        run_until(&mut b, |a| {
+            if let Some(e) = a.join_window.as_ref().and_then(|w| w.error.clone()) {
+                panic!("joining: {e}");
+            }
+            a.ready()
+                .is_some_and(|r| r.model.remote.is_some() && !r.model.cases.is_empty())
+        });
+        b
+    };
+    let mut b = join_bob();
+    let peers = |h: &mut Harness<'_, App>| {
+        h.state_mut()
+            .ready()
+            .unwrap()
+            .model
+            .remote
+            .as_ref()
+            .unwrap()
+            .peers
+            .len()
+    };
+    run_until(&mut h, |a| {
+        a.ready()
+            .unwrap()
+            .model
+            .remote
+            .as_ref()
+            .unwrap()
+            .peers
+            .len()
+            == 2
+    });
+    assert_eq!(peers(&mut h), 2);
+    // V1-1: Close asks, naming bob; Escape keeps hosting.
+    h.state_mut().file_action = Some(crate::files::FileAction::Close);
+    h.run_steps(3);
+    assert!(h.state().confirm_stop_hosting.is_some());
+    assert!(h.query_by_label("• bob (viewer)").is_some(), "bob named");
+    assert!(h.query_by_label("Stop hosting and close").is_some());
+    // Its user guide ↗ opens its own section (stepped: a hosted
+    // project's frames never settle).
+    h.get_by_label("Stop hosting: user guide ↗")
+        .click_accesskit();
+    h.run_steps(2);
+    let ctx = h.ctx.clone();
+    opened(
+        &ctx,
+        "Stop hosting",
+        crate::app::stop_hosting::STOP_HOSTING_GUIDE,
+    );
+    h.key_press(egui::Key::Escape);
+    h.run_steps(2);
+    assert!(h.state().confirm_stop_hosting.is_none());
+    assert!(h.state().hosting.is_some(), "Escape keeps hosting");
+    assert!(
+        h.state_mut()
+            .ready()
+            .is_some_and(|r| r.model.remote.is_some()),
+        "the hosted project still open"
+    );
+    // Open asks too; Cancel keeps hosting.
+    h.state_mut().file_action = Some(crate::files::FileAction::Open(Some(file.clone())));
+    h.run_steps(3);
+    h.get_by_label("Cancel").click();
+    h.run_steps(2);
+    assert!(h.state().hosting.is_some(), "Cancel keeps hosting");
+    // V1-3: bob closes his copy (noted beside it) and joins again —
+    // nothing kept: it held just what the server gave it.
+    b.state_mut().file_action = Some(crate::files::FileAction::Close);
+    b.run_steps(3);
+    drop(b);
+    assert!(crate::joined_copy::note_path(&bob_file).is_file());
+    let kept = |dir: &Path| -> Vec<PathBuf> {
+        std::fs::read_dir(dir)
+            .unwrap()
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.to_string_lossy().contains("-kept-"))
+            .collect()
+    };
+    let mut b = join_bob();
+    assert!(
+        b.state_mut()
+            .ready()
+            .unwrap()
+            .model
+            .remote
+            .as_ref()
+            .unwrap()
+            .kept
+            .is_none()
+    );
+    assert!(
+        kept(&bob_dir).is_empty(),
+        "nothing kept: {:?}",
+        kept(&bob_dir)
+    );
+    b.state_mut().file_action = Some(crate::files::FileAction::Close);
+    b.run_steps(3);
+    drop(b);
+    // Offline work in bob's copy (File › Open, a structure moved): the
+    // next join keeps it beside it, dated, and says so.
+    let (moved, offline_seq) = {
+        let mut s = ohl_session::Session::open(&bob_file).unwrap();
+        let st = s.line().structures[0].clone();
+        let to = [st.position[0], st.position[1] + 2.0, st.position[2]];
+        s.apply(
+            "tester",
+            ohl_session::Command::MoveStructure {
+                id: st.id.clone(),
+                position: to,
+            },
+        )
+        .unwrap();
+        s.checkpoint().unwrap();
+        ((st.id, to), s.last_seq().unwrap())
+    };
+    let mut b = join_bob();
+    let k = b
+        .state_mut()
+        .ready()
+        .unwrap()
+        .model
+        .remote
+        .as_ref()
+        .unwrap()
+        .kept
+        .clone()
+        .expect("the copy with offline work kept");
+    assert!(k.why.contains("edits"), "{}", k.why);
+    assert_eq!(kept(&bob_dir), vec![k.path.clone()]);
+    let status = b.state_mut().ready().unwrap().status.clone().unwrap().0;
+    assert!(status.contains("kept as"), "{status}");
+    {
+        let s = ohl_session::Session::open_read_only(&k.path).unwrap();
+        assert_eq!(s.last_seq().unwrap(), offline_seq);
+        assert_eq!(
+            s.line().structure(&moved.0).unwrap().position,
+            moved.1,
+            "the offline edit is in the kept copy"
+        );
+    }
+    // The server's copy replaced the joined one: without the offline edit.
+    assert_ne!(
+        b.state_mut()
+            .ready()
+            .unwrap()
+            .model
+            .line
+            .structure(&moved.0)
+            .unwrap()
+            .position,
+        moved.1
+    );
+    drop(b);
+    // V1-1: Stop hosting, confirmed.
+    stop_hosting(&mut h);
+    assert!(kept(&bob_dir).len() == 1, "a kept copy is never deleted");
 }

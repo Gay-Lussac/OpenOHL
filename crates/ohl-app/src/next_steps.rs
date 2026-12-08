@@ -17,6 +17,9 @@ use crate::library::LibraryKind;
 use crate::model::Model;
 use crate::tools::Tool;
 
+/// The Next steps page's section of the manual.
+pub const HELP: (&str, &str) = ("user-guide/project-windows", "next-steps");
+
 /// Where a step's link leads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Go {

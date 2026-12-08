@@ -108,12 +108,18 @@ does not select.
 | offset | m, left or right | Across the line from the axis, looking ahead. |
 | height | m | The height of the point in the plane. |
 | above the ground | m | Above the ground surface cut by the plane, else (no surface) the lowest LiDAR ground point of every 0.5 m across. |
-| to *circuit phase* | m | The distance in the plane to the nearest wire where it crosses the plane, to its axis. |
+| to the axis of *circuit phase* | m | The distance in the plane to the nearest wire where it crosses the plane, to its axis. |
 
 The readouts are for looking, not clearances: *NOT ON THE SAFE SIDE* when
 read as one (the wire's radius and a wire nearer just off the plane are
 not counted; the LiDAR ground is its lowest points) — [theory](../theory/drawings.md#the-cross-section).
-The clearances are measured by the checks.
+The clearances are measured by the checks. **Hovering the readout** says
+so where the number is read: the distance is to the wire's axis (its
+radius and a bundle's spread not deducted, a wire nearer just off the
+plane not counted), the clearances are those of **Checks › Ground
+clearances › Vertical clearances** and **Radial clearances** and of
+**Checks › Wire clearances**, and, when the ground is the LiDAR ground,
+that it is the lowest ground point of every 0.5 m across.
 
 **In the main 3D view** every cut's slab is outlined (light blue, with its
 name); a click on an outline (where nothing else is) brings the cut's

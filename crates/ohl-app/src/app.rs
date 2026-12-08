@@ -27,6 +27,7 @@ mod link_windows;
 mod menu_bar;
 mod object_windows;
 mod settings_windows;
+pub(crate) mod stop_hosting;
 mod structure_edit;
 mod tool_use;
 mod viewer;
@@ -757,6 +758,11 @@ pub struct App {
     new_project: Option<crate::files::NewProject>,
     /// An action waiting for "discard the unsaved changes?".
     confirm_discard: Option<crate::files::FileAction>,
+    /// An action waiting for "stop hosting?" (V1-1: hosting is never
+    /// stopped without asking), with whether its unsaved changes may go.
+    pub(crate) confirm_stop_hosting: Option<(crate::files::FileAction, bool)>,
+    /// The next file action was confirmed in the Stop hosting window.
+    stop_hosting_confirmed: bool,
     /// The "Customize the quick bar" window is open.
     customize: bool,
     /// Help › About is open.
@@ -837,6 +843,8 @@ impl App {
             file_action: None,
             new_project: None,
             confirm_discard: None,
+            confirm_stop_hosting: None,
+            stop_hosting_confirmed: false,
             customize: false,
             about: false,
             help_status: None,
@@ -917,6 +925,7 @@ impl App {
     /// settings are kept for the next file; the start page shows.
     pub fn close(&mut self) {
         if let State::Ready(r) = &self.state {
+            note_joined(r);
             if let Ok(e) = &r.model.editing
                 && let Err(err) = e.session.checkpoint()
             {
@@ -984,6 +993,13 @@ impl App {
         );
         if leaves && !confirmed && !self.unsaved().is_empty() {
             self.confirm_discard = Some(action);
+            return;
+        }
+        // Hosting: asked first, naming who is connected (Escape keeps
+        // hosting). Joining another server stops it once joined.
+        let asked = std::mem::take(&mut self.stop_hosting_confirmed);
+        if stop_hosting::stops_hosting(&action) && self.hosting.is_some() && !asked {
+            self.confirm_stop_hosting = Some((action, confirmed));
             return;
         }
         if matches!(
@@ -1083,6 +1099,7 @@ impl App {
         if let Some(s) = self.hosting.take() {
             // The replica's connection goes first.
             if let State::Ready(r) = &mut self.state {
+                note_joined(r);
                 r.model.remote = None;
             }
             s.stop();
@@ -1208,6 +1225,11 @@ impl App {
                 .open(&mut open)
                 .default_width(640.0)
                 .show(ctx, |ui| {
+                    crate::help::guide_button(
+                        ui,
+                        "Project created",
+                        crate::files::FROM_ANOTHER_PROGRAM_HELP,
+                    );
                     ui.label(format!(
                         "{} — what was read, left out or assumed:",
                         file.display()
@@ -1335,6 +1357,8 @@ impl App {
             file_action: None,
             new_project: None,
             confirm_discard: None,
+            confirm_stop_hosting: None,
+            stop_hosting_confirmed: false,
             customize: false,
             about: false,
             help_status: None,
@@ -1372,6 +1396,19 @@ impl App {
     #[cfg(test)]
     pub fn new_project_for_test(&mut self) -> &mut Option<crate::files::NewProject> {
         &mut self.new_project
+    }
+
+    /// Asks whether to drop the changes not saved before `action`, as
+    /// the File menu does (tests: the Unsaved changes window).
+    #[cfg(test)]
+    pub fn confirm_discard_for_test(&mut self, action: crate::files::FileAction) {
+        self.confirm_discard = Some(action);
+    }
+
+    /// Opens Customize the quick bar, as its ⚙ does (tests).
+    #[cfg(test)]
+    pub fn customize_for_test(&mut self) {
+        self.customize = true;
     }
 
     /// Why loading failed, if it did (tests).
@@ -2251,6 +2288,19 @@ impl Ready {
     }
 }
 
+/// A joined copy closed or let go: what it holds noted beside it — all
+/// of it came from the server ([`crate::joined_copy`], V1-3).
+fn note_joined(r: &Ready) {
+    if r.model.remote.is_some()
+        && let Ok(e) = &r.model.editing
+    {
+        match crate::joined_copy::Held::of(&e.session) {
+            Ok(h) => crate::joined_copy::note(&r.model.sources.file, h),
+            Err(err) => log::warn!("noting the joined copy: {err}"),
+        }
+    }
+}
+
 impl eframe::App for App {
     /// The window closes: the project too (everything written into the
     /// project file, every connection to it closed: no -wal and -shm files
@@ -2320,6 +2370,13 @@ impl eframe::App for App {
         self.loading_frame();
         let file = self.sources.file.display().to_string();
         let ctx = ui.ctx().clone();
+        // The window's ✕ while hosting: asked as File › Quit is.
+        if self.hosting.is_some() && ctx.input(|i| i.viewport().close_requested()) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            if self.confirm_stop_hosting.is_none() && self.confirm_discard.is_none() {
+                self.file_action = Some(crate::files::FileAction::Quit);
+            }
+        }
         crate::files::file_keys(&ctx, &mut self.file_action);
         self.bare_menu(ui);
         match &mut self.state {
@@ -2387,10 +2444,17 @@ impl App {
             }
             match done {
                 Some(Ok(mut model)) => {
+                    let mut kept = None;
                     if let Some(remote) = self.pending_remote.take() {
+                        kept = remote.kept.clone();
                         model.attach(*remote);
                     }
                     let mut ready = Ready::new(*model);
+                    // The copy of the last join kept (V1-3): said.
+                    if let Some(k) = kept {
+                        log::warn!("{}", k.message());
+                        ready.status = Some((k.message(), false));
+                    }
                     ready.catalogue_strings();
                     ready.view3d.controls = self.controls.clone();
                     ready.snaps = self.snaps.clone();
@@ -2962,7 +3026,14 @@ impl App {
             egui::Window::new("Customize the quick bar")
                 .open(&mut open)
                 .collapsible(false)
-                .show(ui.ctx(), |ui| self.quickbar.customize_ui(ui));
+                .show(ui.ctx(), |ui| {
+                    crate::help::guide_button(
+                        ui,
+                        "Customize the quick bar",
+                        crate::menu::CUSTOMIZE_HELP,
+                    );
+                    self.quickbar.customize_ui(ui);
+                });
             self.customize = open;
         }
     }
@@ -3054,6 +3125,7 @@ impl App {
                 .collapsible(false)
                 .resizable(false)
                 .show(ctx, |ui| {
+                    crate::help::guide_button(ui, "Unsaved changes", crate::files::UNSAVED_HELP);
                     ui.label("These changes are not saved:");
                     for l in &lost {
                         ui.label(format!("• {l}"));
@@ -3076,6 +3148,7 @@ impl App {
                 None => {}
             }
         }
+        self.stop_hosting_window(ctx);
         if let Some(action) = self.file_action.take() {
             self.file_action(ctx, action, false);
             // Its window or the next state shows now, not at the next input.

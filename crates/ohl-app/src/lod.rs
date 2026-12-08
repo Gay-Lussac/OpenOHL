@@ -206,6 +206,9 @@ impl Default for PointBudget {
     }
 }
 
+/// The Level of detail page's section of the manual.
+pub const HELP: (&str, &str) = ("user-guide/desktop-app", "the-level-of-detail-page");
+
 /// Points drawn at most by default: 5 million (~100 MB on the GPU, 1.5×
 /// that kept; drawn in ~16 ms by an Apple M1 Max, 60 frames a
 /// second).

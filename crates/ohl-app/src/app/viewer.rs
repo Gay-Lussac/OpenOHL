@@ -6,6 +6,9 @@
 
 use super::*;
 
+/// The Model page's section of the manual.
+pub const MODEL_HELP: (&str, &str) = ("user-guide/project-windows", "model");
+
 pub(super) struct Viewer<'a> {
     pub(super) ready: &'a mut Ready,
     /// The context (the docked tool panels' shared state).
@@ -263,6 +266,7 @@ impl TabViewer for Viewer<'_> {
                 used
             }
             Tab::Properties => {
+                crate::help::guide_button(ui, "Properties page", crate::properties::HELP);
                 let editable = r.model.can_edit().is_ok();
                 let mut start_link = None;
                 let mut cut_at = None;
@@ -302,10 +306,12 @@ impl TabViewer for Viewer<'_> {
                 None
             }
             Tab::Model => {
+                crate::help::guide_button(ui, "Model page", MODEL_HELP);
                 model_panel(ui, r, self.layer_groups);
                 None
             }
             Tab::NextSteps => {
+                crate::help::guide_button(ui, "Next steps page", crate::next_steps::HELP);
                 egui::ScrollArea::vertical().show(ui, |ui| crate::next_steps::ui(ui, r));
                 None
             }
@@ -318,7 +324,7 @@ impl TabViewer for Viewer<'_> {
                 None
             }
             Tab::Roles => {
-                crate::remote::roles_ui(ui, &r.model);
+                crate::remote::roles_ui(ui, &mut r.model);
                 None
             }
             Tab::People => {
@@ -341,6 +347,7 @@ impl TabViewer for Viewer<'_> {
                 None
             }
             Tab::Lod => {
+                crate::help::guide_button(ui, "Level of detail page", crate::lod::HELP);
                 let view3d = &r.view3d;
                 if self
                     .lod
