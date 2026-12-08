@@ -164,25 +164,15 @@ pub(super) fn display_window(ctx: &egui::Context, r: &mut Ready) {
             crate::check_help::question(ui, crate::own_case::HELP);
         });
         if w.mode == CasesShown::PerSection {
-            let own = &r.model.own;
-            let said = if let Some(t) = own.solving_for() {
-                format!("being solved… {:.0} s", t.as_secs_f64())
-            } else if let Some(e) = &own.error {
-                format!("not solved: {e}")
-            } else if own.solved.ready {
-                format!(
-                    "solved in {:.1} s; {} different case(s) over {} sections",
-                    own.seconds,
-                    own.conditions.different(),
-                    r.model.line.sections.len()
-                )
-            } else {
-                "solved when shown".to_owned()
-            };
+            let said = crate::own_case::status(&r.model);
             ui.indent("own-case", |ui| {
                 ui.label(egui::RichText::new(said).small().weak());
-                for note in own.conditions.notes() {
-                    ui.label(egui::RichText::new(note).small().weak());
+                // (The conditions as last compared: none before it is
+                // shown.)
+                if r.model.cases_shown == CasesShown::PerSection {
+                    for note in r.model.own.conditions.notes() {
+                        ui.label(egui::RichText::new(note).small().weak());
+                    }
                 }
             });
         }
