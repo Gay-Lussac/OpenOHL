@@ -78,14 +78,21 @@ and its joint-fit problems are said (a joint to detail by hand).
 3. **Forces again** with the new sections — forces change with the
    sections' stiffness and the members' weight — and the choice again.
    **A choice the structure does not solve with** (a buckling mode the
-   lighter members let happen, a near-mechanism): the groups made lighter
-   go back to the sections that solved, **never lighter again**, said on
-   each — first those of the members the solver names (in compression at
-   the joint moving most, straining most in the mode), else those meeting
-   at the joints it moves most, else the nearer half of the groups made
-   lighter (by their members' distance to those joints); solved again
-   after each, until it solves; after 20 tries every group made lighter
-   goes back at once (the choice that solved).
+   lighter members let happen, a near-mechanism): groups made lighter are
+   taken back, said on each — first those of the members the solver names
+   (in compression at the joint moving most, straining most in the mode),
+   else those meeting at the joints it moves most, else the nearer half of
+   the groups made lighter (by their members' distance to those joints);
+   solved again after each, until it solves; after 20 tries every group
+   made lighter goes back at once, all the way (the choice that solved).
+   **How far a group goes back** (the take-back, roadmap O49 question 9,
+   [below](#the-take-back-o49-question-9)): by default **half-way** back
+   to the section that solved each time (a bisection on the family's
+   ordered list), and in a later round lighter again only down to the
+   section just above the one that failed — **never as light as a choice
+   that failed**; after 40 such tries (twice a round's 20) the groups named
+   go all the way back for up to 20 more, and only then every group made
+   lighter at once.
 4. **Settled** when a choice equals the one before. A choice that
    **comes back** after a different one (a cycle): per group the heaviest
    section of the cycle's choices, said. **Not settled** within the most
@@ -109,6 +116,55 @@ and its joint-fit problems are said (a joint to detail by hand).
    usage among those meeting the code's limits (said; the full run lists
    its members above the target);
 4. none meets the code's limits with a usage: left as it is (said).
+
+## The take-back (O49 question 9)
+
+(2026-12-06, Decision (2026-12-06): "go ahead with recommendations";
+built, in active development, not approved yet.) Before, a group whose
+lighter choice made the structure not solve went **all the way** back to
+the section that solved (the round's start). From an outline that start
+is the program's heavy first choice, and on real towers hundreds of
+groups ended there. Three rules, a setting (`ohl-structure-size
+--take-back`; in the windows the default):
+
+| Rule | A group taken back goes | It may later go lighter again down to |
+|---|---|---|
+| `whole` (the rule before) | all the way to the section that solved | that section |
+| `halving` | half-way to the section that solved, rounded towards it (index *a* failing, *b* solved: *a* + ⌈(*b* − *a*)/2⌉), again each time the structure does not solve | the section it was taken back to |
+| **`bisection`** (the default) | as `halving` | the section just above the one that failed |
+
+With `bisection` the next round chooses the group's lightest passing
+section from just above the failed one; it is solved like any choice,
+and where it does not solve it is taken back half-way again — a
+bisection over the rounds, each failure raising the group's lowest
+section, so it ends. Every take-back is said on the group with its steps
+("taken back 2 time(s): L40x4 → L70x7, L70x7 → L90x9") and in the notes.
+**Conservative**: a group never takes a section as light as one with
+which the structure did not solve; the proposal is the full run with the
+chosen sections, which must solve. The steps go back less each time, so
+a mode can take more tries to leave: up to 40 half-way tries (twice the
+20 of a round), then the groups named all the way for up to 20 more, then
+every group made lighter at once (measured: with the half-way tries
+bounded at 20 alone, three towers ran out of tries and every group went
+back at once — heavier than `whole`).
+
+**Measured on eight real towers** (kept privately; one vertical load
+case, the bundled ASCE 10-97 plugin, the default settings; masses of the
+sized members as on [Members created from an outline](outline-members.md#settings-effect-and-time)):
+every member passes in all 32 runs (none above the target, none left
+without a section, the joint-fit problems after as with `whole`).
+
+| Start | `whole` | `halving` | `bisection` | CPU time `whole` → `bisection` |
+|---|---|---|---|---|
+| the towers' real sections (this sizer) | 137.8 t | 131.3 t | 128.6 t (−6.7 %) | 542 → 579 s (+7 %) |
+| an outline, the towers' groups kept | 197.5 t | 193.9 t | 192.9 t (−2.3 %) | 938 → 1 136 s (+21 %) |
+| an outline, groups proposed | 205.0 t | 196.8 t | 194.9 t (−4.9 %) | 957 → 1 124 s (+18 %) |
+| an outline, groups proposed, roles from the shape | 215.9 t | 206.1 t | 203.5 t (−5.7 %) | 989 → 1 174 s (+19 %) |
+
+`bisection` is the lightest every time; the extra time is the solves
+that did not succeed. It replaces `whole` as the default; `whole` and
+`halving` stay as settings for comparison. Validation `structsize-007`
+(below).
 
 ## The joint-fit limits
 
@@ -318,8 +374,8 @@ a member whose leg does not take it stops it at its joint, said).
   hand).
 - **Conservative**: a cycle takes per group the heaviest of the cycle's
   sections; a loop not settled the heavier of its last two choices; a
-  choice the structure does not solve with goes back to the sections that
-  solved and is never made lighter again.
+  choice the structure does not solve with is taken back (half-way by
+  default) and never made as light as a choice that failed again.
 - **Conservative**: the joint fit's bolts in one line (the longest
   arrangement) and an end distance on both sides of each end's group; the
   code's distances of a default bolt never below the default minimums.
@@ -384,6 +440,7 @@ and the rounds' times measured in the last run.
 | Keep to the joint-fit limits | on | off: the top chord an L40×4 instead of an L50×5 (79 → 76 kg) with 2 joint-fit problems (its 16 mm bolts do not fit its 40 mm legs); the window says how many groups the limits kept heavier and the mass, worked out in the same run | none extra |
 | Split a group | none | the web split: each diagonal and the post its own section, 79 → 70 kg, more different sections | a little more per split group |
 | Keep a group | none | left as it is | less |
+| Take-back (command line `--take-back`) | `bisection` | on eight real towers 2.3 to 6.7 % lighter than `whole` (above) | 7 to 21 % more CPU time (the solves that did not succeed) |
 | Rounds at most | 10 (at least 2) | the truss settles in 2, the towers in 2 to 4; one round could not show a choice holds with its own forces | one solve of every case and one trial per section tried, per round |
 
 ## Validation and tests
@@ -418,10 +475,18 @@ and the rounds' times measured in the last run.
   SIA 263 on an L60×6).
 - OHL-Structure's window (`sizing_ui_tests`): the run, the proposal,
   Apply as one undo step, Escape.
-- The taking back of a choice the structure does not solve with was met
-  and checked on two of the real towers (a joint's buckling mode once its
-  bracing was made lighter); no small invented structure was found that
-  shows it (the solver's joint stabilisation holds the simple ones).
+- The validation case `structsize-007`
+  (`apps/structure/ohl-structure-tests/benchmarks/take-back-and-splices.toml`,
+  run by `take_back.rs`): a column of two pinned pieces whose middle
+  joint is held only by a cantilever brace (second order, a small
+  sideways load starting the mode). By hand the brace's 3 E I / L³ against
+  the pieces' geometric stiffness 2 P / L = 40 kN/m: the L70×7 34 kN/m
+  (does not solve), the L80×8 58 kN/m (solves); proved by one full run
+  per section. The sizer from the L100×10: `whole` keeps the L100×10,
+  `halving` steps L40×4 → L70×7 → L90×9 (two steps), `bisection` ends at
+  the L80×8, the lightest that solves.
+- Unit test `sizing_tests::the_take_back_goes_half_way`: the half-way
+  section on the family's list by hand, the steps in words.
 
 ## Later stages (ROADMAP O49)
 
