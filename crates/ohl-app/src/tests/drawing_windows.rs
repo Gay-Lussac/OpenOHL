@@ -228,6 +228,20 @@ const SHOTS: &[Shot] = &[
             h.run_steps(2);
         },
     },
+    // The preset Plan submission on (help review, question 29): what it
+    // took, once every weather case is solved.
+    Shot {
+        name: "profile-sheets-plan-submission",
+        title: "Profile sheets",
+        size: [1400.0, 1700.0],
+        open: |h| {
+            sheets(h, |w| w.sheet.plan_submission = true);
+            h.run_steps(4);
+            h.get_by_label("Weather cases per circuit (drawn, stringing tension)")
+                .click_accesskit();
+            until(h, |r| r.model.cases.iter().all(|c| c.ready));
+        },
+    },
     Shot {
         name: "sheet-preview-window",
         title: "Sheet preview",
@@ -418,15 +432,17 @@ fn drawing_windows_rendered_for_review() {
         } else {
             super::tool_shots::window_rect(&harness, shot.title).filter(|r| r.area() > 20_000.0)
         };
-        let (image, rect) = match rect {
-            Some(r) => (super::tool_shots::crop(&image, r, ppp), r),
-            None => (image, screen),
+        // The controls of the window or menu; the whole screen: none (every control).
+        let areas: Vec<egui::Rect> = rect.into_iter().collect();
+        let image = match rect {
+            Some(r) => super::tool_shots::crop(&image, r, ppp),
+            None => image,
         };
         let path = dir.join(format!("{}.png", shot.name));
         crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
         std::fs::write(
             dir.join(format!("{}-controls.txt", shot.name)),
-            controls(&harness, &[rect]),
+            controls(&harness, &areas),
         )
         .unwrap();
     }

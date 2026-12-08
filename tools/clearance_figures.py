@@ -158,8 +158,8 @@ def band_levels():
     f.label(x - 4, y + 2, 480, 330, "levels: the wire solved at k·P/(n + 1),", end=False)
     f.text(484, 348, "n = ⌈P / s⌉ − 1 a side, each a whole 10 Pa", "lab")
     f.label(*pol(cx, cy, R + m, 36), 800, 120, "band margin m", end=True)
-    f.text(470, 384, "Conservative (measured): with s = 200 Pa the wire lies at most", "")
-    f.text(470, 402, "0.063 m outside the band; the margin of 0.15 m holds it.", "lab")
+    f.text(460, 384, "Conservative (measured): with s = 200 Pa the wire lies at most", "")
+    f.text(460, 402, "0.063 m outside the band; the margin of 0.15 m holds it.", "lab")
     return f
 
 
@@ -354,8 +354,9 @@ def internal_reach():
     f.hdim2(sx - reach, sx, cy - 30, "reach")
     for x in (sx - reach, sx + reach):
         f.path(f"M{x},{cy - 26} L{x},{cy + 30}", "thin dt")
-    f.text(sx + reach + 10, cy + 34, "beyond: not checked here", "lab")
-    f.text(sx - reach - 10, cy + 34, "beyond: not checked here", "e lab")
+    for x, cls in ((sx + reach + 10, "lab"), (sx - reach - 10, "e lab")):
+        f.text(x, cy + 30, "beyond:", cls)
+        f.text(x, cy + 45, "not checked here", cls)
     f.text(40, cy + 66, "seen from above: the conductor, each span from its clamp", "lab")
     f.text(20, 330, "Within the reach (default 20 m, along the solved wire in plan) the conductor "
            "(each subconductor of a bundle) is measured", "lab")

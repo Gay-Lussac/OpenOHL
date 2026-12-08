@@ -4,7 +4,8 @@
   </defs>
   <rect width="1000" height="640" fill="#fff"/>
   <text x="20" y="30" font-size="18" font-weight="bold">Wire-to-wire clearance (rule target same_line) and a weather case pair</text>
-  <text x="20" y="50" fill="#555">Schematic, not to scale. From docs/user-guide/terrain.md (Clearance rules: target, pair_voltage, circuits, exclude_near_ends, case_pairs; Clearances by voltage).</text>
+  <text x="20" y="46" fill="#555">Schematic, not to scale. From docs/user-guide/terrain.md (Clearance rules: target, pair_voltage, circuits,</text>
+  <text x="20" y="62" fill="#555">exclude_near_ends, case_pairs; Clearances by voltage).</text>
 
   <!-- Panel A: profile -->
   <rect x="20" y="70" width="600" height="330" fill="none" stroke="#ccc"/>

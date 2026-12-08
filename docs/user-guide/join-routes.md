@@ -67,6 +67,8 @@ hover says what), **Cancel**. **Escape** cancels; **Enter** does not
 join. Long lists scroll in boxes of fixed height; the window closes with
 its ×.
 
+![In plan: your line and the other file's route meeting at your tower; the other file's tower of the same type within the twin distance (a dashed circle, 0.5 m, drawn large) is a twin, made one shared tower only when ticked; a tower farther away or of another type is joined apart](../images/project/join-twins.svg)
+
 ### A twin made one shared tower
 
 - **Your tower is kept** as it is: its id, position, orientation, type,

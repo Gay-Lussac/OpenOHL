@@ -690,15 +690,167 @@ pub struct SheetCases {
     pub drawn: std::collections::BTreeMap<String, Option<usize>>,
     /// Stringing, per key.
     pub stringing: std::collections::BTreeMap<String, Option<usize>>,
+    /// The preset *Plan submission*, once every weather case is solved:
+    /// the case each section is drawn in, over `drawn`
+    /// ([`plan_submission`]).
+    pub plan: Option<PlanSubmission>,
+    /// The preset asked for: the weather cases still to solve before it
+    /// can choose.
+    pub waiting: Vec<usize>,
+}
+
+/// The preset *Plan submission* of the weather cases drawn: a plan
+/// submission's longitudinal profile shows the top conductor at its
+/// least sag and the lowest at its largest (ESTI No. 235, 2.2.2 a),
+/// p. 8; help review, question 29).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PlanSubmission {
+    /// Per section id: the weather case it is drawn in.
+    pub by_section: std::collections::BTreeMap<String, usize>,
+    /// The sections taken as top wires (drawn at their least sag).
+    pub top: std::collections::BTreeSet<String>,
+    /// What the sheet says: which wires in which cases.
+    pub note: String,
+}
+
+/// Heights within this of the highest (lowest) wire of a span are the top
+/// (lowest) wires of it, m: the level tolerance of the profile's lines
+/// under the lowest arm.
+pub const PLAN_SUBMISSION_LEVEL: f64 = 0.5;
+
+/// The preset *Plan submission* over `model`, every weather case solved:
+///
+/// 1. each section's height in each span: the mean height of its two
+///    clamps (in the first weather case without wind, else the first);
+///    the spans grouped by their two structures;
+/// 2. in each span the wires within [`PLAN_SUBMISSION_LEVEL`] of the
+///    highest are its top wires, those within it of the lowest its lowest
+///    wires (earth wires count: an earth wire is a wire connected to the
+///    earth, LeV Annex 1, 5);
+/// 3. each section's sag in a case: the largest vertical distance below
+///    the chord of its spans, both wind sides drawn;
+/// 4. a section that is a top wire of a span and the lowest of none is
+///    drawn in the case of its least sag; every other (the lowest wires,
+///    those between, a wire alone in its span) in the case of its largest
+///    sag. Ties: the first case.
+pub fn plan_submission(model: &Model) -> PlanSubmission {
+    use std::collections::{BTreeMap, BTreeSet};
+    let line = &model.line;
+    let still = model
+        .cases
+        .iter()
+        .position(|c| c.case.wind_pressure.si() == 0.0)
+        .unwrap_or(0);
+    // Each span's wires: (section, mean clamp height), by its structures.
+    let mut spans: BTreeMap<(String, String), Vec<(String, f64)>> = BTreeMap::new();
+    if let Some(c) = model.cases.get(still) {
+        for sec in &line.sections {
+            let Some(shape) = c.shapes.iter().find(|x| x.section == sec.id) else {
+                continue;
+            };
+            for (k, w) in sec.points.windows(2).enumerate() {
+                let (Some(a), Some(b)) = (shape.clamps.get(k), shape.clamps.get(k + 1)) else {
+                    continue;
+                };
+                let mut key = [w[0].structure.clone(), w[1].structure.clone()];
+                key.sort();
+                let [k0, k1] = key;
+                spans
+                    .entry((k0, k1))
+                    .or_default()
+                    .push((sec.id.clone(), 0.5 * (a[2] + b[2])));
+            }
+        }
+    }
+    let (mut top, mut lowest) = (BTreeSet::new(), BTreeSet::new());
+    for wires in spans.values() {
+        let hi = wires.iter().map(|w| w.1).fold(f64::NEG_INFINITY, f64::max);
+        let lo = wires.iter().map(|w| w.1).fold(f64::INFINITY, f64::min);
+        for (id, z) in wires {
+            if *z >= hi - PLAN_SUBMISSION_LEVEL {
+                top.insert(id.clone());
+            }
+            if *z <= lo + PLAN_SUBMISSION_LEVEL {
+                lowest.insert(id.clone());
+            }
+        }
+    }
+    top.retain(|id| !lowest.contains(id));
+    // Each section's sag in each case: its spans' largest.
+    let sag = |sec: &str, k: usize| -> Option<f64> {
+        model.cases[k]
+            .drawn()
+            .filter_map(|c| c.shapes.iter().find(|x| x.section == sec))
+            .flat_map(|x| x.spans.iter().map(|s| s.sag))
+            .fold(None, |m: Option<f64>, v| Some(m.map_or(v, |m| m.max(v))))
+    };
+    let mut out = PlanSubmission::default();
+    let (mut least_names, mut largest_names) = (Vec::new(), Vec::new());
+    for sec in &line.sections {
+        let least = top.contains(&sec.id);
+        let mut best: Option<(usize, f64)> = None;
+        for k in 0..model.cases.len() {
+            let Some(v) = sag(&sec.id, k) else {
+                continue;
+            };
+            let better = best.is_none_or(|(_, b)| if least { v < b } else { v > b });
+            if better {
+                best = Some((k, v));
+            }
+        }
+        let Some((k, _)) = best else {
+            continue;
+        };
+        out.by_section.insert(sec.id.clone(), k);
+        let names = if least {
+            &mut least_names
+        } else {
+            &mut largest_names
+        };
+        let n = model.cases[k].case.name.clone();
+        if !names.contains(&n) {
+            names.push(n);
+        }
+    }
+    out.top = top;
+    let cases = |v: &[String]| {
+        if v.len() == 1 {
+            format!("case {}", v[0])
+        } else {
+            format!("cases {}", v.join(", "))
+        }
+    };
+    out.note = match (least_names.is_empty(), largest_names.is_empty()) {
+        (false, false) => format!(
+            "Plan submission: the top wires at their least sag ({}), the lowest and the others at \
+             their largest sag ({})",
+            cases(&least_names),
+            cases(&largest_names)
+        ),
+        (true, false) => format!(
+            "Plan submission: every wire at its largest sag ({}; no wire above the lowest)",
+            cases(&largest_names)
+        ),
+        (false, true) => format!(
+            "Plan submission: the top wires at their least sag ({})",
+            cases(&least_names)
+        ),
+        (true, true) => String::new(),
+    };
+    out
 }
 
 impl SheetCases {
     /// The cases of `choice` (the window's, per circuit) over `template`'s
     /// `[cases]` in `model`; an error names a choice no case matches.
+    /// With `plan_submission` the preset *Plan submission* over them,
+    /// once every case is solved ([`plan_submission`]; until then
+    /// `waiting`).
     pub fn of(
         model: &Model,
         template: &ohl_drawing::SheetTemplate,
         choice: &std::collections::BTreeMap<String, crate::sheet_ui::CircuitCases>,
+        plan_submission: bool,
     ) -> Result<Self, String> {
         let cases: Vec<(String, f64, bool)> = model
             .cases
@@ -753,10 +905,19 @@ impl SheetCases {
             out.stringing
                 .insert(k, pick(stringing, &format!("{name}, stringing"))?);
         }
+        if plan_submission {
+            out.waiting = (0..model.cases.len())
+                .filter(|&k| !model.cases[k].ready)
+                .collect();
+            if out.waiting.is_empty() {
+                out.plan = Some(self::plan_submission(model));
+            }
+        }
         Ok(out)
     }
 
-    /// The cases to solve for them.
+    /// The cases to solve for them (with the preset, every case until it
+    /// has chosen).
     pub fn needed(&self) -> Vec<usize> {
         let mut v: Vec<usize> = self
             .drawn
@@ -764,6 +925,12 @@ impl SheetCases {
             .chain(self.stringing.values())
             .flatten()
             .copied()
+            .chain(self.waiting.iter().copied())
+            .chain(
+                self.plan
+                    .iter()
+                    .flat_map(|p| p.by_section.values().copied()),
+            )
             .collect();
         v.sort_unstable();
         v.dedup();
@@ -773,6 +940,16 @@ impl SheetCases {
     /// Whether any circuit is drawn in a case other than the one shown.
     pub fn mixed(&self) -> bool {
         self.drawn.values().any(Option::is_some)
+            || self.plan.as_ref().is_some_and(|p| !p.by_section.is_empty())
+    }
+
+    /// The case section `section` (of circuit key `key`) is drawn in: the
+    /// preset's, else its circuit's (none: the case shown).
+    pub fn drawn_for(&self, section: &str, key: &str) -> Option<usize> {
+        self.plan
+            .as_ref()
+            .and_then(|p| p.by_section.get(section).copied())
+            .or_else(|| self.drawn.get(key).copied().flatten())
     }
 }
 
@@ -961,10 +1138,23 @@ impl Input {
         // first drawing's wires each in their circuit's case, and the
         // stringing band's tensions.
         let picks = if template_cases {
-            SheetCases::of(model, &template, &w.sheet.circuit_cases)?
+            SheetCases::of(
+                model,
+                &template,
+                &w.sheet.circuit_cases,
+                w.sheet.plan_submission,
+            )?
         } else {
             SheetCases::default()
         };
+        if !picks.waiting.is_empty() {
+            return Err(format!(
+                "{} of {} weather cases are being solved (Plan submission compares the sags of \
+                 every case): the sheets follow once they are",
+                picks.waiting.len(),
+                model.cases.len()
+            ));
+        }
         let solved_case = |k: usize| -> Result<&crate::model::Solved, String> {
             let c = model.cases.get(k).ok_or("no such weather case")?;
             if c.ready {
@@ -985,25 +1175,21 @@ impl Input {
                 .map(circuit_key)
                 .unwrap_or_default()
         };
-        // A jumper's circuit: that of the section at its first wire end.
-        let jumper_key = |id: &str| {
+        // A jumper's case: that of the section at its first wire end.
+        let jumper_case = |id: &str| {
             let j = model.line.jumpers.iter().find(|j| j.id == id)?;
             let ohl_line::JumperEnd::Wire(p) = &j.from else {
                 return None;
             };
-            model
-                .line
-                .sections
-                .iter()
-                .find(|s| s.points.contains(p))
-                .map(circuit_key)
+            let s = model.line.sections.iter().find(|s| s.points.contains(p))?;
+            picks.drawn_for(&s.id, &circuit_key(s))
         };
         let first_mixed = if picks.mixed() {
             let mut names: Vec<String> = Vec::new();
             let mut shapes = Vec::new();
             let mut swapped = std::collections::BTreeSet::new();
             for s in model.shapes_shown(case) {
-                match picks.drawn.get(&key_of(&s.section)).copied().flatten() {
+                match picks.drawn_for(&s.section, &key_of(&s.section)) {
                     Some(_) if swapped.contains(&s.section) => {}
                     Some(k) if k != case => {
                         swapped.insert(s.section.clone());
@@ -1028,7 +1214,7 @@ impl Input {
             }
             let mut jumpers = Vec::new();
             for j in &model.cases[case].jumpers {
-                match jumper_key(&j.jumper).and_then(|k| picks.drawn.get(&k).copied().flatten()) {
+                match jumper_case(&j.jumper) {
                     Some(k) if k != case => jumpers.extend(
                         solved_case(k)?
                             .drawn()
@@ -1106,7 +1292,7 @@ impl Input {
                 _ => format!("{} ({})", c.0, ohl_drawing::case_dash_name(k)),
             })
             .collect();
-        let title = vec![
+        let mut title = vec![
             model.line.name.clone(),
             if names.len() > 1 {
                 format!("Weather cases: {}", names.join(", "))
@@ -1114,6 +1300,10 @@ impl Input {
                 format!("Weather case: {}", first.0)
             },
         ];
+        // The preset said on the sheet (help review, question 29).
+        if let Some(p) = picks.plan.as_ref().filter(|p| !p.note.is_empty()) {
+            title.push(p.note.clone());
+        }
         let logos = w
             .logos
             .iter()
@@ -1654,6 +1844,9 @@ impl Input {
         let mut w = w.clone();
         w.route = req.route;
         w.sheet.profile_lines = Some(ohl_drawing::ProfileLines::Corridor.key().into());
+        // The preset Plan submission is the profile's: the plans draw each
+        // circuit in its case.
+        w.sheet.plan_submission = false;
         let mut input = Self::prepare(model, case, &w, out, !phase)?;
         if req.kind != PlanKind::Phase {
             if req.drawings {
@@ -2434,8 +2627,9 @@ impl DrawingsWindow {
                         ui.label(
                             egui::RichText::new(
                                 "Chosen per route: the fewest warnings, then the least \
-                                         paper (fuller sheets), then the fewest sheets. The \
-                                         scales stay as set.",
+                                         empty paper in the panels, then the least paper, \
+                                         then the fewest sheets (then the smallest largest \
+                                         sheet). The scales stay as set.",
                             )
                             .small()
                             .weak(),
@@ -2834,11 +3028,42 @@ impl DrawingsWindow {
     }
 }
 
+/// The hover text of the preset *Plan submission*.
+pub const PLAN_SUBMISSION_HOVER: &str = "As a plan submission's longitudinal profile asks (ESTI \
+     No. 235, 2.2.2 a)): the top conductor at its least sag, the lowest at its largest. In each \
+     span the wires within 0.5 m of the highest are its top wires (earth wires count), those \
+     within 0.5 m of the lowest its lowest; a top wire is drawn in the weather case of its least \
+     sag, every other wire in that of its largest, of all the project's cases (each solved first). \
+     Said on the sheet. Over the cases chosen per circuit below.";
+
+/// The preset's choice for the window: worked out again when a case is
+/// solved again (none until every case is solved).
+fn plan_submission_cached(ui: &egui::Ui, model: &Model) -> Option<Arc<PlanSubmission>> {
+    if model.cases.iter().any(|c| !c.ready) {
+        return None;
+    }
+    let key: Vec<(u64, u64)> = (0..model.cases.len())
+        .map(|k| model.drawn_serials(k))
+        .collect();
+    let id = egui::Id::new("drawings-plan-submission");
+    type Kept = (Vec<(u64, u64)>, Arc<PlanSubmission>);
+    if let Some((k, p)) = ui.ctx().data(|d| d.get_temp::<Kept>(id))
+        && k == key
+    {
+        return Some(p);
+    }
+    let p = Arc::new(plan_submission(model));
+    ui.ctx()
+        .data_mut(|d| d.insert_temp::<Kept>(id, (key, Arc::clone(&p))));
+    Some(p)
+}
+
 /// The sheet template's sections of the export window: its values and
 /// Per circuit (each system, and the earth wires) the weather case its
 /// wires are drawn in and that of its stringing tension (the
 /// `stringing` band): the template's (`[cases]`) or the case shown
-/// unless chosen.
+/// unless chosen; or the preset *Plan submission* over the drawn ones
+/// ([`plan_submission`]).
 fn circuit_cases_ui(
     ui: &mut egui::Ui,
     s: &mut SheetChoice,
@@ -2849,6 +3074,27 @@ fn circuit_cases_ui(
     keys.sort();
     keys.dedup();
     let names: Vec<String> = model.cases.iter().map(|c| c.case.name.clone()).collect();
+    ui.checkbox(
+        &mut s.plan_submission,
+        "Plan submission: the top wires at their least sag, the others at their largest",
+    )
+    .on_hover_text(PLAN_SUBMISSION_HOVER);
+    let plan = s
+        .plan_submission
+        .then(|| plan_submission_cached(ui, model))
+        .flatten();
+    if s.plan_submission {
+        let waiting = model.cases.iter().filter(|c| !c.ready).count();
+        let said = match &plan {
+            Some(p) => p.note.clone(),
+            None => format!(
+                "{waiting} of {} weather cases still to solve: every case is compared (solved in \
+                 the background while the window is open)",
+                model.cases.len()
+            ),
+        };
+        ui.label(egui::RichText::new(said).small().weak());
+    }
     ui.label(
         egui::RichText::new(
             "A case's name, else the template's (a temperature: the still case at it), else the \
@@ -2857,6 +3103,7 @@ fn circuit_cases_ui(
         .small()
         .weak(),
     );
+    let s_plan = s.plan_submission;
     egui::Grid::new("drawings-circuit-cases-grid")
         .num_columns(3)
         .spacing([10.0, 4.0])
@@ -2891,6 +3138,26 @@ fn circuit_cases_ui(
                         Some(d) => format!("the template's: {d}"),
                         None => none.to_owned(),
                     };
+                    // The preset chooses the drawn cases: those it took.
+                    if id == "drawn" && s_plan {
+                        let mut taken: Vec<&str> = Vec::new();
+                        if let Some(p) = &plan {
+                            for sec in model.line.sections.iter().filter(|x| circuit_key(x) == k) {
+                                if let Some(n) =
+                                    p.by_section.get(&sec.id).and_then(|&c| names.get(c))
+                                    && !taken.contains(&n.as_str())
+                                {
+                                    taken.push(n);
+                                }
+                            }
+                        }
+                        ui.label(if taken.is_empty() {
+                            "Plan submission".to_owned()
+                        } else {
+                            format!("Plan submission: {}", taken.join(" / "))
+                        });
+                        continue;
+                    }
                     egui::ComboBox::from_id_salt(("drawings-circuit-case", &k, id))
                         .width(200.0)
                         .selected_text(value.clone().unwrap_or_else(|| fallback.clone()))
@@ -3081,10 +3348,16 @@ fn sheet_sections(
             ui.horizontal(|ui| {
                 let mut on = s.corridor.is_some();
                 let shown = s.corridor.or(t.corridor.width.map(|w| w.0)).unwrap_or(25.0);
-                ui.checkbox(&mut on, "corridor ±")
-                    .on_hover_text("Its edges in the plan and the key map (default: the template's)");
+                ui.checkbox(&mut on, "corridor ±").on_hover_text(
+                    "Its edges in the plan and the key map (default: the template's)",
+                );
                 let mut w = shown;
-                ui.add_enabled(on, egui::DragValue::new(&mut w).range(0.0..=10_000.0).suffix(" m"));
+                ui.add_enabled(
+                    on,
+                    egui::DragValue::new(&mut w)
+                        .range(0.0..=10_000.0)
+                        .suffix(" m"),
+                );
                 s.corridor = on.then_some(w);
             });
             ui.horizontal(|ui| {
@@ -3123,7 +3396,8 @@ fn sheet_sections(
                 "lines below the lowest conductor (the project's ground rules)",
             )
             .on_hover_text(
-                "For each circuit its lowest conductor lowered by the ground clearance its rule                  requires (by voltage; the rule's weather cases, else the largest sag drawn)",
+                "For each circuit its lowest conductor lowered by the ground clearance its rule \
+                 requires (by voltage; the rule's weather cases, else the largest sag drawn)",
             );
             ui.add_enabled(
                 !t.bands.is_empty(),
@@ -3133,7 +3407,12 @@ fn sheet_sections(
                 let mut on = s.elevation_scale.is_some();
                 ui.checkbox(&mut on, "elevations at 1:");
                 let mut k = s.elevation_scale.or(t.elevations.scale).unwrap_or(1000.0);
-                ui.add_enabled(on, egui::DragValue::new(&mut k).range(10.0..=100_000.0).speed(10.0));
+                ui.add_enabled(
+                    on,
+                    egui::DragValue::new(&mut k)
+                        .range(10.0..=100_000.0)
+                        .speed(10.0),
+                );
                 s.elevation_scale = on.then_some(k);
             });
             ui.horizontal(|ui| {
@@ -3261,7 +3540,7 @@ impl Drawings {
             let s = self.settings().sheet.clone();
             if let Ok(t) =
                 crate::sheet_ui::resolve_kept(model, &s.template, &self.settings().plugin_templates)
-                && let Ok(p) = SheetCases::of(model, &t, &s.circuit_cases)
+                && let Ok(p) = SheetCases::of(model, &t, &s.circuit_cases, s.plan_submission)
             {
                 model.want(p.needed(), ctx);
                 // The still-air case of the side lines under the lowest arm.

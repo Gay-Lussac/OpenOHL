@@ -267,6 +267,9 @@ pub fn manual_entries(ui: &mut egui::Ui, status: &mut Option<(String, bool)>) {
     }
 }
 
+/// The About window's section of the manual.
+pub const ABOUT_HELP: (&str, &str) = ("user-guide/project-windows", "about-ohl-design");
+
 /// The About window's text: the program, its version and build, what it
 /// is, its licence.
 pub fn about_ui(ui: &mut egui::Ui) {
@@ -287,6 +290,7 @@ pub fn about_ui(ui: &mut egui::Ui) {
         .small()
         .weak(),
     );
+    guide_button(ui, "About", ABOUT_HELP);
 }
 
 #[cfg(test)]

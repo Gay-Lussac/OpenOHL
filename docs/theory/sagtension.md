@@ -176,7 +176,10 @@ own strings, objects and calculation), not with the sections it shares
 strings or spacers with nor with flexible structures (calculation
 levels 3–4): where the line is solved together, the value shown after
 Apply may differ a little from the target. Type it again to come
-closer.
+closer. After Apply the message says so (decided 2026-12-07): where the
+line's solve gives a value other than the target beyond the table's
+rounding (0.01 kN, 1 mm), it names the section, the value reached, the
+target and why.
 
 **Not a conservative result by itself:** a target is a design choice,
 like [sagging to limits](#sag-to-limits-on-the-line): check the

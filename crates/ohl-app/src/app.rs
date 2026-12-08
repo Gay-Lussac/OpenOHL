@@ -1225,6 +1225,11 @@ impl App {
                 .open(&mut open)
                 .default_width(640.0)
                 .show(ctx, |ui| {
+                    crate::help::guide_button(
+                        ui,
+                        "Project created",
+                        crate::files::FROM_ANOTHER_PROGRAM_HELP,
+                    );
                     ui.label(format!(
                         "{} — what was read, left out or assumed:",
                         file.display()
@@ -1391,6 +1396,19 @@ impl App {
     #[cfg(test)]
     pub fn new_project_for_test(&mut self) -> &mut Option<crate::files::NewProject> {
         &mut self.new_project
+    }
+
+    /// Asks whether to drop the changes not saved before `action`, as
+    /// the File menu does (tests: the Unsaved changes window).
+    #[cfg(test)]
+    pub fn confirm_discard_for_test(&mut self, action: crate::files::FileAction) {
+        self.confirm_discard = Some(action);
+    }
+
+    /// Opens Customize the quick bar, as its ⚙ does (tests).
+    #[cfg(test)]
+    pub fn customize_for_test(&mut self) {
+        self.customize = true;
     }
 
     /// Why loading failed, if it did (tests).
@@ -1687,6 +1705,7 @@ impl Ready {
             display,
             library,
             project_library,
+            targets,
             ..
         } = changes;
         let mut done = true;
@@ -1768,6 +1787,19 @@ impl Ready {
                     format!("{done_what}warning: {}", warnings.join("; ")),
                     false,
                 ));
+            }
+        }
+        // A target typed in the Sections table, reached for the section
+        // alone: the value the line's solve reaches, when it differs
+        // (help review 2026-12-06, question 22).
+        if done && !targets.is_empty() {
+            let said = crate::tables::targets_reached(&mut self.model, &targets);
+            if !said.is_empty() {
+                let done_what = self
+                    .status
+                    .clone()
+                    .map_or(String::new(), |s| format!("{}; ", s.0));
+                self.status = Some((format!("{done_what}{}", said.join("; ")), false));
             }
         }
         if let Some(page) = self.tables.get_mut(&kind) {
@@ -2994,7 +3026,14 @@ impl App {
             egui::Window::new("Customize the quick bar")
                 .open(&mut open)
                 .collapsible(false)
-                .show(ui.ctx(), |ui| self.quickbar.customize_ui(ui));
+                .show(ui.ctx(), |ui| {
+                    crate::help::guide_button(
+                        ui,
+                        "Customize the quick bar",
+                        crate::menu::CUSTOMIZE_HELP,
+                    );
+                    self.quickbar.customize_ui(ui);
+                });
             self.customize = open;
         }
     }
@@ -3086,6 +3125,7 @@ impl App {
                 .collapsible(false)
                 .resizable(false)
                 .show(ctx, |ui| {
+                    crate::help::guide_button(ui, "Unsaved changes", crate::files::UNSAVED_HELP);
                     ui.label("These changes are not saved:");
                     for l in &lost {
                         ui.label(format!("• {l}"));
