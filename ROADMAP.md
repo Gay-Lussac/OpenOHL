@@ -8174,12 +8174,64 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
   steel by default; 978 and 1 001 s of CPU time (stage 1: 571 s). A
   passing level 3 design to start from, not yet the lightest (open
   questions 9 and 10).
+- **The goal** (Decision (2026-12-06): "The idea would be to be able to
+  go from level 2 to 4 automatically once we have all the load cases so
+  go ahead with recommendations"): an outline (level 2) → its members
+  (level 3, this sizer) → its joints laid out (level 4, O44 Lay out
+  joints) and checked, without hand steps, once the load cases are
+  complete. **Part A** (below, built): the finer take-back, the legs
+  spliced by a longest piece, the steel per role measured. **Part B** =
+  stage 3, **part C** = stage 4 and one run from level 2 to level 4.
+- [x] Part A (M), the decision's questions 9, 4 and 10. **Built
+  2026-12-06, in active development, not approved yet**
+  ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/member-sizing.md#the-take-back-o49-question-9),
+  [outline](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/outline-members.md)).
+  **The take-back** (question 9), stage 1 and stage 2 alike: a group
+  whose lighter choice makes the structure not solve goes half-way back
+  to the section that solved each time (a bisection on the family's
+  list), and a later round may go lighter again only down to the section
+  just above the one that failed (`bisection`, the default; `halving`
+  and the old `whole` kept as a setting, `--take-back`); every step said;
+  40 half-way tries, then 20 all the way for the groups named, then every
+  group at once. Measured on the eight private towers before it replaced
+  the old rule: every member passing in all 32 runs; from the real
+  sections 137.8 → 128.6 t (−6.7 %, CPU +7 %); from outlines 197.5 →
+  192.9 t (groups kept, −2.3 %), 205.0 → 194.9 t (groups proposed,
+  −4.9 %), 215.9 → 203.5 t (roles from the shape, −5.7 %), CPU +18 to
+  21 %. **The longest piece** (question 4): a setting of Create the
+  members from the outline (`--create --longest-piece`, none by default:
+  as before) that splices a proposed leg run at a joint from the foot up;
+  at 12 m on the towers (groups proposed) 194.9 → 190.5 t (−2.3 %), 29
+  more groups, the time the same. Not yet a detailing-practice value nor
+  in the window (a file format change: open question 11). **The steel per
+  role** (question 10): measured, nothing built — the towers use one
+  steel grade for every role, so their own steel per role gives the same
+  files byte for byte; the gap to stage 1 is the shapes and the thicker
+  angles' separate material (open questions 11 and 12). Validation
+  `structsize-007` (the take-back by hand, the lightest solving section
+  by brute force) and `structsize-008` (the splice by hand). No core,
+  interface or file format change.
 - [ ] Stage 3 (M): the joint layout's "bigger member" option calling the
   sizer for the member (one group, its joint's members' fit as the
-  target).
+  target). Part B of the goal.
 - [ ] Stage 4 (L): sizing with the joint layout in the loop (each round's
-  choice laid out, the joints left fed back as limits).
-**Open questions** (each with a recommendation):
+  choice laid out, the joints left fed back as limits); then one run from
+  level 2 to level 4. Part C of the goal.
+- [ ] Later (the decision's "for now" and "later" items): a gauge per leg
+  width (a gauge table) as a detailing-practice value, used by Lay out
+  joints and the sizer alike (question 1; the mid-leg gauge kept for
+  now); a geometric rule proposing the class redundant (a member whose
+  ends lie inside two other members' runs), as a proposal the designer
+  confirms (question 6); a code plugin's own starting values through an
+  additive optional export, if wanted (question 5); a setting "the four
+  faces alike" (question 8).
+
+**Questions 1–10, answered** — Decision (2026-12-06): "The idea would be
+to be able to go from level 2 to 4 automatically once we have all the
+load cases so go ahead with recommendations": each as recommended (built
+or recorded above and in the [decision log](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md)).
+The questions of stage 1c (1–6, asked with that stage) were answered the
+same way.
 1. On the private towers the joint-fit limits kept about two thirds of
    the groups one size heavier than their check alone needs (a few per
    cent of the mass), all by one rule: the code's edge distance to the toe
@@ -8237,6 +8289,28 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
    cannot know the steels a builder stocks) and let the detailing
    practice name the steel per role, so that a utility's practice file
    carries it.*
+
+**Open questions** (each with a recommendation; 2026-12-06):
+11. The longest piece and the steel per role as **values of the
+   detailing practice** (question 4 and 10's recommendation) need the
+   practice's format to rise: two optional keys, e.g.
+   `[layout_practice.sizing]` `longest_piece = "12 m"` and
+   `[layout_practice.classes.<class>] steel = "<material id>"` — practice
+   version 5, the structure file's version raised only where a file
+   gives one (as each practice key before), older files read unchanged, a
+   plugin's `layout-practice` answer carrying them as text (no interface
+   change). *Recommended: yes, both; the window's setting then shows the
+   practice's value and the sizer takes it. A "splice here" mark on a
+   joint (a joint field, also a format change) only if the longest piece
+   is not enough.*
+12. A role's family is one shape and one material; a steel's thicker
+   sections lying under a material of their own (a lower yield strength
+   above a thickness) are then never chosen with the thinner ones — on the
+   private towers eight equal angles, among them the thickest. *Recommended: let a
+   family span the materials of one steel grade by thickness (the
+   material's grade named in the section library, a library format
+   change to ask separately), so the default family reaches the heavy
+   angles; until then a family per role is chosen by hand.*
 
 ### Done and taken out of this list
 Built, in active development (not approved yet).

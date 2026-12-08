@@ -2150,6 +2150,23 @@ Source: `crates/ohl-structures/src/structures.rs`. All positions in
 | `model` | path? | — | separate `.ohlfe` model, relative to this file |
 | `pole` | `PoleRef`: a string (`File`: a `.ohlp` id, or a file name ending in `.ohlp`, in the same folder) **or** a `[pole]` table (`Inline(InlinePole)`, version 3) | m, Pa, kg/m³ | the pole: `shape` (`round`/`polygon`), `sides?`, `embedment?`, `[[pole.outline]]` (`z`, `diameter` **or** `circumference`; rising z; a polygon across flats), level 3 `material` (`wood`/`steel`/`concrete`/`other`), `section?` (cross-section library), `wall?` (`PoleWall`: a length, or `"solid"` — no hollow; another word refused naming `wall`; absent: not given, level 3 lacks it; a `.ohlp`'s `wall` reads the same, absent there still solid in the check; typed wins over a section's `t`), `fibre_stress?`, `yield?` and `bend_radius?` (2026-11-03: a hollow steel shaft with its yield and no capacity given checked by ASCE/SEI 48-19, `ohl_structures_fe::asce48`; a section's material gives the yield), `code?` (2026-11-03, also in a `.ohlp`: `asce48-19` default or `sia263-2013`, `ohl_structures_fe::pole::PoleCode`, `sia263::shaft_usage`), `strength_class?` and `moisture_class?` (2026-11-03, also in a `.ohlp`: a solid wood pole with its class C16/C24/C30/D30 and no capacity given checked by SIA 265, `ohl_structures_fe::sia265`; moisture 1–3, absent 3), `moment_capacity?`, `[[pole.capacity]]` (`height`, `moment`), `elasticity?`, `density?`, `drag?` — the `.ohlp` fields; read into one `ohl_structures_fe::Pole` by `pole::structure_pole` (`Pole::from_inline` for a table; `Pole::profile`, `Pole::sides`) |
 
+The member sizer and Create the members from the outline, 2026-12-06
+(O49 questions 9 and 4, `ohl_structure_link`, nothing stored, no file
+format change): `sizing::Settings::take_back` (`sizing::TakeBack`:
+`Bisection`, the default — a group whose lighter choice makes the
+structure not solve goes half-way back to the section that solved each
+time, `sizing::half_way`, and a later round may go down to the section
+just above the one that failed, `sizing::next_up`; `Halving` — half-way,
+never lighter than the section taken back to; `Whole` — all the way at
+once, the rule before; the steps said, `steps_words`; the half-way tries
+bounded by `sizing::HALF_WAY_TRIES`; `ohl-structure-size --take-back`);
+`outline_members::Settings::longest_piece` (`Option<f64>`, m; none, the
+default: as before) — a proposed leg run longer than it is spliced at a
+joint from its lowest end up (`proposed_groups_with`, its answer
+`Splices { longest, runs, pieces, too_long }`; `ohl-structure-size
+--create --longest-piece`). Neither is a detailing-practice value yet
+(the practice's format would rise: an open question in the roadmap).
+
 Joint details, 2026-11-04 (OHL-Structure, `ohl_structure_link`, nothing
 stored): `Arrival::flat` (`welds::Flat { off, turn }`) — how far the leg
 bolted lies off the face it bolts onto (a plate's seat normal, or the

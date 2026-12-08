@@ -8,6 +8,61 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-06 (decided: the member sizer's open questions as recommended, the goal from level 2 to level 4; O49 part A built)
+
+- **Decision (2026-12-06):** "The idea would be to be able to go from
+  level 2 to 4 automatically once we have all the load cases so go ahead
+  with recommendations" — every open question of roadmap O49 as
+  recommended: stage 1's questions 1–3, stage 1c's 1–6, stage 2's 4–10.
+- **The goal**: an outline (level 2) → its members (level 3, the member
+  sizer) → its joints laid out (level 4, Lay out joints) and checked,
+  without hand steps, once the load cases are complete. Part A (below),
+  then stage 3 (the joint layout's "bigger member" option calling the
+  sizer), then stage 4 (sizing with the joint layout in the loop) and one
+  run from level 2 to level 4.
+- **Kept as recommended** (nothing to build): the mid-leg gauge for now —
+  a gauge per leg width as a detailing-practice value a later item
+  (stage 1, question 1); a choice the structure does not solve with never
+  made as light as a failed one again (question 2, now with the finer
+  take-back below); groups with capacities written by hand left as they
+  are (question 3); the starting values as defaults (question 5); no
+  redundant from the shape — a geometric rule proposing the class a later
+  item (question 6); supports never guessed (question 7); the mirror
+  images about x and y (question 8). Stage 1c's questions 1–6 (asked in
+  that stage's report) as recommended there.
+- **Built 2026-12-06** (part A; in active development, not approved yet;
+  [member sizing](../theory/member-sizing.md#the-take-back-o49-question-9),
+  [members from an outline](../theory/outline-members.md)):
+  1. **The finer take-back** (question 9), stage 1 and stage 2 alike: a
+     group whose lighter choice makes the structure not solve goes
+     half-way back to the section that solved each time, and a later round
+     may go lighter again only down to the section just above the one
+     that failed (`TakeBack::Bisection`, the default); every step said.
+     *Measured first* on eight private towers in four variants (the real
+     sections; outlines with the groups kept, proposed, and the roles from
+     the shape) against the old rule and a plain halving: every member
+     passing in all 32 runs; 2.3 to 6.7 % lighter, 7 to 21 % more CPU
+     time. A first form whose half-way tries had the old bound alone ran
+     out of tries on three towers (every group back at once, heavier than
+     the old rule): the half-way tries are bounded at twice the old bound,
+     then the groups named go all the way, then every group. *Why it
+     replaces the old rule*: every result still passes, and no group ever
+     takes a section as light as one that failed. The old rule (`whole`)
+     and the plain halving stay as a setting (`--take-back`).
+  2. **The longest piece** (question 4): a setting of Create the members
+     from the outline (none by default: as before) that splices a proposed
+     leg run at a joint from the foot up. Measured at 12 m: 2.2 to 2.3 %
+     lighter, the time the same. Its place in the detailing practice (and
+     a "splice here" mark) would change a file format: asked (roadmap O49,
+     question 11).
+  3. **The steel per role** (question 10): measured, nothing built — the
+     towers use one steel grade for every role, so their own steel per
+     role changes nothing (the files the same byte for byte). The practice
+     key is asked with question 11; a family spanning one grade's
+     thickness variants is question 12.
+  No core, interface or file format change. Validation `structsize-007`
+  and `structsize-008`.
+
 ## 2026-12-06 (decided: the joint layout run's next speed steps, each as recommended; L35)
 
 - **Decision (2026-12-06):** "Ok with recommendations" — on the three

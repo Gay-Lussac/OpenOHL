@@ -37,9 +37,12 @@ it is worked out, and what it assumes: [The member sizer](../theory/member-sizin
 3. The forces change with the new sections (stiffness, weight): solved
    again and chosen again, until the choice stops changing. A choice that
    comes back takes the heavier, said. A choice the structure does not
-   solve with (a buckling mode the lighter members let happen) goes back,
-   group by group, to the sections that solved — never lighter again, said
-   on each.
+   solve with (a buckling mode the lighter members let happen) is taken
+   back group by group, **half-way** to the section that solved each
+   time; a later round may try lighter again, but never as light as a
+   section that failed — every step said on the group ("taken back 2
+   time(s): L40x4 → L70x7, L70x7 → L90x9") and counted in the notes
+   ([why and what it gains](../theory/member-sizing.md#the-take-back-o49-question-9)).
 4. **The proposal is a full run** of the structure with the chosen
    sections — never estimated forces. Every member above the target is
    listed.
@@ -167,7 +170,10 @@ governing case, joint-fit problems, before → after, and why; under it one
 whose bolts stay of several sizes ("BOLT SIZES MIXED: joint …: sizes — why")
 and every member above the target ("ABOVE THE TARGET: …"; exit status 2). Options:
 `--sections`, `--loads`, `--case`, `--target` (at most 1), `--no-joint-fit`,
-`--rounds` (at least 2), `--split`, `--keep`, `--problems` (each group's
+`--rounds` (at least 2), `--split`, `--keep`, `--take-back` (`bisection`,
+the default; `halving`, never lighter again than the section taken back
+to; `whole`, all the way back at once, the rule before 2026-12-06),
+`--problems` (each group's
 joint-fit problems before and after, in words), `-o` (write the structure
 with the changes), `--accept` (with `-o`: only these groups). A tool of
 its own beside `ohl-structure-report` and `ohl-structure-layout`.
