@@ -6560,6 +6560,18 @@ only where it helps):
     ON THE SAFE SIDE for its framing eccentricity. A whole joint is lost:
     off (open question 65). Question 59 counted (1 196 ends at 766
     joints), not built yet. No file format, check, core, interface or
+    plugin rule changed. **On by default since question 65** (below).
+  - [x] (2026-12-08) **The seat on the inner face kept through the plan,
+    and the run's guard for it (question 65)** — in active development,
+    not approved yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-seat-on-the-inner-face-traced-and-its-guard-question-65);
+    `LayoutSettings::back_in_weighed`, on; `back_to_inner_face` **on by
+    default** now, `--no-back-to-inner-face` gives the run before). Traced
+    first: the plan itself left the end — two steps after question 58's
+    comparison within the plan planned with the seat again and brought it
+    back; they now plan without it where the plan without was kept. With
+    the guard, against the defaults: joints whole 4 122 → 4 135 (13
+    gained, **none lost**), 53 joints better and 6 worse, processor time
+    0.7 % less — on by default. No file format, check, core, interface or
     plugin rule changed.
   - [x] (2026-12-05) **Question 41 (b), first step: a grown plate kept
     to the side that is clear** — in active development, not approved
@@ -8022,8 +8034,8 @@ only where it helps):
 
       **Built and measured 2026-12-08**
       ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#an-end-whose-legs-back-faces-away-from-the-face-it-is-planned-on-question-58);
-      `LayoutSettings::back_to_inner_face`, **off**;
-      `--back-to-inner-face`): counted first, 745 such ends at 589 joints
+      `LayoutSettings::back_to_inner_face`, off here, on since question
+      65; `--no-back-to-inner-face`): counted first, 745 such ends at 589 joints
       at most 20° off and leaving over the toe; tried on the inner face
       only where both flanges refuse the end, the seat kept in a plan
       only where it lays out more ends (or as many on fewer plates), each
@@ -8032,7 +8044,9 @@ only where it helps):
       joints whole 4 122 → 4 123 (13 gained, **12 lost** — one joint, its
       mirror images and the same joint on two more towers), 57 joints
       better and 22 worse, processor time 1.3 % less. A whole joint is
-      lost: off by default (open question 65).
+      lost: off by default (open question 65). **On by default since
+      2026-12-08** (question 65: the plan's leak fixed and the run's
+      guard built; no whole joint lost).
   59. **An end a few degrees off on a flange's inner face, running
       towards the other leg.** 459 ends at most 10° off (175 at most 5°),
       the only cause at 77 joints: on the inner face an end running
@@ -8251,6 +8265,38 @@ only where it helps):
       joint is lost and the time stays within a tenth. Expected: the 12
       joints back (13 gained), time a few per cent at most (only joints
       with a seated end planned again).
+      > **Decision (2026-12-08):** *"go ahead with recommendations"* — as
+      > recommended: first traced whether the plan already leaves the end
+      > or only the written joint; then a run guard for the seat as
+      > question 64's (its own sets in the guard, the joint planned
+      > without the seat told by what the run tells its plan, the guard's
+      > flags 7 → 8); the seat measured again with it and turned on by
+      > default only if then no whole joint is lost against the defaults
+      > and the time stays within a tenth (the rule of question 63).
+
+      **Built and measured 2026-12-08**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-seat-on-the-inner-face-traced-and-its-guard-question-65);
+      `LayoutSettings::back_in_weighed`, on; `--back-in-unweighed` weighs
+      the seat in the plan only). **Traced:** the plan already left the
+      end, not only the written joint. Question 58's comparison within
+      the plan chose the plan without the seat, but two steps after it
+      planned the joint again with the seat on — L20 item 2's comparison
+      (the plates in their members' own planes farther out), taking that
+      plan on a tie, and the faces forced onto a plate — and so brought
+      the seat back; the end then went onto no plate. These steps now
+      plan without the seat wherever the plan without was kept. **The
+      guard:** a joint written with a seated end laying out fewer ends
+      after the checks after writing than its plan without the seat, or
+      as many on more plates, planned again without it, and with it again
+      where that lays out less (`PlanCtx::no_back_in`, the guard's flags
+      7 → 8, the last of the run's guards in a pass). Measured on the
+      eight private towers against the defaults (4 122 whole) in one
+      sitting: with the fix and without the guard 4 135 (13 gained, none
+      lost), 2.0 % less processor time; with the guard 4 135 (13 gained,
+      **none lost**), 53 joints better and 6 worse (4 better than
+      without it), 0.7 % less processor time; 99 ends seated at 79
+      joints. No whole joint lost and within the tenth:
+      `back_to_inner_face` **on by default**.
 - [x] L35. **The run made faster** (asked 2026-11-28: *"find ways to
   make it better and mostly faster as it takes a long time to run on the
   private examples"*). **Built 2026-11-28, in active development, not

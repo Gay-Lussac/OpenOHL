@@ -1077,10 +1077,26 @@ pub struct LayoutSettings {
     /// bent by its few degrees, or welded, in its own plane). Its line lies
     /// across the flange from where the outer face would put it (a framing
     /// eccentricity, said in the notes, NOT ON THE SAFE SIDE where the
-    /// codes' rules for angles bolted by one leg do not cover it). **Off by
-    /// default** (theory page: measured). Off: the files the same byte for
-    /// byte.
+    /// codes' rules for angles bolted by one leg do not cover it). Kept in
+    /// a plan only where it lays out more ends, or as many on fewer plates;
+    /// the steps after that comparison plan without it where the plan
+    /// without was kept (question 65's trace). **On by default** since
+    /// 2026-12-08 (question 65: with the run's guard,
+    /// [`LayoutSettings::back_in_weighed`], no whole joint lost; theory
+    /// page: measured). Off: the files of before byte for byte.
     pub back_to_inner_face: bool,
+    /// O44 L34 (question 65, decided 2026-12-08): a joint written with an
+    /// end seated on a flange's inner face by
+    /// [`LayoutSettings::back_to_inner_face`] is weighed, after the checks
+    /// after writing, against its plan without the seat — laid out with
+    /// fewer ends, or as many on more plates, it is planned again without
+    /// it (`PlanCtx::no_back_in`), and should that then lay out less than
+    /// the seat did, with it again and kept so (never a third try). As the
+    /// run's guards weigh L15's plates between, the lap first, decision
+    /// 31's holding bolts and question 64's growth. On by default; it
+    /// changes nothing while the seat is off (the default). Off: the seat
+    /// weighed in the plan only, as before.
+    pub back_in_weighed: bool,
     /// O44 L34, question 60 (decided 2026-12-05, built 2026-12-07): **a
     /// plate bent by an end's few degrees on a built-up member's angle**.
     /// A plate on the outer face of an angle of a built-up member that
@@ -1422,7 +1438,8 @@ impl Default for LayoutSettings {
             bent_built_up: true,
             astride_face: true,
             tilted_built_up_holds: true,
-            back_to_inner_face: false,
+            back_to_inner_face: true,
+            back_in_weighed: true,
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,
             pull_flat: PULL_FLAT_START,
@@ -1471,6 +1488,7 @@ impl LayoutSettings {
             astride_face: false,
             tilted_built_up_holds: false,
             back_to_inner_face: false,
+            back_in_weighed: false,
             plate_free_ratio: 0.0,
             plate_least: 0.0,
             own_plane_welded: true,
@@ -4687,6 +4705,11 @@ pub(crate) struct PlanCtx {
     /// found the joint laid out with fewer ends after writing with a plate
     /// grown by them than without, or as many on more plates.
     pub no_grown: bool,
+    /// Planned without question 58's seat on a flange's inner face (O44
+    /// L34, question 65, [`LayoutSettings::back_in_weighed`]): the run's
+    /// guard found the joint laid out with fewer ends after writing with
+    /// an end so seated than without, or as many on more plates.
+    pub no_back_in: bool,
     /// (O44 L34, decision 23) Member → (thickness, m; why): the plate that
     /// member's end lies on is at least that thick — asked by the checks
     /// with the load cases' forces after a run
@@ -4819,8 +4842,12 @@ fn plan_joint_ctx_work(
     let built_off = ctx.no_built && s.built_up_holds;
     // (L34, question 64) Without the growth of question 41 (b)'s two rules.
     let grown_off = ctx.no_grown && (s.hold_grown_wide || s.short_grown);
-    let s = if l11_off || between_off || level_off || lap_off || built_off || grown_off {
+    // (L34, question 65) Without question 58's seat on the inner face.
+    let back_off = ctx.no_back_in && s.back_to_inner_face;
+    let s = if l11_off || between_off || level_off || lap_off || built_off || grown_off || back_off
+    {
         plain = LayoutSettings {
+            back_to_inner_face: s.back_to_inner_face && !back_off,
             hold_grown_wide: s.hold_grown_wide && !grown_off,
             short_grown: s.short_grown && !grown_off,
             lap_first: s.lap_first && !lap_off,
@@ -4981,17 +5008,29 @@ fn plan_joint_searched(
     // many on fewer plates, than without them (only where an end was so
     // seated); on a tie the plan without — such a seat is not on the safe
     // side.
-    if s.back_to_inner_face && plan.notes.iter().any(|n| n.contains(BACK_INNER_NOTE)) {
+    // (L34, question 65's trace) The plan without kept, the steps after
+    // this one plan without the seat too: before, L20 item 2's comparison
+    // and the faces forced onto a plate planned with it again and brought
+    // it back on a tie (measured on a private tower: an end the plan
+    // without lays out left so).
+    let unseated;
+    let s = if s.back_to_inner_face && plan.notes.iter().any(|n| n.contains(BACK_INNER_NOTE)) {
         let s1 = LayoutSettings {
             back_to_inner_face: false,
             ..s.clone()
         };
         let (p1, d1) = once(&s1);
-        if !better(&plan, &p1) {
+        if better(&plan, &p1) {
+            s
+        } else {
             plan = p1;
             direct = d1;
+            unseated = s1;
+            &unseated
         }
-    }
+    } else {
+        s
+    };
     // J6: the plates on a built-up member's angle kept the same way; else
     // the plan without (those landing bolted, the others left).
     if s.built_up_plates

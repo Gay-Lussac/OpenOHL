@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-08 (decided: the joint layout's open question 65, as recommended; L34)
+
+- **Decision (2026-12-08):** "go ahead with recommendations" — open
+  question 65 as recommended: first traced whether the plan already
+  leaves an end seated on a flange's inner face (question 58) or only the
+  written joint; then a run guard for the seat as question 64's (its own
+  sets in the guard, the joint planned without the seat told by what the
+  run tells its plan, the guard's flags 7 → 8); `back_to_inner_face`
+  measured again with it and turned on by default only if then no whole
+  joint is lost against the defaults and the time stays within a tenth
+  (the rule of question 63). **Built 2026-12-08** (in active
+  development, not approved yet; `LayoutSettings::back_in_weighed`, on;
+  `PlanCtx::no_back_in`; no file format change). Traced: the plan itself
+  left the end — two steps after question 58's comparison within the
+  plan planned with the seat again and brought it back on a tie; they
+  now plan without it where the plan without was kept. Measured on the
+  eight private towers against the defaults in one sitting: joints whole
+  4 122 → 4 135 (13 gained, none lost), 53 joints better and 6 worse,
+  processor time 0.7 % less — `back_to_inner_face` **on by default**.
+
 ## 2026-12-08 (built: the network windows' questions of the help review, as recommended; O17)
 
 - **Decision (2026-12-07):** "go ahead with recommendations" — on
@@ -739,7 +759,9 @@ of Parts A, B and C).
     Measured on the eight private towers: joints whole 4 122 → 4 123 (13
     gained, 12 lost) at 1.3 % less processor time — **off by default**
     (open question 65: a run guard for the seat). 59 counted (1 196 ends
-    at most 10° off at 766 joints), not built yet.
+    at most 10° off at 766 joints), not built yet. **On by default since
+    2026-12-08, 58** (question 65: the plan's leak fixed, the run's guard
+    built; joints whole 4 122 → 4 135, none lost).
   - **57 and 61** — not built (counted: 2 joints and none).
   - **A speed part next (L35)**, before 41 (b) and 58 to 60: the run
     profiled first, the joints in detail kept in memory between rounds
