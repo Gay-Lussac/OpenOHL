@@ -164,7 +164,7 @@ impl TableKind {
                     }
                     let mut form =
                         SectionForm::of(model, key).ok_or_else(|| format!("no section {key}"))?;
-                    section_cells(&mut form, &c, model, case, key)?;
+                    section_cells(&mut form, &c, model, case, key, &mut out.targets)?;
                     let (what, cmd) = form.command(Some(stored))?;
                     // Its circuit's other sections take its name, phase and
                     // system (but those changed here by hand): listed to
@@ -258,7 +258,7 @@ impl TableKind {
                     let id = c.get(0).trim().to_owned();
                     let mut form = SectionForm::new_through(model, case, Vec::new(), None);
                     form.id = id.clone();
-                    section_cells(&mut form, &c, model, case, &id)?;
+                    section_cells(&mut form, &c, model, case, &id, &mut out.targets)?;
                     if form.display_temperature_c.is_some() || !form.display_cases.is_empty() {
                         out.display.push(id);
                     }
@@ -891,6 +891,7 @@ pub(super) fn section_cells(
     model: &Model,
     case: usize,
     name: &str,
+    targets: &mut Vec<TargetTyped>,
 ) -> Result<(), String> {
     let is_new = c.typed.is_none();
     form.cable = c.get(1).trim().to_owned();
@@ -1010,7 +1011,17 @@ pub(super) fn section_cells(
                 "{name}: give the value (kN or m) for the new condition"
             ));
         }
-        let value = num(&c.get(col("value")), &format!("{name} value"))?;
+        // The value with its unit in the cell (help review 2026-12-06,
+        // question 19): "32.5 kN", "1450 m"; none: the condition's.
+        let text = c.get(col("value"));
+        let (number, unit) = match text.trim().strip_suffix("kN") {
+            Some(n) => (n.to_owned(), Some("kN")),
+            None => match text.trim().strip_suffix('m') {
+                Some(n) => (n.to_owned(), Some("m")),
+                None => (text.to_string(), None),
+            },
+        };
+        let value = num(&number, &format!("{name} value"))?;
         // The condition the value holds in: "…, after creep" / "…, after
         // load" (none: initial).
         let (condition, held) = [ohl_line::StrungAt::Creep, ohl_line::StrungAt::Load]
@@ -1020,6 +1031,18 @@ pub(super) fn section_cells(
                 Some((rest.trim_end_matches([',', ' ']).to_owned(), h))
             })
             .unwrap_or((condition, ohl_line::StrungAt::Initial));
+        let wanted = if condition == "tension" { "kN" } else { "m" };
+        if unit.is_some_and(|u| u != wanted) {
+            return Err(format!(
+                "{name} value: \"{}\" — a {} is given in {wanted}",
+                text.trim(),
+                if condition == "tension" {
+                    "tension"
+                } else {
+                    "catenary constant or sag"
+                }
+            ));
+        }
         form.stringing = if condition == "tension" {
             Stringing::Tension {
                 condition: held,
@@ -1072,6 +1095,12 @@ pub(super) fn section_cells(
             let shown = model.section_case(&form.id, case);
             let weather = model.weather_of(shown, &form.id).ok_or("no weather case")?;
             reach_target(form, model, &weather, measure, target, name)?;
+            targets.push(TargetTyped {
+                section: form.id.clone(),
+                sag: matches!(measure, Measure::Sag),
+                target,
+                case: shown,
+            });
         }
     }
     Ok(())
@@ -1213,7 +1242,7 @@ pub(super) fn string_cells(
     if x.wind_area.is_nan() || x.wind_area < 0.0 {
         return Err(format!("{name} wind area: must be ≥ 0"));
     }
-    // Its limits (kept, not checked); a dimmed one (its insulator's)
+    // Its limits (checked by Checks › String checks); a dimmed one (its insulator's)
     // reads empty: not its own.
     let limit = |col: &str| {
         opt_num(

@@ -69,6 +69,19 @@ fn the_user_guide_has_a_section_for_every_page() {
         "explain",
         "drawing-a-region",
         "background-from-your-own-map-server",
+        // Each window's own section (the help review's batch V1, decided
+        // 2026-12-06: "Unless it's very critical go ahead with
+        // recommendations"): the anchors its User guide ↗ opens.
+        "connect-mode",
+        "the-connection",
+        "the-stop-the-server-window",
+        "the-invite-a-user-window",
+        "the-invitation-window",
+        "the-let-a-connection-go-window",
+        "the-change-a-setting-window",
+        "the-import-a-line-window",
+        "the-library-change-window",
+        "the-update-library-pins-window",
     ] {
         assert!(ohl_ui::tool_window::has_heading(&guide, anchor), "{anchor}");
     }

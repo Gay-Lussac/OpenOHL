@@ -177,10 +177,10 @@ pub enum Act {
 pub const COVER_THICKNESS: f64 = 0.008;
 
 /// The manual's section the Continuous members window opens (page,
-/// anchor): the joint details, where Design › Continuous members… is
-/// explained.
-pub const CONTINUOUS_PAGE: (&str, &str) = ("user-guide/structure-app", CONTINUOUS_ANCHOR);
-const CONTINUOUS_ANCHOR: &str = "joint-details-towers";
+/// anchor): its own section of the Design page (help review Q3; before
+/// 2026-12-07 the whole Joint details section).
+pub const CONTINUOUS_PAGE: (&str, &str) = ("user-guide/structure-design", "continuous-members");
+const CONTINUOUS_ANCHOR: &str = CONTINUOUS_PAGE.1;
 
 /// A new gauge line offered by the bolt tools, waiting for the user.
 pub type Offer = Act;

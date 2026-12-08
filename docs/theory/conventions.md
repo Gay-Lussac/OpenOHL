@@ -72,3 +72,44 @@ Every iterative method documented in this manual states its convergence criterio
 
   Across, a jumper takes the case's full pressure square to each of its pieces, as the spans do, pushed to the case's side of the line. **Conservative**, for the same reason as the spans: a wind along the line would blow a jumper across it out fully. With a direction: each piece the one wind's part normal to it ([Wind on the line](wind.md#strings-objects-spacers-jumpers-posts)).
 - **Structure loads** are given in the line's axes (x, y, z) and in the structure's axes: transverse, longitudinal (ahead) and vertical (down) — see [Load cases](../user-guide/loads.md).
+
+## A bundle's subconductors
+
+*Built, in active development (not approved yet).* A section (or a
+jumper) of **n** subconductors **s** apart — the Sections table's
+*Bundle*, *Spacing [m]* and *Bundle angle [°]*
+([Tables](../user-guide/tables.md#the-sections-table)) — has them on a
+circle about its centre line, in the plane across the wire, with
+coordinates (across, up): across to the right looking ahead, up away
+from the ground (`ohl_line::Bundle::offsets`):
+
+\\[ R = \frac{s}{2\sin(\pi/n)}, \qquad
+\phi_k = -\frac{\pi}{2} + \delta_n + \theta + \frac{2\pi k}{n}, \qquad
+(\text{across}_k, \text{up}_k) = R\,(\cos\phi_k, \sin\phi_k),\quad k = 0 \ldots n-1 \\]
+
+with \\( \delta_n = 0 \\) for an odd **n** (one subconductor at the
+bottom: a triple bundle two side by side above one) and
+\\( \delta_n = \pi/n \\) for an even **n** (a flat bottom and top: a twin
+bundle level, a quad bundle square), and \\( \theta \\) the bundle angle,
+counter-clockwise looking ahead (0 by default: the two highest
+subconductors level). A single wire, or a bundle without a spacing, is
+one wire at the centre.
+
+![A phase's cross-section looking ahead: a twin bundle level, a triple bundle with two above one, a quad bundle square, and a quad bundle turned 20 degrees counter-clockwise](../images/tables/bundle-angle.svg)
+
+The centre line is the wire solved (the bundle's weight, ice and wind
+carried by one wire, [On a bundle](line-objects.md#on-a-bundle)); the
+subconductors are placed about it. They are drawn so in every view and
+plan, and taken one by one by the calculations that need where each
+hangs — the magnetic field, the conductor surface gradient — while the
+electric field's charges take the bundle as [one equivalent
+wire](electric-field.md#a-bundle-as-one-equivalent-wire), which the
+angle does not change.
+
+**Simplification:** the subconductors keep their places on the circle
+in every weather case: the bundle neither twists nor deforms between
+its spacers (the angle is the same along the whole section). Real
+bundles turn a little under unequal ice or wind on their subconductors.
+The error goes either way and moves a subconductor along its circle
+only, never farther than **R** from the wire solved. Exact: the
+bundle's twist solved between its spacers.

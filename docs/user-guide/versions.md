@@ -207,15 +207,10 @@ copy reconnects.
 In the desktop app the same is **Versions › Offline copy**: **Export line
 as bundle…** writes the committed revisions of the line you work on to a
 file (uncommitted changes are not in it: commit first), and **Import
-bundle…** reads one. The files are the same as the command line's, so
-either side reads the other's. The import asks for the name of the project
-line the bundle ends on here — a new name makes a new line, the name of an
-existing line moves that line forward — and reports what was added in a
-small window. The line you work on is never moved by an import: when the
-bundle carries it, another name is proposed; take its changes afterwards
-with **Versions › Bring in changes…**. In a project joined on a server the
-import is greyed out: the bundle is imported into the server's project file
-with `ohl project bundle`, then everyone has it.
+bundle…** reads one (every control of its window:
+[The Import bundle window](offline-working-set.md#the-import-bundle-window)).
+The files are the same as the command line's, so either side reads the
+other's.
 
 ## In the desktop app
 

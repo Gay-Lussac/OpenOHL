@@ -145,6 +145,50 @@ Each section is sagged alone: sections sharing an assembly or joined by spacers 
 
 *Validation:* `saglim-001…002` (`benchmarks/sagtension/sag-to-limits.toml`): against an independent bisection on the elastic span by quadrature (25 347 N where an ice rule governs, to the newton; the usages to 10⁻⁶), and \\( H = C\\,w \\) by hand where a catenary-constant rule governs.
 
+### A target typed in the Sections table
+
+*Built, in active development (not approved yet).* In the Sections
+table ([Tables](../user-guide/tables.md#the-sections-table)) one number
+typed in **H [kN]** (the horizontal tension of the section's first span)
+or **Max sag [m]** (the largest sag of its spans) is a **target**: on
+Apply the section's stringing value — its tension, catenary constant or
+sag, in the condition it is given in — is changed until that result
+equals the target in the weather of the section's first display case
+(the case shown when it has none; in *Each section's own case*, its own
+conditions). Let \\( m(v) \\) be the result for a stringing value
+\\( v \\): the section solved on its own with its strings and its
+objects (marker balls…), by its own calculation. A tension or constant
+raises \\( H \\) and lowers the sag; a sag the other way round, so
+\\( m \\) is monotonic in \\( v \\). Starting from the value it had,
+\\( v_0 \\):
+
+\\[ m(v) = m^*, \qquad v \in [v_0/1.5,\ 1.5\,v_0] \text{ widened by halving / doubling} \\]
+
+bracketed (at most 30 widenings; beyond them "no condition gives" the
+target and nothing changes) and bisected to \\( 10^{-6} \\) relative
+(exit clause 60 steps, each one solve of the section). The value found
+is rounded to 1 N (a tension; a constant to 1 m) or 1 mm (a sag). A
+section clipped in, or a target of 0 or less, is refused with the
+reason.
+
+**Simplification:** the section is solved alone (one section with its
+own strings, objects and calculation), not with the sections it shares
+strings or spacers with nor with flexible structures (calculation
+levels 3–4): where the line is solved together, the value shown after
+Apply may differ a little from the target. Type it again to come
+closer. After Apply the message says so (decided 2026-12-07): where the
+line's solve gives a value other than the target beyond the table's
+rounding (0.01 kN, 1 mm), it names the section, the value reached, the
+target and why.
+
+**Not a conservative result by itself:** a target is a design choice,
+like [sagging to limits](#sag-to-limits-on-the-line): check the
+clearances, the tensions and the structure loads after it.
+
+*Validation:* the application's test
+`sections_get_a_target_sag_in_their_display_case` (a sag of 12 m typed in the
+first display case is reached to 1 cm).
+
 ## Weather loads
 
 Radial ice of thickness \\( t \\) and density \\( \rho_i \\) on diameter \\( d \\): \\( w_i = \rho_i g \frac{\pi}{4}[(d+2t)^2 - d^2] \\). Wind pressure \\( q \\) on the iced diameter: \\( w_h = q(d + 2t) \\). Resultant \\( \sqrt{(w_c + w_i)^2 + w_h^2} \\), in a plane swung by \\( \arctan(w_h / w_v) \\). Sag-tension uses the resultant in the span plane (exact for level spans).

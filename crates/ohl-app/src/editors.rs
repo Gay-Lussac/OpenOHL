@@ -647,8 +647,9 @@ impl Form {
     /// The manual's section of this window (page, anchor): an object's
     /// window opened by Edit (or Properties) its own subsection of the
     /// Edit tool, where its every field is explained (help pages' pattern
-    /// § 1: the section a window opens describes that window); a new
-    /// object's window its tool's section.
+    /// § 1: the section a window opens describes that window), a LiDAR
+    /// point's the LiDAR page's section on editing points; a new object's
+    /// window its tool's section.
     pub fn guide(&self) -> (String, String) {
         let edit = |anchor: &str| ("user-guide/tools-general".to_owned(), anchor.to_owned());
         match self {
@@ -660,7 +661,10 @@ impl Form {
             Form::Alignment(_) => edit(EDIT_GUIDE[3].1),
             Form::Span(f) if f.editing.is_some() => edit(EDIT_GUIDE[4].1),
             Form::Spacer(_) => edit(EDIT_GUIDE[5].1),
-            Form::Points(_) => edit(EDIT_GUIDE[6].1),
+            Form::Points(_) => {
+                let (page, anchor) = EDIT_GUIDE[6];
+                (page.to_owned(), anchor.to_owned())
+            }
             _ => crate::tool_ui::guide(self.intro().2),
         }
     }
@@ -777,7 +781,10 @@ impl Form {
 
 /// The Edit tool's subsections of the objects' windows (page, anchor),
 /// in [`Form::guide`]'s order: a string's, a section's, a jumper's, an
-/// alignment point's, a span point's, a spacer's, a LiDAR point's.
+/// alignment point's, a span point's, a spacer's, a LiDAR point's (the
+/// LiDAR page's *Editing LiDAR points*, where one point and several are
+/// explained in full: the window's one help entry, help review question
+/// 15).
 pub(crate) const EDIT_GUIDE: [(&str, &str); 7] = [
     ("user-guide/tools-general", "edit-on-a-string"),
     ("user-guide/tools-general", "edit-on-a-section-a-span"),
@@ -785,7 +792,7 @@ pub(crate) const EDIT_GUIDE: [(&str, &str); 7] = [
     ("user-guide/tools-general", "edit-on-an-alignment-point"),
     ("user-guide/tools-general", "edit-on-a-span-point"),
     ("user-guide/tools-general", "edit-on-a-spacer"),
-    ("user-guide/tools-general", "edit-on-a-lidar-point"),
+    crate::lidar_edit::HELP,
 ];
 
 /// What a post insulator is (the Add post insulator window's help).
@@ -857,7 +864,7 @@ pub(crate) fn optional_value(
     changed
 }
 
-/// A string's limits (kept, shown, not checked by OpenOHL): the tension
+/// A string's limits (kept, shown, checked by Checks › String checks): the tension
 /// it is rated for and the swings it may take, each optional. Whether one
 /// changed.
 pub(crate) fn limits_ui(ui: &mut egui::Ui, l: &mut ohl_line::StringLimits) -> bool {

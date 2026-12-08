@@ -1,0 +1,551 @@
+# Tables
+
+*Built, in active development (not approved yet).* OHL-Design shows the
+line one object per row in sixteen tables: structures, strings and their
+library, sections, jumpers, the objects on the spans, the electrical
+systems and circuits, the routes and alignments, the weather cases. This
+page explains every table for a line designer: what it holds, every
+column with its unit, what an empty cell means, what you may type and
+what changes in the results when you do. Each table's **Title table:
+user guide ↗** above it opens its own section here (the Weather cases
+table: [its own page](weather-cases-window.md)), its **theory ↗** the
+calculation behind its values.
+
+| Table | Menu | Section |
+|---|---|---|
+| Structures, Strings, String library, String shapes | Line › Structures | [Structures](#the-structures-table), [Strings](#the-strings-table), [String library](#the-string-library-table), [String shapes](#the-string-shapes-table) |
+| Sections, Jumpers, Span points and loads, Point and spread load types, Spacers, Electrical systems, Conductor paths, Circuits | Line › Sections | [Sections](#the-sections-table), [Jumpers](#the-jumpers-table), [Span points and loads](#the-span-points-and-loads-table), [Point and spread load types](#the-point-and-spread-load-types-table), [Spacers](#the-spacers-table), [Electrical systems](#the-electrical-systems-table), [Conductor paths](#the-conductor-paths-table), [Circuits](#the-circuits-table) |
+| Routes, Alignments, Alignment points | Line › Terrain | [Routes](#the-routes-table), [Alignments](#the-alignments-table), [Alignment points](#the-alignment-points-table) |
+| Weather cases | Line › Criteria › Weather cases | [The Weather cases table](#the-weather-cases-table) |
+
+The menus' entries are named *Structures table*, *Sections table* and so
+on; each can be put on the quick bar.
+
+## Working in a table
+
+![The Structures table of the example line: above it the filter, + Add row, Apply 0 changes, Revert, the number of rows and Structures table: user guide ↗ and theory ↗; below, the headers with their units and one row per structure, each with ⤴ and 🗑 at its left](../images/tables/structures.png)
+
+*A table as it opens: a page of a floating window (several tables are
+tabs of one window), the bar above it, the headers, one row per object.*
+
+Every table works the same way. Its controls, top to bottom:
+
+| Control | What it does |
+|---|---|
+| a note in orange above the bar | **Route *r* worked on: its rows only** when View › Work on route limits the project to one route (the libraries, routes, weather cases and load types are always whole); the Routes table also lists a route whose results are out of date. |
+| **filter** | Keeps the rows with the text typed in any cell (case ignored). |
+| **+ Add row** | A new object, typed in a green row at the bottom (pending until Apply). Greyed where rows come from elsewhere: spacers (Add string between two span points), span points and loads (the Add on span tool), conductor paths (the connections), and in a read-only project. |
+| **Apply *n* changes** | Every change pending in the table as **one command** (one undo, ⌘Z), through the same checks as the editor windows. A cell that does not read is named, in red under the bar, and nothing is applied. Weather cases are written to their file instead ([its page](weather-cases-window.md)). |
+| **Revert** | Drops every change pending. |
+| ***n* rows** | The number of rows (before the filter). |
+| **read-only** | The project cannot be edited (a read-only project, a working set without the right). |
+| ***Title* table: user guide ↗** | This page, at the table's section; why it did not open is shown under it. |
+| **theory ↗** | The theory of the values the table holds (tables whose values no calculation takes beyond their links here have none). |
+| a column's **header** | Click: sort by it (again: descending, again: unsorted). Numbers sort by value, text in natural order (sec2 before sec10). Hover: what the column holds, as on this page. |
+| **⤴** (first button of a row) | Selects the row's object and brings the views to it (a weather case: shows it). Right-click on a structure's: **Replace structure…**, **Open … in OHL-Structure…**, **Cross-section here**; on an alignment's: **Reverse this alignment**. |
+| **🗑** (second button) | Marks the row for deletion (struck through; click again to keep it); a new row's 🗑 removes it. In Conductor paths: **⬌** reverses the path instead. |
+| a cell | Typed in; a cell with a known set of values is a **dropdown** (wire types, systems, assemblies, status, condition, kind…); some are **tick lists** (display cases, routes, starts: several at once). A structure's **type** cell is a button opening the [Structure picker](structure-picker.md). A **colour** cell is drawn in its colour; its striped button opens the [Colour tool](colour-tool.md), whose **OK** writes the colour in the cell. |
+| **This also changes …**, **Apply all that**, **Cancel** | Shown when the changes reach further than the rows changed: a deletion taking other objects with it (a structure's sections and jumpers…), a section's circuit, phase or system going on the other sections of its conductor path. **Apply all that** confirms, **Cancel** goes back. |
+
+**How the cells read**
+
+- **Pending**: a changed cell turns yellow, a new row green, a row marked
+  for deletion is struck through; the page's tab shows * and does not
+  close while changes are pending.
+- **Defaults**: where an object leaves a value to its default, the value
+  used is shown **dimmed** (hover: default) — a jumper's bundle (its
+  section's), a section's system (from its conductor path), a string's
+  limits (its assembly's), a strain string's estimated weight. Applying
+  other changes leaves them unset; typing over one sets it on the object.
+- **Derived** columns (counts, lists, results) are dimmed and not typed.
+- **Renaming** a structure, section, jumper, system or route, or
+  relabelling a string, keeps its place, and what refers to it follows
+  (section points, jumper ends, tied alignment points, the sections'
+  system).
+- **Typed over several rows**: select cells and type; each row takes the
+  value (local conditions, local winds…).
+- **Descriptions**: structures, strings and wire points, sections,
+  jumpers, systems, alignments and points each have a free text, in the
+  tables' *Description* column and their windows; shown in italics in
+  Properties and next to the labels when Display options say so.
+- **Plugin columns** come after a table's own (Structures, Sections,
+  Conductor paths, Electrical systems, Jumpers, Alignments, Routes): a
+  check plugin's values kept with the objects, read by that plugin (not
+  set: its default, dimmed). Opened without the plugin, the column shows
+  *(unused)* and its values are kept as text ([Writing
+  plugins](../development/plugins.md#table-columns)).
+
+## The Structures table
+
+Line › Structures › **Structures table**: one row per structure — where
+it stands, what it is, the soil and earthing measured at it, its local
+conditions and the load cases it takes. The same values are in its
+[Add structure / Placement…](tools-structures.md#add-structure) window
+and its Properties.
+
+![The Structures table of the example line: id, type, extension, orientation, E, N, z, strings, sections, routes and description of seven structures](../images/tables/structures.png)
+
+![In plan, a structure's base at E and N and its cross-arm direction at the orientation counter-clockwise from east; from the side, its base height z above the datum](../images/tables/structure-place.svg)
+
+*What E, N, z and Orientation place: the base, and the direction of the
+structure's x axis (its cross-arms, to the right of the line).*
+
+| Column | Unit | Empty | Allowed | What it holds — and what changes |
+|---|---|---|---|---|
+| **Id** | — | refused | unique | Its name; renamed, its sections, jumpers, routes and tied points follow. |
+| **Type** | — | no type: its own points and strings | the library's structure types (the button opens the [Structure picker](structure-picker.md)) | Brings its attachment points, strings, wire points, body and loads; another type changes everything hung on it (on a strung structure use Replace structure, right-click on ⤴). |
+| **Extension** | — | none (the base type) | the type's extensions | A taller or shorter body: its points move up or down, so the wires' heights, sags and clearances. |
+| **Orientation [°]** | ° | 0 (east) | any | Its x axis (cross-arms, to the right of the line), counter-clockwise from east ([conventions](../theory/conventions.md#coordinate-conventions)): turns every point, string and wire point with it. |
+| **E [m]**, **N [m]** | m | refused | any | Its base in project coordinates: moves it, its wires and the spans next to it. |
+| **z [m]** | m | on the ground there (refused without ground) | any | Its base height: every point of it moves up or down by the change. |
+| **Strings** | — | — | derived | Its attachment points with strings (Strings table). |
+| **Sections** | — | — | derived | The sections through it. |
+| **Routes** | — | from the alignments it stands on (dimmed) | the line's routes (tick list) | The routes it is on — needed for a structure on no alignment (a crossing line); the route filters and profiles follow. |
+| **Description** | — | none | free text | |
+| **Soil ρ [Ω·m]** | Ω·m | not measured: the line's | more than 0 | The soil resistivity measured at it: the Line parameters take on each span the geometric mean of its two structures' ([theory](../theory/line-parameters.md#series-impedance)). |
+| **Earthing [Ω]** | Ω | the line's (Line parameters), else 10 Ω | more than 0 | Its footing resistance to remote earth: the Magnetic field leads the earth wires' current into the ground through it ([theory](../theory/magnetic-field.md#earth-wire-currents)). |
+| **Wind static** | — (factor) | 1 | 0 or more | Its **local condition** for strength: the factor on the weather cases' wind on its spans' wires (structure loads, string checks, wire tensions, ice shedding, galloping) and on its own body, with *Use local conditions* ticked or a load case's own; a span takes the worst (or the mean) of its two structures' ([Local conditions](weather.md#local-conditions), [theory](../theory/structure-loads.md#local-conditions)). |
+| **Wind clearance** | — (factor) | 1 | 0 or more | The factor on the wind for clearances: the swing of the wires, strings and jumpers on its spans in the clearance checks, with *Use local conditions* ticked ([theory](../theory/wirefe.md#local-ice-and-local-conditions)). |
+| **Wire ice** | — (factor) | 1 | 0 or more | The factor on the weather cases' ice (and wet snow) on its spans' wires, in every check with *Use local conditions* ticked. |
+| **Structure ice [mm]** | mm | none | 0 or more | Ice on its members, taken by the load cases giving the structures their local ice ([theory](../theory/structure-loads.md#ice-and-snow-on-the-structures)). |
+| **Snow s_k [kN/m²]** | kN/m² | from *Snow h0* if given, else none | 0 or more | The snow on the ground there, for the load cases with snow on the structures. |
+| **Snow h0 [m]** | m | none | a number | Its reference altitude h₀ (SIA 261, 5.2.6, Annex D): with no s_k given, s_k = [1 + (h₀/350)²] · 0.4 kN/m², at least 0.9 kN/m² (SIA 261 (10); [theory](../theory/structure-loads.md#ice-and-snow-on-the-structures)). |
+| **Wind study [Pa]** | Pa | none | above 0 | A wind study's pressure at this structure: Internal clearances with *Use local conditions* ticked checks the wind study's cases at it, raised to the check's least ([theory](../theory/internal-clearances.md#wind-study-at-a-structure)). |
+| **Load cases** | — | — | derived | Its structure groups and the load cases they give it (*no group: every case*; *none: takes no load case* — no loads and no structure check for it, said in the results; ⚠ a case not in the library): set in [Load cases per group](load-cases-per-group.md). |
+
+The local conditions do nothing until a check ticks *Use local
+conditions* (or a load case asks for them); then they change that
+check's wind and ice on the spans next to the structure only.
+
+## The Strings table
+
+Line › Structures › **Strings table**: one row per string (the
+attachments of the structures and what hangs on them). The same values
+as [Edit on a string](tools-general.md#edit-on-a-string).
+
+![The Strings table of the example line: structure, string, from, to, sets, length, weight, library label, compression, clamp, wind area and limits of each string](../images/tables/strings.png)
+
+![A suspension string from its top to its wire point, its length between them; a strain string at a dead end lined up with its conductor; a string swung by the wind, its swing from straight down](../images/tables/string-parts.svg)
+
+*From, To, the clamp and the swing limits.*
+
+| Column | Unit | Empty | Allowed | What it holds — and what changes |
+|---|---|---|---|---|
+| **Structure** | — | refused | the line's structures; typed in new rows only | The structure it hangs on. |
+| **String** | — | refused | unique on the structure | Its label; renumbered, the sections on it follow. |
+| **From** | — | refused | a point of the structure, or another string's wire point | Its top. Another top keeps its length: its wire point, and what hangs below it, moves. |
+| **To** | — | refused | a wire point name | Its wire point; one another string ends at already makes two strings to one wire point (a V). |
+| **Sets** | — | — | derived | The sets (wire ends) on it and the strings joined to it. |
+| **Length [m]** | m | — | derived | From its top to its wire point (change it with a library label, or in the string's window). |
+| **Weight [N]** | N | 0 (a strain string without one: estimated from its position, dimmed) | any | Its own weight, half at each end ([theory](../theory/wirefe.md#truss-elements)): heavier, its wire point hangs lower and swings less. |
+| **Library label** | — | its own values (a label is given when applied) | the [String library](#the-string-library-table)'s labels | Its entry in the library: weight, wind area and stiffness come from there. |
+| **Compression [N]** | N | tension only | 0 or more | The compression it may take: it then acts both ways and a larger one is **flagged**, not limited ([theory](../theory/wirefe.md#truss-elements)). |
+| **Clamp** | — | suspension (shown dimmed as strain where a section ends at its set: so it is solved) | suspension, strain | **Suspension**: the wire runs through, the string hangs and swings; **strain**: a dead end, lined up with its conductor ([theory](../theory/wirefe.md#sections-sagging-and-clamping)). |
+| **Wind area [m²]** | m² | its assembly's, if any | 0 or more | The area the wind blows on, half at each end ([wind](../theory/wind.md#strings-objects-spacers-jumpers-posts)): larger, more swing. |
+| **Max load [N]** | N | not given (its assembly's, dimmed) | above 0 | The tension it is rated for: compared with its axial force by **Checks › [String checks](string-checks.md)** ([theory](../theory/string-checks.md#load)). |
+| **Max swing [°]** | ° | not given (its assembly's, dimmed) | 0 – 180 | The swing from straight down it may take, any direction: checked by **Checks › [String checks](string-checks.md)** ([theory](../theory/string-checks.md#swing)). |
+| **Max across [°]** | ° | not given (its assembly's, dimmed) | 0 – 180 | The swing across the line, either side: checked by String checks. |
+| **Max along [°]** | ° | not given (its assembly's, dimmed) | 0 – 180 | The swing along the line, either way: checked by String checks. |
+| **Sections** | — | — | derived | The sections through its wire points. |
+| **Description** | — | none | free text | |
+
+A string's direction and counterweight, its wire point's set and a post
+insulator's fields are in its window ([Edit on a
+string](tools-general.md#edit-on-a-string)).
+
+## The String library table
+
+Line › Structures › **String library table**: the insulator assemblies
+strings are labelled with, and how many strings use each. An entry
+changed changes **every string with its label** (a new length moves their
+wire points); a used entry deleted is confirmed first, and its strings
+keep its values under a matching or new label. See [Insulator
+assemblies](structure-library.md#insulator-assemblies-ohli) and [Library
+labels](structure-library.md#library-labels-every-string-in-the-library).
+**String builder…** above the table opens the [String
+builder](string-builder.md) on an assembly (its shapes with a preview).
+
+![The String library table: label, name, kind, length, weight, wind area, stiffness, half width and the limits of each assembly](../images/tables/insulators.png)
+
+| Column | Unit | Empty | Allowed | What it holds — and what changes |
+|---|---|---|---|---|
+| **Label** | — | refused | unique; typed in new rows only | The label strings carry. |
+| **Name** | — | none | free text | What it is. |
+| **Kind** | — | refused | suspension, strain, two strings, post | One string; a dead end; two strings to one wire point (`legs = 2`); a post insulator standing on its point ([post insulators](../theory/post-insulators.md)). |
+| **Length [m]** | m | refused | above 0, below 50 | Top to wire point (a post: its height): its strings take it, their wire points move — heights, sags and clearances follow. |
+| **Weight [N]** | N | refused | 0 or more | The whole assembly (two strings: shared). |
+| **Wind area [m²]** | m² | refused | 0 or more | The area the wind blows on: more swing. |
+| **Stiffness [N]** | N | refused | above 0 | Axial stiffness EA ([truss element](../theory/wirefe.md#truss-elements); new strings' default: [Default values](default-values.md#insulator)). |
+| **Half width [m]** | m | none (needed for two strings) | above 0, shorter than the length; two strings only | From the centre to each one's top. |
+| **Max load [N]** | N | not given | above 0 | The tension it is rated for (two strings: each one's); its strings take it unless they give their own; checked by [String checks](string-checks.md) ([theory](../theory/string-checks.md#load)). |
+| **Max swing [°]**, **Max across [°]**, **Max along [°]** | ° | not given | 0 – 180; none on a post | The swing limits its strings take unless they give their own ([theory](../theory/string-checks.md#swing)). |
+| **Source** | — | none | free text | Where its values come from (a data sheet). |
+| **Used** | — | — | derived | Strings with this label (the structures' own and their types'). |
+| **Swing across**, **Swing along** | — | free | free, blocked | Whether its shapes (String shapes) turn with the string's swing across / along the line; blocked: they keep their still-air angle in the internal clearances ([theory](../theory/internal-clearances.md#placing-the-volumes-on-a-solved-string)). |
+| **Twist** | — | free | free, blocked | About the string's axis: free, its shapes' across axis is across the conductor at the wire point; blocked: the structure's. |
+| **Strings** | — | 1 | 1 – 4 | Several strings in one assembly: the line's string stands for all of them, on their middle; each carries a copy of its shapes (a shared one: once). |
+| **Arrangement** | — | across | across, along, triangle | How several strings stand: side by side across the line, one behind the other, three in a triangle. |
+| **Spacing [m]** | m | one string | above 0 | Between the strings' axes. |
+| **Shapes** | — | — | derived | Its shapes (String shapes table). |
+| **Cantilever [N]** | N | not given | above 0; a post only | A post's rated load across it at its top ([its ratings](../theory/post-insulators.md#its-ratings-checked)). |
+| **Compression [N]** | N | not given | above 0; a post only | A post's rated load in compression along it. |
+
+## The String shapes table
+
+Line › Structures › **String shapes table**: one row per shape on an
+insulator assembly — the clamp, yoke, horns and grading rings the
+internal clearances measure to. Every string with the assembly's label
+carries them; each Apply writes the assemblies changed (one undo).
+**String builder…** opens the [String builder](string-builder.md) on an
+assembly, with presets and a preview. See [Volumes on the
+strings](structure-library.md#volumes-on-the-strings).
+
+![The String shapes table: the clamp, a grading ring and a horn of the suspension assembly, each with its kind, state, place along the string and sizes](../images/tables/string_shapes.png)
+
+![A string from its top (0) to its wire point (1): a shape at 0.4 of its length, a horn offset across, a grading ring with its outer diameter, the clamp at the wire point, and a cone with its two diameters](../images/tables/string-shapes.svg)
+
+*At, the sizes and the offsets of the shapes.*
+
+| Column | Unit | Empty | Allowed | What it holds — and what changes |
+|---|---|---|---|---|
+| **Library label** | — | refused | the String library's labels; typed in new rows only | The assembly carrying it. |
+| **Shape** | — | refused | unique on the assembly | Its name; a line's string may override a shape by name. |
+| **Kind** | — | refused | sphere, cylinder, box, cone, torus | Its form. |
+| **State** | — | refused | grounded, electrified, insulated | **Grounded**: at the structure's potential (top fittings, a tower-side horn); **electrified**: at the line's (the clamp, a line-side horn, a ring, the yoke); **insulated**: the insulator itself, drawn, no clearance target. The internal clearances measure from the electrified shapes to the grounded parts ([theory](../theory/internal-clearances.md#placing-the-volumes-on-a-solved-string)). |
+| **At** | — or m | refused | 0 – 1, or metres with m (`0.3 m`) | Its centre along the string from its top: a fraction of the length (0 the top, 1 the wire point) or metres. |
+| **Diameter [m]** | m | 0 | 0 or more | Sphere, cylinder; a cone's at its end nearer the top; a torus's outer diameter. |
+| **End diameter [m]** | m | 0 (a point) | 0 or more | A cone's at its end nearer the wire point. |
+| **Length [m]** | m | 0 | 0 or more | Along the string's axis: cylinder, cone, box. |
+| **Width [m]**, **Depth [m]** | m | 0 | 0 or more | A box's across and along. |
+| **Tube [m]** | m | 0 | less than half the diameter | A torus's tube diameter. |
+| **Offset across [m]**, **Offset along [m]** | m | 0 | any | Its centre off the string's axis (an arcing horn beside it). |
+| **Shared** | — | no | yes, no | Yes: one for an assembly of several strings, on its axis (a yoke plate); else one on each string. |
+
+A larger electrified shape, or one nearer the structure, makes the
+internal clearances smaller; a shape changed changes every structure
+whose strings carry the assembly.
+
+## The Sections table
+
+Line › Sections › **Sections table**: one row per section — its wire,
+circuit and system, its bundle, how it is strung, where it is drawn and
+the results in its display cases. The same values as [Edit on a
+section](tools-general.md#edit-on-a-section-a-span).
+
+![The Sections table of the example line: id, cable, circuit, phase, system, bundle, spacing, bundle angle, status, condition, value and temperature of three sections](../images/tables/sections.png)
+
+![A phase's cross-section looking ahead: a twin bundle level, a triple bundle with two above one, a quad bundle square, and a quad bundle turned 20 degrees counter-clockwise](../images/tables/bundle-angle.svg)
+
+*Bundle, Spacing and Bundle angle.*
+
+| Column | Unit | Empty | Allowed | What it holds — and what changes |
+|---|---|---|---|---|
+| **Id** | — | refused | unique | Its name. |
+| **Cable** | — | refused | the wire library's types | Its wire: weight, diameter, modulus, expansion, creep, strength — every sag, tension and load. |
+| **Circuit** | — | none | free text | The circuit name, the same on every section of its conductor path (the others follow, confirmed). |
+| **Phase** | — | none | free text | Its phase label (L1, L2…), for the fields, the line parameters and the rules between circuits. |
+| **System** | — | from the jumpers, or earthed (dimmed) | the line's electrical systems | Its voltage and currents for the fields and electrical clearances; the whole conductor path takes it. |
+| **Bundle** | — | refused | 1 – 8 | Subconductors: more weight, ice and wind (sags and loads), another surface gradient and fields ([On a bundle](../theory/line-objects.md#on-a-bundle)). |
+| **Spacing [m]** | m | kept | above 0 | Between neighbouring subconductors. |
+| **Bundle angle [°]** | ° | 0: the two highest subconductors level | any | The bundle turned counter-clockwise looking ahead (drawing above): moves the subconductors about the wire, as drawn and as the magnetic field and the surface gradient take them ([theory](../theory/conventions.md#a-bundles-subconductors)). |
+| **Status** | — | refused | in the blocks, clipped in | **In the blocks**: the wire rolls over the suspension clamps; **clipped in**: each span keeps its unstressed length, worked out from the condition on Apply ([theory](../theory/wirefe.md#sections-sagging-and-clamping)). |
+| **Condition** | — | refused (in the blocks) | tension · catenary constant · sag, ruling span · sag, span *N*; clipped in: *N* lengths; add `, after creep` or `, after load` | What the stringing gives ([Tension criteria](../theory/sagtension.md#tension-criteria)); after creep or load the initial stringing is worked back from it and is higher ([theory](../theory/sagtension.md#stringing-given-at-a-final-condition)). Changing it needs its value. |
+| **Value** | kN for a tension, m for a sag or catenary constant — in the cell (`32.50 kN`, `1450.0 m`) | refused (clipped in: empty) | above 0 | The tension, the sag or the constant: higher tension, smaller sags, more ground clearance, higher loads. Typed without a unit: the condition's; with the other unit (`8 kN` for a sag): refused, the message says which. |
+| **Temp [°C]** | °C | refused | any | The temperature of the condition (or of the clipped lengths). |
+| **Points** | — | refused | `structure set`, at least two, separated by commas | Its strings in line order: typed, it is strung again through them. |
+| **Display cases** | — | the case shown | the weather cases (tick list; typed: names separated by `;`) | The cases it is drawn in, in every view; the first gives its own conditions in *Each section's own case*, the others are drawn beside it. Saved with the line. |
+| **Display [°C]** | °C | its first display case's temperature | any | Its conductor temperature for display (e.g. at the time of a scan), in its own conditions; still air without ice when the case has none ([theory](../theory/structure-flexibility.md#each-section-in-its-own-case)). |
+| **H [kN]** | kN | — | above 0 (a target) | Horizontal tension of its first span in each display case (`12.31 / 9.87`; *above RTS* where a span exceeds the wire's rated strength at its most tensioned support). One number typed is a **target** in the first display case: the condition giving it is found for the section alone; where the line's solve (shared strings or spacers, flexible structures) gives another value beyond the rounding, the message after Apply says the value reached ([theory](../theory/sagtension.md#a-target-typed-in-the-sections-table)). |
+| **Max sag [m]** | m | — | above 0 (a target) | The largest sag of its spans in each display case; one number typed: a target, as H. |
+| **Calculation** | — | Initial, FE | Initial, Creep, Load, Max Sag; RS or FE (`Creep RS`) | The wire condition it is solved in and the method ([Calculations](line-file.md#calculations-condition-and-method)); Creep and Load use Line › Criteria › Creep-Stretch. |
+| **Colour** | — | its phase's (dimmed) | `#rrggbb` | Display colour; every section of its conductor path takes it. |
+| **Description** | — | none | free text | |
+| **Local winds** | — | the case's wind everywhere | spans and factors: `2–4: 1.2; 6: 0.7` | Spans whose wind is the case's times a factor, in every case with wind ([Local winds per span](weather.md#local-winds-per-span), [theory](../theory/wirefe.md#local-winds-per-span)). |
+| **Local ice** | — | the case's ice | as Local winds (`3: 1.5`) | Spans whose ice (and wet snow) is the case's times a factor ([theory](../theory/wirefe.md#local-ice-and-local-conditions)). |
+
+Points and local winds (or ice) are changed one after the other: the
+spans the factors name are those of the points as they are.
+
+## The Jumpers table
+
+Line › Sections › **Jumpers table**: one row per jumper. The same values
+as [Edit on a jumper](tools-general.md#edit-on-a-jumper), whose window
+also holds its suspension strings.
+
+![The Jumpers table of the example line: id, from, to, cable, length, sag, temperature, bundle, spacing, EI, EI factor and the exit angle at its from end (the rest to the right)](../images/tables/jumpers.png)
+
+![A jumper between two strain strings at an angle structure, leaving each clamp at its angle from the strain string's line turned towards the load, its sag below its ends](../images/tables/jumper-angles.svg)
+
+*Angle from, Angle to and Sag.*
+
+| Column | Unit | Empty | Allowed | What it holds — and what changes |
+|---|---|---|---|---|
+| **Id** | — | refused | unique | Its name. |
+| **From**, **To** | — | refused | `structure set` (`T3 2`), or a tap: `tap S1 P4` (a span point), `tap J2 K` (a point of a jumper) | Its two ends. |
+| **Cable** | — | new rows: the section's at *From* | the wire library's types | Its wire: the loop's weight and stiffness. |
+| **Length [m]** | m | give a sag | any (shorter than its ends' distance it cannot hang) | Its cut length ([clamped jumper](../theory/jumpers.md#clamped-jumper-an-elastic-rod)): longer, it hangs lower — less clearance below, more to the structure above. |
+| **Sag [m]** | m | give a length | above 0 | Its sag in still air, cut to that once ([theory](../theory/jumpers.md#cutting-a-jumper-given-by-its-sag)). |
+| **Temp [°C]** | °C | 20 | any | The temperature of the length or sag: in every weather case it lengthens and shortens with the temperature like the line's wires. |
+| **Bundle** | — | its section's (dimmed) | 1 – 8 | Its own subconductors. |
+| **Spacing [m]** | m | its section's (dimmed) | above 0 | Its subconductor spacing. |
+| **EI [N·m²]** | N·m² | estimated from the wire with the factor (dimmed) | 0 or more (0: hinged ends) | Its bending stiffness: stiffer, a rounder loop that sags less between its clamps ([theory](../theory/jumpers.md#clamped-jumper-an-elastic-rod); 0: [one catenary element](../theory/jumpers.md#hinged-jumper-one-catenary-element)). |
+| **EI factor** | — | 0.2 (the project's) | 0.01 – 1 | The estimated EI as this share of the wire's solid-bar stiffness ([default](default-values.md#jumper)). |
+| **Angle from [°]**, **Angle to [°]** | ° | 30 (the project's) | any (0 – 45 usual; 0: along the string) | The angle it leaves each clamp at, from the strain string's line, turned towards the load (drawing above): larger, steeper out of the clamps, a deeper loop, other clearances to the structure. |
+| **Rigid** | — | no | yes, no | Yes: a tube or bar, straight between its clamps, no length or sag ([theory](../theory/jumpers.md#rigid-jumpers)). |
+| **Helping strings** | — | — | derived | The suspension strings holding it: structure, wire point, where along, clamp length (edited in its window; [theory](../theory/jumpers.md#support-clamps-a-rod-with-rigid-pieces)). |
+| **Description** | — | none | free text | |
+
+## The Span points and loads table
+
+Line › Sections › **Span points and loads table**: one row per point on
+the sections' spans and on the jumpers, and one per spread load. Points
+and spreads are added with the [Add on span](tools-wires.md#add-on-span)
+tool (+ Add row is greyed); their values are typed here. Deleting a
+point deletes the spacers clamped and the jumpers hanging on it, and the
+spreads ending on it (confirmed).
+
+![The Span points and loads table of the example: the spacer's two points, a body, a marker ball and a spread with its two points, each with its section, span, kind, label, place and load](../images/tables/span_objects.png)
+
+![A span from its back structure to the next: a point at 0.25 of the span, a marker ball at 120 m with its load in N, and a spread from its start point to its end point with its load in N/m](../images/tables/span-point-at.svg)
+
+*At, End and Load.*
+
+| Column | Unit | Empty | Allowed | What it holds — and what changes |
+|---|---|---|---|---|
+| **On** | — | — | derived | Its section, or its jumper. |
+| **Span** | — | — | derived | The span of the section (1 = first; — on a jumper). |
+| **Kind** | — | — | derived | A bare point; a point with its object (body, tap clamp, spacer clamp or clamp, with its library type); or a spread. |
+| **Label** | — | refused | unique on the section (jumper) | A point's: relabelled, its spreads, spacers and taps follow. |
+| **At** | —, m or `st.` m | refused | on a span: `0.25` (fraction 0 – 1), `120 m` (from the back structure), `st. 1520 m` (a station on its alignment; one in a gap of the equations is refused); on a jumper: `0.25`, `3 m along`, `2.5 m` (from its *From* clamp); a spread: its first point | Where the object's weight, ice and wind act: the sag under it and the clearance there ([point loads](../theory/sagtension.md#point-and-distributed-loads), [FE](../theory/wirefe.md#point-loads-marker-balls-and-other-bodies)). |
+| **End** | — | — | a point of the same span | A spread's last point. |
+| **Load [N]** | N; a spread N/m | kept | 0 or more (a spread: any, downward positive) | An object's weight (one object's when on each subconductor); a spread's load per metre: more sag, more tension. |
+| **Shape** | — | point | point, sphere, cylinder, box, areas | An object's shape: the area the wind blows on and ice grows on ([wind](../theory/wind.md#strings-objects-spacers-jumpers-posts)). |
+| **Size 1 [m]** | m (areas: m²) | the shape's default: sphere 0.6, cylinder 0.25, box 0.3, areas 0.1 | 0 – 100 | Sphere and cylinder: diameter; box: along; areas: wind area. |
+| **Size 2 [m]** | m (areas: m²) | cylinder 0.6, box 0.2, areas 0.2 | 0 – 100 | Cylinder: length; box: across; areas: ice surface. |
+| **Size 3 [m]** | m | box 0.4 | 0 – 100 | A box's height. |
+| **Axis** | — | along | along, across, vertical | A cylinder's axis: along the wire, across the line, vertical. |
+| **Drag** | — | 1 | 0.01 – 5 | The drag coefficient on its wind area. |
+| **Load on** | — | bundle | bundle, each | On the whole bundle, or one on each subconductor (a spread's load, an object's weight, ice and wind; drawn on each; [On a bundle](../theory/line-objects.md#on-a-bundle)). |
+
+An object changed from its type has its own values (the type's name
+stays in *Kind*). The ranges are the [Add on span](tools-wires.md#add-on-span)
+window's.
+
+## The Point and spread load types table
+
+Line › Sections › **Point and spread load types table**: the templates
+shipped with OpenOHL and the project's own types, which the Add on span
+tool offers. A template changed (or a type added) is kept as the
+project's own, in the project's library file; the project's copy deleted
+brings the template back; a template itself stays.
+
+![The Point and spread load types table: the shipped templates — marker balls, a light, a bird diverter, a weight, a tap clamp, a spacer clamp, two spreads — with their kind, weight, shape and sizes](../images/tables/load_types.png)
+
+| Column | Unit | Empty | Allowed | What it holds — and what changes |
+|---|---|---|---|---|
+| **Id** | — | refused | unique; typed in new rows only | Its id. |
+| **Source** | — | — | derived | *template* (shipped) or *project* (its own; a template changed becomes one). |
+| **Name** | — | none | free text | The name shown in the Add on span tool. |
+| **Kind** | — | refused | body, tap clamp, spacer clamp, clamp, spread | A body hangs on the wire; a **tap clamp** is where a jumper starts; a **spacer clamp** an interphase spacer's end; a **clamp** either; a **spread** a load along the wire ([Tap clamp or spacer clamp](../theory/line-objects.md#tap-clamp-or-spacer-clamp)). |
+| **Weight [N]** | N | kept | 0 or more | A body's or clamp's weight (one object's when on each subconductor). |
+| **Shape** | — | point | point, sphere, cylinder, box, areas | As in Span points and loads. |
+| **Size 1 [m]**, **Size 2 [m]**, **Size 3 [m]** | m (areas: m²) | the shape's default, as in Span points and loads | 0 – 100 | As in Span points and loads. |
+| **Axis** | — | along | along, across, vertical | A cylinder's axis. |
+| **Drag** | — | 1 | 0.01 – 5 | Drag coefficient. |
+| **Clamp length [m]** | m | none (0) | 0 or more | A clamp's length along the wire: the wire is straight through it. |
+| **Load [N/m]** | N/m | refused (a spread) | any (downward positive) | A spread type's load. |
+| **Description** | — | none | free text | |
+| **Load on** | — | bundle | bundle, each | On the whole bundle or one on each subconductor (the tap and spacer clamp templates: each). |
+
+A type changed here changes new objects only: the objects already on the
+spans keep their values (their row in Span points and loads).
+
+## The Spacers table
+
+Line › Sections › **Spacers table**: one row per interphase spacer (added
+with Add string between two span points; + Add row is greyed), with its
+force and state in the weather case shown. The same values as [Edit on a
+spacer](tools-general.md#edit-on-a-spacer).
+
+![The Spacers table of the example: spacer SP1 between the span points M of two sections, its weight, compression limit, force and state](../images/tables/spacers.png)
+
+![Two conductors of one span with an interphase spacer between a span point on each: its ends a and b, its length, its force](../images/tables/spacer.svg)
+
+*a, b, Length and Force.*
+
+| Column | Unit | Empty | Allowed | What it holds — and what changes |
+|---|---|---|---|---|
+| **Id** | — | — | derived | Its id. |
+| **a**, **b** | — | — | derived | Its ends: section and span point. |
+| **Insulator** | — | its own values | the insulator assemblies | An assembly fills in its weight, wind area, stiffness and length. |
+| **Length [m]** | m | the distance between its ends where the wires hang at stringing | 0.01 – 100 | Shorter than that: it pulls the wires together; longer: pushes them apart. |
+| **Weight [N]** | N | 0 | 0 or more | Half at each end: the wires sag a little more there. |
+| **Wind area [m²]** | m² | 0 | 0 or more | The wind on it, half at each end. |
+| **EA [N]** | N | the project's (5·10⁷) | 1 or more | Axial stiffness ([truss element](../theory/wirefe.md#truss-elements); [default](default-values.md#spacer)). |
+| **Compression [N]** | N | tension only (slack when pushed) | 0 or more | The compression it may take; beyond it the state says so (flagged, not limited). |
+| **Force [N]** | N | — | derived | Its axial force in the weather case shown, tension positive ([theory](../theory/line-objects.md#tap-clamp-or-spacer-clamp)). |
+| **State** | — | — | derived | In the case shown: *ok*, *slack*, or *over its compression limit*. |
+| **Description** | — | none | free text | |
+
+Force and State follow the weather case shown (View › Display weather
+cases): show another case to read them there; Checks › String checks and
+the clearance checks take the spacers in their own cases.
+
+## The Electrical systems table
+
+Line › Sections › **Electrical systems table**: one row per electrical
+system — the voltage, frequency, phases and currents the sections of a
+conductor path carry.
+
+![The Electrical systems table of the example line: id, name, kind, kV, max kV, insulation, Hz, phases, line codes, colour and sections of its system](../images/tables/systems.png)
+
+| Column | Unit | Empty | Allowed | What it holds — and what changes |
+|---|---|---|---|---|
+| **Id** | — | refused | unique | Its id; renamed, the sections follow. |
+| **Name** | — | none | free text | |
+| **Kind** | — | refused | AC, DC | |
+| **kV** | kV | refused | above 0 | Nominal voltage between phases (DC: pole to earth): the electric field and the rules by voltage take it ([theory](../theory/electric-field.md#the-voltage)). |
+| **Max [kV]** | kV | not given (none is filled in) | at least the nominal | The highest operating voltage: the electric field and the conductor surface gradient are computed at it; without it at the nominal, a lower field, said as not on the safe side in their results ([theory](../theory/electric-field.md#the-voltage)). No other check reads it. |
+| **Insulation** | — | high (dimmed) | high, low | Read by Internal clearances only: a rule with the condition *insulation low* (or *high*) applies to the conductors of the systems of that level ([rules](internal-clearances.md#every-field-of-a-rule)); no values of a standard are attached to it. |
+| **Hz** | Hz | none (DC) | a number | Frequency (AC). |
+| **Phases** | — | refused | at least one label, separated by spaces (`L1 L2 L3`) | The phase labels; their angles are kept by position. |
+| **Line codes** | — | by place | per phase: `-` solid, else dots and dashes (`- .- .--`) | How each phase is drawn when wires are coloured by system (Line › Sections › Display options); fewer: the rest by place. Display only. |
+| **Colour** | — | by its place (dimmed) | `#rrggbb` | Display colour when wires are coloured by system. |
+| **Sections** | — | — | derived | Sections given this system. |
+| **Description** | — | none | free text | |
+| **Owner** | — | none | free text | Who owns it (the phase plan's table of circuits). |
+| **Number** | — | none | free text | Its number in the register of the system's owner (the phase plan). |
+| **A** | A | none | 0 or more | Operating current, A rms per phase (shared by a bundle's subconductors): the default current of its circuits in Thermal rating and the Magnetic field, where a current typed there overrides it ([thermal](../theory/thermal.md#heat-balance), [magnetic field](../theory/magnetic-field.md#currents)). |
+
+## The Conductor paths table
+
+Line › Sections › **Conductor paths table**: one row per conductor path,
+made from the connections — sections joined by jumpers or a shared
+attachment. Rows are neither added nor deleted here: they follow the
+line. A value typed in a row goes on **all the path's sections** (listed
+to confirm). Nothing physical changes: these are the names and
+directions the fields, the phase plan and the rules between circuits
+read.
+
+![The Conductor paths table of the example line: each path with its circuit, phase, system, starts, ends, sections, jumpers and colour; ⬌ at the left of each row](../images/tables/circuits.png)
+
+| Column | Unit | Empty | Allowed | What it holds — and what changes |
+|---|---|---|---|---|
+| **Path** | — | — | derived | P1, P2…: one per conductor path, counted from the connections. |
+| **Circuit** | — | none | a name; *mixed: …* when its sections differ | The circuit it is in, for all its sections; a new name makes a circuit (Circuits table). A circuit's other, unconnected path of the same phase is refused. |
+| **Phase** | — | none | free text | The phase label, for all its sections. |
+| **System** | — | earthed | the line's systems | The electrical system, for all its sections. |
+| **Starts** | — | refused | its ends (tick list): at least one start and one end | Its ends where power flows in; what the magnetic field's directions of the currents and the phase plan read. |
+| **Ends** | — | — | derived | Its other ends, along it (a path with taps has several). |
+| **Sections** | — | — | derived | Its sections, from its starts. |
+| **Jumpers** | — | — | derived | Its jumpers, from its starts. |
+| **Colour** | — | its phases' | `#rrggbb` | Display colour for all its sections, and its jumpers that have a colour of their own. |
+
+**⬌** on a row reverses the path on Apply: its starts become its ends and
+back, its jumpers turn to point along it.
+
+## The Circuits table
+
+Line › Sections › **Circuits table**: one row per [circuit](line-file.md#circuits)
+— the conductor paths that form one circuit, e.g. the three phases of
+*North*. Every Apply is one command. Files written before circuits were
+objects are read into one circuit per name on their sections, results
+unchanged.
+
+![The Circuits table of the example line: id, name, system, members, phases, sections and notes of its circuits](../images/tables/circuit_list.png)
+
+| Column | Unit | Empty | Allowed | What it holds — and what changes |
+|---|---|---|---|---|
+| **Id** | — | refused | unique | Its id (`--circuits` takes it or the name). |
+| **Name** | — | refused | unique | What its sections give; renamed, they follow. Circuits are never merged by a name: they become one only when connected (a jumper, a wire strung through). |
+| **System** | — | not said | the line's systems | The system its paths are of; a path of another system is refused. |
+| **Members** | — | none (an empty circuit is allowed) | its conductor paths, each by its first section | A section typed takes its whole path. A path in another circuit: take it out there in the same Apply, or use *Assign to circuit…* in Properties, which moves it. Two paths of one phase that are not connected are refused. |
+| **Phases** | — | — | derived | Its paths' phases. |
+| **Sections** | — | — | derived | Its sections. |
+| **Notes** | — | — | derived | No conductor path (allowed), or what contradicts the connections (files written before). |
+| **Description** | — | none | free text | |
+
+A circuit deleted leaves its paths in no circuit (confirmed).
+
+## The Routes table
+
+Line › Terrain › **Routes table**: one row per route, a path of the line
+made of alignments. See [Routes and
+alignments](desktop-app.md#routes-and-alignments). A route whose results
+are out of date (a tower it shares changed by a user working without
+it) is said above the table.
+
+![The Routes table of the example line: its routes with their alignments, structures and sections](../images/tables/routes.png)
+
+| Column | Unit | Empty | Allowed | What it holds — and what changes |
+|---|---|---|---|---|
+| **Route** | — | refused | unique | Its id; renamed, its alignments and structures follow. |
+| **Name** | — | none | free text | Display name. |
+| **Alignments** | — | — | derived | Its alignments in order (Alignments table: their route). |
+| **Structures** | — | — | derived | Structures on it. |
+| **Sections** | — | — | derived | Sections on it. |
+| **Description** | — | none | free text | |
+
+## The Alignments table
+
+Line › Terrain › **Alignments table**: one row per alignment, each on
+one route, in their order. Above the table: **+ New route…** and
+**Create the route** (an alignment needs a route; with none, the table
+says so). Right-click ⤴: **Reverse this alignment** (its points in the
+other order; greyed while it has station equations). The stations are
+explained in [Stations](tools-alignments.md#stations-start-station-station-equations-reversing-an-alignment).
+
+![The Alignments table of the example line: alignment, name, route, order, points, start station and station equations; above it + New route and Create the route](../images/tables/alignment_list.png)
+
+![An alignment of four points: stations from its start station 1250, a station equation 1500 = 1600 at its second point, then on from 1600](../images/tables/stations.svg)
+
+*Start station and Station equations.*
+
+| Column | Unit | Empty | Allowed | What it holds — and what changes |
+|---|---|---|---|---|
+| **Alignment** | — | refused | unique | Its id; renamed, nothing else changes. |
+| **Name** | — | none | free text | Display name. |
+| **Route** | — | refused | the line's routes | The route it belongs to (one). |
+| **#** | — | refused | a number; `3.5` goes between 3 and 4 | Its order along the routes. |
+| **Points** | — | — | derived | Its points (Alignment points table). |
+| **Description** | — | none | free text | |
+| **Start station [m]** | m | 0 | `1250` or `1+250` | The station of its first point: every station shown and typed along it starts there ([stations](../theory/measurements.md#stations)). |
+| **Station equations** | — | none | `back = ahead`, in order along it: `1250 = 1300; 2000 = 1900` | Breaks in its stationing: where the station shown reaches *back* it goes on from *ahead*. A place typed in a gap is refused. |
+
+Stations change how places are shown and typed (span points, the
+staking table, the profile's axis); no calculation result changes.
+
+## The Alignment points table
+
+Line › Terrain › **Alignment points table**: one row per point and
+alignment it is on (its place there), and one for a point on no
+alignment. Above the table: **Alignment** chooses the rows shown (*all*,
+one alignment, *(on no alignment)*). The profile view follows these
+points. Deleting a row deletes the point: it comes off every alignment,
+the others keep their order.
+
+![The Alignment points table of the example line: alignment, order, point, E, N, z, structure, also on; above it the Alignment choice](../images/tables/alignments.png)
+
+| Column | Unit | Empty | Allowed | What it holds — and what changes |
+|---|---|---|---|---|
+| **Alignment** | — | on no alignment | an alignment; a new name makes one | The alignment of this row: another moves the point there, none takes it off (it stays). |
+| **#** | — | refused | a number; `3.5` goes between 3 and 4 | Its place on that alignment: the alignment's course, so the profile and the stations. |
+| **Point** | — | refused | an id; typed in new rows only | Its id; a new row with an existing id puts that point on the alignment too (shared: a junction). |
+| **E [m]**, **N [m]**, **z [m]** | m | refused | any | Its coordinates ([conventions](../theory/conventions.md#coordinate-conventions)); a point tied to a structure follows the structure. |
+| **Structure** | — | free | the line's structures | Tied under this structure: it follows it. |
+| **Also on** | — | — | derived | The other alignments it is on, with its place there. |
+| **Description** | — | none | free text | |
+
+The same values as [Edit on an alignment
+point](tools-general.md#edit-on-an-alignment-point).
+
+## The Weather cases table
+
+Line › Criteria › **Weather cases**: every weather case of the project,
+one row each, with **Add the default cases…** above it. It has its own
+page, opened by its **Weather cases table: user guide ↗**: [The Weather
+cases window](weather-cases-window.md) — every column (**#**, **Name**,
+**Description**, **Tags**, **Air density factor**, **Wind velocity**,
+**Wind pressure**, **Ice thickness**, **Ice density**, **Ice load**,
+**Wire temp**, **Ambient temp**, **Wind direction**) and where each
+value is used.

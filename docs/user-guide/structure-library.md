@@ -430,7 +430,7 @@ Checks that depend on the structure's shape — distances from the wires to the 
 
 ### Body generators, groups and symmetry
 
-Version 3 of the format (versions 1 and 2 are read as before; an older OpenOHL refuses a version 3 file as "newer") keeps what the [structure application](structure-app.md#the-body-panels) needs to build the body again:
+Version 3 of the format (versions 1 and 2 are read as before; an older OpenOHL refuses a version 3 file as "newer") keeps what the [structure application](structure-body.md#generators) needs to build the body again:
 
 ```toml
 version = 3
@@ -491,7 +491,7 @@ made_by = "body"                     # written by generator body: a rebuild repl
 - **Pieces keep what was set**: when a rebuild cuts a member it made into pieces (`body-M5` → `body-M5-1`, `body-M5-2`, a redundant turned on), the pieces take what was set on it (cross-section, kind, group…); turned off again, the whole member takes the first piece's.
 - **Rebuild** replaces only what the generator made: a joint or member it makes again (same id) keeps what was set on it (cross-section, kind, group, support…); one it no longer makes goes, unless a member made by hand, another generator's member or a point uses it — then it stays, as made by hand, and is reported. Hand-made joints and members are never touched.
 - **Groups**: there is no table of groups; a group is the members naming it. A cross-section set for a group is written on each of its members, so the finite-element model and the level read the members only (the FE model leaves `group` and `made_by` out).
-- **Symmetry**: joints are matched by position (within 1 mm); see [the Body panels](structure-app.md#the-body-panels).
+- **Symmetry**: joints are matched by position (within 1 mm); see [Symmetry](structure-body.md#symmetry).
 
 ### The joint layout's record
 
