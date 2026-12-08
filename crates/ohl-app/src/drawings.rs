@@ -674,8 +674,9 @@ fn preview_of(input: &Input) -> Result<Preview, String> {
     })
 }
 
-/// The key of a section's circuit for [`crate::sheet_ui::CircuitCases`]
-/// ([`circuit_keys`]): its system's name; a section without a system on
+/// The key of each section's circuit for [`crate::sheet_ui::CircuitCases`],
+/// by section id (the conductor paths worked out once): its system's
+/// name; a section without a system on
 /// a conductor path that has one (a branch jumpered to a circuit) its
 /// circuit's name (else the path's system); "" for the earth wires — no
 /// system on their whole conductor path, as the electrical model takes
@@ -683,13 +684,6 @@ fn preview_of(input: &Input) -> Result<Preview, String> {
 /// resolve: every section without a system). Before (help review fix
 /// round 4, Q3), every section without a system was keyed as the earth
 /// wires.
-pub fn circuit_key(line: &ohl_line::Line, section: &ohl_line::Section) -> String {
-    let phases = line.section_phases().unwrap_or_default();
-    key_on_path(line, section, &phases)
-}
-
-/// [`circuit_key`] of every section of `line`, by section id (the
-/// conductor paths worked out once).
 pub fn circuit_keys(line: &ohl_line::Line) -> std::collections::BTreeMap<String, String> {
     let phases = line.section_phases().unwrap_or_default();
     line.sections
@@ -698,7 +692,7 @@ pub fn circuit_keys(line: &ohl_line::Line) -> std::collections::BTreeMap<String,
         .collect()
 }
 
-/// [`circuit_key`] with the conductor paths' phases worked out.
+/// A section's key ([`circuit_keys`]), the conductor paths' phases worked out.
 fn key_on_path(
     line: &ohl_line::Line,
     section: &ohl_line::Section,
@@ -720,7 +714,7 @@ fn key_on_path(
 }
 
 /// The weather cases the sheets draw and take the stringing tension
-/// from, per circuit key ([`circuit_key`]): model case indices (none:
+/// from, per circuit key ([`circuit_keys`]): model case indices (none:
 /// the case shown, for the drawn ones; no stringing band data for the
 /// others).
 #[derive(Debug, Clone, Default, PartialEq)]
