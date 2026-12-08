@@ -314,7 +314,7 @@ fn the_groups_user_guide_button_opens_the_window_page() {
     let mut h = app(synthetic_project("lc-groups-guide"));
     h.state_mut().ready().unwrap().structure_groups.open = true;
     h.run();
-    h.query_all_by_label("user guide ↗")
+    h.query_all_by_label(&crate::check_ui::guide_label("How it works"))
         .next()
         .expect("a user guide button")
         .click();

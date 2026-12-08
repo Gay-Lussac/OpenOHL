@@ -52,6 +52,100 @@ of Parts A, B and C).
   `tests::network::offline_working_set_window_on_a_local_network` and
   the server's answer in `rights_tests::grants_denies_and_groups_while_connected`.
 
+## 2026-12-07 (built: the drawing windows' questions of the help review, as recommended; U17)
+
+- **Decision (2026-12-07):** "go ahead with recommendations" — on
+  questions 24–29 of the
+  [help review](help-review-2026-12-06.md#from-the-drawing-windows-batch-d5b),
+  each built as recommended (2026-12-07; roadmap U17):
+  1. **The cross-section's readouts (24, safe side).** The distance to a
+     wire reads *… m to the axis of circuit phase*; hovering the readout
+     says it is for looking, not a clearance (the radius and a bundle's
+     spread not deducted, a wire nearer just off the plane not counted),
+     that the clearances are those of Checks › Ground clearances ›
+     Vertical clearances and Radial clearances and of Checks › Wire
+     clearances, and, on a LiDAR ground, that the ground is the lowest
+     point of every 0.5 m across (`xsection::Readout::text`,
+     `xsection::readout_hover`). Test:
+     `xsection_tests::the_readout_says_the_axis_and_points_to_the_checks`.
+  2. **The Phase plan window's intro (25)** describes the tracks and
+     columns the drawing has.
+  3. **The Plan set window's intro (26)** says a set is the full
+     submission: its route and situation plans always draw the project's
+     drawings, the orthophotos and the corridor (the plan windows' *Under
+     it* ticks not read; kept so).
+  4. **The optimised paper's note (27)** names the ranking's steps in
+     `ohl_drawing::paper`'s order: the fewest warnings, the least empty
+     paper in the panels, the least paper, the fewest sheets (then the
+     smallest largest sheet).
+  5. **The hover text of the lines below the lowest conductor (28)**
+     without its run of spaces.
+  6. **The preset *Plan submission* (29)** in the Profile sheets' weather
+     cases per circuit: a plan submission's profile shows the top
+     conductor at its least sag and the lowest at its largest (ESTI No.
+     235, 2.2.2 a), p. 8). In each span the wires within 0.5 m of the
+     highest are its top wires (earth wires count), within 0.5 m of the
+     lowest its lowest; a top wire (lowest in no span) is drawn in the
+     case of its least sag, every other wire in that of its largest, all
+     the project's cases compared (each solved first, the export waiting);
+     the sheet's title says which cases (`drawings::plan_submission`,
+     `SheetChoice::plan_submission`, kept with the drawing settings). The
+     route, situation and phase plans keep the cases per circuit; not on
+     the command line yet. Test:
+     `tests::types_drawings::plan_submission_draws_the_top_wires_at_least_and_the_others_at_largest_sag`.
+     ([theory](../theory/drawings.md#the-weather-cases-of-a-plan-submission))
+
+## 2026-12-07 (built: the help review's follow-ups — the measuring tools' and the thermal window's ground, the tables' questions 18–23, the drawings' labels; U14, U16)
+
+- **Decision (2026-12-07):** "go ahead with recommendations" — each
+  built as recommended (2026-12-07):
+  1. **The measuring tools' values here** (Height above ground and
+     Clearance at a point, the Measurements panel) take the wire and the
+     ground as the clearance checks do: the radius as solved (iced in a
+     case with ice; measured vertically on a sloping wire for the
+     vertical), less the most the wire lies off its solved points, to
+     the ground the checks use (the surface chosen for the checks, else
+     the ground), named in the details with its NOT ON THE SAFE SIDE
+     note for a LiDAR ground. Before, the bare wire's radius at the
+     solved point and the ground shown: the values can only be lower
+     now. On the example line at least 1.8 mm lower in the
+     everyday case and 14.6 mm in the glaze-ice case. Test
+     `measure::wire_tests::clearance_here_as_the_checks` (both cases,
+     the values here never above along the span, a check ground 1 m
+     higher lowers them by 1 m).
+     ([theory](../theory/measurements.md#clearance-at-a-point))
+  2. **The thermal clearance window names its ground** above its
+     results as every clearance result does, with the NOT ON THE SAFE
+     SIDE note for a LiDAR ground; it reads the checks' surface before
+     its run when that is not read yet, so the run never goes without
+     its ground (before, it could find none and check no ground rule).
+     Test `ground_windows::the_thermal_clearance_names_its_ground`.
+     ([user guide](../user-guide/thermal-rating.md#clearance))
+  3. **The tables, questions 18–23** of the
+     [help review](help-review-2026-12-06.md#from-the-tables-batch-d6):
+     the string limits checked by Checks › String checks (hover texts);
+     the Sections table's **Value** with the unit in the cell (the
+     other unit refused); headers keeping a unit's case (kV) and showing
+     *name [unit]* (Ω, Ω·m, kN/m², Pa, N·m² in the unit list; a hover
+     text starting with its unit gives it); after Apply, a target the
+     line's solve misses beyond the rounding said with the value
+     reached; *String builder…* for a ▾ the fonts lack, and a test that
+     no text uses a glyph the fonts lack (the list holds ▾; egui's
+     `has_glyph` misses the fallback fonts, so the fonts are not read
+     glyph by glyph). Tests in
+     `tests::table_follow_ups`. ([Tables](../user-guide/tables.md))
+  4. **The drawings' labels**: every committed drawing measured in a
+     browser (each label's box against the drawing's edge and the other
+     labels): 41 labels in 31 drawings ran past the edge or over another;
+     each fixed in its generator (`tools/*_figures.py`) or, for the
+     hand-drawn ones, in the file — moved, wrapped or the drawing
+     widened, never a smaller font. `tools/check_svg_labels.py` checks
+     them without a browser (a width table per character measured in a
+     browser, the widest of the system, Helvetica, Arial and Times fonts
+     at 1000 px and at the drawings' sizes; no label taken narrower than
+     the browser draws it but for an italic letter's overhang), run by
+     `tools/check.sh`: no finding on the drawings as they are.
+
 ## 2026-12-07 (decided: a jumper's wind side and the alignments kept between edits, as recommended; O35)
 
 - **Decision (2026-12-06):** "Unless it's very critical go ahead with

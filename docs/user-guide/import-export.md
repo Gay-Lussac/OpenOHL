@@ -141,6 +141,31 @@ ohl import points.geojson --plugin plugins/examples/geojson --format geojson-str
 
 A plugin error, a crash, or a plugin exceeding its time or memory limit is reported as the format's error; the line is never half-written.
 
+## The Import into the line and Export windows
+
+![The Export window: Export: user guide ↗; format structures-csv (.csv) and its description; Options (one KEY=VALUE per line); The line and its weather cases; Export to…](../images/project/export.png)
+
+File › Import › **Into the line…** and File › Export › **The line…**
+open one window, titled **Import into the line** or **Export**, with
+**… : user guide ↗** at its top (this section). Its controls:
+
+| Control | Default | What it does, and what changes |
+|---|---|---|
+| **format** | the first of the list | Every importer (or exporter) — built in and from the plugins turned on — as *id (.extension) — where it comes from*, its description under it ([the formats](#import-and-export), [formats from plugins](#formats-from-plugins)). |
+| **Options (one KEY=VALUE per line)** | empty | The format's options, as `--option` on the command line (e.g. `crs=EPSG:2056`); a line that is not `KEY=VALUE` is said as an error and nothing runs. |
+| *The line and its N solved weather case(s).* (Export) / *The file is read into the line you work on: one command, undoable.* (Import) | | What is written or changed; *read-only: …* in red when the line cannot be edited (Import refused). |
+| **Export to…** / **Choose the file…** | | The file to write (named after the line) or to read; the job then runs on a worker thread (a spinner), sandboxed when the format is a plugin's. An error is said in the window and nothing is written or changed. |
+
+An import is one command on the line (undo takes it back at once); an
+export reads the line and the weather cases' solved wires, and changes
+nothing. What a format writes or reads is in its section above.
+
+**A weather case not solved yet is exported without wires.** OHL-Design
+solves a case when it is first shown ([Weather cases shown](desktop-app.md#weather-cases-shown));
+the export takes every case as it is. Show each case you export once
+first (or use `ohl line --export`, which solves them all), and check
+that every case of the file has its wires.
+
 ## Projects from other programs
 
 A **project plugin** reads another program's project file into a new OpenOHL project: the line (structures and attachments, sections and their stringing, circuits as electrical systems, jumpers, point loads, alignment) and its libraries (wires, weather cases, load cases), with notes on what was read, left out or assumed.
@@ -151,6 +176,30 @@ A **project plugin** reads another program's project file into a new OpenOHL pro
   ```bash
   ohl project import-from FILE --into new.ohl --user ann --plugin DIR [--format F] [--option KEY=VALUE] [--library FILE]… [--clip-in]
   ```
+
+### The New project from another program window
+
+![The New project from another program window: its user guide button; the project formats of the plugins turned on (here none: install a project plugin); Choose the file…, no file; format from the extension; options; Clip the sections in at their stringing condition; Add library files…; Create the project…](../images/project/new-project-from-another-program.png)
+
+File › **New project from another program…**, or the start page. **New
+project from another program: user guide ↗** at its top opens this
+section.
+
+| Control | Default | What it does |
+|---|---|---|
+| the list of project formats | | Each project format of the plugins turned on: *id (.extension) — description — plugin*. None: *No project format: install a project plugin (File › Plugins › Plugin manager)*, in red. |
+| **Choose the file…** | *no file* | The other program's project file; its path beside the button. |
+| **format** | empty: from the extension | A format id from the list, when the extension does not say. |
+| **options** | empty | The reader's options, `KEY=VALUE, …` (`--option`). |
+| **Clip the sections in at their stringing condition** | off | *Clip in* (below): each span keeps the length of its condition. |
+| **Add library files…** | *none added* | Library files the export lacks (below); each listed with **×** to take it out. |
+| **Create the project…** | | Greyed out until a file is chosen. Asks where to save the new `.ohl` (named after the file), then reads it in the background (*reading…*); an error is said in the window and no project is made. |
+
+When it is made, the project opens with the window **Project created**
+(**Project created: user guide ↗**, this section): the file read and the
+reader's notes — what was read, left out or assumed — one per line, in a
+box that scrolls. Read them before working on: the safe mode below takes
+faults in without refusing the file.
 
 **Library files the export lacks** (2026-10-27): **Add library files…**
 in the window (`--library FILE`, repeatable) adds library files of your
@@ -182,7 +231,34 @@ A reader that meets a file cut off or broken part-way reads up to the fault and 
 File › Import › **Another project into this one…** (2026-10-25) reads
 another program's project file the same way and brings it into the
 project open — other lines of the same project, a neighbouring line, a
-later state of the same line, a variant of part of it:
+later state of the same line, a variant of part of it. Its window,
+**Import another project into this one**, has **Import another project
+into this one: user guide ↗** at its top (this section). It needs a project
+plugin (File › Plugins › Plugin manager) and a line you may edit.
+
+![The Import another project into this one window before a file is read: 1. How, with Replace what the import covers (a variant) chosen and Add to the project; 2. The file, Choose the file…, format from the extension, options, the clip-in tick, Add library files…, Read the file; Import and Cancel](../images/project/import-another-project.png)
+
+The controls, top to bottom (steps 3 to 7 appear once the file is read):
+
+| Control | Unit | Default | Range | What it does, and what changes |
+|---|---|---|---|---|
+| **1. How**: **Replace what the import covers (a variant)** / **Add to the project (keep the project's)** | | Replace | | Replace: what is in both becomes the imported one, and the project's objects in the stretch the import covers that it has not are removed (below). Add: nothing is removed; what is in both stays the project's. Sets every choice's default below. |
+| **2. The file**: **Choose the file…**, **format**, **options** | | format: from the extension | the project plugins' formats | The other program's project file, the reader and its `KEY=VALUE` options (as [New project from another program](#the-new-project-from-another-program-window)). |
+| **Clip the sections in at their stringing condition** | | off | | *Clip in*, as above: each span keeps its length. |
+| **Add library files…** | | none | the library extensions above | Library files the export lacks, read with it (read the file again after a change). |
+| **Read the file** | | | | Reads it in the background (nothing changes yet) and says how many structures, sections, jumpers, routes and library files it has. |
+| **3. Into which project line?** | | the line you work on | the line you work on, or a new project line made from it (its name typed) | Where the import goes: one undoable change, or a [project line](project-lines.md) of its own to look at first. |
+| **4. Its routes**: *route* **is** … | | the project's route of the same id, else (Replace) the route its alignment points meet, else a new route | the project's routes, **a new route** | Which route each imported route joins. |
+| **Alignment points and structures nearer than … m in plan are the same place** | m | 1.0 | 0.01–50 | The **tolerance**: closer in plan, an alignment point or a structure of the import is taken to be the project's own (figure below); farther, another one. |
+| **5. What the import removes** (Replace only) | | remove | remove, keep | Each of the project's structures, sections and jumpers the stretch removes, with why; *removed with it* when it goes with a removed structure. |
+| **6. What appears in both** (columns: kind, *this project's*, *imported*, *what differs*, the choice) | | Replace: take the imported one; Add: keep the project's | keep the project's, take the imported one, keep both | How each object in both is settled; **All:** settles every one alike. |
+| **Structures in both** (a line each, opened: every set side by side) | | as 6 | take the imported one, keep the project's; for a set: add, leave out, keep the project's, take the imported one, add the imported one under a new number | Below (7). |
+| **Ids given to imported objects (n) and notes (n)** (folded) | | | | The ids the import's objects were given, and the reader's notes. |
+| the summary line, **Import**, **Cancel** | | | | What the import will do; **Import** does it (greyed out until the file is read, the plan made and a new line's name typed); **Cancel** closes the window. |
+
+![Replace mode along a line, in plan: the project's structures 1 to 7 and the import's 2, 3a, 5 and 6; 2, 5 and 6 are within the tolerance of the project's own and are the same structures; the stretch from 2 to 5 is covered by the import, so the project's 3 and 4 there are removed and the import's 3a comes in; 1, 6 and 7 stay; the tolerance is a circle round each of the project's structures](../images/project/import-replace-stretch.svg)
+
+The steps, in more words:
 
 1. **How** (2026-10-27): **Replace what the import covers (a variant)**,
    the default, or **Add to the project (keep the project's)** — see

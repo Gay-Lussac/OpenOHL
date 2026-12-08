@@ -1381,6 +1381,20 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   Applies to*; the electric field's header naming the ground used; the
   menu path *Line › Sections › Electrical systems*; the jumpers' and
   the component load factors' NOT ON THE SAFE SIDE marks in full.
+  *Done 2026-12-07 (the tables' questions 18–23 of the help review and
+  the drawings' labels, decided 2026-12-07 as recommended; built, in
+  active development, not approved yet):* the string limits' hover texts
+  say they are checked by Checks › String checks; the Sections table's
+  **Value** carries its unit in each cell (kN, or m for a sag or
+  catenary constant; the other unit refused); the headers keep a unit's
+  case (kV) and show *name [unit]* everywhere (Ω, Ω·m, kN/m², Pa, N·m²
+  and the String library's and String shapes' sizes); after Apply a
+  target the line's solve misses beyond the rounding is said with the
+  value reached; *String builder…* instead of a glyph the fonts lack,
+  with a test that no text uses a glyph the fonts lack (▾); the drawings'
+  labels inside their drawings and off each other (41 fixed in 31
+  drawings), checked without a browser by `tools/check_svg_labels.py`
+  in `tools/check.sh`.
 - **U16. Terrain safe-side points of the help review** (questions 12,
   13, 16, 17 of batch D5a; decided 2026-12-06 as recommended). *Done
   2026-12-07 (built, in active development, not approved yet):* the
@@ -1390,10 +1404,31 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   one datum, when asked), warning when a file names none (kept in the
   cloud's notes); surface imports warn the same, report overlapping
   triangles and refuse those more than 1 cm apart; the LAS export's
-  rectangle said in its window. **Left:** a cell option *highest* or
+  rectangle said in its window. *Done 2026-12-07 (follow-ups, decided
+  2026-12-07 as recommended):* the measuring tools' values **here**
+  (Height above ground, Clearance at a point) take the ground the checks
+  use and the wire's radius as solved (iced) less the polyline's bound,
+  as the checks do, naming the ground with its note; the thermal
+  clearance window names its ground the same way and reads the checks'
+  surface before its run. **Left:** a cell option *highest* or
   *median* for a ground the checks use (the lowest point per cell stays
   the default, said NOT ON THE SAFE SIDE); reading a LandXML file's own
   coordinate system (`CoordinateSystem`) instead of the warning.
+- **U17. Drawing windows' points of the help review** (questions 24–29
+  of batch D5b; decided 2026-12-06 as recommended). *Done 2026-12-07
+  (built, in active development, not approved yet):* the cross-section's
+  readout says *to the axis of …* and its hover text that it is no
+  clearance (the checks' are), and that a LiDAR ground is its lowest
+  points; the Phase plan window's intro describes the tracks and columns;
+  the Plan set window's intro says a set always draws the drawings,
+  orthophotos and corridor; the optimised paper's note names the
+  ranking's steps in order; the hover text of the lines below the lowest
+  conductor without its gap; the preset **Plan submission** of the
+  Profile sheets' weather cases (the top wires at their least sag, the
+  others at their largest, ESTI No. 235, 2.2.2 a)), said on the sheet.
+  **Left:** the preset on the command line (a template's `[cases]`
+  value); question 30 (the paper sizes' sources, ISO 216 and ISO 5457,
+  to add to the reference library).
 - *Done and taken out:* U10, named terrain surfaces in the thermal limit
   (2026-10-23); U12, the old `ols` names no longer read (2026-10-26; the
   on-disk and protocol names `ols_meta`, ALPN `ols/2` and the storage ids

@@ -136,6 +136,11 @@ fi
 RUSTDOCFLAGS="-D warnings" $C doc -q --no-deps --workspace --exclude ohl-py && ok doc-ok || { echo doc-FAILED; exit 1; }
 mdbook build > /dev/null 2>&1 && ok mdbook-ok || { echo mdbook-FAILED; exit 1; }
 python3 -I tools/check_doc_links.py > /dev/null && ok links-ok || { echo links-FAILED; exit 1; }
+python3 -I tools/check_svg_labels.py docs/images | tail -1 | grep -q ' 0 labels' && ok drawing-labels-ok || {
+    python3 -I tools/check_svg_labels.py docs/images | head -30
+    echo drawing-labels-FAILED
+    exit 1
+}
 
 $C build -q -p ohl-cli
 BENCH=$("$OUT/debug/ohl" validate benchmarks 2>&1 | tail -1)

@@ -21,7 +21,7 @@
   <!-- elevation (optional) -->
   <line x1="240" y1="141" x2="240" y2="125" stroke="#777" stroke-dasharray="2,2"/>
   <path d="M234,125 L240,98 L246,125 M228,108 L252,108" fill="none" stroke="#555"/>
-  <text x="256" y="104" font-size="11" fill="#555">elevation (optional)</text>
+  <text x="276" y="104" font-size="11" fill="#555">elevation (optional)</text>
 
   <!-- profile panel -->
   <rect x="80" y="210" width="520" height="210" fill="#fff" stroke="#999"/>

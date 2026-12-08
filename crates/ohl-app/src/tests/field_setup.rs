@@ -520,19 +520,27 @@ fn page_anchors(page: &str) -> Vec<String> {
         .collect()
 }
 
+/// The setup sections of a field window with a **user guide ↗** (titled
+/// by their section, `crate::check_ui::guide_label`), in order.
+const GUIDE_SECTIONS: [&str; 5] = [
+    "What it computes",
+    "Scope",
+    "What and where",
+    "Model",
+    "Views and levels",
+];
+
 /// Clicks every **user guide ↗** of the field window opened in `h`, in
 /// turn (scrolled to each): each opens the window's own page `page`
 /// (decided 2026-11-12), at a section that is a heading of it.
 fn guide_buttons_open(h: &mut Harness<'_, App>, page: &str, count: usize) {
     let anchors = page_anchors(page);
     let name = page.rsplit('/').next().unwrap();
-    for k in 0..count {
-        h.get_all_by_label("user guide ↗")
-            .nth(k)
-            .expect("a heading's link")
-            .scroll_to_me();
+    for title in &GUIDE_SECTIONS[..count] {
+        let label = crate::check_ui::guide_label(title);
+        h.get_by_label(&label).scroll_to_me();
         h.run();
-        h.get_all_by_label("user guide ↗").nth(k).unwrap().click();
+        h.get_by_label(&label).click();
         h.run_steps(2);
         let (text, error) = h.state_mut().ready().unwrap().status.clone().expect("said");
         assert!(!error, "{text}");
@@ -547,7 +555,13 @@ fn guide_buttons_open(h: &mut Harness<'_, App>, page: &str, count: usize) {
             "{anchor} not in {anchors:?}"
         );
     }
-    assert!(h.get_all_by_label("user guide ↗").nth(count).is_none());
+    for title in &GUIDE_SECTIONS[count..] {
+        assert!(
+            h.query_by_label(&crate::check_ui::guide_label(title))
+                .is_none(),
+            "{title}"
+        );
+    }
     let opened = crate::help::OPENED.lock().unwrap().clone();
     assert!(
         opened

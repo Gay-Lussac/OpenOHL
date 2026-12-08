@@ -307,6 +307,9 @@ impl Command {
     }
 }
 
+/// The Customize the quick bar window's section of the manual.
+pub const CUSTOMIZE_HELP: (&str, &str) = ("user-guide/project-windows", "customize-the-quick-bar");
+
 /// The quick bar's commands, in order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QuickBar(pub Vec<Command>);

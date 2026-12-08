@@ -11,6 +11,9 @@ use eframe::egui;
 use crate::model::Model;
 use crate::selection::Selection;
 
+/// The Properties page's section of the manual.
+pub const HELP: (&str, &str) = ("user-guide/project-windows", "properties");
+
 /// The button opening a structure's structure screen (its strings and
 /// points beside the pylon in 3D).
 pub const STRINGS_AND_POINTS: &str = "Strings and points…";

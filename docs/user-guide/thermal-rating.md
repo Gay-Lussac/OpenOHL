@@ -189,6 +189,16 @@ long, from the last run.
 
 *The Results tab at a typed 900 A on the example line.*
 
+Above the tables the Results tab names the ground the rules were
+measured to, as every clearance result does (since 2026-12-07): the
+surface chosen for the checks, else your ground, or a rule's own
+surface; for a ground built from LiDAR (the lowest point per cell) it
+adds **Ground — NOT ON THE SAFE SIDE** in the not-safe colour, saying
+what it leaves out, why it can be unsafe and what makes it safe ([The
+ground in the results](terrain-surfaces.md#the-ground-in-the-results)).
+When the checks' surface is not read yet, the window reads it before the
+run, so the run never goes without its ground.
+
 *The clearance limit* — per section:
 
 | Column | Unit | What it is |
