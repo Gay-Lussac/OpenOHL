@@ -687,6 +687,7 @@ fn pole_check() {
     // A polygon without a drag: 1, said NOT ON THE SAFE SIDE.
     let mut polygon = pole.clone();
     polygon.sides = Some(8);
+    polygon.drag = crate::pole::PoleDrag::new(None, polygon.sides);
     let c = check_pole(&polygon, &[], [p, 0.0], 1.0, false, &default_budget()).unwrap();
     assert!(
         close(c.wind_moment, exact, 1e-4),

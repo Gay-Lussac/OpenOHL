@@ -146,6 +146,41 @@ struct PoleFile {
     capacity: Vec<CapacityFile>,
 }
 
+/// A pole's shape factor on the wind pressure: the value given (none:
+/// not given) and the value the check takes ([`PoleDrag::new`]).
+#[derive(Clone, Copy, PartialEq)]
+pub struct PoleDrag {
+    /// As given in the pole's file (none: not given).
+    pub given: Option<f64>,
+    /// As taken by the check: the value given; none given, a round shaft
+    /// SIA 261:2014 Tableau 72's 1.2, a polygonal shaft 1
+    /// ([`Pole::drag_factor`]).
+    pub taken: f64,
+}
+
+impl PoleDrag {
+    /// The drag of a shaft of `sides` (none: round) with `given`.
+    pub fn new(given: Option<f64>, sides: Option<u32>) -> Self {
+        let taken = match (given, sides) {
+            (Some(d), _) => d,
+            (None, None) => crate::wind_law::TAB72_ROUND,
+            (None, Some(_)) => 1.0,
+        };
+        Self { given, taken }
+    }
+}
+
+/// Written as the factor taken alone, as the pole's drag was before the
+/// value given was kept apart: a reference state's fingerprint hashes the
+/// pole written out, so a pole whose drag is given (or whose factor is
+/// unchanged) keeps its fingerprint, and one whose factor changed gets
+/// another.
+impl std::fmt::Debug for PoleDrag {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        std::fmt::Debug::fmt(&self.taken, f)
+    }
+}
+
 /// A pole, SI units.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Pole {
@@ -192,9 +227,9 @@ pub struct Pole {
     pub elasticity: Option<f64>,
     /// Density, kg/m³.
     pub density: f64,
-    /// Shape factor on the wind pressure as given (none: not given, see
+    /// Shape factor on the wind pressure: as given and as taken (see
     /// [`Pole::drag_factor`]).
-    pub drag: Option<f64>,
+    pub drag: PoleDrag,
     /// A regular polygon's number of sides (none: round); its diameters
     /// are across flats.
     pub sides: Option<u32>,
@@ -281,7 +316,7 @@ impl Pole {
                 .collect(),
             elasticity: f.elasticity.map(|e| e.si()),
             density: f.density.si(),
-            drag: f.drag,
+            drag: PoleDrag::new(f.drag, None),
             sides: None,
             profile: Vec::new(),
         };
@@ -398,7 +433,7 @@ impl Pole {
             capacity,
             elasticity,
             density: density.unwrap_or(0.0),
-            drag: p.drag,
+            drag: PoleDrag::new(p.drag, p.polygon_sides()),
             sides: p.polygon_sides(),
             profile,
         };
@@ -437,7 +472,8 @@ impl Pole {
             .chain(self.capacity.iter().map(|c| c.1))
             .all(|x| x > 0.0);
         if !positive
-            || self.drag.is_some_and(|d| d.is_nan() || d < 0.0)
+            || self.drag.taken.is_nan()
+            || self.drag.taken < 0.0
             || self.density.is_nan()
             || self.density < 0.0
         {
@@ -529,17 +565,13 @@ impl Pole {
     /// lower values are not taken) — and a polygonal shaft, which SIA 261
     /// does not cover, 1 ([`Pole::drag_not_safe`] says it).
     pub fn drag_factor(&self) -> f64 {
-        match (self.drag, self.sides) {
-            (Some(d), _) => d,
-            (None, None) => crate::wind_law::TAB72_ROUND,
-            (None, Some(_)) => 1.0,
-        }
+        self.drag.taken
     }
 
     /// The drag factor taken, in words for the results: the value and,
     /// when none was given, where it comes from.
     pub fn drag_text(&self) -> String {
-        match (self.drag, self.sides) {
+        match (self.drag.given, self.sides) {
             (Some(d), _) => format!("{d}"),
             (None, None) => format!(
                 "{} (none given: {} Tab. 72, round bars and tubes, the largest)",
@@ -555,7 +587,7 @@ impl Pole {
     /// has no coefficient for it and Tableau 71 gives sharp-edged boxes
     /// about 2.
     pub fn drag_not_safe(&self) -> Option<String> {
-        match (self.drag, self.sides) {
+        match (self.drag.given, self.sides) {
             (None, Some(n)) => Some(format!(
                 "the wind on the shaft taken with the drag factor 1 — no drag given for this \
                  polygon of {n} sides, which SIA 261:2014 does not cover (Tab. 71's \
