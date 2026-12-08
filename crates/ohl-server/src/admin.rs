@@ -37,8 +37,9 @@ use serde::{Deserialize, Serialize};
 /// The admin messages' version a server speaks ([`crate::NetworkInfo::admin`];
 /// 0: a server of before them; 1: stages A and B; 2: stages C to F — the
 /// shared towers and twins, the Libraries, Lines and Audit pages, the
-/// identities, "explain", the network's settings changed).
-pub const ADMIN: u32 = 2;
+/// identities, "explain", the network's settings changed; 3 (2026-12-08):
+/// [`crate::ClientMsg::MyRights`], any user's own rights).
+pub const ADMIN: u32 = 3;
 
 /// The oldest admin messages' version the app works with (stages A and
 /// B; the pages of stages C to F need [`ADMIN`] 2).
