@@ -309,6 +309,7 @@ Proposed (to discuss):
 > but smaller, 1:500 to 1:2000, to show what is needed locally (as
 > described in the authority's directive for plan submissions).
 > **Open question:** The plans of a set and their naming.
+> **Decision (2026-12-08):** as suggested — the plugin's list, as today.
 
 *In Part B:* O6 (clearances from the strings and conductors to the
 structure body) and O7 (the line and its structures solved together).
@@ -904,6 +905,9 @@ equipment loads (O21), member code checks (O4), the validation report
 > profile take no tools (2026-11-01): a station window with the 3D view
 > snapping to the alignment, or one spotting tool in the profile with the
 > clearance line, or both.
+> **Decision (2026-12-08):** as suggested — first the station window
+> with the 3D view snapping to the alignment; a spotting tool in the
+> profile later, if wanted.
 
 ### O28. Survey points with feature codes
 A survey point's code says what it is — ground, an obstacle (a road, a
@@ -915,6 +919,8 @@ targets of the clearance rules, a survey-point clearance report,
 obstacles in the clearance line and in spotting. (M)
 > **Open question (2026-11-14):** the codes as classes with roles, as
 > the LiDAR points have, so one rule set serves both?
+> **Decision (2026-12-08):** as suggested — the same classes and roles
+> as the LiDAR points, one rule set for both.
 
 ### O29. Existing lines from LiDAR
 1. **The as-built fit written into the model**: per span the wire length
@@ -926,6 +932,8 @@ obstacles in the clearance line and in spotting. (M)
    proposed. (L)
 > **Open question (2026-11-14):** 1 as proposed? 2 wanted, or are
 > existing lines brought in by import?
+> **Decision (2026-12-08):** as suggested — 1 built as proposed (the
+> as-built fit written into the model); 2 later, import first.
 
 ### O30. Construction outputs
 1. **Stringing charts** for chosen sections, structures or circuits over a
@@ -941,6 +949,10 @@ obstacles in the clearance line and in spotting. (M)
    to the ground along its slope, the leg extension to choose. (M with 3)
 > **Open question (2026-11-14):** which setting-out conventions (the
 > stakes' layout) to follow.
+> **Decision (2026-12-08):** "In some of the examples from [the
+> established line-design program] the data can give you insights I
+> don't know what more can be needed" — the conventions derived from the
+> example data kept privately (nothing of it in public text).
 
 ### O31. Material management
 Parts and assemblies on structure types and placed structures; a bill of
@@ -950,11 +962,17 @@ on the sheets with O26.4. (L)
 > **Open question (2026-11-14):** a parts library of OpenOHL's own, or
 > left to the utility's ERP through the exports? Status per object, or
 > two project lines (as built, as planned) and the difference?
+> **Decision (2026-12-08):** "Probably a library can be necessary or at
+> least implementable with also the possibility to simply connect an erp
+> let's keep it flexible" — a parts library of OpenOHL's own possible,
+> and a connection to an ERP; kept flexible. (Status per object or two
+> project lines: still open.)
 
 ### O32. Units other than SI in the application
 Every view, table, report and export in US customary units on request
 (today SI everywhere; US output in `ohl sagtension` only). (L)
 > **Open question (2026-11-14):** is a North-American audience a goal?
+> **Decision (2026-12-08):** "Not now only eu" — not now.
 
 ### O33. Automatic spotting, second version
 Several weather cases (clearance, uplift); clearance to obstacles (O28,
@@ -1073,7 +1091,7 @@ stringing a bare messenger first; span guys and down guys per pole;
 standard pole-top assemblies combined on a pole; an arm turned square to
 a wire. (M–L)
 > **Open question (2026-11-14):** distribution in scope, or
-> transmission only?
+> transmission only? (Asked again 2026-12-08: the answer was not clear.)
 
 ### O37. Survey and terrain housekeeping
 Survey points edited, turned off and on, filtered on import, codes
@@ -1085,6 +1103,8 @@ already.)
 > **Open question (2026-11-14):** map services and web maps send
 > requests to outside servers — allowed (the user's own server, off by
 > default) or kept out?
+> **Decision (2026-12-08):** as suggested — only to a server the user
+> names, off by default.
 
 ### O38. Load cases by structure groups
 Built 2026-11-15 (in active development, not approved yet): Line ›
@@ -1163,6 +1183,10 @@ Built, in active development, not approved yet
 > Then the standard's document first. 6. In OHL-Design now, or ground
 > posts and busbars left for OHL-Substations? (Question 2, a rigid post
 > by default: built so; the deflection not yet.)
+> **Decision (2026-12-08):** as recommended — 1. a line entry first;
+> 3. on the ground, the pedestal is part of the post support; 4. the
+> tube's sizes given on the jumper; 5. short-circuit forces only with
+> the standard's text; 6. busbars on the ground later.
 
 ### O41. LiDAR editing tools
 From the plan of 2026-11-14 (asked: "make a plan of tools to edit the
@@ -1208,6 +1232,12 @@ step in the background with progress and Stop.
 > deleted or only reported? 4. Isolated points (C2) now or later?
 > 5. Saved selections for everyone in the project, or per user?
 > 6. Order: deletion and the area first, or duplicates first?
+> **Decision (2026-12-08):** as recommended — the plan validated:
+> 2. delete as *withheld* (the LAS flag), a purge later; 3. duplicates
+> within 5 mm, the first imported kept, same-place points of another
+> class reported only; 4. isolated points later; 5. saved selections for
+> the whole project; 6. deletion and the area first. Building it is a
+> later round.
 
 ### O42. Edits in OHL-Design as fast as on the server
 **Decision (2026-11-19):** "And the check for the server per member can it also
@@ -1414,6 +1444,12 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   *median* for a ground the checks use (the lowest point per cell stays
   the default, said NOT ON THE SAFE SIDE); reading a LandXML file's own
   coordinate system (`CoordinateSystem`) instead of the warning.
+  **Decision (2026-12-08)** on question 13: "It should be converted to
+  the current system if coordinates are detected from another system"
+  (to be built); on question 16: "This applies to only one ground. Multiple
+  could be imported as this might be needed for foundation calculations
+  later" (to be built); on question 14 (the terrain theory's sources):
+  "keep as is, I'll give the documents later".
 - **U17. Drawing windows' points of the help review** (questions 24–29
   of batch D5b; decided 2026-12-06 as recommended). *Done 2026-12-07
   (built, in active development, not approved yet):* the cross-section's
@@ -1428,7 +1464,8 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   others at their largest, ESTI No. 235, 2.2.2 a)), said on the sheet.
   **Left:** the preset on the command line (a template's `[cases]`
   value); question 30 (the paper sizes' sources, ISO 216 and ISO 5457,
-  to add to the reference library).
+  to add to the reference library; **Decision (2026-12-08):** "keep as
+  is, I'll give the documents later").
 - *Done and taken out:* U10, named terrain surfaces in the thermal limit
   (2026-10-23); U12, the old `ols` names no longer read (2026-10-26; the
   on-disk and protocol names `ols_meta`, ALPN `ols/2` and the storage ids
@@ -2390,7 +2427,9 @@ Six stages, the questions per stage and per detail level:
   > (SN EN 1993-1-8) as an assumption on the safe side, once its text is
   > in local-data/documents (its values are not in the documents we
   > have, so not built); until then, said NOT ON THE SAFE SIDE on the
-  > cover's row, as now. (2) A gusset plate in compression is checked as
+  > cover's row, as now. **Decision (2026-12-08):** "keep as is, I'll
+  > give the documents later" — kept as now until its text is given.
+  > (2) A gusset plate in compression is checked as
   > a strut (Thornton's method, an assumption): from the member's bolts to
   > the nearest leg's bolt within the spread, else to the plate's edge,
   > K = 2. A plate lying on a flange (a short plate, a level plate on its
@@ -2568,6 +2607,10 @@ the code checks once on the converged state), its phases:
     points' time stamps or typed, the weather from a file), building only
     the cases and display cases — the reference state and the comparison
     then work as built.
+    **Decision (2026-12-08):** "This comes later for now it's manually
+    built. Maybe displaying the time of scan would help you can go
+    ahead" — the action later; the weather cases made by hand for now;
+    the time of scan shown per section (to be built).
 - [ ] **Scanned towers bending more than computed** (asked 2026-12-05:
   on a real line the scanned structures lean more than the reference
   case at a similar condition, by a visible margin; "are the P-Delta

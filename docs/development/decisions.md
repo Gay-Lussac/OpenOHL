@@ -8,6 +8,68 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-08 (decided: the eighth round of answers; built: the ratings' kind, coordinates converted, several surfaces, the time of scan)
+
+Answers given 2026-12-08 to the questions page; each is also recorded
+under its roadmap item and, for the help review's questions, in the
+[help review](help-review-2026-12-06.md#open-questions).
+
+- **Decision (2026-12-08):** "Well the strength given has to say if it
+  needs to include the already divided strength or not. Only keep a
+  good description instead of 'not on the safe side'" — on question 8
+  of the help review (the string check's strength factor).
+- **Decision (2026-12-08):** "It should be converted to the current
+  system if coordinates are detected from another system" — on question
+  13 of the help review (coordinates on import).
+- **Decision (2026-12-08):** "This applies to only one ground. Multiple
+  could be imported as this might be needed for foundation calculations
+  later" — on question 16 of the help review (overlapping triangles).
+- **Decision (2026-12-08):** "This comes later for now it's manually
+  built. Maybe displaying the time of scan would help you can go ahead"
+  — on the thermal calculation from the survey's weather (roadmap O7):
+  not built; the sections' weather cases at the scan's condition are
+  made by hand for now.
+- **Decision (2026-12-08):** "keep as is, I'll give the documents later"
+  — on the terrain theory's sources (help review question 14), the
+  paper sizes' sources (question 30) and the packing reduction of SN EN
+  1993-1-8 (roadmap O19): nothing changed, nothing downloaded; the
+  sources are cited when their documents are in the reference library.
+- **Decision (2026-12-08):** as suggested — spotting by station (O27):
+  first a station window with the 3D view snapping to the alignment; a
+  spotting tool in the profile later, if wanted.
+- **Decision (2026-12-08):** as suggested — survey codes (O28): the
+  same classes and roles as the LiDAR points, one rule set for both.
+- **Decision (2026-12-08):** as suggested — existing lines from LiDAR
+  (O29): 1, the as-built fit written into the model; 2, a line built
+  from the scan later, import first.
+- **Decision (2026-12-08):** "In some of the examples from [the established line-design program] the
+  data can give you insights I don't know what more can be needed" —
+  on the setting-out conventions (O30): derived from the example data
+  kept privately (nothing of it in public text).
+- **Decision (2026-12-08):** "Probably a library can be necessary or at
+  least implementable with also the possibility to simply connect an
+  erp let's keep it flexible" — on material management (O31): a parts
+  library possible, and a connection to an ERP; kept flexible.
+- **Decision (2026-12-08):** "Not now only eu" — on units other than SI
+  (O32): not now.
+- **Decision (2026-12-08):** as suggested — map services (O37): only to
+  a server the user names, off by default.
+- **Decision (2026-12-08):** as suggested — the plans of a plan set and
+  their naming (O14): the plugin's list, as today.
+- **Decision (2026-12-08):** as recommended — post insulators (O40):
+  the case in mind is a line entry first; on the ground the pedestal is
+  part of the post support; the tube's sizes given on the jumper;
+  short-circuit forces only with the standard's text; busbars on the
+  ground later.
+- **Decision (2026-12-08):** as recommended — the LiDAR editing plan
+  (O41), validated: delete as *withheld* (the LAS flag; a purge later);
+  duplicates within 5 mm, the first imported kept, those of another
+  class reported only; isolated points later; saved selections for the
+  whole project; deletion and the area first. Building it is a later
+  round.
+- Distribution and joint use (O36): the answer was not clear; the
+  question stays open, asked again 2026-12-08.
+
 ## 2026-12-08 (built: the network windows' questions of the help review, as recommended; O17)
 
 - **Decision (2026-12-07):** "go ahead with recommendations" — on
