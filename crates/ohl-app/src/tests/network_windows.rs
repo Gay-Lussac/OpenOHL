@@ -398,9 +398,32 @@ fn network_windows_rendered_for_review() {
 fn stop_hosting(h: &mut Harness<'_, App>) {
     h.state_mut().file_action = Some(crate::files::FileAction::Leave);
     h.run_steps(3);
+    // Pressed by its id, not by a pointer at where it was drawn: the
+    // window names who is connected, so its buttons move when the
+    // server's word that someone left arrives between the frame the
+    // button was found in and the frame of the press.
     h.get_by_role_and_label(egui::accesskit::Role::Button, "Stop hosting")
-        .click();
-    run_until(h, |a| a.hosting.is_none());
+        .click_accesskit();
+    let started = std::time::Instant::now();
+    while h.state().hosting.is_some() {
+        if started.elapsed() > std::time::Duration::from_secs(30) {
+            let a = h.state();
+            panic!(
+                "still hosting after Stop hosting: asking {:?}, discard {:?}, file action {:?}, \
+                 buttons {:?}",
+                a.confirm_stop_hosting
+                    .as_ref()
+                    .map(|c| format!("{:?}", c.0)),
+                a.confirm_discard.as_ref().map(|c| format!("{c:?}")),
+                a.file_action.as_ref().map(|c| format!("{c:?}")),
+                h.query_all_by_role(egui::accesskit::Role::Button)
+                    .map(|n| format!("{:?}", n.accesskit_node().label()))
+                    .collect::<Vec<_>>(),
+            );
+        }
+        h.step();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
 }
 
 /// Help review V1-1 and V1-3 (decided 2026-12-07: "go ahead with
@@ -472,6 +495,9 @@ fn hosting_stops_only_when_asked_and_offline_work_is_kept() {
         run_until(&mut b, |a| {
             if let Some(e) = a.join_window.as_ref().and_then(|w| w.error.clone()) {
                 panic!("joining: {e}");
+            }
+            if let Some(e) = a.failed() {
+                panic!("opening the joined copy: {e}");
             }
             a.ready()
                 .is_some_and(|r| r.model.remote.is_some() && !r.model.cases.is_empty())
@@ -622,8 +648,58 @@ fn hosting_stops_only_when_asked_and_offline_work_is_kept() {
             .position,
         moved.1
     );
+    // V1-1: Stop hosting, its window opened while bob is connected (named
+    // in it), confirmed after he left: the window lists nobody then, its
+    // buttons laid out higher — the press still stops hosting (it was
+    // lost when the buttons' identity followed the list above them).
+    h.state_mut().file_action = Some(crate::files::FileAction::Leave);
+    h.run_steps(3);
+    assert!(!h.state().hosting_others().is_empty(), "bob named");
+    let stop = h.get_by_role_and_label(egui::accesskit::Role::Button, "Stop hosting");
     drop(b);
-    // V1-1: Stop hosting, confirmed.
-    stop_hosting(&mut h);
+    // The server lets him go; the host hears it in the frame of the press.
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    stop.click_accesskit();
+    h.run_steps(2);
+    assert!(
+        h.state().hosting.is_none(),
+        "the press stopped hosting (asking {:?})",
+        h.state()
+            .confirm_stop_hosting
+            .as_ref()
+            .map(|c| format!("{:?}", c.0))
+    );
     assert!(kept(&bob_dir).len() == 1, "a kept copy is never deleted");
+}
+
+/// A join whose thread ends without an answer (it failed on its way) is
+/// said in the Join a server window, never waited for in silence.
+#[test]
+fn a_join_ending_without_an_answer_says_so() {
+    let (tx, rx) = std::sync::mpsc::channel::<crate::remote::JoinEvent>();
+    drop(tx);
+    let said = crate::remote::join_events(&rx, &mut None)
+        .expect("an answer")
+        .err();
+    assert_eq!(said.as_deref(), Some(crate::remote::JOIN_STOPPED));
+    let (tx, rx) = std::sync::mpsc::channel::<crate::remote::JoinEvent>();
+    drop(tx);
+    let mut app = App::empty(Sources::default(), None);
+    app.join_window = Some(crate::remote::JoinWindow {
+        invitation: "ohl://192.0.2.1:4433/x".into(),
+        user: "bob".into(),
+        running: Some(rx),
+        ..Default::default()
+    });
+    let mut h = Harness::builder()
+        .with_size(egui::vec2(1000.0, 700.0))
+        .build_eframe(|_| app);
+    h.run_steps(2);
+    let w = h
+        .state()
+        .join_window
+        .as_ref()
+        .expect("the window stays open");
+    assert_eq!(w.error.as_deref(), Some(crate::remote::JOIN_STOPPED));
+    assert!(w.running.is_none(), "no longer waiting");
 }
