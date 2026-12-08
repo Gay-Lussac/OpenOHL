@@ -719,8 +719,10 @@ fn middle(points: &[[f64; 3]]) -> [f64; 3] {
     ]
 }
 
-/// Wires of `line` solved in `cases`: each section in its own display
-/// cases, bundles as subconductors ending on the yokes, jumpers in the
+/// Wires of `line` solved in `cases`: each section in the cases it is
+/// drawn in ([`Model::section_cases`]: in the per-section view its own
+/// display cases, and for the working line the case "Each section's own
+/// case"), bundles as subconductors ending on the yokes, jumpers in the
 /// cases shown for the line. `shown`: the cases shown (else the others,
 /// faint). `tint`: one colour for everything (a project line).
 ///
@@ -792,10 +794,16 @@ pub fn wires(
     // Off the route worked on: faded.
     let scope = model.scope();
     let fade = |faded: bool, c: [u8; 4]| if faded { FADED } else { c };
+    // The case "Each section's own case (Sections table)" of the working
+    // line: its sections drawn from its one solve, which is not among the
+    // weather cases (2026-12-08: in 3D they were left out, nothing drawn
+    // for them; [`Model::solved`]).
+    let own = (shown && tint.is_none()).then_some((crate::own_case::OWN_CASE, &model.own.solved));
     // Both wind sides shown: each case's mirror drawn with it.
     for (k, side, solved) in cases
         .iter()
         .enumerate()
+        .chain(own)
         .flat_map(|(k, c)| c.drawn().enumerate().map(move |(side, d)| (k, side, d)))
     {
         let this_case = shown == model.shown(case).contains(&k);

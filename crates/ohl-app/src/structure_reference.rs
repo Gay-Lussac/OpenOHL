@@ -599,7 +599,9 @@ pub fn view_note(model: &Model) -> Option<(String, bool)> {
 /// What the 3D view says while weather cases are being solved in the
 /// background (after a change of the reference state in use every case
 /// is solved again when needed, those drawn first): which, and that
-/// their wires are drawn once solved; none when nothing is being solved.
+/// their wires are drawn once solved; and, in the per-section view, why
+/// the case "Each section's own case" was not solved; none when nothing
+/// is being solved and nothing failed.
 pub fn solving_note(model: &Model) -> Option<String> {
     let mut names: Vec<String> = model
         .solving
@@ -619,13 +621,23 @@ pub fn solving_note(model: &Model) -> Option<String> {
             }
         ));
     }
-    (!names.is_empty()).then(|| {
+    // Shown and not solved: said in the view too (2026-12-08: only the
+    // Display weather cases window said why, once it was open again).
+    let failed = (model.cases_shown == crate::model::CasesShown::PerSection)
+        .then_some(model.own.error.as_ref())
+        .flatten()
+        .map(|e| format!("\"{}\" not solved: {e}", crate::own_case::OWN_CASE_NAME));
+    let solving = (!names.is_empty()).then(|| {
         format!(
             "Being solved: weather case{} {} — the wires drawn once solved",
             if names.len() == 1 { "" } else { "s" },
             names.join(", ")
         )
-    })
+    });
+    match (solving, failed) {
+        (Some(s), Some(f)) => Some(format!("{s}; {f}")),
+        (s, f) => s.or(f),
+    }
 }
 
 /// Paints [`view_note`] at the bottom left of `rect`, and above it
