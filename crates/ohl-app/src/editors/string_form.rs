@@ -167,6 +167,7 @@ impl StringForm {
                     strain: x.strain,
                     limits: own_limits(model, id, x),
                     post: crate::editors::PostRow::of(model, id, x),
+                    ratings: crate::editors::own_ratings(model, id, x),
                 }
             })
             .collect();
@@ -493,6 +494,7 @@ impl StringForm {
                 strain: x.strain,
                 limits: own_limits(model, &self.structure, x),
                 post: crate::editors::PostRow::of(model, &self.structure, x),
+                ratings: crate::editors::own_ratings(model, &self.structure, x),
             });
             self.opened.0.push(x.label.clone());
         }
@@ -923,6 +925,7 @@ impl StringForm {
                     .post
                     .hinge_friction_nm
                     .filter(|_| x.post.post && x.post.hinged),
+                ratings: x.ratings,
                 // From its wire point as placed here.
                 ..Default::default()
             });
@@ -1423,6 +1426,7 @@ fn string_loads_ui(ui: &mut egui::Ui, x: &mut StringRow) {
                 "The tension along it it is rated for",
             );
         });
+        crate::editors::ratings_ui(ui, &mut x.ratings);
         x.limits.max_swing_deg = None;
         x.limits.max_swing_across_deg = None;
         x.limits.max_swing_along_deg = None;
@@ -1453,6 +1457,7 @@ fn string_loads_ui(ui: &mut egui::Ui, x: &mut StringRow) {
                         }
                     });
     limits_ui(ui, &mut x.limits);
+    crate::editors::ratings_ui(ui, &mut x.ratings);
 }
 
 /// A string as a post insulator (2026-11-14): standing on the point it

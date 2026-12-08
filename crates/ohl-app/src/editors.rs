@@ -286,6 +286,9 @@ pub struct StringRow {
     /// A post insulator's own values (line file version 17; carried
     /// through the window, never lost on Apply — 2026-11-14).
     pub post: PostRow,
+    /// What its own ratings are (line file version 27, decided
+    /// 2026-12-08): failing loads or design values; none: not stated.
+    pub ratings: Option<ohl_structures::RatingKind>,
 }
 
 /// A string's post insulator values in an editor ([`StringRow::post`]):
@@ -816,6 +819,53 @@ pub(crate) const STRING_HELP: &str = "A string is one straight insulating member
      end on it); without one, other strings may hang from it. A second leg of a V ends at \
      another string's wire point.\n\nApply makes it one change of the project: Edit › Undo \
      (⌘Z) takes it back. Cancel (Escape) changes nothing. Hover a field for what it does.";
+
+/// What string `x`'s own ratings are (as stored; not as resolved with its
+/// insulator's); a type's string: as resolved.
+pub(crate) fn own_ratings(
+    model: &Model,
+    structure: &str,
+    x: &ohl_line::InsulatorString,
+) -> Option<ohl_structures::RatingKind> {
+    model
+        .stored_line()
+        .and_then(|l| l.structure(structure))
+        .and_then(|s| s.string(&x.label))
+        .map_or(x.ratings, |o| o.ratings)
+}
+
+/// What a string's or post's ratings are (decided 2026-12-08): not
+/// stated, failing loads or design values. Whether it changed.
+pub(crate) fn ratings_ui(ui: &mut egui::Ui, v: &mut Option<ohl_structures::RatingKind>) -> bool {
+    const TIP: &str = "What its ratings (max load, compression, a post's cantilever) are. \
+        Failing loads: the specified mechanical failing load from the data sheet, divided by \
+        the rule's strength factor in Checks › String checks. Design values: already divided \
+        by the material factor γM, compared as given. Not stated: read as failing loads (said \
+        in the check's notes). Ratings taken from its insulator count as design values only \
+        where both say so.";
+    let word = |k: Option<ohl_structures::RatingKind>| match k {
+        None => "not stated (read as failing loads)",
+        Some(k) => k.describe(),
+    };
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        ui.label("ratings are").on_hover_text(TIP);
+        egui::ComboBox::from_id_salt(ui.next_auto_id())
+            .selected_text(word(*v))
+            .show_ui(ui, |ui| {
+                for k in [
+                    None,
+                    Some(ohl_structures::RatingKind::FailingLoad),
+                    Some(ohl_structures::RatingKind::DesignValue),
+                ] {
+                    changed |= ui.selectable_value(v, k, word(k)).changed();
+                }
+            })
+            .response
+            .on_hover_text(TIP);
+    });
+    changed
+}
 
 /// String `x`'s own limits (as stored; not those its insulator gives,
 /// which the resolved line has too); a type's string: as resolved.

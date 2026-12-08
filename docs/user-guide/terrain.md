@@ -441,8 +441,11 @@ failures first, then the largest usage, and writes them as CSV with
 limit_from, strength_factor, value, limit, unit, usage_pct, status, x, y,
 z`, the point the string's wire point; `strength_factor` the factor a
 load row's rating was divided by, 1.0 without one, empty for the
-other rows). A rule without a strength factor is said first, as a
-warning (*NOT ON THE SAFE SIDE — no strength factor …*). Exit status 0: every string within its
+other rows) and `rating` (`failing_load`, `design_value`,
+`failing_load_not_stated`: what the string's ratings are, 2026-12-08).
+Failing loads compared without a strength factor are said first, as a
+warning (*Failing loads compared without a strength factor — …*: what is
+compared, what EN 50341-1:2001 10.7 asks, what to do). Exit status 0: every string within its
 limits, 1: some beyond, 2: an error (a rule file without string rules
 too).
 

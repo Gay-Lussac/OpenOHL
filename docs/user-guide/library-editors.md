@@ -106,7 +106,9 @@ A wire type that does not read is *not drawn*, with why.
 
 **Structures › Insulators library** (`.ohli`): the insulator assemblies the
 strings name — kind (suspension, strain, V, post), length, weight, wind
-area, stiffness, limits, the volumes on the string. One file per assembly;
+area, stiffness, limits and what its ratings are (`ratings`: failing
+loads or design values, [String checks › What is assumed](string-checks.md#what-is-assumed)),
+the volumes on the string. One file per assembly;
 the file list chooses it; its fields as above. Every field: [Insulator
 assemblies](structure-library.md#insulator-assemblies-ohli); the volumes
 are built in the [String builder](string-builder.md); the project's strings
