@@ -360,6 +360,30 @@ fn network_windows_rendered_for_review() {
         h.run_steps(8);
         save(&mut h, &dir, name, title, size);
     }
+    // 2026-12-08: the plugin set — an invented plugin required that this
+    // computer has not installed: the host itself works read-only, said in
+    // red on the People page.
+    h.state_mut()
+        .ready()
+        .unwrap()
+        .model
+        .remote
+        .as_mut()
+        .unwrap()
+        .plugin_change = Some(ohl_server::PluginChange::Require {
+        name: "code-example".into(),
+        version: "1.2.0".into(),
+        hash: "1a".repeat(32),
+    });
+    h.state_mut().ready().unwrap().open_page = Some((crate::app::Tab::People, None));
+    run_until(&mut h, |a| {
+        a.ready()
+            .and_then(|r| r.model.remote.as_ref())
+            .and_then(|r| r.plugins.as_ref())
+            .is_some_and(|s| s.read_only.is_some())
+    });
+    h.run_steps(8);
+    save(&mut h, &dir, "people-plugins", "People", size);
     // V1-1: File › Close while hosting asks first, naming bob.
     h.state_mut().file_action = Some(crate::files::FileAction::Close);
     h.run_steps(6);
