@@ -722,8 +722,13 @@ fn an_application_hosts_its_project() {
                 position: p1,
             })
     );
-    // Stop hosting: the project file itself again, moved.
+    // Stop hosting (asked first, V1-1): the project file itself again,
+    // moved.
     harness.state_mut().file_action = Some(crate::files::FileAction::Leave);
+    harness.run_steps(3);
+    harness
+        .get_by_role_and_label(egui::accesskit::Role::Button, "Stop hosting")
+        .click();
     run_until(&mut harness, |a| {
         a.hosting.is_none()
             && a.ready()

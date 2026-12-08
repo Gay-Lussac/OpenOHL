@@ -8,6 +8,50 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-08 (built: the network windows' questions of the help review, as recommended; O17)
+
+- **Decision (2026-12-07):** "go ahead with recommendations" — on
+  questions V1-1 to V1-4 of the
+  [help review](help-review-2026-12-06.md#from-the-network-windows-batch-v1),
+  each built as recommended (2026-12-08; roadmap O17):
+  1. **Hosting stops only when asked (V1-1).** While OHL-Design hosts a
+     project, File › Stop hosting, Open, Close, New project, the
+     example, Quit (also the window's ✕) and joining another server
+     open the **Stop hosting** window first: what stops it, that every
+     user connected is let go and an edit of theirs the server has not
+     confirmed is lost, and who is connected (*NAME (role)*), as
+     OHL-Server's *Stop the server* asks. Escape, Cancel and ✕ keep
+     hosting; unsaved changes are asked about first, then this
+     ([user guide](../user-guide/server.md#the-stop-hosting-window)).
+  2. **The Roles page on a network (V1-2).** Joined to a network, it
+     says that the network's rights decide, hides the project file's
+     three roles and lists the user's own assignments and groups as the
+     server tells them: a new question of the protocol, `my_rights`
+     (any user of a network, about themselves only; additive, admin
+     messages version 3 — an older server is said). A deny of a role
+     holding *see* is counted, never described (its scope would name
+     what the user may not see)
+     ([user guide](../user-guide/server.md#the-roles-page)).
+  3. **A joined copy is kept before a join replaces it (V1-3).** Beside
+     each joined copy (File › Join a server; Join a network, per line)
+     a note of what it held when the server last gave it (its last log
+     entry, revisions, branches and tags), written when the join is done
+     and when the copy is closed while joined. A copy holding more (work
+     done in it offline), or with no note, or unreadable, is copied
+     beside it as `NAME-kept-YYYY-MM-DD-HHMMSS.ohl` before it is
+     replaced, said in the status line, on the People page and in the
+     program's log; never deleted by OpenOHL. When that copy cannot be
+     written, nothing is joined
+     ([user guide](../user-guide/server.md#a-joined-copy-kept-before-it-is-replaced)).
+  4. **The Working set window's note (V1-4)** says what is and is not
+     checked: the check windows here run on the working set and do not
+     pull in neighbours beyond it (NOT ALL CHECKED, said); the network's
+     own checks, asked of its server, do.
+  Tests: `tests::network_windows::hosting_stops_only_when_asked_and_offline_work_is_kept`,
+  `joined_copy::tests::dated_names_never_overwrite`, the Roles page in
+  `tests::network::offline_working_set_window_on_a_local_network` and
+  the server's answer in `rights_tests::grants_denies_and_groups_while_connected`.
+
 ## 2026-12-07 (built: the project, file and version windows' questions of the help review, and two follow-ups; U18, U17, U14)
 
 - **Decision (2026-12-07):** "go ahead with recommendations" — on
