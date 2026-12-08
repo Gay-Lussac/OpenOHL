@@ -360,7 +360,7 @@ pub struct InsulatorAssembly {
     pub compression_load: Option<Force>,
     /// What its ratings are (version 7, decided 2026-12-08): failing loads
     /// or design values; none: not stated, read as failing loads.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ratings: Option<RatingKind>,
     /// The volumes on its strings, their freedoms, several strings in one
     /// assembly (version 4; none given: [`StringVolumes::is_empty`]).
