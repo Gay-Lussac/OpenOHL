@@ -90,9 +90,33 @@ change. With the proposal off, each such member is sized alone.
 **What follows from rule 2**: a leg running straight from the foot to
 the top is one group, one section — heavier than a real tower whose leg
 is spliced and stepped down two or three times. The outline does not say
-where the splices are (an open question in the roadmap). Rule 3
+where the splices are. Rule 3
 does not join the transverse and the longitudinal faces of a square
 tower: they carry different forces.
+
+**The longest piece** (2026-12-06, roadmap O49 question 4; Decision
+(2026-12-06): "go ahead with recommendations"; built, in active
+development, not approved yet): a setting, the shop's longest bar in
+metres — none by default (a leg in line one group, as above). Given,
+rule 2 ends a **leg** run (leg pieces running on in line) at a joint
+before it grows longer than that: from the run's lowest end up, each
+piece as long as it can be in whole members, the next part of the run a
+group of its own — where the leg is spliced. Mirror images then join the
+pieces as rule 3 says (the legs of a symmetric tower are spliced at the
+same heights, so their pieces stay apart). A leg member longer than the
+longest piece on its own is a piece by itself, said (a splice within it
+needs a joint there). Only legs: the other roles' runs are short and
+not spliced by this rule. *Assumed, not a safety question*: where the
+splice falls (the lowest joint before the bar is full) — a splice only
+decides which members share a section; every member is checked with its
+own forces, and the joint fit's rule for pieces in line of different
+groups (a splice) is the sizer's as for any split group. The splice
+joint's own detail (its splice plates, its bolts) is Lay out joints' and
+the joint checks'. A "splice here" mark on a joint and the longest piece
+as a value of the detailing practice would each change a file format:
+open questions in the roadmap; until then the setting is
+`ohl-structure-size --create --longest-piece` (and the settings of
+`outline_members::create`), not yet in the window.
 
 ## 3. The first choice
 
@@ -163,11 +187,14 @@ the choice settles; the proposal a full run with the chosen sections
 ([the member sizer](member-sizing.md)). One value differs: where the
 structure does not solve with a choice and the solver names no group,
 the nearer **eighth** of the groups made lighter goes back each time
-(from sections given by hand: the nearer half), at most 40 times before
-every group goes back — finer, because a group taken back here returns
-to the program's first choice, which is heavy, not to a designer's
-section. **What this costs is measured below**: on real towers many
-groups end at their first choice. Groups whose sections
+(from sections given by hand: the nearer half), at most 40 times — 80
+half-way, then 40 all the way for the groups named, with the default
+take-back — before every group goes back; finer, because a group taken
+back here starts from the program's first choice, which is heavy, not
+from a designer's section. Since 2026-12-06 a group taken back goes
+**half-way** to its first choice each time, not all the way (the
+[take-back](member-sizing.md#the-take-back-o49-question-9), the
+default `bisection`). **What this costs and gains is measured below.** Groups whose sections
 were given by hand are **kept** unless the designer names them. A member
 without bolts is checked for its joint fit with OpenOHL's default bolt
 (the largest of the structure's bolt library its leg takes); without a
@@ -227,6 +254,8 @@ measured in the last run.
 | Sections given by hand: replace | none | a named group is sized too | a little more |
 | Section families per role | the library's equal angles | another shape or steel is chosen from | grows with the family's size |
 | Target, joint-fit limits, rounds | 100 %, on, 10 | as in the member sizer (80 %: 136 kg instead of 129 kg) | as there |
+| Take-back (command line `--take-back`) | `bisection` | as in the [member sizer](member-sizing.md#the-take-back-o49-question-9): the eight real towers 2.3 to 5.7 % lighter than `whole` | 18 to 21 % more |
+| Longest piece of a leg (command line `--longest-piece`) | none | the eight real towers at 12 m: 2.2 to 2.3 % lighter, 29 more groups (below) | about the same |
 
 **Measured on eight real lattice towers** (580 to 2 700 members each,
 17 175 in all; kept privately), their sections stripped to make outlines
@@ -276,6 +305,25 @@ root fillets left out — the same for every row):
   names made heavier twelve times: the reason for the first choice's
   buckling length.
 
+**Since 2026-12-06** (the same towers and case): with the default
+take-back (`bisection`) the groups kept 192.9 t (−2.3 %), the groups
+proposed 194.9 t (−4.9 %), the roles from the shape too 203.5 t
+(−5.7 %), every member passing; CPU time 18 to 21 % more. **The legs
+spliced by a longest piece of 12 m** (groups proposed, `bisection`):
+every leg run longer (eight per tower) split into 16 to 32 pieces per
+tower, 3 888 groups instead of 3 859, 190.5 t instead of 194.9 t (−2.3 %;
+roles from the shape too: 198.9 t instead of 203.5 t, −2.2 %), every
+member passing, the CPU time about the same (1 134 s and 1 174 s).
+**The steel per role**: these towers use one steel grade for every role
+(S355-class, its thicker angles under a material of their own for the
+reduced yield strength), so naming the towers' own steel per role
+changes nothing — the written files are the same byte for byte as with
+the default family (two towers compared); the gap to stage 1 from the
+real sections comes from the **shapes** (star angles in the legs, double
+angles in the bracing, which stage 1 keeps from each group's own
+section) and from the thicker angles lying in another material, not from
+the steel.
+
 What this says: from an outline the proposal is a **passing level 3
 design to start from**, not yet the lightest one. Choosing the steel per
 role (the families) and running Choose the members again after the first
@@ -296,6 +344,14 @@ questions in the roadmap).
   six angles for the three proposed groups (216 full runs, the bundled
   ASCE 10-97 plugin, its limits and the joint fit): the lightest passing
   one, the same sections. Applied, the structure is level 3.
+- The validation case `structsize-008`
+  (`apps/structure/ohl-structure-tests/benchmarks/take-back-and-splices.toml`,
+  run by `take_back.rs`): a two-panel outline whose legs run 3 m in line
+  from the feet, 110 kN in the lower and 30 kN in the upper legs (the
+  core's simple check, by hand). Without a longest piece one leg group,
+  the L70×7; with 2 m each run is spliced at its middle joints — two leg
+  groups, the lower the L70×7 (Euler 163 kN; the L60×6's 87 kN too
+  little), the upper the L50×5 (41.6 kN; the L45×4's 24.9 kN too little).
 - Unit tests (`ohl-structure-link` `outline_members_tests`, the core's
   simple check, each value by hand): the roles from the class, the
   generator and the shape (a leg only from a foot, on in line); the
@@ -306,7 +362,8 @@ questions in the roadmap).
   part); a group no section passes for left an outline member; a section
   given by hand kept unless asked; members of a group with a section
   taking it; no groups proposed; a family per role; the refusals in
-  words.
+  words; the legs spliced by a longest piece (none, 3 m and 12 m: one
+  group; 2 m: two; 1 m: every leg member too long on its own, said).
 - OHL-Structure's window (`create_ui_tests`): the run on the invented
   outline tower, the proposal (one group of legs, four of diagonals, four
   of horizontals), Apply as one undo step making it level 3, Escape,
@@ -315,4 +372,9 @@ questions in the roadmap).
 ## Later stages (ROADMAP O49)
 
 The joint layout's "bigger member" option calling the sizer; sizing with
-the joint layout in the loop.
+the joint layout in the loop; then one run from an outline (level 2) to
+the members (level 3) and the joints laid out and checked (level 4), once
+the load cases are complete. The longest piece and the steel per role as
+values of the detailing practice, a "splice here" mark on a joint, a
+gauge per leg width and a geometric rule proposing the redundants: open
+questions and later items in the roadmap.

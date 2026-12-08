@@ -219,6 +219,60 @@ nodes = ["C", "G"]
 }
 
 #[test]
+fn a_longest_piece_splices_the_legs() {
+    // (O49 question 4) The two-panel frame of the test above: the legs AC +
+    // CE and BD + DF run 3 m in line from the feet.
+    let mut s = outline_text(&[]);
+    s.push_str(
+        r#"
+[[node]]
+id = "E"
+point = ["-1 m", "0 m", "3 m"]
+support = ["y"]
+
+[[node]]
+id = "F"
+point = ["1 m", "0 m", "3 m"]
+support = ["y"]
+
+[[member]]
+id = "CE"
+nodes = ["C", "E"]
+
+[[member]]
+id = "DF"
+nodes = ["D", "F"]
+"#,
+    );
+    let t = parsed(&s);
+    let r = outline::roles(&t);
+    // 3 m or longer, or none: one group, as before.
+    for longest in [None, Some(3.0), Some(12.0)] {
+        let (g, sp) = outline::proposed_groups_with(&t, &r, longest);
+        for id in ["AC", "BD", "CE", "DF"] {
+            assert_eq!(g[id], "leg-1", "{id} {longest:?}");
+        }
+        assert_eq!(sp.runs, 0);
+    }
+    // 2 m: each run spliced at C and D, from the foot up — the lower
+    // pieces one group with their mirror image, the upper ones another.
+    let (g, sp) = outline::proposed_groups_with(&t, &r, Some(2.0));
+    assert_eq!(g["AC"], "leg-1");
+    assert_eq!(g["BD"], "leg-1");
+    assert_eq!(g["CE"], "leg-2");
+    assert_eq!(g["DF"], "leg-2");
+    assert_eq!((sp.runs, sp.pieces), (2, 4));
+    assert!(sp.too_long.is_empty());
+    // 1 m: every leg member longer than a piece on its own — a piece
+    // each, said.
+    let (g, sp) = outline::proposed_groups_with(&t, &r, Some(1.0));
+    assert_ne!(g["AC"], g["CE"]);
+    assert_eq!(sp.too_long.len(), 4, "{sp:?}");
+    // The other roles are not spliced.
+    assert_eq!(g["CD"], "horizontal-1");
+}
+
+#[test]
 fn groups_are_proposed_only_for_members_without_one() {
     let t = parsed(&outline_text(&[
         ("AC", "group = \"leg-1\""),
