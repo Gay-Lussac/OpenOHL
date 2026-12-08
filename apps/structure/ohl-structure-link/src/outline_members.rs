@@ -23,7 +23,10 @@
 //!    members without one are proposed groups — the same role, pieces
 //!    running on in line (within the core's 1° for one part) one part,
 //!    mirror images about the structure's x and y planes one group (the
-//!    fabrication's repetition). A proposal: shown, written only by Apply.
+//!    fabrication's repetition); with a longest piece (a setting, O49
+//!    question 4) a leg run longer than it spliced at a joint from the
+//!    foot up ([`proposed_groups_with`]). A proposal: shown, written only
+//!    by Apply.
 //! 3. **The first choice** (`first_choice`) — the program's own starting
 //!    rule, not a design code's: per group the lightest section of its
 //!    role's family with every member's slenderness L_k / r_min at most the
@@ -162,10 +165,11 @@ pub const MAX_HEAVIER_STARTS: usize = 12;
 /// How the member sizer takes back a choice the structure does not solve
 /// with where the solver names no group: the nearer eighth of the groups
 /// made lighter each time (the sizer from sections given by hand: the
-/// nearer half), at most 40 times before every group goes back. Finer
-/// than from a real start, because here a group taken back returns to its
-/// first choice — the program's heavy start, not a designer's section. The
-/// program's values.
+/// nearer half), at most 40 times before every group goes back (with a
+/// half-way take-back, [`sizing::TakeBack`]: 80 half-way, then 40 all the
+/// way, [`sizing::HALF_WAY_TRIES`]). Finer than from a real start, because
+/// here a group taken back starts from its first choice — the program's
+/// heavy start, not a designer's section. The program's values.
 pub const TAKE_BACK: (usize, usize) = (8, 40);
 
 /// How many sections up in its family a group starts each time the
@@ -206,6 +210,11 @@ pub struct Settings {
     pub start_stress: f64,
     /// Members without a group are proposed groups (off: each alone).
     pub propose_groups: bool,
+    /// The longest piece of a proposed leg group, m — the shop's longest
+    /// bar: a leg run longer than it is spliced at a joint (O49 question
+    /// 4). None (the default): a leg in line from the foot to the top is
+    /// one group, as before.
+    pub longest_piece: Option<f64>,
     /// Per role ([`Role::ALL`]) its family (none: the default,
     /// [`default_family`]).
     pub families: [Option<Family>; 4],
@@ -221,6 +230,7 @@ impl Default for Settings {
             start_slenderness: START_SLENDERNESS,
             start_stress: START_STRESS,
             propose_groups: true,
+            longest_piece: None,
             families: [None, None, None, None],
             replace: Vec::new(),
         }
@@ -458,6 +468,39 @@ fn mirror_key(a: [f64; 3], b: [f64; 3]) -> [[i64; 3]; 2] {
 /// line through a joint within [`ONE_PART_DEG`], or mirror images about
 /// the structure's x and y planes (their ends within a millimetre).
 pub fn proposed_groups(t: &StructureType, roles: &[(Role, RoleFrom)]) -> BTreeMap<String, String> {
+    proposed_groups_with(t, roles, None).0
+}
+
+/// Where the legs proposed as groups are spliced by the longest piece
+/// (O49 question 4, Decision (2026-12-06)).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Splices {
+    /// The longest piece, m (none: no splice, a leg in line one part).
+    pub longest: Option<f64>,
+    /// Leg runs (pieces in line through joints) longer than it.
+    pub runs: usize,
+    /// The pieces they were split into.
+    pub pieces: usize,
+    /// Leg members longer than it on their own (a piece each: a splice
+    /// within one needs a joint there).
+    pub too_long: Vec<String>,
+}
+
+/// [`proposed_groups`], a leg run (leg pieces running on in line) ended
+/// at a joint before it grows longer than `longest` (m; the shop's
+/// longest piece) — from its lowest end up, each piece as long as it can
+/// be, the next part of the run a group of its own (with its mirror
+/// images): where the leg is spliced. None: as [`proposed_groups`].
+pub fn proposed_groups_with(
+    t: &StructureType,
+    roles: &[(Role, RoleFrom)],
+    longest: Option<f64>,
+) -> (BTreeMap<String, String>, Splices) {
+    let longest = longest.filter(|l| *l > 0.0 && l.is_finite());
+    let mut splices = Splices {
+        longest,
+        ..Splices::default()
+    };
     let at = places(t);
     let bare: Vec<usize> = (0..t.members.len())
         .filter(|&k| t.members[k].section.is_none() && t.members[k].group.is_none())
@@ -483,6 +526,9 @@ pub fn proposed_groups(t: &StructureType, roles: &[(Role, RoleFrom)]) -> BTreeMa
     };
     // Pieces in line through a joint.
     let mut by_joint: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    // (Question 4) With a longest piece: the legs' pieces in line, joined
+    // below run by run.
+    let mut leg_line: HashMap<usize, Vec<usize>> = HashMap::new();
     for &k in &bare {
         if geo.contains_key(&k) {
             for j in &t.members[k].nodes {
@@ -509,9 +555,100 @@ pub fn proposed_groups(t: &StructureType, roles: &[(Role, RoleFrom)]) -> BTreeMa
             for &b in &ks[i + 1..] {
                 let (d, e) = (away(a), away(b));
                 if roles[a].0 == roles[b].0 && d[0] * e[0] + d[1] * e[1] + d[2] * e[2] <= straight {
-                    join(&mut parent, a, b);
+                    if longest.is_some() && roles[a].0 == Role::Leg {
+                        leg_line.entry(a).or_default().push(b);
+                        leg_line.entry(b).or_default().push(a);
+                    } else {
+                        join(&mut parent, a, b);
+                    }
                 }
             }
+        }
+    }
+    // (Question 4) The leg runs, each split by the longest piece.
+    if let Some(longest) = longest {
+        let mut seen: BTreeSet<usize> = BTreeSet::new();
+        let low = |k: usize| geo[&k].0[2].min(geo[&k].1[2]);
+        let legs: Vec<usize> = bare
+            .iter()
+            .copied()
+            .filter(|k| geo.contains_key(k) && roles[*k].0 == Role::Leg)
+            .collect();
+        for &k in &legs {
+            if geo[&k].2 > longest + 1e-9 {
+                splices.too_long.push(t.members[k].id.clone());
+            }
+            if seen.contains(&k) || !leg_line.contains_key(&k) {
+                continue;
+            }
+            // The run through k, from its lowest end up (by the lower
+            // end's height: a run is steep, or a chord's pieces in
+            // line — then by the walk's order from its lower end).
+            let mut run = vec![k];
+            seen.insert(k);
+            let mut i = 0;
+            while i < run.len() {
+                for &n in leg_line.get(&run[i]).map_or(&[][..], Vec::as_slice) {
+                    if seen.insert(n) {
+                        run.push(n);
+                    }
+                }
+                i += 1;
+            }
+            let ends: Vec<usize> = run
+                .iter()
+                .copied()
+                .filter(|m| leg_line.get(m).map_or(0, Vec::len) <= 1)
+                .collect();
+            let simple = ends.len() == 2 && run.iter().all(|m| leg_line[m].len() <= 2);
+            let order: Vec<usize> = if simple {
+                let start = if low(ends[0]) <= low(ends[1]) {
+                    ends[0]
+                } else {
+                    ends[1]
+                };
+                let mut out = vec![start];
+                let mut prev = usize::MAX;
+                while let Some(&next) = leg_line[out.last().expect("one")]
+                    .iter()
+                    .find(|&&n| n != prev && !out.contains(&n))
+                {
+                    prev = *out.last().expect("one");
+                    out.push(next);
+                }
+                out
+            } else {
+                let mut out = run.clone();
+                out.sort_by(|a, b| low(*a).total_cmp(&low(*b)).then(a.cmp(b)));
+                out
+            };
+            let total: f64 = order.iter().map(|m| geo[m].2).sum();
+            if total <= longest + 1e-9 {
+                for w in order.windows(2) {
+                    join(&mut parent, w[0], w[1]);
+                }
+                continue;
+            }
+            splices.runs += 1;
+            let mut pieces = 1;
+            let mut length = 0.0;
+            let mut prev: Option<usize> = None;
+            for &m in &order {
+                let l = geo[&m].2;
+                match prev {
+                    Some(p) if length + l <= longest + 1e-9 => {
+                        join(&mut parent, p, m);
+                        length += l;
+                    }
+                    Some(_) => {
+                        pieces += 1;
+                        length = l;
+                    }
+                    None => length = l,
+                }
+                prev = Some(m);
+            }
+            splices.pieces += pieces;
         }
     }
     // Mirror images.
@@ -565,7 +702,34 @@ pub fn proposed_groups(t: &StructureType, roles: &[(Role, RoleFrom)]) -> BTreeMa
             out.insert(t.members[k].id.clone(), name.clone());
         }
     }
-    out
+    (out, splices)
+}
+
+/// The legs' splices in words ("; legs spliced by the longest piece 12 m:
+/// 4 run(s) in 12 piece(s)…"; empty: no longest piece).
+fn splice_words(s: &Splices) -> String {
+    let Some(l) = s.longest else {
+        return String::new();
+    };
+    let mut w = format!(
+        "; legs spliced by the longest piece {l:.2} m: {} leg run(s) longer split into {} \
+         piece(s) at joints, from the lowest end up",
+        s.runs, s.pieces
+    );
+    if !s.too_long.is_empty() {
+        w.push_str(&format!(
+            "; {} leg member(s) longer than the longest piece on their own ({}): a piece each \
+             — a splice within one needs a joint there",
+            s.too_long.len(),
+            s.too_long
+                .iter()
+                .take(6)
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    w
 }
 
 /// A member's buckling length for the first choice, m: its `lk`, else its
@@ -1002,10 +1166,10 @@ pub fn create(
     }
     progress("the roles and the groups");
     let roles = roles(t);
-    let proposed = if s.propose_groups {
-        proposed_groups(t, &roles)
+    let (proposed, splices) = if s.propose_groups {
+        proposed_groups_with(t, &roles, s.longest_piece)
     } else {
-        BTreeMap::new()
+        (BTreeMap::new(), Splices::default())
     };
     let default = default_family(input.sections);
     let family_of = |r: Role| -> Result<Family, String> {
@@ -1524,10 +1688,11 @@ pub fn create(
     let groups_effect = if s.propose_groups {
         format!(
             "{} group(s) proposed for {} member(s) without a group (the same role; pieces in \
-             line within 1° one part; mirror images about x and y one group); {} group(s) of \
+             line within 1° one part; mirror images about x and y one group){}; {} group(s) of \
              the file kept",
             n_proposed.len(),
             proposed.len(),
+            splice_words(&splices),
             created.iter().filter(|g| !g.proposed).count()
         )
     } else {

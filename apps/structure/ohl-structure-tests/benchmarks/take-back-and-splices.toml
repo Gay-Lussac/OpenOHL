@@ -1,0 +1,267 @@
+# The member sizer's finer take-back and the legs spliced by the longest
+# piece (roadmap O49 questions 9 and 4, Decision (2026-12-06); built, in
+# active development, not approved yet), in the benchmark format. Run by
+# `apps/structure/ohl-structure-tests/tests/take_back.rs` (the calculation
+# is the structure application's: the core's `ohl validate` cannot reach
+# it). Invented structures and sections; the core's simple check (Euler
+# buckling, gross yield — NOT ON THE SAFE SIDE for a design, said by the
+# sizer: here it makes every value checkable by hand).
+
+[[case]]
+id = "structsize-007"
+title = "A choice the structure does not solve with: taken back half-way each time (halving, bisection) or all the way (whole), by hand, the lightest solving section proved by brute force"
+calculation = "structure.take_back"
+reference = "The lateral stiffness of a cantilever 3 E I / L³ against the geometric (P-Delta) stiffness P / L of each of two pinned pieces in compression meeting at the braced joint; the take-back's steps by hand on the family's ordered list; the lightest solving section by brute force (one full run with each of the library's eight angles for the brace)"
+notes = "A column of two pinned truss pieces A (0, 0, 0) – M (0, 0, 3 m) – B (0, 0, 6 m), A pinned, B held along x and y, its group 'col' an L100×10 kept as it is (the sizer's keep); joint M held along y only by the brace MS, a frame member 2 m long to S (2 m, 0, 3 m), fixed — a cantilever, group 'brace', starting at the L100×10. Loads: 60 kN down at B, 0.5 kN along y at M (the imperfection that starts the mode); second order (nonlinear = true), no self-weight. By hand: the column pieces each take 60 kN; at M their geometric stiffness across the line is 60/3 + 60/3 = 40 kN/m, against the brace's 3 E I / L³ with I about a leg's axis (equal angles: the same about either): the invented L70×7 (no fillets 43.2 cm⁴) gives 3 × 210 GPa × 43.2 cm⁴ / (2 m)³ = 34 kN/m < 40 — the structure does not solve; the L80×8 (73.7 cm⁴) 58 kN/m > 40 — it solves, and every heavier angle too (brute force: lightest_solving 80, the leg width in mm). The brace carries no axial force and nearly no moment: its check passes with the lightest angle, the L40×4. The family's order: L40×4, L45×4, L50×5, L60×6, L70×7, L80×8, L90×9, L100×10 (indices 0 to 7). Round 1 chooses the L40×4 (index 0); its round-2 solve fails. Whole (the rule before 2026-12-06): back to the L100×10 at once — whole 100. Halving (the default): half-way to the L100×10, index 0 + ⌈7/2⌉ = 4, the L70×7, which fails again; then 4 + ⌈3/2⌉ = 6, the L90×9, which solves; never lighter than it again — halving 90, halving_steps 2. Bisection: the same two steps, but the next round may choose down to the section just above the last one that failed (the L80×8): it solves — bisection 80, the lightest solving section."
+max_seconds = 120.0
+inputs.sections = '''
+format = "ohl-sections"
+version = 1
+name = "Take-back angles (invented)"
+default_material = "s355"
+[[material]]
+id = "s355"
+name = "Steel (invented)"
+elasticity = "210 GPa"
+shear_modulus = "81 GPa"
+density = "7850 kg/m3"
+yield = "355 MPa"
+ultimate = "510 MPa"
+[[section]]
+id = "L40x4"
+shape = "equal_angle"
+h = "40 mm"
+t = "4 mm"
+r = "5 mm"
+[[section]]
+id = "L45x4"
+shape = "equal_angle"
+h = "45 mm"
+t = "4 mm"
+r = "6 mm"
+[[section]]
+id = "L50x5"
+shape = "equal_angle"
+h = "50 mm"
+t = "5 mm"
+r = "6 mm"
+[[section]]
+id = "L60x6"
+shape = "equal_angle"
+h = "60 mm"
+t = "6 mm"
+r = "7 mm"
+[[section]]
+id = "L70x7"
+shape = "equal_angle"
+h = "70 mm"
+t = "7 mm"
+r = "8 mm"
+[[section]]
+id = "L80x8"
+shape = "equal_angle"
+h = "80 mm"
+t = "8 mm"
+r = "9 mm"
+[[section]]
+id = "L90x9"
+shape = "equal_angle"
+h = "90 mm"
+t = "9 mm"
+r = "10 mm"
+[[section]]
+id = "L100x10"
+shape = "equal_angle"
+h = "100 mm"
+t = "10 mm"
+r = "12 mm"
+'''
+inputs.model = '''
+format = "ohl-structure"
+version = 21
+id = "braced-column"
+name = "Braced column (invented)"
+kind = "lattice"
+[analysis]
+nonlinear = true
+self_weight = false
+capacity = "simple"
+[[node]]
+id = "A"
+point = ["0 m", "0 m", "0 m"]
+support = "pinned"
+[[node]]
+id = "M"
+point = ["0 m", "0 m", "3 m"]
+[[node]]
+id = "B"
+point = ["0 m", "0 m", "6 m"]
+support = ["x", "y"]
+[[node]]
+id = "S"
+point = ["2 m", "0 m", "3 m"]
+support = "fixed"
+[[member]]
+id = "AM"
+nodes = ["A", "M"]
+section = "L100x10"
+group = "col"
+[[member]]
+id = "MB"
+nodes = ["M", "B"]
+section = "L100x10"
+group = "col"
+[[member]]
+id = "MS"
+nodes = ["M", "S"]
+section = "L100x10"
+group = "brace"
+kind = "frame"
+[[load]]
+node = "B"
+force = ["0 kN", "0 kN", "-60 kN"]
+[[load]]
+node = "M"
+force = ["0 kN", "0.5 kN", "0 kN"]
+'''
+expected.whole = { value = 100.0, abs_tol = 0.0 }
+expected.halving = { value = 90.0, abs_tol = 0.0 }
+expected.halving_steps = { value = 2.0, abs_tol = 0.0 }
+expected.bisection = { value = 80.0, abs_tol = 0.0 }
+expected.lightest_solving = { value = 80.0, abs_tol = 0.0 }
+
+[[case]]
+id = "structsize-008"
+title = "Legs spliced by the longest piece: the outline's leg run split at a joint from the foot up, each piece sized for its own force, by hand"
+calculation = "structure.splices"
+reference = "The frame's statics (vertical loads at the leg joints: the legs alone carry them) and the core's simple check: compression at most the smaller of A·f_y and π² E I_v / L²; the pieces by the rule (from the run's lowest end up, each piece as long as it can be in whole members)"
+notes = "A plane frame of two panels: A (−1 m, 0, 0) and B (1 m, 0, 0) pinned; C (−1 m, 0, 1.5 m), D (1 m, 0, 1.5 m), E (−1 m, 0, 3 m), F (1 m, 0, 3 m) held across the plane; legs AC, CE, BD, DF (1.5 m each, AC + CE and BD + DF each one run in line from a foot, 3 m), horizontals CD, EF, diagonals AD, CF; none with a section, a group or a class (roles from the shape). Loads: 30 kN down at E and F, 80 kN down at C and D; first order, no self-weight. By hand: the upper legs CE, DF carry 30 kN, the lower legs AC, BD 30 + 80 = 110 kN in compression; the horizontals and diagonals nothing (every load stands over a leg; the two legs of a level alike). The invented angles' I_v = A r_v²: L45×4 3.49 cm² × (8.8 mm)² = 2.70 cm⁴, L50×5 4.80 cm² × (9.7 mm)² = 4.52 cm⁴, L60×6 6.91 cm² × (11.7 mm)² = 9.46 cm⁴, L70×7 9.45 cm² × (13.7 mm)² = 17.7 cm⁴. Euler on 1.5 m: π² × 210 GPa × I_v / (1.5 m)² — L45×4 24.9 kN, L50×5 41.6 kN, L60×6 87.1 kN, L70×7 163 kN (A·f_y is larger for each). Without a longest piece: each run one group with its mirror image (leg_groups_without 1), held by the lower legs' 110 kN — the L70×7 (final_without 70, the leg width in mm). With the longest piece 2 m: each 3 m run is longer, so it is spliced at C and D — the lower pieces one group (AC with BD), the upper ones another (CE with DF): leg_groups_with 2, spliced_runs 2, pieces 4; the lower group the L70×7 (110 kN ≤ 163 kN, the L60×6's 87.1 kN too little): final_lower 70; the upper group the L50×5 (30 kN ≤ 41.6 kN, the L45×4's 24.9 kN too little): final_upper 50."
+max_seconds = 120.0
+inputs.sections = '''
+format = "ohl-sections"
+version = 1
+name = "Splice angles (invented)"
+default_material = "s355"
+[[material]]
+id = "s355"
+name = "Steel (invented)"
+elasticity = "210 GPa"
+shear_modulus = "81 GPa"
+density = "7850 kg/m3"
+yield = "355 MPa"
+ultimate = "510 MPa"
+[[section]]
+id = "L40x4"
+shape = "equal_angle"
+h = "40 mm"
+t = "4 mm"
+r = "5 mm"
+[[section]]
+id = "L45x4"
+shape = "equal_angle"
+h = "45 mm"
+t = "4 mm"
+r = "6 mm"
+[[section]]
+id = "L50x5"
+shape = "equal_angle"
+h = "50 mm"
+t = "5 mm"
+r = "6 mm"
+[[section]]
+id = "L60x6"
+shape = "equal_angle"
+h = "60 mm"
+t = "6 mm"
+r = "7 mm"
+[[section]]
+id = "L70x7"
+shape = "equal_angle"
+h = "70 mm"
+t = "7 mm"
+r = "8 mm"
+[[section]]
+id = "L80x8"
+shape = "equal_angle"
+h = "80 mm"
+t = "8 mm"
+r = "9 mm"
+'''
+inputs.model = '''
+format = "ohl-structure"
+version = 21
+id = "two-panel-outline"
+name = "Two-panel outline (invented)"
+kind = "lattice"
+[analysis]
+nonlinear = false
+self_weight = false
+capacity = "simple"
+[[node]]
+id = "A"
+point = ["-1 m", "0 m", "0 m"]
+support = "pinned"
+[[node]]
+id = "B"
+point = ["1 m", "0 m", "0 m"]
+support = "pinned"
+[[node]]
+id = "C"
+point = ["-1 m", "0 m", "1.5 m"]
+support = ["y"]
+[[node]]
+id = "D"
+point = ["1 m", "0 m", "1.5 m"]
+support = ["y"]
+[[node]]
+id = "E"
+point = ["-1 m", "0 m", "3 m"]
+support = ["y"]
+[[node]]
+id = "F"
+point = ["1 m", "0 m", "3 m"]
+support = ["y"]
+[[member]]
+id = "AC"
+nodes = ["A", "C"]
+[[member]]
+id = "CE"
+nodes = ["C", "E"]
+[[member]]
+id = "BD"
+nodes = ["B", "D"]
+[[member]]
+id = "DF"
+nodes = ["D", "F"]
+[[member]]
+id = "CD"
+nodes = ["C", "D"]
+[[member]]
+id = "EF"
+nodes = ["E", "F"]
+[[member]]
+id = "AD"
+nodes = ["A", "D"]
+[[member]]
+id = "CF"
+nodes = ["C", "F"]
+[[load]]
+node = "E"
+force = ["0 kN", "0 kN", "-30 kN"]
+[[load]]
+node = "F"
+force = ["0 kN", "0 kN", "-30 kN"]
+[[load]]
+node = "C"
+force = ["0 kN", "0 kN", "-80 kN"]
+[[load]]
+node = "D"
+force = ["0 kN", "0 kN", "-80 kN"]
+'''
+expected.leg_groups_without = { value = 1.0, abs_tol = 0.0 }
+expected.final_without = { value = 70.0, abs_tol = 0.0 }
+expected.leg_groups_with = { value = 2.0, abs_tol = 0.0 }
+expected.spliced_runs = { value = 2.0, abs_tol = 0.0 }
+expected.pieces = { value = 4.0, abs_tol = 0.0 }
+expected.final_lower = { value = 70.0, abs_tol = 0.0 }
+expected.final_upper = { value = 50.0, abs_tol = 0.0 }
