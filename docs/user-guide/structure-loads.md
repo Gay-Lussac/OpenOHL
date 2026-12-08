@@ -110,10 +110,10 @@ lands in the load table:
 | **Wind on the body** › **×** | factor; default 1 | × the pressure |
 | **Add wind** | — | a wind from the left at the pressure of the first line case with wind (else 0 Pa, to type), factor 1 |
 | **Ice and additional weight** › *kind* **▾** | thickness and density, or load per metre | a radial thickness all round each member's outline (its full perimeter, an angle's inside faces too: conservative) of a density, or a load per metre, down; rows *ice* (ice 1, …). With a wind on the body in the case, iced members are 2 t wider for it (conservative; [Ice on the structure](../theory/structure-wind.md#ice-on-the-structure)) |
-| **Ice …** › *thickness*, *density* or *load* | mm (10 to start), kg/m³ (1 to start: type it), N/m | the ice's size and weight |
+| **Ice …** › *thickness*, *density* or *load* | mm (10 to start), kg/m³ (913 to start: glaze ice, the weather cases' density when none is given), N/m | the ice's size and weight; a density below 100 kg/m³ shows **low density** (its hover says why) and is said in the case's results ([below](#a-low-ice-density)) |
 | **Ice …** › **on** | `all` or member ids (`;`) | the members iced |
 | **Ice …** › **×** | factor; default 1 | × the weight |
-| **Add ice** | — | ice of 10 mm on every member, factor 1 (type the density) |
+| **Add ice** | — | ice of 10 mm of glaze ice (913 kg/m³) on every member, factor 1: type your thickness and density |
 | **Point loads** › *value* | kN | a force of the case |
 | **Point loads** › *direction* **▾** | x (right), y (ahead), z (up) and their opposites | its direction |
 | **Point loads** › **at**, **sets** | `all`, point labels, or set numbers | the points it acts at: rows *point* (point 1, …), one per point |
@@ -129,6 +129,22 @@ and `direction` chosen from a list; a value takes its unit, `2 kN` or
 Load**, and **Convert** (the loads into the parts where that is exact;
 the message says what stayed; [Loads in the older
 form](structure-load-cases.md#loads-in-the-older-form)).
+
+### A low ice density
+
+**Decision (2026-12-08):** "go ahead with recommendations" (help review
+question 36). **Add ice** and the switch to *thickness and density*
+start at 913 kg/m³, the glaze ice the line's weather cases take when
+they give no density (`ohl_weather::GLAZE_ICE_DENSITY`), so a case
+added and not changed carries real ice. Before 2026-12-08 they started
+at 1 kg/m³: a case left at it carried about a thousandth of the ice.
+A file keeps the density it stores (nothing is changed when it is
+read); a density below 100 kg/m³, far below any ice's, is said
+**NOT ON THE SAFE SIDE** — next to the value in the editor (**low
+density**), in each of the case's ice rows of the load table, and in the
+notes of the FE results naming the case (*case "…", ice 1: NOT ON THE
+SAFE SIDE: ice density 1 kg/m³, below 100 kg/m³ — …*). Type the ice's
+density if that is not meant ([Ice on the structure](../theory/structure-wind.md#ice-on-the-structure)).
 
 ## Load table
 
