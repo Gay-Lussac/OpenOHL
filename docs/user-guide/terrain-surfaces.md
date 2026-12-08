@@ -62,7 +62,7 @@ there is none.**
 |---|---|---|
 | **name** | empty (*its own*) | The name kept; empty: the surface's own name in the file, else the file's name. Names are never shared: a second gets *(2)*. |
 | **format** | *from the extension* | The reader: *from the extension*, or one of the formats listed (built-in and those of the terrain plugins in use, File › Plugins › Plugin manager), each with its extension and origin. |
-| **options** | empty (hint `max_edge=50`) | Options of the reader, `key=value` separated by commas. Survey points take **`max_edge`**: the longest triangle side in metres ([The longest side](../theory/terrain.md#the-longest-side)). |
+| **options** | empty (hint `max_edge=50`) | Options of the reader, `key=value` separated by commas. Survey points take **`max_edge`**: the longest triangle side in metres ([The longest side](../theory/terrain.md#the-longest-side)). Every format takes **`crs`**: the file's coordinate system (`crs=EPSG:32632`), converted into the project's (below). |
 | **Import…** | — | Chooses the file and imports it in the background. |
 
 | Format | Extension | What is read |
@@ -72,11 +72,23 @@ there is none.**
 | Survey points | `.csv`, `.xyz` | triangulated, breaklines kept ([Survey files](terrain.md#survey-files)); option `max_edge=50` leaves out longer triangles |
 | Terrain plugins | as they say | e.g. `plugins/examples/esri-grid` (ESRI ASCII grids, `.asc`) |
 
-A file is taken in the project's coordinate system and height datum, as
-it is: these formats carry no coordinate system, so every import says
-under the window *name: coordinate system not given in the file — taken
-as the project's* (check that the file is in the project's system and
-heights before using it: [Heights](../theory/terrain.md#heights)).
+**Its coordinate system** (*built, in active development — not approved
+yet*; **Decision (2026-12-08):** "It should be converted to the current
+system if coordinates are detected from another system"). The file's
+plan system is the option **`crs`**, else a LandXML file's
+`<CoordinateSystem epsgCode="…">`, else a `.prj` file of the same name
+beside it. Another than the project's is **converted** into it: the
+import says from which to which and the largest shift (*converted from
+EPSG:32632 — WGS 84 / UTM zone 32N to the project's EPSG:2056 — CH1903+ /
+LV95, the largest shift 4575 km; heights kept — a datum shift through the two
+systems' Helmert parameters …*: **NOT ON THE SAFE SIDE where the datum
+needs a distortion grid**, up to about a metre — check against known
+points). A system without a defined conversion is refused. Heights are
+kept as they are. A file naming no system is taken in the project's
+system and height datum, as it is, and the import says under the window
+*name: coordinate system not given in the file — taken as the project's*
+(check that the file is in the project's system and heights before using
+it: [Heights](../theory/terrain.md#heights)).
 
 **Triangles that overlap in plan** (two heights at one place: a bridge
 deck over the ground, a mesh folded on itself, a triangle given twice)
@@ -94,6 +106,22 @@ plugin's):
 
 Survey points are triangulated and never overlap. How each format is
 read: [Imported surfaces](../theory/terrain.md#imported-surfaces).
+
+**Several surfaces at one place** (**Decision (2026-12-08):** several
+surfaces may be wanted; *built, in active development (not approved
+yet)*). The overlap check above looks **within one surface only**. A
+second surface over the same ground — an excavation, a planned road, a
+bridge deck kept apart — is allowed: it is kept as a surface of its own,
+named, and the import says which surfaces it overlaps in plan
+(*overlaps in plan the surface(s) "survey 2026" — kept apart as a
+surface of its own (each surface is checked for overlaps within itself
+only); the clearance checks keep measuring to the ground chosen for
+them*). Importing it changes neither your active surface nor the
+surface of the checks: the checks measure to **one** surface, the one
+chosen for them (*surface of the checks*, else your active surface), and
+every result names it ([The ground in the results](#the-ground-in-the-results)).
+To check against the other, choose it for the checks or give a rule its
+own surface.
 
 ## Build from LiDAR
 

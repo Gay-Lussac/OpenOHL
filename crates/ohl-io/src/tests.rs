@@ -467,10 +467,11 @@ fn surface_imports_warn_and_refuse_overlaps() {
     // One height per place: only the coordinate system said.
     let one = import("one", square).unwrap();
     assert_eq!(one[0].notes, vec![NOT_GIVEN.to_owned()]);
-    // A triangle given twice: kept, said.
+    // A triangle given twice: kept, said (and, over "one", kept apart).
     let twice = import("twice", &format!("{square}f 1 2 3\n")).unwrap();
-    assert_eq!(twice[0].notes.len(), 2, "{:?}", twice[0].notes);
+    assert_eq!(twice[0].notes.len(), 3, "{:?}", twice[0].notes);
     assert!(twice[0].notes[1].contains("overlap in plan") && twice[0].notes[1].contains("kept"));
+    assert!(twice[0].notes[2].contains("overlaps in plan the surface(s) \"one\""));
     // A deck 6 m above: refused, nothing stored.
     let before = s.surfaces().unwrap().len();
     let e = import(
@@ -480,6 +481,136 @@ fn surface_imports_warn_and_refuse_overlaps() {
     .unwrap_err();
     assert!(e.contains("not imported") && e.contains("6.000 m"), "{e}");
     assert_eq!(s.surfaces().unwrap().len(), before);
+    // Several grounds (decided 2026-12-08): an excavation 3 m below the
+    // first surface, over the same place, is another surface — imported,
+    // kept apart under its own name, the overlap said; the check of
+    // overlaps is within one surface.
+    let below = "v 2 2 -3\nv 8 2 -3\nv 8 8 -3\nv 2 8 -3\nf 1 2 3\nf 1 3 4\n";
+    let pit = import("excavation", below).unwrap();
+    assert_eq!(pit[0].name, "excavation");
+    let said = pit[0].notes.join(" | ");
+    assert!(
+        said.contains("overlaps in plan the surface(s) \"one\"")
+            && said.contains("\"twice\"")
+            && said.contains("kept apart"),
+        "{said}"
+    );
+    assert!(!said.contains("not imported"));
+    let names: Vec<String> = s.surfaces().unwrap().into_iter().map(|i| i.name).collect();
+    assert_eq!(names.len(), before + 1, "{names:?}");
+    assert!(names.contains(&"one".to_owned()) && names.contains(&"excavation".to_owned()));
+    // Elsewhere: nothing said.
+    let far = "v 100 100 0\nv 110 100 0\nv 110 110 0\nf 1 2 3\n";
+    let apart = import("apart", far).unwrap();
+    assert!(
+        !apart[0]
+            .notes
+            .iter()
+            .any(|n| n.contains("overlaps in plan the surface"))
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A surface in another coordinate system (decided 2026-12-08): converted
+/// into the project's, from which to which and the largest shift said;
+/// the same system: nothing said; a system without a conversion: refused.
+/// Invented coordinates.
+#[test]
+fn surface_imports_convert_coordinates() {
+    use crate::surfaces::{WhenTaken, import_into};
+    let dir = std::env::temp_dir().join(format!("ohl-io-crs-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut s = ohl_session::Session::open(&dir.join("p.ohl")).unwrap();
+    s.set_user("ann", "ann", ohl_session::Role::Admin).unwrap();
+    let mut line =
+        ohl_line::Line::load(&root().join("examples/synthetic-line/synthetic-line.ohl.json"))
+            .unwrap();
+    line.crs = "EPSG:2056".into();
+    s.import(&line, "ann").unwrap();
+    assert!(s.has_line());
+    let mut r = Registry::with_builtin();
+    // An invented square in UTM 32N numbers, given by the option crs.
+    let utm = "v 381000 5200000 500\nv 381010 5200000 500\nv 381010 5200010 500\n\
+               v 381000 5200010 500\nf 1 2 3\nf 1 3 4\n";
+    let file = dir.join("utm.obj");
+    std::fs::write(&file, utm).unwrap();
+    let mut o = Options::new();
+    o.insert("crs".into(), "EPSG:32632".into());
+    let got = import_into(&mut r, &file, None, &o, &s, "ann", None, WhenTaken::Rename).unwrap();
+    let said = got[0].notes.join(" | ");
+    assert!(
+        said.contains("converted from EPSG:32632") && said.contains("EPSG:2056"),
+        "{said}"
+    );
+    assert!(
+        said.contains("the largest shift") && said.contains("km"),
+        "{said}"
+    );
+    assert!(
+        said.contains("heights kept") && said.contains("Helmert"),
+        "{said}"
+    );
+    assert!(!said.contains("not given"), "{said}");
+    // Stored in LV95 numbers, as the transformation gives them (near
+    // Bern), the heights as given.
+    let (points, _) = s.surface(&got[0].name).unwrap();
+    let want = ohl_crs::Transformation::new(
+        &ohl_crs::Crs::parse("EPSG:32632").unwrap(),
+        &ohl_crs::Crs::parse("EPSG:2056").unwrap(),
+        ohl_crs::Heights::Keep,
+    )
+    .point([381_000.0, 5_200_000.0, 500.0])
+    .unwrap();
+    let p = points[0];
+    assert!(
+        (p[0] - want[0]).abs() < 1e-6 && (p[1] - want[1]).abs() < 1e-6,
+        "{p:?}"
+    );
+    assert!(
+        (p[0] - 2_600_000.0).abs() < 5_000.0 && (p[1] - 1_200_000.0).abs() < 5_000.0,
+        "{p:?}"
+    );
+    assert_eq!(p[2], 500.0);
+    // The project's own system in a LandXML file: nothing said of it.
+    let xml = r#"<?xml version="1.0"?>
+<LandXML><CoordinateSystem name="LV95" epsgCode="2056"/>
+<Surfaces><Surface name="same"><Definition surfType="TIN"><Pnts>
+<P id="1">1200000 2600000 500</P><P id="2">1200000 2600010 500</P><P id="3">1200010 2600010 500</P>
+</Pnts><Faces><F>1 2 3</F></Faces></Definition></Surface></Surfaces></LandXML>"#;
+    let file = dir.join("same.xml");
+    std::fs::write(&file, xml).unwrap();
+    let got = import_into(
+        &mut r,
+        &file,
+        None,
+        &Options::new(),
+        &s,
+        "ann",
+        None,
+        WhenTaken::Rename,
+    )
+    .unwrap();
+    assert!(got[0].notes.is_empty(), "{:?}", got[0].notes);
+    // A .prj naming no system the registry holds: refused, said why.
+    let file = dir.join("odd.obj");
+    std::fs::write(&file, utm).unwrap();
+    std::fs::write(dir.join("odd.prj"), "PROJCS[\"nowhere grid\"]").unwrap();
+    let e = import_into(
+        &mut r,
+        &file,
+        None,
+        &Options::new(),
+        &s,
+        "ann",
+        None,
+        WhenTaken::Rename,
+    )
+    .unwrap_err();
+    assert!(
+        e.contains("not imported") && e.contains("no conversion"),
+        "{e}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 

@@ -19,13 +19,15 @@ pub const IMPORT_HELP: (&str, &str) = ("user-guide/lidar-points", "import-laslaz
 /// The page and section the **Export LAS/LAZ: user guide ↗** opens.
 pub const EXPORT_HELP: (&str, &str) = ("user-guide/lidar-points", "export-laslaz");
 
-/// The conversion tick, on hover: what it does and its time.
+/// The conversion line, on hover: what it does and its time.
 const CONVERT_HELP: &str = "The files' coordinate system is read from them (the LAS 1.4 WKT \
      record, or the GeoTIFF keys of older files). A file in another system than the project's is \
-     refused; ticked, one in a system of the same datum (a change of projection only, exact to \
-     the millimetre) is converted into the project's. Heights are never converted. A file naming \
-     no system is taken as in the project's, and the result says so. Converting adds about 1 µs \
-     a point.";
+     converted into the project's (decided 2026-12-08), the result saying from which to which \
+     and the largest shift: exact to the millimetre within one datum, else through the systems' \
+     Helmert parameters (said). Refused only where no conversion is defined. Heights in another \
+     height system are refused: no transformation between two height systems is defined \
+     offline. A file naming no system is taken as in the project's, and the result says so. \
+     Converting adds about 1 µs a point.";
 
 /// The Import LAS/LAZ window.
 #[derive(Debug, Clone, PartialEq)]
@@ -45,9 +47,7 @@ pub struct ImportDialog {
     pub scheme: Option<PathBuf>,
     /// The class schemes the plugins in use ship: plugin, name, file.
     pub plugin_schemes: Vec<(String, String, PathBuf)>,
-    /// Files in another coordinate system of the same datum as the
-    /// project's converted into it (else refused).
-    pub convert: bool,
+
     /// The notes kept with the existing cloud chosen (its name, them):
     /// read again when another is chosen.
     pub cloud_notes: Option<(String, Vec<String>)>,
@@ -190,7 +190,6 @@ impl ImportDialog {
                 .clone()
                 .filter(|p| !p.as_os_str().is_empty()),
             plugin_schemes: Vec::new(),
-            convert: false,
             cloud_notes: None,
             error: project_of(model).err(),
         }
@@ -304,8 +303,13 @@ impl ImportDialog {
                         self.crs = p.spec.clone();
                     }
                 }
-                ui.checkbox(&mut self.convert, "Convert to the project's system (same datum only)")
-                    .on_hover_text(CONVERT_HELP);
+                ui.label(
+                    egui::RichText::new(
+                        "Files in another coordinate system are converted into the project's.",
+                    )
+                    .small(),
+                )
+                .on_hover_text(CONVERT_HELP);
                 ui.label(
                     egui::RichText::new(if new {
                         "A new point cloud of the project."
@@ -348,19 +352,18 @@ impl ImportDialog {
                         },
                         None => (None, None),
                     };
-                    let (files, name, crs, chunk, convert) = (
+                    let (files, name, crs, chunk) = (
                         self.files.clone(),
                         self.cloud.trim().to_owned(),
                         self.crs.clone(),
                         self.chunk,
-                        self.convert,
                     );
                     job = Some(Job::start(
                         format!("Importing {} files into \"{name}\"", files.len()),
                         true,
                         ctx,
                         move |report| {
-                            import_converting(&file, &files, &name, &crs, chunk, scheme.as_deref(), convert, report).map(|done| match &unused {
+                            import_converting(&file, &files, &name, &crs, chunk, scheme.as_deref(), report).map(|done| match &unused {
                                 Some(e) => format!(
                                     "{done}\n⚠ class scheme not used ({e}): imported with the standard classes; \
                                      choose a scheme in Line › Terrain"
@@ -375,8 +378,8 @@ impl ImportDialog {
     }
 }
 
-/// Imports `files` into point cloud `name` of project `file`, files in
-/// another coordinate system refused ([`import_converting`]).
+/// Imports `files` into point cloud `name` of project `file`
+/// ([`import_converting`]).
 #[cfg(test)]
 pub(crate) fn import(
     file: &Path,
@@ -387,7 +390,7 @@ pub(crate) fn import(
     scheme: Option<&str>,
     report: &dyn Fn(String, f32),
 ) -> Result<String, String> {
-    import_converting(file, files, name, crs, chunk, scheme, false, report)
+    import_converting(file, files, name, crs, chunk, scheme, report)
 }
 
 /// Imports `files` into point cloud `name` of project `file`: their
@@ -405,7 +408,6 @@ pub(crate) fn import_converting(
     crs: &str,
     chunk: f64,
     scheme: Option<&str>,
-    convert: bool,
     report: &dyn Fn(String, f32),
 ) -> Result<String, String> {
     let started = std::time::Instant::now();
@@ -425,7 +427,7 @@ pub(crate) fn import_converting(
     let label = existing.as_ref().map_or(crs, |c| c.crs.as_str());
     let project = ohl_lidar::crs::ProjectCrs::of_line(session.as_ref().map(|s| s.line()), label);
     report("reading the files' coordinate systems".into(), 0.0);
-    let checked = ohl_lidar::crs::check_tiles(files, &project, convert)?;
+    let checked = ohl_lidar::crs::check_tiles(files, &project)?;
     let conversion = checked.conversion(&project)?;
     let moved = conversion
         .as_ref()
@@ -465,12 +467,19 @@ pub(crate) fn import_converting(
         cloud.points
     );
     if let Some(from) = &checked.convert_from {
-        done.push_str(&format!(
-            "\nconverted from {} to the project's {} (one datum: exact to the millimetre; \
-             heights kept)",
-            ohl_crs::describe(from),
-            ohl_crs::describe(&project.horizontal)
-        ));
+        // From which to which, the largest shift (decided 2026-12-08).
+        let shift = ohl_lidar::crs::largest_shift(from, &project.horizontal, files);
+        let words = ohl_lidar::crs::conversion_words(
+            from,
+            &project.horizontal,
+            checked.convert_exact,
+            shift,
+        );
+        store
+            .add_notes(&cloud, std::slice::from_ref(&words))
+            .map_err(|e| e.to_string())?;
+        done.push('\n');
+        done.push_str(&words);
     }
     // Kept with the cloud too: its notes say it later.
     store

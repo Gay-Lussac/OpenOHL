@@ -34,7 +34,7 @@ window, top to bottom:
 | **Coordinate system**, **Choose…** (a new cloud) | — | the project's system | — | The cloud's label, typed (EPSG code or proj4) or picked with the [coordinate-system picker](coordinates.md#the-coordinate-system-picker), kept with the cloud. The files' own system is read from them and checked against the project's ([below](#the-files-coordinate-systems)); this label is what they are compared with only when the project's line names no system. |
 | **Chunk size, m** (a new cloud) | m | 64 | 8–1024 | The side of the square blocks the cloud is binned in (64 m: four chunks per 256 m tile of the project grid). Smaller: finer blocks, more of them; larger: fewer, bigger blocks read whole. It changes how much is read at a time, never a coordinate or a result: every point within a check's reach is read whatever the size. [Theory](../theory/terrain.md#coordinates-on-the-clouds-scale) |
 | **Class scheme (.ohlc)**, **Choose…**, **From a plugin** (a new cloud) | — | the scheme you use (Class colours) if it is a file, else *ASPRS (default)* | — | The names, roles and colours of the classes, kept with the cloud. A scheme that cannot be read never stops the import: the standard classes are used and the result says so. [Class schemes](terrain.md#class-schemes-ohlc) |
-| **Convert to the project's system (same datum only)** | — | unticked | — | Unticked: a file in another plan system than the project's is refused. Ticked: one in a system of the same datum (a change of projection only, exact to the millimetre — e.g. UTM 32N into WGS 84 longitude-latitude) is converted into the project's while it is read; one needing a datum shift is still refused. Heights are never converted. About 1 µs more a point. [Theory](../theory/terrain.md#the-files-coordinate-systems) |
+| *Files in another coordinate system are converted into the project's.* | — | — | — | A line saying so (since 2026-12-08 there is no tick: **Decision (2026-12-08):** "It should be converted to the current system if coordinates are detected from another system"). A file in another plan system is converted into the project's while it is read — exact to the millimetre within one datum, else through the systems' Helmert parameters —, the result saying from which to which and the largest shift; refused only where no conversion is defined. Heights in another height system are refused (below). About 1 µs more a point. [Theory](../theory/terrain.md#the-files-coordinate-systems) |
 | *⚠ …* (an existing cloud) | — | — | — | What earlier imports into this cloud warned about (its notes: a coordinate system not given, taken as the project's). |
 | **Import** | — | — | — | Starts the import in the background (greyed out without files or a name). |
 
@@ -43,7 +43,9 @@ first *reading the files' coordinate systems*, then file by file (*2/5
 name.laz (n points)*; exit clause: 2 hours). When done it says how many
 points from how many files went in and how many the cloud now has, the
 conversion made (*converted from EPSG:32632 — WGS 84 / UTM zone 32N to
-the project's EPSG:4326 — WGS 84 …*), with a warning for each file lying
+the project's EPSG:2056 — CH1903+ / LV95, the largest shift 4575 km;
+heights kept — a datum shift through the two systems' Helmert parameters
+…*; kept in the cloud's notes too), with a warning for each file lying
 far from the line (read anyway), for a coordinate or height system not
 given in the files (below) and for a class scheme not used; *What was
 imported is shown in the views now.* — the points are read again in the
@@ -61,8 +63,9 @@ a compound `EPSG:2056+5728` gives both).
 | The file names | What happens |
 |---|---|
 | the project's systems | Imported. |
-| another plan system | **Refused**, with both systems named: *a.laz: its coordinates are in EPSG:32632 (WGS 84 / UTM zone 32N), the project's in EPSG:2056 — CH1903+ / LV95 — not imported: points are not converted unless asked.* Converted only when the two share one datum and **Convert** is ticked; otherwise convert the file first, or move the project (Reproject project). |
-| other heights | **Refused**: heights are never converted (no geoid model). Convert the file's heights first. |
+| another plan system | **Converted** into the project's (2026-12-08), said with both systems and the largest shift of the files' extents. Within one datum (a change of projection) exact to the millimetre; across datums through the systems' Helmert parameters, said: **NOT ON THE SAFE SIDE where the datum needs a distortion grid** — the grid's corrections are left out, so positions can be off by up to about a metre and the clearances to these points with them; safe for datums without a grid (the Helmert parameters are their definition) or files converted with the grid first: check against known points. |
+| a plan system without a defined conversion | **Refused**, said why: *a.laz: its coordinates are in …, the project's in … — not imported: no conversion between the two is defined (the file's not in the coordinate systems OpenOHL holds).* Convert the file first, or move the project (Reproject project). |
+| other heights | **Refused**, with the reason: no transformation between two height systems is defined offline — ellipsoidal heights and heights above a geoid differ by the geoid's height (tens of metres, varying from place to place), which needs a geoid model, and none is included. Convert the file's heights first (the surveyor's software, or the national mapping agency's service). |
 | no system | Imported, with *a.laz: coordinate system not given in the file — taken as the project's* in the result and in the cloud's notes. |
 | the plan system, not the heights | Imported, with *height system not given in the file — taken as the project's*. |
 | a system without an EPSG code that no registry name matches | Imported, with *… named in the file but not identified — taken as the project's: check it*. |

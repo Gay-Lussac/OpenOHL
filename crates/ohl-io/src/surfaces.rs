@@ -234,9 +234,144 @@ pub struct Stored {
 /// refused, m (help review 2026-12-06, question 16).
 pub const OVERLAP_TOLERANCE: f64 = 0.01;
 
-/// The warning of every surface import: a surface file names no
-/// coordinate system (help review 2026-12-06, question 13).
+/// The warning of a surface import whose file names no coordinate system
+/// (help review 2026-12-06, question 13).
 pub const NOT_GIVEN: &str = "coordinate system not given in the file — taken as the project's";
+
+/// The coordinate system a surface file names (decided 2026-12-08:
+/// converted into the project's): the option `crs` (as
+/// [`ohl_crs::Crs::parse`] takes it), else a LandXML file's
+/// `<CoordinateSystem epsgCode="…">`, else a `.prj` file beside it (ESRI
+/// WKT, [`ohl_crs::from_prj`]); with where it was read. `Err`: a `.prj`
+/// that names no system the registry holds.
+fn surface_file_crs(
+    path: &Path,
+    data: &[u8],
+    options: &Options,
+    id: &str,
+) -> Result<Option<(String, &'static str)>, String> {
+    if let Some(c) = options
+        .get("crs")
+        .map(|c| c.trim())
+        .filter(|c| !c.is_empty())
+    {
+        return Ok(Some((c.to_owned(), "the option crs")));
+    }
+    if id == "landxml"
+        && let Ok(text) = crate::xml::decode(data)
+        && let Some(c) = landxml_epsg(&text)
+    {
+        return Ok(Some((c, "the file's CoordinateSystem")));
+    }
+    let prj = path.with_extension("prj");
+    if prj.is_file() {
+        let text = std::fs::read_to_string(&prj).map_err(|e| format!("{}: {e}", prj.display()))?;
+        let spec = ohl_crs::from_prj(&text).map_err(|e| {
+            format!(
+                "{}: {e} — not imported: no conversion is defined for a system not identified \
+                 (give the option crs=EPSG:<code>, or remove the .prj file if the surface is in \
+                 the project's system)",
+                prj.display()
+            )
+        })?;
+        return Ok(Some((spec, "its .prj file")));
+    }
+    Ok(None)
+}
+
+/// The `epsgCode` of a LandXML file's `<CoordinateSystem>` (`EPSG:<code>`).
+fn landxml_epsg(text: &str) -> Option<String> {
+    let at = text.find("<CoordinateSystem")?;
+    let tag = &text[at..at + text[at..].find('>')?];
+    let rest = &tag[tag.find("epsgCode=")? + "epsgCode=".len()..];
+    let quote = rest.chars().next().filter(|q| *q == '"' || *q == '\'')?;
+    let code = rest[1..].split(quote).next()?.trim();
+    (!code.is_empty() && code.chars().all(|c| c.is_ascii_digit())).then(|| format!("EPSG:{code}"))
+}
+
+/// What a surface file's system is to the project's: converted (the
+/// transformation, within one datum), or a note (the same: none).
+enum SurfaceCrs {
+    Convert(ohl_crs::Transformation, String, bool),
+    Note(Option<String>),
+}
+
+/// The surface file in `spec` (read from `from_where`) against the
+/// project's plan system `ours` (empty: none). `Err`: no conversion
+/// defined between the two.
+fn surface_crs(spec: &str, from_where: &str, ours: &str) -> Result<SurfaceCrs, String> {
+    if ours.trim().is_empty() {
+        return Ok(SurfaceCrs::Note(Some(format!(
+            "in {} ({from_where}); the project names no coordinate system — not compared",
+            ohl_crs::describe(spec)
+        ))));
+    }
+    let theirs = ohl_crs::Crs::parse(spec);
+    let project = ohl_crs::Crs::parse(ours);
+    match (theirs, project) {
+        (Ok(a), Ok(b)) if a == b => Ok(SurfaceCrs::Note(None)),
+        (Ok(a), Ok(b)) => {
+            let exact = ohl_crs::same_datum(&a, &b);
+            Ok(SurfaceCrs::Convert(
+                ohl_crs::Transformation::new(&a, &b, ohl_crs::Heights::Keep),
+                spec.to_owned(),
+                exact,
+            ))
+        }
+        _ if spec.trim().eq_ignore_ascii_case(ours.trim()) => Ok(SurfaceCrs::Note(None)),
+        (theirs, _) => Err(format!(
+            "its coordinates are in {} ({from_where}), the project's in {} — not imported: no \
+             conversion between the two is defined ({} not in the coordinate systems OpenOHL \
+             holds); convert the file to the project's system first",
+            ohl_crs::describe(spec),
+            ohl_crs::describe(ours),
+            if theirs.is_err() {
+                "the file's"
+            } else {
+                "the project's"
+            }
+        )),
+    }
+}
+
+/// Converts `points` by `t`; the largest plan shift, m (none: either
+/// system geographic — degrees and metres not compared).
+fn convert_points(
+    t: &ohl_crs::Transformation,
+    from: &str,
+    to: &str,
+    points: &mut [[f64; 3]],
+) -> Result<Option<f64>, String> {
+    let before: Vec<[f64; 3]> = points.to_vec();
+    t.points(points)?;
+    let geographic = |s: &str| ohl_crs::Crs::parse(s).is_ok_and(|c| c.is_geographic());
+    if geographic(from) || geographic(to) {
+        return Ok(None);
+    }
+    Ok(before
+        .iter()
+        .zip(points.iter())
+        .map(|(a, b)| (b[0] - a[0]).hypot(b[1] - a[1]))
+        .fold(None, |m: Option<f64>, d| Some(m.map_or(d, |m| m.max(d)))))
+}
+
+/// The plan extent of `t`: lowest x, y, highest x, y (none: no point).
+fn plan_extent(t: &ohl_terrain::Terrain) -> Option<[f64; 4]> {
+    let mut e: Option<[f64; 4]> = None;
+    for p in t.points() {
+        let x = e.get_or_insert([p[0], p[1], p[0], p[1]]);
+        x[0] = x[0].min(p[0]);
+        x[1] = x[1].min(p[1]);
+        x[2] = x[2].max(p[0]);
+        x[3] = x[3].max(p[1]);
+    }
+    e
+}
+
+/// Whether two plan extents share an area (touching edges do not).
+fn extents_meet(a: &[f64; 4], b: &[f64; 4]) -> bool {
+    a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3]
+}
 
 /// `base`, or `base (2)`, `base (3)`… whichever is not `taken`.
 pub fn free_name(base: &str, taken: &[String]) -> String {
@@ -272,27 +407,61 @@ pub fn import_into(
     let stem = path
         .file_stem()
         .map_or("surface".into(), |s| s.to_string_lossy().into_owned());
-    let meshes = importer
-        .import(&data, &stem, options)
+    // The file's coordinate system against the project's (decided
+    // 2026-12-08: converted into it where a conversion is defined).
+    let file_crs = surface_file_crs(path, &data, options, importer.id())?;
+    let ours = if session.has_line() {
+        ohl_lidar::crs::ProjectCrs::of_line(Some(session.line()), "").horizontal
+    } else {
+        String::new()
+    };
+    let crs = match &file_crs {
+        None => SurfaceCrs::Note(Some(NOT_GIVEN.to_owned())),
+        Some((spec, from_where)) => {
+            surface_crs(spec, from_where, &ours).map_err(|e| format!("{}: {e}", path.display()))?
+        }
+    };
+    // The option crs is the host's, not the reader's.
+    let mut reader_options = options.clone();
+    reader_options.remove("crs");
+    let mut meshes = importer
+        .import(&data, &stem, &reader_options)
         .map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut crs_notes: Vec<Option<String>> = Vec::new();
+    for m in &mut meshes {
+        crs_notes.push(match &crs {
+            SurfaceCrs::Note(n) => n.clone(),
+            SurfaceCrs::Convert(t, from, exact) => {
+                let shift = convert_points(t, from, &ours, &mut m.points)
+                    .map_err(|e| format!("{}: {}: {e}", path.display(), m.name))?;
+                Some(ohl_lidar::crs::conversion_words(from, &ours, *exact, shift))
+            }
+        });
+    }
     let source = format!(
         "{} ({})",
         path.file_name()
             .map_or(String::new(), |n| n.to_string_lossy().into_owned()),
         importer.id()
     );
-    let existing: Vec<String> = session
-        .surfaces()
-        .map_err(|e| e.to_string())?
-        .into_iter()
-        .map(|i| i.name)
+    let infos = session.surfaces().map_err(|e| e.to_string())?;
+    let existing: Vec<String> = infos.iter().map(|i| i.name.clone()).collect();
+    // The plan extents of the surfaces kept, to say which a new one
+    // overlaps (decided 2026-12-08: several surfaces may overlap — a
+    // foundation excavation, a later design ground —, each kept apart).
+    let mut extents: Vec<(String, [f64; 4])> = infos
+        .iter()
+        .filter_map(|i| {
+            i.bounds
+                .map(|(lo, hi)| (i.name.clone(), [lo[0], lo[1], hi[0], hi[1]]))
+        })
         .collect();
     let mut taken = match when_taken {
         WhenTaken::Rename => existing.clone(),
         WhenTaken::Replace | WhenTaken::Refuse => Vec::new(),
     };
     let mut named = Vec::new();
-    for m in meshes {
+    for (m, crs_note) in meshes.into_iter().zip(crs_notes) {
         let base = match name.map(str::trim) {
             Some(n) if !n.is_empty() => n.to_owned(),
             _ if m.name.is_empty() => stem.clone(),
@@ -309,7 +478,7 @@ pub fn import_into(
         // Triangles overlapping in plan: two heights at one place. Said;
         // refused when the heights differ by more than 1 cm (2026-12-07).
         let overlaps = t.overlaps(OVERLAP_TOLERANCE);
-        let mut notes = vec![NOT_GIVEN.to_owned()];
+        let mut notes: Vec<String> = crs_note.into_iter().collect();
         if overlaps.differing > 0 {
             return Err(format!(
                 "{name}: {} — {} with heights more than {:.0} cm apart: not imported (the \
@@ -326,6 +495,27 @@ pub fn import_into(
                 overlaps.words(),
                 OVERLAP_TOLERANCE * 100.0
             ));
+        }
+        // Other surfaces under or over it (decided 2026-12-08): allowed,
+        // kept apart and named; the overlap check above is within this
+        // surface only.
+        if let Some(e) = plan_extent(&t) {
+            let replaced = |n: &str| when_taken == WhenTaken::Replace && n == name;
+            let over: Vec<String> = extents
+                .iter()
+                .filter(|(n, x)| !replaced(n) && n != &name && extents_meet(x, &e))
+                .map(|(n, _)| format!("\"{n}\""))
+                .collect();
+            if !over.is_empty() {
+                notes.push(format!(
+                    "overlaps in plan the surface(s) {} — kept apart as a surface of its own \
+                     (each surface is checked for overlaps within itself only); the clearance \
+                     checks keep measuring to the ground chosen for them",
+                    over.join(", ")
+                ));
+            }
+            extents.retain(|(n, _)| n != &name);
+            extents.push((name.clone(), e));
         }
         taken.push(name.clone());
         named.push((name, t, notes));
