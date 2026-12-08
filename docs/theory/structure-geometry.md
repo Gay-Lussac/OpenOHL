@@ -136,7 +136,7 @@ work points of the members' lines (as ASCE 10-97, C2.4, p. 26: "at the
 intersections of the centroidal axes"), the members straight between
 them, no eccentricity. Where the steel is seated off its work line, the
 joint details and their checks take it ([Joint
-details](../user-guide/structure-app.md#joint-details-towers)).
+details](../user-guide/structure-joints.md#joint-details)).
 
 ## Crossarms
 
@@ -240,18 +240,10 @@ How the pole is checked from its outline: [Pole check](structures-fe.md#pole-che
 (and [ASCE/SEI 48-19](asce48.md), [SIA 265](sia265.md)).
 
 **The wind on the shaft** is the pressure × the pole's **drag** × \\( D(z) \\)
-per metre of height. Without a drag given, the factor is 1, and no
-result says so. **NOT ON THE SAFE SIDE in some cases:** SIA 261:2014,
-Tableau 72 (p. 110), gives for smooth round bars and tubes a force
-coefficient of 1.2 where \\( d\sqrt{q} \le 0.07 \\) (d in m, q in kN/m²: a
-thin pole at a low pressure) and 0.5 to 0.7 above it, so 1 is low for
-the first and high (on the safe side) for most poles; a polygonal shaft
-is not in that table, and its coefficient can exceed 1. What is left
-out: the shape's own force coefficient. Why it can be unsafe: the wind
-moment on the shaft is then too low by the ratio. What makes it safe:
-give the pole's **drag** (Pole design) from the design code. (An open
-question of the help review: take the table's coefficient for a round
-pole and say it, as the member wind does.)
+per metre of height: [The pole's drag](structures-fe.md#the-poles-drag)
+(the drag given; none given, a round pole 1.2 by SIA 261:2014 Tableau 72,
+conservative, and a polygon 1, said NOT ON THE SAFE SIDE in the result;
+decided 2026-12-06, before 1 for every pole, not said).
 
 ![A polygonal shaft's cross-section](../images/theory/polygon-shaft.svg)
 

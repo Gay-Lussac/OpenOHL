@@ -92,7 +92,7 @@ a joint lists those that arrive there.
 
 ### Stage 2 — Showing a joint (M) — built 2026-11-02
 
-How it works now: [OHL-Structure › Joint details](../user-guide/structure-app.md#joint-details-towers);
+How it works now: [OHL-Structure › Joint details](../user-guide/structure-joints.md#joint-details);
 the file format: [connections and plates](../user-guide/structure-library.md).
 
 In OHL-Structure, selecting a joint (in the 3D view or the Joints table)
@@ -119,7 +119,7 @@ Built as below, but: what the members bolt onto and the bolt points are
 not carried by a copy to a group or class (they are the joint's own); a
 preset is kept next to the structure (`Connections/*.ohlcp`); reading a
 tower program's connection data is not built. How it works: [OHL-Structure
-› Joint details](../user-guide/structure-app.md#joint-details-towers).
+› Joint details](../user-guide/structure-joints.md#joint-details).
 
 - Edit any connection in the table; the close-up and the face view follow.
 - **Bolt layout helper:** n bolts in one to three gauge lines; pitch and
@@ -307,7 +307,7 @@ validation and the theory page below.
 impacts on the bar's resistance".) A member's two ends edited from the
 member (the joints' own data), its ASCE 10-97 capacities worked out live,
 the usage under the last run's forces, its leg bolted laid flat with the
-holes of both ends: [OHL-Structure](../user-guide/structure-app.md#joint-details-towers).
+holes of both ends: [OHL-Structure](../user-guide/structure-joints.md#joint-details).
 
 ### The Detail view, plates and bolts — built 2026-11-03
 
@@ -328,7 +328,7 @@ is drawn in small pieces sorted by their own depth (whole faces sorted by
 their middles hid the bolts at some angles). The plates' own checks and a weld's own data
 (size, length): built 2026-11-04, below.
 
-How it works: [OHL-Structure › Joint details](../user-guide/structure-app.md#joint-details-towers).
+How it works: [OHL-Structure › Joint details](../user-guide/structure-joints.md#joint-details).
 
 ### Welded plates, a member's roll, a smooth close-up — built 2026-11-04
 

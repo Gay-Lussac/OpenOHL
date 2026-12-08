@@ -7,7 +7,7 @@ cross-sections and materials and the cross-section library, a pole's
 **design**, and the windows that choose members, create them from an
 outline and join members through their joints. The joints' bolts and
 plates (level 4) are in [Joint details and Member
-details](structure-app.md#joint-details-towers); the body's geometry
+details](structure-joints.md#joint-details); the body's geometry
 in [Body](structure-body.md). Built, in active development (not approved
 yet).
 
@@ -19,7 +19,7 @@ the member checks by design code: [ASCE 10-97](../theory/asce10.md),
 |---|---|
 | **Supports**, **Member cross-sections**, **Groups**, **Cross-sections & materials** | the panels below |
 | **Pole design** | a pole's design ([below](#pole-design); not for a tower without a pole) |
-| **Joint details**, **Member details** | the joints' and members' details, with the Detail view ([Joint details](structure-app.md#joint-details-towers); not for a pole) |
+| **Joint details**, **Member details** | the joints' and members' details, with the Detail view ([Joint details](structure-joints.md#joint-details); not for a pole) |
 | **Weight & quantities** | the panel [below](#weight--quantities) (towers) |
 | **Choose the members…** | the member sizer's window ([below](#choose-the-members)) |
 | **Create the members from the outline…** | ([below](#create-the-members-from-the-outline)) |
@@ -172,7 +172,7 @@ delete, their properties computed as typed, each change one undo step:
 | **moment capacity** | moment, e.g. 900 kN m | at the ground line, instead of a computed one |
 | **elasticity** | stress, e.g. 210 GPa | its modulus: the P-Delta amplification. Empty: none, the moments first order — said **NOT ON THE SAFE SIDE** on the result |
 | **density** | e.g. 7850 kg/m³ | the pole's own weight in the P-Delta model |
-| **drag** | a number (default 1) | the shape factor on the wind on the shaft (pressure × drag × diameter). Empty: 1, not said in the results — on the safe side for a smooth round pole where SIA 261 gives 0.5–0.7, **not on the safe side** where it gives 1.2 (a thin pole at a low pressure) and for a polygonal shaft, which SIA 261 does not cover ([Pole outline](../theory/structure-geometry.md#a-poles-outline); an open question of the help review) |
+| **drag** | a number; empty: round 1.2, polygon 1 | the shape factor on the wind on the shaft (pressure × drag × diameter). Empty (decided 2026-12-06): a round pole takes 1.2, SIA 261 Tableau 72's largest for bars and tubes (conservative: most poles at a design pressure take 0.5–0.7 there — type it to take it); a polygonal pole takes 1 and the pole check says **NOT ON THE SAFE SIDE** (SIA 261 has no coefficient for it) ([The pole's drag](../theory/structures-fe.md#the-poles-drag); [in the results](structure-results.md#the-poles-drag)) |
 
 Under them: the number of capacity rows by height (`[[pole.capacity]]`,
 edited in the file), then what level 3 still lacks, or *The pole check

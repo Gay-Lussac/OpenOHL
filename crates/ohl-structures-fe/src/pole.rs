@@ -33,7 +33,8 @@
 //! moment_capacity = "180 kN m"   # or: at the ground line
 //! elasticity = "11 GPa"          # optional: P-Delta amplification
 //! density = "650 kg/m3"          # optional: the pole's weight (P-Delta)
-//! drag = 1.0                     # shape factor on the wind pressure
+//! drag = 1.0                     # shape factor on the wind pressure (none:
+//!                                #   round 1.2, SIA 261 Tab. 72; polygon 1)
 //!
 //! [[capacity]]                   # or: moment capacity by height
 //! height = "0 m"
@@ -49,7 +50,8 @@
 //! **Check** ([`check_pole`]): at heights from the ground line to the top,
 //! the bending moment of the factored loads above (r × F about the pole
 //! axis, both directions, their resultant) plus the wind on the pole
-//! (pressure × drag × diameter, integrated over the taper), times the
+//! (pressure × drag × diameter, integrated over the taper; no drag given:
+//! [`Pole::drag_factor`]), times the
 //! P-Delta amplification of the ground-line moment (a tapered frame model
 //! of the pole, [`solve`](mod@crate::solve)), against the strength factor times the
 //! capacity there. Usage: the largest ratio.
@@ -190,8 +192,9 @@ pub struct Pole {
     pub elasticity: Option<f64>,
     /// Density, kg/m³.
     pub density: f64,
-    /// Shape factor on the wind pressure.
-    pub drag: f64,
+    /// Shape factor on the wind pressure as given (none: not given, see
+    /// [`Pole::drag_factor`]).
+    pub drag: Option<f64>,
     /// A regular polygon's number of sides (none: round); its diameters
     /// are across flats.
     pub sides: Option<u32>,
@@ -278,7 +281,7 @@ impl Pole {
                 .collect(),
             elasticity: f.elasticity.map(|e| e.si()),
             density: f.density.si(),
-            drag: f.drag.unwrap_or(1.0),
+            drag: f.drag,
             sides: None,
             profile: Vec::new(),
         };
@@ -395,7 +398,7 @@ impl Pole {
             capacity,
             elasticity,
             density: density.unwrap_or(0.0),
-            drag: p.drag.unwrap_or(1.0),
+            drag: p.drag,
             sides: p.polygon_sides(),
             profile,
         };
@@ -434,8 +437,7 @@ impl Pole {
             .chain(self.capacity.iter().map(|c| c.1))
             .all(|x| x > 0.0);
         if !positive
-            || self.drag.is_nan()
-            || self.drag < 0.0
+            || self.drag.is_some_and(|d| d.is_nan() || d < 0.0)
             || self.density.is_nan()
             || self.density < 0.0
         {
@@ -515,6 +517,52 @@ impl Pole {
     /// Height above ground, m.
     pub fn height(&self) -> f64 {
         self.length - self.embedment
+    }
+
+    /// The shape factor on the wind pressure the check takes (help review
+    /// 2026-12-06, question 31): the `drag` given; none given, a round
+    /// shaft takes SIA 261:2014 Tableau 72's (p. 110) 1.2 — the largest
+    /// coefficient of smooth and slightly rough bars and tubes, as the
+    /// member wind takes it ([`crate::wind_law::TAB72_ROUND`]; on the safe
+    /// side: the table gives 0.5–0.7 where d·√q > 0.07, but the check's
+    /// pressure is factored and the surface's roughness not known, so the
+    /// lower values are not taken) — and a polygonal shaft, which SIA 261
+    /// does not cover, 1 ([`Pole::drag_not_safe`] says it).
+    pub fn drag_factor(&self) -> f64 {
+        match (self.drag, self.sides) {
+            (Some(d), _) => d,
+            (None, None) => crate::wind_law::TAB72_ROUND,
+            (None, Some(_)) => 1.0,
+        }
+    }
+
+    /// The drag factor taken, in words for the results: the value and,
+    /// when none was given, where it comes from.
+    pub fn drag_text(&self) -> String {
+        match (self.drag, self.sides) {
+            (Some(d), _) => format!("{d}"),
+            (None, None) => format!(
+                "{} (none given: {} Tab. 72, round bars and tubes, the largest)",
+                crate::wind_law::TAB72_ROUND,
+                crate::wind_law::SIA261
+            ),
+            (None, Some(n)) => format!("1 (none given: a polygon of {n} sides)"),
+        }
+    }
+
+    /// Why the drag factor taken is not on the safe side (none: it is):
+    /// a polygonal shaft without a drag given takes 1, while SIA 261:2014
+    /// has no coefficient for it and Tableau 71 gives sharp-edged boxes
+    /// about 2.
+    pub fn drag_not_safe(&self) -> Option<String> {
+        match (self.drag, self.sides) {
+            (None, Some(n)) => Some(format!(
+                "the wind on the shaft taken with the drag factor 1 — no drag given for this \
+                 polygon of {n} sides, which SIA 261:2014 does not cover (Tab. 71's \
+                 sharp-edged boxes about 2): give the pole's drag (Pole design)"
+            )),
+            _ => None,
+        }
     }
 
     /// The shaft's perimeter at height `h` above ground, m: π D round; a
@@ -731,7 +779,7 @@ fn moment_at(pole: &Pole, loads: &[PoleLoad], wind: [f64; 2], h: f64) -> ([f64; 
         let mut s = 0.0;
         for k in 0..n {
             let z = h + (k as f64 + 0.5) * dz;
-            s += pole.drag * pole.diameter_at(z) * (z - h) * dz;
+            s += pole.drag_factor() * pole.diameter_at(z) * (z - h) * dz;
         }
         // Force along +x gives a moment about −y... r × F with r = z ẑ.
         mw = [-s * wind[1], s * wind[0]];
@@ -802,7 +850,7 @@ fn forces_at(
         let (mut q, mut w) = (0.0, 0.0);
         for k in 0..n {
             let z = h + (k as f64 + 0.5) * dz;
-            q += pole.drag * pole.diameter_at(z) * dz;
+            q += pole.drag_factor() * pole.diameter_at(z) * dz;
             if let Some(s) = pole.shaft_at(z) {
                 w += s.area_inertia().0 * dz;
             }
@@ -914,6 +962,10 @@ pub fn check_pole_leaning(
              the amplification"
                 .to_owned(),
         ),
+    }
+    // A polygon's drag 1 when none is given (help review question 31).
+    if let Some(why) = pole.drag_not_safe() {
+        not_safe.push(why);
     }
     // The clauses that apply but are not covered (2026-11-08).
     if c.governs.starts_with(crate::sia263::TITLE) {
@@ -1176,7 +1228,7 @@ fn amplification(
     if wind != [0.0, 0.0] {
         for k in 0..z.len() - 1 {
             let (a, b) = (z[k], z[k + 1]);
-            let w = pole.drag * pole.diameter_at(0.5 * (a + b)) * (b - a) / 2.0;
+            let w = pole.drag_factor() * pole.diameter_at(0.5 * (a + b)) * (b - a) / 2.0;
             for n in [k, k + 1] {
                 nodal.push(NodalLoad {
                     node: n,
@@ -1234,7 +1286,7 @@ fn amplification_leaning(
     if wind != [0.0, 0.0] {
         for k in 0..z.len() - 1 {
             let (a, b) = (z[k], z[k + 1]);
-            let w = pole.drag * pole.diameter_at(0.5 * (a + b)) * (b - a) / 2.0;
+            let w = pole.drag_factor() * pole.diameter_at(0.5 * (a + b)) * (b - a) / 2.0;
             for n in [k, k + 1] {
                 nodal.push(NodalLoad {
                     node: n,

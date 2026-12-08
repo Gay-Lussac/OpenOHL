@@ -374,42 +374,42 @@ What a reader needs, in the order they need it:
 
 | Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Orient angles | Design › Orient angles… | [joint-layout#orient-angles](../user-guide/joint-layout.md#orient-angles) | same | ~7 | 3 of 3 | yes | no | none | ~0 | — | no drawing of the effect; no theory link | M |
-| Bolt grade | Design › Bolt grade… | [bolt-grade#bolt-grade](../user-guide/bolt-grade.md#bolt-grade) | same | ~7 | 0 of 2 | yes | partly | 1 link(s) | ~1 | — | — | S |
-| Lay out joints | Design › Lay out joints… | [joint-layout#lay-out-joints](../user-guide/joint-layout.md#lay-out-joints) | same | ~27 | 11 of 11 | yes | partly | 24 link(s) | ~24 | — | complete (many pictures, theory) | M |
+| Orient angles | Design › Orient angles… | [joint-layout#orient-angles](../user-guide/joint-layout.md#orient-angles) | same | ~7 | 3 of 3 | yes | partly | 1 link(s) | ~1 | — | drawing and theory link added, controls in window order (batch S2) | S |
+| Bolt grade | Design › Bolt grade… | [bolt-grade#bolt-grade](../user-guide/bolt-grade.md#bolt-grade) | same | ~7 | 2 of 2 | yes | partly | 2 link(s) | ~2 | — | controls in window order, second theory link (batch S2) | S |
+| Lay out joints | Design › Lay out joints… | [joint-layout#lay-out-joints](../user-guide/joint-layout.md#lay-out-joints) | same | ~27 | 11 of 11 | yes | partly | 26 link(s) | ~26 | — | complete (many pictures, theory) | M |
 | Detailing practice | Design › Detailing practice… | [detailing-practice#detailing-practice](../user-guide/detailing-practice.md#detailing-practice) | same | ~20 | 12 of 12 | yes | partly | 3 link(s) | ~3 | — | nearly complete | M |
 | Review the joints left | Design › Review the joints left… | [joint-review#review-the-joints-left](../user-guide/joint-review.md#review-the-joints-left) | same | ~6 | 2 of 2 | yes | partly | 1 link(s) | ~1 | — | — | S |
-| Solve the clashes | Joint details › Solve the clashes | [joint-layout#solve-the-clashes](../user-guide/joint-layout.md#solve-the-clashes) | same | ~1 | — | yes | no | none | ~0 | — | — | S |
+| Solve the clashes | Joint details › Solve the clashes | [joint-layout#solve-the-clashes](../user-guide/joint-layout.md#solve-the-clashes) | same | ~1 | — | yes | no | 1 link(s) | ~1 | — | controls table and theory link added (batch S2) | S |
 | Apply this joint's detail to similar joints | Joint details › Apply… | [joint-layout#apply-this-joints-detail-to-similar-joints](../user-guide/joint-layout.md#apply-this-joints-detail-to-similar-joints) | same | ~1 | 1 of 1 | yes | no | 1 link(s) | ~1 | — | — | S |
-| Joint details | Design menu; Detail view | none | [structure-app#joint-details-towers](../user-guide/structure-app.md#joint-details-towers) | ~6 | 5 of 5 | yes | yes | 7 link(s) | ~6 | — | no help link | S |
-| Member details | Design menu | none | [structure-app#joint-details-towers](../user-guide/structure-app.md#joint-details-towers) | ~2 | 1 of 1 | yes | yes | 7 link(s) | ~2 | — | no help link | S |
-| Detail view (close-up, face, member flat) | Joint details › Detail view | none | [structure-tools](../user-guide/structure-tools.md) | ~6 | 0 of 2 | yes | partly | none | ~0 | — | no help link; no theory link | M |
-| Detail view tools (gauge line, edit…) | Detail view hotbar | [structure-tools](../user-guide/structure-tools.md) | same | ~21 | 3 of 8 | yes | partly | none | ~0 | — | 5 of 8 labels not on the page; no theory link | L |
-| 3D view tools (inventory, link, move point, delete) | E; hotbar | [structure-tools](../user-guide/structure-tools.md) | same | ~5 | 3 of 3 | yes | partly | none | ~0 | — | no theory link | S |
+| Joint details | Design menu; Detail view | [structure-joints#joint-details](../user-guide/structure-joints.md#joint-details) | same | ~6 | 3 of 5 | yes | yes | 6 link(s) | ~6 | — | own page with a section per panel, help entry, cropped screenshot, controls as rendered (batch S2) | S |
+| Member details | Design menu | [structure-joints#member-details](../user-guide/structure-joints.md#member-details) | same | ~2 | 1 of 1 | stale? | no | 3 link(s) | ~2 | — | own section, help entry, screenshot, theory links (batch S2); screenshot older than the window | S |
+| Detail view (close-up, face, member flat) | Joint details › Detail view | [structure-joints#the-detail-view](../user-guide/structure-joints.md#the-detail-view) | same | ~6 | 2 of 2 | stale? | partly | 3 link(s) | ~3 | — | own section, help entry, three screenshots, theory links (batch S2); screenshot older than the window | S |
+| Detail view tools (gauge line, edit…) | Detail view hotbar | [structure-tools#the-detail-views-tools](../user-guide/structure-tools.md#the-detail-views-tools) | same | ~21 | 8 of 8 | yes | no | 3 link(s) | ~3 | — | toolbar, strip and forms in one table, theory links (batch S2); no drawing of the effect | M |
+| 3D view tools (inventory, link, move point, delete) | E; hotbar | [structure-tools](../user-guide/structure-tools.md) | same | ~5 | 3 of 3 | yes | partly | 7 link(s) | ~5 | — | theory links added (batch S2) | S |
 
 ### Loads
 
 | Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Load case editor | Loads menu | none | [structure-app#load-cases](../user-guide/structure-app.md#load-cases) | ~21 | 5 of 5 | no | no | 3 link(s) | ~3 | — | no help link; no screenshot; no drawing of the effect | M |
-| Load table | Loads menu | none | [structure-app#load-cases](../user-guide/structure-app.md#load-cases) | ~1 | — | no | no | 3 link(s) | ~1 | — | no help link; no screenshot | S |
-| Line loads | Loads menu | none | [structure-app#the-lines-links-from-ohl-design](../user-guide/structure-app.md#the-lines-links-from-ohl-design) | ~0 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
-| Store in the structure file | Loads › Store the line's cases… | none | [structure-app#the-lines-load-cases-the-library](../user-guide/structure-app.md#the-lines-load-cases-the-library) | ~1 | — | no | no | 1 link(s) | ~1 | — | no help link; no screenshot | S |
-| Load cases from a design code | Plugins › … | none | [structure-app#plugins](../user-guide/structure-app.md#plugins) | ~3 | 1 of 2 | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Load case editor | Loads menu | [structure-loads#load-case-editor](../user-guide/structure-loads.md#load-case-editor) | same | ~21 | 5 of 5 | stale? | yes | 6 link(s) | ~6 | — | page Loads, help entry, screenshot, two drawings (batch S2); screenshot older than the window | M |
+| Load table | Loads menu | [structure-loads#load-table](../user-guide/structure-loads.md#load-table) | same | ~1 | — | stale? | no | 2 link(s) | ~1 | — | own section, help entry, screenshot, columns (batch S2); screenshot older than the window | S |
+| Line loads | Loads menu | [structure-loads#line-loads](../user-guide/structure-loads.md#line-loads) | same | ~0 | — | stale? | no | 4 link(s) | ~0 | — | own section, help entry, screenshot, columns (batch S2); screenshot older than the window | S |
+| Store in the structure file | Loads › Store the line's cases… | [structure-loads#store-in-the-structure-file](../user-guide/structure-loads.md#store-in-the-structure-file) | same | ~1 | — | stale? | no | 1 link(s) | ~1 | — | own section, help entry, screenshot (batch S2); screenshot older than the window | S |
+| Load cases from a design code | Plugins › … | [structure-loads#load-cases-from-a-design-code](../user-guide/structure-loads.md#load-cases-from-a-design-code) | same | ~3 | 2 of 2 | stale? | no | 1 link(s) | ~1 | — | own section, help entry, screenshot (batch S2); screenshot older than the window | S |
 
 ### Results
 
 | Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| FE results | Results menu | none | [structure-app#results](../user-guide/structure-app.md#results) | ~15 | 8 of 9 | no | no | none | ~0 | — | no help link; no screenshot; no drawing of the effect; no theory link | M |
+| FE results | Results menu | [structure-results#fe-results](../user-guide/structure-results.md#fe-results) | same | ~15 | 9 of 9 | stale? | no | 7 link(s) | ~7 | — | page Results, help entry, screenshot, columns, theory (batch S2); screenshot older than the window; no drawing of the effect | M |
 
 ### Files, libraries, plugins
 
 | Window | Opened from | Help opens | Documented at (no help link) | Controls | Labels named on the page | Screenshot | Illustration | Theory linked | Controls with theory | Result columns explained | Gaps | Size |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Libraries | File › Import | none | [structure-app#libraries](../user-guide/structure-app.md#libraries) | ~0 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Libraries | File › Import | [structure-app#libraries](../user-guide/structure-app.md#libraries) | same | ~0 | — | stale? | no | none | ~0 | — | help entry, screenshot (batch S2); screenshot older than the window | S |
 | Plugin manager | File › Plugins | none | [structure-app#plugins](../user-guide/structure-app.md#plugins) | ~1 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
-| Export options | File › Export › Export options… | none | [structure-app#export](../user-guide/structure-app.md#export) | ~0 | — | no | no | none | ~0 | — | no help link; no screenshot | S |
+| Export options | File › Export › Export options… | [structure-app#export-options](../user-guide/structure-app.md#export-options) | same | ~0 | — | stale? | no | none | ~0 | — | own section, help entry, screenshot (batch S2); screenshot older than the window | S |
 | About / Delete / Unsaved changes | Help › About; Delete; closing | none | none | ~0 | — | no | no | none | ~0 | — | no help link; no page | M |
 
 ## OHL-Server
@@ -486,7 +486,14 @@ review.
    check section's button, a table's button, a panel's (?)) is a change
    of the windows, not of the pages. *Recommendation*: yes — each batch
    adds the entry with its page, using the existing helpers, one test per
-   window that the section exists.
+   window that the section exists. *Done for OHL-Structure's joints,
+   loads, results and files (S2): Joint details, Member details, the
+   Detail view, the Load case editor, the Load table, Line loads and FE
+   results through `Panel::guide`; Libraries through `Panel::guide`; Store
+   in the structure file, the Plugin manager, Load cases from a design
+   code and Export options a **Title: user guide ↗** each (`STORE_GUIDE`,
+   `MANAGER_GUIDE`, `CODE_GUIDE`, `OPTIONS_GUIDE`); tests
+   `the_s2_windows_open_their_sections` and the three render tests.*
 2. **"Drawings of every measure and rule: Help › User guide › Check
    windows."** (under *How it is computed* of every check window) points
    at the general sections on how check windows are laid out, not at
@@ -515,6 +522,10 @@ review.
    the overview keeps the window, New structure, To do, the Inspector;
    every panel's **Title: user guide ↗** (`Panel::guide`, test
    `every_panel_opens_its_section`). Loads, Results and Joint details: S2.*
+   *Done (S2): [Joint details](../user-guide/structure-joints.md) (a section
+   per panel and window), [Loads](../user-guide/structure-loads.md),
+   [Results](../user-guide/structure-results.md); the overview keeps
+   Libraries, the Plugin manager and Export options with their sections.*
 7. **Counting**: the control counts here are from the code's widgets
    (~). *Recommendation*: each batch lists its windows' controls from the
    window as rendered (the accessibility tree of the window in a test, as
@@ -725,24 +736,58 @@ target typed in the Sections table).
     *Recommendation*: for a round pole without a drag, the Tableau 72
     coefficient (by d√q at each height, the larger where in doubt); for
     a polygon without a drag, a NOT ON THE SAFE SIDE note on the pole
-    check's result naming the factor 1 taken.
+    check's result naming the factor 1 taken. *Done (S2), as
+    recommended:* a round pole without a drag takes 1.2 at every height —
+    always "the larger where in doubt": the check's pressure is the
+    factored one (d√p overstates the table's parameter) and the
+    roughness is not known, so 0.5 or 0.7 are never taken without a drag
+    given; a polygon takes 1 with the note in full (`Pole::drag_factor`,
+    `Pole::drag_not_safe`, test `pole_check`; validation case
+    `structfe-006` gives its drag 1 now). The example steel pole gives
+    0.8: unchanged ([theory](../theory/structures-fe.md#the-poles-drag),
+    [decision log](decisions.md)). Question 37 below.
 32. **The Strings table's *limits* hover says "not checked by OpenOHL"**,
     while OHL-Design's String checks compare them (D1; the same in
     OHL-Design's tables, question 18). *Recommendation*:
     the hover says "compared by OHL-Design's String checks (Checks ›
-    String checks)".
+    String checks)". *Done (S2).*
 33. **Empty tables name old buttons**: Attachment points says *+ Point (or
     Point here on a joint, Body)*, Joints *Add joint, then Member between
     two joints picked*; the buttons are **Add a point**, **Point on the
     joint**, **Add a joint**, **Add a member**. *Recommendation*: the
-    texts name the buttons as they are.
+    texts name the buttons as they are. *Done (S2).*
 34. **Continuous members' (?) says "the analysis joins them rigidly"**;
     the theory says the analysis is unchanged (the two members share the
     joint's node; a continuous end is only never released by the *end
     releases* option). *Recommendation*: the (?) says "no cut, no shift,
-    no bolts there; never released by the end releases option".
+    no bolts there; never released by the end releases option". *Done
+    (S2).*
 35. **OHL-Structure's guide button.** OHL-Structure had no
     `guide_button`; S1 added `help::guide_button` / `guide_outcome` to
     its own `help.rs`, the same widget as OHL-Design's (*Title: user
     guide ↗*). *Recommendation*: S2 uses it for the Loads, Results and
-    Joint details panels (`Panel::guide`) rather than another.
+    Joint details panels (`Panel::guide`) rather than another. *Done
+    (S2).*
+
+### From OHL-Structure's joints, loads and results (batch S2)
+
+36. **SAFETY — Add ice starts with a density of 1 kg/m³.** The Load case
+    editor's **Add ice** writes ice of 10 mm on every member with the
+    density 1 kg/m³ (`case_editor.rs`, "a thickness and a density to
+    type"): where the density is not typed, the ice weighs about a
+    thousandth of real ice and the case passes with almost no ice load,
+    and nothing says so. The page says "1 to start: type it".
+    *Recommendation*: start with the weather cases' glaze ice density
+    (913 kg/m³, `ohl_weather::GLAZE_ICE_DENSITY`), so that a case added
+    and not changed carries real ice; the page says where the value
+    comes from.
+37. **SAFETY — a polygonal pole without a drag takes 1, the member wind
+    2.1.** Built as question 31 recommends: a polygonal pole without a
+    drag takes 1 and its pole check says NOT ON THE SAFE SIDE in full.
+    The member wind of a polygonal tube (a tower's member) takes 2.1
+    without a drag (SIA 261:2014 Tableau 71's boxes, the larger; a
+    polygon is not in the table: assumed, conservative). The same shape
+    gets two factors. *Recommendation*: a polygonal pole without a drag
+    takes the member wind's 2.1 (assumed, conservative, said in the
+    case's notes) and the NOT ON THE SAFE SIDE note goes; a pole of many
+    sides whose drag is known gives it (Pole design).

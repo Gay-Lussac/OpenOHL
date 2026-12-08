@@ -485,6 +485,17 @@ impl PluginsState {
     }
 }
 
+/// The manual's section of File › Plugins › Plugin manager… (its
+/// window's **user guide ↗**).
+pub const MANAGER_GUIDE: (&str, &str) = ("user-guide/structure-app", "plugin-manager");
+
+/// The manual's section of Loads › Load cases from a design code… (its
+/// window's **user guide ↗**).
+pub const CODE_GUIDE: (&str, &str) = (
+    "user-guide/structure-loads",
+    "load-cases-from-a-design-code",
+);
+
 impl StructureApp {
     /// The Plugins menu: the manager, the design codes.
     pub(crate) fn plugins_menu(&mut self, ui: &mut egui::Ui) {
@@ -621,6 +632,7 @@ impl StructureApp {
             .open(&mut open)
             .default_width(960.0)
             .show(ctx, |ui| {
+                crate::help::guide_button(ui, "Plugin manager", MANAGER_GUIDE);
                 ui.label(
                     egui::RichText::new(format!(
                         "Plugins (WebAssembly, sandboxed) add design codes, checks and file \
@@ -926,6 +938,7 @@ impl StructureApp {
             .open(&mut open)
             .default_width(560.0)
             .show(ctx, |ui| {
+                crate::help::guide_button(ui, "Load cases from a design code", CODE_GUIDE);
                 ui.label(
                     egui::RichText::new(
                         "The plugin generates the line's weather and load cases from your \

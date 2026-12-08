@@ -244,7 +244,8 @@ pub struct InlinePole {
     /// Density (the pole's weight, P-Delta).
     #[serde(default)]
     pub density: Option<Density>,
-    /// Shape factor on the wind pressure (default 1).
+    /// Shape factor on the wind pressure (none: the pole check takes a
+    /// round pole 1.2, SIA 261 Tab. 72, a polygon 1).
     #[serde(default)]
     pub drag: Option<f64>,
 }
