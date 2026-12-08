@@ -302,6 +302,32 @@ pub(crate) struct JoinOptions {
     /// Network, phase 13: signed in with a token of the network's
     /// identity provider (issuer, subject), checked already.
     pub(crate) identity: Option<(String, String)>,
+    /// Protocol 4: the required plugins the client reports it has (none:
+    /// not told the set yet, a first try).
+    pub(crate) plugins: Option<Vec<crate::PluginHave>>,
+}
+
+/// Why a join is refused, with the plugin set when that is why
+/// (protocol 4: the [`ServerMsg::Plugins`] sent before the refusal).
+#[derive(Debug, Clone)]
+pub(crate) struct Refusal {
+    pub(crate) reason: String,
+    pub(crate) plugins: Option<Box<crate::PluginStatus>>,
+}
+
+impl From<String> for Refusal {
+    fn from(reason: String) -> Self {
+        Self {
+            reason,
+            plugins: None,
+        }
+    }
+}
+
+impl From<&str> for Refusal {
+    fn from(reason: &str) -> Self {
+        reason.to_owned().into()
+    }
 }
 
 /// Network, phase 6: what a client asks about working sets.
@@ -396,7 +422,24 @@ pub(crate) enum Job {
         user: String,
         code: String,
         options: JoinOptions,
-        reply: oneshot::Sender<Result<Joined, String>>,
+        reply: oneshot::Sender<Result<Joined, Refusal>>,
+    },
+    /// Protocol 4: a client's plugins reported again (answered on its
+    /// queue with [`ServerMsg::Plugins`]).
+    Plugins {
+        client: u64,
+        user: String,
+        model: Option<String>,
+        have: Vec<crate::PluginHave>,
+        reply: oneshot::Sender<Result<(), String>>,
+    },
+    /// 2026-12-08: the plugin set looked at or changed — by `by` (an admin
+    /// of a network, checked), or by the host of a project file (`None`).
+    PluginSet {
+        by: Option<String>,
+        model: Option<String>,
+        change: crate::PluginChange,
+        reply: std_mpsc::Sender<Result<crate::PluginSetView, String>>,
     },
     Request {
         client: u64,
@@ -832,6 +875,30 @@ struct Authority {
     live: Arc<AtomicUsize>,
     /// Edits of the line or its libraries since the server started.
     revision: u64,
+    /// Protocol 4: the plugin set the project requires (kept in its file),
+    /// what each connected user reported, the joins refused for plugins,
+    /// and the status of the last one refused (sent before its refusal).
+    plugin_set: crate::PluginSet,
+    reported: BTreeMap<String, Reported>,
+    refused: Vec<crate::plugin_gate::RefusedRow>,
+    refused_status: Option<Box<crate::PluginStatus>>,
+}
+
+/// A connected user's plugins as reported (protocol 4).
+pub(crate) struct Reported {
+    pub(crate) client: u64,
+    pub(crate) have: Vec<crate::PluginHave>,
+}
+
+/// The plugin set of `session` with what it names added (version not set
+/// yet), kept when that changed it.
+pub(crate) fn proposed_set(session: &Session) -> Result<crate::PluginSet, String> {
+    let mut set = session.plugin_set().map_err(|e| e.to_string())?;
+    let named = session.named_plugins().map_err(|e| e.to_string())?;
+    if !set.propose(&named).is_empty() {
+        session.set_plugin_set(&set).map_err(|e| e.to_string())?;
+    }
+    Ok(set)
 }
 
 impl Authority {
@@ -879,8 +946,40 @@ impl Authority {
         Ok(snapshot)
     }
 
-    fn join(&mut self, user: &str, code: &str, copy: bool) -> Result<Joined, String> {
+    fn join(
+        &mut self,
+        client: u64,
+        user: &str,
+        code: &str,
+        o: &JoinOptions,
+    ) -> Result<Joined, String> {
+        let copy = o.copy;
         let personal = self.common.check_code(user, code)?;
+        // Protocol 4: the plugin set, once the user is known to be who
+        // they say (an admin and a web client join read-only instead).
+        let known = self.session.role(user).map_err(|e| e.to_string())?;
+        let have = o.plugins.clone().unwrap_or_default();
+        if known.is_none() || personal {
+            let mismatches = self.plugin_set.check(&have);
+            let admin = known.or(self.common.newcomers) == Some(Role::Admin);
+            if !mismatches.is_empty() && !admin && !o.web {
+                let why = ohl_session::plugin_set::refusal(user, &mismatches);
+                self.refused_status = Some(Box::new(crate::plugin_gate::status(
+                    None,
+                    &self.plugin_set,
+                    &have,
+                )));
+                // A first try (not told the set yet) is not kept.
+                if o.plugins.is_some() {
+                    crate::plugin_gate::keep_refused(
+                        &mut self.refused,
+                        crate::plugin_gate::refused_row(user, mismatches),
+                    );
+                    log(&format!("{user} refused: plugins do not match"));
+                }
+                return Err(why);
+            }
+        }
         let role = match self.session.role(user).map_err(|e| e.to_string())? {
             Some(_) if !personal => {
                 return Err(format!(
@@ -937,6 +1036,17 @@ impl Authority {
         };
         let seq = self.session.last_seq().map_err(|e| e.to_string())?;
         self.common.joined(user, role);
+        // After the welcome: the set and this user's match.
+        if !self.plugin_set.is_empty() {
+            let status = crate::plugin_gate::status(None, &self.plugin_set, &have);
+            self.common.send(Event::to(
+                None,
+                ServerMsg::Plugins(Box::new(status)),
+                To::Client(client),
+            ));
+        }
+        self.reported
+            .insert(user.to_owned(), Reported { client, have });
         Ok(Joined {
             events,
             own: None,
@@ -979,6 +1089,17 @@ impl Authority {
                 FILE_MODE.split(':').next().unwrap_or(FILE_MODE)
             ));
         }
+        // Protocol 4: read-only while the user's plugins do not match;
+        // an edit naming a plugin outside the set waits for an admin.
+        if let Some(r) = self.reported.get(user) {
+            let mismatches = self.plugin_set.check(&r.have);
+            if !mismatches.is_empty() {
+                return Err(crate::plugin_gate::read_only_text(&mismatches));
+            }
+        }
+        if let Some(why) = crate::plugin_gate::outside_set(&op, &self.plugin_set) {
+            return Err(why);
+        }
         // Soft locks: others' objects are refused (admins pass).
         let admin = self.session.role(user).map_err(|e| e.to_string())? == Some(Role::Admin);
         if !admin && self.common.locks.values().any(|u| u != user) {
@@ -1018,6 +1139,75 @@ impl Authority {
             self.common.broadcast_peers();
         }
         Ok(())
+    }
+
+    /// Protocol 4: a user's plugins reported again: their status sent
+    /// (writing again once they match).
+    fn plugins_reported(&mut self, client: u64, user: &str, have: Vec<crate::PluginHave>) {
+        self.reported
+            .insert(user.to_owned(), Reported { client, have });
+        self.send_plugin_status(user);
+    }
+
+    /// Sends user `user` their match of the plugin set.
+    fn send_plugin_status(&mut self, user: &str) {
+        let Some(r) = self.reported.get(user) else {
+            return;
+        };
+        let status = crate::plugin_gate::status(None, &self.plugin_set, &r.have);
+        let client = r.client;
+        self.common.send(Event::to(
+            None,
+            ServerMsg::Plugins(Box::new(status)),
+            To::Client(client),
+        ));
+    }
+
+    /// The plugin set looked at or changed (by the host: the project's
+    /// admins change it in OHL-Design); everyone connected is checked
+    /// again and told (read-only while not matching).
+    fn plugin_set_job(
+        &mut self,
+        by: Option<&str>,
+        change: &crate::PluginChange,
+    ) -> Result<crate::PluginSetView, String> {
+        let named = self.session.named_plugins().map_err(|e| e.to_string())?;
+        let mut done = String::new();
+        if !change.is_view() {
+            let mut set = self.plugin_set.clone();
+            done = crate::plugin_gate::apply_change(
+                &mut set,
+                change,
+                by.unwrap_or("host"),
+                &self.refused,
+                &named,
+            )?;
+            if set != self.plugin_set {
+                self.session
+                    .set_plugin_set(&set)
+                    .map_err(|e| e.to_string())?;
+                self.plugin_set = set;
+                self.state += 1;
+                log(&format!("the plugin set changed: {done}"));
+                let users: Vec<String> = self.reported.keys().cloned().collect();
+                for u in users {
+                    self.send_plugin_status(&u);
+                }
+            }
+        }
+        let connected = self
+            .reported
+            .iter()
+            .map(|(u, r)| (u.clone(), self.plugin_set.check(&r.have).is_empty()))
+            .collect();
+        Ok(crate::plugin_gate::view(
+            None,
+            &self.plugin_set,
+            &named,
+            connected,
+            &self.refused,
+            done,
+        ))
     }
 
     fn scene(&self, have: Option<u64>) -> Result<Option<SceneSource>, String> {
@@ -1088,13 +1278,37 @@ impl Host for Authority {
     fn handle(&mut self, job: Job) {
         match job {
             Job::Join {
+                client,
                 user,
                 code,
                 options,
                 reply,
+            } => {
+                self.refused_status = None;
+                let joined = self
+                    .guarded("joining", |a| a.join(client, &user, &code, &options))
+                    .map_err(|reason| Refusal {
+                        reason,
+                        plugins: self.refused_status.take(),
+                    });
+                let _ = reply.send(joined);
+            }
+            Job::Plugins {
+                client,
+                user,
+                have,
+                reply,
                 ..
             } => {
-                let _ = reply.send(self.guarded("joining", |a| a.join(&user, &code, options.copy)));
+                self.plugins_reported(client, &user, have);
+                let _ = reply.send(Ok(()));
+            }
+            Job::PluginSet {
+                by, change, reply, ..
+            } => {
+                let _ = reply.send(self.guarded("the plugin set", |a| {
+                    a.plugin_set_job(by.as_deref(), &change)
+                }));
             }
             Job::Request {
                 client,
@@ -1108,7 +1322,12 @@ impl Host for Authority {
                 let what = op.describe();
                 let _ = reply.send(self.guarded(&what, |a| a.request(client, &user, id, op, line)));
             }
-            Job::Leave { user, .. } => self.common.leave(&user),
+            Job::Leave { user, client } => {
+                if self.reported.get(&user).is_some_and(|r| r.client == client) {
+                    self.reported.remove(&user);
+                }
+                self.common.leave(&user)
+            }
             Job::Scene { have, reply } => {
                 let _ = reply.send(self.guarded("the scene", |a| a.scene(have)));
             }
@@ -1384,15 +1603,15 @@ pub(crate) async fn join(
     code: String,
     mut options: JoinOptions,
     token: Option<(String, Option<TokenCheck>)>,
-) -> Result<Result<Joined, String>, String> {
+) -> Result<Result<Joined, Refusal>, String> {
     if let Err(e) = gate.may_join(ip) {
-        return Ok(Err(e));
+        return Ok(Err(e.into()));
     }
     if let Some((token, check)) = token {
         let Some(check) = check else {
-            return Ok(Err(
-                "this server takes no sign-in tokens: join with your personal invitation".into(),
-            ));
+            return Ok(Err(Refusal::from(
+                "this server takes no sign-in tokens: join with your personal invitation",
+            )));
         };
         let checked = tokio::task::spawn_blocking(move || check(&token))
             .await
@@ -1401,7 +1620,7 @@ pub(crate) async fn join(
             Ok(identity) => options.identity = Some(identity),
             Err(why) => {
                 gate.joined(ip, &Err(WRONG_CODE.into()));
-                return Ok(Err(why));
+                return Ok(Err(why.into()));
             }
         }
     }
@@ -1415,7 +1634,10 @@ pub(crate) async fn join(
     })
     .map_err(|_| "server stopped")?;
     let joined = rx.await.map_err(|_| "server stopped")?;
-    gate.joined(ip, &joined.as_ref().map(|_| ()).map_err(Clone::clone));
+    gate.joined(
+        ip,
+        &joined.as_ref().map(|_| ()).map_err(|r| r.reason.clone()),
+    );
     Ok(joined)
 }
 
@@ -1539,6 +1761,8 @@ impl Server {
         if !session.has_line() {
             return Err(format!("{}: no line in the project", path.display()));
         }
+        // Protocol 4: the plugin set, what the project names added.
+        let plugin_set = proposed_set(&session).map_err(|e| format!("{}: {e}", path.display()))?;
         let Identity {
             config,
             acceptor,
@@ -1559,6 +1783,10 @@ impl Server {
             snapshot: None,
             live: Arc::new(AtomicUsize::new(0)),
             revision: 0,
+            plugin_set,
+            reported: BTreeMap::new(),
+            refused: Vec::new(),
+            refused_status: None,
         };
         let authority_thread = std::thread::Builder::new()
             .name("ohl-authority".into())
@@ -1719,6 +1947,31 @@ impl Server {
         })
     }
 
+    /// 2026-12-08 (protocol 4): the plugin set — looked at
+    /// ([`crate::PluginChange::View`]) or changed — of the project hosted
+    /// (by its host: `by` none) or of line `model` of a network (by `by`,
+    /// who manages rights on the line or the network: `ohl network
+    /// plugins`). Everyone connected is checked again after a change
+    /// (read-only while not matching). Waits at most 30 s.
+    pub fn plugin_set(
+        &self,
+        by: Option<&str>,
+        model: Option<&str>,
+        change: crate::PluginChange,
+    ) -> Result<crate::PluginSetView, String> {
+        let (tx, rx) = std_mpsc::channel();
+        self.jobs
+            .send(Job::PluginSet {
+                by: by.map(str::to_owned),
+                model: model.map(str::to_owned),
+                change,
+                reply: tx,
+            })
+            .map_err(|_| "server stopped")?;
+        rx.recv_timeout(Duration::from_secs(30))
+            .map_err(|_| "the server did not answer in 30 s".to_owned())?
+    }
+
     /// The keys the access codes are made from (never sent).
     pub fn keys(&self) -> &Keys {
         &self.keys
@@ -1873,12 +2126,14 @@ async fn connection(
             protocol,
             user,
             code,
+            plugins,
         }) => (
             protocol,
             user,
             code,
             JoinOptions {
                 copy: true,
+                plugins,
                 ..JoinOptions::default()
             },
             None,
@@ -1895,6 +2150,7 @@ async fn connection(
             working_set,
             see_as,
             id_token,
+            plugins,
         }) => (
             protocol,
             user,
@@ -1909,6 +2165,7 @@ async fn connection(
                 working_set,
                 see_as,
                 identity: None,
+                plugins,
             },
             id_token,
         ),
@@ -1927,7 +2184,10 @@ async fn connection(
     drop(pending);
     let joined = match joined {
         Ok(j) => j,
-        Err(reason) => {
+        Err(Refusal { reason, plugins }) => {
+            if let Some(status) = plugins {
+                write_msg(&mut send, &ServerMsg::Plugins(status)).await?;
+            }
             write_msg(&mut send, &ServerMsg::Refused { reason }).await?;
             let _ = send.finish();
             // Let the refusal arrive before the connection goes.
@@ -2226,6 +2486,29 @@ pub(crate) async fn dispatch(
         }
         ClientMsg::Request { id, op, line } => {
             request(jobs, client, user, id, op, line, None).await?
+        }
+        ClientMsg::Plugins { .. } if !pace.interest.take() => Some(ServerMsg::Notice {
+            text: "too many plugin reports: slow down".into(),
+        }),
+        ClientMsg::Plugins { model, have } => {
+            if have.len() > crate::plugin_gate::MAX_REPORTED {
+                return Ok(Some(ServerMsg::Notice {
+                    text: "too many plugins reported".into(),
+                }));
+            }
+            let (tx, rx) = oneshot::channel();
+            jobs.send(Job::Plugins {
+                client,
+                user: user.to_owned(),
+                model,
+                have,
+                reply: tx,
+            })
+            .map_err(|_| "server stopped")?;
+            rx.await
+                .map_err(|_| "server stopped")?
+                .err()
+                .map(|text| ServerMsg::Notice { text })
         }
         ClientMsg::Admin {
             id,

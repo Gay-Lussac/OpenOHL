@@ -1256,6 +1256,22 @@ enum PluginCommand {
     /// List the extension points, the world a plugin of each is built for
     /// and what the applications ask it.
     Points,
+    /// Print each plugin's name, version and content hash (SHA-256 of its
+    /// files as installed): what a server's plugin set requires
+    /// (`ohl network plugins --require`).
+    Hash {
+        /// Directories containing `ohl-plugin.toml` (one or more).
+        #[arg(required = true)]
+        dirs: Vec<PathBuf>,
+    },
+}
+
+/// A plugin folder's name, version and content hash (2026-12-08: a
+/// server's plugin set).
+pub(crate) fn plugin_hash(dir: &std::path::Path) -> Result<(String, String, String), String> {
+    let m = ohl_plugins::Manifest::load(dir).map_err(|e| e.to_string())?;
+    let hash = ohl_plugins::content_hash(dir)?;
+    Ok((m.plugin.name, m.plugin.version, hash))
 }
 
 fn main() -> ExitCode {
@@ -1359,6 +1375,23 @@ fn main() -> ExitCode {
             PluginCommand::New { name, kind, out } => plugin_new(&name, &kind, out),
             PluginCommand::Wit { out } => plugin_wit(&out),
             PluginCommand::Points => plugin_points(),
+            PluginCommand::Hash { dirs } => {
+                let mut ok = true;
+                for d in &dirs {
+                    match plugin_hash(d) {
+                        Ok((name, version, hash)) => println!("{name} {version} {hash}"),
+                        Err(e) => {
+                            eprintln!("{}: {e}", d.display());
+                            ok = false;
+                        }
+                    }
+                }
+                if ok {
+                    ExitCode::SUCCESS
+                } else {
+                    ExitCode::FAILURE
+                }
+            }
         },
         Some(Command::Formats { plugin }) => report(io_run::formats(&plugin)),
         Some(Command::Code { command }) => report(code_run::run(command)),

@@ -150,6 +150,14 @@ impl NetHost {
                 AdminReply::Structures(self.route_dots(&me, &model, &route)?)
             }
             AdminAsk::Libraries => AdminReply::Libraries(self.libraries(&me)?),
+            AdminAsk::Plugins { model } => AdminReply::Plugins(Box::new(self.plugin_set_job(
+                Some(user),
+                Some(&model),
+                &crate::PluginChange::View,
+            )?)),
+            AdminAsk::ChangePlugins { model, change } => AdminReply::Plugins(Box::new(
+                self.plugin_set_job(Some(user), Some(&model), &change)?,
+            )),
             // Stages C to F.
             ask => match self.admin_cf(client, user, id, &me, network_admin, ask)? {
                 Some(r) => r,
