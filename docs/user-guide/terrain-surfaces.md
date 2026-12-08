@@ -121,7 +121,9 @@ LiDAR points.*, without a point cloud.
 
 Every clearance result measured to the ground names it, above its table
 (Checks › Ground clearances › Vertical clearances and Radial clearances,
-and the Clearances window of a rule file):
+the Clearances window of a rule file, the clearance page of Checks ›
+Thermal rating… and, in the Measurements panel, **Height above ground**
+and **Clearance at a point**):
 
 - *Ground: terrain surface "survey 2026"* — the surface of the checks,
   else your active surface;

@@ -634,14 +634,21 @@ target typed in the Sections table).
     ([theory](../theory/string-checks.md#what-is-checked)). The page says
     what the code does. *Recommendation*: the hover texts say "checked by
     Checks › String checks" (a text change in `tables/columns.rs`).
+    **Answered:** Decision (2026-12-07): "go ahead with recommendations"
+    — built 2026-12-07 (the tables, the string editors and the type workspace).
 19. **The Sections table's *Value [kN]*.** The header shows kN for every
     condition; for a sag or a catenary constant the value is in metres.
     The page says so. *Recommendation*: the header **Value** with the
     unit in each cell (`32.5 kN`, `1 450 m`), as the condition cell
     already says which.
+    **Answered:** Decision (2026-12-07): "go ahead with recommendations"
+    — built 2026-12-07: typed without a unit, the condition's; the other unit
+    refused with the reason.
 20. **The Electrical systems table's *KV*.** The voltage's header shows
     "KV" (the header's first letter is made upper case). *Recommendation*:
     `style::column_header` keeps a unit symbol's case (kV, kA).
+    **Answered:** Decision (2026-12-07): "go ahead with recommendations"
+    — built 2026-12-07.
 21. **Units not in brackets or missing in some headers.** Structures:
     *Soil ρ Ω·m*, *Earthing Ω*, *Snow s_k kN/m²*, *Wind study Pa*;
     Jumpers: *EI N·m²*; String library: *Length*, *Weight*, *Wind area*,
@@ -650,6 +657,8 @@ target typed in the Sections table).
     page gives every unit. *Recommendation*: the units added to the
     names and Ω, Ω·m, kN/m², Pa and N·m² to the header's unit list, so
     every header shows *name [unit]*.
+    **Answered:** Decision (2026-12-07): "go ahead with recommendations"
+    — built 2026-12-07: a hover text that starts with its unit gives the header's.
 22. **A target in the Sections table is reached for the section alone.**
     The section is solved with its own strings and objects; where it is
     solved with others (shared strings or spacers, flexible structures)
@@ -658,12 +667,19 @@ target typed in the Sections table).
     *Recommendation*: after Apply, the message gives the value reached in
     the line's solve when it differs from the target by more than its
     rounding.
+    **Answered:** Decision (2026-12-07): "go ahead with recommendations"
+    — built 2026-12-07 ([theory](../theory/sagtension.md#a-target-typed-in-the-sections-table)).
 23. **"String builder ▾" is drawn with a box.** Above the String library
     and String shapes tables the button reads *String builder ☐* in the
     rendered window: the application's fonts have no ▾ (the same glyph
     is in 17 places of the code). The page names it as the code does.
     *Recommendation*: a glyph the fonts have (⏷ or ▼, as the dock's tab
     menu draws) or *String builder…*, checked once in a rendered window.
+    **Answered:** Decision (2026-12-07): "go ahead with recommendations"
+    — built 2026-12-07: *String builder…*; a test reads every text of the
+    application and checks it has none of the glyphs the fonts lack (▾;
+    the other ▾ are in code comments, describing the arrow egui draws
+    itself).
 
 
 ### From the drawing windows (batch D5b)

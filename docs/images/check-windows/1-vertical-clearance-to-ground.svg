@@ -5,7 +5,8 @@
   </defs>
   <rect width="1000" height="700" fill="#fff"/>
   <text x="20" y="30" font-size="18" font-weight="bold">Vertical clearance to the ground and to LiDAR points</text>
-  <text x="20" y="50" fill="#555">Schematic, not to scale. From docs/theory/clearances.md (The two measures; The vertical: straight below) and docs/user-guide/terrain.md (vertical_band, vertical_depth).</text>
+  <text x="20" y="46" fill="#555">Schematic, not to scale. From docs/theory/clearances.md (The two measures; The vertical: straight below)</text>
+  <text x="20" y="62" fill="#555">and docs/user-guide/terrain.md (vertical_band, vertical_depth).</text>
 
   <!-- Panel A: across the line -->
   <rect x="20" y="70" width="470" height="330" fill="none" stroke="#ccc"/>
