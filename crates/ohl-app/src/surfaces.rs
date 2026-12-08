@@ -1150,3 +1150,34 @@ fn build_from_lidar(
         crate::check_ground::lidar_source(&ground, cell, build.max_edge, corridor.is_some());
     keep(project, user, build.name.trim(), &source, &t)
 }
+
+#[cfg(test)]
+mod several_surfaces_tests {
+    use super::*;
+
+    /// A second surface overlapping the ground (decided 2026-12-08): kept
+    /// apart, its note said under the window, the ground and the surface
+    /// of the checks unchanged.
+    #[test]
+    fn an_overlapping_surface_leaves_the_checks_ground() {
+        let mut model = crate::tests::synthetic();
+        model.surface_settings.active = Some("survey".into());
+        model.check_surface = Some("survey".into());
+        let mut w = SurfacesWindow::default();
+        let note = "overlaps in plan the surface(s) \"survey\" — kept apart as a surface of \
+                    its own"
+            .to_owned();
+        w.stored_noting(&mut model, Ok(vec!["excavation".into()]), &[note]);
+        assert_eq!(model.surface_settings.active.as_deref(), Some("survey"));
+        assert_eq!(model.check_surface.as_deref(), Some("survey"));
+        let (said, bad) = w.status.clone().unwrap();
+        assert!(!bad);
+        assert!(said.contains("kept in the project: excavation"), "{said}");
+        assert!(
+            said.contains("kept apart as a surface of its own"),
+            "{said}"
+        );
+        // Nothing read in as the ground: the active surface stays it.
+        assert_eq!(w.pending_ground, None);
+    }
+}
