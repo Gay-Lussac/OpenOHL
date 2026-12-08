@@ -393,3 +393,137 @@ fn reference_check_timing() {
         m.line.reference_in_use().is_some()
     );
 }
+
+/// File › Export › The line… writes every weather case with its wires
+/// (help review 2026-12-06, D7-1): on the invented example line, after an
+/// edit only the case shown is solved — the others pending, without a
+/// wire, as the export took them before (the problem: a case never shown
+/// went out empty). The export now waits for every case, solved in the
+/// background, and writes them all: each case in the file with every
+/// section's wires, the same points as a full solve; the window says so.
+#[test]
+fn the_export_writes_every_weather_case_with_its_wires() {
+    let mut m = synthetic_project("export-every-case");
+    let ctx = egui::Context::default();
+    let n = m.cases.len();
+    m.shown_cases = vec![0];
+    m.selection_case = None;
+    m.recently_wanted.clear();
+    let p = m.line.structure("T6").unwrap().position;
+    m.apply(
+        "moved T6",
+        ohl_session::Command::MoveStructure {
+            id: "T6".into(),
+            position: [p[0] + 4.0, p[1], p[2]],
+        },
+    )
+    .unwrap();
+    let pending: Vec<usize> = (0..n).filter(|&k| !m.cases[k].ready).collect();
+    assert!(!pending.is_empty(), "cases left pending by the edit");
+    // The problem, as the export took the cases before: a pending case
+    // has no wire.
+    let before: Vec<_> = m
+        .cases
+        .iter()
+        .map(|c| {
+            (
+                c.case.name.clone(),
+                c.case.summary(),
+                c.shapes.clone(),
+                c.jumpers.clone(),
+            )
+        })
+        .collect();
+    let old = ohl_io::ExportModel::new(&m.line, &before);
+    for &k in &pending {
+        assert!(old.cases[k].wires.is_empty(), "case {k} went out empty");
+    }
+    // The window says what it writes.
+    let note = crate::plugins::export_note(&m);
+    assert!(
+        note.contains(&format!("all its {n} weather case(s)"))
+            && note.contains("solved first")
+            && note.contains(&format!("{} of {n} not solved yet", pending.len())),
+        "{note}"
+    );
+    // Sent directly, the export refuses rather than write an empty case.
+    let file =
+        std::env::temp_dir().join(format!("ohl-export-every-case-{}.csv", std::process::id()));
+    let _ = std::fs::remove_file(&file);
+    let mut plugins = crate::plugins::Plugins::default();
+    plugins.want_formats();
+    let mut w = crate::plugins::FormatWindow {
+        export: true,
+        format: "wires-csv".into(),
+        ..Default::default()
+    };
+    plugins.run(&mut w, &m, file.clone());
+    assert!(!w.busy, "not sent");
+    assert!(
+        w.error
+            .as_deref()
+            .is_some_and(|e| e.contains("not solved yet")),
+        "{:?}",
+        w.error
+    );
+    // Through the window: it waits for every case, then writes.
+    w.error = None;
+    w.waiting = Some(file.clone());
+    let t = std::time::Instant::now();
+    while w.waiting.is_some() {
+        plugins.export_when_solved(&mut w, &mut m, &ctx);
+        m.poll_solving();
+        assert!(t.elapsed().as_secs() < 300, "not solved in 300 s");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(w.busy, "{:?}", w.error);
+    assert!(m.cases.iter().all(|c| c.ready));
+    plugins.window = Some(w);
+    while plugins.window.as_ref().is_some_and(|w| w.busy) {
+        plugins.poll(&ctx);
+        assert!(t.elapsed().as_secs() < 360, "not written in time");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(
+        plugins.window.is_none(),
+        "{:?}",
+        plugins.window.as_ref().and_then(|w| w.error.clone())
+    );
+    let text = std::fs::read_to_string(&file).unwrap();
+    let _ = std::fs::remove_file(&file);
+    let mut rows: std::collections::BTreeMap<(String, String), usize> = Default::default();
+    for l in text.lines().skip(1) {
+        let f: Vec<&str> = l.split(',').collect();
+        *rows.entry((f[0].to_owned(), f[1].to_owned())).or_default() += 1;
+    }
+    // The same points as a full solve of each case (case names without a
+    // comma here: the file split plainly).
+    let full: Vec<_> = m
+        .cases
+        .iter()
+        .map(|c| {
+            let s = model::Solved::as_shown(&m.line, &m.library, c.case.clone());
+            (c.case.name.clone(), c.case.summary(), s.shapes, s.jumpers)
+        })
+        .collect();
+    let want = ohl_io::ExportModel::new(&m.line, &full);
+    assert_eq!(want.cases.len(), n);
+    for c in &want.cases {
+        for s in &m.line.sections {
+            let points: usize = c
+                .wires
+                .iter()
+                .filter(|w| w.section == s.id)
+                .map(|w| w.points.len())
+                .sum();
+            assert!(points > 0, "{} solved in {}", s.id, c.name);
+            assert_eq!(
+                rows.get(&(c.name.clone(), s.id.clone())).copied(),
+                Some(points),
+                "case {} section {} in the file with all its points",
+                c.name,
+                s.id
+            );
+        }
+    }
+}

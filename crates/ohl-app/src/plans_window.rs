@@ -1080,11 +1080,8 @@ mod tests {
             formats: vec![ohl_drawing::export::Format::Pdf],
             ..Default::default()
         };
-        let mut keys: Vec<String> = model
-            .line
-            .sections
-            .iter()
-            .map(crate::drawings::circuit_key)
+        let mut keys: Vec<String> = crate::drawings::circuit_keys(&model.line)
+            .into_values()
             .collect();
         keys.dedup();
         for key in keys {

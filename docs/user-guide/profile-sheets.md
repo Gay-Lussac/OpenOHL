@@ -198,6 +198,14 @@ template: *The template asks for no values.*
 
 **Weather cases per circuit (drawn, stringing tension)** — first the
 preset, then a row per circuit (and **earth wires**), two choices each.
+A row is a section's electrical system; a section without a system of
+its own on a conductor path that has one (a branch jumpered onto a
+circuit, as the example's *Branch*) is its circuit's row, by the
+circuit's name; **earth wires** are only the sections with no system on
+their whole conductor path (earthed), and take the template's
+earth-wire case. **Decision (2026-12-07):** "go ahead with
+recommendations" — before, every section without a system was an earth
+wire here.
 
 <a id="plan-submission"></a>
 **Plan submission: the top wires at their least sag, the others at their

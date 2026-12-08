@@ -1281,7 +1281,18 @@ pub fn people_ui(ui: &mut egui::Ui, model: &mut Model) -> Option<PeopleAction> {
     go
 }
 
-/// Versions › History: the operation log, newest first; admins roll back.
+/// The hover of **Reverse** greyed out on an entry of project line `line`
+/// (not the one worked on): why, and what to do.
+pub fn reverse_other_line_hover(line: &str) -> String {
+    format!(
+        "An entry of project line \"{line}\": Reverse undoes an entry of the line you work on \
+         only (Versions › Project lines: work on \"{line}\" to reverse it)"
+    )
+}
+
+/// Versions › History: the operation log, newest first, each entry's
+/// project line in its own column; admins roll back (Reverse greyed out
+/// on another line's entries, saying why: help review 2026-12-06, D7-2).
 /// Returns an edit to make (rollback of one entry, or back to one).
 pub fn history_ui(ui: &mut egui::Ui, model: &Model) -> Option<(String, Op)> {
     let session = match (&model.editing, &model.viewer_session) {
@@ -1315,14 +1326,16 @@ pub fn history_ui(ui: &mut egui::Ui, model: &Model) -> Option<(String, Op)> {
             .striped(true)
             .spacing(crate::check_help::GRID_SPACING)
             .show(ui, |ui| {
-                for h in ["#", "time (UTC)", "user", "", "what", ""] {
+                for h in ["#", "time (UTC)", "user", "line", "", "what", ""] {
                     ui.strong(h);
                 }
                 ui.end_row();
+                let current = session.current_line();
                 for e in log.iter().rev().take(1000) {
                     ui.label(e.seq.to_string());
                     ui.label(e.time.get(..19).unwrap_or(&e.time));
                     ui.label(&e.user);
+                    ui.label(&e.line);
                     ui.label(&e.kind);
                     let what = e.note.clone().unwrap_or_else(|| {
                         format!(
@@ -1340,12 +1353,20 @@ pub fn history_ui(ui: &mut egui::Ui, model: &Model) -> Option<(String, Op)> {
                     ui.label(format!("{what}{}", undone.unwrap_or_default()));
                     ui.horizontal(|ui| {
                         ui.add_enabled_ui(admin, |ui| {
-                            if e.undone_by.is_none()
-                                && ui
-                                    .small_button("Reverse")
-                                    .on_hover_text("Undo this entry")
-                                    .clicked()
-                            {
+                            // (Another line's entry: greyed out, saying
+                            // why; the session refuses it too.)
+                            let other = e.line != current;
+                            if e.undone_by.is_none() && {
+                                let b = ui
+                                    .add_enabled(!other, egui::Button::new("Reverse").small())
+                                    .on_hover_text("Undo this entry");
+                                let b = if other {
+                                    b.on_disabled_hover_text(reverse_other_line_hover(&e.line))
+                                } else {
+                                    b
+                                };
+                                b.clicked()
+                            } {
                                 out = Some((
                                     format!("entry {} reversed", e.seq),
                                     Op::Rollback { seq: e.seq },

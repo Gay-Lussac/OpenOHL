@@ -787,6 +787,11 @@ pub(super) fn start_clearance_check(ctx: &egui::Context, r: &mut Ready) {
         ),
         _ => Vec::new(),
     };
+    // A local wind below 1 on a span lowers the blowout: said (help
+    // review 2026-12-06, D7-3).
+    r.clearances
+        .ground_notes
+        .extend(crate::local_solve::low_wind_notes(&m.line));
     r.clearances.start(ctx, |rules| crate::clearance::Input {
         // The surfaces the ground rules name (read on the check's thread).
         surfaces: crate::model::NamedSurfaces::of(

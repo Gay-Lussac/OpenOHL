@@ -3004,13 +3004,14 @@ def pole_buckling():
 def load_cases_flow():
     f = Fig("load-cases-flow", 910, 660, "How load cases reach a structure",
             "Left, OHL-Design: the weather cases feed the load case library; each structure "
-            "takes its case set (its own, else its type's, else every case, or none); the wires "
-            "are solved in each case and the forces at the attachment points go to the line's "
-            "own check. Two arrows leave the line: the structure's library cases (with the "
-            "library's factors) and, from Loads for structures, the weather cases ticked as "
-            "unfactored line results. Right, OHL-Structure: line results feed the extra load "
-            "cases; the library cases, the extra cases and the typed values all go into the "
-            "load table, which is solved and checked.")
+            "takes the cases of its groups (the union of its groups' cases; in no group every "
+            "case; in groups ticking none, none); the wires are solved in each case and the "
+            "forces at the attachment points go to the line's own check. One arrow leaves the "
+            "line: the structure's library cases, with their unfactored forces and the "
+            "library's factors, in the line-values file. Right, OHL-Structure: the library "
+            "cases, and the extra load cases taking a library case's unfactored forces with "
+            "your factors, and the typed values all go into the load table, which is solved "
+            "and checked.")
     f.text(20, 26, "How load cases reach a structure", "t")
     f.text(295, 52, "OHL-Design — the line", "c t")
     f.text(740, 52, "OHL-Structure — one placed structure", "c t")
@@ -3028,39 +3029,35 @@ def load_cases_flow():
     box(20, 66, 270, "Weather cases (.ohlwc)", "wind, ice, temperature", "no factors")
     box(20, 156, 270, "Load case library (.ohllc)", "a weather case + the wires + factors",
         "+ broken, removed wires, ice, snow…", "acc")
-    box(20, 246, 270, "① Case set of each structure", "its own ► its type's ► every case",
-        "(or none: not checked)")
+    box(20, 246, 270, "① Groups of structures", "each structure: its groups' cases",
+        "(in no group: every case)")
     box(20, 336, 270, "② Wires solved in each case", "the force at every attachment point",
         "of every structure taking the case")
     box(20, 426, 270, "③ The line's check", "Checks › Structure loads: spans,",
         "allowable loads, fe, pole → usage")
-    box(310, 156, 260, "⑤ Loads for structures", "the weather cases ticked:",
-        "unfactored, a wind case twice", "wire")
     for y in (128, 218, 308, 398):
         f.arrow(155, y, 155, y + 26, "muted", 1.4)
-    f.path("M290,97 L440,97 L440,150", "", "stroke:var(--wire);stroke-width:1.8;fill:none")
-    f.arrow(440, 140, 440, 156, "wire", 1.8)
-    box(600, 156, 280, "Line results", "unfactored, to every structure:",
-        "ingredients for extra cases", "wire")
-    box(600, 246, 280, "Extra load cases (yours)", "1. line forces × your factors",
+    box(600, 246, 280, "Extra load cases (yours)", "1. a library case's forces × your factors",
         "2. loads on the structure itself")
-    box(600, 336, 280, "④ Library cases", "this structure's set, the library's",
+    box(600, 336, 280, "④ Library cases", "its groups' cases, the library's",
         "factors (read-only here)", "acc")
     box(600, 426, 280, "Typed values", "numbers typed over the table,",
         "kept for this placed structure")
     box(600, 530, 280, "⑥ Load table → structure check", "every case: finite elements,",
         "members, pole, joints", "wire2")
-    f.arrow(570, 187, 600, 187, "wire", 1.8)
-    f.arrow(740, 218, 740, 246, "muted", 1.4)
+    # (Drawn as the committed drawing has it: the head's corners the other way round.)
+    f.path("M740.0,336.0 L740.0,313.6", "", "stroke:var(--acc);stroke-width:1.4;fill:none")
+    f.path("M740.0,308.0 L743.4,316.0 L736.6,316.0 Z", "", "fill:var(--acc);stroke:none")
+    f.text(748, 326, "unfactored forces", "sm")
     f.arrow(290, 367, 600, 367, "acc", 1.8)
     f.text(445, 358, "line-values file", "c sm")
     f.text(445, 386, "(Open in OHL-Structure…)", "c sm")
     f.path("M880,277 L896,277 M880,367 L896,367 M880,457 L896,457 M896,277 L896,561", "thin")
     f.arrow(896, 561, 880, 561, "muted", 1.4)
-    f.text(20, 622, "Factors: a library case takes the library's (② for the line, ④ in OHL-Structure: "
-           "the same numbers). A line result has none (every factor 1);", "lab")
-    f.text(20, 640, "an extra case gives its own. Typed values replace the computed value as typed. "
-           "The two checks (③ and ⑥) are made apart.", "lab")
+    f.text(20, 622, "Factors: a library case takes the library's (③ for the line, ④ in OHL-Structure: "
+           "the same numbers). An extra case takes a library case's", "lab")
+    f.text(20, 640, "unfactored forces and gives its own factors. Typed values replace the computed "
+           "value as typed. The two checks (③ and ⑥) are made apart.", "lab")
     return f
 
 
