@@ -1429,6 +1429,25 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   **Left:** the preset on the command line (a template's `[cases]`
   value); question 30 (the paper sizes' sources, ISO 216 and ISO 5457,
   to add to the reference library).
+- **U18. The complete manual** (the help review; Decision (2026-12-06):
+  "a complete manual of the software in the end so that people can use
+  it"). The batches D1–D7, S1–S2 and V1 brought every window's page to
+  the [help pattern](docs/development/help-pages.md). *Done 2026-12-08
+  (batch M1, built, in active development, not approved yet):* the
+  coverage audited again from the code — 174 windows of the three
+  applications, all with a help entry opening a section that exists,
+  171 to the pattern (3 rows of small dialogs lack only their picture); the book in the
+  order Getting started, Tutorial, Workflows, the reference of each
+  application, Theory manual, Validation, Glossary, checked by
+  `tools/check_summary.py` in the full check; three workflow pages; the
+  glossary with every term the reference pages define; Getting started
+  and the introduction brought up to the applications
+  ([review](docs/development/help-review-2026-12-06.md#the-audit-again-2026-12-08-batch-m1)).
+  **Left:** the gaps M1-a (pictures of nine small windows), M1-b (a
+  windows-by-title index), M1-c (general pages still mixing reference
+  and workflow), M1-d (tutorial chapters for the ground, drawings and
+  OHL-Structure); open questions 38–42 of the review (38: the buckling
+  factor's hover, SAFETY wording).
 - *Done and taken out:* U10, named terrain surfaces in the thermal limit
   (2026-10-23); U12, the old `ols` names no longer read (2026-10-26; the
   on-disk and protocol names `ols_meta`, ALPN `ols/2` and the storage ids

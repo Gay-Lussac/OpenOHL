@@ -494,7 +494,8 @@ frame, the measuring tools): **174 with a help entry** (63 on
 2026-12-06), every one opening a section that exists; **171 sections to
 the pattern** — the window's picture, every control named in the
 window's order with what it does, the theory linked where there is one;
-the 3 others lack only their picture.
+the 3 others — rows of small dialogs, nine windows in all (M1-a) — lack
+only their picture. Open questions 38–42 below came from this batch.
 
 **Gaps found and fixed in this batch.**
 
@@ -996,3 +997,44 @@ D7-3. **SAFETY — A local wind factor below 1 is not said.** A span's
     check run with a factor below 1 on a span (naming the spans), and the
     mark in the theory (what it leaves out, why it can be unsafe, what
     makes it safe: a wind study or the code's terrain factor).
+
+### From the manual batch (M1)
+
+One safe-side gap (38), from the code; the pages say what the code does.
+The others are two words for one thing, found while writing the
+glossary; the glossary names both for now.
+
+38. **SAFETY (wording) — the buckling factor's hover says "unticked: 1".**
+    OHL-Structure's Inspector (member row, `inspector.rs`) and the
+    Members table's *k* column (`tables.rs`, "none: 1") say that a
+    member without a factor takes k = 1 on its full length; the checks
+    (ASCE 10-97 and SIA 263) then take the buckling lengths from what
+    braces the member
+    ([theory](../theory/asce10.md#buckling-lengths-from-what-braces-the-member)),
+    which the pages now say. A user who reads the hover may type 1 to be
+    "safe" and change nothing, or trust a length the check does not use.
+    *Recommendation*: the hovers say "unticked: the buckling lengths
+    from what braces the member (theory)"; no calculation change.
+39. **The insulator library has two names.** OHL-Design lists the
+    assemblies in Line › Structures › **String library table** and edits
+    them in Line › Structures › **Insulators library**; the glossary
+    calls them insulator assemblies. *Recommendation*: one name in both
+    windows ("Insulator assemblies"), the table and the editor linked.
+40. **"Country server" and "a network's server".** The user guide says
+    both for one thing (desktop-app, network-commands,
+    server-deployment, server, shared-towers, working-set).
+    *Recommendation*: "a network's server" in the user guide, "country
+    server" only in the design documents; the glossary keeps the old
+    word as a pointer.
+41. **"Clearances" beside "Vertical clearances" and "Radial
+    clearances".** The wire clearances' results window is titled
+    *Clearances* (`dockable.rs`), so the three read as one family.
+    *Recommendation*: title it **Wire clearances**, as the page and the
+    glossary call it.
+42. **Branch and the three levels.** The command line keeps
+    `ohl project branch` where the windows say *project line*. Three
+    levels: a structure's *detail level* (1 to 4, how much its file
+    describes), the *calculation level* (rigid or flexible structures in
+    the wire solve) and the views' *level of detail* (how finely they
+    draw by distance). *Recommendation*: keep them; the glossary says
+    what each means and that they are not the same.
