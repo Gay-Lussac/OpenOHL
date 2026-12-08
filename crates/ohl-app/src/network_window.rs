@@ -65,6 +65,11 @@ pub struct NetState {
     /// The server's answers to the Offline working set window (exports
     /// and bundles brought back, 2026-11-21), taken by it by their id.
     pub offline_answers: Vec<ohl_server::ServerMsg>,
+    /// The Roles page: the user's own rights as the server last told
+    /// them ([`ohl_server::ClientMsg::MyRights`]).
+    pub my_rights: Option<ohl_server::MyRights>,
+    /// The Roles page asked the server for them (once a connection).
+    pub my_rights_asked: bool,
 }
 
 impl std::fmt::Debug for NetState {
@@ -201,6 +206,18 @@ pub fn start_open(
     std::thread::spawn(move || {
         let _ = std::fs::create_dir_all(&dir);
         let file = replica_file(&dir, &invitation, &user, &spec.model);
+        // The replica this join replaces: kept beside it when it may hold
+        // work the server lacks (V1-3), then removed.
+        let kept = match crate::joined_copy::keep_before_join(&file) {
+            Ok(k) => k,
+            Err(e) => {
+                let _ = tx.send(JoinEvent::Done(Err(format!(
+                    "{e}: the copy of the last join is left as it is, nothing joined"
+                ))));
+                ctx.request_repaint();
+                return;
+            }
+        };
         let _ = std::fs::remove_file(&file);
         let p = tx.clone();
         let c = ctx.clone();
@@ -225,7 +242,9 @@ pub fn start_open(
         });
         let done = result
             .map(|j| {
+                crate::joined_copy::note_file(&file);
                 let mut remote = Remote::new(j, invitation, false);
+                remote.kept = kept;
                 let mut state = NetState::new(spec);
                 state.signed = signed;
                 remote.network = Some(Box::new(state));
@@ -1089,10 +1108,12 @@ pub fn working_set_window(ctx: &egui::Context, remote: &mut Remote) -> Option<(S
                 egui::RichText::new(
                     "Edits go to the server and come back as rows; the grey context around \
                      it is a drawing (each section solved alone in the network's context case), \
-                     never a result and never used by a check. Checks run on what the working \
-                     set holds (each of its structures with all its wires); neighbours beyond \
-                     it — other lines' wires within a clearance's reach, the field distance — \
-                     are not pulled in yet (phase 10).",
+                     never a result and never used by a check. The check windows here run on \
+                     what the working set holds (each of its structures with all its wires) and \
+                     do not pull in neighbours beyond it — other lines' wires within a \
+                     clearance's reach, other lines' sections on a shared tower, the lines \
+                     within the field distance: such a result says NOT ALL CHECKED and what it \
+                     left out. The network's own checks, asked of its server, pull them in.",
                 )
                 .small()
                 .weak(),

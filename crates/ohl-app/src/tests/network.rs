@@ -488,6 +488,72 @@ fn offline_working_set_window_on_a_local_network() {
             .save(format!("{shots}/working-set-window.png"))
             .unwrap();
     }
+    // The Roles page on a network (help review V1-2): the network's
+    // rights decide; the user's own assignments as the server tells them,
+    // never the project file's three roles.
+    harness.state_mut().ready().unwrap().open_page = Some((crate::app::Tab::Roles, None));
+    let t0 = std::time::Instant::now();
+    loop {
+        harness.step();
+        let r = harness.state_mut().ready().unwrap();
+        let n = r.model.remote.as_ref().unwrap().network.as_ref().unwrap();
+        if let Some(m) = &n.my_rights {
+            assert_eq!(m.user, "tester");
+            assert!(m.network_admin, "{m:?}");
+            assert!(m.active);
+            assert!(
+                m.assignments.iter().any(|a| a.contains("user:tester")),
+                "{m:?}"
+            );
+            break;
+        }
+        assert!(t0.elapsed().as_secs() < 60, "the server told no rights");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+    harness.run_steps(3);
+    assert!(
+        harness
+            .query_by_label_contains("the network's rights decide")
+            .is_some()
+    );
+    assert!(
+        harness.query_by_label("May").is_none(),
+        "no project roles table"
+    );
+    super::network_windows::opens(&mut harness, "Roles", crate::remote::ROLES_GUIDE);
+    if let Ok(shots) = ohl_core::env::var("OHL_SHOTS") {
+        harness.input_mut().events.push(egui::Event::PointerGone);
+        harness.run_steps(2);
+        let image = harness.render().unwrap();
+        let ppp = image.width() as f32 / 1100.0;
+        // The page beside the 3D view (narrower than `page_rect` takes):
+        // from its user guide button to below Ask again, the dock's
+        // panel wide.
+        let guide = harness.get_by_label("Roles: user guide ↗").rect();
+        let ask = harness.get_by_label("Ask again").rect();
+        let rect = egui::Rect::from_min_max(
+            egui::pos2(guide.left() - 6.0, guide.top() - 6.0),
+            egui::pos2(1096.0, ask.bottom() + 8.0),
+        );
+        let image = super::tool_shots::crop(&image, rect, ppp);
+        image
+            .save(format!("{shots}/roles-page-network.png"))
+            .unwrap();
+        // The page's controls, to count them against the manual.
+        std::fs::write(
+            format!("{shots}/roles-page-network.txt"),
+            harness
+                .query_all_by_role(egui::accesskit::Role::Button)
+                .map(|n| {
+                    egui_kittest::kittest::NodeT::accesskit_node(&n)
+                        .label()
+                        .unwrap_or_default()
+                })
+                .collect::<Vec<_>>()
+                .join("\n"),
+        )
+        .unwrap();
+    }
     fn window(a: &mut App) -> &mut OfflineWindow {
         a.ready()
             .unwrap()

@@ -54,14 +54,41 @@ The same on the command line: `ohl serve PROJECT.ohl` (above; its
   you had open is written through to the file.
 - **File › Stop hosting** ends the server: every user is let go (their
   copies turn read-only, *disconnected*) and the project file opens here
-  again, as an ordinary project. **Opening or closing a file, a new
-  project or quitting OHL-Design while hosting stops the server the same
-  way, without asking whether to let the others go**: stop hosting first,
-  once they know.
+  again, as an ordinary project. Opening or closing a file, a new
+  project, the example, quitting OHL-Design (also the window's ✕) and
+  joining another server stop it the same way. **Each asks first**, in
+  the [Stop hosting](#the-stop-hosting-window) window, naming who is
+  connected; Escape keeps hosting.
 - An edit someone sent that the server had not confirmed when it stopped
   is in nobody's copy and not in the file: they make it again.
 - Nothing is computed here: the window has no theory page; the rules it
   follows are [ADR-0005](../adr/0005-collaboration-session-model.md)'s.
+
+### The Stop hosting window
+
+![The Stop hosting window: its user guide button, "Closing the file stops the server this application hosts: every user connected is let go, and an edit of theirs the server has not confirmed yet is lost (they make it again).", the grey line on read-only copies and the project file, "1 other user(s) connected:" with bob (viewer), and the buttons Stop hosting and close and Cancel](../images/user-guide/stop-hosting.png)
+
+**What it does**: asks before the server this application hosts stops —
+so that nobody is let go, and no edit lost, without your knowing. It
+opens, while hosting, for File › **Stop hosting**, **Open**, **Close**,
+**New project**, the example, **Quit** (also the window's ✕) and **Join
+a server** / **Join a network**. OHL-Server asks the same before it stops
+a network's server ([Stop the server](ohl-server.md#the-stop-the-server-window)).
+Built, in active development (not approved yet).
+
+**The window**, top to bottom:
+
+| Control or line | What it shows or does |
+|---|---|
+| **Stop hosting: user guide ↗** | Opens this section. |
+| *WHAT stops the server this application hosts: …* | WHAT is what you asked for (*Opening a file*, *Closing the file*, *Quitting OHL-Design*, *A new project*, *Opening the example*, *Joining another server*, *Joining a network*, *Stopping hosting*): every user connected is let go, and **an edit of theirs the server has not confirmed yet is lost** — they make it again. |
+| The grey line | Their copies turn read-only (*disconnected*); they join again once a server runs. Every edit the server confirmed is already in the project file. |
+| *N other user(s) connected:* and a line each, *NAME (role)* | Who is let go (a list that scrolls past eight or so). *Nobody else is connected.* when only you are. |
+| **Stop hosting and …** (*open*, *close*, *quit*, *start a new project*, *open the example*), **Stop hosting**, or **Go on (hosting stops once joined)** | Stops the server and does what you asked. For a join, the Join window opens and the server stops once you are joined (it keeps running if you close that window). Never on Enter: click it. |
+| **Cancel**, Escape, **✕** | Keeps hosting; nothing changes (the status bar says *Still hosting: nothing changed*). |
+
+Unsaved changes (a library page, a table's changes not applied) are asked
+about first, in their own window; then this one.
 
 ## Invitations
 
@@ -117,9 +144,10 @@ server use **File › Join a network…** instead
   file per server address and user name) and **replaced at every join**
   to the same server under the same name. Every edit goes to the server
   and shows only once it confirmed it, so the copy holds nothing the
-  server does not have — but **do not work in that file offline** (File
-  › Open): the next join overwrites it. To carry offline work back, use
-  a copy of the project and a bundle ([Offline work](versions.md#offline-work)).
+  server does not have — unless it was worked on **offline** (File ›
+  Open). [Before a join replaces it](#a-joined-copy-kept-before-it-is-replaced),
+  such a copy is **kept beside it under a dated name** and said; to carry
+  offline work back, use a bundle ([Offline work](versions.md#offline-work)).
 - **If the connection drops**, the project turns read-only (*disconnected:
   … (read-only)* on the People page): join again (this window) to go on;
   the whole project is copied again. An edit you made that the server had
@@ -128,6 +156,33 @@ server use **File › Join a network…** instead
 - What you **display** (layers, surfaces shown, LiDAR classes) is
   remembered on your computer, never sent ([Working together](#working-together)).
 - Nothing is computed here: no theory page.
+
+### A joined copy kept before it is replaced
+
+Beside each joined copy OHL-Design keeps a small note
+(`NAME.ohl.joined`) of what the copy held when the server last gave it:
+its last operation log entry, its number of revisions, of branches and
+tags. It is written when a join is done and again when the copy is closed
+while joined (every change of a joined copy then came from the server).
+Before the next join to the same server (or, for a network, of the same
+line) replaces the copy:
+
+- the copy holds **just what its note says**: replaced, as before;
+- it holds **more** — an edit, a revision, a branch or tag made in it
+  offline — or it **has no note** (joined by an older version of
+  OHL-Design, or the program ended before it wrote one), or it cannot be
+  read: it is first **copied beside it** as
+  `NAME-kept-YYYY-MM-DD-HHMMSS.ohl` (UTC; `-2`, `-3` … when taken), then
+  replaced. The status bar, the [People page](#the-people-page) and the
+  program's log say *The copy of your last join holds … : kept as PATH*.
+  OpenOHL never deletes a kept copy: open it with File › Open, bring its
+  work back with a bundle ([Offline work](versions.md#offline-work)), and
+  delete it yourself when done.
+- When the copy cannot be written (the disk full), **nothing is joined**:
+  the old copy stays as it was and the join window says why.
+
+On the safe side, a copy too many rather than work lost: a copy is kept
+also when it merely might hold something (no note).
 
 ## Working together
 
@@ -642,7 +697,8 @@ network's (viewer, designer, checker, library maintainer, line admin,
 network admin, and roles of an admin's own), given by assignments on a
 scope — [above](#rights-on-a-network-phase-7-in-active-development); the
 edit grants a line's project file brought with it are still checked beside
-them.
+them. Joined to a network, the [Roles page](#the-roles-page) lists your
+assignments as the server tells them.
 
 Each user of a project has one role; admins give them (People). The
 **Roles** page (View) shows this table, your own role marked. Edit grants
@@ -686,9 +742,27 @@ Good to know:
   designer's edits may be narrowed further by **edit grants** (by kind,
   object or area; Versions › Revisions, tags and reviews…, edit rights),
   which the table does not show.
-- **On a network's server** the rights are the network's roles and
-  assignments ([Rights on a network](#rights-on-a-network-phase-7-in-active-development));
-  the page still shows the project file's three roles.
+
+**On a network** (joined with File › Join a network) the network's rights
+decide, not the project file's three roles: the page says so, hides the
+table and lists **your own assignments**, asked of the server when the
+page opens (a server of version 3 of the admin messages or later; an
+older one is said, and a network admin sees them in
+[OHL-Server](ohl-server.md)).
+
+![The Roles page on a network: its user guide button, the sentence that the network's rights decide, "You: tester — a network admin (you manage every right of the network)", "Groups: none", "Your assignments (your own and your groups'), in order:" with four lines "user:tester is line_admin on line L001" to L004 and "#5 user:tester is network_admin on the network", the grey line on roles and denies, and the Ask again button](../images/user-guide/roles-page-network.png)
+
+| Line | What it shows or does |
+|---|---|
+| **Roles: user guide ↗** | Opens this section. |
+| *On a network, the network's rights decide …* | What decides: the assignments the network's admins give — a role on the whole network, a line, a route or a part of one, a region or an object kind; a deny takes away — checked by the server on every edit ([Rights on a network](#rights-on-a-network-phase-7-in-active-development)). |
+| *You: NAME* | Your user name on the network; *— a network admin* when you manage every right of it; *— disabled* when an admin disabled you (you may do nothing). |
+| *Groups: …* | The groups you are a member of (their assignments are yours too); *none*. |
+| *Your assignments …* and a line each | Each assignment that is yours or a group's, as the server writes it: *#N user:NAME is ROLE on SCOPE* (or *group:NAME*, *denied ROLE*). *No assignment*: you see nothing of the network and change nothing. |
+| *N deny(s) on what you may not see* | A deny of a role that includes *see* (or of everything) is on something you may not see: counted, never named — naming it would show it. |
+| The grey line | A role's permissions are the network's (OHL-Server's Users and groups page lists them); a deny wins over a grant on the same place. |
+| *asking the server for your assignments…* | Until the server answers. *Disconnected: …* when the connection was lost (the last answer stays, said so). |
+| **Ask again** | Asks the server again (greyed while disconnected). An admin changing your rights also lets your connection go: join again to work with them. |
 
 ## Limits against misuse
 

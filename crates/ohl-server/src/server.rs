@@ -326,6 +326,8 @@ pub(crate) enum NetAsk {
         name: String,
     },
     List,
+    /// 2026-12-08: the user's own rights ([`crate::ClientMsg::MyRights`]).
+    MyRights,
     RouteDetail {
         model: String,
         route: String,
@@ -2154,6 +2156,7 @@ pub(crate) async fn dispatch(
         | ClientMsg::SaveWorkingSet { .. }
         | ClientMsg::DeleteWorkingSet { .. }
         | ClientMsg::WorkingSets
+        | ClientMsg::MyRights
         | ClientMsg::RouteDetail { .. }
         | ClientMsg::Check { .. }
         | ClientMsg::ExportWorkingSet { .. }
@@ -2180,6 +2183,7 @@ pub(crate) async fn dispatch(
             net_ask(jobs, client, user, NetAsk::Delete { name }).await?
         }
         ClientMsg::WorkingSets => net_ask(jobs, client, user, NetAsk::List).await?,
+        ClientMsg::MyRights => net_ask(jobs, client, user, NetAsk::MyRights).await?,
         ClientMsg::RouteDetail { model, route } => {
             net_ask(jobs, client, user, NetAsk::RouteDetail { model, route }).await?
         }

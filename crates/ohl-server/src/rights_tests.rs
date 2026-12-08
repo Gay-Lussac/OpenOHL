@@ -689,6 +689,25 @@ fn grants_denies_and_groups_while_connected() {
         n += usize::from(matches!(m, ServerMsg::Tile(_)));
         n == tiles.len()
     });
+    // Her own rights (OHL-Design's Roles page on a network, help review
+    // V1-2): the group's grant described, the deny of everything on a
+    // structure counted — never named.
+    dora.link.send(ClientMsg::MyRights).unwrap();
+    let got = pump(&dora, &mut log, |m| matches!(m, ServerMsg::MyRights(_)));
+    let Some(ServerMsg::MyRights(m)) = got.last() else {
+        panic!("{got:?}")
+    };
+    assert_eq!(m.user, "dora");
+    assert_eq!(m.groups, vec!["crew".to_owned()]);
+    assert!(!m.network_admin && m.active, "{m:?}");
+    assert_eq!(m.hidden_denies, 1, "{m:?}");
+    assert!(
+        m.assignments
+            .iter()
+            .any(|a| a.contains("group:crew") && a.contains("designer")),
+        "{m:?}"
+    );
+    assert!(m.assignments.iter().all(|a| !a.contains(&s2)), "{m:?}");
     edit(
         &dora,
         &mut log,
