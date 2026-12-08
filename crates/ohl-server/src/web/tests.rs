@@ -83,6 +83,7 @@ async fn join(addr: SocketAddr, fp: [u8; 32], user: &str, code: &str) -> (Ws, Se
         protocol: PROTOCOL,
         user: user.into(),
         code: code.into(),
+        plugins: None,
     };
     send(&mut w, &hello).await;
     let answer = next(&mut w).await.expect("an answer");
@@ -398,6 +399,7 @@ fn web_viewers_read_tiles_of_a_network() {
             protocol: 2,
             user: "wendy".into(),
             code: general.clone(),
+            plugins: None,
         };
         send(&mut old, &hello).await;
         let m = next(&mut old).await.unwrap();
@@ -647,6 +649,7 @@ fn the_web_page_signs_in_with_the_organisation() {
             working_set: None,
             see_as: None,
             id_token: Some(token.clone()),
+            plugins: None,
         };
         let mut w = ws(addr, fp).await;
         send(&mut w, &join("bob")).await;

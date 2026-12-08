@@ -1473,6 +1473,67 @@ pub fn install(from: &Path, root: &Path, replace: bool) -> Result<PathBuf, Plugi
     Ok(to)
 }
 
+/// The content hash of the plugin in `dir` as it is installed (2026-12-08,
+/// a server's plugin set): SHA-256, hex, over every file [`install`]
+/// copies — the directory without `target`, `__pycache__` and hidden
+/// entries, and a WebAssembly plugin's entry file wherever it lies — each
+/// as its path relative to `dir` (with `/`), its length and its bytes, in
+/// the order of their paths. A plugin folder and its installed copy hash
+/// alike; any changed byte changes it. At most 16 levels deep.
+pub fn content_hash(dir: &Path) -> Result<String, String> {
+    use sha2::{Digest, Sha256};
+    fn walk(root: &Path, at: &Path, depth: usize, out: &mut Vec<PathBuf>) -> Result<(), String> {
+        if depth > 16 {
+            return Err(format!("{}: deeper than 16 levels", root.display()));
+        }
+        let entries = std::fs::read_dir(at).map_err(|e| format!("{}: {e}", at.display()))?;
+        for entry in entries {
+            let entry = entry.map_err(|e| e.to_string())?;
+            let name = entry.file_name();
+            let text = name.to_string_lossy();
+            if text.starts_with('.') || text == "target" || text == "__pycache__" {
+                continue;
+            }
+            let kind = entry.file_type().map_err(|e| e.to_string())?;
+            if kind.is_dir() {
+                walk(root, &entry.path(), depth + 1, out)?;
+            } else if kind.is_file() {
+                out.push(entry.path());
+            }
+        }
+        Ok(())
+    }
+    let mut files = Vec::new();
+    walk(dir, dir, 0, &mut files)?;
+    if let Ok(m) = Manifest::load(dir)
+        && m.plugin.tier == Tier::Wasm
+    {
+        let entry = m.entry_path();
+        if entry.is_file() && !files.contains(&entry) {
+            files.push(entry);
+        }
+    }
+    let rel = |p: &Path| {
+        p.strip_prefix(dir)
+            .unwrap_or(p)
+            .components()
+            .map(|c| c.as_os_str().to_string_lossy().into_owned())
+            .collect::<Vec<_>>()
+            .join("/")
+    };
+    let mut named: Vec<(String, PathBuf)> = files.into_iter().map(|p| (rel(&p), p)).collect();
+    named.sort();
+    let mut h = Sha256::new();
+    for (name, path) in named {
+        let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        h.update(name.as_bytes());
+        h.update([0u8]);
+        h.update((bytes.len() as u64).to_le_bytes());
+        h.update(&bytes);
+    }
+    Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+
 /// Copies a directory tree, without `target` and hidden entries; at most
 /// 16 levels deep (an exit clause against link loops).
 fn copy_tree(from: &Path, to: &Path, depth: usize) -> std::io::Result<()> {
