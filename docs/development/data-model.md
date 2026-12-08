@@ -5400,6 +5400,27 @@ by `ohl_store_pg::Network::audit_page` (`AuditQuery`); a region scope's
 edges may not cross (`ohl_session::rights::region_self_crosses`, in
 `Scope::check`). No schema change; the desktop `.ohl` format unchanged.
 
+**A user's own rights** (2026-12-08, the help review's V1-2; additive,
+protocol 3 kept; admin messages **version 3**): any user of a network
+asks about themselves — no admin question, no audit row.
+
+| Message | Fields | Meaning |
+|---|---|---|
+| client `my_rights` | — | the user's own assignments and groups (OHL-Design's Roles page on a network; sent only to a server whose `network` says `admin` ≥ 3); paced with the working set questions |
+| server `my_rights` | `user`, `groups`, `network_admin`, `active`, `assignments` (words: `#N user:NAME is ROLE on SCOPE`, the user's own and their groups', in order), `hidden_denies` | the answer (`ohl_server::MyRights`); a deny of a role holding *see* (or of everything) is counted in `hidden_denies`, never described — its scope would name what the user may not see. A file server answers with a notice |
+
+**The note beside a joined copy** (2026-12-08, V1-3; OHL-Design's own,
+no project format change): `NAME.ohl.joined` beside each copy in the
+folder of joined projects (`remote::joined_file`,
+`network_window::replica_file`), JSON `{"seq", "revisions", "refs"}` —
+the copy's last log entry and its numbers of revisions and of branches
+and tags when the server last gave it (`joined_copy::Held`), written
+after a join and when the copy is closed while joined. Before a join
+replaces the copy, one that differs from its note, has none or cannot be
+read is copied beside it as `NAME-kept-YYYY-MM-DD-HHMMSS.ohl` (UTC;
+`-2` … when taken; `joined_copy::keep_before_join`); OpenOHL never
+deletes it.
+
 ## What a plugin sees
 
 Plugin tiers and manifests: [Writing plugins](plugins.md) and ADR-0003.
