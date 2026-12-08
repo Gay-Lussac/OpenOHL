@@ -103,6 +103,90 @@ under its roadmap item and, for the help review's questions, in the
 - Distribution and joint use (O36): the answer was not clear; the
   question stays open, asked again 2026-12-08.
 
+## 2026-12-08 (built: the manual put together, the help coverage audited again; U19)
+
+- **Decision (2026-12-06):** "a complete manual of the software in the
+  end so that people can use it" — after the batches D1–D7, S1–S2 and
+  V1 (each window's page to the [help pattern](help-pages.md)), batch M1
+  puts the manual together (2026-12-08, roadmap U19; built, in active
+  development, not approved yet):
+  1. **The coverage audited again from the code**: 174 windows of the
+     three applications, all with a help entry opening a section that
+     exists, 171 to the pattern, 3 rows of small dialogs lacking only
+     their picture
+     ([review](help-review-2026-12-06.md#the-audit-again-2026-12-08-batch-m1)).
+     Fixed on the way: OHL-Structure's About and Unsaved changes got
+     their user guide button and section (test
+     `every_panel_opens_its_section`), About names level 4; the
+     vegetation save button's second label; the members' *k* unticked
+     taking the buckling lengths from what braces the member; the
+     materials' theory linked; the tutorial no longer said unwritten.
+     Gaps left M1-a to M1-d, each with a recommendation.
+  2. **The book's order**: Introduction, Getting started (installing),
+     Tutorial, Workflows, the reference of each application grouped as
+     its menus are (OHL-Design, OHL-Structure, OHL-Server), Theory
+     manual, Validation, Glossary, then the design and development
+     documents. `tools/check_summary.py`, in `tools/check.sh`, checks
+     that every page is in the summary once, none is missing, and the
+     parts come in that order.
+  3. **Three workflow pages**: [a line from survey to plan
+     submission](../user-guide/workflow-line.md), [a structure from
+     geometry to joints](../user-guide/workflow-structure.md),
+     [working on a network](../user-guide/workflow-network.md) — each
+     step names its window and links its section; existing pictures
+     reused.
+  4. **The glossary** takes every term the reference pages define or use
+     in a special sense, each with a link; two words for one thing are
+     open questions 39–42 of the review.
+  5. **Getting started and the introduction** describe the applications
+     as they are: the three applications, their start pages and menus,
+     the user guide ↗ button of every window and the Help menu.
+  Open: question 38 (SAFETY, wording: the buckling factor's hover says
+  "unticked: 1" while the checks take the lengths from the bracing) and
+  questions 39–42, each with a recommendation, not built.
+
+## 2026-12-08 (built: OHL-Structure's safe-side questions 36 and 37 of the help review, as recommended; U20)
+
+- **Decision (2026-12-08):** "go ahead with recommendations" — on
+  questions 36 and 37 of the
+  [help review](help-review-2026-12-06.md#from-ohl-structures-joints-loads-and-results-batch-s2),
+  each built as recommended (roadmap U20):
+  1. **Add ice starts with glaze ice (36).** The Load case editor's
+     **Add ice**, and its switch to *thickness and density*, start at
+     913 kg/m³, the density the weather cases take when they give none
+     (`ohl_weather::GLAZE_ICE_DENSITY`, as
+     `ohl_structure_link::ICE_START_DENSITY`); before, 1 kg/m³, so a case
+     added and not changed carried about a thousandth of the ice. A file
+     keeps the density it stores (nothing changed when read); a density
+     below 100 kg/m³ (`ohl_structure_loads::ICE_DENSITY_LOW`) is said
+     NOT ON THE SAFE SIDE in full — **low density** next to the value in
+     the editor, in each of the case's ice rows of the load table, and in
+     the FE results' notes naming the case
+     (`IceLoad::density_warning`). The other places a new ice density
+     starts were checked: OHL-Design's load case form (*own density*)
+     starts from the value it shows, and, showing none, now from glaze
+     ice (before, 900 kg/m³); the line's local ice and the weather cases
+     carry their own densities; the design-code plugins take theirs
+     from their parameters
+     ([user guide](../user-guide/structure-loads.md#a-low-ice-density)).
+  2. **A polygonal pole without a drag takes the member wind's
+     coefficient (37).** The member wind takes, for a polygonal tube,
+     SIA 261:2014 Tableau 71's boxes, the larger (2.1,
+     `wind_law::TAB71_BOX`; a polygon is not in the table: assumed,
+     conservative) on the width across the corners. The pole takes the
+     same force per metre: 2.1 / cos(π/n) on its diameter across flats
+     (`pole::polygon_drag`: 2.27 for 8 sides, 2.17 for 12, 2.14 for 16)
+     — a little more than the 2.1 the question named, which on the
+     diameter across flats would be below the member wind of the same
+     shape. The pole check's NOT ON THE SAFE SIDE note for it is gone
+     (`Pole::drag_not_safe` removed); the case's notes say the value and
+     where it comes from. A reference state's fingerprint hashes the
+     factor taken: only a polygonal pole without a drag gets another
+     ([theory](../theory/structures-fe.md#the-poles-drag)).
+  Tests: `case_editor_tests::add_ice_starts_with_glaze_ice`,
+  `structure_run::a_low_ice_density_is_said_naming_the_case`,
+  `pole_check` (the polygon against the member wind's polygonal tube).
+
 ## 2026-12-08 (built: the network windows' questions of the help review, as recommended; O17)
 
 - **Decision (2026-12-07):** "go ahead with recommendations" — on
@@ -146,6 +230,77 @@ under its roadmap item and, for the help review's questions, in the
   `joined_copy::tests::dated_names_never_overwrite`, the Roles page in
   `tests::network::offline_working_set_window_on_a_local_network` and
   the server's answer in `rights_tests::grants_denies_and_groups_while_connected`.
+
+## 2026-12-08 (built: the project, file and version windows' questions of the help review, and three follow-ups; U18, U17, U14)
+
+- **Decision (2026-12-07):** "go ahead with recommendations" — on
+  questions D7-1 to D7-3 of the
+  [help review](help-review-2026-12-06.md#from-the-project-file-and-version-windows-batch-d7)
+  and two points of the earlier follow-ups, each built as recommended
+  (2026-12-08; roadmap U18, U17, U14):
+  1. **The export solves every weather case first (D7-1, safe side).**
+     File › Export › The line… wrote each weather case as it was: a case
+     not solved since an edit (OHL-Design solves a case when it is
+     needed) went out with no wires while the window said *the line and
+     its N solved weather case(s)*. The export now asks for every case,
+     solved in the background, and writes once all are (*solving weather
+     case(s) … first: the export starts then*); sent with a case not
+     solved, it refuses rather than write it empty. The window says *The
+     line and all its N weather case(s), each with its wires: a case not
+     solved yet is solved first* (`plugins::export_note`,
+     `Plugins::export_when_solved`). Test
+     `tests::lazy_cases::the_export_writes_every_weather_case_with_its_wires`
+     (the problem shown first on the invented line: the pending cases
+     had no wire; then every case in the file with every section's
+     points, as a full solve).
+     ([user guide](../user-guide/import-export.md#the-import-into-the-line-and-export-windows))
+  2. **A local wind below 1 said NOT ON THE SAFE SIDE (D7-3, safe
+     side).** A span's **Local wind ×** keeps its range 0 to 10; a factor
+     below 1 lowers the wind there, and every check whose results it
+     lowers now says *NOT ON THE SAFE SIDE (local wind)* in its notes,
+     naming the spans (*S1 spans 2–3 × 0.7*), what is left out, why it
+     can be unsafe and what makes it safe (`local_solve::low_wind_notes`,
+     on the line the check computes on): the clearances, the clearance
+     zones, safety volumes, the vegetation check, the distance between
+     wires, the string and tension checks, the internal clearances and
+     the structure loads. The theory carries the same mark. Test
+     `tests::local_winds::a_local_wind_below_one_is_said_in_the_checks`.
+     ([theory](../theory/wirefe.md#local-winds-per-span))
+  3. **The Operation log's line column (D7-2).** Each entry shows the
+     project line it changed; **Reverse** is greyed out on another line's
+     entries, its hover saying to work on that line (the session refuses
+     it as before). Test
+     `tests::project_windows::the_operation_log_names_each_entrys_line`;
+     the window's picture again.
+     ([user guide](../user-guide/versions.md#the-operation-log-window))
+  4. **Profile sheets' weather cases per circuit: a branch by its
+     circuit** (follow-ups, round 4, question 3). A section without a
+     system of its own on a conductor path that has one (the example's
+     *Branch*, jumpered onto circuit Example 1) was keyed and shown as
+     *earth wires*; it is now its circuit's row, by name. Only sections
+     with no system on their whole conductor path (earthed, as the
+     electrical model takes them) are earth wires, taking the template's
+     earth-wire case (`drawings::circuit_keys`).
+     A choice kept for such a section under the earth wires' key is no
+     longer read: it takes the template's conductor case until chosen
+     again. Test
+     `tests::types_drawings::a_section_without_a_system_is_keyed_by_its_circuit`.
+     ([user guide](../user-guide/profile-sheets.md))
+  5. **The load cases' flow drawing's generator** (follow-ups, round 3):
+     `tools/theory_figures.py` wrote an older form of
+     `load-cases-flow.svg` (case sets, Loads for structures); brought up
+     to the committed drawing (groups of structures, one arrow out of the
+     line), it writes it byte for byte again. The tutorial's set numbers
+     (`tools/glossary_figures.py`) already did.
+- **Fixed (2026-12-08): the window's ✕ asks about unsaved changes.**
+  Closing OHL-Design's window with its ✕ asked only while hosting (Stop
+  hosting); otherwise it closed at once and a library page not saved
+  or a table edit not applied was lost without a word. The ✕ now goes
+  the way of File › Quit (`App::close_requested`): the unsaved changes
+  first, then, while hosting, Stop hosting; with nothing to ask it
+  closes at once, and the quit's own close is not held back. Test
+  `tests::project_windows::closing_the_window_asks_about_unsaved_changes`.
+  ([user guide](../user-guide/project-windows.md#unsaved-changes))
 
 ## 2026-12-07 (built: the drawing windows' questions of the help review, as recommended; U17)
 

@@ -189,7 +189,7 @@ slenderness, nor (for bars) the Reynolds number: it takes the **largest**.
 | `i_section` | Tab. 71, the two I sections (flanges 0.48 h: 2.05; flanges h: 1.9) | 2.05 | the larger of height and width |
 | `double_channel` | not tabulated: the I sections' and the two channels closed by plates (2.2 at 90°), the larger | 2.2 | the larger extent |
 | `rectangular_hollow` | Tab. 71, the boxes (0.5 h × h: 2.1; h × h: 2.0) | 2.1 | the longer side |
-| `polygonal_hollow` | not tabulated: the boxes' (an assumption) | 2.1 | the width across the corners |
+| `polygonal_hollow` | not tabulated: the boxes' (an assumption); a polygonal pole without a drag takes the same ([The pole's drag](structures-fe.md#the-poles-drag)) | 2.1 | the width across the corners |
 | `double_angle` | Tab. 71, two angles back to back as a T (1.6), or — back-to-back legs longer than half the width — the T with a plate 1.1 h (2.4, \\( c_{f2} \\) at 135°) | 1.6 or 2.4 | the larger extent |
 | `star_angle`, `cross_angle` | Tab. 71, two angles in a star (a cross: 1.75) | 1.75 | the larger extent |
 | `round_bar`, `circular_hollow` | Tab. 72, bars and tubes, smooth or slightly rough, \\( d\sqrt{q_{p0}}\,(z/10)^{\alpha_r} \le 0.07 \\) (above: 0.5 and 0.7) | 1.2 | the diameter |
@@ -531,6 +531,19 @@ thickness is derived from a wire's diameter).
 - **Wind bands only (level 1 and 2 types):** no surface to put the ice
   on: none counted, the notes name the structures. **Not on the safe
   side.** Exact: a type with members or a pole.
+- **OHL-Structure's load recipes** (`[[load_case.structure.ice]]`): the
+  same weight per metre with the thickness and density the recipe gives
+  (no density is assumed). The Load case editor starts a new one at
+  glaze ice, 913 kg/m³ (`ohl_weather::GLAZE_ICE_DENSITY`, the density
+  the weather cases take when they give none; decided 2026-12-08, help
+  review question 36; before, 1 kg/m³). A density below 100 kg/m³ is
+  kept as stored and said **NOT ON THE SAFE SIDE** in the case's load
+  rows and FE results: what is left out — almost all of the ice's
+  weight (real ice is some hundreds of kg/m³; such a value is most
+  likely the old start value never typed over); why it can be unsafe —
+  the members' forces from ice, and the iced case's usage, are too low;
+  what makes it safe — the ice's density typed
+  ([Loads › A low ice density](../user-guide/structure-loads.md#a-low-ice-density)).
 
 ### Snow on the structure
 

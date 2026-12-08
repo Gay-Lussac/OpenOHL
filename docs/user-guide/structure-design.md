@@ -86,7 +86,7 @@ is left; each one undo step):
 | **member** | id | a right-click: **Insert a joint** at **at** (0.001–0.999 of its length from its first joint): the member split there into two pieces of the same fields, the second `<id>-2`, each with the whole member's buckling length (**conservative**; [Insert a joint](../theory/structure-geometry.md#insert-a-joint-on-a-member)) |
 | **cross-section** | the library's, then the file's; *— (a stick)* | its area, second moments and radii of gyration: its stiffness, self-weight and capacity ([Cross-section library](section-library.md)). A stick has no capacity: level 3 lists it |
 | **kind** | **truss** (default) / **frame** / **cable** / **tension** | **truss**: axial only; **frame**: bending and torsion too (rotations at its joints; a fixed support or an offset's moment needs one); **cable**: tension only, a guy; **tension**: a truss in tension, compression only up to its own buckling load (or none, with *tension-only: no compression*). File version 5 ([Elements](../theory/structures-fe.md#elements)) |
-| **k** | tick + 0.1–5 (unticked: 1) | the effective length factor for buckling: the buckling length is k × its length |
+| **k** | tick + 0.1–5 (unticked: 1) | the effective length factor for buckling: ticked, the buckling length is k × its length; unticked (1, which counts as not given), the member checks work the buckling lengths out from what braces the member ([ASCE 10-97](../theory/asce10.md#buckling-lengths-from-what-braces-the-member), [SIA 263](../theory/sia263.md#flexural-buckling)) |
 | **lk** | length (empty: k × L) | its buckling length, instead of k × length ([Buckling lengths](../theory/asce10.md#buckling-lengths-from-what-braces-the-member)) |
 | **legs** | two structure directions, e.g. `x+y-` (empty: reference and roll) | an angle's legs (its local y, z) towards two directions of the structure ([Model and axes](../theory/structures-fe.md#model-and-axes)) |
 | **N tension** | force (empty: the cross-section's) | its tension capacity, instead of the cross-section's |
@@ -145,7 +145,8 @@ As the cross-sections: each `[[material]]` with its fields (`e`, `g`,
 `density`, `fy`…), **new field**, **🗑**; **+ Material** adds `steel`
 (210 GPa, 81 GPa, 7850 kg/m³, 355 MPa). The modulus sets the members'
 stiffness, the density their self-weight, the yield stress their
-capacity.
+capacity (theory: [Elements](../theory/structures-fe.md#elements),
+[Member usage](../theory/structures-fe.md#member-usage)).
 
 ### Cross-section library
 
@@ -172,7 +173,7 @@ delete, their properties computed as typed, each change one undo step:
 | **moment capacity** | moment, e.g. 900 kN m | at the ground line, instead of a computed one |
 | **elasticity** | stress, e.g. 210 GPa | its modulus: the P-Delta amplification. Empty: none, the moments first order — said **NOT ON THE SAFE SIDE** on the result |
 | **density** | e.g. 7850 kg/m³ | the pole's own weight in the P-Delta model |
-| **drag** | a number; empty: round 1.2, polygon 1 | the shape factor on the wind on the shaft (pressure × drag × diameter). Empty (decided 2026-12-06): a round pole takes 1.2, SIA 261 Tableau 72's largest for bars and tubes (conservative: most poles at a design pressure take 0.5–0.7 there — type it to take it); a polygonal pole takes 1 and the pole check says **NOT ON THE SAFE SIDE** (SIA 261 has no coefficient for it) ([The pole's drag](../theory/structures-fe.md#the-poles-drag); [in the results](structure-results.md#the-poles-drag)) |
+| **drag** | a number; empty: round 1.2, polygon 2.1 / cos(180°/n) | the shape factor on the wind on the shaft (pressure × drag × diameter). Empty (decided 2026-12-06 and 2026-12-08): a round pole takes 1.2, SIA 261 Tableau 72's largest for bars and tubes (conservative: most poles at a design pressure take 0.5–0.7 there — type it to take it); a polygonal pole of n sides takes the member wind's 2.1 for a polygonal tube (SIA 261 Tableau 71's boxes; a polygon is not in the table: assumed, conservative) on its width across the corners — 2.27 for 8 sides, 2.17 for 12 on the diameter across flats; a pole of many sides takes less: type its drag ([The pole's drag](../theory/structures-fe.md#the-poles-drag); [in the results](structure-results.md#the-poles-drag)) |
 
 Under them: the number of capacity rows by height (`[[pole.capacity]]`,
 edited in the file), then what level 3 still lacks, or *The pole check

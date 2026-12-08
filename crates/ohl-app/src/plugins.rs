@@ -383,6 +383,34 @@ pub struct FormatWindow {
     pub busy: bool,
     /// The last error.
     pub error: Option<String>,
+    /// The file an export goes to once every weather case is solved (it
+    /// waits for them: [`Plugins::export_when_solved`]).
+    pub waiting: Option<PathBuf>,
+}
+
+/// The weather cases of `model` not solved yet, by name.
+fn unsolved_cases(model: &crate::model::Model) -> Vec<String> {
+    model
+        .cases
+        .iter()
+        .filter(|c| !c.ready)
+        .map(|c| format!("\"{}\"", c.case.name))
+        .collect()
+}
+
+/// What File › Export › The line… writes, in words (under its options):
+/// the line and every weather case, each solved first.
+pub fn export_note(model: &crate::model::Model) -> String {
+    let n = model.cases.len();
+    let pending = model.cases.iter().filter(|c| !c.ready).count();
+    let mut out = format!(
+        "The line and all its {n} weather case(s), each with its wires: a case not solved yet \
+         is solved first (the export waits for it)."
+    );
+    if pending > 0 {
+        out.push_str(&format!(" {pending} of {n} not solved yet."));
+    }
+    out
 }
 
 /// The Plugin manager window's section of the manual (and of its Remove
@@ -1304,7 +1332,7 @@ impl Plugins {
     pub fn format_ui(
         &mut self,
         ctx: &egui::Context,
-        model: &crate::model::Model,
+        model: &mut crate::model::Model,
         editable: Result<(), String>,
     ) {
         let Some(mut w) = self.window.take() else {
@@ -1366,14 +1394,7 @@ impl Plugins {
                         .desired_width(480.0),
                 );
                 if w.export {
-                    ui.label(
-                        egui::RichText::new(format!(
-                            "The line and its {} solved weather case(s).",
-                            model.cases.len()
-                        ))
-                        .small()
-                        .weak(),
-                    );
+                    ui.label(egui::RichText::new(export_note(model)).small().weak());
                 } else {
                     ui.label(
                         egui::RichText::new(
@@ -1389,7 +1410,15 @@ impl Plugins {
                 if let Some(e) = &w.error {
                     crate::menu::error_label(ui, e);
                 }
-                if w.busy {
+                if w.waiting.is_some() {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(format!(
+                            "solving weather case(s) {} first: the export starts then",
+                            unsolved_cases(model).join(", ")
+                        ));
+                    });
+                } else if w.busy {
                     ui.spinner();
                 } else if let Some(f) = chosen {
                     let can = w.export || editable.is_ok();
@@ -1412,10 +1441,40 @@ impl Plugins {
                 }
             });
         if let Some(path) = start {
-            self.run(&mut w, model, path);
+            if w.export {
+                w.waiting = Some(path);
+            } else {
+                self.run(&mut w, model, path);
+            }
+        }
+        if w.waiting.is_some() {
+            self.export_when_solved(&mut w, model, ctx);
         }
         if open {
             self.window = Some(w);
+        }
+    }
+
+    /// An export waiting for its weather cases (`w.waiting`): the cases
+    /// not solved yet are solved in the background (as the drawings with
+    /// every case wait for them), and the export is sent once every case
+    /// is — never a case written without its wires (help review
+    /// 2026-12-06, D7-1; before, a case not shown since an edit went out
+    /// empty). Called each frame while it waits.
+    pub fn export_when_solved(
+        &mut self,
+        w: &mut FormatWindow,
+        model: &mut crate::model::Model,
+        ctx: &egui::Context,
+    ) {
+        if unsolved_cases(model).is_empty() {
+            if let Some(path) = w.waiting.take() {
+                self.run(w, model, path);
+            }
+        } else {
+            w.error = None;
+            model.want_later(0..model.cases.len(), ctx);
+            ctx.request_repaint_after(std::time::Duration::from_millis(250));
         }
     }
 
@@ -1432,6 +1491,16 @@ impl Plugins {
             return;
         };
         let job = if w.export {
+            // Every case solved (the window waits for them first): none
+            // goes out without its wires.
+            let unsolved = unsolved_cases(model);
+            if !unsolved.is_empty() {
+                w.error = Some(format!(
+                    "weather case(s) {} not solved yet: export again once they are",
+                    unsolved.join(", ")
+                ));
+                return;
+            }
             let cases: Vec<_> = model
                 .cases
                 .iter()

@@ -23,6 +23,10 @@ use ohl_structures::InsulatorLibrary;
 /// How often the line-values file is looked at.
 const VALUES_POLL: Duration = Duration::from_millis(500);
 
+/// The page and section the Unsaved changes window's **Unsaved changes:
+/// user guide ↗** opens.
+pub const UNSAVED_GUIDE: (&str, &str) = ("user-guide/structure-app", "unsaved-changes");
+
 use egui_dock::{DockArea, DockState};
 
 use crate::layout::{Area, Panel};
@@ -762,6 +766,7 @@ impl StructureApp {
             .open(&mut open)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
+                crate::help::guide_button(ui, "Unsaved changes", UNSAVED_GUIDE);
                 ui.label("The structure has changes not saved. Save them before closing?");
                 if let Some((m, true)) = &self.message {
                     error_label(ui, m.as_str());

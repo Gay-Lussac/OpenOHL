@@ -272,7 +272,7 @@ density = "650 kg/m3"          # optional: the pole's weight in P-Delta
 drag = 1.0                     # shape factor on the wind pressure
 ```
 
-The check takes the factored loads at the **type's points** (horizontal loads × height, vertical loads × their offset from the axis, both directions combined) and the **wind on the pole** (the weather case's wind pressure × the transverse factor × drag × diameter, across the line; the drag the pole's, none given a round pole 1.2 and a polygon 1, said: [The pole's drag](structure-results.md#the-poles-drag)), at 41 heights from the ground line to the top. With `elasticity`, a frame model of the tapered pole gives the P-Delta amplification of the ground-line moment, applied at every height. Usage: the largest moment over (strength factor × capacity) — for a tapered wood pole it may be above the ground line.
+The check takes the factored loads at the **type's points** (horizontal loads × height, vertical loads × their offset from the axis, both directions combined) and the **wind on the pole** (the weather case's wind pressure × the transverse factor × drag × diameter, across the line; the drag the pole's, none given a round pole 1.2 and a polygon the member wind's 2.1 on its width across the corners, said: [The pole's drag](structure-results.md#the-poles-drag)), at 41 heights from the ground line to the top. With `elasticity`, a frame model of the tapered pole gives the P-Delta amplification of the ground-line moment, applied at every height. Usage: the largest moment over (strength factor × capacity) — for a tapered wood pole it may be above the ground line.
 
 ### Poles in the structure file (`[pole]`)
 

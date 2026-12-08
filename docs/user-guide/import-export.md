@@ -143,7 +143,7 @@ A plugin error, a crash, or a plugin exceeding its time or memory limit is repor
 
 ## The Import into the line and Export windows
 
-![The Export window: Export: user guide ↗; format structures-csv (.csv) and its description; Options (one KEY=VALUE per line); The line and its weather cases; Export to…](../images/project/export.png)
+![The Export window: Export: user guide ↗; format structures-csv (.csv) and its description; Options (one KEY=VALUE per line); The line and all its 5 weather cases, each with its wires, a case not solved yet solved first; Export to…](../images/project/export.png)
 
 File › Import › **Into the line…** and File › Export › **The line…**
 open one window, titled **Import into the line** or **Export**, with
@@ -153,18 +153,21 @@ open one window, titled **Import into the line** or **Export**, with
 |---|---|---|
 | **format** | the first of the list | Every importer (or exporter) — built in and from the plugins turned on — as *id (.extension) — where it comes from*, its description under it ([the formats](#import-and-export), [formats from plugins](#formats-from-plugins)). |
 | **Options (one KEY=VALUE per line)** | empty | The format's options, as `--option` on the command line (e.g. `crs=EPSG:2056`); a line that is not `KEY=VALUE` is said as an error and nothing runs. |
-| *The line and its N solved weather case(s).* (Export) / *The file is read into the line you work on: one command, undoable.* (Import) | | What is written or changed; *read-only: …* in red when the line cannot be edited (Import refused). |
-| **Export to…** / **Choose the file…** | | The file to write (named after the line) or to read; the job then runs on a worker thread (a spinner), sandboxed when the format is a plugin's. An error is said in the window and nothing is written or changed. |
+| *The line and all its N weather case(s), each with its wires: a case not solved yet is solved first (the export waits for it).* — with *M of N not solved yet.* while some are not (Export) / *The file is read into the line you work on: one command, undoable.* (Import) | | What is written or changed; *read-only: …* in red when the line cannot be edited (Import refused). |
+| **Export to…** / **Choose the file…** | | The file to write (named after the line) or to read; the job then runs on a worker thread (a spinner), sandboxed when the format is a plugin's. An export first solves every weather case not solved yet, in the background (*solving weather case(s) "…" first: the export starts then*, a spinner), and writes once all are; closing the window stops it, nothing written. An error is said in the window and nothing is written or changed. |
 
 An import is one command on the line (undo takes it back at once); an
 export reads the line and the weather cases' solved wires, and changes
 nothing. What a format writes or reads is in its section above.
 
-**A weather case not solved yet is exported without wires.** OHL-Design
-solves a case when it is first shown ([Weather cases shown](desktop-app.md#weather-cases-shown));
-the export takes every case as it is. Show each case you export once
-first (or use `ohl line --export`, which solves them all), and check
-that every case of the file has its wires.
+**Every weather case goes out with its wires.** OHL-Design solves a
+case when it is needed ([Weather cases shown](desktop-app.md#weather-cases-shown)):
+after an edit, a case not shown waits until something asks for it. The
+export asks for every case and waits until all are solved, as the
+checks and the drawings with every weather case do, so no case is
+written without its wires. **Decision (2026-12-07):** "go ahead with
+recommendations" — before, a case not solved yet went out empty.
+`ohl line --export` solves every case too.
 
 ## Projects from other programs
 
