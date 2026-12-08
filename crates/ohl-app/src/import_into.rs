@@ -148,6 +148,7 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &mut crate::plugins::
         .default_width(760.0)
         .vscroll(false)
         .show(ctx, |ui| {
+            crate::help::guide_button(ui, "Import another project into this one", HELP);
             // The window fits the screen: what is to settle scrolls, the
             // Import button stays below it (room kept for it, the summary
             // and the status).
@@ -157,7 +158,6 @@ pub fn window(ctx: &egui::Context, r: &mut Ready, plugins: &mut crate::plugins::
                 .max_height(body)
                 .auto_shrink([false, true])
                 .show(ui, |ui| {
-            crate::help::guide_button(ui, "Import another project into this one", HELP);
             ui.label(
                 egui::RichText::new(
                     "Another program's file (a project plugin reads it) brought into this \
@@ -899,7 +899,9 @@ mod tests {
             r.import_into.new_name = "imported".into();
             (line, t)
         };
-        h.run_steps(6);
+        // The window grows to its height over some frames (its rows
+        // with the new line's name, the user guide button above them).
+        h.run_steps(12);
         h.get_by_label("Import").click();
         h.run_steps(6);
         let r = h.state_mut().ready().unwrap();
