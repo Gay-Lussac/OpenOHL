@@ -2654,7 +2654,7 @@ fn bent_over(
             let h0 = add(first.heel3, moved3);
             let mid = t.at + dot(moved3, t.n) - tp / 2.0;
             let z = (mid - dot(add(h0, scale(first.y3, -tp / 2.0)), t.n)) / dot(o.down, t.n);
-            if !(z >= 0.0) {
+            if z.is_nan() || z < 0.0 {
                 return Err(all(
                     &format!(
                         "turned into its own plane its flat would be bent above the corner of \
