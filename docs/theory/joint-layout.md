@@ -9383,8 +9383,9 @@ out (ASCE 10-97) run on the new files.
 part 30" — built behind its own setting, off by default, and measured;
 turned on only with no whole joint lost and within the speed rule. Built
 2026-12-08, in active development, not approved yet;
-`LayoutSettings::back_to_inner_face`, **off** after the measurement;
-`ohl-structure-layout run --back-to-inner-face` turns it on.
+`LayoutSettings::back_to_inner_face`, **off** after this measurement,
+**on by default** since question 65 (next section);
+`ohl-structure-layout run --no-back-to-inner-face` turns it off.
 
 **Counted first.** On the eight private towers with the defaults, 745
 ends at 589 joints are refused with the words that their outstanding leg
@@ -9432,8 +9433,7 @@ tables) against the defaults, the two runs side by side tower by tower
 The 12 joints lost are one joint of an arm, its mirror images and the
 same joint on two more towers: an end the defaults lay out on a bent
 plate is seated on the inner face and then left, the plate bent from
-there passing too close to another end's bolts. Not traced further: whether the plan already leaves it or the joint is
-written so (no run guard plans a joint again without the seat). Without
+there passing too close to another end's bolts. Traced since (question 65, next section): the plan already left it. Without
 the comparison within the plan (the inner face tried only after both
 flanges): 13 gained, 14 lost; with the inner face tried before the other
 flange: 13 gained, 14 lost as well, 61 joints better and 27 worse. The
@@ -9441,7 +9441,67 @@ structure checks of the towers as laid out (ASCE 10-97) run on the new
 files with no error.
 
 **Result: off by default** — a whole joint is lost (open question 65: a
-run guard for the seat).
+run guard for the seat). **On by default since 2026-12-08:** see the next
+section.
+
+### The seat on the inner face traced, and its guard (question 65)
+
+**Decision (2026-12-08):** "go ahead with recommendations" — first
+traced whether the plan already leaves the end or only the written
+joint; then a run guard for the seat as question 64's; the seat measured
+again with it and turned on by default only if then no whole joint is
+lost against the defaults and the time stays within a tenth. Built
+2026-12-08, in active development, not approved yet;
+`LayoutSettings::back_in_weighed`, **on**;
+`LayoutSettings::back_to_inner_face` **on by default** now
+(`ohl-structure-layout run --no-back-to-inner-face` gives the run before,
+`--back-in-unweighed` weighs the seat in the plan only).
+
+**Traced** on one of the lost joints with a diagnostic run (every plan
+the joint was given, with and without the seat): the plan already left
+the end, not only the written joint. Question 58's comparison within the
+plan chose the plan without the seat (a tie: as many ends on as many
+plates), but two steps after it planned the joint again with the seat on
+— the comparison of the plates in their members' own planes farther out
+than a plate's thickness (L20 item 2), which takes the plan without them
+on a tie, and the faces forced onto a plate where an end is left — and
+so brought the seat back: the end was seated on the inner face, the plate
+bent from there passed too close to another end's bolts, and the end was
+left, while the plan without the seat lays it out on a bent plate on the
+other face (after the faces forced onto a plate). Now, where the plan
+without the seat is kept, every step after the comparison plans without
+it too.
+
+**The guard.** A joint whose plan seats an end on the inner face is also
+planned without the seat (`PlanCtx::no_back_in`). Written with the seat
+and laid out with fewer ends after the checks after writing than that
+plan lays out, or as many on more plates, it is planned again without
+the seat; should it then lay out less than with it, it is planned with it
+again and kept so (never a third try) — as the run's guards weigh the
+plates between a built-up member's angles, the lap first, decision 31's
+holding bolts and question 64's growth. It is the last of the run's
+guards in a pass.
+
+**Measured** on the eight private towers (6 852 joints, one-case load
+tables), three runs side by side tower by tower in one sitting (the
+defaults' 24 files the same byte for byte as before):
+
+| run | joints whole | gained / lost against the defaults | better / worse | written | ends laid out | plates (bent, with bolts of their own) | clashes left after writing | processor time |
+|---|---|---|---|---|---|---|---|---|
+| the defaults (seat off) | 4 122 | — | — | 5 972 | 14 524 | 6 377 (846, 5 500) | 351 at 153 joints | 2 632 s |
+| the seat, the plan's steps fixed, no guard | 4 135 | 13 / 0 | 49 / 6 | 5 981 | 14 604 | 6 487 (904, 5 552) | 351 at 153 joints | 2 581 s (2.0 % less) |
+| the seat with the guard | 4 135 | 13 / 0 | 53 / 6 | 5 981 | 14 604 | 6 483 (900, 5 552) | 351 at 153 joints | 2 614 s (0.7 % less) |
+
+With the guard, 99 ends are seated on an inner face at 79 joints (75 of
+them on a plate bent by their few degrees, 24 left for a hand detail
+where the plan with the seat still lays out more of the joint's other
+ends); the joint family lost before is whole again. Against the run
+without the guard it makes no joint whole more and 4 joints better (none
+worse). The structure checks of the towers as laid out with the guard
+(ASCE 10-97) run on the new files with no error.
+
+**Result: on by default** — no whole joint lost, the time within the
+tenth. Each seated end keeps its NOT ON THE SAFE SIDE note (above).
 
 ## The clash check
 
