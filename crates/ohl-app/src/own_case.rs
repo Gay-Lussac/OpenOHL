@@ -314,8 +314,14 @@ impl Model {
             Ok(a) => a,
             Err(TryRecvError::Empty) => return false,
             Err(TryRecvError::Disconnected) => {
+                // Its thread ended without an answer (2026-12-08: said
+                // nothing before, the window said "solved when shown" and
+                // nothing was drawn): said; asked again when the inputs
+                // change.
                 self.own.job = None;
-                return false;
+                self.own.error =
+                    Some("the solve stopped without an answer (an internal error)".to_owned());
+                return true;
             }
         };
         let ((from, _), _, _) = self.own.job.take().expect("under way");
@@ -367,6 +373,53 @@ impl Model {
             _ => None,
         }
     }
+}
+
+/// What View › Display weather cases says under the choice "Each
+/// section's own case (Sections table)": the state of its solve as it is
+/// (2026-12-08: it said "solved when shown" before Apply and after a solve
+/// that never answered, and "solved" for a solve out of date) — not shown
+/// yet (Apply), being solved, not solved and why, solved and current
+/// (with the sections not solved), out of date, or about to be solved.
+pub fn status(model: &Model) -> String {
+    let own = &model.own;
+    let sections = model.line.sections.len();
+    if model.cases_shown != crate::model::CasesShown::PerSection {
+        return "not shown yet: Apply shows it, solved then in the background when it is not \
+                solved for the line as it is"
+            .to_owned();
+    }
+    if let Some(t) = own.solving_for() {
+        return format!(
+            "being solved… {:.0} s{}",
+            t.as_secs_f64(),
+            if own.solved.last_solved.is_empty() {
+                ""
+            } else {
+                " (meanwhile drawn dashed red as solved before)"
+            }
+        );
+    }
+    if let Some(e) = &own.error {
+        return format!("not solved: {e}");
+    }
+    if own.solved.ready && model.own_solve().is_some() {
+        let failed = own.solved.unsolved.len();
+        return format!(
+            "solved in {:.1} s; {} different case(s) over {sections} sections{}",
+            own.seconds,
+            own.conditions.different(),
+            if failed == 0 {
+                String::new()
+            } else {
+                format!("; {failed} section(s) not solved, drawn dashed red")
+            }
+        );
+    }
+    if own.solved.ready {
+        return "solved before, out of date: solved again".to_owned();
+    }
+    "not solved yet: being started".to_owned()
 }
 
 /// The solution drawn of a reference solve with each section in its own

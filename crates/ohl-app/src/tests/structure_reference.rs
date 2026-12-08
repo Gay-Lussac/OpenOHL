@@ -911,3 +911,213 @@ fn the_own_case_drawn_from_one_solve_and_its_table_edits_undone() {
     r.model.redo().unwrap();
     assert_eq!(s2(r), Some(26.5));
 }
+
+/// Each section's own case with display temperatures alone, no display
+/// case (as an import writes a scanned line's; 2026-12-08: nothing was
+/// drawn): chosen in View › Display weather cases, the window saying it
+/// is shown after Apply; applied, solved once in the background; then
+/// every section drawn from that solve — in 3D (the wires of the case
+/// were left out there), in plan and profile — and the lines on the
+/// ground measured from it; the window saying it is solved, current.
+#[test]
+fn display_temperatures_alone_drawn_in_each_sections_own_case() {
+    use crate::ground_lines::{Displayed, Settings, compute_on};
+    use crate::own_case::{OWN_CASE, OWN_CASE_NAME};
+    use crate::scene::Layer;
+    let mut model = typed_project("own-temperatures");
+    for (id, t) in [("S1", 21.0), ("S2", 26.5), ("S3", 33.0)] {
+        model.set_display(id, Vec::new(), Some(t)).unwrap();
+    }
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 1200.0))
+        .build_eframe(|_| App::with_model(model, None));
+    harness.run();
+    // The wires of a section span as drawn in 3D (their centre lines).
+    let drawn = |r: &crate::app::Ready, shape: &ohl_line::solve::SectionShape| {
+        let prims = crate::scene::prims(&r.model, Layer::Wires, r.case);
+        shape
+            .spans
+            .iter()
+            .all(|s| prims.iter().any(|p| p.points == s.points))
+    };
+    harness.get_by_label("View").click();
+    harness.run();
+    harness
+        .query_all_by_label("Display weather cases…")
+        .last()
+        .unwrap()
+        .click();
+    harness.run();
+    harness.get_by_label(OWN_CASE_NAME).click();
+    harness.run();
+    assert!(
+        harness
+            .query_all_by_label_contains("not shown yet: Apply shows it")
+            .next()
+            .is_some()
+    );
+    harness.get_by_label("Apply").click();
+    until(&mut harness, |r| r.model.own.solve.is_some());
+    for _ in 0..3 {
+        harness.step();
+    }
+    let r = harness.state_mut().ready().unwrap();
+    assert_eq!(r.model.cases_shown, crate::model::CasesShown::PerSection);
+    assert!(r.model.own.error.is_none(), "{:?}", r.model.own.error);
+    let case = r.case;
+    let own = r.model.solved(OWN_CASE).unwrap().clone();
+    assert!(own.ready);
+    assert_eq!(r.model.own.conditions.own["S2"], "still air at 26.5 °C");
+    assert!(r.model.own.conditions.without.is_empty());
+    for id in ["S1", "S2", "S3"] {
+        assert_eq!(r.model.section_cases(id, case), [OWN_CASE], "{id}");
+        let shape = own.shapes.iter().find(|s| s.section == id).expect(id);
+        // In 3D.
+        assert!(drawn(r, shape), "{id} drawn in 3D");
+    }
+    // Plan and profile: the shapes shown, each section once, from it.
+    let shown = r.model.shapes_shown_ref(case);
+    assert_eq!(shown.len(), 3);
+    for s in shown {
+        let o = own.shapes.iter().find(|o| o.section == s.section).unwrap();
+        assert_eq!(s.spans[0].points, o.spans[0].points);
+    }
+    // The lines on the ground: every section in the case.
+    let displayed = Displayed::of(&r.model, case);
+    for id in ["S1", "S2", "S3"] {
+        assert_eq!(displayed.sections[id], [OWN_CASE], "{id}");
+    }
+    let settings = Settings {
+        on: true,
+        ..Settings::default()
+    };
+    let d = compute_on(&r.model, &displayed, &[], &[], &[], &settings, None);
+    assert!(
+        !d.lines.is_empty() && !d.notes.iter().any(|n| n.contains("solved")),
+        "{:?}",
+        d.notes
+    );
+    // The window says it is solved.
+    let status = crate::own_case::status(&r.model);
+    assert!(
+        status.starts_with("solved in ") && status.contains("3 different case(s) over 3 sections"),
+        "{status}"
+    );
+}
+
+/// Each section's own case on the project `OHL_PROJECT` (a local check
+/// of a real line; none given: nothing): opened as the application opens
+/// it, the per-section view applied as the window does, run frame by
+/// frame until its one solve arrives — what it solved, what the plan,
+/// the profile and the 3D view draw from it, what the window says.
+#[test]
+#[ignore = "draws each section's own case on the project OHL_PROJECT (local check)"]
+fn each_sections_own_case_on_a_project() {
+    use crate::own_case::OWN_CASE;
+    let Ok(file) = ohl_core::env::var("OHL_PROJECT") else {
+        return;
+    };
+    let t = std::time::Instant::now();
+    let model = model::load(
+        Sources {
+            file: file.into(),
+            point_budget: 0,
+            ..Sources::default()
+        },
+        &|_| {},
+    )
+    .unwrap();
+    println!(
+        "loaded in {:.1?}: {} sections, {} cases, shown {:?}, mode {:?}",
+        t.elapsed(),
+        model.line.sections.len(),
+        model.cases.len(),
+        model.shown_cases,
+        model.cases_shown
+    );
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 1000.0))
+        .build_eframe(|_| App::with_model(model, None));
+    for _ in 0..3 {
+        harness.step();
+    }
+    {
+        let r = harness.state_mut().ready().unwrap();
+        let case = r.case;
+        let own = r
+            .model
+            .line
+            .sections
+            .iter()
+            .filter(|s| r.model.has_own_conditions(&s.id))
+            .count();
+        println!(
+            "case {case}; own conditions {own}; shapes shown {}",
+            r.model.shapes_shown_ref(case).len()
+        );
+        // As the window's Apply.
+        r.model.cases_shown = crate::model::CasesShown::PerSection;
+        r.show_cases(vec![case]);
+    }
+    let started = std::time::Instant::now();
+    let mut last = 0;
+    loop {
+        harness.step();
+        let r = harness.state_mut().ready().unwrap();
+        let secs = started.elapsed().as_secs();
+        if secs >= last + 5 {
+            last = secs;
+            println!(
+                "{secs} s: {:?}; own shapes {}; shapes shown {}",
+                r.model.own,
+                r.model.own.solved.shapes.len(),
+                r.model.shapes_shown_ref(r.case).len()
+            );
+            println!("  status: {}", crate::own_case::status(&r.model));
+        }
+        if r.model.own.solve.is_some() || r.model.own.error.is_some() || secs > 900 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    for _ in 0..3 {
+        harness.step();
+    }
+    let r = harness.state_mut().ready().unwrap();
+    let case = r.case;
+    let with_own = r
+        .model
+        .line
+        .sections
+        .iter()
+        .filter(|s| r.model.section_cases(&s.id, case).contains(&OWN_CASE))
+        .count();
+    println!(
+        "after {:.1?}: {:?}; sections in the own case {with_own}; shapes shown {}; unsolved {}; \
+         notes {:?}",
+        started.elapsed(),
+        r.model.own,
+        r.model.shapes_shown_ref(case).len(),
+        r.model.own.solved.unsolved.len(),
+        r.model.own.conditions.notes()
+    );
+    let prims = crate::scene::prims(&r.model, crate::scene::Layer::Wires, case);
+    let in_3d = r
+        .model
+        .own
+        .solved
+        .shapes
+        .iter()
+        .filter(|s| {
+            s.spans
+                .iter()
+                .all(|sp| prims.iter().any(|p| p.points == sp.points))
+        })
+        .count();
+    println!(
+        "3D: {} wire prims; own sections drawn {in_3d}; status: {}; view note: {:?}",
+        prims.len(),
+        crate::own_case::status(&r.model),
+        crate::structure_reference::solving_note(&r.model)
+    );
+}

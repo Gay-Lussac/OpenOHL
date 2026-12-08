@@ -362,22 +362,34 @@ the reference state of the same name. So a structure between a section at
 section is the one solve's. No display case is asked as a whole-line solve
 for it; a section's further display cases are drawn beside it as cases of
 their own. Sections without conditions of their own are drawn in the cases
-ticked for the whole line.
+ticked for the whole line. A display temperature alone is enough: a
+section with a display temperature and no display case (as an import of a
+scanned line writes them) is in still air without ice at that
+temperature.
 
-- **When it is solved**: in the background when shown, the 3D view saying
-  *Being solved: "Each section's own case (Sections table)"*; kept until a
-  section's display setting, the line, its wires, its structures or a
-  case's weather changes (the reference fingerprint), then solved again
-  when shown — meanwhile the sections are drawn dashed red as solved
-  before.
+- **When it is solved**: in the background once shown (chosen and
+  **Apply**), the 3D view saying *Being solved: "Each section's own case
+  (Sections table)"*; kept until a section's display setting, the line,
+  its wires, its structures or a case's weather changes (the reference
+  fingerprint), then solved again when shown — meanwhile the sections are
+  drawn dashed red as solved before. Not solved: the 3D view and the
+  window say why (*not solved: …*).
+- **What the window says** under the choice, in grey: *not shown yet:
+  Apply shows it…* (chosen, not applied), *being solved… 12 s*, *not
+  solved: …* with why, *solved in 1.2 s; 3 different case(s) over 9
+  sections* (with the sections not solved, drawn dashed red), or *solved
+  before, out of date: solved again*.
 - **Its time**: one structures' setup and one coupled solve, whatever the
   number of different conditions — on the example line about 0.6 s, as
   long as one weather case; on a real line of 85 structures and 589
   sections in 117 conditions about 72 s at level 4 (setup 13 s, the
   coupled solve 58 s; measured: [performance](../development/performance.md#each-sections-own-case-one-solve)).
   The window's (?) says what it does, its time and when it is solved.
-- Not drawn for it: the project lines shown beside the line and the lines
-  on the ground (those take the weather cases).
+- **Where it is drawn**: the 3D view, the plan and the profile draw its
+  sections from it; the lines on the ground beside the line are measured
+  from it as drawn. The jumpers are drawn in the cases shown for the whole
+  line, as in every per-section view. Not drawn for it: the project lines
+  shown beside the line (they take the weather cases).
 
 ## Foot movements
 
