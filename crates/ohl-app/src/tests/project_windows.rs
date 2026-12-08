@@ -424,6 +424,90 @@ fn the_operation_log_names_each_entrys_line() {
     assert!(why.contains("\"main\"") && why.contains("work on"), "{why}");
 }
 
+/// The window's ✕ (a close request) goes the way of File › Quit (help
+/// review follow-ups, round 6: before, it asked only while hosting, and
+/// unsaved changes went without a word): nothing unsaved, it closes at
+/// once; a table edit not applied, the close is held back and Unsaved
+/// changes asks — Cancel keeps the window and the edit; Discard them
+/// quits, and the close then goes through. (While hosting, Stop hosting
+/// is asked after the unsaved changes, as File › Quit does:
+/// `network_windows::hosting_stops_only_when_asked_and_offline_work_is_kept`.)
+#[test]
+fn closing_the_window_asks_about_unsaved_changes() {
+    let held = |h: &Harness<'_, App>| {
+        h.output()
+            .viewport_output
+            .get(&egui::ViewportId::ROOT)
+            .is_some_and(|v| {
+                v.commands
+                    .iter()
+                    .any(|c| matches!(c, egui::ViewportCommand::CancelClose))
+            })
+    };
+    let closes = |h: &Harness<'_, App>| {
+        h.output()
+            .viewport_output
+            .get(&egui::ViewportId::ROOT)
+            .is_some_and(|v| {
+                v.commands
+                    .iter()
+                    .any(|c| matches!(c, egui::ViewportCommand::Close))
+            })
+    };
+    // The ✕, for one frame.
+    let cross = |h: &mut Harness<'_, App>| {
+        h.input_mut()
+            .viewports
+            .entry(egui::ViewportId::ROOT)
+            .or_default()
+            .events
+            .push(egui::ViewportEvent::Close);
+        h.step();
+    };
+    // Nothing unsaved: closed at once.
+    let mut h = harness(synthetic_project("close-cross-clean"));
+    cross(&mut h);
+    assert!(!held(&h), "nothing to ask: not held back");
+    assert!(h.state().confirm_discard.is_none());
+    // A table edit not applied: asked.
+    let mut h = harness(synthetic_project("close-cross-unsaved"));
+    let s1 = h.state_mut().ready().unwrap().model.line.sections[0]
+        .id
+        .clone();
+    super::objects::set_cell(
+        &mut h,
+        crate::tables::TableKind::Sections,
+        &s1,
+        "local winds",
+        "2: 1.2",
+    );
+    h.run();
+    cross(&mut h);
+    assert!(held(&h), "held back");
+    assert!(matches!(
+        h.state().confirm_discard,
+        Some(crate::files::FileAction::Quit)
+    ));
+    h.run_steps(2);
+    assert!(h.query_by_label("Unsaved changes").is_some());
+    assert!(h.query_by_label_contains("changes not applied").is_some());
+    // Cancel: the window and the edit stay.
+    h.get_by_label("Cancel").click();
+    h.run_steps(2);
+    assert!(h.state().confirm_discard.is_none() && !h.state().quitting);
+    assert!(h.state_mut().ready().is_some());
+    // Again, Discard them: quit; its own close goes through.
+    cross(&mut h);
+    assert!(held(&h));
+    h.run_steps(2);
+    h.get_by_label("Discard them").click();
+    h.step();
+    assert!(h.state().quitting);
+    assert!(closes(&h), "the window closes");
+    cross(&mut h);
+    assert!(!held(&h), "the quit's close not held back");
+}
+
 /// The window titled `title`: of the nodes so named, the largest; none
 /// (a page of the dock): the whole screen.
 fn window_rect(h: &Harness<'_, App>, title: &str) -> egui::Rect {

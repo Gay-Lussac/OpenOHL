@@ -143,7 +143,7 @@ A plugin error, a crash, or a plugin exceeding its time or memory limit is repor
 
 ## The Import into the line and Export windows
 
-![The Export window: Export: user guide ↗; format structures-csv (.csv) and its description; Options (one KEY=VALUE per line); The line and its weather cases; Export to…](../images/project/export.png)
+![The Export window: Export: user guide ↗; format structures-csv (.csv) and its description; Options (one KEY=VALUE per line); The line and all its 5 weather cases, each with its wires, a case not solved yet solved first; Export to…](../images/project/export.png)
 
 File › Import › **Into the line…** and File › Export › **The line…**
 open one window, titled **Import into the line** or **Export**, with
