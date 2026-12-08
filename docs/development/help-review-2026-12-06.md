@@ -815,7 +815,13 @@ target typed in the Sections table).
     *Recommendation*: start with the weather cases' glaze ice density
     (913 kg/m³, `ohl_weather::GLAZE_ICE_DENSITY`), so that a case added
     and not changed carries real ice; the page says where the value
-    comes from.
+    comes from. **Done 2026-12-08** (as recommended: 913 kg/m³ to start,
+    `ohl_structure_link::ICE_START_DENSITY`; a stored density below
+    100 kg/m³ kept and said NOT ON THE SAFE SIDE in the editor, the load
+    table and the FE results naming the case; OHL-Design's *own density*
+    starts at glaze ice too where it shows none;
+    [page](../user-guide/structure-loads.md#a-low-ice-density),
+    [decision](decisions.md#2026-12-08-built-ohl-structures-safe-side-questions-36-and-37-of-the-help-review-as-recommended-u18)).
 37. **SAFETY — a polygonal pole without a drag takes 1, the member wind
     2.1.** Built as question 31 recommends: a polygonal pole without a
     drag takes 1 and its pole check says NOT ON THE SAFE SIDE in full.
@@ -825,7 +831,13 @@ target typed in the Sections table).
     gets two factors. *Recommendation*: a polygonal pole without a drag
     takes the member wind's 2.1 (assumed, conservative, said in the
     case's notes) and the NOT ON THE SAFE SIDE note goes; a pole of many
-    sides whose drag is known gives it (Pole design).
+    sides whose drag is known gives it (Pole design). **Done 2026-12-08**
+    (as recommended, on the member wind's own reference width: 2.1 on the
+    width across the corners, 2.1 / cos(π/n) on the pole's diameter
+    across flats, the same force per metre as the member wind;
+    `pole::polygon_drag`; the note gone;
+    [theory](../theory/structures-fe.md#the-poles-drag),
+    [decision](decisions.md#2026-12-08-built-ohl-structures-safe-side-questions-36-and-37-of-the-help-review-as-recommended-u18)).
 
 ### From the network windows (batch V1)
 

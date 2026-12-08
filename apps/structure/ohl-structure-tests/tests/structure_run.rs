@@ -355,3 +355,73 @@ points = ["A1"]
     let m = r.reactions.iter().find(|x| x.joint == "M").unwrap();
     assert!((m.moment[0] - 5000.0).abs() < 1e-3, "{:?}", m.moment);
 }
+
+/// An ice density far below any ice's (help review question 36: Add ice
+/// started at 1 kg/m³ before 2026-12-08): the stored value is kept and
+/// carried as it is (no silent change), and said NOT ON THE SAFE SIDE in
+/// the load table's rows and in the run's notes naming the case; glaze
+/// ice's 913 kg/m³ is not.
+#[test]
+fn a_low_ice_density_is_said_naming_the_case() {
+    let lib = ohl_sections::SectionLibrary::parse(TUBE).unwrap();
+    for (density, rho, said) in [("1 kg/m3", 1.0, true), ("913 kg/m3", 913.0, false)] {
+        let text = format!(
+            "{COLUMN}\n[[load_case]]\nname = \"iced\"\n[load_case.structure]\n\
+             [[load_case.structure.ice]]\nthickness = \"10 mm\"\ndensity = \"{density}\"\n"
+        );
+        let t = parse(&text);
+        let recipes = StructureLoadCases::from_structure(&t).unwrap();
+        let areas = SectionAreas::new(&t, &text, None, &lib);
+        let table = evaluate_with_areas(&recipes, &t, &LineValues::default(), &areas);
+        let rows: Vec<_> = table
+            .case("iced")
+            .filter(|r| r.source == ohl_structure_loads::Source::Ice)
+            .collect();
+        assert_eq!(rows.len(), 1, "{table:#?}");
+        // The weight as stored: ρ g (π D t + π t²) × 10 m.
+        let w = rho
+            * ohl_core::units::STANDARD_GRAVITY
+            * (std::f64::consts::PI * 0.2 * 0.01 + std::f64::consts::PI * 1e-4)
+            * 10.0;
+        assert!((rows[0].force[2] - w).abs() < 1e-9 * w, "{:?} {w}", rows[0]);
+        assert_eq!(
+            rows[0].note.contains("NOT ON THE SAFE SIDE"),
+            said,
+            "{}",
+            rows[0].note
+        );
+        let cases = cases_to_run(&table, &recipes, None);
+        let run = analyse_structure(
+            &RunInput {
+                structure: &t,
+                text: &text,
+                dir: None,
+                sections: &lib,
+                table: &table,
+                recipes: &recipes,
+                cases: &cases,
+                extension: None,
+                bolts: None,
+                feet: None,
+            },
+            &default_budget(),
+        )
+        .unwrap();
+        let note = run
+            .notes
+            .iter()
+            .find(|n| n.starts_with("case \"iced\", ice 1: "));
+        assert_eq!(note.is_some(), said, "{:?}", run.notes);
+        if let Some(n) = note {
+            assert!(
+                n.contains("NOT ON THE SAFE SIDE: ice density 1 kg/m³, below 100 kg/m³"),
+                "{n}"
+            );
+        }
+        assert!(
+            !run.notes.iter().any(|n| n.starts_with("case \"wind\"")),
+            "{:?}",
+            run.notes
+        );
+    }
+}

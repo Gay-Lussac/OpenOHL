@@ -8,6 +8,48 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-08 (built: OHL-Structure's safe-side questions 36 and 37 of the help review, as recommended; U18)
+
+- **Decision (2026-12-08):** "go ahead with recommendations" — on
+  questions 36 and 37 of the
+  [help review](help-review-2026-12-06.md#from-ohl-structures-joints-loads-and-results-batch-s2),
+  each built as recommended (roadmap U18):
+  1. **Add ice starts with glaze ice (36).** The Load case editor's
+     **Add ice**, and its switch to *thickness and density*, start at
+     913 kg/m³, the density the weather cases take when they give none
+     (`ohl_weather::GLAZE_ICE_DENSITY`, as
+     `ohl_structure_link::ICE_START_DENSITY`); before, 1 kg/m³, so a case
+     added and not changed carried about a thousandth of the ice. A file
+     keeps the density it stores (nothing changed when read); a density
+     below 100 kg/m³ (`ohl_structure_loads::ICE_DENSITY_LOW`) is said
+     NOT ON THE SAFE SIDE in full — **low density** next to the value in
+     the editor, in each of the case's ice rows of the load table, and in
+     the FE results' notes naming the case
+     (`IceLoad::density_warning`). The other places a new ice density
+     starts were checked: OHL-Design's load case form (*own density*)
+     starts from the value it shows, and, showing none, now from glaze
+     ice (before, 900 kg/m³); the line's local ice and the weather cases
+     carry their own densities; the design-code plugins take theirs
+     from their parameters
+     ([user guide](../user-guide/structure-loads.md#a-low-ice-density)).
+  2. **A polygonal pole without a drag takes the member wind's
+     coefficient (37).** The member wind takes, for a polygonal tube,
+     SIA 261:2014 Tableau 71's boxes, the larger (2.1,
+     `wind_law::TAB71_BOX`; a polygon is not in the table: assumed,
+     conservative) on the width across the corners. The pole takes the
+     same force per metre: 2.1 / cos(π/n) on its diameter across flats
+     (`pole::polygon_drag`: 2.27 for 8 sides, 2.17 for 12, 2.14 for 16)
+     — a little more than the 2.1 the question named, which on the
+     diameter across flats would be below the member wind of the same
+     shape. The pole check's NOT ON THE SAFE SIDE note for it is gone
+     (`Pole::drag_not_safe` removed); the case's notes say the value and
+     where it comes from. A reference state's fingerprint hashes the
+     factor taken: only a polygonal pole without a drag gets another
+     ([theory](../theory/structures-fe.md#the-poles-drag)).
+  Tests: `case_editor_tests::add_ice_starts_with_glaze_ice`,
+  `structure_run::a_low_ice_density_is_said_naming_the_case`,
+  `pole_check` (the polygon against the member wind's polygonal tube).
+
 ## 2026-12-08 (built: the network windows' questions of the help review, as recommended; O17)
 
 - **Decision (2026-12-07):** "go ahead with recommendations" — on

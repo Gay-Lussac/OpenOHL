@@ -684,22 +684,48 @@ fn pole_check() {
         "{} {exact}",
         c.wind_moment
     );
-    // A polygon without a drag: 1, said NOT ON THE SAFE SIDE.
+    // A polygon without a drag (help review question 37): the member
+    // wind's 2.1 (Tab. 71's boxes) on its width across the corners, so
+    // 2.1 / cos(π/8) on the diameter across flats — the member wind's
+    // force per metre of the same shape; no NOT ON THE SAFE SIDE note.
     let mut polygon = pole.clone();
     polygon.sides = Some(8);
     polygon.drag = crate::pole::PoleDrag::new(None, polygon.sides);
+    let drag = crate::wind_law::TAB71_BOX / (PI / 8.0).cos();
+    assert!(close(polygon.drag_factor(), drag, 1e-12));
     let c = check_pole(&polygon, &[], [p, 0.0], 1.0, false, &default_budget()).unwrap();
     assert!(
-        close(c.wind_moment, exact, 1e-4),
+        close(c.wind_moment, drag * exact, 1e-4),
         "{} {exact}",
         c.wind_moment
     );
     assert!(
-        c.governs.contains("drag factor 1") && c.governs.contains("polygon of 8 sides"),
+        !c.governs.contains("drag factor") && !c.governs.contains("polygon of 8 sides"),
         "{}",
         c.governs
     );
-    assert_eq!(polygon.drag_text(), "1 (none given: a polygon of 8 sides)");
+    assert!(
+        polygon
+            .drag_text()
+            .starts_with("2.273 (none given: a polygon of 8 sides takes the member wind's 2.1"),
+        "{}",
+        polygon.drag_text()
+    );
+    // The same force per metre as the member wind on the same shape: a
+    // polygonal tube of 8 sides, 300 mm across flats.
+    let lib = ohl_sections::SectionLibrary::parse(
+        "[[section]]\nid = \"t\"\nshape = \"polygonal_hollow\"\nsides = 8\n\
+         d = \"300 mm\"\nt = \"5 mm\"\n",
+    )
+    .unwrap();
+    let code = crate::wind_law::code_drag(lib.section("t").unwrap()).unwrap();
+    assert_eq!(code.coefficient, crate::wind_law::TAB71_BOX);
+    assert!(close(code.coefficient * code.reference, drag * 0.3, 1e-9));
+    // Given, a polygon takes it as given (the reference state's
+    // fingerprint, the factor written out, unchanged for it).
+    let given_polygon = crate::pole::PoleDrag::new(Some(0.8), Some(8));
+    assert_eq!(given_polygon.taken, 0.8);
+    assert_eq!(format!("{given_polygon:?}"), "0.8");
     // Offset vertical load: moment V·x.
     let c = check_pole(
         &pole,
