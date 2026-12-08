@@ -292,7 +292,7 @@ fn landxml_epsg(text: &str) -> Option<String> {
 /// What a surface file's system is to the project's: converted (the
 /// transformation, within one datum), or a note (the same: none).
 enum SurfaceCrs {
-    Convert(ohl_crs::Transformation, String, bool),
+    Convert(Box<ohl_crs::Transformation>, String, bool),
     Note(Option<String>),
 }
 
@@ -313,7 +313,7 @@ fn surface_crs(spec: &str, from_where: &str, ours: &str) -> Result<SurfaceCrs, S
         (Ok(a), Ok(b)) => {
             let exact = ohl_crs::same_datum(&a, &b);
             Ok(SurfaceCrs::Convert(
-                ohl_crs::Transformation::new(&a, &b, ohl_crs::Heights::Keep),
+                Box::new(ohl_crs::Transformation::new(&a, &b, ohl_crs::Heights::Keep)),
                 spec.to_owned(),
                 exact,
             ))
