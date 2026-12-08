@@ -757,12 +757,15 @@ pub struct App {
     /// The New project window.
     new_project: Option<crate::files::NewProject>,
     /// An action waiting for "discard the unsaved changes?".
-    confirm_discard: Option<crate::files::FileAction>,
+    pub(crate) confirm_discard: Option<crate::files::FileAction>,
     /// An action waiting for "stop hosting?" (V1-1: hosting is never
     /// stopped without asking), with whether its unsaved changes may go.
     pub(crate) confirm_stop_hosting: Option<(crate::files::FileAction, bool)>,
     /// The next file action was confirmed in the Stop hosting window.
     stop_hosting_confirmed: bool,
+    /// File › Quit (or the window's ✕ through it) asked for nothing more:
+    /// the window closes, its close request no longer held back.
+    pub(crate) quitting: bool,
     /// The "Customize the quick bar" window is open.
     customize: bool,
     /// Help › About is open.
@@ -845,6 +848,7 @@ impl App {
             confirm_discard: None,
             confirm_stop_hosting: None,
             stop_hosting_confirmed: false,
+            quitting: false,
             customize: false,
             about: false,
             help_status: None,
@@ -1088,8 +1092,27 @@ impl App {
             }
             FileAction::Quit => {
                 self.close();
+                self.quitting = true;
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
+        }
+    }
+
+    /// The window's ✕ (or the system's quit): asked as File › Quit is —
+    /// the unsaved changes first, then, while hosting, Stop hosting — and
+    /// closed at once when there is nothing to ask. Before (help review
+    /// follow-ups, round 6), the ✕ asked only while hosting: unsaved
+    /// changes went without a word.
+    fn close_requested(&mut self, ctx: &egui::Context) {
+        if self.quitting || !ctx.input(|i| i.viewport().close_requested()) {
+            return;
+        }
+        if self.hosting.is_none() && self.unsaved().is_empty() {
+            return;
+        }
+        ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+        if self.confirm_stop_hosting.is_none() && self.confirm_discard.is_none() {
+            self.file_action = Some(crate::files::FileAction::Quit);
         }
     }
 
@@ -1359,6 +1382,7 @@ impl App {
             confirm_discard: None,
             confirm_stop_hosting: None,
             stop_hosting_confirmed: false,
+            quitting: false,
             customize: false,
             about: false,
             help_status: None,
@@ -2370,13 +2394,7 @@ impl eframe::App for App {
         self.loading_frame();
         let file = self.sources.file.display().to_string();
         let ctx = ui.ctx().clone();
-        // The window's ✕ while hosting: asked as File › Quit is.
-        if self.hosting.is_some() && ctx.input(|i| i.viewport().close_requested()) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            if self.confirm_stop_hosting.is_none() && self.confirm_discard.is_none() {
-                self.file_action = Some(crate::files::FileAction::Quit);
-            }
-        }
+        self.close_requested(&ctx);
         crate::files::file_keys(&ctx, &mut self.file_action);
         self.bare_menu(ui);
         match &mut self.state {

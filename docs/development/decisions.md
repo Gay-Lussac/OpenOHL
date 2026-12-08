@@ -52,13 +52,13 @@ of Parts A, B and C).
   `tests::network::offline_working_set_window_on_a_local_network` and
   the server's answer in `rights_tests::grants_denies_and_groups_while_connected`.
 
-## 2026-12-07 (built: the project, file and version windows' questions of the help review, and two follow-ups; U18, U17, U14)
+## 2026-12-08 (built: the project, file and version windows' questions of the help review, and three follow-ups; U18, U17, U14)
 
 - **Decision (2026-12-07):** "go ahead with recommendations" — on
   questions D7-1 to D7-3 of the
   [help review](help-review-2026-12-06.md#from-the-project-file-and-version-windows-batch-d7)
   and two points of the earlier follow-ups, each built as recommended
-  (roadmap U18, U17, U14):
+  (2026-12-08; roadmap U18, U17, U14):
   1. **The export solves every weather case first (D7-1, safe side).**
      File › Export › The line… wrote each weather case as it was: a case
      not solved since an edit (OHL-Design solves a case when it is
@@ -113,6 +113,15 @@ of Parts A, B and C).
      to the committed drawing (groups of structures, one arrow out of the
      line), it writes it byte for byte again. The tutorial's set numbers
      (`tools/glossary_figures.py`) already did.
+- **Fixed (2026-12-08): the window's ✕ asks about unsaved changes.**
+  Closing OHL-Design's window with its ✕ asked only while hosting (Stop
+  hosting); otherwise it closed at once and a library page not saved
+  or a table edit not applied was lost without a word. The ✕ now goes
+  the way of File › Quit (`App::close_requested`): the unsaved changes
+  first, then, while hosting, Stop hosting; with nothing to ask it
+  closes at once, and the quit's own close is not held back. Test
+  `tests::project_windows::closing_the_window_asks_about_unsaved_changes`.
+  ([user guide](../user-guide/project-windows.md#unsaved-changes))
 
 ## 2026-12-07 (built: the drawing windows' questions of the help review, as recommended; U17)
 

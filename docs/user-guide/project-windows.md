@@ -92,10 +92,14 @@ may edit it); again from **Next steps › Name the route…**.
 ## Unsaved changes
 
 **What it is**: the question asked before the open project is closed or
-another file is opened (File › Open, Close, Quit, leaving a server) while
-a **library page** has changes not saved, or a **table** has changes not
-applied. It lists them, one line each (*Wires library page*, *Structures
-table: 3 changes not applied*).
+another file is opened (File › Open, Close, Quit, the window's **✕**,
+leaving a server) while a **library page** has changes not saved, or a
+**table** has changes not applied. It lists them, one line each (*Wires
+library page*, *Structures table: 3 changes not applied*). The window's
+✕ goes the way of File › Quit: with nothing unsaved and nothing hosted
+it closes at once; while hosting, [Stop hosting](server.md) is asked
+after this question (fixed 2026-12-08: before, the ✕ asked only while
+hosting, and unsaved changes could be lost).
 
 | Control | What it does |
 |---|---|
