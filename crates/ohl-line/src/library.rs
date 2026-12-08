@@ -279,6 +279,7 @@ impl Line {
                             max_swing_along: None,
                             cantilever_load: None,
                             compression_load: None,
+                            ratings: None,
                             volumes: Default::default(),
                         });
                         known.insert(key, id.clone());
@@ -627,6 +628,7 @@ fn merge_type(
         exit_angle_deg: x.exit_angle_deg,
         exit_direction_deg: x.exit_direction_deg,
         hinge_friction_nm: x.hinge_friction_nm,
+        ratings: x.ratings,
         ..Default::default()
     }));
     // Sets replaced by the structure's own wire points, or left out.
@@ -688,6 +690,16 @@ fn library_strings(s: &mut crate::Structure, insulators: &InsulatorLibrary) {
         let Some(i) = x.insulator.as_deref().and_then(|id| insulators.get(id)) else {
             continue;
         };
+        // What its ratings are (decided 2026-12-08): its own and its
+        // insulator's together, by the ratings it takes from each.
+        let post = i.kind == AssemblyKind::Post;
+        let own_given =
+            x.max_load.is_some() || x.compression.is_some() || x.cantilever_load.is_some();
+        let library_used = (x.max_load.is_none() && i.max_load.is_some())
+            || (post && x.compression.is_none() && i.compression_load.is_some())
+            || (post && x.cantilever_load.is_none() && i.cantilever_load.is_some());
+        x.ratings =
+            ohl_structures::RatingKind::combined(x.ratings, own_given, i.ratings, library_used);
         let share = if i.kind == AssemblyKind::VString {
             1.0 / legs.get(&x.wire).copied().unwrap_or(1).max(1) as f64
         } else {

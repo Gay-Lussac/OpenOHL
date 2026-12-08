@@ -263,6 +263,20 @@ pub struct InsulatorString {
     /// the post's base). None: frictionless (the default).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hinge_friction_nm: Option<f64>,
+    /// What its ratings are (line file version 27; decided 2026-12-08:
+    /// "the strength given has to say if it needs to include the already
+    /// divided strength or not"): **failing loads** — the specified
+    /// mechanical failing load, divided by the string check's strength
+    /// factor — or **design values**, already divided by the material
+    /// factor and compared as given ([`ohl_structures::RatingKind`]). One
+    /// kind for its `max_load`, `compression` and `cantilever_load`. None:
+    /// not stated, read as failing loads (said once in the check's
+    /// notes). On a resolved line, the kind of the ratings it takes, its
+    /// own and its insulator's together
+    /// ([`ohl_structures::RatingKind::combined`]: a design value only where
+    /// every rating taken says so).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ratings: Option<ohl_structures::RatingKind>,
 }
 
 impl InsulatorString {

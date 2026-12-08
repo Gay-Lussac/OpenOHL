@@ -229,6 +229,12 @@ pub(super) const SECTIONS: &[Column] = &[
         Yes,
         "local ice: spans whose ice (and wet snow) is the weather case's times a factor, in every case with ice (e.g. 3: 1.5 — the format of local winds); empty: the case's ice (with Use local conditions ticked: its structures' wire ice). Typed over many rows, each section takes it",
     ),
+    (
+        "scanned",
+        230.0,
+        Derived,
+        "when its wires were scanned: the first and last time stamp of the LiDAR points of the wire classes over its spans, in this computer's local time (or \"no time stamps\"), as last read by Checks › As-built wires › Time of scan — to set its display °C at the scan's condition; empty: not read",
+    ),
 ];
 
 pub(super) const INSULATORS: &[Column] = &[
@@ -349,6 +355,12 @@ pub(super) const INSULATORS: &[Column] = &[
         105.0,
         Yes,
         "N, a post's rated load in compression along it; empty: not given",
+    ),
+    (
+        "ratings",
+        120.0,
+        Yes,
+        "what its ratings (max load, cantilever, compression) are: failing load (the data sheet's specified mechanical failing load, divided by the rule's strength factor in String checks) or design value (already divided by the material factor, compared as given); empty: not stated, read as failing loads",
     ),
 ];
 

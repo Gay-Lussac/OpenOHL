@@ -13,11 +13,17 @@
 //! horizontal and vertical — is compared with the project's:
 //!
 //! - **the same**: imported;
-//! - **another horizontal system**: refused with the reason, unless the
-//!   two are one datum (a change of projection only, exact to the
-//!   millimetre, [`ohl_crs::same_datum`]) and the conversion is asked for;
-//! - **another height system**: refused (heights are never converted: no
-//!   geoid model);
+//! - **another horizontal system**: converted into the project's
+//!   (decided 2026-12-08: "It should be converted to the current system if
+//!   coordinates are detected from another system"), the result saying
+//!   from which to which and the largest shift ([`largest_shift`]); exact
+//!   to the millimetre within one datum ([`ohl_crs::same_datum`]), else
+//!   through the systems' Helmert parameters (said); refused only where
+//!   no conversion is defined (a system the registry does not hold);
+//! - **another height system**: refused with the reason — no
+//!   transformation between two height systems is defined offline
+//!   (heights above a geoid ↔ ellipsoidal heights need a geoid model, not
+//!   included);
 //! - **not given** (or not identified): imported, with a warning — "taken
 //!   as the project's".
 
@@ -98,8 +104,11 @@ pub struct Checked {
     /// as the project's"), each once with the files it is about.
     pub notes: Vec<String>,
     /// The files' plan system to convert from (`EPSG:<code>`), into the
-    /// project's: same datum, asked for.
+    /// project's (decided 2026-12-08: whenever a conversion is defined).
     pub convert_from: Option<String>,
+    /// The conversion is within one datum (exact to the millimetre);
+    /// false: a datum shift through the Helmert parameters.
+    pub convert_exact: bool,
     /// The files' plan system, when the project names none: the label a
     /// new point cloud may take.
     pub files_system: Option<String>,
@@ -210,11 +219,12 @@ enum Plan {
     NotIdentified(String),
     /// The project names none: the file's.
     ProjectNone(String),
-    Convert(String),
+    /// Converted: from, within one datum.
+    Convert(String, bool),
     Refused(String),
 }
 
-fn plan(file: &Path, f: &FileCrs, project: &ProjectCrs, convert: bool) -> Plan {
+fn plan(file: &Path, f: &FileCrs, project: &ProjectCrs) -> Plan {
     let Some(h) = &f.horizontal else {
         return Plan::NotGiven;
     };
@@ -235,26 +245,120 @@ fn plan(file: &Path, f: &FileCrs, project: &ProjectCrs, convert: bool) -> Plan {
     if same {
         return Plan::Same;
     }
-    let exact = matches!((&theirs, &ours), (Some(a), Some(b)) if ohl_crs::same_datum(a, b));
-    if exact && convert {
-        return Plan::Convert(spec);
+    if let (Some(a), Some(b)) = (&theirs, &ours) {
+        return Plan::Convert(spec, ohl_crs::same_datum(a, b));
     }
     let name = file
         .file_name()
         .map_or(String::new(), |n| n.to_string_lossy().into_owned());
     Plan::Refused(format!(
-        "{name}: its coordinates are in {}, the project's in {} — not imported: points are \
-         not converted unless asked. {}",
+        "{name}: its coordinates are in {}, the project's in {} — not imported: no conversion \
+         between the two is defined ({} not in the coordinate systems OpenOHL holds). Convert \
+         the file to the project's system first, or move the project (Reproject project).",
         words(h),
         ohl_crs::describe(&project.horizontal),
-        if exact {
-            "The two share one datum (a change of projection, exact to the millimetre): tick \
-             Convert to the project's system to convert them."
+        if theirs.is_none() {
+            "the file's"
         } else {
-            "No exact conversion between the two (a datum shift): convert the file to the \
-             project's system first, or move the project (Reproject project)."
+            "the project's"
         }
     ))
+}
+
+/// The heights of a file in `file_heights` refused for a project in
+/// `ours`: why, in words (no offline transformation between two height
+/// systems; a geoid model for ellipsoidal heights).
+fn heights_refused(name: &str, v: &Part, ours: u32, ours_name: &str) -> String {
+    let ellipsoidal = v.name.to_ascii_lowercase().contains("ellips");
+    format!(
+        "{name}: its heights are in {}, the project's in EPSG:{ours}{} — not imported: no \
+         transformation between the two height systems is defined offline in OpenOHL. {} \
+         Convert the file's heights to the project's height system first (the surveyor's \
+         software, or the national mapping agency's service).",
+        words(v),
+        if ours_name.is_empty() {
+            String::new()
+        } else {
+            format!(" ({ours_name})")
+        },
+        if ellipsoidal {
+            "Ellipsoidal heights differ from heights above a geoid by the geoid's height \
+             (tens of metres, varying from place to place): a geoid model is needed, and none \
+             is included."
+        } else {
+            "Two height systems differ by a height-reference model (a geoid model or a \
+             height-reference surface, varying from place to place), and none is included."
+        }
+    )
+}
+
+/// The largest shift of the files' plan coordinates converted from `from`
+/// to `to` (as [`ohl_crs::Crs::parse`] takes them), m: their header
+/// extents' corners and middles converted (none: no file read, or either
+/// system geographic — degrees and metres not compared). Cost: a header
+/// read per file.
+pub fn largest_shift(from: &str, to: &str, tiles: &[PathBuf]) -> Option<f64> {
+    let (from, to) = (
+        ohl_crs::Crs::parse(from).ok()?,
+        ohl_crs::Crs::parse(to).ok()?,
+    );
+    if from.is_geographic() || to.is_geographic() {
+        return None;
+    }
+    let t = ohl_crs::Transformation::new(&from, &to, ohl_crs::Heights::Keep);
+    let mut largest: Option<f64> = None;
+    for tile in tiles {
+        let Ok(reader) = Reader::from_path(tile) else {
+            continue;
+        };
+        let b = reader.header().bounds();
+        let (xs, ys) = (
+            [b.min.x, 0.5 * (b.min.x + b.max.x), b.max.x],
+            [b.min.y, 0.5 * (b.min.y + b.max.y), b.max.y],
+        );
+        for x in xs {
+            for y in ys {
+                if let Ok(q) = t.point([x, y, 0.0]) {
+                    let d = (q[0] - x).hypot(q[1] - y);
+                    largest = Some(largest.map_or(d, |l: f64| l.max(d)));
+                }
+            }
+        }
+    }
+    largest
+}
+
+/// The conversion in words: from which system to which, the largest
+/// shift and how exact (decided 2026-12-08).
+pub fn conversion_words(from: &str, to: &str, exact: bool, shift: Option<f64>) -> String {
+    let shift = shift.map_or(String::new(), |s| {
+        format!(", the largest shift {}", shift_words(s))
+    });
+    format!(
+        "converted from {} to the project's {}{shift}; heights kept — {}",
+        ohl_crs::describe(from),
+        ohl_crs::describe(to),
+        if exact {
+            "one datum: a change of projection, exact to the millimetre"
+        } else {
+            "a datum shift through the two systems' Helmert parameters (no distortion grid). \
+             NOT ON THE SAFE SIDE where the datum needs a grid: the grid's corrections are left \
+             out, so positions can be off by up to about a metre (clearances measured to these \
+             points with them); safe: datums without a grid (the Helmert parameters are their \
+             definition), or files converted with the grid first — check against known points"
+        }
+    )
+}
+
+/// A shift in words: `0.412 m`, `1 234.6 m`, `2 000 123 m`.
+fn shift_words(s: f64) -> String {
+    if s < 10.0 {
+        format!("{s:.3} m")
+    } else if s < 10_000.0 {
+        format!("{s:.1} m")
+    } else {
+        format!("{:.0} km", s / 1000.0)
+    }
 }
 
 /// Files in words: `a.laz` or `3 files (a.laz, b.laz, c.laz)`, `n of m
@@ -277,13 +381,9 @@ fn files_words(files: &[&Path], of: usize) -> String {
 }
 
 /// Checks the files' systems against the project's ([`Checked`]); `Err`:
-/// refused, with the reason (another system, no exact conversion or not
-/// asked for; other heights; files in different systems to convert).
-pub fn check<'a>(
-    files: &'a [(PathBuf, FileCrs)],
-    project: &ProjectCrs,
-    convert: bool,
-) -> Result<Checked, String> {
+/// refused, with the reason (another system without a defined
+/// conversion; other heights; files in different systems to convert).
+pub fn check<'a>(files: &'a [(PathBuf, FileCrs)], project: &ProjectCrs) -> Result<Checked, String> {
     let mut out = Checked::default();
     let mut groups: Vec<(String, Vec<&'a Path>)> = Vec::new();
     let mut note = |text: String, file: &'a Path| match groups.iter_mut().find(|g| g.0 == text) {
@@ -292,7 +392,7 @@ pub fn check<'a>(
     };
     for (path, f) in files {
         let path: &'a Path = path.as_path();
-        match plan(path, f, project, convert) {
+        match plan(path, f, project) {
             Plan::Same => {}
             Plan::NotGiven => {
                 // One warning for both parts when the file names neither.
@@ -333,7 +433,7 @@ pub fn check<'a>(
                     _ => out.files_system = Some(spec),
                 }
             }
-            Plan::Convert(spec) => match &out.convert_from {
+            Plan::Convert(spec, exact) => match &out.convert_from {
                 Some(s) if *s != spec => {
                     return Err(format!(
                         "the files are in different coordinate systems ({} and {}): import them \
@@ -342,14 +442,18 @@ pub fn check<'a>(
                         ohl_crs::describe(&spec)
                     ));
                 }
-                _ => out.convert_from = Some(spec),
+                _ => {
+                    out.convert_from = Some(spec);
+                    out.convert_exact = exact;
+                }
             },
             Plan::Refused(why) => return Err(why),
         }
         if f.horizontal.is_none() && f.vertical.is_none() {
             continue;
         }
-        // Heights: never converted.
+        // Heights: kept; another height system refused (no offline
+        // transformation between two, decided 2026-12-08).
         match (&f.vertical, project.vertical) {
             (None, _) => note(HEIGHTS_NOT_GIVEN.into(), path),
             (Some(v), Some(ours)) => match code_of(v) {
@@ -358,17 +462,7 @@ pub fn check<'a>(
                     let name = path
                         .file_name()
                         .map_or(String::new(), |n| n.to_string_lossy().into_owned());
-                    return Err(format!(
-                        "{name}: its heights are in {}, the project's in EPSG:{ours}{} — not \
-                         imported: heights are never converted (no geoid model); convert the \
-                         file's heights to the project's height system first",
-                        words(v),
-                        if project.vertical_name.is_empty() {
-                            String::new()
-                        } else {
-                            format!(" ({})", project.vertical_name)
-                        }
-                    ));
+                    return Err(heights_refused(&name, v, ours, &project.vertical_name));
                 }
                 None => note(
                     format!(
@@ -398,7 +492,7 @@ pub fn check<'a>(
 
 impl Checked {
     /// The conversion into the project's plan system, when the files are
-    /// to be converted (heights kept: never converted).
+    /// to be converted (heights kept).
     pub fn conversion(
         &self,
         project: &ProjectCrs,
@@ -432,17 +526,13 @@ impl Checked {
 }
 
 /// Reads every tile's systems and checks them ([`check`]).
-pub fn check_tiles(
-    tiles: &[PathBuf],
-    project: &ProjectCrs,
-    convert: bool,
-) -> Result<Checked, String> {
+pub fn check_tiles(tiles: &[PathBuf], project: &ProjectCrs) -> Result<Checked, String> {
     let files = tiles
         .iter()
         .map(|t| file_crs(t).map(|c| (t.clone(), c)))
         .collect::<Result<Vec<_>, _>>()
         .map_err(|e| e.to_string())?;
-    check(&files, project, convert)
+    check(&files, project)
 }
 
 #[cfg(test)]
@@ -544,8 +634,8 @@ mod tests {
         assert_eq!(c.vertical.unwrap().epsg, Some(5728));
         assert_eq!(c.record, Some("GeoTIFF keys"));
         assert_eq!(file_crs(&f("none.las")).unwrap(), FileCrs::default());
-        let run = |names: &[&str], p: &ProjectCrs, convert: bool| {
-            check_tiles(&names.iter().map(|n| f(n)).collect::<Vec<_>>(), p, convert)
+        let run = |names: &[&str], p: &ProjectCrs, _: bool| {
+            check_tiles(&names.iter().map(|n| f(n)).collect::<Vec<_>>(), p)
         };
         // The same: nothing said.
         assert_eq!(
@@ -561,28 +651,58 @@ mod tests {
             c.notes,
             vec![format!("1 of 2 files (plan-only.las): {HEIGHTS_NOT_GIVEN}")]
         );
-        // Another plan system, another datum: refused even when asked.
-        for convert in [false, true] {
-            let e = run(&["utm.las"], &project(), convert).unwrap_err();
-            assert!(
-                e.contains("EPSG:32632") && e.contains("not imported"),
-                "{e}"
-            );
-            assert!(e.contains("No exact conversion"), "{e}");
-        }
-        // One datum (a WGS 84 project): refused unless asked, then converted.
+        // Another plan system, another datum (decided 2026-12-08):
+        // converted through the Helmert parameters, said.
+        let c = run(&["utm.las"], &project(), false).unwrap();
+        assert_eq!(c.convert_from.as_deref(), Some("EPSG:32632"));
+        assert!(!c.convert_exact);
+        // The largest shift, from the header's extent: an invented point
+        // at UTM 32N (1, 2) lands kilometres away in LV95's numbers.
+        let s = largest_shift("EPSG:32632", "EPSG:2056", &[f("utm.las")]).unwrap();
+        assert!(s > 1000.0, "{s}");
+        assert_eq!(
+            largest_shift("EPSG:32632", "EPSG:4326", &[f("utm.las")]),
+            None
+        );
+        let w = conversion_words("EPSG:32632", "EPSG:2056", false, Some(s));
+        assert!(
+            w.contains("converted from") && w.contains("the largest shift"),
+            "{w}"
+        );
+        assert!(
+            w.contains("NOT ON THE SAFE SIDE where the datum needs a grid"),
+            "{w}"
+        );
+        let w = conversion_words("EPSG:32632", "EPSG:4326", true, None);
+        assert!(w.contains("exact to the millimetre"), "{w}");
+        // One datum (a WGS 84 project): converted, exact.
         let wgs = ProjectCrs {
             horizontal: "EPSG:4326".into(),
             vertical: None,
             vertical_name: String::new(),
         };
-        let e = run(&["utm.las"], &wgs, false).unwrap_err();
-        assert!(e.contains("tick Convert"), "{e}");
-        let c = run(&["utm.las"], &wgs, true).unwrap();
+        let c = run(&["utm.las"], &wgs, false).unwrap();
         assert_eq!(c.convert_from.as_deref(), Some("EPSG:32632"));
-        // Other heights: refused, never converted.
+        assert!(c.convert_exact);
+        // A system without a defined conversion: refused, said why.
+        let odd = ProjectCrs {
+            horizontal: "+proj=nonsense".into(),
+            vertical: None,
+            vertical_name: String::new(),
+        };
+        let e = run(&["utm.las"], &odd, false).unwrap_err();
+        assert!(
+            e.contains("no conversion") && e.contains("not imported"),
+            "{e}"
+        );
+        // Other heights: refused with the reason (no offline
+        // transformation; a height-reference model needed).
         let e = run(&["ellipsoidal.las"], &project(), true).unwrap_err();
-        assert!(e.contains("heights are never converted"), "{e}");
+        assert!(
+            e.contains("no transformation between the two height systems"),
+            "{e}"
+        );
+        assert!(e.contains("none is included"), "{e}");
         // A compound project system gives both parts.
         let p = ProjectCrs::of_line(None, "EPSG:2056+5728");
         assert_eq!(

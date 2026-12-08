@@ -67,6 +67,7 @@ Top to bottom, left to right.
 | | **angle** from straight down | ° | 0 – 180 | 0° hanging, 90° level, 180° straight up (a post). |
 | | **direction** in plan | ° | 0 – 360 | Clockwise seen from above, in the project's [angles](angles-around-structures.md). With the length and the angle it **places the wire point**. |
 | | **weight**, **wind area**, **compression** (no assembly) | N, m², N | 0 – 10⁶, 0 – 100, 0 – 10⁷ | Hang on the wire in the solve; the wind area takes the wind; the compression a post may take. |
+| | **ratings** | — | not stated, failing loads, design values | What its ratings (load, a post's cantilever and compression) are (`ratings`, version 37, 2026-12-08): failing loads are divided by the rule's strength factor in OHL-Design's [String checks](string-checks.md#what-is-assumed), design values compared as given; not stated: read as failing loads (its assembly's shown where it states none). |
 | | **Save to library**, **🗑** | — | — | Writes the string as an assembly of the insulator library; deletes it (its wire point with it when nothing else is on it). |
 | **Wire points** (a type) | position, strings, set, counterweight | m, —, —, N | counterweight 0 – 10⁶ | Placed by their string(s) (typed only for one no string reaches: fixed); the strings holding it and hanging from it; its set; a counterweight hung there. |
 | **Sets** | **set** | — | 1 – 99 999, unique on the structure | Where a wire is strung: its number (typed by you). On a structure (Apply), a set renumbered takes the sections and jumpers strung there along. |

@@ -56,6 +56,8 @@ pub struct Values {
     pub swings: [Option<f64>; 3],
     /// The strings to its wire point (2: a V's leg).
     pub legs: usize,
+    /// What its ratings are (decided 2026-12-08; none: not stated).
+    pub ratings: Option<ohl_structures::RatingKind>,
 }
 
 impl Values {
@@ -97,6 +99,7 @@ impl Values {
                 r.max_swing_along_deg,
             ],
             legs: resolved.strings_to(&r.wire).count(),
+            ratings: r.ratings,
         })
     }
 
@@ -134,6 +137,7 @@ impl Values {
                 l.max_swing_along_deg,
             ],
             legs: t.strings.iter().filter(|y| y.wire == x.wire).count(),
+            ratings: x.ratings,
         })
     }
 
@@ -161,6 +165,7 @@ impl Values {
                 l.max_swing_along_deg,
             ],
             legs,
+            ratings: a.ratings,
         })
     }
 
@@ -180,6 +185,7 @@ impl Values {
             && eqo(self.max_load, o.max_load)
             && (0..3).all(|k| eqo(self.swings[k], o.swings[k]))
             && self.legs == o.legs
+            && self.ratings == o.ratings
     }
 
     /// A readable label: kind, length, rating (`Suspension-3.500m-900N`,
@@ -231,6 +237,7 @@ impl Values {
             max_swing_along: deg(self.swings[2]),
             cantilever_load: None,
             compression_load: None,
+            ratings: self.ratings,
             volumes: Default::default(),
         }
     }
@@ -567,6 +574,7 @@ mod tests {
             max_load: None,
             swings: [None; 3],
             legs: 1,
+            ratings: None,
         }
     }
 
