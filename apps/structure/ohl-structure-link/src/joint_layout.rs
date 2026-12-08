@@ -5855,8 +5855,28 @@ fn plan_avoiding(
             // outer face (the first refusal said where this fails too).
             .or_else(|e| {
                 if off.is_some() && s.back_to_inner_face && no_gap {
-                    strip_with(j, a, host, s, edge, who, off, false, None, FLAT_OFF, true)
+                    strip_with(j, a, host, s, edge, who, off, false, None, FLAT_OFF, true, false)
                         .map_err(|_| e)
+                } else {
+                    Err(e)
+                }
+            })
+            // (O44 L34, question 66: traced) Neither flange nor the seat
+            // takes it as it lies: the bent plate with its far flat turned
+            // (question 59), on either flange (the first refusal said where
+            // this fails too). Tried last, so that an end the other flange
+            // takes (a plate bent by its few degrees) keeps that plate.
+            .or_else(|e| {
+                if off.is_some() && s.tilted_over_heel && no_gap {
+                    [false, true]
+                        .into_iter()
+                        .find_map(|other| {
+                            strip_with(
+                                j, a, host, s, edge, who, off, other, None, FLAT_OFF, false, true,
+                            )
+                            .ok()
+                        })
+                        .ok_or(e)
                 } else {
                     Err(e)
                 }
@@ -9813,14 +9833,18 @@ fn strip_of(
     flat_max: f64,
 ) -> Result<Strip, String> {
     strip_with(
-        j, a, host, s, edge, who, tilt, other, between, flat_max, false,
+        j, a, host, s, edge, who, tilt, other, between, flat_max, false, false,
     )
 }
 
 /// [`strip_of`]; `back_ok`: (O44 L34, question 58,
 /// [`LayoutSettings::back_to_inner_face`]) an end off the flange whose leg's
 /// back faces away from the outer face may be seated on the inner face —
-/// asked only after both flanges refused it as it lies.
+/// asked only after both flanges refused it as it lies; `turn_ok`: (O44
+/// L34, question 66, [`LayoutSettings::tilted_over_heel`]) an end a few
+/// degrees off leaving over the heel may go onto a bent plate whose far flat
+/// is turned — asked only after both flanges and the inner-face seat refused
+/// it as it lies.
 #[allow(clippy::too_many_arguments)]
 fn strip_with(
     j: &JointDetail,
@@ -9841,6 +9865,7 @@ fn strip_with(
     // flat (L34, [`LayoutSettings::pull_flat`]) that angle.
     flat_max: f64,
     back_ok: bool,
+    turn_ok: bool,
 ) -> Result<Strip, String> {
     let p = a.profile.as_ref().expect("checked");
     let g = p.angle.expect("checked");
@@ -9944,6 +9969,7 @@ fn strip_with(
     // onto: onto the bent plate with its far flat turned into its own
     // plane (the bend line along that member).
     let turned_over = leaves_over
+        && turn_ok
         && s.tilted_over_heel
         && s.bent_plates
         && host_angle.is_some()
