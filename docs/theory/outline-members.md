@@ -112,11 +112,14 @@ decides which members share a section; every member is checked with its
 own forces, and the joint fit's rule for pieces in line of different
 groups (a splice) is the sizer's as for any split group. The splice
 joint's own detail (its splice plates, its bolts) is Lay out joints' and
-the joint checks'. A "splice here" mark on a joint and the longest piece
-as a value of the detailing practice would each change a file format:
-open questions in the roadmap; until then the setting is
-`ohl-structure-size --create --longest-piece` (and the settings of
-`outline_members::create`), not yet in the window.
+the joint checks'. The longest piece is a setting
+(`ohl-structure-size --create --longest-piece`) and, since 2026-12-09
+(O49 question 11), a value of the detailing practice
+(`[layout_practice.sizing] longest_piece`, practice version 5, structure
+file version 38), which the window and the command line take where they
+give none of their own — the command line's wins. A "splice here" mark
+on a joint is not built (a joint field, a file format change: only if
+the longest piece is not enough).
 
 ## 3. The first choice
 
@@ -252,10 +255,10 @@ measured in the last run.
 | Starting share of A·f_y and the Euler load | 50 % | 10 %: 351 kg at the start, 129 kg at the end; 100 %: as the default (the slenderness governs there) | one first-order solve of every case, whatever its value |
 | Propose groups | on | off: 32 members each alone, 117 kg instead of 129 kg (9 groups) | off: 1.3 s instead of 0.8 s (more groups, three rounds instead of two) |
 | Sections given by hand: replace | none | a named group is sized too | a little more |
-| Section families per role | the library's equal angles | another shape or steel is chosen from | grows with the family's size |
+| Section families per role | the library's equal angles (a steel per class from the detailing practice where it gives one, since 2026-12-09) | another shape or steel is chosen from; the eight real towers' own steel per class gives the same members (one steel grade in every class) | grows with the family's size |
 | Target, joint-fit limits, rounds | 100 %, on, 10 | as in the member sizer (80 %: 136 kg instead of 129 kg) | as there |
 | Take-back (command line `--take-back`) | `bisection` | as in the [member sizer](member-sizing.md#the-take-back-o49-question-9): the eight real towers 2.3 to 5.7 % lighter than `whole` | 18 to 21 % more |
-| Longest piece of a leg (command line `--longest-piece`) | none | the eight real towers at 12 m: 2.2 to 2.3 % lighter, 29 more groups (below) | about the same |
+| Longest piece of a leg (command line `--longest-piece`, or the detailing practice's `longest_piece`) | none | the eight real towers at 12 m: 2.2 to 2.3 % lighter, 29 more groups (below) | about the same |
 
 **Measured on eight real lattice towers** (580 to 2 700 members each,
 17 175 in all; kept privately), their sections stripped to make outlines

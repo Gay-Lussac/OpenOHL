@@ -8830,6 +8830,16 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
   `structsize-007` (the take-back by hand, the lightest solving section
   by brute force) and `structsize-008` (the splice by hand). No core,
   interface or file format change.
+- [x] Part A's follow-ups (S), the decision of 2026-12-09. **Question
+  11 built 2026-12-09, in active development, not approved yet**: the
+  detailing practice's `[layout_practice.sizing] longest_piece` (1 to
+  30 m) and `[layout_practice.classes.<class>] steel` (`leg`, `bracing`,
+  `redundant`; `crossing` refused — the sizer sizes those members as
+  bracing), practice version 5 and structure file version 38, each
+  written only where given, no effect on Lay out joints; Create the
+  members from the outline takes them where its settings give none (the
+  command line and the window's family win), said; the Detailing
+  practice window's section 6, Member sizing.
 - [ ] Stage 3 (M): the joint layout's "bigger member" option calling the
   sizer for the member (one group, its joint's members' fit as the
   target). Part B of the goal.
@@ -8909,7 +8919,12 @@ same way.
    practice name the steel per role, so that a utility's practice file
    carries it.*
 
-**Open questions** (each with a recommendation; 2026-12-06):
+**Questions 11 and 12, answered** — Decision (2026-12-09): "Unless it's
+very critical go ahead with recommendations" (the standing direction,
+given 2026-11-18 and renewed 2026-12-06): each as recommended, and stage
+1c's question 6 (fix structsize-002's geometry) the same way (built or
+recorded in part A's follow-ups below and in the
+[decision log](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/development/decisions.md)).
 11. The longest piece and the steel per role as **values of the
    detailing practice** (question 4 and 10's recommendation) need the
    practice's format to rise: two optional keys, e.g.
