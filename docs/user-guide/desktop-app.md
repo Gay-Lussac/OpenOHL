@@ -15,7 +15,7 @@ cargo run --release -p ohl-app -- project.ohl          # with the project's poin
 cargo run --release -p ohl-app                         # the start page: File › New project, Open
 ```
 
-On macOS, double-click **Start OHL-Design.command** at the top of the source tree: it builds and starts the app on its start page (new project, open, the files opened recently). New to OpenOHL? The start page offers **New project from the starter template…** and **Open the example (copy)…**, and **Help › Start from scratch** will open the tutorial, which is not written yet (the entry is greyed out until it is; see [Starting from nothing](#starting-from-nothing)). Libraries given on the command line apply to the file given there only; files opened from the File menu use their own (a project's are kept in it).
+On macOS, double-click **Start OHL-Design.command** at the top of the source tree: it builds and starts the app on its start page (new project, open, the files opened recently). New to OpenOHL? The start page offers **New project from the starter template…** and **Open the example (copy)…**, and **Help › Start from scratch (tutorial)** opens [the tutorial](../tutorial/index.md) (see also [Starting from nothing](#starting-from-nothing)). Libraries given on the command line apply to the file given there only; files opened from the File menu use their own (a project's are kept in it).
 
 | Option | Meaning |
 |---|---|

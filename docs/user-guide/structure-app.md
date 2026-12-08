@@ -533,7 +533,7 @@ value dragged is one step). Nothing selected: a one-line hint. Its
 | Selected | Its fields |
 |---|---|
 | a **joint** | **x**, **y**, **z** (m); **kind** (auto / attach / support, as in [Joints](structure-body.md#joints)); **support** (— / pinned / fixed, as in [Supports](structure-design.md#supports)); **members** meeting it; **points linked** to it |
-| a **member** | **joints**, **length [m]**, **group**, **made by** (read only); **cross-section**, **kind** (as in [Member cross-sections](structure-design.md#member-cross-sections)); **k** (tick + 0.1–5, unticked: 1); **roll** (with a cross-section: degrees −180–180 turning it about its axis after its orientation, its analysis axes turning with it; **−90°**, **+90°**, **180°**, and **Lay flat** — the turn that lays its leg bolted flat on what it bolts onto); **design data** (`[member.design]`: effective length ratios, end eccentricity and restraint, leg slenderness, bolts, class, crossing partner — read by the capacity method; shown, edited in the file; *— (the method's assumptions)* when none) |
+| a **member** | **joints**, **length [m]**, **group**, **made by** (read only); **cross-section**, **kind** (as in [Member cross-sections](structure-design.md#member-cross-sections)); **k** (tick + 0.1–5, unticked: 1 — the buckling lengths then from what braces the member: [theory](../theory/asce10.md#buckling-lengths-from-what-braces-the-member)); **roll** (with a cross-section: degrees −180–180 turning it about its axis after its orientation, its analysis axes turning with it; **−90°**, **+90°**, **180°**, and **Lay flat** — the turn that lays its leg bolted flat on what it bolts onto); **design data** (`[member.design]`: effective length ratios, end eccentricity and restraint, leg slenderness, bolts, class, crossing partner — read by the capacity method; shown, edited in the file; *— (the method's assumptions)* when none) |
 | an **attachment point** | **x**, **y**, **z**; its **joint** and its offset x, y, z — the rigid link, with its length and moment arm; its **strings**; **Link to a joint…** (the Link tool on this point), **Unlink** (it keeps its place, linked to no joint) ([Attachment points, joints and the Link tool](structure-geometry.md#attachment-points-joints-and-the-link-tool)) |
 | a **wire point** | **x**, **y**, **z** (typed only when no string reaches it); the **length** of each string ending there (0.01–50 m, its assembly's when it has one); its **set**; its **counterweight [N]** (0–1 000 000) |
 | several of one kind | the coordinates they share (one that differs says *differ*) or, for members, their **cross-section** and **kind**: a change is written to each, one undo step |
@@ -591,7 +591,29 @@ point dragged in the view with the Move tool, is one step. Comments and the orde
 **Save** (⌘S, Ctrl+S) writes the file (and the typed loads beside it); **Save as…** (Shift+⌘S, Shift+Ctrl+S) another
 one, which is then the file edited. A file that does not read (the error
 is shown in red) is not saved. Closing the window with unsaved changes
-asks first: **Save and close**, **Close without saving** or **Cancel** (File › Quit, ⌘Q, the same). **File › Close** closes the structure and shows the start page again; with unsaved changes it is greyed out (save or undo them first).
+asks first ([Unsaved changes](#unsaved-changes)). **File › Close** closes the structure and shows the start page again; with unsaved changes it is greyed out (save or undo them first).
+
+### Unsaved changes
+
+**What it does**: asks before the window closes (its close button,
+File › Quit, ⌘Q) while the structure has changes not saved.
+**Unsaved changes: user guide ↗** opens this section.
+
+| Control | What it does |
+|---|---|
+| **Save and close** | saves the file as **Save** does, then closes; a file that does not save (the error shown in red in the window) stays open |
+| **Close without saving** | closes; the changes since the last save are lost |
+| **Cancel** (or the window's ×) | keeps the window open, nothing changed |
+
+### About OHL-Structure
+
+**What it does**: Help › About: the program's name and **version**, what
+it is (one structure file, `.ohls`, from level 1, the stick figure, to
+level 3, the full design, and level 4, the joint details; its loads and
+its finite-element results) and its licence — free software under the
+GNU Affero General Public License v3.0 or later. **About: user guide ↗**
+opens this section; Help › User guide opens the manual on this computer.
+Give the version when you report a problem. It has no setting.
 
 ## Libraries
 
