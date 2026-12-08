@@ -37,9 +37,10 @@ arrow (1.3.5, p. 5) and a legend of every colour, symbol and line type
 ([Sheet templates](../user-guide/sheet-templates.md)). It also asks that
 the profile show the **top conductor at its least sag and the lowest
 conductor at its largest sag** (2.2.2 a), p. 8): on the profile sheets
-that is two weather cases chosen by the user (**Weather cases per
-circuit**, **the other weather cases too**); nothing chooses them
-automatically.
+the preset **Plan submission** chooses those cases
+([The weather cases of a plan submission](#the-weather-cases-of-a-plan-submission));
+without it the cases are those chosen per circuit (**Weather cases per
+circuit**, **the other weather cases too**).
 
 ## Where a sheet ends
 
@@ -171,6 +172,68 @@ continuous drawing (no sheets) takes the height it needs.
 ![Three profile panels: everything fits; only the essentials fit with the structures' tops cut; the datum stepped at a structure with a double line](../images/theory/sheet-ranges.svg)
 
 *The three ways a sheet takes its height range, the vertical scale unchanged (schematic).*
+
+## The weather cases of a plan submission
+
+A plan submission's longitudinal profile shows the top conductor at its
+least sag and the lowest conductor at its largest sag (ESTI No. 235,
+2.2.2 a), p. 8). The preset **Plan submission** of the Profile sheets
+window ([page](../user-guide/profile-sheets.md#plan-submission)) chooses
+the case each wire is drawn in, once every weather case of the project
+is solved:
+
+1. **The wires of a span.** For each section and span, its height is the
+   mean height of its two clamps (in the first weather case without
+   wind, else the first case); the spans are grouped by their two
+   structures.
+2. **Top and lowest.** In each span the wires within 0.5 m of the
+   highest are its top wires, those within 0.5 m of the lowest its lowest
+   wires (the level tolerance of the lines under the lowest arm). Earth
+   wires count: the Swiss ordinance defines an earth wire as a conductor
+   connected to the earth (LeV, SR 734.31, Annex 1, 5, p. 44).
+3. **The sag** of a section in a case: the largest, over its spans and
+   the wind sides drawn, of the vertical distance from the chord between
+   the clamps to the wire — the ordinance's definition of a conductor's
+   sag (LeV, Annex 1, 20, p. 45).
+4. **The case.** A section that is a top wire of a span and the lowest of
+   none is drawn in the case of its least sag; every other section in the
+   case of its largest sag. Ties: the first case in the project's order.
+   The sheet's title says which cases were taken, e.g. *Plan submission:
+   the top wires at their least sag (case …), the lowest and the others at
+   their largest sag (case …)*.
+
+On the example line (`examples/synthetic-line`, five weather cases) the
+two phases of circuit 1 hang at one level and the branch is alone in its
+spans: no wire is above the lowest, and every wire is drawn at its
+largest sag, *max temperature*. With one phase raised 5 m it is the top
+wire and is drawn at its least sag, which there is *high wind* (600 Pa
+at 15 °C: blown out, its vertical sag is smaller than in still air at
+10 °C), the others at *max temperature* (the test
+`plan_submission_draws_the_top_wires_at_least_and_the_others_at_largest_sag`
+compares every case's sags by hand).
+
+- **Conservative — the wires between.** The directive asks for the top
+  and the lowest conductor only; the wires between are drawn at their
+  largest sag too (as low as they hang), not in the case shown.
+- **Conservative — a wire alone or both top and lowest.** A wire alone in
+  its span, or lowest in one span and top in another, is drawn at its
+  largest sag: the ground clearance is what the profile is read for; its
+  least sag is not drawn.
+- **Simplification — every case compared, wind included.** A wire blown
+  out has a smaller vertical sag, so the least sag can come from a windy
+  case: the top wire is then drawn where it hangs highest among all the
+  cases, which is what the least sag shows.
+- **NOT ON THE SAFE SIDE — one case per section.** What is left out: each
+  section takes one case for all its spans, the case of its spans'
+  largest (least) sag; with finite elements, flexible structures or
+  shared strings a span can reach its own largest sag in another case.
+  Why it can be unsafe: a lowest wire can then be drawn a little higher
+  in that span than it can hang, and a ground clearance read off the
+  profile be too large (in a ruling-span section every span's sag changes
+  alike between cases, so the case is the same). What makes it safe: a
+  drawing is no check — Vertical and Radial clearances check every span in
+  every case asked for ([Clearances](clearances.md)), and **the other
+  weather cases too** draws every case dashed.
 
 ## Lines below the lowest conductor
 
@@ -370,7 +433,10 @@ touch), ⏮ ⏭ to the structure before or after.
 height, the **height above the ground** — the ground surface cut by the
 plane, else, without a surface, the lowest LiDAR ground-class point of
 every 0.5 m across the slab (broken where 2 m have none) — and the
-**distance in the plane to the nearest wire crossing it**.
+**distance in the plane to the nearest wire crossing it**, written *… m
+to the axis of circuit phase*. Hovering the readout says that it is for
+looking, not a clearance, that the clearances are the checks' and, on a
+LiDAR ground, that the ground is its lowest points.
 
 - **NOT ON THE SAFE SIDE — the readouts as clearances.** What is left
   out: the distance is to the wire's axis where it crosses the plane, its
@@ -386,8 +452,9 @@ every 0.5 m across the slab (broken where 2 m have none) — and the
   [Radial](../user-guide/radial-clearances.md),
   [Wire clearances](../user-guide/wire-clearances.md)) measure to the
   wire's surface along the whole span, and the ground used is named in
-  the readout ("the ground surface (…)", or "the LiDAR ground (lowest
-  point every 0.5 m)").
+  the panel's header ("the ground surface (…)", or "the LiDAR ground
+  (lowest point every 0.5 m)"); the readout says *to the axis of …* and
+  its hover text says all this where the number is read.
 
 ## Sources
 
@@ -399,6 +466,10 @@ every 0.5 m across the slab (broken where 2 m have none) — and the
   (longitudinal profiles 1:500 to 1:2000 along and 1:200 to 1:500 in
   height, the top conductor at its least and the lowest at its largest
   sag, p. 8).
+- LeV, *Verordnung über elektrische Leitungen* (SR 734.31, version of
+  2025-08-01), Annex 1: 5 (an earth wire, a conductor connected to the
+  earth, p. 44), 20 (a conductor's sag, measured vertically from the
+  chord between its attachments, p. 45).
 - The rest of this page is geometry of OpenOHL's own (projection on the
   centreline, clipping to a box, the sheet breaks and the frames); no
   standard prescribes it.

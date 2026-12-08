@@ -8,6 +8,93 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-08 (built: the network windows' questions of the help review, as recommended; O17)
+
+- **Decision (2026-12-07):** "go ahead with recommendations" — on
+  questions V1-1 to V1-4 of the
+  [help review](help-review-2026-12-06.md#from-the-network-windows-batch-v1),
+  each built as recommended (2026-12-08; roadmap O17):
+  1. **Hosting stops only when asked (V1-1).** While OHL-Design hosts a
+     project, File › Stop hosting, Open, Close, New project, the
+     example, Quit (also the window's ✕) and joining another server
+     open the **Stop hosting** window first: what stops it, that every
+     user connected is let go and an edit of theirs the server has not
+     confirmed is lost, and who is connected (*NAME (role)*), as
+     OHL-Server's *Stop the server* asks. Escape, Cancel and ✕ keep
+     hosting; unsaved changes are asked about first, then this
+     ([user guide](../user-guide/server.md#the-stop-hosting-window)).
+  2. **The Roles page on a network (V1-2).** Joined to a network, it
+     says that the network's rights decide, hides the project file's
+     three roles and lists the user's own assignments and groups as the
+     server tells them: a new question of the protocol, `my_rights`
+     (any user of a network, about themselves only; additive, admin
+     messages version 3 — an older server is said). A deny of a role
+     holding *see* is counted, never described (its scope would name
+     what the user may not see)
+     ([user guide](../user-guide/server.md#the-roles-page)).
+  3. **A joined copy is kept before a join replaces it (V1-3).** Beside
+     each joined copy (File › Join a server; Join a network, per line)
+     a note of what it held when the server last gave it (its last log
+     entry, revisions, branches and tags), written when the join is done
+     and when the copy is closed while joined. A copy holding more (work
+     done in it offline), or with no note, or unreadable, is copied
+     beside it as `NAME-kept-YYYY-MM-DD-HHMMSS.ohl` before it is
+     replaced, said in the status line, on the People page and in the
+     program's log; never deleted by OpenOHL. When that copy cannot be
+     written, nothing is joined
+     ([user guide](../user-guide/server.md#a-joined-copy-kept-before-it-is-replaced)).
+  4. **The Working set window's note (V1-4)** says what is and is not
+     checked: the check windows here run on the working set and do not
+     pull in neighbours beyond it (NOT ALL CHECKED, said); the network's
+     own checks, asked of its server, do.
+  Tests: `tests::network_windows::hosting_stops_only_when_asked_and_offline_work_is_kept`,
+  `joined_copy::tests::dated_names_never_overwrite`, the Roles page in
+  `tests::network::offline_working_set_window_on_a_local_network` and
+  the server's answer in `rights_tests::grants_denies_and_groups_while_connected`.
+
+## 2026-12-07 (built: the drawing windows' questions of the help review, as recommended; U17)
+
+- **Decision (2026-12-07):** "go ahead with recommendations" — on
+  questions 24–29 of the
+  [help review](help-review-2026-12-06.md#from-the-drawing-windows-batch-d5b),
+  each built as recommended (2026-12-07; roadmap U17):
+  1. **The cross-section's readouts (24, safe side).** The distance to a
+     wire reads *… m to the axis of circuit phase*; hovering the readout
+     says it is for looking, not a clearance (the radius and a bundle's
+     spread not deducted, a wire nearer just off the plane not counted),
+     that the clearances are those of Checks › Ground clearances ›
+     Vertical clearances and Radial clearances and of Checks › Wire
+     clearances, and, on a LiDAR ground, that the ground is the lowest
+     point of every 0.5 m across (`xsection::Readout::text`,
+     `xsection::readout_hover`). Test:
+     `xsection_tests::the_readout_says_the_axis_and_points_to_the_checks`.
+  2. **The Phase plan window's intro (25)** describes the tracks and
+     columns the drawing has.
+  3. **The Plan set window's intro (26)** says a set is the full
+     submission: its route and situation plans always draw the project's
+     drawings, the orthophotos and the corridor (the plan windows' *Under
+     it* ticks not read; kept so).
+  4. **The optimised paper's note (27)** names the ranking's steps in
+     `ohl_drawing::paper`'s order: the fewest warnings, the least empty
+     paper in the panels, the least paper, the fewest sheets (then the
+     smallest largest sheet).
+  5. **The hover text of the lines below the lowest conductor (28)**
+     without its run of spaces.
+  6. **The preset *Plan submission* (29)** in the Profile sheets' weather
+     cases per circuit: a plan submission's profile shows the top
+     conductor at its least sag and the lowest at its largest (ESTI No.
+     235, 2.2.2 a), p. 8). In each span the wires within 0.5 m of the
+     highest are its top wires (earth wires count), within 0.5 m of the
+     lowest its lowest; a top wire (lowest in no span) is drawn in the
+     case of its least sag, every other wire in that of its largest, all
+     the project's cases compared (each solved first, the export waiting);
+     the sheet's title says which cases (`drawings::plan_submission`,
+     `SheetChoice::plan_submission`, kept with the drawing settings). The
+     route, situation and phase plans keep the cases per circuit; not on
+     the command line yet. Test:
+     `tests::types_drawings::plan_submission_draws_the_top_wires_at_least_and_the_others_at_largest_sag`.
+     ([theory](../theory/drawings.md#the-weather-cases-of-a-plan-submission))
+
 ## 2026-12-07 (built: the help review's follow-ups — the measuring tools' and the thermal window's ground, the tables' questions 18–23, the drawings' labels; U14, U16)
 
 - **Decision (2026-12-07):** "go ahead with recommendations" — each

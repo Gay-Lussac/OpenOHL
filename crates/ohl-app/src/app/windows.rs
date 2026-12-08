@@ -460,6 +460,13 @@ pub(super) fn edit_keys(ctx: &egui::Context, r: &mut Ready) {
     }
 }
 
+/// The first steps window's section of the manual.
+pub const FIRST_STEPS_HELP: (&str, &str) =
+    ("user-guide/project-windows", "new-project-first-steps");
+
+/// The Controls windows' section of the manual.
+pub const CONTROLS_HELP: (&str, &str) = ("user-guide/desktop-app", "the-controls-windows");
+
 /// The tool windows: hotbar, inventory, Go to, Move structure, the
 /// editor, the confirmation of a deletion.
 /// A new project's first steps: 1. its route, 2. its alignment (the New
@@ -474,6 +481,7 @@ pub(super) fn first_steps_window(ctx: &egui::Context, r: &mut Ready) {
         .collapsible(false)
         .resizable(false)
         .show(ctx, |ui| {
+            crate::help::guide_button(ui, "New project: first steps", FIRST_STEPS_HELP);
             ui.label(egui::RichText::new("1. The route").strong());
             ui.label(
                 egui::RichText::new(
@@ -1331,6 +1339,7 @@ pub(super) fn controls_window(ctx: &egui::Context, r: &mut Ready) {
         .collapsible(false)
         .resizable(false)
         .show(ctx, |ui| {
+            crate::help::guide_button(ui, "Controls", CONTROLS_HELP);
             let clicks = crate::controls::click_rows();
             let select_double = "double-click (Select held)";
             // The 2D views' drags by the scheme chosen (the 3D page).

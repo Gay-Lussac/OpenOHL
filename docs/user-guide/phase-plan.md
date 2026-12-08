@@ -103,9 +103,6 @@ plans of several alignments are not offered on the command line.
 
 ## What is not there yet
 
-- The window's intro line still describes an earlier form of the plan
-  (each structure's figure seen along the line, "arrangement unchanged"
-  between); the drawing is the tracks and columns described here.
 - Fixed papers only, landscape only.
 - Jumpers are not drawn; a circuit's colour is the line's, not chosen
   here.

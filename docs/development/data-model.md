@@ -4106,7 +4106,7 @@ once, the server logs who changed which key).
 
 Since 2026-11-10 `sheet` also holds `profile_lines` (`corridor`, `distance`, `lowest_arm`; none: the template's), `profile_distance` (m; none: the template's, else 10) and `profile_circuits` (circuit names; none: the template's, else every circuit with a system) — each left out when none, so older settings read and write the same. Since 2026-11-11 `sheet` also holds `name` (the name the files take in place of the route's; left out when empty); `ohl_drawing::export::Export` has `name` for it and `export::named` composes it with a route's or plan's own name when several are written.
 
-`app.drawings.<project line>`: the drawing export settings of that project line as JSON (`ohl_app::drawings::DrawingSettings`: `formats` (names), `page` ("" or A0–A4; since 2026-10-22 any standard paper size of `ohl_drawing::paper::PAPER_SIZES`, `WIDTHxHEIGHT`, or `"optimised"`), `paper_sizes` (the sizes ticked, names; 2026-10-22), `mixed_sizes`, `same_paper`, `paper_orientation` (`both`, `landscape`, `portrait`), `hscale`, `vscale`, `range`, `from`, `to`, `profile_only`, `clearance`, `all_cases`, `dpi`, `line_width` (m, also the Profile page's), `break_clearance` (mm), `elevations` ("off", "above" or "below"), `elevation_offset` (mm on paper), `elevation_rotation` (degrees), `preview`; since 2026-10-20 `side_offsets` (m), `plan_scale`, `logos` (`[{file, width}]`), `clearance_rule` (the clearance line from the ground rule), `markers`, `page` may be `"template"`, and `sheet` (`ohl_app::sheet_ui::SheetChoice`: `template` (choice key), `portrait`, `fields` (`values`, `per_sheet`, `revisions`), `versions` (`[{line, role, label}]`), `role`, `corridor`, `conductor_clearance`, `bands`, `elevation_scale`, `elevation_labels`, since 2026-10-22 `elevation_stick` (none: the template's) — labels `dimensions` and `arm_heights` too; since 2026-10-23 `circuit_cases`: per circuit key — a system's name, "" for the earth wires — `{drawn, stringing}`, each a case's name or none; `lidar_classes` (codes, comma separated; none: the template's), `background_drawings`, `background_photo` (the drawings and orthophotos under the plan; 2026-10-23), `key_map_drawings`, `key_map_photo` (under the key map; 2026-10-23) — each on, off or none: the template's); missing fields and values out of range take the defaults; absent: the defaults).
+`app.drawings.<project line>`: the drawing export settings of that project line as JSON (`ohl_app::drawings::DrawingSettings`: `formats` (names), `page` ("" or A0–A4; since 2026-10-22 any standard paper size of `ohl_drawing::paper::PAPER_SIZES`, `WIDTHxHEIGHT`, or `"optimised"`), `paper_sizes` (the sizes ticked, names; 2026-10-22), `mixed_sizes`, `same_paper`, `paper_orientation` (`both`, `landscape`, `portrait`), `hscale`, `vscale`, `range`, `from`, `to`, `profile_only`, `clearance`, `all_cases`, `dpi`, `line_width` (m, also the Profile page's), `break_clearance` (mm), `elevations` ("off", "above" or "below"), `elevation_offset` (mm on paper), `elevation_rotation` (degrees), `preview`; since 2026-10-20 `side_offsets` (m), `plan_scale`, `logos` (`[{file, width}]`), `clearance_rule` (the clearance line from the ground rule), `markers`, `page` may be `"template"`, and `sheet` (`ohl_app::sheet_ui::SheetChoice`: `template` (choice key), `portrait`, `fields` (`values`, `per_sheet`, `revisions`), `versions` (`[{line, role, label}]`), `role`, `corridor`, `conductor_clearance`, `bands`, `elevation_scale`, `elevation_labels`, since 2026-10-22 `elevation_stick` (none: the template's) — labels `dimensions` and `arm_heights` too; since 2026-10-23 `circuit_cases`: per circuit key — a system's name, "" for the earth wires — `{drawn, stringing}`, each a case's name or none; `lidar_classes` (codes, comma separated; none: the template's), `background_drawings`, `background_photo` (the drawings and orthophotos under the plan; 2026-10-23), `key_map_drawings`, `key_map_photo` (under the key map; 2026-10-23) — each on, off or none: the template's), since 2026-12-07 `plan_submission` (the preset *Plan submission* of the drawn weather cases, `drawings::plan_submission`; written only when on); missing fields and values out of range take the defaults; absent: the defaults).
 
 #### The objects of a project line (`model_object`)
 
@@ -5399,6 +5399,27 @@ fetched, imported, cancelled or the connection ends. The audit is read
 by `ohl_store_pg::Network::audit_page` (`AuditQuery`); a region scope's
 edges may not cross (`ohl_session::rights::region_self_crosses`, in
 `Scope::check`). No schema change; the desktop `.ohl` format unchanged.
+
+**A user's own rights** (2026-12-08, the help review's V1-2; additive,
+protocol 3 kept; admin messages **version 3**): any user of a network
+asks about themselves — no admin question, no audit row.
+
+| Message | Fields | Meaning |
+|---|---|---|
+| client `my_rights` | — | the user's own assignments and groups (OHL-Design's Roles page on a network; sent only to a server whose `network` says `admin` ≥ 3); paced with the working set questions |
+| server `my_rights` | `user`, `groups`, `network_admin`, `active`, `assignments` (words: `#N user:NAME is ROLE on SCOPE`, the user's own and their groups', in order), `hidden_denies` | the answer (`ohl_server::MyRights`); a deny of a role holding *see* (or of everything) is counted in `hidden_denies`, never described — its scope would name what the user may not see. A file server answers with a notice |
+
+**The note beside a joined copy** (2026-12-08, V1-3; OHL-Design's own,
+no project format change): `NAME.ohl.joined` beside each copy in the
+folder of joined projects (`remote::joined_file`,
+`network_window::replica_file`), JSON `{"seq", "revisions", "refs"}` —
+the copy's last log entry and its numbers of revisions and of branches
+and tags when the server last gave it (`joined_copy::Held`), written
+after a join and when the copy is closed while joined. Before a join
+replaces the copy, one that differs from its note, has none or cannot be
+read is copied beside it as `NAME-kept-YYYY-MM-DD-HHMMSS.ohl` (UTC;
+`-2` … when taken; `joined_copy::keep_before_join`); OpenOHL never
+deletes it.
 
 ## What a plugin sees
 

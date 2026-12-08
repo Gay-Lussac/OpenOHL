@@ -46,6 +46,8 @@ weather cases, each with its own template and route
 Each route chosen in **Route** is drawn on sheets of its own, in its own
 files. The wires are drawn in the weather case of each circuit (**Weather
 cases per circuit**, else the template's `[cases]`, else the case shown),
+or as a plan submission asks with the preset **Plan submission** (the top
+wires at their least sag, the others at their largest),
 solid; with **the other weather cases too**, every other case dashed. A
 case not solved yet is solved while the window is open, and the export
 waits for it (with every weather case ticked: all of them, the message
@@ -146,7 +148,7 @@ computed number changes with them.
 | with optimised: orientation | landscape or portrait | **landscape or portrait**, **landscape only**, **portrait only**: the orientations tried. Both: also a layout with each sheet turned as suits it. | [The paper](../theory/drawings.md#the-paper-of-the-sheets) |
 | with optimised: **different sizes allowed** | off | A route's sheets may take different sizes of one standard (e.g. A3 and A4), to use less paper. More candidates. | [The paper](../theory/drawings.md#the-paper-of-the-sheets) |
 | with optimised: **same paper on every route** | off | One paper for every route (only with *every route* and more than one route; greyed otherwise). | [The paper](../theory/drawings.md#the-paper-of-the-sheets) |
-| with optimised: **Compare sizes** / **Hide** | — | Lists every candidate for the first route drawn, best first (its warnings, paper and how full its sheets are), in a box that scrolls. The note above it says how the choice is made. | [The paper](../theory/drawings.md#the-paper-of-the-sheets) |
+| with optimised: **Compare sizes** / **Hide** | — | Lists every candidate for the first route drawn, best first (its warnings, paper and how full its sheets are), in a box that scrolls. The note above it names the ranking's steps in order: the fewest warnings, the least empty paper in the panels, the least paper, the fewest sheets (then the smallest largest sheet). | [The paper](../theory/drawings.md#the-paper-of-the-sheets) |
 | **Paper sizes (n ticked)** (folded) | ISO A0–A4 ticked | A tick per size, by standard (ISO A with the long A sizes, ISO B, ANSI, ARCH): the sizes offered in **Paper** and those the optimiser may choose from. | [Paper size and orientation](drawings.md#paper-size-and-orientation) |
 | **Scale** horizontal 1: | 2000 (10 to 100 000) | Along the route, plan and profile. A larger number: more route per sheet, fewer sheets, everything smaller. | [Scales](../theory/drawings.md#scales-and-what-a-submission-asks) |
 | **Scale** vertical 1: | 200 (10 to 100 000) | The profile's heights. Its ratio to the horizontal scale is the exaggeration (10 × by default). A larger number: a flatter profile, fewer datum steps. | [Height range](../theory/drawings.md#the-profiles-height-range-on-a-sheet) |
@@ -194,8 +196,46 @@ which are missing): a text field, or for a value per sheet a row per
 sheet (**sheet** n, its text, **×**) and **+ a sheet's value**. Empty
 template: *The template asks for no values.*
 
-**Weather cases per circuit (drawn, stringing tension)** — a row per
-circuit (and **earth wires**), two choices each:
+**Weather cases per circuit (drawn, stringing tension)** — first the
+preset, then a row per circuit (and **earth wires**), two choices each.
+
+<a id="plan-submission"></a>
+**Plan submission: the top wires at their least sag, the others at their
+largest** (off) — the weather cases a plan submission's longitudinal
+profile asks for: the top conductor at its least sag and the lowest
+conductor at its largest (ESTI No. 235, 2.2.2 a)). Ticked, OpenOHL
+chooses the drawn case of every wire itself, from all the project's
+weather cases:
+
+1. In each span the wires within 0.5 m of the highest are its **top
+   wires** (the earth wires count), those within 0.5 m of the lowest its
+   **lowest wires**.
+2. A top wire (and the lowest of no span) is drawn in the weather case of
+   its **least sag**; every other wire — the lowest, those between, a wire
+   alone in its span — in the case of its **largest sag**, each section by
+   its spans' largest sag, both wind sides.
+3. Every weather case is solved first, in the background while the window
+   is open: under the tick the window says how many are still to solve,
+   then what was chosen, e.g. *Plan submission: the top wires at their
+   least sag (case high wind), the lowest and the others at their largest
+   sag (case max temperature)*; the **Drawn** column shows each circuit's
+   chosen cases and cannot be changed while the preset is on. The export
+   and the preview wait until every case is solved.
+4. **On the sheet** the same sentence is the title's third line.
+
+![The weather cases per circuit with Plan submission ticked on the example line: under the tick what it took, every wire at its largest sag (case max temperature; no wire above the lowest), and the Drawn column showing Plan submission: max temperature for each circuit](../images/plans/profile-sheets-plan-submission.png)
+
+*Plan submission ticked on the example line, every case solved.*
+
+What changes: only the case each wire is drawn in (solid) — the top wires
+higher, the others lower than in a cold case; the dashed other cases and
+the stringing band are as without it. The preset is the profile's: the
+route, situation and phase plans keep the cases per circuit. Kept with
+the project's drawing settings. How the cases are chosen and what is left
+out: [theory](../theory/drawings.md#the-weather-cases-of-a-plan-submission).
+On the example line the two phases of circuit 1 hang at one level and the
+branch alone in its spans, so no wire is above the lowest: *every wire at
+its largest sag (case max temperature; no wire above the lowest)*.
 
 | Column | Default | What it does |
 |---|---|---|

@@ -155,8 +155,11 @@ pub fn results_area<R>(ui: &mut egui::Ui, id: &str, add: impl FnOnce(&mut egui::
 // ------------------------------------------------------------ the setup
 
 /// A numbered part of the setup ("1 What it checks", "2 Scope",
-/// "3 Rules"; *Model* is [`model_section`]): its heading, with the user guide's button
-/// when `anchor` is given; the anchor when that is clicked.
+/// "3 Rules"; *Model* is [`model_section`]): its heading, with the user
+/// guide's button — **`title`: user guide ↗**, titled as the windows'
+/// [`crate::help::guide_button`] (the help review, 2026-12-06) — when
+/// `anchor` is given; the anchor when that is clicked (the window opens
+/// its page there and says so in its status line).
 pub fn section(
     ui: &mut egui::Ui,
     number: usize,
@@ -187,7 +190,7 @@ pub fn section_help(
         }
         if let Some(a) = anchor
             && ui
-                .small_button("user guide ↗")
+                .small_button(guide_label(title))
                 .on_hover_text(format!("Help › User guide: {title} (and its theory)"))
                 .clicked()
         {
@@ -195,6 +198,12 @@ pub fn section_help(
         }
     });
     out
+}
+
+/// The label of a setup section's user guide button: **`title`: user
+/// guide ↗** ([`section_help`]).
+pub fn guide_label(title: &str) -> String {
+    format!("{title}: user guide ↗")
 }
 
 /// *How it is computed*, folded under *What it checks*: `text` (the
