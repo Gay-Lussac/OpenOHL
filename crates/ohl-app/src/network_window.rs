@@ -527,12 +527,10 @@ impl JoinNetworkWindow {
             }
         }
         if let Some(rx) = &self.opening {
-            while let Ok(e) = rx.try_recv() {
-                match e {
-                    JoinEvent::Progress(p) => self.progress = Some(p),
-                    JoinEvent::Done(Ok(j)) => joined = Some(j),
-                    JoinEvent::Done(Err(e)) => self.error = Some(e),
-                }
+            match crate::remote::join_events(rx, &mut self.progress) {
+                Some(Ok(j)) => joined = Some(j),
+                Some(Err(e)) => self.error = Some(e),
+                None => {}
             }
             if joined.is_some() || self.error.is_some() {
                 self.opening = None;
