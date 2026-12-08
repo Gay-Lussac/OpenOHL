@@ -1208,6 +1208,11 @@ impl App {
                 .open(&mut open)
                 .default_width(640.0)
                 .show(ctx, |ui| {
+                    crate::help::guide_button(
+                        ui,
+                        "Project created",
+                        crate::files::FROM_ANOTHER_PROGRAM_HELP,
+                    );
                     ui.label(format!(
                         "{} — what was read, left out or assumed:",
                         file.display()
@@ -1372,6 +1377,19 @@ impl App {
     #[cfg(test)]
     pub fn new_project_for_test(&mut self) -> &mut Option<crate::files::NewProject> {
         &mut self.new_project
+    }
+
+    /// Asks whether to drop the changes not saved before `action`, as
+    /// the File menu does (tests: the Unsaved changes window).
+    #[cfg(test)]
+    pub fn confirm_discard_for_test(&mut self, action: crate::files::FileAction) {
+        self.confirm_discard = Some(action);
+    }
+
+    /// Opens Customize the quick bar, as its ⚙ does (tests).
+    #[cfg(test)]
+    pub fn customize_for_test(&mut self) {
+        self.customize = true;
     }
 
     /// Why loading failed, if it did (tests).
@@ -2962,7 +2980,14 @@ impl App {
             egui::Window::new("Customize the quick bar")
                 .open(&mut open)
                 .collapsible(false)
-                .show(ui.ctx(), |ui| self.quickbar.customize_ui(ui));
+                .show(ui.ctx(), |ui| {
+                    crate::help::guide_button(
+                        ui,
+                        "Customize the quick bar",
+                        crate::menu::CUSTOMIZE_HELP,
+                    );
+                    self.quickbar.customize_ui(ui);
+                });
             self.customize = open;
         }
     }
@@ -3054,6 +3079,7 @@ impl App {
                 .collapsible(false)
                 .resizable(false)
                 .show(ctx, |ui| {
+                    crate::help::guide_button(ui, "Unsaved changes", crate::files::UNSAVED_HELP);
                     ui.label("These changes are not saved:");
                     for l in &lost {
                         ui.label(format!("• {l}"));

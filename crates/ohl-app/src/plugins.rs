@@ -385,6 +385,17 @@ pub struct FormatWindow {
     pub error: Option<String>,
 }
 
+/// The Plugin manager window's section of the manual (and of its Remove
+/// the plugin? and Allow …? questions).
+pub const MANAGER_HELP: (&str, &str) = ("user-guide/desktop-app", "the-plugin-manager-window");
+
+/// The section of the manual of File › Import › Into the line… and
+/// File › Export › The line….
+pub const FORMAT_HELP: (&str, &str) = (
+    "user-guide/import-export",
+    "the-import-into-the-line-and-export-windows",
+);
+
 /// The plugin manager's state (remembered: the folders added, the plugins
 /// turned off — in the settings file shared with OHL-Structure,
 /// [`ohl_plugins::PluginSettings`], in the user's plugin directory).
@@ -887,6 +898,8 @@ impl Plugins {
     }
 
     /// The manager window.
+    ///
+    /// Its section of the manual: [`MANAGER_HELP`].
     pub fn manager_ui(&mut self, ctx: &egui::Context) {
         if !self.open {
             return;
@@ -901,6 +914,7 @@ impl Plugins {
             .open(&mut open)
             .default_width(900.0)
             .show(ctx, |ui| {
+                crate::help::guide_button(ui, "Plugin manager", MANAGER_HELP);
                 ui.label(
                     egui::RichText::new(format!(
                         "Plugins add file formats (WebAssembly, sandboxed: no files, no network) \
@@ -1148,6 +1162,7 @@ impl Plugins {
                 .collapsible(false)
                 .resizable(false)
                 .show(ctx, |ui| {
+                    crate::help::guide_button(ui, "Remove the plugin", MANAGER_HELP);
                     ui.label(format!("Delete {} and everything in it?", dir.display()));
                     ui.horizontal(|ui| {
                         if ui.button("Remove").clicked() {
@@ -1182,6 +1197,7 @@ impl Plugins {
             .collapsible(false)
             .resizable(false)
             .show(ctx, |ui| {
+                crate::help::guide_button(ui, "Allow the plugin", MANAGER_HELP);
                 ui.label(format!("{key} {}.", asked.describe()));
                 if asked.unsandboxed {
                     ui.label(
@@ -1316,6 +1332,7 @@ impl Plugins {
             .collapsible(false)
             .default_width(520.0)
             .show(ctx, |ui| {
+                crate::help::guide_button(ui, title, FORMAT_HELP);
                 if self.formats.is_none() {
                     ui.horizontal(|ui| {
                         ui.spinner();
