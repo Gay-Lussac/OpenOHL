@@ -4,8 +4,11 @@
 
 //! The panels' and the New structure window's **user guide ↗** (help
 //! review 2026-12-06, batch S1: the Geometry, Body and Design panels, the
-//! To do list, the Inspector): every one opens a section of the manual
-//! that exists, for the table it shows; a click opens it. With
+//! To do list, the Inspector; batch S2: Joint details, Member details,
+//! the Detail view, the Loads panels and windows, FE results, Libraries,
+//! the Plugin manager, Load cases from a design code, Export options):
+//! every one opens a section of the manual that exists, for the table it
+//! shows; a click opens it. With
 //! `OHL_RENDER_PNG` set, the panels are rendered for the user guide
 //! (`structure-<name>.png`, made as `USER=tester`), with the controls
 //! the rendered panel has listed beside each (`<name>.controls.txt`: the
@@ -366,4 +369,353 @@ fn used(h: &Harness<'static, StructureApp>) -> egui::Rect {
         all.min,
         egui::pos2(all.right(), (bottom + 12.0).min(all.bottom())),
     )
+}
+
+/// The windows of batch S2 with a user guide ↗ of their own (not a
+/// panel's): each opens a section that exists; every panel of the Loads
+/// and Results menus, Joint and Member details, the Detail view and the
+/// Libraries has its own.
+#[test]
+fn the_s2_windows_open_their_sections() {
+    for (page, anchor) in [
+        crate::load_cases_tab::STORE_GUIDE,
+        crate::plugins_ui::MANAGER_GUIDE,
+        crate::plugins_ui::CODE_GUIDE,
+        crate::export_menu::OPTIONS_GUIDE,
+    ] {
+        assert!(
+            ohl_ui::tool_window::has_heading(&read(page), anchor),
+            "{page}#{anchor}"
+        );
+    }
+    for p in [
+        Panel::LoadRecipes,
+        Panel::LoadTable,
+        Panel::InTheLine,
+        Panel::Results,
+        Panel::JointDetails,
+        Panel::MemberDetails,
+        Panel::JointView,
+        Panel::Libraries,
+    ] {
+        assert!(p.guide(None).is_some(), "{p:?}");
+    }
+}
+
+/// The window `title` (its largest node of that name), a margin round it.
+fn window_rect(h: &Harness<'static, StructureApp>, title: &str) -> Option<egui::Rect> {
+    h.query_all_by_label_contains(title)
+        .filter(|n| n.accesskit_node().bounding_box().is_some())
+        .map(|n| n.rect())
+        .max_by(|a, b| a.area().total_cmp(&b.area()))
+        .map(|r| r.expand(6.0))
+}
+
+/// A panel opened as a window over the panels (the Loads panels): its
+/// tabs, then down to its last widget, at the window's width (at a harness
+/// 1500 points wide).
+fn floating_panel(h: &Harness<'static, StructureApp>, title: &str) -> egui::Rect {
+    let b = h.get_by_label(&format!("{title}: user guide ↗")).rect();
+    let window = egui::Rect::from_min_size(
+        egui::pos2(b.left() - 10.0, b.top() - 36.0),
+        egui::vec2(975.0, 758.0),
+    );
+    let bottom = h
+        .root()
+        .children_recursive()
+        .filter(|n| n.accesskit_node().bounding_box().is_some())
+        .map(|n| n.rect())
+        .filter(|r| r.is_positive() && r.height() < 60.0 && window.contains_rect(*r))
+        .map(|r| r.bottom())
+        .fold(b.bottom(), f32::max);
+    egui::Rect::from_min_max(
+        window.min,
+        egui::pos2(window.right(), (bottom + 12.0).min(window.bottom())),
+    )
+}
+
+/// Clicks the window's **`title`: user guide ↗** and checks it opened
+/// `guide`.
+fn click_guide(h: &mut Harness<'static, StructureApp>, title: &str, guide: (&str, &str)) {
+    h.get_by_label(&format!("{title}: user guide ↗")).click();
+    h.run();
+    assert_eq!(
+        crate::help::guide_outcome(&h.ctx, title),
+        Some(Ok(format!("{}#{}", guide.0, guide.1))),
+        "{title}"
+    );
+}
+
+/// The right pane (the views) beside the left one.
+fn right_pane(h: &Harness<'static, StructureApp>) -> egui::Rect {
+    let all = h.ctx.content_rect();
+    egui::Rect::from_min_max(
+        egui::pos2(
+            all.left() + all.width() * crate::layout::LEFT_SHARE - 4.0,
+            all.top(),
+        ),
+        all.max,
+    )
+}
+
+/// A harness `width` × `height` on `path`, started as `app` says.
+fn harness_with(
+    path: &Path,
+    width: f32,
+    height: f32,
+    app: impl FnOnce(&mut StructureApp) + 'static,
+) -> Harness<'static, StructureApp> {
+    let gpu = ohl_render::headless_device().is_ok();
+    let mut builder = Harness::builder()
+        .with_size(egui::vec2(width, height))
+        .with_max_steps(8);
+    if gpu {
+        builder = builder.wgpu();
+    }
+    let path = path.to_path_buf();
+    let mut h = builder.build_eframe(move |cc| {
+        let mut a = StructureApp::new(cc.wgpu_render_state.clone());
+        app(&mut a);
+        a.open(&path);
+        a
+    });
+    h.run();
+    h
+}
+
+/// Started for placed structure T2 of the example tower with invented
+/// line values: the Load case editor, the Load table, Line loads, Store
+/// in the structure file and FE results each open their section, the
+/// Libraries panel and Export options too; rendered for the manual.
+#[test]
+fn the_load_and_result_panels_open_their_sections_and_are_rendered() {
+    let path = copy_of("type-02.ohls", "help-loads");
+    let dir = path.parent().unwrap().to_path_buf();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    std::fs::create_dir_all(dir.join("Sections")).unwrap();
+    std::fs::copy(
+        root.join("libraries/sections/example-sections.ohlsec"),
+        dir.join("Sections/example-sections.ohlsec"),
+    )
+    .unwrap();
+    // Invented line values at A1 and A11: a wind case and an ice case.
+    let values = ohl_structure_loads::line_values_path(&path, "T2");
+    let mut v = ohl_structure_loads::PlacedValues::pending("T2", "example line", "type-02", "");
+    v.note = None;
+    v.cases = vec!["wind".into(), "ice".into()];
+    for (label, set) in [("A1", 1), ("A11", 11)] {
+        use ohl_structure_loads::{LinePoint, LineQuantity as Q, LineValue};
+        v.values.points.push(LinePoint {
+            label: label.into(),
+            sets: vec![set],
+            phases: vec!["L1".into()],
+        });
+        for (case, q, value) in [
+            ("wind", Q::Transverse, 4000.0),
+            ("wind", Q::TransverseFactored, 6000.0),
+            ("wind", Q::Vertical, 3000.0),
+            ("wind", Q::VerticalFactored, 4050.0),
+            ("ice", Q::Vertical, 8000.0),
+            ("ice", Q::VerticalFactored, 10800.0),
+        ] {
+            v.values.values.push(LineValue {
+                case: case.into(),
+                point: Some(label.into()),
+                set: None,
+                quantity: q,
+                value,
+            });
+        }
+    }
+    v.save(&values).unwrap();
+    let vals = values.clone();
+    let mut h = harness_with(&path, 1500.0, 900.0, move |a| {
+        a.loads.placed = Some("T2".into());
+        a.line_values = Some(vals);
+    });
+    tables_alone(&mut h);
+    for (panel, name) in [
+        (Panel::LoadRecipes, "load-case-editor"),
+        (Panel::LoadTable, "load-table"),
+        (Panel::InTheLine, "line-loads"),
+    ] {
+        open_and_click(&mut h, panel, None);
+        if panel == Panel::LoadRecipes {
+            // A case with its parts: its line forces and its own loads.
+            h.root()
+                .children_recursive()
+                .find(|n| {
+                    n.accesskit_node()
+                        .label()
+                        .is_some_and(|l| l.starts_with("high wind, from the left"))
+                })
+                .expect("the case high wind")
+                .click();
+            h.run();
+        }
+        let rect = floating_panel(&h, panel.title());
+        shot(&mut h, name, Some(rect));
+    }
+    // Loads › Store the line's cases…: its window.
+    h.state_mut().open_store();
+    h.run();
+    click_guide(
+        &mut h,
+        "Store in the structure file",
+        crate::load_cases_tab::STORE_GUIDE,
+    );
+    let rect = window_rect(&h, "Store in the structure file");
+    shot(&mut h, "store-in-the-structure-file", rect);
+    h.state_mut().loads.store = None;
+    h.run();
+    // FE results: every case run (the Loads panels' window closed: it lies
+    // over the panels).
+    for panel in [Panel::LoadRecipes, Panel::LoadTable, Panel::InTheLine] {
+        crate::layout::close_panel(&mut h.state_mut().dock, panel);
+    }
+    h.run();
+    open_and_click(&mut h, Panel::Results, None);
+    assert!(h.state_mut().can_run_results(), "FE results cannot run");
+    let ctx = h.ctx.clone();
+    let started = h.state_mut().run_results(&ctx);
+    assert!(started, "not started: {:?}", h.state().message);
+    let started = std::time::Instant::now();
+    loop {
+        h.step();
+        if !h.state().results.running() {
+            break;
+        }
+        assert!(started.elapsed().as_secs() < 120, "no result in 120 s");
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    h.run();
+    match &h.state().results.results {
+        Some(Err(e)) => panic!("the run failed: {e:?}"),
+        None => panic!("not run"),
+        Some(Ok(_)) => {}
+    }
+    let rect = used(&h);
+    shot(&mut h, "fe-results", Some(rect));
+    // The Libraries panel and File › Export › Export options….
+    open_and_click(&mut h, Panel::Libraries, None);
+    let rect = used(&h);
+    shot(&mut h, "libraries", Some(rect));
+    h.state_mut().export_options = true;
+    h.run();
+    click_guide(&mut h, "Export options", crate::export_menu::OPTIONS_GUIDE);
+    let rect = window_rect(&h, "Export options");
+    shot(&mut h, "export-options", rect);
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// File › Plugins › Plugin manager… with a folder holding copies of three
+/// plugins' files (their entry files where built) and Loads › Load cases
+/// from a design code…:
+/// each opens its section; rendered for the manual.
+#[test]
+fn the_plugin_windows_open_their_sections_and_are_rendered() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    let user = std::env::temp_dir().join(format!("ohl-help-plugins-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&user);
+    let folder = user.join("plugin-folder");
+    for (from, name) in [
+        ("plugins/examples/hello-python", "hello-python"),
+        ("plugins/examples/geojson", "geojson"),
+        ("plugins/codes/en50341", "en50341"),
+    ] {
+        let to = folder.join(name);
+        std::fs::create_dir_all(&to).unwrap();
+        for e in std::fs::read_dir(root.join(from)).unwrap().flatten() {
+            if e.path().is_file() {
+                std::fs::copy(e.path(), to.join(e.file_name())).unwrap();
+            }
+        }
+        // Its entry file where it is built (as tools/check.sh builds it).
+        let wasm = Path::new("target/wasm32-wasip2/release").join(format!("{name}.wasm"));
+        if root.join(from).join(&wasm).is_file() {
+            std::fs::create_dir_all(to.join(wasm.parent().unwrap())).unwrap();
+            std::fs::copy(root.join(from).join(&wasm), to.join(&wasm)).unwrap();
+        }
+    }
+    ohl_plugins::PluginSettings {
+        folders: vec![folder.clone()],
+        ..Default::default()
+    }
+    .save(&ohl_plugins::PluginSettings::path(&user))
+    .unwrap();
+    let path = copy_of("type-02.ohls", "help-plugins");
+    let u = user.clone();
+    let mut h = harness_with(&path, 1300.0, 900.0, move |a| {
+        a.plugins = crate::plugins_ui::PluginsState::load(Some(u));
+    });
+    h.state_mut().plugins.open_manager();
+    h.run();
+    click_guide(&mut h, "Plugin manager", crate::plugins_ui::MANAGER_GUIDE);
+    let rect = window_rect(&h, "Plugin manager");
+    shot(&mut h, "plugin-manager", rect);
+    h.state_mut().plugins.open = false;
+    h.state_mut().plugins.code = Some(crate::plugins_ui::CodeWindow {
+        plugin: "en50341".into(),
+        ..Default::default()
+    });
+    h.run();
+    click_guide(
+        &mut h,
+        "Load cases from a design code",
+        crate::plugins_ui::CODE_GUIDE,
+    );
+    let rect = window_rect(&h, "Load cases from a design code");
+    shot(&mut h, "load-cases-from-a-design-code", rect);
+    std::fs::remove_dir_all(path.parent().unwrap()).ok();
+    std::fs::remove_dir_all(&user).ok();
+}
+
+/// An invented angle tower (the joint tests'): Joint details on joint N2
+/// with its close-up and face view in the Detail view, Member details on
+/// D1 with its leg laid flat: each user guide ↗ opens its section;
+/// rendered for the manual.
+#[test]
+fn the_joint_panels_open_their_sections_and_are_rendered() {
+    let path = copy_of("type-02.ohls", "help-joints");
+    let dir = path.parent().unwrap().to_path_buf();
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    std::fs::create_dir_all(dir.join("Sections")).unwrap();
+    std::fs::copy(
+        root.join("libraries/sections/example-sections.ohlsec"),
+        dir.join("Sections/example-sections.ohlsec"),
+    )
+    .unwrap();
+    let tower = dir.join("angles.ohls");
+    std::fs::write(&tower, crate::joint_ui_tests::ANGLES).unwrap();
+    let mut h = harness_sized(&tower, 1500.0, 950.0);
+    h.state_mut().selected = vec![Handle::Joint("N2".into())];
+    open_and_click(&mut h, Panel::JointDetails, None);
+    h.run();
+    h.state_mut().joints.yaw = 0.6;
+    h.state_mut().joints.zoom = 0.9;
+    h.run();
+    let rect = left_pane(&h);
+    shot(&mut h, "joint-details", Some(rect));
+    let title = Panel::JointView.title();
+    h.get_by_label(&format!("{title}: user guide ↗")).click();
+    h.run();
+    assert_eq!(
+        crate::help::guide_outcome(&h.ctx, title),
+        Some(Ok("user-guide/structure-joints#the-detail-view".into()))
+    );
+    let rect = right_pane(&h);
+    shot(&mut h, "detail-view-close-up", Some(rect));
+    h.get_by_label("Face view").click();
+    h.run();
+    let rect = right_pane(&h);
+    shot(&mut h, "detail-view-face", Some(rect));
+    // Member details on D1: its leg laid flat in the Detail view.
+    h.state_mut().selected = vec![Handle::Member("D1".into())];
+    open_and_click(&mut h, Panel::MemberDetails, None);
+    h.run();
+    let rect = left_pane(&h);
+    shot(&mut h, "member-details", Some(rect));
+    let rect = right_pane(&h);
+    shot(&mut h, "detail-view-member", Some(rect));
+    std::fs::remove_dir_all(&dir).ok();
 }
