@@ -1442,13 +1442,23 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   clearance window names its ground the same way and reads the checks'
   surface before its run. **Left:** a cell option *highest* or
   *median* for a ground the checks use (the lowest point per cell stays
-  the default, said NOT ON THE SAFE SIDE); reading a LandXML file's own
-  coordinate system (`CoordinateSystem`) instead of the warning.
+  the default, said NOT ON THE SAFE SIDE); a geoid model for ellipsoidal
+  heights (asked: it is a download).
   **Decision (2026-12-08)** on question 13: "It should be converted to
-  the current system if coordinates are detected from another system"
-  (to be built); on question 16: "This applies to only one ground. Multiple
+  the current system if coordinates are detected from another system" —
+  built 2026-12-08: LAS/LAZ, survey-point and TIN imports convert another
+  plan system into the project's (a surface's from the option `crs`, a
+  LandXML `CoordinateSystem` or a `.prj`), saying from which to which and
+  the largest shift; exact within one datum, else through the Helmert
+  parameters (NOT ON THE SAFE SIDE where a datum needs a grid, said);
+  refused only where no conversion is defined; another height system
+  still refused with the reason (no offline transformation, no geoid
+  model); on question 16: "This applies to only one ground. Multiple
   could be imported as this might be needed for foundation calculations
-  later" (to be built); on question 14 (the terrain theory's sources):
+  later" — built 2026-12-08: the overlap check is within one surface; a
+  second surface over the same ground is kept apart and named, the
+  import saying which it overlaps; the checks keep the one surface
+  chosen for them; on question 14 (the terrain theory's sources):
   "keep as is, I'll give the documents later".
 - **U17. Drawing windows' points of the help review** (questions 24–29
   of batch D5b; decided 2026-12-06 as recommended). *Done 2026-12-07
@@ -1597,7 +1607,7 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
 - [x] Structure loads output (attachment point loads per load case): line and structure axes, unfactored and factored; Structure loads page, CSV (`ohl line --load-cases --loads-csv`) — wind on the structures by height band (`[[wind.band]]`), the strings holding jumpers' support clamps *(the pull of jumpers on their end clamps still open)*
 - [x] Usage / utilisation reports: Structure loads › Usage (worst first, governing case, colours), `ohl line --usage-csv`, structures coloured by usage in the plan and 3D views with a legend; a structure whose wires did not solve is **incomplete** (never a pass), one whose FE check kept tension-only members active (the last resort) is **approximate**
 - [x] String limits: optional maximum load and swing angles on strings
-- [x] String checks (2026-10-24, built, in active development (not approved yet)): Checks › String checks… and `ohl strings` — every string as solved, per rule (`[[string_rule]]` in a rule file; a design-code plugin's preset with `checks = ["strings"]` gives its template): its load against its own maximum load, its swing against its own swing limits and the rule's, the suspension strings' uplift (going slack, or pushed beyond their compression limit); by weather case, kind (suspension, strain) and voltage *(a jumper's helping strings not checked yet; 2026-12-06, Decision (2026-12-06): "Unless it's very critical go ahead with recommendations": a rule's optional **strength factor** (`strength_factor`, at least 1) divides every rating — maximum load, a post's cantilever, compression and tension ratings, the compression for uplift; without one every result says NOT ON THE SAFE SIDE above the table (EN 50341-1:2001, 10.7 asks at least 2.0 on the failing load); no value changes on the example line, which gives no ratings ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/string-checks.md#load)))*
+- [x] String checks (2026-10-24, built, in active development (not approved yet)): Checks › String checks… and `ohl strings` — every string as solved, per rule (`[[string_rule]]` in a rule file; a design-code plugin's preset with `checks = ["strings"]` gives its template): its load against its own maximum load, its swing against its own swing limits and the rule's, the suspension strings' uplift (going slack, or pushed beyond their compression limit); by weather case, kind (suspension, strain) and voltage *(a jumper's helping strings not checked yet; 2026-12-06, Decision (2026-12-06): "Unless it's very critical go ahead with recommendations": a rule's optional **strength factor** (`strength_factor`, at least 1) divides every rating — maximum load, a post's cantilever, compression and tension ratings, the compression for uplift; without one every result says NOT ON THE SAFE SIDE above the table (EN 50341-1:2001, 10.7 asks at least 2.0 on the failing load); no value changes on the example line, which gives no ratings ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/string-checks.md#load)))*. *Decision (2026-12-08) on question 8: "Well the strength given has to say if it needs to include the already divided strength or not. Only keep a good description instead of 'not on the safe side'" — built 2026-12-08 (built, in active development (not approved yet)): a string's or post's ratings say what they are (`ratings`: failing load or design value — insulator library `.ohli` 7, structure type `.ohls` 37, line file 27; *ratings are* in the library table, OHL-Structure's Strings table and the structure editor); a design value is compared as given, a failing load divided by the strength factor; where a failing load meets no factor the results give a description (what is compared, what EN 50341-1:2001 10.7 asks, what to do) instead of the bare mark; not stated: read as a failing load, said once. Left: OHL-Design's Strings table shows no ratings column (the library table and the editors do).*
 - [x] Measuring tools on the safe side (2026-12-06, built, in active development (not approved yet); Decision (2026-12-06): "Unless it's very critical go ahead with recommendations"): Clearance at a point's values along the span measured as the vertical and radial clearance checks measure them (every subconductor, between the solved points, the polyline's bound taken off); Wire to object's row to a structure named *to the centre lines* with its NOT ON THE SAFE SIDE note (Follow and snap on a structure too); Wire to wire's note pointing to the radial clearance checks ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/measurements.md#clearance-at-a-point))
 - [x] Wire tensions (2026-10-22, built, in active development (not approved yet)): a rule-based check of every span's tension against a factor of its wire type's RTS per weather case (maximum at the most tensioned support, or horizontal), rules as `[[tension_rule]]` tables of a rule file (presets with `checks = ["tension"]`), Checks › Wire tensions… and `ohl tensions` (CSV) — no code's factor in the public code; and a warning whenever a span's tension exceeds the RTS, in every solver
 - [x] Clearance presets from design-code plugins for the Vertical and Radial clearances windows
@@ -2610,7 +2620,13 @@ the code checks once on the converged state), its phases:
     **Decision (2026-12-08):** "This comes later for now it's manually
     built. Maybe displaying the time of scan would help you can go
     ahead" — the action later; the weather cases made by hand for now;
-    the time of scan shown per section (to be built).
+    the time of scan shown per section — built 2026-12-08 (built, in
+    active development (not approved yet)): Checks › As-built wires ›
+    4 Time of scan reads each section's first and last LiDAR time stamp
+    of the wire classes over its spans from the files the cloud was
+    imported from (the store keeps no times; GPS time to this computer's
+    local date and time, its offset said; week time as a day and time),
+    or *no time stamps*, also in the Sections table's *scanned*.
 - [ ] **Scanned towers bending more than computed** (asked 2026-12-05:
   on a real line the scanned structures lean more than the reference
   case at a similar condition, by a visible margin; "are the P-Delta

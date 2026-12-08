@@ -17,18 +17,51 @@ under its roadmap item and, for the help review's questions, in the
 - **Decision (2026-12-08):** "Well the strength given has to say if it
   needs to include the already divided strength or not. Only keep a
   good description instead of 'not on the safe side'" — on question 8
-  of the help review (the string check's strength factor).
+  of the help review (the string check's strength factor). *Built
+  (2026-12-08):* each string's or post's ratings carry their kind,
+  `ratings` = `failing_load` / `design_value` (line file 27, `.ohli` 7,
+  `.ohls` 37; written only when given; a string takes its assembly's,
+  a design value only where every rating taken says so); a design value
+  is compared as given, a failing load divided by the strength factor;
+  a failing load meeting no factor gives the description *Failing loads
+  compared without a strength factor — …* (what is compared, EN
+  50341-1:2001 10.7 p. 132: γM ≥ 2.0, what to do); not stated: read as
+  a failing load, said once in the notes; the CSV's last column
+  `rating`.
 - **Decision (2026-12-08):** "It should be converted to the current
   system if coordinates are detected from another system" — on question
-  13 of the help review (coordinates on import).
+  13 of the help review (coordinates on import). *Built (2026-12-08):*
+  another plan system is converted into the project's at LAS/LAZ,
+  survey-point and TIN import (a surface's system from the option `crs`,
+  a LandXML `CoordinateSystem` or a `.prj` beside it), the result saying
+  from which to which and the largest shift; within one datum exact,
+  else through the Helmert parameters — NOT ON THE SAFE SIDE where a
+  datum needs a distortion grid, said with what makes it safe; refused
+  only where no conversion is defined; the Import LAS/LAZ window's
+  *Convert* tick is gone (`--convert` kept, without effect). Heights
+  in another height system stay refused, with the reason: no
+  transformation between two height systems is defined offline (a geoid
+  model is not included; downloading one is asked).
 - **Decision (2026-12-08):** "This applies to only one ground. Multiple
   could be imported as this might be needed for foundation calculations
   later" — on question 16 of the help review (overlapping triangles).
+  *Built (2026-12-08):* the overlap check is within one surface; a
+  surface over another's ground is imported, kept apart and named, the
+  import saying which surfaces it overlaps in plan; importing it
+  changes neither the active surface nor the checks' surface.
 - **Decision (2026-12-08):** "This comes later for now it's manually
   built. Maybe displaying the time of scan would help you can go ahead"
   — on the thermal calculation from the survey's weather (roadmap O7):
   not built; the sections' weather cases at the scan's condition are
-  made by hand for now.
+  made by hand for now. *Built (2026-12-08):* the time of scan per
+  section — Checks › As-built wires › *4 Time of scan* and the Sections
+  table's *scanned*: the first and last GPS time stamp of the wire
+  classes' points over its spans, read from the files the cloud was
+  imported from (the store keeps none), in this computer's local time
+  with its UTC offset (leap seconds taken off; GPS week time as a day
+  and time), or *no time stamps*; no weather case made. `chrono`
+  (MIT OR Apache-2.0, already built in through `las`) became a direct
+  dependency of OHL-Design for the local time.
 - **Decision (2026-12-08):** "keep as is, I'll give the documents later"
   — on the terrain theory's sources (help review question 14), the
   paper sizes' sources (question 30) and the packing reduction of SN EN
