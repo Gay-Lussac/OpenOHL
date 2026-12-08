@@ -188,7 +188,7 @@ pub const POLE_FIELDS: [(&str, &str); 9] = [
     (
         "drag",
         "a number: shape factor on the wind on the shaft (empty: a round pole 1.2, SIA 261 \
-         Tab. 72; a polygon 1, said not on the safe side)",
+         Tab. 72; a polygon the member wind's 2.1 on its width across the corners)",
     ),
     ("embedment", "depth in the ground, e.g. 3 m"),
 ];

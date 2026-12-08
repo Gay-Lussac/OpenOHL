@@ -127,6 +127,12 @@ mod memo_tests;
 #[cfg(test)]
 mod pull_flat_tests;
 pub use memo::set_threads as set_layout_threads;
+
+/// The density a new ice load starts with in the structure application's
+/// load case editor, kg/m³: the weather cases' glaze ice when none is
+/// given ([`ohl_weather::GLAZE_ICE_DENSITY`]; help review question 36 —
+/// before 2026-12-08, 1, so a case left at it carried almost no ice).
+pub const ICE_START_DENSITY: f64 = ohl_weather::GLAZE_ICE_DENSITY;
 mod member_solids;
 #[cfg(test)]
 mod member_solids_tests;

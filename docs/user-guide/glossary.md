@@ -167,6 +167,10 @@ TAKs) need no type of their own here: they are strings combined as shown.
 weight, wind area, stiffness and the optional limits, from its data sheet;
 a string names it by its id. An assembly of two strings to one wire point
 gives the distance of their tops from the middle (`half_width`).
+They are listed in Line › Structures › **String library table**
+([The String library table](tables.md#the-string-library-table)) and
+edited in Line › Structures › **Insulators library**
+([The insulator library](library-editors.md#the-insulator-library)).
 *Replaces:* insulator (for a library entry), assembly. *German:*
 Isolatorkettentyp (to confirm). *In files:* the string's `insulator`;
 in `.ohli`, `legs = 2` with `half_width` (version 3; `kind = "v_string"`
@@ -324,8 +328,9 @@ structures beside one, not on it](../images/glossary/route-plan.svg)
 **Line** — the overhead line being designed. *German:* Leitung.
 
 **Project line** — one design of the line in a project: the main line, a
-**stage** of the project, or an alternative. *German:* Leitungsvariante
-(to confirm).
+**stage** of the project, or an alternative ([Project lines and
+stages](project-lines.md)). *Replaces:* branch (the command line keeps
+`ohl project branch`). *German:* Leitungsvariante (to confirm).
 
 **Stage** — a part of a project done in turn (*stage 1*, *stage 2*),
 usually one project line each. *Replaces:* phase (of a project).
@@ -351,8 +356,7 @@ alignment at a station (along the bisector at an angle point) or in the
 plane of a structure's cross-arms: a 3D panel holding only what lies
 within ± a depth of the plane and ± a width across (the **slab**),
 opening in its **front view** (orthographic, looking ahead, 1:1) and
-turned like the 3D view (see [Cross-section
-view](desktop-app.md#cross-section-view)). Not a member's cross-section
+turned like the 3D view (see [Cross-section](cross-section.md)). Not a member's cross-section
 (the [cross-section library](section-library.md)). *Replaces:* cut, cross
 profile. *German:* Querprofil (to confirm).
 
@@ -445,6 +449,242 @@ it (LiDAR classes, the ground built from LiDAR). *German:* Punktwolke.
 
 **Survey points** — measured ground points (CSV / XYZ). *German:*
 Vermessungspunkte.
+
+**Survey data** — the point clouds and the survey points together, as
+the menus name them (Line › Terrain › Survey data; [Survey data display
+options](lidar-points.md#survey-data-display-options)); **LiDAR points**
+are the points of a point cloud ([LiDAR points in
+OHL-Design](lidar-points.md)). *German:* Vermessungsdaten (to confirm).
+
+**LiDAR class** — the class a point of a point cloud carries (ground,
+vegetation, building, wire…), by the LAS classes; the checks pick the
+classes they measure to ([Class colours](lidar-points.md#class-colours)).
+*German:* LiDAR-Klasse.
+
+**Background** — an orthophoto, a map or a drawing (DXF) shown under the
+plan, never used by a check ([Backgrounds](backgrounds.md)). *German:*
+Hintergrund.
+
+**Coordinate system** — the project's map coordinates (an EPSG system,
+or local metres), set when the project is made and changed by
+reprojecting ([Coordinate systems](coordinates.md)). *German:*
+Koordinatensystem.
+
+## The windows
+
+From here to the end of the page, the terms the windows' pages use in a
+sense of their own (added 2026-12-08). The windows are in English; no
+German term is given.
+
+**Page** — a tab of OHL-Design's window: 3D, Plan, Profile, Properties,
+Model, Next steps, People, Roles… (View menu); dragged out, it floats
+([Menus, quick bar and pages](desktop-app.md#menus-quick-bar-and-pages)).
+
+**Panel** — a window docked beside the views: in OHL-Design a check or
+tool window pinned with 📌; in OHL-Structure every table and editor
+(View and the Geometry, Body, Design, Loads and Results menus;
+[The window](structure-app.md#the-window)).
+
+**Quick bar** — the commands right of the menus (Undo, Redo, Save all,
+Fit views, Check wire clearances by default; [Customize the quick
+bar](project-windows.md#customize-the-quick-bar)).
+
+**Tool, hotbar, inventory** — a **tool** is held and then clicked in the
+views (Add structure, String wire, the measuring tools…); the **hotbar**
+holds the tools at hand, the **inventory** (E) every tool
+([Tools](tools.md)).
+
+**Edit window** — the window of one object, opened by the Edit tool: a
+structure, a string, a section, a jumper, a point
+([Tools: General](tools-general.md)).
+
+**User guide ↗** — the button at the top of every window (*Title: user
+guide ↗*): it opens the window's own section of this manual, on this
+computer ([Getting started](getting-started.md#help-in-every-window)).
+
+**Start page** — what OHL-Design shows with no project open
+([The start page](project-windows.md#the-start-page)); OHL-Structure has
+its own ([Starting it](structure-app.md#starting-it)).
+
+**Starter template, example project** — the **starter template** makes a
+new project with small invented libraries to learn on; the **example
+project** is a copy of a whole invented line ([Starting from
+nothing](desktop-app.md#starting-from-nothing)). Neither is for design.
+
+**Next steps** — the page listing what the line still needs, in the
+order of the work ([Next steps](project-windows.md#next-steps)).
+
+**Library editor** — the page of one library (wires, insulator
+assemblies, structure types, weather cases, load cases)
+([Library editors](library-editors.md)).
+
+**Plugin** — a separate program OpenOHL loads for a design code, a file
+format, a check or colours ([Plugins](desktop-app.md#plugins)). A
+**design-code plugin** gives weather cases, load cases and rule presets
+([Design codes](design-codes.md)).
+
+## Checks and their results
+
+**Check window** — a check's window with a **Setup** and a **Results**
+tab and the **Run** footer ([Check windows: Setup and
+Results](desktop-app.md#check-windows-setup-and-results)). A run never
+changes the line.
+
+**Out of date** — said of results the line has changed since
+([Results out of date](desktop-app.md#results-out-of-date)).
+
+**Performed check** — a run kept in the project, with its settings and
+results, reopened from Checks › Performed checks
+([Performed checks](performed-checks.md#performed-checks)).
+
+**Conservative, Simplification, NOT ON THE SAFE SIDE** — the marks in
+the results and the theory: an assumption on the safe side, one that
+leaves something out, and one that may make a result unsafe (each says
+what is left out, why it can be unsafe and what makes it safe; [Staying
+on the safe side](../development/safe-side.md)).
+
+**NOT ALL CHECKED** — a result that could not reach everything it should
+(another line's wires, a shared tower's other sections) says so and
+names what is missing: never a pass because nothing was there
+([Checks on a working set](working-set.md#checks-on-a-working-set)).
+
+**Usage** — a load over the capacity that takes it (a member, a string,
+a structure): 1 is the limit ([The Structure loads
+window](structure-loads-window.md#results), [FE results](structure-results.md#fe-results)).
+
+**Calculation level** — how the structures take part in the wire solve:
+rigid, or flexible ([Structures in the wire
+solve](calculation-level.md)). Not the **detail level** of a structure
+(above) nor the **level of detail** of the views (below).
+
+**Level of detail** — how much of the point cloud and the model the views
+draw, by distance from the eye (and so what can be clicked in them)
+([Level of detail](desktop-app.md#level-of-detail)).
+
+**Weather case group** — a named list of weather cases, to pick them
+together in the check windows ([Weather case
+groups](weather-case-groups.md#weather-case-groups)). **Cases shown** —
+the weather cases the views draw ([Display weather
+cases](weather-case-groups.md#display-weather-cases)).
+
+## Drawings and tables for the site
+
+**Profile sheet** — a sheet with the plan above the profile of a stretch
+of the route and the band rows below ([Profile
+sheets](profile-sheets.md)); its frame and title block come from a
+**sheet template** ([Sheet templates](sheet-templates.md)).
+
+**Route plan, situation plan, phase plan** — north-up plans: the whole
+route on a few sheets, the structures in their surroundings, the
+phases' arrangement along the line ([Route plan](route-plan.md),
+[Situation plans](situation-plans.md), [Phase plan](phase-plan.md)). A
+**plan set** makes them together ([Plan sets](drawings.md#plan-sets)).
+
+**Staking table** — each structure's station, offset, line angle, spans,
+coordinates and feet, for setting out on site ([Staking
+table](staking-table.md#staking-table)).
+
+**Bill of materials** — the quantities and cost of the wires and the
+parts ([Bill of materials and cost estimate](bom-and-cost.md)).
+
+**Spotting** — placing the structures along a route automatically, at
+the least cost that meets the rules ([Optimum structure
+spotting](spotting.md)).
+
+## Versions
+
+**Commit, revision** — a **commit** records the line you work on as a
+**revision** of it, with a message ([Versions, branches and
+reviews](versions.md#the-working-state)). *On the command line:* a
+**branch** is a project line (`ohl project branch`).
+
+**Tag** — a name given to a revision (*IFC rev B*).
+
+**Review** — a project line submitted to be merged into another, approved
+or rejected by a reviewer ([Reviews](versions.md#reviews),
+[Submit for review](project-lines.md#the-submit-for-review-window)).
+**Merge** takes its changes in; **Revert** undoes a revision by a new one
+([Merge a review and Revert a revision](versions.md#merge-a-review-and-revert-a-revision)).
+
+**Working tree** — the drawing of the project lines' history
+([The working tree](project-lines.md#the-working-tree)).
+
+**Operation log** — every command made on the project, newest first,
+with who and when ([The Operation log window](versions.md#the-operation-log-window)).
+
+## Working on a network
+
+**Hosting** — one OHL-Design serving its project to others, who **join**
+it with an **invitation** ([Server mode](server.md#hosting)). The
+**joined copy** is the project as copied to a joining computer ([A joined
+copy kept before it is replaced](server.md#a-joined-copy-kept-before-it-is-replaced)).
+
+**Network** — the lines of an organisation on **a network's server**,
+with their libraries, users and rights; run with **OHL-Server**, the
+admin app ([OHL-Server](ohl-server.md)). *Replaces:* country server
+(the design documents' name).
+
+**Role, assignment** — a **role** is a set of rights; an **assignment**
+gives a role to a user or a group ([Roles](ohl-server.md#roles),
+[Assignments](ohl-server.md#assignments)).
+
+**Working set** — the part of a network's line a designer works on (whole
+routes, a station range, structure to structure, an area), with the
+**neighbours** around it drawn as **context** ([Working sets on a
+network](working-set.md)).
+
+**Offline working set, bundle** — a working set written to a file with
+its neighbours, to work without the network; the work comes back as a
+**bundle** ([Offline working sets](offline-working-set.md)).
+
+**Web client** — a browser view of a hosted project, for viewing only
+([Web client](server.md#web-client)).
+
+## OHL-Structure: design and joints
+
+**Outline** — a structure at level 2: its body as sticks, some or all
+without a cross-section ([Create the members from the
+outline](outline-members.md#create-the-members-from-the-outline)).
+
+**Generator** — a form that builds part of the body from a few values:
+legs and panels, crossarms, the peak ([Generators](structure-body.md#generators)).
+
+**Member, member group** — a **member** is a bar of the body between two
+joints; a **member group** shares one cross-section
+([Members](structure-body.md#members), [Groups](structure-design.md#groups)).
+Not a **structure group** (above).
+
+**Support** — a joint held at the foundation
+([Supports](structure-design.md#supports)).
+
+**Member sizer** — Design › Choose the members: the lightest section per
+group that passes, proposed ([Choose the members](member-sizing.md#choose-the-members)).
+
+**Joint detail, connection** — how the members are bolted at a **joint**
+(above): each member end's **connection** (its bolts, gauge lines,
+plates), shown in Joint details ([Joint details](structure-joints.md#joint-details)).
+A **gusset plate** is a plate the ends bolt onto; a **lap joint** bolts
+an end straight onto another member.
+
+**Continuous member** — two members in line that run through their joint
+as one part ([Continuous members](structure-design.md#continuous-members)).
+
+**Detailing practice** — the shop's rules the layout follows
+([Detailing practice](detailing-practice.md#detailing-practice)).
+
+**Lay out joints, joints left** — the automatic layout of the joints
+([Lay out joints](joint-layout.md#lay-out-joints)); the **joints left**
+are those it did not lay out whole, each with its reason ([Review the
+joints left](joint-review.md#review-the-joints-left)).
+
+**Clash** — steel, a plate or a bolt running into another part of a joint
+([Solve the clashes](joint-layout.md#solve-the-clashes)).
+
+**Detail view** — the drawing of one joint (close-up, face) or of one
+member laid flat ([The Detail view](structure-joints.md#the-detail-view)).
+
+**Line loads** — the loads the line sends to a placed structure, as
+OHL-Design computed them ([Line loads](structure-loads.md#line-loads)).
 
 ## Drawings on this page
 

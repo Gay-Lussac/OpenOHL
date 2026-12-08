@@ -183,6 +183,24 @@ the swing is overestimated (on the safe side towards objects beside the
 line, more than real towards the wires on the other side). Exact: the
 finite elements (the default), which take each span's own.
 
+**NOT ON THE SAFE SIDE: a factor below 1.** The factor takes 0 to 10;
+below 1 it lowers the wind on the span in every weather case with wind,
+and with it the span's blowout, the wire tensions, the structure loads
+and the clearances computed from them. *What is left out:* the case's
+full wind on that span. *Why it can be unsafe:* a shelter (a valley
+side, a wood, buildings) that is not there for every wind direction and
+season, or is lost later (trees felled, buildings removed), leaves the
+span in the full wind the line was not checked for — larger blowout
+towards objects beside the line, higher tensions and loads. *What makes
+it safe:* a factor taken from local evidence — a wind study of the site
+or the design code's terrain factor for that place. Every check whose
+results it lowers says so in its results, naming the spans with a factor
+below 1 (the clearances, the clearance zones and safety volumes, the
+vegetation check, the distance between wires, the string and tension
+checks, the internal clearances and the structure loads; **Decision
+(2026-12-07):** "go ahead with recommendations"). The input range is
+kept: a factor below 1 stays possible where the evidence gives one.
+
 **Simplification:** one factor for every weather case with wind, the same
 on the ice-with-wind cases as on the wind alone; the side and the
 temperature stay the case's. A wind study that gives another ratio for

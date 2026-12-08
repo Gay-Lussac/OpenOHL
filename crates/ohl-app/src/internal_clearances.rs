@@ -584,6 +584,7 @@ impl InternalClearancesWindow {
             let line = local.line();
             let mut solved = Vec::new();
             let mut notes = local.with_reference();
+            notes.extend(crate::local_solve::low_wind_notes(local.line()));
             // Rigid at every calculation level until the structure body is
             // drawn deflected (plan of 2026-11-15, §6.2: a moved conductor
             // against an undeflected body would not be consistent).

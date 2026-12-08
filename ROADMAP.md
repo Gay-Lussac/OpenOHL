@@ -1394,7 +1394,8 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   with a test that no text uses a glyph the fonts lack (▾); the drawings'
   labels inside their drawings and off each other (41 fixed in 31
   drawings), checked without a browser by `tools/check_svg_labels.py`
-  in `tools/check.sh`.
+  in `tools/check.sh`. *Done 2026-12-08:* the load cases' flow drawing's
+  generator writes the committed drawing again.
 - **U16. Terrain safe-side points of the help review** (questions 12,
   13, 16, 17 of batch D5a; decided 2026-12-06 as recommended). *Done
   2026-12-07 (built, in active development, not approved yet):* the
@@ -1426,9 +1427,61 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   conductor without its gap; the preset **Plan submission** of the
   Profile sheets' weather cases (the top wires at their least sag, the
   others at their largest, ESTI No. 235, 2.2.2 a)), said on the sheet.
+  *Done 2026-12-08 (follow-up, decided 2026-12-07 as recommended):* the
+  Profile sheets' weather cases per circuit key a section without a
+  system of its own on a path that has one (a branch) by its circuit's
+  name; only sections with no system on their whole path show as earth
+  wires.
   **Left:** the preset on the command line (a template's `[cases]`
   value); question 30 (the paper sizes' sources, ISO 216 and ISO 5457,
-  to add to the reference library).
+  to add to the reference library); the sheet's sag and stringing bands
+  still name a branch's wires by its system, else as earth wires (to
+  follow the same key).
+- **U18. Project, file and version windows' points of the help review**
+  (questions D7-1 to D7-3 of batch D7; decided 2026-12-07 as
+  recommended). *Done 2026-12-08 (built, in active development, not
+  approved yet):* File › Export › The line… solves every weather case
+  not solved yet and writes once all are (before, such a case went out
+  without wires), the window saying so; every check whose results a
+  span's local wind factor below 1 lowers says NOT ON THE SAFE SIDE,
+  naming the spans, with the same mark in the theory; the Operation log
+  shows each entry's project line, Reverse greyed out on another line's
+  entries with why. *Also (2026-12-08):* the window's ✕ goes the way of
+  File › Quit, asking about unsaved changes (before, only while
+  hosting).
+- **U19. The complete manual** (the help review; Decision (2026-12-06):
+  "a complete manual of the software in the end so that people can use
+  it"). The batches D1–D7, S1–S2 and V1 brought every window's page to
+  the [help pattern](docs/development/help-pages.md). *Done 2026-12-08
+  (batch M1, built, in active development, not approved yet):* the
+  coverage audited again from the code — 174 windows of the three
+  applications, all with a help entry opening a section that exists,
+  171 to the pattern (3 rows of small dialogs lack only their picture); the book in the
+  order Getting started, Tutorial, Workflows, the reference of each
+  application, Theory manual, Validation, Glossary, checked by
+  `tools/check_summary.py` in the full check; three workflow pages; the
+  glossary with every term the reference pages define; Getting started
+  and the introduction brought up to the applications
+  ([review](docs/development/help-review-2026-12-06.md#the-audit-again-2026-12-08-batch-m1)).
+  **Left:** the gaps M1-a (pictures of nine small windows), M1-b (a
+  windows-by-title index), M1-c (general pages still mixing reference
+  and workflow), M1-d (tutorial chapters for the ground, drawings and
+  OHL-Structure); open questions 38–42 of the review (38: the buckling
+  factor's hover, SAFETY wording).
+- **U20. OHL-Structure's safe-side points of the help review**
+  (questions 31, 36 and 37 of batches S1 and S2). *Done 2026-12-07
+  (question 31, decided 2026-12-06 as recommended):* a round pole
+  without a drag takes SIA 261 Tableau 72's 1.2. *Done 2026-12-08
+  (questions 36 and 37, decided 2026-12-08 as recommended; built, in
+  active development, not approved yet):* the Load case editor's **Add
+  ice** starts at glaze ice, 913 kg/m³ (before, 1 kg/m³), and a stored
+  density below 100 kg/m³ is kept and said NOT ON THE SAFE SIDE in the
+  editor, the load table and the FE results naming the case; a
+  polygonal pole without a drag takes the member wind's 2.1 on its width
+  across the corners (2.1 / cos(180°/n) on the diameter across flats;
+  before, 1, said NOT ON THE SAFE SIDE), so a pole and a member of the
+  same shape get the same wind
+  ([decision](docs/development/decisions.md#2026-12-08-built-ohl-structures-safe-side-questions-36-and-37-of-the-help-review-as-recommended-u20)).
 - *Done and taken out:* U10, named terrain surfaces in the thermal limit
   (2026-10-23); U12, the old `ols` names no longer read (2026-10-26; the
   on-disk and protocol names `ols_meta`, ALPN `ols/2` and the storage ids
