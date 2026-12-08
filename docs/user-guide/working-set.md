@@ -20,16 +20,46 @@ window then lists
 your saved working sets (if any) and lets you pick a new one on one line
 (model) of the network:
 
-![The Join a network window: a station range of a route shown, snapped out to whole tension sections](../images/user-guide/join-a-network.png)
+### The Join a network window
 
-- **Whole routes** — tick routes in the list, or click them on the map.
-- **Station range** — a route and two stations along its first alignment
-  (the window says how long it is and how many structures it has).
-- **Structure to structure** — a route and two of its structures.
-- **Area** — click the corners of a polygon on the map (**Clear** to start
-  again).
+![The Join a network window: its user guide button; Your saved working sets with "north part", Open and Delete; A new working set on line L001 by Station range of route L001, 24 structures along 7130 m, from station 2500 m to 4000 m; Show; the answer — 10 structures, 30 sections, 12 jumpers, 0 spacers, 41 objects of context, route L001 stations 1860–4650 m; the Name "middle third" with Save and Open this working set; on the right the map with the route grey and the snapped stretch yellow](../images/user-guide/join-a-network.png)
 
-**Show** asks the server what the picks hold. A part of a route is
+**What it does**: after you signed in, picks what you work on — on one
+line of the network — shows it as the server snaps it, saves it by name
+and opens it. Built, in active development (not approved yet).
+
+**How to use it**:
+
+1. Choose the **Line**, then how to pick (**Whole routes**, **Station
+   range**, **Structure to structure**, **Area**) and pick.
+2. **Show**: the server answers what the picks hold (below the button,
+   and yellow on the map).
+3. Optionally type a **Name** and **Save** it (on the server, for you).
+4. **Open this working set** (or **Open** beside a saved one): *the
+   server writes the working set…*, then *receiving the working set: x
+   of y MB*; it opens like a project.
+
+**The window**, top to bottom, then the map:
+
+| Control | Unit | Default | Range | What it does — what changes |
+|---|---|---|---|---|
+| **Join a network: user guide ↗** | | | | Opens this section. |
+| **✕** (top right) | | | | Closes the window; nothing is opened or saved. |
+| **Your saved working sets**: a name, **Open**, **Delete** | | | | Only when you saved some. The name's hover says its line, its picks and when it was saved. **Open** opens it (the extent worked out again on the line as it is now). **Delete** removes the saved name and picks from the server **at once, without asking** — nothing of the line goes. |
+| **Line** | — | none | the network's lines you may see: *CODE — NAME (N structures)* | The line (model) the working set is on; a working set is on one line. Choosing another clears what was ticked and the route. |
+| **Whole routes** / **Station range** / **Structure to structure** / **Area** | — | Whole routes | | How you pick (below). |
+| *Whole routes*: a tick per route, *NAME (ID)* | tick | none | the line's routes | Each ticked route comes whole. A click on a route on the map (within 12 pixels of it) ticks or unticks it too. |
+| *Station range*: **Route**, **From station**, **to** | m | none, 0 m, 0 m | 0 m – the alignment's length | A stretch along the route's first alignment; the line above says *N structures along L m (alignment A)*. |
+| *Structure to structure*: **Route**, **From structure**, **To structure** | — | none | the route's structures | The stretch between two structures of the route. |
+| *Area*: *N corners clicked on the map*, **Clear** | — | none | 3 corners or more | Each click on the map adds a corner of a polygon (green); **Clear** starts again. What has a span inside it comes. |
+| **Show** | | | | Asks the server what the picks hold ([below](#what-the-server-answers)). Greyed, with why in its hover, while the picks are not complete: *tick a route (in the list or on the map)*, *choose a route*, *choose both structures*, *click three corners or more on the map*. A change of the picks clears the answer: show again. |
+| **Name** and **Save** | text | empty | | **Save** keeps these picks on the server under the name, for you (the extent is worked out again from them each time it is opened, on the line as it is then). Greyed until **Show** answered and a name is typed. The name also names the working set opened. |
+| **Open this working set** | | | | Asks the server for it (your rights decide; a working set reaching something you may not see is refused, saying nothing of it). Greyed until **Show** answered. |
+| The map (360 × 360 points) | | the whole network | | **Drag** to move, **scroll** to zoom. The chosen line's routes light grey (by their structures once read, else their outline), other lines' dark grey, ticked routes cyan, the answer of **Show** yellow, the area drawn green. |
+
+#### What the server answers
+
+A part of a route is
 **always snapped out to whole tension sections**: every section with a
 span in the range (or the area) comes whole, with the structures it hangs
 on, because a section is solved whole. The window says how many
@@ -40,12 +70,13 @@ yellow on the map. Other sections hanging on those structures with no
 span in the range (circuits straining elsewhere) are not in it but come
 with it as context, read-only (the notes say how many): so each structure
 of the working set carries all its wires, and its sections solve as they
-do on the whole line.
+do on the whole line ([ADR-0013](../adr/0013-country-server.md)).
 
-**Save** keeps the picks on the server under a name (for you; the extent
-is worked out again from them each time it is opened, on the line as it is
-then). **Open this working set** (or **Open** beside a saved one) asks the
-server for it.
+**What is kept, and what can be lost**: the working set is written to a
+file of OHL-Design's own folder of joined projects (one per server
+address, user name and line), **replaced each time a working set of that
+line is opened** — work done in that file offline is lost then. To work
+offline, export it ([Offline working sets](offline-working-set.md)).
 
 ## Working in it
 
@@ -71,14 +102,47 @@ alignments) is in the line too but **cannot be edited** in it.
   flexibility. They are never listed in a table and never used by a
   check. A tile is asked again when someone's edit touched it.
 - **File › Working set…** shows what you work on, the routes of the same
-  line you may add (those in view marked) — **Add this route**: it comes,
-  caught up, and nothing else changes — and **Save as** a name. A route of
-  another line cannot be added: a working set is on one line (open that
-  line's own).
+  line you may add, and saves it by name ([below](#the-working-set-window)).
 
 If the connection is lost, the working set stays readable; join again to
 edit. Joining again with the same working set sends only what changed
 meanwhile (your file says what it holds; the server compares).
+
+### The Working set window
+
+![The Working set window: its user guide button, the line and the route picked, the grey note on edits, context and checks, the context's tiles kept, Add a route (the example line has no other route), and Save as with its empty name and Save greyed](../images/user-guide/working-set-window.png)
+
+**What it does**: what you work on while joined to a network, a route of
+the same line added, the working set saved by name; and, when the
+connection was lost, **Join again**. File › **Working set…** (only while
+joined to a network); it opens by itself when you join, and when the
+connection is lost. Built, in active development (not approved yet).
+
+**The window**, top to bottom:
+
+| Control or line | What it shows or does |
+|---|---|
+| **Working set: user guide ↗** | Opens this section. |
+| **▼** and **✕** (title bar) | **▼** folds the window to its title; **✕** closes it — the working set stays open and joined; File › Working set… shows it again, and a lost connection opens it by itself. |
+| *disconnected: WHY* and **Join again** | Only when the connection was lost: your working set is read-only. **Join again** joins the network with the same working set (with your organisation's sign-in, renewed when older than 50 minutes; [Signing in](sign-in.md)); only what changed meanwhile comes — your file is kept, the server sends the differences. *joining again…* while it runs. |
+| *Line CODE* and a line per pick | What the working set holds, as the server follows it (*route L001*, *stations …*, *area …*). |
+| The grey note | Edits go to the server and come back as rows; the grey context is a drawing, never a result and never used by a check; checks run on what the working set holds ([Checks on a working set](#checks-on-a-working-set)). |
+| *context: N tiles kept (x MB)* | How much of the context around the camera is kept in memory. |
+| **Add a route**: *ROUTE (line LINE)*, *, in view*, **Add this route** | The routes of the network not in your working set: those of your line, and those of other lines drawn in the view (*in view*). **Add this route** adds a route of your line: it comes, caught up with everyone's edits, and nothing else of your working set changes. Greyed for another line's route: *A working set is on one line: open that line's own working set (File › Join a network)*. |
+| **Save as** (a name) and **Save** | Saves the working set as it is now under that name on the server, for you (it is then in **Your saved working sets** of the Join a network window). Greyed while the name is empty. |
+| A grey or red line | The server's last answer to this window (a refusal in red). |
+
+**What is kept, and what can be lost**:
+
+- **Your edits are on the server once it confirmed them** — you see an
+  edit only then. When the connection drops, an edit the server had not
+  confirmed is not in your working set: after **Join again**, look, and
+  make it again if it is missing.
+- While disconnected nobody reserves your working set: others may change
+  it; **Join again** brings their changes in. Nothing is merged by hand
+  here — the server's rows replace what your file held for those objects.
+- Closing the window keeps the connection; File › **Leave the server**
+  ends it.
 
 ## Checks on a working set
 

@@ -834,6 +834,16 @@ pub(super) fn tool_windows(
     crate::working_tree::window(ctx, r);
     crate::offline_copy::window(ctx, r);
     crate::network_offline::window(ctx, r);
+    // The Clearance page checks against the checks' ground: read when it
+    // is not (once per surface; decided 2026-12-07).
+    if r.thermal.open && r.thermal.page == crate::thermal::Page::Clearance {
+        if r.model.ground_for_checks().is_some() {
+            r.thermal.ground_read = None;
+        } else if r.thermal.ground_read != r.model.check_surface {
+            r.model.ensure_check_ground();
+            r.thermal.ground_read.clone_from(&r.model.check_surface);
+        }
+    }
     let out = crate::thermal::window(ctx, &mut r.thermal, &r.model, r.clearances.rules.as_ref());
     if let Some(spans) = out.go {
         r.go_to_all(spans);

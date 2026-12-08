@@ -1584,7 +1584,7 @@ impl App {
                             || {
                                 crate::help::open_section(
                                     "user-guide/ohl-server",
-                                    "users-and-groups",
+                                    "the-invite-a-user-window",
                                 )
                             },
                         );
@@ -1645,7 +1645,12 @@ impl App {
                             "They may join again at once (disable the user to keep them out). \
                              In the audit.",
                             "disconnect",
-                            || crate::help::open_section("user-guide/ohl-server", "sessions"),
+                            || {
+                                crate::help::open_section(
+                                    "user-guide/ohl-server",
+                                    "the-let-a-connection-go-window",
+                                )
+                            },
                         );
                         tw::label(ui, "Reason", "Shown to the user, kept in the audit");
                         ui.text_edit_singleline(&mut reason);
@@ -1699,7 +1704,7 @@ impl App {
                     ),
                     "Anyone holding it signs in as that user: treat it like a password.",
                     "invitation",
-                    || crate::help::open_section("user-guide/ohl-server", "users-and-groups"),
+                    || crate::help::open_section("user-guide/ohl-server", "the-invitation-window"),
                 );
                 let mut shown = text.clone();
                 ui.add(egui::TextEdit::singleline(&mut shown).desired_width(520.0));

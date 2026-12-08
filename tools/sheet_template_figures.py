@@ -514,7 +514,7 @@ def fig_page_frame(out, theme):
 
 
 def fig_layout(out, theme):
-    f = Fig(860, 470)
+    f = Fig(880, 470)  # the keys beside the panels: plan_height the widest
     x, y, w = 150, 30, 620
     f.rect(x - 110, y - 12, w + 150, 430, "l", 1.5)
     f.text(x - 100, y + 2, "[layout]", 13, "c k")
@@ -1021,7 +1021,10 @@ def fig_plans(r, out, theme):
     h = w * 297 / 420
 
     def sheet(name, s, marks, side):
-        f = Fig(w + 400, int(h + 24))
+        # As tall as the sheet, or as the two lists beside it (their last line's
+        # baseline and a margin).
+        last = 34 + 22 + 18 * 9 + 18 * len(side[0]) + 40 + 18 * (len(side[1]) - 1)
+        f = Fig(w + 400, max(int(h + 24), last + 14))
         f.paper(s, box, 12, 12, w)
         # The frame and title block from the template; the rest from the program.
         y = 34

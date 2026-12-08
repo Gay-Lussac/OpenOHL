@@ -8,6 +8,57 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-07 (built: the help review's follow-ups — the measuring tools' and the thermal window's ground, the tables' questions 18–23, the drawings' labels; U14, U16)
+
+- **Decision (2026-12-07):** "go ahead with recommendations" — each
+  built as recommended (2026-12-07):
+  1. **The measuring tools' values here** (Height above ground and
+     Clearance at a point, the Measurements panel) take the wire and the
+     ground as the clearance checks do: the radius as solved (iced in a
+     case with ice; measured vertically on a sloping wire for the
+     vertical), less the most the wire lies off its solved points, to
+     the ground the checks use (the surface chosen for the checks, else
+     the ground), named in the details with its NOT ON THE SAFE SIDE
+     note for a LiDAR ground. Before, the bare wire's radius at the
+     solved point and the ground shown: the values can only be lower
+     now. On the example line at least 1.8 mm lower in the
+     everyday case and 14.6 mm in the glaze-ice case. Test
+     `measure::wire_tests::clearance_here_as_the_checks` (both cases,
+     the values here never above along the span, a check ground 1 m
+     higher lowers them by 1 m).
+     ([theory](../theory/measurements.md#clearance-at-a-point))
+  2. **The thermal clearance window names its ground** above its
+     results as every clearance result does, with the NOT ON THE SAFE
+     SIDE note for a LiDAR ground; it reads the checks' surface before
+     its run when that is not read yet, so the run never goes without
+     its ground (before, it could find none and check no ground rule).
+     Test `ground_windows::the_thermal_clearance_names_its_ground`.
+     ([user guide](../user-guide/thermal-rating.md#clearance))
+  3. **The tables, questions 18–23** of the
+     [help review](help-review-2026-12-06.md#from-the-tables-batch-d6):
+     the string limits checked by Checks › String checks (hover texts);
+     the Sections table's **Value** with the unit in the cell (the
+     other unit refused); headers keeping a unit's case (kV) and showing
+     *name [unit]* (Ω, Ω·m, kN/m², Pa, N·m² in the unit list; a hover
+     text starting with its unit gives it); after Apply, a target the
+     line's solve misses beyond the rounding said with the value
+     reached; *String builder…* for a ▾ the fonts lack, and a test that
+     no text uses a glyph the fonts lack (the list holds ▾; egui's
+     `has_glyph` misses the fallback fonts, so the fonts are not read
+     glyph by glyph). Tests in
+     `tests::table_follow_ups`. ([Tables](../user-guide/tables.md))
+  4. **The drawings' labels**: every committed drawing measured in a
+     browser (each label's box against the drawing's edge and the other
+     labels): 41 labels in 31 drawings ran past the edge or over another;
+     each fixed in its generator (`tools/*_figures.py`) or, for the
+     hand-drawn ones, in the file — moved, wrapped or the drawing
+     widened, never a smaller font. `tools/check_svg_labels.py` checks
+     them without a browser (a width table per character measured in a
+     browser, the widest of the system, Helvetica, Arial and Times fonts
+     at 1000 px and at the drawings' sizes; no label taken narrower than
+     the browser draws it but for an italic letter's overhang), run by
+     `tools/check.sh`: no finding on the drawings as they are.
+
 ## 2026-12-07 (decided: a jumper's wind side and the alignments kept between edits, as recommended; O35)
 
 - **Decision (2026-12-06):** "Unless it's very critical go ahead with

@@ -9,7 +9,7 @@ on every string with the assembly's library label and are what the
 [Internal clearances](internal-clearances.md) check measures. The window
 docks with 📌 like the check windows. It opens on the selected string's
 assembly (else the one shown last); the String shapes and String library
-tables open it on any assembly with their **String builder ▾** button.
+tables open it on any assembly with their **String builder…** button.
 **String builder: user guide ↗** opens this page.
 
 ![The String builder on the example's invented double suspension string: the assembly and its string length 3.500 m, Start from I string, V string, Double string, the Add buttons for the common fittings, Strings 2, Arrangement across, Spacing 0.450 m, Swing across, Swing along and Twist free; the shapes top fitting (sphere, grounded), insulator (cylinder, insulated) and yoke (box, electrified, shared) with Copy and delete; the top fitting's fields; on the right the preview from the front, the two strings side by side with the yoke under them, and from the side](../images/structures/string-builder.png)
