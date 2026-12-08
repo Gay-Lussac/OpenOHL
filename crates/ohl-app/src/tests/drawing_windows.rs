@@ -426,7 +426,7 @@ fn drawing_windows_rendered_for_review() {
         crate::write_png(&path, image.width(), image.height(), image.as_raw()).unwrap();
         std::fs::write(
             dir.join(format!("{}-controls.txt", shot.name)),
-            controls(&harness, rect),
+            controls(&harness, &[rect]),
         )
         .unwrap();
     }
