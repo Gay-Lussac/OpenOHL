@@ -3112,6 +3112,10 @@ fn lay_out_once(
                         no_grown: guard.borrow().no_grown.clone(),
                         grown_tried: BTreeMap::new(),
                         grown_kept: guard.borrow().grown_kept.clone(),
+                        back_in: BTreeMap::new(),
+                        no_back_in: guard.borrow().no_back_in.clone(),
+                        back_in_tried: BTreeMap::new(),
+                        back_in_kept: guard.borrow().back_in_kept.clone(),
                     });
                     let turns: BTreeMap<&String, f64> = t.iter().map(|(m, x)| (m, *x)).collect();
                     let p = planned_in(&turns, &turn_s, &scratch)?;
@@ -3594,6 +3598,7 @@ fn lay_out_once(
                         guard.borrow().no_lap.contains(joint),
                         guard.borrow().no_built.contains(joint),
                         guard.borrow().no_grown.contains(joint),
+                        guard.borrow().no_back_in.contains(joint),
                     ],
                 ),
             );
@@ -3642,6 +3647,7 @@ fn lay_out_once(
                                 g.no_lap.contains(joint),
                                 g.no_built.contains(joint),
                                 g.no_grown.contains(joint),
+                                g.no_back_in.contains(joint),
                             ],
                         ),
                     ))
@@ -3920,6 +3926,27 @@ fn lay_out_once(
                         kept64.push(o.joint.clone());
                     }
                 }
+                // O44 L34 (question 65, the guard's way back): a joint the
+                // guard planned without question 58's seat on a flange's
+                // inner face that lays out less after writing than it did
+                // with it — planned with it again, and kept so (never a
+                // third try).
+                let mut kept65: Vec<String> = Vec::new();
+                for o in &outcomes {
+                    let Some(&with) = g.back_in_tried.get(&o.joint) else {
+                        continue;
+                    };
+                    if g.no_back_in.contains(&o.joint)
+                        && !back15.contains(&o.joint)
+                        && !kept15.contains(&o.joint)
+                        && !kept34.contains(&o.joint)
+                        && !kept31.contains(&o.joint)
+                        && !kept64.contains(&o.joint)
+                        && worse(outcome(o), with)
+                    {
+                        kept65.push(o.joint.clone());
+                    }
+                }
                 let mut back: Vec<String> = Vec::new();
                 for o in &outcomes {
                     let Some(&n) = g.changed.get(&o.joint) else {
@@ -3934,6 +3961,7 @@ fn lay_out_once(
                         && !kept34.contains(&o.joint)
                         && !kept31.contains(&o.joint)
                         && !kept64.contains(&o.joint)
+                        && !kept65.contains(&o.joint)
                     {
                         back.push(o.joint.clone());
                     }
@@ -3997,6 +4025,7 @@ fn lay_out_once(
                         && !kept34.contains(&o.joint)
                         && !kept31.contains(&o.joint)
                         && !kept64.contains(&o.joint)
+                        && !kept65.contains(&o.joint)
                     {
                         back11.push(o.joint.clone());
                     }
@@ -4030,6 +4059,7 @@ fn lay_out_once(
                         && !kept34.contains(&o.joint)
                         && !kept31.contains(&o.joint)
                         && !kept64.contains(&o.joint)
+                        && !kept65.contains(&o.joint)
                     {
                         back20.push(o.joint.clone());
                     }
@@ -4057,6 +4087,7 @@ fn lay_out_once(
                         || kept34.contains(j)
                         || kept31.contains(j)
                         || kept64.contains(j)
+                        || kept65.contains(j)
                 };
                 let mut back34: Vec<String> = Vec::new();
                 for o in &outcomes {
@@ -4152,6 +4183,40 @@ fn lay_out_once(
                     g.grown_kept.insert(j.clone());
                     touched.insert(j.clone());
                 }
+                // O44 L34's guard on question 58's seat on a flange's inner
+                // face (question 65, [`LayoutSettings::back_in_weighed`]): a
+                // joint the seat changed laid out with fewer ends than its
+                // plan without it lays out, or as many on more plates —
+                // planned again without it; what it laid out with it kept,
+                // to come back to. Last of the guards: a joint another guard
+                // plans again in this pass is weighed after that.
+                let mut back65: Vec<String> = Vec::new();
+                for o in &outcomes {
+                    let Some(&alt) = g.back_in.get(&o.joint) else {
+                        continue;
+                    };
+                    let now = outcome(o);
+                    if worse(now, alt)
+                        && !g.no_back_in.contains(&o.joint)
+                        && !g.back_in_kept.contains(&o.joint)
+                        && !guarded(&o.joint)
+                        && !back34.contains(&o.joint)
+                        && !back31.contains(&o.joint)
+                        && !back64.contains(&o.joint)
+                    {
+                        back65.push(o.joint.clone());
+                        g.back_in_tried.insert(o.joint.clone(), now);
+                    }
+                }
+                for j in &back65 {
+                    g.no_back_in.insert(j.clone());
+                    touched.insert(j.clone());
+                }
+                for j in &kept65 {
+                    g.no_back_in.remove(j);
+                    g.back_in_kept.insert(j.clone());
+                    touched.insert(j.clone());
+                }
                 for j in &back {
                     g.plain.insert(j.clone());
                     touched.insert(j.clone());
@@ -4183,6 +4248,8 @@ fn lay_out_once(
                     || !kept31.is_empty()
                     || !back64.is_empty()
                     || !kept64.is_empty()
+                    || !back65.is_empty()
+                    || !kept65.is_empty()
                 {
                     drop(g);
                     if settings.onto_search {
@@ -5005,17 +5072,17 @@ fn plans_of(
     let mut g = guard.borrow_mut();
     let in_plan = settings.more_plates;
     let ctx_with =
-        |j: &str, f: [bool; 7]| ctx_of(settings, order, j, (&BTreeSet::new(), &BTreeSet::new()), f);
+        |j: &str, f: [bool; 8]| ctx_of(settings, order, j, (&BTreeSet::new(), &BTreeSet::new()), f);
     // (Speed only, 2026-11-28: the plans the pass below asks for at every
     // joint — its own, and today's for the guard — worked out side by side
     // on the machine's cores first and kept ([`crate::memo::warm`]); the
     // pass itself in its order, as before, finds them. Which joints take a
     // plan of their kind is known without planning: the first of a kind in
     // the order plans.)
-    let mut warmed: BTreeMap<(&str, [bool; 7]), crate::memo::Key> = {
+    let mut warmed: BTreeMap<(&str, [bool; 8]), crate::memo::Key> = {
         let mut will_plan: BTreeSet<&str> = BTreeSet::new();
         let mut items: Vec<(&crate::JointDetail, Vec<crate::joint_layout::PlanCtx>)> = Vec::new();
-        let mut flags: Vec<Vec<[bool; 7]>> = Vec::new();
+        let mut flags: Vec<Vec<[bool; 8]>> = Vec::new();
         for j in &joints {
             let f = [
                 g.plain.contains(&j.id),
@@ -5025,6 +5092,7 @@ fn plans_of(
                 g.no_lap.contains(&j.id),
                 g.no_built.contains(&j.id),
                 g.no_grown.contains(&j.id),
+                g.no_back_in.contains(&j.id),
             ];
             let any = f.iter().any(|x| *x) || settings.by_checks.asks_at(&j.id);
             let mapped = !any
@@ -5039,7 +5107,7 @@ fn plans_of(
                 }
             }
             if in_plan && !f[0] {
-                fs.push([true, f[1], f[2], f[3], f[4], f[5], f[6]]);
+                fs.push([true, f[1], f[2], f[3], f[4], f[5], f[6], f[7]]);
             }
             if !fs.is_empty() {
                 items.push((*j, fs.iter().map(|f| ctx_with(&j.id, *f)).collect()));
@@ -5073,6 +5141,7 @@ fn plans_of(
             g.no_lap.contains(id),
             g.no_built.contains(id),
             g.no_grown.contains(id),
+            g.no_back_in.contains(id),
         ]
     };
     // (Speed only, O44 L35, 2026-12-06.) First each joint's own plan, in the
@@ -5092,10 +5161,11 @@ fn plans_of(
             no_lap,
             no_built,
             no_grown,
+            no_back_in,
         ] = flags_of(&j.id);
         let own = |plain: bool| {
             let f = [
-                plain, no_l11, no_between, no_level, no_lap, no_built, no_grown,
+                plain, no_l11, no_between, no_level, no_lap, no_built, no_grown, no_back_in,
             ];
             crate::joint_layout::plan_joint_ctx_keyed(
                 warmed.get(&(j.id.as_str(), f)).copied(),
@@ -5121,6 +5191,7 @@ fn plans_of(
                     && !no_lap
                     && !no_built
                     && !no_grown
+                    && !no_back_in
                     && !asked
             })
             .and_then(|l| planned.get(&l.of).map(|p| (l, p)))
@@ -5141,6 +5212,7 @@ fn plans_of(
                     && !no_lap
                     && !no_built
                     && !no_grown
+                    && !no_back_in
                     && !asked
                 {
                     planned.insert(j.id.clone(), p.clone());
@@ -5152,9 +5224,9 @@ fn plans_of(
     }
     {
         let mut items: Vec<(&crate::JointDetail, Vec<crate::joint_layout::PlanCtx>)> = Vec::new();
-        let mut flags: Vec<Vec<[bool; 7]>> = Vec::new();
+        let mut flags: Vec<Vec<[bool; 8]>> = Vec::new();
         for (j, p) in joints.iter().zip(&firsts) {
-            let fs: Vec<[bool; 7]> = guard_asks(settings, j, p, flags_of(&j.id))
+            let fs: Vec<[bool; 8]> = guard_asks(settings, j, p, flags_of(&j.id))
                 .into_iter()
                 .filter(|f| !warmed.contains_key(&(j.id.as_str(), *f)))
                 .collect();
@@ -5184,15 +5256,17 @@ fn plans_of(
         let no_lap = g.no_lap.contains(&j.id);
         let no_built = g.no_built.contains(&j.id);
         let no_grown = g.no_grown.contains(&j.id);
-        let own_with7 = |plain: bool,
+        let no_back_in = g.no_back_in.contains(&j.id);
+        let own_with8 = |plain: bool,
                          no_l11: bool,
                          no_between: bool,
                          no_level: bool,
                          no_lap: bool,
                          no_built: bool,
-                         no_grown: bool| {
+                         no_grown: bool,
+                         no_back_in: bool| {
             let f = [
-                plain, no_l11, no_between, no_level, no_lap, no_built, no_grown,
+                plain, no_l11, no_between, no_level, no_lap, no_built, no_grown, no_back_in,
             ];
             {
                 crate::joint_layout::plan_joint_ctx_keyed(
@@ -5206,6 +5280,17 @@ fn plans_of(
                     &ctx_with(&j.id, f),
                 )
             }
+        };
+        let own_with7 = |plain: bool,
+                         no_l11: bool,
+                         no_between: bool,
+                         no_level: bool,
+                         no_lap: bool,
+                         no_built: bool,
+                         no_grown: bool| {
+            own_with8(
+                plain, no_l11, no_between, no_level, no_lap, no_built, no_grown, no_back_in,
+            )
         };
         let own_with6 = |plain: bool,
                          no_l11: bool,
@@ -5234,7 +5319,7 @@ fn plans_of(
             j,
             &p,
             [
-                plain, no_l11, no_between, no_level, no_lap, no_built, no_grown,
+                plain, no_l11, no_between, no_level, no_lap, no_built, no_grown, no_back_in,
             ],
         );
         let mut p = p;
@@ -5250,7 +5335,7 @@ fn plans_of(
         // L11: the plan without its steps, for the guard (only where one of
         // them said something here).
         if asks.contains(&[
-            false, true, no_between, no_level, no_lap, no_built, no_grown,
+            false, true, no_between, no_level, no_lap, no_built, no_grown, no_back_in,
         ]) && !plain
             && !no_l11
         {
@@ -5266,8 +5351,9 @@ fn plans_of(
         if !plain && !no_between {
             g.between.remove(&j.id);
         }
-        if asks.contains(&[false, no_l11, true, no_level, no_lap, no_built, no_grown])
-            && !plain
+        if asks.contains(&[
+            false, no_l11, true, no_level, no_lap, no_built, no_grown, no_back_in,
+        ]) && !plain
             && !no_between
         {
             let pre = own_with3(false, no_l11, true);
@@ -5281,8 +5367,9 @@ fn plans_of(
         if !plain && !no_level {
             g.level.remove(&j.id);
         }
-        if asks.contains(&[false, no_l11, no_between, true, no_lap, no_built, no_grown])
-            && !plain
+        if asks.contains(&[
+            false, no_l11, no_between, true, no_lap, no_built, no_grown, no_back_in,
+        ]) && !plain
             && !no_level
         {
             let pre = own_with4(false, no_l11, no_between, true);
@@ -5298,7 +5385,7 @@ fn plans_of(
             g.lap.remove(&j.id);
         }
         if asks.contains(&[
-            false, no_l11, no_between, no_level, true, no_built, no_grown,
+            false, no_l11, no_between, no_level, true, no_built, no_grown, no_back_in,
         ]) && !plain
             && !no_lap
         {
@@ -5317,8 +5404,9 @@ fn plans_of(
         if !no_built {
             g.built.remove(&j.id);
         }
-        if asks.contains(&[plain, no_l11, no_between, no_level, no_lap, true, no_grown])
-            && !no_built
+        if asks.contains(&[
+            plain, no_l11, no_between, no_level, no_lap, true, no_grown, no_back_in,
+        ]) && !no_built
         {
             let pre = own_with6(plain, no_l11, no_between, no_level, no_lap, true);
             if pre.ends != p.ends || pre.plates != p.plates {
@@ -5334,12 +5422,33 @@ fn plans_of(
         if !no_grown {
             g.grown.remove(&j.id);
         }
-        if asks.contains(&[plain, no_l11, no_between, no_level, no_lap, no_built, true])
-            && !no_grown
+        if asks.contains(&[
+            plain, no_l11, no_between, no_level, no_lap, no_built, true, no_back_in,
+        ]) && !no_grown
         {
             let pre = own_with7(plain, no_l11, no_between, no_level, no_lap, no_built, true);
             if pre.ends != p.ends || pre.plates != p.plates {
                 g.grown
+                    .insert(j.id.clone(), (pre.ends.len(), pre.plates.len()));
+            }
+        }
+        // O44 L34 (question 65, [`LayoutSettings::back_in_weighed`]): the
+        // plan without question 58's seat on a flange's inner face, for the
+        // guard (only where an end was so seated; also at a joint planned as
+        // today, as decision 31's).
+        // (The entry of a pass before, planned otherwise, out first.)
+        if !no_back_in {
+            g.back_in.remove(&j.id);
+        }
+        if asks.contains(&[
+            plain, no_l11, no_between, no_level, no_lap, no_built, no_grown, true,
+        ]) && !no_back_in
+        {
+            let pre = own_with8(
+                plain, no_l11, no_between, no_level, no_lap, no_built, no_grown, true,
+            );
+            if pre.ends != p.ends || pre.plates != p.plates {
+                g.back_in
                     .insert(j.id.clone(), (pre.ends.len(), pre.plates.len()));
             }
         }
@@ -5381,8 +5490,9 @@ fn guard_asks(
         no_lap,
         no_built,
         no_grown,
-    ]: [bool; 7],
-) -> Vec<[bool; 7]> {
+        no_back_in,
+    ]: [bool; 8],
+) -> Vec<[bool; 8]> {
     let mut out = Vec::new();
     // L11: the plan without its steps (only where one of them said
     // something here).
@@ -5396,7 +5506,7 @@ fn guard_asks(
         })
     {
         out.push([
-            false, true, no_between, no_level, no_lap, no_built, no_grown,
+            false, true, no_between, no_level, no_lap, no_built, no_grown, no_back_in,
         ]);
     }
     // L15: the plan without the plates between a built-up member's angles
@@ -5408,7 +5518,9 @@ fn guard_asks(
             .iter()
             .any(|n| n.contains(crate::joint_layout::BETWEEN_NOTE))
     {
-        out.push([false, no_l11, true, no_level, no_lap, no_built, no_grown]);
+        out.push([
+            false, no_l11, true, no_level, no_lap, no_built, no_grown, no_back_in,
+        ]);
     }
     // L20: the plan without the level plates' bolts onto their second
     // holders (only where a plate has them). (Also where a plate's own
@@ -5440,7 +5552,9 @@ fn guard_asks(
                 || (level_ends >= 3 && p.plates.iter().any(|q| q.hold.is_some()))))
             || far_out)
     {
-        out.push([false, no_l11, no_between, true, no_lap, no_built, no_grown]);
+        out.push([
+            false, no_l11, no_between, true, no_lap, no_built, no_grown, no_back_in,
+        ]);
     }
     // O44 L34 (the lap's joint-level comparison): the plan without the lap
     // first (only where an end is lapped).
@@ -5451,7 +5565,7 @@ fn guard_asks(
         && p.ends.iter().any(|e| e.lapped)
     {
         out.push([
-            false, no_l11, no_between, no_level, true, no_built, no_grown,
+            false, no_l11, no_between, no_level, true, no_built, no_grown, no_back_in,
         ]);
     }
     // O44 L34 (decision 31): the plan without the holding bolts of a plate
@@ -5464,7 +5578,9 @@ fn guard_asks(
             .iter()
             .any(|n| n.contains(crate::joint_layout::BUILT_UP_HOLD))
     {
-        out.push([plain, no_l11, no_between, no_level, no_lap, true, no_grown]);
+        out.push([
+            plain, no_l11, no_between, no_level, no_lap, true, no_grown, no_back_in,
+        ]);
     }
     // O44 L34 (question 64, [`LayoutSettings::grown_weighed`]): the plan
     // without the growth of question 41 (b)'s two rules (only where a
@@ -5476,7 +5592,23 @@ fn guard_asks(
             .iter()
             .any(|n| n.contains(crate::joint_layout::GROWN_NOTE))
     {
-        out.push([plain, no_l11, no_between, no_level, no_lap, no_built, true]);
+        out.push([
+            plain, no_l11, no_between, no_level, no_lap, no_built, true, no_back_in,
+        ]);
+    }
+    // O44 L34 (question 65, [`LayoutSettings::back_in_weighed`]): the plan
+    // without question 58's seat on a flange's inner face (only where an
+    // end was so seated; also at a joint planned as today).
+    if !no_back_in
+        && settings.back_in_weighed
+        && settings.back_to_inner_face
+        && p.notes
+            .iter()
+            .any(|n| n.contains(crate::joint_layout::BACK_INNER_NOTE))
+    {
+        out.push([
+            plain, no_l11, no_between, no_level, no_lap, no_built, no_grown, true,
+        ]);
     }
     out
 }
@@ -5497,7 +5629,8 @@ fn ctx_of(
         no_lap,
         no_built,
         no_grown,
-    ]: [bool; 7],
+        no_back_in,
+    ]: [bool; 8],
 ) -> crate::joint_layout::PlanCtx {
     crate::joint_layout::PlanCtx {
         plated: plated.clone(),
@@ -5510,6 +5643,7 @@ fn ctx_of(
         no_lap,
         no_built,
         no_grown,
+        no_back_in,
         // (L34, decision 23) What the checks asked at this joint.
         thick: settings.by_checks.thick_at(j),
         no_bend: settings.by_checks.no_bend_at(j),
@@ -5613,6 +5747,20 @@ struct Guard {
     /// O44 L34: the joints planned with the growth again (without it they
     /// laid out less), no longer guarded so.
     grown_kept: BTreeSet<String>,
+    /// O44 L34 (question 65, [`LayoutSettings::back_in_weighed`]): the
+    /// joints whose plan question 58's seat on a flange's inner face
+    /// changed, with the ends and plates their plan without it lays out; a
+    /// joint laid out with fewer ends after the clash rounds, or as many on
+    /// more plates, is planned again without it ([`Guard::no_back_in`]).
+    back_in: BTreeMap<String, (usize, usize)>,
+    /// O44 L34: the joints planned without the seat.
+    no_back_in: BTreeSet<String>,
+    /// O44 L34: the joints planned without the seat by the guard, with the
+    /// ends and plates they laid out with it after writing.
+    back_in_tried: BTreeMap<String, (usize, usize)>,
+    /// O44 L34: the joints planned with the seat again (without it they
+    /// laid out less), no longer guarded so.
+    back_in_kept: BTreeSet<String>,
 }
 
 /// Join `x` at joint `j` written into `doc` (its end's `kind` and `onto`,
