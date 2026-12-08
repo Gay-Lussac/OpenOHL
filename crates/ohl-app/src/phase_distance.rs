@@ -1309,6 +1309,7 @@ impl PhaseDistanceWindow {
         self.job.start_at(ctx, model.revision(), move || {
             let started = std::time::Instant::now();
             let mut notes = local.rigid_notes();
+            notes.extend(crate::local_solve::low_wind_notes(local.line()));
             notes.extend(replica_note);
             let mut rows = Vec::new();
             if kind == Kind::UnequalWind

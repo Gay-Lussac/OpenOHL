@@ -2957,7 +2957,7 @@ impl App {
             ready.refresh_views();
         }
         let editable = ready.model.can_edit().map_err(|e| e.to_string());
-        self.plugins.format_ui(ctx, &ready.model, editable);
+        self.plugins.format_ui(ctx, &mut ready.model, editable);
         if let Some(path) = ready.open_project.take() {
             self.file_action = Some(crate::files::FileAction::Open(Some(path)));
         } else if std::mem::take(&mut ready.reopen) {

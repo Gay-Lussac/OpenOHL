@@ -1084,7 +1084,7 @@ mod tests {
             .line
             .sections
             .iter()
-            .map(crate::drawings::circuit_key)
+            .map(|s| crate::drawings::circuit_key(&model.line, s))
             .collect();
         keys.dedup();
         for key in keys {
