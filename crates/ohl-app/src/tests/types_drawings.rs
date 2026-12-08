@@ -1197,7 +1197,6 @@ fn a_section_without_a_system_is_keyed_by_its_circuit() {
     assert_eq!(keys[&s3.id], "Branch");
     for s in &m.line.sections[..2] {
         assert_eq!(keys[&s.id], *s.system.as_ref().unwrap());
-        assert_eq!(crate::drawings::circuit_key(&m.line, s), keys[&s.id]);
     }
     // In the window: a row "Branch", none "earth wires".
     let mut h = Harness::builder()

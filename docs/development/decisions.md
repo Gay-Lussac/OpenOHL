@@ -101,7 +101,7 @@ of Parts A, B and C).
      *earth wires*; it is now its circuit's row, by name. Only sections
      with no system on their whole conductor path (earthed, as the
      electrical model takes them) are earth wires, taking the template's
-     earth-wire case (`drawings::circuit_key`, `drawings::circuit_keys`).
+     earth-wire case (`drawings::circuit_keys`).
      A choice kept for such a section under the earth wires' key is no
      longer read: it takes the template's conductor case until chosen
      again. Test
