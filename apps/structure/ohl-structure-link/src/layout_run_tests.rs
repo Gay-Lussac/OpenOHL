@@ -2727,12 +2727,12 @@ fn the_growth_is_weighed_by_the_runs_guard() {
 
 /// (O44 L34, question 58, [`LayoutSettings::back_to_inner_face`]) An end
 /// whose leg's back faces away from the flange's outer face tried on the
-/// inner face: off by default; with it on the invented tower is laid out
+/// inner face: on by default (question 65); the invented tower is laid out
 /// the same run after run, and every end so seated is said NOT ON THE SAFE
 /// SIDE (printed: how many).
 #[test]
 fn an_end_with_its_back_away_is_tried_on_the_inner_face() {
-    assert!(!LayoutSettings::default().back_to_inner_face);
+    assert!(LayoutSettings::default().back_to_inner_face);
     let text = tall();
     let on = LayoutSettings {
         back_to_inner_face: true,
@@ -2751,4 +2751,111 @@ fn an_end_with_its_back_away_is_tried_on_the_inner_face() {
         "back_to_inner_face on the invented tower: {} end(s) seated on the inner face",
         said.len()
     );
+}
+
+/// (O44 L34, question 65, [`LayoutSettings::back_in_weighed`]) The run's
+/// guard on question 58's seat on a flange's inner face: on by default,
+/// and while the seat is off (the default) the run writes the same with it
+/// on or off. The plan it falls back to (`PlanCtx::no_back_in`) is, at
+/// every joint of the invented tower, the plan with the seat off. With the
+/// seat on, the run with the guard is the same run after run (printed: the
+/// joints whole with the guard on and off).
+#[test]
+fn the_seat_on_the_inner_face_is_weighed_by_the_runs_guard() {
+    assert!(LayoutSettings::default().back_in_weighed);
+    let text = tall();
+    let with = |seat: bool, weighed: bool| LayoutSettings {
+        back_to_inner_face: seat,
+        back_in_weighed: weighed,
+        ..settings()
+    };
+    assert_eq!(
+        run(&text, &with(false, true), None, false).text,
+        run(&text, &with(false, false), None, false).text
+    );
+    let laid = run(&text, &settings(), None, false).text;
+    let d = joint_details(&laid, &library(), &Default::default()).unwrap();
+    let mut seated = 0;
+    for j in &d.joints {
+        let plan = |no_back_in: bool, s: &LayoutSettings| {
+            crate::joint_layout::plan_joint_ctx(
+                j,
+                s,
+                &|_, _| None,
+                &BTreeMap::new(),
+                &BTreeMap::new(),
+                crate::joint_layout::NODE_LIMIT,
+                &crate::joint_layout::PlanCtx {
+                    no_back_in,
+                    ..Default::default()
+                },
+            )
+        };
+        let without = plan(true, &with(true, true));
+        assert_eq!(without, plan(false, &with(false, true)), "{}", j.id);
+        if plan(false, &with(true, true))
+            .notes
+            .iter()
+            .any(|n| n.contains(crate::joint_layout::BACK_INNER_NOTE))
+        {
+            seated += 1;
+        }
+    }
+    let on = run(&text, &with(true, true), None, false);
+    assert_eq!(run(&text, &with(true, true), None, false).text, on.text);
+    let off = run(&text, &with(true, false), None, false);
+    let whole = |r: &crate::LayoutRun| r.joints.iter().filter(|o| o.whole()).count();
+    eprintln!(
+        "back_in_weighed on the invented tower with the seat: {seated} joint(s) with a seated \
+         end; joints whole {} with the guard, {} without",
+        whole(&on),
+        whole(&off)
+    );
+}
+
+/// (O44 L34, question 59, [`LayoutSettings::tilted_over_heel`]) An end a
+/// few degrees off on a flange's inner face, leaving over the heel, onto
+/// the plate bent round the other leg with its far flat turned into the
+/// end's own plane: off by default; with it on the invented tower is laid
+/// out the same run after run, every end so laid out is said NOT ON THE
+/// SAFE SIDE, and its plate's bend is the right angle and the end's few
+/// degrees (at most [`crate::joint_layout::TURNED_OVER_MAX`]) — printed:
+/// how many.
+#[test]
+fn an_end_a_few_degrees_off_over_the_heel_goes_onto_a_turned_flat() {
+    assert!(!LayoutSettings::default().tilted_over_heel);
+    let text = tall();
+    let on = LayoutSettings {
+        tilted_over_heel: true,
+        ..settings()
+    };
+    let r = run(&text, &on, None, false);
+    assert_eq!(run(&text, &on, None, false).text, r.text);
+    let mut turned = 0;
+    for o in &r.joints {
+        for n in o
+            .plan
+            .notes
+            .iter()
+            .filter(|n| n.contains(crate::joint_layout::TURNED_OVER_NOTE))
+        {
+            assert!(n.contains("NOT ON THE SAFE SIDE"), "{n}");
+            turned += 1;
+            let m = n.split(':').next().unwrap_or_default();
+            let bend = o
+                .plan
+                .plates
+                .iter()
+                .filter(|p| p.members.iter().any(|x| x == m))
+                .find_map(|p| p.own.as_ref().and_then(|w| w.bend.as_ref()))
+                .expect("its plate is bent");
+            assert!(
+                (bend.angle - 90.0).abs() <= crate::joint_layout::TURNED_OVER_MAX + 1e-6,
+                "{}: bent by {}",
+                o.joint,
+                bend.angle
+            );
+        }
+    }
+    eprintln!("tilted_over_heel on the invented tower: {turned} end(s) on a turned flat");
 }
