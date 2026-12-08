@@ -940,6 +940,11 @@ pub enum ClientMsg {
     /// Phase 6: this user's saved working sets
     /// ([`ServerMsg::WorkingSets`]).
     WorkingSets,
+    /// 2026-12-08: this user's own rights on the network — their
+    /// assignments and groups (answered with [`ServerMsg::MyRights`]; any
+    /// user of a network, about themselves only; a server whose
+    /// [`admin::ADMIN`] is below 3 does not know it).
+    MyRights,
     /// Phase 6: a route's structures with their stations, to pick a part
     /// of it ([`ServerMsg::RouteDetail`]).
     RouteDetail {
@@ -997,6 +1002,26 @@ pub enum ClientMsg {
         /// What is asked.
         ask: admin::AdminAsk,
     },
+}
+
+/// A network user's own rights as the server decides them (2026-12-08,
+/// OHL-Design's Roles page on a network): [`ClientMsg::MyRights`].
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MyRights {
+    /// The user.
+    pub user: String,
+    /// The groups they are a member of.
+    pub groups: Vec<String>,
+    /// They manage the rights of the whole network.
+    pub network_admin: bool,
+    /// They are an active user (a disabled one may do nothing).
+    pub active: bool,
+    /// Their assignments (their own and their groups'), in words, in
+    /// order: `#N user:NAME is ROLE on SCOPE`.
+    pub assignments: Vec<String>,
+    /// Denies on what they may not see: counted only (described, they
+    /// would name it).
+    pub hidden_denies: usize,
 }
 
 /// What an offline working set's export wrote (phase 12).
@@ -1362,6 +1387,8 @@ pub enum ServerMsg {
         /// By name.
         sets: Vec<SavedSet>,
     },
+    /// 2026-12-08: the user's own rights, for [`ClientMsg::MyRights`].
+    MyRights(Box<MyRights>),
     /// Phase 6: a route's structures with their stations.
     RouteDetail {
         /// The model.

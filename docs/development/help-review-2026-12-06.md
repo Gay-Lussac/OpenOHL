@@ -795,14 +795,17 @@ V1-1. **Hosting stops without asking.** While OHL-Design hosts a
     theirs the server had not answered is lost. OHL-Server asks first
     (*Stop the server*, naming who is connected). *Recommendation*: ask
     the same in OHL-Design, naming who is connected; Escape keeps
-    hosting. (Said on the page now.)
+    hosting. (Said on the page now.) **Done 2026-12-08** (as recommended:
+    the Stop hosting window; [decision](decisions.md#2026-12-08-built-the-network-windows-questions-of-the-help-review-as-recommended-o17)).
 V1-2. **The Roles page on a network.** It shows the project file's three
     roles (viewer, designer, admin) even when joined to a network's
     server, where the network's roles and assignments decide.
     *Recommendation*: on a network, the page says that the network's
     rights decide, names the user's assignments (the server's *explain*
     answers it) and hides the project file's table. (Said on the page
-    now.)
+    now.) **Done 2026-12-08** (as recommended; *explain* is for admins, so
+    a question of its own, `my_rights`, answers any user about
+    themselves).
 V1-3. **The joined copy is replaced at every join.** File › Join a
     server writes the project into OHL-Design's folder of joined
     projects, one file per server and user, and replaces it at the next
@@ -811,11 +814,14 @@ V1-3. **The joined copy is replaced at every join.** File › Join a
     *Recommendation*: before replacing it, keep a file that holds
     revisions or changes the server does not have under a dated name and
     say so; the offline way stays the bundle. (Said on the pages now.)
+    **Done 2026-12-08** (as recommended; also kept when it cannot be
+    told — no note of its last join).
 V1-4. **The Working set window's note says "(phase 10)"**: *neighbours
     beyond it … are not pulled in yet (phase 10)* — phase 10 is built on
     the server; it is the desktop's check windows that do not pull them
     in. *Recommendation*: "the check windows here do not pull them in
-    (NOT ALL CHECKED, said); the network's own checks do".
+    (NOT ALL CHECKED, said); the network's own checks do". **Done
+    2026-12-08.**
 V1-5. **Delete a saved working set** (Join a network) deletes at once,
     without asking. Only the saved name and its picks go, never anything
     of the line. *Recommendation*: keep it (said on the page).

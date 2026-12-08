@@ -10122,6 +10122,16 @@ synthetic country: see
 > pages, the identities on the Users page (no page of their own)? → yes,
 > as built.
 
+Built 2026-12-08 (the help review's network questions V1-1 to V1-4,
+[decisions](docs/development/decisions.md#2026-12-08-built-the-network-windows-questions-of-the-help-review-as-recommended-o17);
+in active development, not approved yet): OHL-Design asks before
+hosting stops (the Stop hosting window, naming who is connected); the
+Roles page on a network lists the user's own assignments (protocol
+question `my_rights`, admin messages version 3); a joined copy worked on
+offline is kept beside it under a dated name before a join replaces it;
+the Working set window's note says what its check windows do not pull
+in.
+
 ### O46. The tests' speed and a flaky PostgreSQL test
 **Decision (2026-11-19):** "the server seems to have very long tests can they be
 optimised?" **Decided 2026-11-19, first in the

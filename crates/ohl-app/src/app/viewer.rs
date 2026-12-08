@@ -324,7 +324,7 @@ impl TabViewer for Viewer<'_> {
                 None
             }
             Tab::Roles => {
-                crate::remote::roles_ui(ui, &r.model);
+                crate::remote::roles_ui(ui, &mut r.model);
                 None
             }
             Tab::People => {

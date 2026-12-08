@@ -2319,6 +2319,7 @@ impl NetHost {
                 self.saved_sets(user)?
             }
             NetAsk::List => self.saved_sets(user)?,
+            NetAsk::MyRights => self.my_rights(user, &rights),
             NetAsk::Check {
                 id,
                 working_set,
@@ -2374,6 +2375,37 @@ impl NetHost {
         let seen = matches!(msg, ServerMsg::Rows(_)).then_some(Update::Seen(at));
         self.push(client, seen, None, Some(msg));
         Ok(())
+    }
+
+    /// The user's own rights (OHL-Design's Roles page on a network): their
+    /// assignments and groups. A deny of a role that holds *see* (or of
+    /// everything) is on something they may not see: counted, not
+    /// described (its scope would name it).
+    fn my_rights(&self, user: &str, rights: &UserRights) -> ServerMsg {
+        let d = &self.rights;
+        let mut assignments = Vec::new();
+        let mut hidden_denies = 0;
+        for a in d.assignments_of(user) {
+            let hides = a.deny
+                && a.role.as_ref().is_none_or(|r| {
+                    d.roles
+                        .get(r)
+                        .is_none_or(|(p, _)| p.contains(Permission::See))
+                });
+            if hides {
+                hidden_denies += 1;
+            } else {
+                assignments.push(a.describe());
+            }
+        }
+        ServerMsg::MyRights(Box::new(crate::MyRights {
+            user: user.to_owned(),
+            groups: d.groups_of(user).into_iter().map(str::to_owned).collect(),
+            network_admin: rights.allows(Permission::ManageRights, &Target::Network),
+            active: d.users.get(user).copied().unwrap_or(false),
+            assignments,
+            hidden_denies,
+        }))
     }
 
     fn saved_sets(&self, user: &str) -> Result<ServerMsg, String> {

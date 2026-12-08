@@ -75,8 +75,11 @@ do on the whole line ([ADR-0013](../adr/0013-country-server.md)).
 **What is kept, and what can be lost**: the working set is written to a
 file of OHL-Design's own folder of joined projects (one per server
 address, user name and line), **replaced each time a working set of that
-line is opened** — work done in that file offline is lost then. To work
-offline, export it ([Offline working sets](offline-working-set.md)).
+line is opened**. A file worked on offline (File › Open) — or one that
+cannot be told apart — is first **kept beside it under a dated name**
+and said ([A joined copy kept before it is replaced](server.md#a-joined-copy-kept-before-it-is-replaced)).
+To work offline, export it instead ([Offline working sets](offline-working-set.md)):
+its work comes back as a bundle.
 
 ## Working in it
 
@@ -126,7 +129,7 @@ connection is lost. Built, in active development (not approved yet).
 | **▼** and **✕** (title bar) | **▼** folds the window to its title; **✕** closes it — the working set stays open and joined; File › Working set… shows it again, and a lost connection opens it by itself. |
 | *disconnected: WHY* and **Join again** | Only when the connection was lost: your working set is read-only. **Join again** joins the network with the same working set (with your organisation's sign-in, renewed when older than 50 minutes; [Signing in](sign-in.md)); only what changed meanwhile comes — your file is kept, the server sends the differences. *joining again…* while it runs. |
 | *Line CODE* and a line per pick | What the working set holds, as the server follows it (*route L001*, *stations …*, *area …*). |
-| The grey note | Edits go to the server and come back as rows; the grey context is a drawing, never a result and never used by a check; checks run on what the working set holds ([Checks on a working set](#checks-on-a-working-set)). |
+| The grey note | Edits go to the server and come back as rows; the grey context is a drawing, never a result and never used by a check. The check windows here run on what the working set holds (each structure with all its wires) and **do not pull in neighbours beyond it** — other lines' wires within a clearance's reach, other lines' sections on a shared tower, the lines within the field distance: such a result says **NOT ALL CHECKED** and what it left out. The network's own checks, asked of its server, pull them in ([Checks on a working set](#checks-on-a-working-set)). |
 | *context: N tiles kept (x MB)* | How much of the context around the camera is kept in memory. |
 | **Add a route**: *ROUTE (line LINE)*, *, in view*, **Add this route** | The routes of the network not in your working set: those of your line, and those of other lines drawn in the view (*in view*). **Add this route** adds a route of your line: it comes, caught up with everyone's edits, and nothing else of your working set changes. Greyed for another line's route: *A working set is on one line: open that line's own working set (File › Join a network)*. |
 | **Save as** (a name) and **Save** | Saves the working set as it is now under that name on the server, for you (it is then in **Your saved working sets** of the Join a network window). Greyed while the name is empty. |

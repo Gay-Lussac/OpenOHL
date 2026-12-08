@@ -72,6 +72,10 @@ pub struct Remote {
     /// Joined to a network with a working set (phase 6): its replica is
     /// a part of the model, fed by rows ([`crate::network_window`]).
     pub network: Option<Box<crate::network_window::NetState>>,
+    /// The copy of the last join this one replaced, kept beside it
+    /// because it may hold work the server lacks (V1-3), said on the
+    /// People page and in the status line.
+    pub kept: Option<crate::joined_copy::Kept>,
 }
 
 impl std::fmt::Debug for Remote {
@@ -101,6 +105,7 @@ impl Remote {
             invite_name: String::new(),
             web: None,
             network: None,
+            kept: None,
         }
     }
 }
@@ -323,6 +328,13 @@ impl Model {
                 if let Some(n) = self.remote.as_mut().and_then(|r| r.network.as_mut()) {
                     n.note = Some((format!("{} working sets saved", sets.len()), false));
                     n.saved = sets;
+                }
+                None
+            }
+            // The Roles page's answer: the user's own rights.
+            ServerMsg::MyRights(m) => {
+                if let Some(n) = self.remote.as_mut().and_then(|r| r.network.as_mut()) {
+                    n.my_rights = Some(*m);
                 }
                 None
             }
@@ -689,13 +701,30 @@ pub fn start_join(
     let (tx, rx) = channel();
     std::thread::spawn(move || {
         let file = joined_file(&dir, &invitation, &user);
+        // The copy this join replaces: kept beside it when it may hold
+        // work the server lacks (V1-3); never replaced unkept.
+        let kept = match crate::joined_copy::keep_before_join(&file) {
+            Ok(k) => k,
+            Err(e) => {
+                let _ = tx.send(JoinEvent::Done(Err(format!(
+                    "{e}: the copy of the last join is left as it is, nothing joined"
+                ))));
+                ctx.request_repaint();
+                return;
+            }
+        };
         let p = tx.clone();
         let c = ctx.clone();
         let result = ohl_server::client::join(&invitation, &user, &file, &mut |g| {
             let _ = p.send(JoinEvent::Progress(g));
             c.request_repaint();
         });
-        let done = result.map(|j| (file, Box::new(Remote::new(j, invitation, hosting))));
+        let done = result.map(|j| {
+            crate::joined_copy::note_file(&file);
+            let mut remote = Remote::new(j, invitation, hosting);
+            remote.kept = kept;
+            (file, Box::new(remote))
+        });
         let _ = tx.send(JoinEvent::Done(done));
         ctx.request_repaint();
     });
@@ -926,8 +955,19 @@ pub enum PeopleAction {
 }
 
 /// The Roles page: what a viewer, a designer and an admin may do
-/// ([`ohl_session::ROLE_ABILITIES`]), the user's own role marked.
-pub fn roles_ui(ui: &mut egui::Ui, model: &Model) {
+/// ([`ohl_session::ROLE_ABILITIES`]), the user's own role marked. Joined
+/// to a network's working set: the network's rights decide — the user's
+/// assignments as its server tells them ([`network_roles_ui`]).
+pub fn roles_ui(ui: &mut egui::Ui, model: &mut Model) {
+    if let Some(r) = &mut model.remote
+        && r.network.is_some()
+    {
+        egui::ScrollArea::vertical().show(ui, |ui| {
+            crate::help::guide_button(ui, "Roles", ROLES_GUIDE);
+            network_roles_ui(ui, r);
+        });
+        return;
+    }
     let own = model
         .editing
         .as_ref()
@@ -977,6 +1017,107 @@ pub fn roles_ui(ui: &mut egui::Ui, model: &Model) {
     });
 }
 
+/// The admin messages' version from which a network's server tells a
+/// user their own rights ([`ClientMsg::MyRights`]).
+const MY_RIGHTS_FROM: u32 = 3;
+
+/// The Roles page on a network: the network's rights decide (not the
+/// project file's three roles); the user's assignments and groups, asked
+/// of the server once a connection (and again with **Ask again**).
+fn network_roles_ui(ui: &mut egui::Ui, r: &mut Remote) {
+    let connected = r.closed.is_none();
+    let Some(n) = r.network.as_mut() else {
+        return;
+    };
+    ui.label(
+        "On a network, the network's rights decide what you may see and change: the \
+         assignments its admins give (a role on the whole network, a line, a route, a part of \
+         a route, a region or a kind of object; a deny takes away), checked by its server on \
+         every edit. The project file's three roles (viewer, designer, admin) do not apply here.",
+    );
+    ui.add_space(6.0);
+    let speaks = n.info.as_ref().map(|i| i.admin);
+    match speaks {
+        Some(v) if v < MY_RIGHTS_FROM => {
+            ui.label(
+                "This server is of an older program: it does not tell its users their \
+                 assignments. A network admin sees them in OHL-Server (Users and groups, \
+                 Explain).",
+            );
+            return;
+        }
+        None => {
+            ui.weak("Waiting for the network's description…");
+            return;
+        }
+        Some(_) => {}
+    }
+    if connected && !n.my_rights_asked && r.link.send(ClientMsg::MyRights).is_ok() {
+        n.my_rights_asked = true;
+    }
+    match &n.my_rights {
+        None if connected => {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label("asking the server for your assignments…");
+            });
+        }
+        None => {
+            ui.label("Disconnected: join again to see your assignments.");
+        }
+        Some(m) => {
+            let mut who = format!("You: {}", m.user);
+            if m.network_admin {
+                who.push_str(" — a network admin (you manage every right of the network)");
+            }
+            if !m.active {
+                who.push_str(" — disabled (you may do nothing)");
+            }
+            ui.strong(who);
+            ui.label(if m.groups.is_empty() {
+                "Groups: none".to_owned()
+            } else {
+                format!("Groups: {}", m.groups.join(", "))
+            });
+            ui.add_space(4.0);
+            if m.assignments.is_empty() && m.hidden_denies == 0 {
+                ui.label("No assignment: you see nothing of the network and change nothing.");
+            } else {
+                ui.label("Your assignments (your own and your groups'), in order:");
+                for a in &m.assignments {
+                    ui.label(format!("• {a}"));
+                }
+                if m.hidden_denies > 0 {
+                    ui.label(format!(
+                        "• {} deny(s) on what you may not see (not named, so as not to show it)",
+                        m.hidden_denies
+                    ));
+                }
+            }
+            ui.label(
+                egui::RichText::new(
+                    "A role's permissions are the network's (OHL-Server's Users and groups page \
+                     lists them); a deny wins over a grant on the same place.",
+                )
+                .small()
+                .weak(),
+            );
+            if !connected {
+                ui.label("Disconnected: as the server last told them.");
+            }
+        }
+    }
+    if ui
+        .add_enabled(connected, egui::Button::new("Ask again"))
+        .on_hover_text("Asks the server for your assignments now (an admin may have changed them)")
+        .on_disabled_hover_text("Disconnected: join again first")
+        .clicked()
+        && r.link.send(ClientMsg::MyRights).is_ok()
+    {
+        n.my_rights = None;
+    }
+}
+
 fn capitalised(s: &str) -> String {
     let mut c = s.chars();
     c.next()
@@ -1009,6 +1150,10 @@ pub fn people_ui(ui: &mut egui::Ui, model: &mut Model) -> Option<PeopleAction> {
             )),
         };
     });
+    // The copy of the last join this one replaced, kept (V1-3).
+    if let Some(k) = &r.kept {
+        ui.label(egui::RichText::new(k.message()).small());
+    }
     let invitation = r.invitation.to_string();
     ui.horizontal(|ui| {
         ui.label("Invitation")
