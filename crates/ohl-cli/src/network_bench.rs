@@ -519,6 +519,8 @@ pub fn bench(b: &Bench) -> Result<Value, String> {
     let server = ohl_server::server::Server::start_network(
         ohl_server::server::Options {
             bind: "127.0.0.1:0".parse().expect("address"),
+            // A network admits only its users (phase 7).
+            newcomers: None,
             ..Default::default()
         },
         ohl_server::network::NetOptions {

@@ -159,6 +159,19 @@ tiles and backgrounds are never held whole. Targets (to measure, phase 1
 onwards): server start < 60 s, idle memory < 2 GB for the 12 000-pylon
 country, a command applied and broadcast < 50 ms at p95.
 
+**Measured for one country-wide model (C1, 2026-12-09)**: the synthetic
+country as one model holds about **10–12 kB an object, 90–110 kB a
+pylon**, growing linearly — idle 1 318 MB at 12 000 pylons, 4 521 MB at 50 000;
+start 2.2–2.5 s and 11.3–12.6 s. So the model's objects in memory meet
+the targets up to well beyond the operator's size (100 000 pylons
+extrapolated: about 9 GB); what misses is time, not memory: a move held
+268 ms at p95 at 12 000 pylons (the route views made again whole on each
+move, since 2026-12-06) and commands the whole way holding the authority
+more than 2 s as the model grows. A model bigger than memory (the plan's
+C11) is not needed for these sizes; the questions are in the roadmap (O17,
+C1) and the numbers in
+[performance](../development/performance.md#synthetic-country-one-model-at-12-000-and-50-000-pylons-c1-2026-12-09).
+
 ### Local validation
 
 A command is validated on what it touches and on what refers to it (a
