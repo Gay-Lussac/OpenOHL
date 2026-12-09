@@ -27,6 +27,16 @@ of Parts A, B and C).
   the eight private towers with the setting on: joints whole 4 135 →
   4 135 (none lost), 30 joints better and 6 worse, processor time 3.2 %
   less.
+  **Built 2026-12-08** (in active development, not approved yet; no file
+  format change): the far flat turned about J2b's bend line, the end moved
+  square onto it, each such end NOT ON THE SAFE SIDE for the twist and
+  for the move (a framing eccentricity); the first form's flat normal,
+  taken from the other leg's face, fixed. Measured on the eight private
+  towers against the defaults in one sitting: joints whole 4 135 → 4 175
+  (45 gained, 5 lost), 187 joints better and 25 worse, 234 ends on a
+  turned flat, processor time 3.5 % more — a whole joint is lost:
+  `tilted_over_heel` **stays off** (open question 67: a run guard for the
+  turned flat).
 
 ## 2026-12-08 (decided: the joint layout's open question 65, as recommended; L34)
 
