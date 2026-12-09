@@ -22,6 +22,11 @@ performed on the object of the chosen routes and not the whole model …")
 — planned as item 14, phase W; its questions 17–19 asked (checks needing
 what is near read the other routes within their reach, read-only; a shared
 tower carries the other routes' loads; W after C2, before R1).
+Asked later the same day: "Also on the server I would like to be able to
+define an area of work to create a new branch an it would stop at the
+nearest tension pylons outside of the area for each route included." —
+planned as item 15 (a branch covering stretches of routes, tension pylon
+to tension pylon); its questions 20–23 asked.
 
 ## 2026-12-09 (plan written: versions per route; O17; not approved)
 
