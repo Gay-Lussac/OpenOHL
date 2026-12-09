@@ -84,7 +84,7 @@ const SHOTS: &[Shot] = &[
     },
     Shot {
         name: "clearances",
-        title: "Clearances",
+        title: "Wire clearances",
         open: |r| r.clearances.open = true,
         done: Some(|r| r.clearances.report.is_some() && !r.clearances.running()),
     },

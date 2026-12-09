@@ -358,7 +358,7 @@ impl Workspace {
                 .weak(),
             );
             if ui
-                .button("Insulator library…")
+                .button("Insulator assemblies library…")
                 .on_hover_text("The insulator assemblies: import, export, edit, delete")
                 .clicked()
             {
@@ -384,7 +384,7 @@ impl Workspace {
                 ("string", "Its label: a click picks it in the view"),
                 ("hangs from", "An attachment point, or another string's wire point"),
                 ("wire point", "Where it ends: where its length and angles put it"),
-                ("library entry", "The insulator library entry it is: its length, kind, weight, wind area and limits"),
+                ("library entry", "The insulator assembly it is: its length, kind, weight, wind area and limits"),
                 ("kind", "Suspension or strain: its entry's"),
                 ("length", "Its entry's: changed only by choosing another entry"),
                 ("from vertical", "Up/down angle from hanging straight down: 0° hanging, 90° level, 180° straight up (a post)"),
@@ -596,7 +596,7 @@ impl Workspace {
                         if ui
                             .small_button(MAKE_ENTRY)
                             .on_hover_text(
-                                "Adds an entry to the project's insulator library with this \
+                                "Adds an entry to the project's insulator assemblies with this \
                                  string's values exactly, and points the string at it (one \
                                  command, one undo; the results do not change)",
                             )

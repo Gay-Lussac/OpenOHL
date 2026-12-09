@@ -1087,7 +1087,7 @@ fn the_tutorial_builds_a_first_line() {
         assert_eq!(rep.rules.len(), 3, "{:?}", rep.notes);
         assert!(rep.findings.is_empty(), "{:?}", rep.rules);
     }
-    shot_of(&mut h, "wire-clearances", "Clearances");
+    shot_of(&mut h, "wire-clearances", "Wire clearances");
     // Checks › Ground clearances › Vertical clearances…: the first rule's
     // distance set (7 m, as the starter's rule file; typed in its field),
     // Run.

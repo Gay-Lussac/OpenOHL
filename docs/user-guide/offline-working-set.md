@@ -146,24 +146,24 @@ offline working set's file read the **other lines near your working
 set** that the network exported with it — not only step 2's network
 checks. Each window says so, never silently.
 
-![The Clearances window's Setup on an offline working set's file: under 1 What it checks, the block "Offline working set: neighbours from its export" with its (?) and user guide button, the line naming the export's date, its number and the two lines read, and the orange line saying they may be stale](../images/user-guide/offline-neighbours-setup.png)
+![The Wire clearances window's Setup on an offline working set's file: under 1 What it checks, the block "Offline working set: neighbours from its export" with its (?) and user guide button, the line naming the export's date, its number and the two lines read, and the orange line saying they may be stale](../images/user-guide/offline-neighbours-setup.png)
 
 **How to use it**:
 
 1. Export your working set (step 1 above), leave the network and **open
    the file** (File › Open).
 2. Open a check window as usual — **Checks › Wire clearances** (the
-   Clearances window), **Structure loads**, **Magnetic field**,
+   Wire clearances window), **Structure loads**, **Magnetic field**,
    **Electric field** or a plugin's check.
 3. Read the block **Offline working set: neighbours from its export**
    (Clearances: under *1 What it checks*; the others: first in their
    results' notes): which export (its date, its number when OHL-Design
    wrote it), which lines it read, and that they may be stale.
 4. **Run** the check. The results say again what was read — for the
-   Clearances window, how many sections of each line lie within the
+   Wire clearances window, how many sections of each line lie within the
    rules' reach — and whether anything is NOT ALL CHECKED.
 
-   ![The Clearances window's Results after Run: the red verdict with the violations, the lines naming the export and the sections of each line within the rules' reach, the orange line saying they may be stale, and the table whose Other wire column names the other lines' wires as LINE:SECTION span N](../images/user-guide/offline-neighbours-clearances.png)
+   ![The Wire clearances window's Results after Run: the red verdict with the violations, the lines naming the export and the sections of each line within the rules' reach, the orange line saying they may be stale, and the table whose Other wire column names the other lines' wires as LINE:SECTION span N](../images/user-guide/offline-neighbours-clearances.png)
 
 **What each window does with them**:
 

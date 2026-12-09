@@ -1513,8 +1513,13 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   **Left:** the gaps M1-a (pictures of nine small windows), M1-b (a
   windows-by-title index), M1-c (general pages still mixing reference
   and workflow), M1-d (tutorial chapters for the ground, drawings and
-  OHL-Structure); open questions 38–42 of the review (38: the buckling
-  factor's hover, SAFETY wording).
+  OHL-Structure). *Done 2026-12-09 (questions 38–42, decided as
+  recommended; built, in active development, not approved yet):* the
+  buckling factor's hover says the buckling lengths come from what braces
+  the member when unticked (38); one name, *Insulator assemblies*, for the
+  library and its table (39); "a network's server" in the user guide
+  (40); the window *Wire clearances* (41); 42 kept
+  ([decision](docs/development/decisions.md#2026-12-09-decided-and-built-the-ninth-round-of-follow-ups-u19-u21-u17-u18-o17)).
 - **U20. OHL-Structure's safe-side points of the help review**
   (questions 31, 36 and 37 of batches S1 and S2). *Done 2026-12-07
   (question 31, decided 2026-12-06 as recommended):* a round pole

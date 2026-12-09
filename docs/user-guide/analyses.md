@@ -139,7 +139,7 @@ with ice, included), and how far it goes beyond the right of way (`--left`,
 section, span, `from_structure`, `to_structure` (2026-12-02), right,
 left, encroachment and the point. Clearances of the blown-out wires
 to buildings, trees and other wires are the radial clearances of a rule file
-run in the windy case (`ohl line --rules`, the Clearances window).
+run in the windy case (`ohl line --rules`, the Wire clearances window).
 
 ## Phase to phase and circuit to circuit
 

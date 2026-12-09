@@ -419,7 +419,7 @@ impl TableKind {
                 Some(("theory/string-checks", "what-is-checked")),
             ),
             TableKind::Insulators => (
-                ("user-guide/tables", "the-string-library-table"),
+                ("user-guide/tables", "the-insulator-assemblies-table"),
                 Some(("theory/string-checks", "what-is-checked")),
             ),
             TableKind::StringShapes => (
@@ -483,7 +483,7 @@ impl TableKind {
             TableKind::Structures => "Structures",
             TableKind::Sections => "Sections",
             TableKind::Strings => "Strings",
-            TableKind::Insulators => "String library",
+            TableKind::Insulators => "Insulator assemblies",
             TableKind::StringShapes => "String shapes",
             TableKind::Jumpers => "Jumpers",
             TableKind::Systems => "Electrical systems",

@@ -369,7 +369,7 @@ pub(super) const STRING_SHAPES: &[Column] = &[
         "library label",
         150.0,
         New,
-        "the insulator assembly carrying it (String library): every string with that label has it; a line's string may override it by name",
+        "the insulator assembly carrying it (Insulator assemblies table): every string with that label has it; a line's string may override it by name",
     ),
     ("shape", 130.0, Yes, "its name, unique on the assembly"),
     (
@@ -458,7 +458,7 @@ pub(super) const STRINGS: &[Column] = &[
         "library label",
         110.0,
         Yes,
-        "its entry in the string library (Line › Structures › String library: its weight, wind area and stiffness come from there); empty: its own values — a label is given when applied",
+        "its entry among the insulator assemblies (Line › Structures › Insulator assemblies table: its weight, wind area and stiffness come from there); empty: its own values — a label is given when applied",
     ),
     (
         "compression N",

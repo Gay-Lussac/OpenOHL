@@ -164,7 +164,7 @@ impl Panel {
             Panel::Loads => "Structure loads",
             Panel::BillOfMaterials => "Bill of materials: wires",
             Panel::Staking => "Staking table",
-            Panel::Clearances => "Clearances",
+            Panel::Clearances => "Wire clearances",
             Panel::Spot => "Spot structures",
             Panel::StringBuilder => "String builder",
             Panel::StructureGroups => "Load cases per group",

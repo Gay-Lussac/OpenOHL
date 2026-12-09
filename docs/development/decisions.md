@@ -33,6 +33,18 @@ of Parts A, B and C).
     (Linux stripped; Windows' debug information is apart already).
     Measured on this Mac (arm64, the same build): the disk image
     292.7 → 183.9 MB (OHL-Design.app installed 339 → 241 MB).
+  - **Help review questions 38–42** (roadmap U19). 38: the buckling
+    factor's hover in OHL-Structure's Inspector and Members table says
+    "unticked: the buckling lengths from what braces the member", naming
+    the theory's section (before, "unticked: 1"; no calculation change).
+    39: one name, **Insulator assemblies** — Line › Structures ›
+    *Insulator assemblies library* (before *Insulators library*) and
+    *Insulator assemblies table* (before *String library table*), the
+    buttons, hovers and messages naming them so, each page linking the
+    other. 40: "a network's server" in the user guide ("country server"
+    stays in the design documents and the glossary's pointer). 41: the
+    wire clearances' window is titled **Wire clearances** (before
+    *Clearances*; its pictures still show the old title). 42: kept.
 
 ## 2026-12-09 (decided: the member sizer's questions 11 and 12 and stage 1c's question 6, each as recommended; O49)
 

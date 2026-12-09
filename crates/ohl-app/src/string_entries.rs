@@ -71,7 +71,8 @@ impl Values {
     ) -> Result<Self, String> {
         if x.post {
             return Err(
-                "a post insulator: make its entry in the insulator library (its ratings)".into(),
+                "a post insulator: make its entry among the insulator assemblies (its ratings)"
+                    .into(),
             );
         }
         if !x.shapes.is_empty() {
@@ -112,7 +113,8 @@ impl Values {
     ) -> Result<Self, String> {
         if x.post {
             return Err(
-                "a post insulator: make its entry in the insulator library (its ratings)".into(),
+                "a post insulator: make its entry among the insulator assemblies (its ratings)"
+                    .into(),
             );
         }
         if !x.shapes.is_empty() {

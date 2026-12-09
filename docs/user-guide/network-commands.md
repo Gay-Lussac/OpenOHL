@@ -3,7 +3,7 @@
 Every `ohl network …` and `ohl synth …` command, with what it does, who
 may run it and an example. Built, in active development, not approved
 yet ([ADR-0013](../adr/0013-country-server.md); setting up a database:
-[the country server's database](../development/postgresql.md)). `ohl
+[the database of a network's server](../development/postgresql.md)). `ohl
 COMMAND --help` lists the same flags with their defaults.
 
 **Common to all.** `--database` is a PostgreSQL connection string (default:

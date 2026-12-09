@@ -28,7 +28,7 @@ going slack (uplift).*
 *The window as it opens (Setup tab), on the synthetic example line.*
 
 **What it needs:** the strings' limits (Strings table: max load, max
-swing, max across, max along; or the string library's), the weather
+swing, max across, max along; or the insulator assemblies'), the weather
 cases the rules name. A string without a maximum load is not checked for
 its load, one without swing limits not for its own swing — the notes
 count them.
