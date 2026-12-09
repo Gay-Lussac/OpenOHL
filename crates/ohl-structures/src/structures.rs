@@ -355,8 +355,19 @@ pub const STRUCTURE_FILE_FORMAT: &str = "ohl-structure";
 /// (2026-12-08) adds what a string's ratings are (`ratings =
 /// "failing_load"` or `"design_value"`: [`TypeString::ratings`],
 /// [`RATINGS_VERSION`]); a file is written at 37 only when a string states
-/// it.
-pub const STRUCTURE_FILE_VERSION: u32 = 37;
+/// it. Version 38 (2026-12-09, the member sizer's question 11) adds the
+/// detailing practice's values for the member sizer (`[layout_practice.sizing]`
+/// `longest_piece` and `[layout_practice.classes.<class>]` `steel`:
+/// [`LAYOUT_PRACTICE_SIZING_VERSION`]); a file is written at 38 only when its
+/// practice gives one.
+pub const STRUCTURE_FILE_VERSION: u32 = 38;
+
+/// The structure file version of the detailing practice's values for the
+/// member sizer (`[layout_practice.sizing]` `longest_piece`,
+/// `[layout_practice.classes.<class>]` `steel`; O49 question 11, decided
+/// 2026-12-09). An older program refuses such a file (rather than creating
+/// its members without them).
+pub const LAYOUT_PRACTICE_SIZING_VERSION: u32 = 38;
 
 /// The structure file version of what a string's ratings are (`ratings`;
 /// decided 2026-12-08).

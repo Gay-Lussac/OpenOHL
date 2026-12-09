@@ -531,6 +531,53 @@ fn a_family_per_role() {
     );
 }
 
+/// (O49 question 11) The detailing practice's longest piece and steel per
+/// class are taken where the settings give none; the settings win.
+#[test]
+fn the_detailing_practice_gives_the_longest_piece_and_the_steel() {
+    let text = outline_text(&[]).replace("version = 21", "version = 38")
+        + "\n[layout_practice]\nformat = \"ohl-layout-practice\"\nversion = 5\n\
+           [layout_practice.sizing]\nlongest_piece = \"1 m\"\n\
+           [layout_practice.classes.bracing]\nsteel = \"s355\"\n";
+    let c = create(&text, &Settings::default());
+    assert!(
+        c.groups_effect
+            .contains("legs spliced by the longest piece 1.00 m")
+            && c.groups_effect
+                .contains("(the longest piece the detailing practice's)"),
+        "{}",
+        c.groups_effect
+    );
+    // The bracing's steel the practice's (said), the legs' the default.
+    let f = &c.families_effect;
+    let legs = &f[..f.find(')').unwrap()];
+    assert!(
+        legs.starts_with("legs: ")
+            && !legs.contains("practice")
+            && f.contains("the detailing practice's steel"),
+        "{f}"
+    );
+    // A steel the library does not have: refused, said with the family.
+    let none = text.replace("steel = \"s355\"", "steel = \"s999\"");
+    let e = create_with(&none, &Settings::default(), 40e3).unwrap_err();
+    assert!(e.contains("no section of equal_angle · s999"), "{e}");
+    // The settings win: a family per role and a longest piece of their own.
+    let mut s = Settings {
+        longest_piece: Some(12.0),
+        ..Settings::default()
+    };
+    for r in [Role::Diagonal, Role::Horizontal] {
+        s.families[r.place()] = outline::default_family(&library());
+    }
+    let c = create(&none, &s);
+    assert!(!c.groups_effect.contains("practice"), "{}", c.groups_effect);
+    assert!(
+        !c.families_effect.contains("practice"),
+        "{}",
+        c.families_effect
+    );
+}
+
 #[test]
 fn what_cannot_be_created_is_refused_in_words() {
     let s = Settings::default();

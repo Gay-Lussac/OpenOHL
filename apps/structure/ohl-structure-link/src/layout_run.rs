@@ -1059,6 +1059,9 @@ fn lay_out_loads_with(
     // default used).
     let mut run = lay_out_turns(text, ask)?;
     run.notes.extend(near_note);
+    // (O49 stage 3) A bigger member where a joint needs room, where asked.
+    let on = ask.settings.bigger_members;
+    run = crate::bigger_members::after_run(run, ask, loads, &lay_out_turns, on)?;
     // (L34, decision 23) A plate's thickness by the checks where load
     // cases exist: the joints concerned laid out again.
     run = crate::plate_by_checks::after_run(run, ask, loads, &lay_out_turns)?;

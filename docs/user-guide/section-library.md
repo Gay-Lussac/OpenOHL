@@ -47,6 +47,31 @@ r = "8 mm"                       # root radius (default 0)
 Partial factors are kept by name for the code checks (plugins) that will
 use them; OpenOHL itself does not read them.
 
+**One grade's thickness variants** (`grade`, version 3, 2026-12-09): a
+steel's thicker sections often lie under a material of their own with a
+lower yield strength (e.g. `steel-a` up to 16 mm and `steel-a-16` above).
+Give both materials the same `grade` and the member sizer (Choose the
+members, Create the members from the outline) takes their sections as
+**one family**: one list ordered by mass, each section checked with its
+own material's strength, so a group can step from a thin angle of one to a
+thick angle of the other:
+
+```toml
+version = 3
+[[material]]
+id = "steel-a"
+grade = "steel-a"
+yield = "355 MPa"                # … the other values as above
+[[material]]
+id = "steel-a-16"
+grade = "steel-a"                # the same grade, over 16 mm
+yield = "345 MPa"
+```
+
+Without `grade` each material is a family of
+its own, as before. Nothing else reads it. The library editor keeps a
+`grade` written in the file (it has no field for it yet).
+
 ## Shapes
 
 Cross-section axes: **y** along the width `b`, **z** along the height `h`.

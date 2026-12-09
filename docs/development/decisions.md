@@ -8,6 +8,74 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-09 (decided: the member sizer's questions 11 and 12 and stage 1c's question 6, each as recommended; O49)
+
+- **Decision (2026-12-09):** "Unless it's very critical go ahead with
+  recommendations" — the standing direction (given 2026-11-18, renewed
+  2026-12-06), applied to the questions part A of the member sizer left
+  (roadmap O49):
+  - **Question 11 — yes:** the longest piece of a proposed leg group and
+    the steel per member class as optional values of the detailing
+    practice, `[layout_practice.sizing] longest_piece` and
+    `[layout_practice.classes.<class>] steel` — practice format 5,
+    additive (older files read unchanged); the command line's value wins
+    over the practice's. **Built 2026-12-09**: read and checked with the
+    practice (the longest piece 1 to 30 m; a steel for `leg`, `bracing`,
+    `redundant` — for `crossing` refused, the sizer sizing those members
+    as bracing), written only where given (practice version 5, structure
+    file version 38), no effect on Lay out joints; Create the members
+    from the outline takes them where its settings give none (the command
+    line's `--longest-piece` and `--family`, the window's family per role,
+    win), said in the groups' and families' effect; the Detailing practice
+    window's new section 6, Member sizing. No plugin interface change (a
+    plugin's `layout-practice` answer may carry them as text).
+  - **Question 12 — yes:** one section family may span one steel grade's
+    thickness variants (e.g. a grade and its material for thicker
+    sections, a lower yield strength) — a section library format change,
+    additive; the sizer steps across the variants in one ordered list,
+    each section with its own strength. **Built 2026-12-09**: a
+    material's optional `grade` (section library version 3); the
+    materials naming one grade are one family for the member sizer and
+    for Create the members from the outline (one list by mass, each
+    section checked with its own material's strength; a material's id
+    given as a family stands for its grade); without `grade` nothing
+    changes. Measured on eight private towers with their library's
+    thicker-angle material given the grade of the thinner one: from the
+    towers' own sections 128.6 → 122.9 t (−4.4 %, five towers lighter,
+    three the same), every member passing, processor time +3.6 % (the
+    same sitting; without `grade` the files byte for byte as before);
+    with the members created (variants a, b, c) 3 to 5 % heavier — the
+    three largest towers 4 to 11 % heavier (their first choice heavier),
+    the others the same — and in a one tower whose first sections no
+    longer solve (the structure as created buckles at a joint held in one
+    plane; refused, said). `grade` stays the library's choice (none is
+    added by the program); open question 17.
+  - **Part B (stage 3), the brief's next step:** the joint layout's
+    bigger member calling the sizer. **Built 2026-12-09, off by
+    default** (`--bigger-members`): the host of each joint left not whole
+    made wider by the member sizer (the lightest of its family with wider
+    legs passing the member checks at the cases' forces, the other groups
+    kept, its bolts unchanged), kept only where a joint lays out better
+    and none worse, said. Measured: off, the files byte for byte as
+    before; on, no joint more whole, 0.6 % more ends, +2.0 t, processor
+    time +43 %, and four joints on one tower with clashes the weighing
+    missed — off by default (the rule: on only with no whole joint lost
+    and within a tenth of the time, and gaining); open question 18.
+  - **Stage 1c question 6 — yes:** fix the validation case
+    structsize-002's geometry. **Built 2026-12-09**: the joint checks of
+    the old geometry said "does not fit as given" for the second plate's
+    own bolts — D1's steel ran to the work point and G1b's own bolts, 20
+    and 60 mm from it, overlapped D1's bolt holes in G1 (6 and 13 mm
+    apart, holes 17.5 mm) and lay outside G1b's packing, and neither plate
+    had an outline. Now structsize-003's geometry: D1's steel stops 150 mm
+    short (its two bolts on a 45 mm gauge), the plates' outlines given
+    with room for the code's distances, G1b's own bolts at 60 and 100 mm,
+    and both plates' planes on D1's leg as the program seats it (G1 on
+    the face its bolts come from, G1b 8 mm further on its other face; in
+    structsize-003 too, where they lay 22.8 mm off the leg). The joint
+    checks now fit (G1b's bolts 7.5 kN each, usage 37.5 %), no clash, and
+    every expected value of structsize-002 to -005 is unchanged.
+
 ## 2026-12-08 (decided: the joint layout's open question 66, as recommended; L34)
 
 - **Decision (2026-12-08):** "go ahead with recommendations" — open

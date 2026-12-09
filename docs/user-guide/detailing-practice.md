@@ -1,6 +1,6 @@
 # Detailing practice
 
-![The Detailing practice window: the practice in force (the program's default here: no welded plates, plates at least 6 mm, each said below the fields), five numbered sections — what the shop makes, faces, limits, plates, the picked bolt — each field with its (?), and Save in the structure file](../images/structure-tools/tool-detailing-practice.png)
+![The Detailing practice window: the practice in force (the program's default here: no welded plates, plates at least 6 mm, each said below the fields), six numbered sections — what the shop makes, faces, limits, plates, the picked bolt and member sizing (the last two further down) — each field with its (?), and Save in the structure file](../images/structure-tools/tool-detailing-practice.png)
 
 (2026-11-26, roadmap O44 L29, decision on L24's question 5; built, in
 active development, not approved yet.) **What it is for:** shops and
@@ -42,7 +42,11 @@ out of its range is said in red, with why and what to give instead, and
    thicknesses the shop makes.
 7. **5. The picked bolt**: how many bolts in one line an end without bolts
    is given, for the whole tower and per member class.
-8. **Save in the structure file**: one undo step. Only the values that
+8. **6. Member sizing** (2026-12-09, O49 question 11): the longest piece
+   of a leg and a steel per member class, which **Create the members from
+   the outline** takes ([Create the members from the outline](outline-members.md#the-command-line));
+   no effect on Lay out joints.
+9. **Save in the structure file**: one undo step. Only the values that
    differ from what the file's table is laid over are written. The joints
    laid out stay as they are until Lay out joints runs again.
 
@@ -71,6 +75,8 @@ numbers under *Measured* below):
 | Plate thicknesses made (mm, empty: any) | a plate takes the thinnest listed at least as thick as the thickest leg on it and the least | empty | 2 to 100 each, at most 30 |
 | Bolts per end, in one line | the provisional bolts of an end without bolts or a class preset | 2 | 2 to 8 |
 | … for leg, bracing, redundant, crossing | the same for ends of that class (ticked: its own) | not ticked | 2 to 8 |
+| Longest piece of a leg (m) | Create the members from the outline splices a proposed leg group running on in line longer than it at a joint, from its lowest end up (`[layout_practice.sizing] longest_piece`); `--longest-piece` on the command line wins | not ticked (no splice) | 1 to 30 |
+| Steel for leg, bracing, redundant | Create the members from the outline chooses the class's sections in this steel (a material's id of the section library), with the default family's shape (`[layout_practice.classes.<class>] steel`); a family chosen in the window or with `--family` wins. Not for `crossing`: the sizer sizes those members as bracing | empty (the default family's steel) | a material of the section library |
 | **Save in the structure file** | writes the file's own `[layout_practice]`, one undo step | | |
 | Cancel, Escape | nothing changes | | |
 

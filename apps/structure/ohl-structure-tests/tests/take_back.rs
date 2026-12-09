@@ -56,6 +56,7 @@ fn sized(text: &str, lib: &SectionLibrary, settings: &Settings) -> Result<sizing
             structure: &t,
             text,
             dir: None,
+            bolts: None,
             sections: lib,
             table: &table,
             recipes: &recipes,

@@ -47,8 +47,15 @@ and its joint-fit problems are said (a joint to detail by hand).
 - **A family** is the sections of the project's section library with the
   same shape (equal angle, unequal angle, double angle, tube, …) and the
   same material (steel grade) as the group's section: an angle stays an
-  angle, an S355 section stays S355. Sections are tried from the lightest
-  (mass per metre = area × density), then by area, then by id. A section
+  angle, an S355 section stays S355. **One grade's thickness variants**
+  (2026-12-09): where the library's materials name a `grade` (e.g. a
+  steel up to 16 mm and its material over 16 mm with a lower yield
+  strength), the sections of the materials of one grade are one family —
+  one list, each section checked with its own material's strength, so a
+  group can step from a thin angle of one to a thick angle of the other;
+  without `grade` each material is a family of its own. Sections are
+  tried from the lightest (mass per metre = area × density), then by
+  area, then by id. A section
   missing from the library is never proposed; a group whose section is
   not in the library (the structure's own `[[section]]` table) is left as
   it is, said.
@@ -458,7 +465,9 @@ and the rounds' times measured in the last run.
   (`apps/structure/ohl-structure-tests/benchmarks/two-plates.toml`, run by
   `two_plates.rs`): a bar whose end lies between two plates — its bolt
   shear capacity twice the one plate's (40 → 80 kN), its usage half (0.75 →
-  0.375), by hand.
+  0.375), by hand; its geometry structsize-003's since 2026-12-09 (the
+  second plate's own bolts clear of the end's, both plates on the end's
+  leg), so that its joint checks fit too.
 - Unit tests (`sizing_tests::the_bolts_govern`,
   `a_larger_bolt_by_its_capacity`): a truss whose bolts govern — more
   bolts proposed, the run passes, Apply writes them for the ticked group
@@ -492,5 +501,8 @@ and the rounds' times measured in the last run.
 
 Level 3 members created from a level 2 outline: built as stage 2
 (2026-11-28, [Members created from an outline](outline-members.md)).
-Still to come: the joint layout's "bigger member" option calling the
-sizer; sizing with the joint layout in the loop.
+The joint layout's "bigger member" calling the sizer: built 2026-12-09,
+off by default ([Joint layout — a bigger member](joint-layout.md#a-bigger-member-where-a-joint-needs-room);
+the sizer's `Settings::room`: only the groups of the members named,
+each from its family's sections with legs at least that wide). Still to
+come: sizing with the joint layout in the loop.
