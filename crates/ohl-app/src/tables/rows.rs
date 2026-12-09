@@ -382,12 +382,20 @@ impl TableKind {
                             l.max_swing_along_deg.is_some() && given.max_swing_along_deg.is_none(),
                         ];
                         let limit = |v: Option<f64>, d: usize| v.map_or(String::new(), |v| f(v, d));
+                        // What its ratings are (decided 2026-12-09, the
+                        // eighth round's question 5): its own as stated (written back as
+                        // is), else the kind it takes with its assembly's, dimmed.
+                        let own_ratings = stored
+                            .and_then(|o| o.string(&x.label))
+                            .map_or(x.ratings, |o| o.ratings);
+                        let ratings_inherited = x.ratings.is_some() && own_ratings.is_none();
                         Row {
                             // Not flagged: from where it is.
-                            defaulted: (0..17)
+                            defaulted: (0..18)
                                 .map(|c| {
                                     (c == 9 && !x.strain)
                                         || (11..15).contains(&c) && inherited[c - 11]
+                                        || c == 15 && ratings_inherited
                                 })
                                 .collect(),
                             key: format!("{}\t{}", s.id, x.label),
@@ -421,6 +429,9 @@ impl TableKind {
                                 limit(l.max_swing_deg, 2),
                                 limit(l.max_swing_across_deg, 2),
                                 limit(l.max_swing_along_deg, 2),
+                                own_ratings
+                                    .or(x.ratings)
+                                    .map_or(String::new(), |k| k.as_str().replace('_', " ")),
                                 sets.iter()
                                     .map(|set| {
                                         through.get(&(s.id.as_str(), *set)).copied().unwrap_or(0)

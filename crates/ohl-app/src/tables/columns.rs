@@ -503,6 +503,12 @@ pub(super) const STRINGS: &[Column] = &[
         "the swing along the line it may take, either way — checked by Checks › String checks; empty: not given. Shown dimmed: its assembly's",
     ),
     (
+        "ratings",
+        100.0,
+        Yes,
+        "what its ratings (max load, compression; a post's cantilever) are: failing load (the data sheet's specified mechanical failing load, divided by the rule's strength factor in String checks) or design value (already divided by the material factor, compared as given); empty: not stated, read as failing loads. Shown dimmed: the kind it takes with its assembly's ratings. Where it takes ratings of both, String checks takes them together: a design value only where every rating taken says so",
+    ),
+    (
         "sections",
         60.0,
         Derived,
