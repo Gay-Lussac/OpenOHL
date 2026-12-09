@@ -6798,6 +6798,17 @@ only where it helps):
     whole 4 188 → 4 228 (40 gained, none lost), processor time 5.6 % more;
     kept off until open question 70's fix. No file format, check, core,
     interface or plugin rule changed.
+  - [x] (2026-12-09) **The turned flat's plate keeps the checks'
+    distances (question 70)** — in active development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-turned-flats-plate-keeps-the-checks-distances-question-70);
+    `LayoutSettings::turned_plate_distances`, **on**;
+    `ohl-structure-layout run --no-turned-plate-distances` gives the run
+    before — the defaults' files the same byte for byte but for question
+    67's message, its runs of spaces mended). Joints whole 4 188 → 4 188
+    (none lost), processor time 1.9 % more; the structure checks' edge and
+    end distances failing anew in turned flats' plates 78 → 0, the
+    members' rows unchanged. No file format, check, core, interface or
+    plugin rule changed.
   - [x] (2026-12-05) **Question 41 (b), first step: a grown plate kept
     to the side that is clear** — in active development, not approved
     yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-grown-plate-kept-to-the-side-that-is-clear-question-41-b-first-step);
@@ -8550,6 +8561,27 @@ only where it helps):
       question 69's form (`back_over_heel`, 40 joints whole more, none
       lost, 5.6 % more time, off) measured again with the fix and turned
       on by question 63's rule.
+      > **Decision (2026-12-09):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended: fix all three, measured
+      > (joints whole, the checks' rows) against the defaults; then count
+      > the ends onto other ends; then question 69's form measured again.
+
+      **Built 2026-12-09**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-turned-flats-plate-keeps-the-checks-distances-question-70);
+      `LayoutSettings::turned_plate_distances`, **on by default**, acting
+      only with the turned flat; `--no-turned-plate-distances` gives the
+      run before). The flat's outline round each bolt with the larger of
+      the end's and the plate's distances (the plate of no member's class,
+      the weakest steel at the joint: on the safe side), round the bolt
+      where the joint details draw it (read in 3D: the end's gauge line
+      through the work point, its leg seated along its own normal), grown
+      by 0.2 mm for writing (on the safe side). Against it off, in one
+      sitting: joints whole 4 188 → 4 188 (none lost), processor time
+      1.9 % more; the members' rows unchanged; edge and end distances
+      failing anew in turned flats' plates 78 → **0**; rows failing anew
+      against the turned flat off 151 → 49. The ends laid onto other ends
+      and the bolts not within a flange left (6 and 16) are all at ends
+      left for a hand detail (their default drawing; the joints not whole).
   60. **A plate bent by an end's few degrees on a built-up member's
       angle.** 186 ends, the only cause at 59 joints: the plate bent by
       as much as the end lies off would lie on a built-up member, and a
