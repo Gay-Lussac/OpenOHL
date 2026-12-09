@@ -6767,6 +6767,27 @@ only where it helps):
     better and 12 worse, processor time 3.3 % more; a whole joint is lost,
     so it stays off (question 63's rule); the run's turn weighing looked
     at, not built (open question 68).
+  - [x] (2026-12-09) **A turn by a turned flat weighed by whole joints
+    first (question 68)** — in active development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-turn-by-a-turned-flat-weighed-by-whole-joints-first-question-68);
+    `LayoutSettings::turned_whole_first`, on, acting only with
+    `tilted_over_heel` — the defaults' files the same byte for byte). A
+    turn the run keeps for a member with an end on a turned flat at one of
+    its joints, a joint of it not whole, is weighed by whole joints first:
+    the run made again without such turns, and a turn whose member's
+    joints are then whole more often taken back, said. With the turned
+    flat on, against the defaults: joints whole 4 135 → 4 188 (53 gained,
+    **none lost**), 166 joints better and 10 worse, 60 turns weighed and 4
+    taken back, processor time 8.1 % more (3.6 % more than without the
+    rule). No file format, check, core, interface or plugin rule changed.
+  - [x] (2026-12-09) **The turned flat on by default (question 68)** —
+    in active development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-turned-flat-on-by-default-question-68);
+    `LayoutSettings::tilted_over_heel`, **on**; `ohl-structure-layout run
+    --no-tilted-over-heel` gives the run before). Question 63's rule met:
+    against the earlier defaults no joint whole lost (4 135 → 4 188, 53
+    gained), processor time 7.1 % more (a second sitting; 8.1 % in the
+    first). The new defaults' files are the measured run's byte for byte.
   - [x] (2026-12-05) **Question 41 (b), first step: a grown plate kept
     to the side that is clear** — in active development, not approved
     yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-grown-plate-kept-to-the-side-that-is-clear-question-41-b-first-step);
@@ -8418,6 +8439,61 @@ only where it helps):
       only with no whole joint lost and within the tenth. Expected: the 2
       kept, a few of the 53 lost at most; time: a few per cent. (Or: the
       turned flat on as it is, 53 gained and 2 lost.)
+      > **Decision (2026-12-09):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended: where one of a member's
+      > joints counts an end on a turned flat, the run weighs that member's
+      > turn by whole joints first over its joints and takes the turn back
+      > where it loses one; behind its own setting, acting only with
+      > `tilted_over_heel`; measured. Then `tilted_over_heel` on by default
+      > only if no whole joint is lost against the defaults and the
+      > processor time stays within a tenth (question 63's rule); else it
+      > stays off, with what is still lost said.
+
+      **Built 2026-12-09**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-turn-by-a-turned-flat-weighed-by-whole-joints-first-question-68);
+      `LayoutSettings::turned_whole_first`, on, acting only with the
+      turned flat; `--turned-turns-by-ends` leaves it out): once the run
+      has written, it is made again with such turns taken back (each
+      member once), and a member whose joints are then whole more often
+      keeps its roll as before; where none does, the run as first written
+      is kept. Measured with the turned flat on against the defaults, the
+      three sets in one sitting: joints whole 4 135 → 4 188 (53 gained,
+      **none lost**), 166 joints better and 10 worse, processor time 8.1 %
+      more (the turned flat without the rule: 4 186, 53 gained and 2 lost,
+      4.3 % more). 60 turns weighed on seven towers, 4 taken back on one
+      (the member that lost the 2 joints, a member meeting it there, and
+      their mirror images); the 2 joints are whole again, nothing else
+      changed.
+
+      **`tilted_over_heel` on by default, 2026-12-09**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-turned-flat-on-by-default-question-68);
+      `--no-tilted-over-heel` gives the run before): no joint whole lost
+      against the earlier defaults and the processor time within a tenth
+      (8.1 % more in the first sitting, 7.1 % in a second with the new
+      default's binary, its files the measured run's byte for byte) —
+      question 63's rule met.
+  69. **Ends a few degrees off with their outstanding leg towards the
+      flange: what is tried for them?** (asked 2026-12-09.) With the
+      turned flat on by default (4 188 of the 6 852 joints of the eight
+      private towers whole), the joints not whole counted by their only
+      cause: an end lying off its flange with its outstanding leg towards
+      the flange 213; an end lying off with no weld in the practice 204; a
+      clash left between two parts the layout leaves as drawn (members
+      running through as one part, built-up ends it does not lay out; at
+      most 10 mm) 164; a plate running into a part 145; a plate nothing
+      would hold 111; and 228 joints with nothing for the layout. Of the
+      213, 103 are at most 10° off: at 58 of them the end's pull-in is
+      refused too (question 46's line, 38; another end bolting onto it,
+      20); at the other 45 (50 ends, nearly all single angles planned on
+      the flange's outer face, redundants and bracing) no form is said to
+      be tried — the welded plate in its own plane is refused (the
+      outstanding leg would stand on it), and neither question 58's seat
+      on the inner face nor question 66's turned flat is said. **Open —
+      Recommended:** trace these 50 ends first (which forms each is tried
+      with, and why each is refused: where it leaves the joint, which way
+      its back faces), then propose the form with its measured count;
+      nothing built before. Expected: at most 45 joints whole (the 58
+      others wait on question 46's practice value); time: the trace only.
   60. **A plate bent by an end's few degrees on a built-up member's
       angle.** 186 ends, the only cause at 59 joints: the plate bent by
       as much as the end lies off would lie on a built-up member, and a

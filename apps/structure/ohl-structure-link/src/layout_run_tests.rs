@@ -2816,14 +2816,20 @@ fn the_seat_on_the_inner_face_is_weighed_by_the_runs_guard() {
 /// (O44 L34, questions 59 and 66, [`LayoutSettings::tilted_over_heel`]) An
 /// end a few degrees off on a flange's inner face, leaving over the heel,
 /// onto the plate bent round the other leg with its far flat turned about
-/// the bend line by the end's few degrees: off by default; with it on the invented tower is laid
+/// the bend line by the end's few degrees: on by default (since question
+/// 68); with it on the invented tower is laid
 /// out the same run after run, every end so laid out is said NOT ON THE
 /// SAFE SIDE, and its plate's bend is the right angle and the end's few
 /// degrees (at most [`crate::joint_layout::TURNED_OVER_MAX`]) — printed:
 /// how many.
 #[test]
 fn an_end_a_few_degrees_off_over_the_heel_goes_onto_a_turned_flat() {
-    assert!(!LayoutSettings::default().tilted_over_heel);
+    assert!(LayoutSettings::default().tilted_over_heel);
+    assert!(
+        !LayoutSettings::default()
+            .plates_before_l34()
+            .tilted_over_heel
+    );
     let text = tall();
     let on = LayoutSettings {
         tilted_over_heel: true,
@@ -2874,7 +2880,7 @@ fn an_end_a_few_degrees_off_over_the_heel_goes_onto_a_turned_flat() {
 /// (O44 L34, question 67, [`LayoutSettings::turned_weighed`] and
 /// [`LayoutSettings::turned_solids`]) The run's guard on question 66's
 /// turned flat and the plan reading an end on it where it is moved to: both
-/// on by default, and while the turned flat is off (the default) the run
+/// on by default, and while the turned flat is off the run
 /// writes the same with them on or off. The plan the guard falls back to
 /// (`PlanCtx::no_turned_over`) is, at every joint of the invented tower,
 /// the plan with the turned flat off. With the turned flat on, the run is
@@ -2934,6 +2940,47 @@ fn the_turned_flat_is_weighed_by_the_runs_guard() {
     eprintln!(
         "turned_weighed on the invented tower with the turned flat: joints whole {} with the \
          guard, {} without",
+        whole(&on),
+        whole(&off)
+    );
+}
+
+/// (O44 L34, question 68, [`LayoutSettings::turned_whole_first`]) A turn
+/// kept for a member with an end on a turned flat at one of its joints is
+/// weighed by whole joints first: on by default, and while the turned flat
+/// is off the run writes the same with it on or off. With
+/// the turned flat on, the run is the same run after run, and a turn it
+/// takes back is said (printed: the joints whole with it on and off).
+#[test]
+fn the_turns_by_a_turned_flat_are_weighed_by_whole_joints() {
+    assert!(LayoutSettings::default().turned_whole_first);
+    assert!(
+        !LayoutSettings::default()
+            .plates_before_l34()
+            .turned_whole_first
+    );
+    let text = tall();
+    let with = |turned: bool, whole_first: bool| LayoutSettings {
+        tilted_over_heel: turned,
+        turned_whole_first: whole_first,
+        ..settings()
+    };
+    assert_eq!(
+        run(&text, &with(false, true), None, false).text,
+        run(&text, &with(false, false), None, false).text
+    );
+    let on = run(&text, &with(true, true), None, false);
+    assert_eq!(run(&text, &with(true, true), None, false).text, on.text);
+    let off = run(&text, &with(true, false), None, false);
+    let back = on
+        .notes
+        .iter()
+        .filter(|n| n.contains(crate::layout_run::TURNED_WHOLE_NOTE) && n.contains("not turned"))
+        .count();
+    let whole = |r: &crate::LayoutRun| r.joints.iter().filter(|o| o.whole()).count();
+    eprintln!(
+        "turned_whole_first on the invented tower with the turned flat: joints whole {} with \
+         it, {} without; {back} turn(s) taken back",
         whole(&on),
         whole(&off)
     );
