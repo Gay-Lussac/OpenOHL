@@ -62,7 +62,7 @@
 //! analysed from a finite-element model file of their own, are not sized
 //! (said). Later stages are in ROADMAP O49.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -111,6 +111,13 @@ pub struct Settings {
     /// ([`leg_width`]), the lightest passing the checks at the forces —
     /// and every other group is left as it is, said.
     pub room: BTreeMap<String, f64>,
+    /// (O49 question 17) After a round's take-backs, try the groups taken
+    /// back at their lighter choice again, by halves of the set (all of
+    /// them, then each half, down to one group), each kept where the
+    /// structure solves ([`RELEASE_TRIES`]): a group taken back with
+    /// others for a buckling mode it does not take part in is not left
+    /// heavy. Off: as until 2026-12-09.
+    pub release: bool,
 }
 
 impl Default for Settings {
@@ -123,6 +130,7 @@ impl Default for Settings {
             keep: Vec::new(),
             take_back: TakeBack::default(),
             room: BTreeMap::new(),
+            release: true,
         }
     }
 }
@@ -210,6 +218,11 @@ pub const MAX_REPAIRS: usize = 20;
 /// than the whole take-back. The program's bound on the work, not a
 /// standard's.
 pub const HALF_WAY_TRIES: usize = 2;
+
+/// The most solves of one round's release ([`Settings::release`]): the
+/// groups taken back tried at their lighter choice again by halves of the
+/// set; past it the rest stay taken back (on the safe side), said.
+pub const RELEASE_TRIES: usize = 32;
 
 /// What the sizer works on.
 pub struct SizingInput<'a> {
@@ -446,7 +459,63 @@ pub(crate) fn family(lib: &SectionLibrary, s: &ohl_sections::Section) -> (String
 fn candidates(lib: &SectionLibrary, id: &str) -> Option<Vec<Candidate>> {
     let s = lib.section(id)?;
     mass_per_metre(lib, s)?;
-    Some(family_candidates(lib, &family(lib, s)))
+    Some(family_list(lib, &family(lib, s), Some(id)).0)
+}
+
+/// Two sections of one family with the same profile (the same mass, area
+/// and radii of gyration): question 17 (2026-12-09) found the thicker
+/// angles in both materials of one grade.
+fn same_profile(lib: &SectionLibrary, a: &Candidate, b: &Candidate) -> bool {
+    let near = |x: f64, y: f64| (x - y).abs() <= 1e-9 * x.abs().max(y.abs()).max(1e-12);
+    let radii = |id: &str| {
+        lib.section(id).map(|s| {
+            let p = s.properties();
+            [p.gyration_y, p.gyration_z, p.gyration_u, p.gyration_v]
+        })
+    };
+    near(a.mass, b.mass)
+        && near(a.area, b.area)
+        && match (radii(&a.id), radii(&b.id)) {
+            (Some(x), Some(y)) => x.iter().zip(&y).all(|(p, q)| near(*p, *q)),
+            _ => false,
+        }
+}
+
+/// [`family_candidates`], and the sections left out of it: of two with
+/// the same profile ([`same_profile`]) the one with the lower yield
+/// strength (as high: the later by id) is left out — it is never the
+/// better choice, and a step "two sections up" or "half-way" landing on
+/// it changes nothing (question 17) — unless it is `keep` (a group's own
+/// section). Left out: (its id, the one kept).
+pub(crate) fn family_list(
+    lib: &SectionLibrary,
+    f: &(String, Option<String>),
+    keep: Option<&str>,
+) -> (Vec<Candidate>, Vec<(String, String)>) {
+    let all = family_candidates_all(lib, f);
+    let mut out: Vec<Candidate> = Vec::new();
+    let mut left: Vec<(String, String)> = Vec::new();
+    for c in all {
+        let fy = c.fy.unwrap_or(0.0);
+        match out.iter().position(|o| same_profile(lib, o, &c)) {
+            Some(i) if keep == Some(c.id.as_str()) => {
+                // The group's own section stays; the twin it beats goes.
+                if out[i].fy.unwrap_or(0.0) <= fy && keep != Some(out[i].id.as_str()) {
+                    left.push((out[i].id.clone(), c.id.clone()));
+                    out[i] = c;
+                } else {
+                    out.push(c);
+                }
+            }
+            Some(i) if keep != Some(out[i].id.as_str()) && out[i].fy.unwrap_or(0.0) < fy => {
+                left.push((out[i].id.clone(), c.id.clone()));
+                out[i] = c;
+            }
+            Some(i) => left.push((c.id.clone(), out[i].id.clone())),
+            None => out.push(c),
+        }
+    }
+    (out, left)
 }
 
 /// The sections of the library of family `f` (a shape's name in files, a
@@ -457,6 +526,12 @@ pub(crate) fn family_candidates(
     lib: &SectionLibrary,
     f: &(String, Option<String>),
 ) -> Vec<Candidate> {
+    family_list(lib, f, None).0
+}
+
+/// Every section of family `f` with a known mass, the lightest first (the
+/// same profile twice included).
+fn family_candidates_all(lib: &SectionLibrary, f: &(String, Option<String>)) -> Vec<Candidate> {
     let f = (
         f.0.clone(),
         f.1.as_deref().map(|m| lib.grade_key(m).to_owned()),
@@ -1643,6 +1718,10 @@ pub(crate) fn size_from(
     let mut floor: Vec<Option<(String, String)>> = vec![None; groups.len()];
     // Per group each take-back: the section that failed, the one taken.
     let mut steps: Vec<Vec<(String, String)>> = vec![Vec::new(); groups.len()];
+    // Per group how often it was released ([`Settings::release`]); the
+    // release's solves and the rounds it stopped at its most tries.
+    let mut released: Vec<usize> = vec![0; groups.len()];
+    let (mut release_tries, mut release_cut) = (0usize, 0usize);
     let group_of: HashMap<&str, usize> = groups
         .iter()
         .enumerate()
@@ -1662,6 +1741,12 @@ pub(crate) fn size_from(
         if r > 0 {
             progress(&format!("round {}: forces with the new sections", r + 1));
             let mut repairs = 0;
+            // This round's choice, the floors and steps before its
+            // take-backs, the groups taken back (for the release).
+            let wanted = choice.clone();
+            let floor_before = floor.clone();
+            let steps_before: Vec<usize> = steps.iter().map(Vec::len).collect();
+            let mut taken: BTreeSet<usize> = BTreeSet::new();
             let next = loop {
                 let (text, _) = with_choice(
                     &doc,
@@ -1771,6 +1856,7 @@ pub(crate) fn size_from(
                                 solved[g].clone()
                             };
                             steps[g].push((choice[g].clone(), to.clone()));
+                            taken.insert(g);
                             let lowest = if s.take_back == TakeBack::Bisection && halving {
                                 next_up(lists[g].as_deref(), &choice[g], &to)
                             } else {
@@ -1788,6 +1874,55 @@ pub(crate) fn size_from(
                     }
                 }
             };
+            // The release (question 17): the groups taken back tried at
+            // this round's choice again, all of them, then by halves down
+            // to one group; each set kept where the structure solves.
+            let mut next = next;
+            if s.release && !taken.is_empty() {
+                let mut pending: Vec<Vec<usize>> = vec![taken.into_iter().collect()];
+                let mut tries = 0;
+                let mut freed = 0;
+                while let Some(set) = pending.pop() {
+                    if tries >= RELEASE_TRIES || cancelled(budget) {
+                        release_cut += 1;
+                        break;
+                    }
+                    tries += 1;
+                    let mut trial = choice.clone();
+                    for &g in &set {
+                        trial[g] = wanted[g].clone();
+                    }
+                    let (text, _) = with_choice(
+                        &doc,
+                        &groups,
+                        &trial,
+                        &bolt_plan.assign(&bolt_plan.now, &ids),
+                    );
+                    match forces(input, &text, budget) {
+                        Ok(x) => {
+                            next = x;
+                            choice = trial;
+                            for &g in &set {
+                                floor[g] = floor_before[g].clone();
+                                steps[g].truncate(steps_before[g]);
+                                released[g] += 1;
+                            }
+                            freed += set.len();
+                        }
+                        Err(_) if set.len() > 1 => {
+                            let (a, b) = set.split_at(set.len() / 2);
+                            pending.push(b.to_vec());
+                            pending.push(a.to_vec());
+                        }
+                        Err(_) => {}
+                    }
+                }
+                release_tries += tries;
+                progress(&format!(
+                    "round {}: {freed} group(s) taken back released ({tries} solve(s))",
+                    r + 1
+                ));
+            }
             solved = choice.clone();
             let old = std::mem::replace(&mut f, next);
             if f_first.is_none() {
@@ -2117,6 +2252,15 @@ pub(crate) fn size_from(
             }
             _ => why,
         };
+        let why = if released[g] > 0 {
+            format!(
+                "{why}; taken back with other groups and released {} time(s) (with it at its \
+                 lighter choice the structure solved: the buckling mode was not through it)",
+                released[g]
+            )
+        } else {
+            why
+        };
         changes.push(GroupChange {
             group: grp.clone(),
             from: grp.section.clone(),
@@ -2296,6 +2440,48 @@ pub(crate) fn size_from(
                      list), lighter again in a later round only down to the section above the one \
                      that failed, all the way only after the most tries"
                 }
+            }
+        ));
+    }
+    // (Question 17) The same profile twice in a family: the weaker left
+    // out of the lists, said.
+    let mut twins: BTreeSet<(String, String)> = BTreeSet::new();
+    for (k, g) in groups.iter().enumerate() {
+        if lists[k].is_none() {
+            continue;
+        }
+        if let Some(sec) = input.sections.section(&g.section) {
+            let f = family(input.sections, sec);
+            twins.extend(family_list(input.sections, &f, Some(&g.section)).1);
+        }
+    }
+    if !twins.is_empty() {
+        notes.push(format!(
+            "{} section(s) of the library left out of their families: the same profile (mass, \
+             area, radii of gyration) as another of the family with a yield strength no higher \
+             (never the better choice) — {}",
+            twins.len(),
+            twins
+                .iter()
+                .map(|(a, b)| format!("{a} (beside {b})"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    let n_released = released.iter().filter(|x| **x > 0).count();
+    if s.release && release_tries > 0 {
+        notes.push(format!(
+            "{n_released} group(s) taken back and released again ({release_tries} solve(s)): after \
+             a round's take-backs the groups taken back were tried at their lighter choice again \
+             (all of them, then by halves of the set down to one group), each set kept where the \
+             structure solved{}",
+            if release_cut > 0 {
+                format!(
+                    "; in {release_cut} round(s) the release stopped at its most solves \
+                     ({RELEASE_TRIES}): the groups not tried stay taken back (on the safe side)"
+                )
+            } else {
+                String::new()
             }
         ));
     }

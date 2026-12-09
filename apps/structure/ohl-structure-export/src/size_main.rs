@@ -87,6 +87,10 @@ struct Args {
         value_name = "bisection|halving|whole"
     )]
     take_back: String,
+    /// Leave out the release: the groups taken back after a round are not
+    /// tried at their lighter choice again (the rule until 2026-12-09).
+    #[arg(long)]
+    no_release: bool,
     /// Print each group's joint-fit problems before and after, in words.
     #[arg(long)]
     problems: bool,
@@ -215,6 +219,7 @@ fn run(args: &Args) -> Result<bool, String> {
             )
         })?,
         room: Default::default(),
+        release: !args.no_release,
     };
     if args.create {
         let set = create_settings(args, settings)?;
