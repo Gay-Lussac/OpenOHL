@@ -610,14 +610,47 @@ stays left, said, and costs steel only where its host became heavier in
 the best round, which is counted in the comparison (least steel at equal
 joints whole).
 
-**Time**: the estimate shown before a run takes the processor times of
-part B's runs on the eight private towers — creating about 0.05 s and
-sizing about 0.03 s per member, laying out about 0.36 s per joint — times
-the rounds; the time taken is measured and shown after. On the invented
-outline of the user guide (32 members, 12 joints) four rounds took about
-1 s, no joint whole in any round there (the first round the best, said).
-**Not yet measured on the private towers** (a run from their outlines to
-level 4); until then the estimate's rates are first values.
+**Time**: the estimate shown before a run is the most a run with every
+round takes: creating about 0.07 s and sizing about 0.04 s per member,
+laying out about 0.55 s per joint, times the rounds — the rates
+measured in the runs below (creating and sizing their totals per member;
+laying out the most per joint and layout, the later rounds' wider
+members laid out slower than the first round's 0.36 to 0.43 s). It is
+above every run's measured time there (27 to 100 % of it; the loop often
+ends sooner). The time taken is measured and shown after. On the
+invented outline of the user guide (32 members, 12 joints) four rounds
+took about 1 s, no joint whole in any round there (the first round the
+best, said).
+
+**Measured** (2026-12-09, the eight private towers, the graded section
+library, their load tables and bolts, the layout's defaults of that day;
+four layout threads, two for the solves; against the same tools run by
+hand — the sizer, then Lay out joints on its file):
+
+| Start | Run | Joints whole | Member steel | Processor time |
+|---|---|---|---|---|
+| real sections (level 3) | by hand | 556 of 6 551 (8.5 %) | 135.8 t | 3 140 s |
+| real sections (level 3) | level 2 to 4, 3 rounds | 881 (13.4 %) | 221.3 t | 13 185 s |
+| outlines, groups proposed | by hand | 510 of 6 852 (7.4 %) | 132.4 t | 4 158 s |
+| outlines, groups proposed | level 2 to 4, 3 rounds | 694 (10.1 %) | 198.4 t | 12 862 s |
+
+The loop's first round is the run by hand on every tower (the same
+joints whole, the same steel). Every round's members are the sizer's at
+that round's forces (the members above the target are counted per round
+since these runs: none in any round of the runs that counted them). From the real sections every
+tower gained joints, its best round the last one (4 of 4); from the
+outlines five towers gained (their best round the last), one (the
+smallest) lost joints after its first round (86 → 50 whole, the best
+round its first, said), and two ended after their first round: the
+sizing with the floors did not solve at its final run (a buckling mode
+at joints held in one plane, as in [question
+19](outline-members.md#where-it-does-not-solve); the first round kept,
+said; open question 23). The joints gained cost steel: +63 % from the
+real sections (+325 joints whole), +50 % from the outlines (+184); most
+joints left are left for reasons wider legs do not change (a member
+lying off the face it bolts onto, by its roll: 461 of the 822 left in
+the best round of the tower looked at; open question 21). The floors
+stay **for the run only**; nothing in Lay out joints changed.
 
 ## Later stages (ROADMAP O49)
 

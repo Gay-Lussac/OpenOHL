@@ -39,9 +39,9 @@
 //! **Time**: each round is one member sizing and one layout of every
 //! joint. The time is measured and said per round; the estimate shown
 //! before a run ([`estimate`]) comes from the processor times measured on
-//! eight real towers (2026-12-09). A step once started runs to its end;
-//! the limit is looked at between steps, and a sizing past the limit is
-//! stopped (its round not counted), said.
+//! eight real towers from level 2 to 4 (2026-12-09). A step once started
+//! runs to its end; the limit is looked at between steps, and a sizing past
+//! the limit is stopped (its round not counted), said.
 
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -60,18 +60,23 @@ pub const DEFAULT_ROUNDS: usize = 3;
 /// The time limit of one run by default (question 16): one hour.
 pub const DEFAULT_TIME_LIMIT: Duration = Duration::from_secs(3600);
 
-/// Processor time measured per member of a sizing from an outline
-/// (Create the members, variants a–c on eight real towers, 2026-12-09),
-/// s — the estimate's rate ([`estimate`]).
-pub const CREATE_S_PER_MEMBER: f64 = 0.05;
+/// Processor time measured per member of a sizing from an outline, s —
+/// the estimate's rate ([`estimate`]): Create the members on eight real
+/// towers' outlines (their groups dropped), 0.069 s per member in all
+/// (level 2 to 4 runs, 2026-12-09; two threads for the solves).
+pub const CREATE_S_PER_MEMBER: f64 = 0.07;
 
-/// Processor time measured per member of a sizing of a level 3 file
-/// (stage 1 on the same towers), s.
-pub const SIZE_S_PER_MEMBER: f64 = 0.03;
+/// Processor time measured per member of a sizing of a level 3 file, s:
+/// the same towers from their real sections, 0.040 s per member in all
+/// (2026-12-09); the loop's later sizings with floors took less.
+pub const SIZE_S_PER_MEMBER: f64 = 0.04;
 
-/// Processor time measured per joint of a layout of every joint (Lay out
-/// joints on the same towers, their load tables), s.
-pub const LAYOUT_S_PER_JOINT: f64 = 0.36;
+/// Processor time per joint of a layout of every joint, s: the most the
+/// level 2 to 4 runs on the same towers took per joint and layout (0.13 to
+/// 0.55 s, the later rounds' wider members laid out slower than the first
+/// round's 0.36 to 0.43 s; four layout threads, 2026-12-09), so that the
+/// estimate is the most a run takes.
+pub const LAYOUT_S_PER_JOINT: f64 = 0.55;
 
 /// The loop's settings (stored in no file).
 #[derive(Debug, Clone, PartialEq)]
@@ -346,13 +351,15 @@ pub fn run(
         });
         notes.push(format!(
             "round {}: {} joint(s) whole, {} left; {:.0} kg of member steel; {} group(s) changed \
-             by its sizing ({} floor(s)); sizing {:.0} s, layout {:.0} s (measured)",
+             by its sizing ({} floor(s)), {} member(s) above the target; sizing {:.0} s, layout \
+             {:.0} s (measured)",
             k + 1,
             share.whole,
             share.left,
             rounds[k].mass,
             changed,
             floors.len(),
+            over_target,
             took_size.as_secs_f64(),
             t1.elapsed().as_secs_f64()
         ));

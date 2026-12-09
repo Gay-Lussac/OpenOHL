@@ -657,7 +657,7 @@ fn level4_setup(
                     ui.label(
                         egui::RichText::new(format!(
                             "Estimated: at most about {:.0} min of processor time with every round \
-                     ({:.0} s; the rates measured on eight real towers: per member \
+                     ({:.0} s; the rates measured on eight real towers from level 2 to 4: per member \
                      {:.2} s creating, {:.2} s sizing, per joint {:.2} s laying out); the loop \
                      often ends sooner.",
                             e / 60.0,

@@ -87,7 +87,7 @@ measured in that run (*Last run: …*).
 | 5. Level 2 to 4 (folded): Lay out the joints too (level 2 to 4) | off | (2026-12-09) one run goes on to level 4: the members created as above (a structure whose members all have a section is sized instead), every joint laid out with the settings the [Lay out joints](joint-layout.md) window starts with, then the loop — each joint left not whole gives the member its ends bolt onto a floor (legs 1 mm wider than now), the members sized again, the joints laid out again ([theory](../theory/member-sizing.md#from-level-2-to-level-4-o49-stage-4)) | the best round's file (the most joints whole, then the least member steel); the button becomes **Create and lay out the joints** | one sizing and one layout of every joint per round; the estimate is shown under the fields |
 | 5. Rounds at most | 3 | after the first layout, at most this many times sized again with the floors and laid out again (0: create and lay out once) | more rounds: more chances for a joint to become whole, never a worse answer (the best round is kept) | one sizing and one layout per round |
 | 5. Time limit (min) | 60 | looked at between the steps: a layout once started runs to its end, a sizing past the limit is stopped; the best round so far is kept, said | a short limit may end before the loop gains | the limit itself |
-| 5. Estimated | | before the run: the most processor time with every round, from the member and joint counts at the rates measured on eight real towers; after: *Last run: n round(s), s in all* (measured) | | |
+| 5. Estimated | | before the run: the most processor time with every round, from the member and joint counts at the rates measured on eight real towers from level 2 to 4 (the most a run took per joint); after: *Last run: n round(s), s in all* (measured) | | |
 | **Create the members** | | runs the creation | | shown when done (measured) |
 | The totals | | members that can be created, in how many groups; their mass, the largest usage, the joint-fit problems with the final choice; the time and rounds; in the warning colour how many members stay outline members | | |
 | The notes | | NOT ON THE SAFE SIDE notes in the warning colour, in a box of their own; the rest (the starting rule, the roles from the shape, the groups proposed, the sizer's notes) in a box that scrolls; members above the target in a box of their own | | |
@@ -184,7 +184,9 @@ created (an outline; give `--create` too to change its settings) or sized
 defaults (`--bolts` files or folders, `--bolt-diameter` for the ends
 without bolts, as `ohl-structure-layout`), then the loop of section 5
 above; at most `--loop-rounds` (3) rounds after the first layout and
-`--time-limit` minutes (60). It prints the estimate first, then per
+`--time-limit` minutes (60); `--threads` the threads Lay out joints
+plans joints on (0, the default: one per core; the result is the same on
+any number). It prints the estimate first, then per
 round the joints whole and left, the member steel, the groups changed,
 the floors and the times, the best round, why it ended, the floors and
 the joints left; `-o` writes the best round's file. Exit status 2 where

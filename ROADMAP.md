@@ -9304,9 +9304,20 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
   development, not approved yet** (`ohl-structure-size --to-level-4`;
   section 5 of Create the members from the outline;
   [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/member-sizing.md#from-level-2-to-level-4-o49-stage-4)),
-  questions 13 to 16 answered as recommended (below). Not yet measured
-  on the private towers (the next step: a run from their outlines to
-  level 4: joints whole, steel, rounds, time).
+  questions 13 to 16 answered as recommended (below). **Measured
+  2026-12-09** on the eight private towers against the sizer and Lay out
+  joints run by hand on the same defaults (the first round is that run on
+  every tower): from the real sections 556 → 881 joints whole of 6 551
+  (8.5 → 13.4 %), member steel 135.8 → 221.3 t (+63 %), processor time
+  3 140 → 13 185 s, every tower's best round its last; from the outlines
+  (groups proposed) 510 → 694 joints whole of 6 852 (7.4 → 10.1 %),
+  132.4 → 198.4 t (+50 %), 4 158 → 12 862 s — five towers gained, one
+  lost after its first round (kept, said), two ended after it (the sizing
+  with the floors did not solve: open question 23). The estimate's rates
+  are now these runs' (0.07 s and 0.04 s per member creating and sizing,
+  0.55 s per joint laying out, the most per layout: above every run's
+  time); `--threads` gives the layout's threads (as
+  `ohl-structure-layout`). Open questions 21 to 23 below.
   **Plan for part C (stage 4), 2026-12-09** (built as answered below). One run from a level 2 outline to level 4: (1) Create the
   members from the outline (stage 2, the detailing practice's longest
   piece and steel per class); (2) Lay out joints on the result with the
@@ -9349,6 +9360,33 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
      far kept, said)?
      *Recommended: yes, with the time measured and shown before the run
      (settings explain their effect).*
+
+  **Open questions 21 to 23** (asked 2026-12-09, from the measurement):
+  21. **Orient angles in the loop**: a fresh level 3 file keeps the
+     generator's rolls, and most of its joints are left because a member
+     lies off the face it bolts onto (461 of the 822 joints left on the
+     tower looked at). Orient angles before laying out, measured on four
+     towers' level 3 files (real sections, one sitting): 378 → 582 joints
+     whole (+54 %), processor time +0.6 %. Run Orient angles in the loop
+     before each layout (Lay out joints itself unchanged)? *Recommended:
+     yes, on by default in the level 2 to 4 run, said in its notes,
+     measured on the eight towers before it is on.*
+  22. **Floors only where wider legs can help**: every joint left asks
+     its host wider legs, whatever its reason; the joints gained cost
+     +63 % member steel from the real sections (+325 joints whole) and
+     +50 % from the outlines (+184). Ask a floor only for the reasons
+     wider legs can help (a bolt or an edge distance that does not fit, a
+     clash, no room), and keep a floor into the next round only where its
+     joint laid out better? *Recommended: yes, measured (joints whole and
+     steel against the rule now).*
+  23. **A round's sizing that does not solve**: on two towers (from their
+     outlines) the sizing with the floors ended with a choice that did
+     not solve at its final run (a buckling mode at joints held in one
+     plane), so the loop ended after its first round (kept, said). Trace
+     it in the sizer (its final choice should be one that solved, the
+     groups taken back to their last solving sections) and fix it if a
+     fault? *Recommended: yes; until then the rounds so far are kept,
+     said, as now.*
 - [ ] Later (the decision's "for now" and "later" items): a gauge per leg
   width (a gauge table) as a detailing-practice value, used by Lay out
   joints and the sizer alike (question 1; the mid-leg gauge kept for
