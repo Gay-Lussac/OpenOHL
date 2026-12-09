@@ -33,7 +33,21 @@ of Parts A, B and C).
     thickness variants (e.g. a grade and its material for thicker
     sections, a lower yield strength) — a section library format change,
     additive; the sizer steps across the variants in one ordered list,
-    each section with its own strength.
+    each section with its own strength. **Built 2026-12-09**: a
+    material's optional `grade` (section library version 3); the
+    materials naming one grade are one family for the member sizer and
+    for Create the members from the outline (one list by mass, each
+    section checked with its own material's strength; a material's id
+    given as a family stands for its grade); without `grade` nothing
+    changes. Measured on eight private towers with their library's
+    thicker-angle material given the grade of the thinner one: from the
+    towers' own sections 128.6 → 122.9 t (−4.4 %, five towers lighter,
+    three the same), every member passing; with the members created
+    (variants a, b) mixed — three towers 6 to 10 % heavier in b (their
+    first choice heavier), one tower 35 % lighter in a, and one tower in
+    a whose first sections no longer solve (the structure as created
+    buckles at a joint held in one plane; the sizer refuses it, said).
+    `grade` stays the library's choice (none is added by the program).
   - **Stage 1c question 6 — yes:** fix the validation case
     structsize-002's geometry. **Built 2026-12-09**: the joint checks of
     the old geometry said "does not fit as given" for the second plate's

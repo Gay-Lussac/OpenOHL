@@ -92,8 +92,12 @@ pub const SECTION_FILE_FORMAT: &str = "ohl-sections";
 /// Latest section library format version. Version 2 (2026-11-15) adds
 /// `[wind] inclination` and `member_law` ([`wind::INCLINATION_VERSION`]); a
 /// file is written at 2 only when it gives one of them, else at
-/// [`SECTION_FILE_VERSION_PLAIN`].
-pub const SECTION_FILE_VERSION: u32 = 2;
+/// [`SECTION_FILE_VERSION_PLAIN`]. Version 3 (2026-12-09) adds a
+/// material's `grade` ([`GRADE_VERSION`]).
+pub const SECTION_FILE_VERSION: u32 = 3;
+/// The version that adds a material's `grade` ([`Material::grade`]): a
+/// file giving one says 3 (an older program refuses the key).
+pub const GRADE_VERSION: u32 = 3;
 /// The version a section library without the keys of version 2 is
 /// written at.
 pub const SECTION_FILE_VERSION_PLAIN: u32 = 1;
@@ -1049,6 +1053,13 @@ pub struct Material {
     pub ultimate: Option<f64>,
     /// Partial factors by name (as a code check names them).
     pub partial_factors: BTreeMap<String, f64>,
+    /// The steel grade this material is one thickness variant of (e.g. a
+    /// grade's material up to 16 mm and its material over 16 mm, with a
+    /// lower yield strength, name the same grade; version 3,
+    /// [`GRADE_VERSION`]). None: a grade of its own. Read by the member
+    /// sizer only: the sections of the materials of one grade are one
+    /// family ([`SectionLibrary::grade_key`]).
+    pub grade: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -1070,6 +1081,8 @@ struct MaterialFile {
     ultimate: Option<Stress>,
     #[serde(default)]
     partial_factors: BTreeMap<String, f64>,
+    #[serde(default)]
+    grade: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -1195,6 +1208,11 @@ impl MaterialFile {
         for (k, v) in &self.partial_factors {
             positive(&format!("partial factor {k}"), Some(*v))?;
         }
+        if self.grade.as_deref().is_some_and(|g| g.trim().is_empty()) {
+            return Err(
+                "grade must not be empty (leave the key out for a grade of its own)".into(),
+            );
+        }
         Ok(Material {
             id: self.id,
             name: self.name,
@@ -1205,6 +1223,7 @@ impl MaterialFile {
             yield_strength: self.yield_strength.map(|s| s.si()),
             ultimate: self.ultimate.map(|s| s.si()),
             partial_factors: self.partial_factors,
+            grade: self.grade.map(|g| g.trim().to_owned()),
         })
     }
 }
@@ -1569,6 +1588,16 @@ impl SectionLibrary {
     /// The material of a section, if it names one the library has.
     pub fn material_of(&self, section: &Section) -> Option<&Material> {
         section.material.as_deref().and_then(|m| self.material(m))
+    }
+
+    /// The steel grade key of material `id`: its `grade` where it gives
+    /// one ([`Material::grade`]), else `id` itself (also for a material
+    /// the library does not have) — the materials with one key are one
+    /// grade's thickness variants.
+    pub fn grade_key<'a>(&'a self, id: &'a str) -> &'a str {
+        self.material(id)
+            .and_then(|m| m.grade.as_deref())
+            .unwrap_or(id)
     }
 
     /// "section S: no material M" for every section naming a material the

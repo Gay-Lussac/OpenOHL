@@ -47,8 +47,15 @@ and its joint-fit problems are said (a joint to detail by hand).
 - **A family** is the sections of the project's section library with the
   same shape (equal angle, unequal angle, double angle, tube, …) and the
   same material (steel grade) as the group's section: an angle stays an
-  angle, an S355 section stays S355. Sections are tried from the lightest
-  (mass per metre = area × density), then by area, then by id. A section
+  angle, an S355 section stays S355. **One grade's thickness variants**
+  (2026-12-09): where the library's materials name a `grade` (e.g. a
+  steel up to 16 mm and its material over 16 mm with a lower yield
+  strength), the sections of the materials of one grade are one family —
+  one list, each section checked with its own material's strength, so a
+  group can step from a thin angle of one to a thick angle of the other;
+  without `grade` each material is a family of its own. Sections are
+  tried from the lightest (mass per metre = area × density), then by
+  area, then by id. A section
   missing from the library is never proposed; a group whose section is
   not in the library (the structure's own `[[section]]` table) is left as
   it is, said.

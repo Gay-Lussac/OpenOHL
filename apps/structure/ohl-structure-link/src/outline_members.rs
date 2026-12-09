@@ -179,12 +179,15 @@ pub const HEAVIER_STEP: usize = 2;
 /// The shape of the default family: equal angles.
 pub const DEFAULT_SHAPE: &str = "equal_angle";
 
-/// A family of sections: a shape (its name in files) and a material's id.
+/// A family of sections: a shape (its name in files) and a material's id
+/// or grade (the materials naming one `grade` in the library are one
+/// family: their sections in one list, each with its own strength).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Family {
     /// The shape (`equal_angle`, `unequal_angle`, `circular_hollow`…).
     pub shape: String,
-    /// The material's id (none: sections without a material).
+    /// The material's grade key: its `grade`, else its id (none: sections
+    /// without a material).
     pub material: Option<String>,
 }
 
@@ -258,7 +261,7 @@ pub struct Input<'a> {
 }
 
 /// The families of `lib` with a known mass, each with how many sections,
-/// by shape and material.
+/// by shape and material (one grade's materials one family).
 pub fn families(lib: &SectionLibrary) -> Vec<(Family, usize)> {
     let mut by: BTreeMap<(String, Option<String>), usize> = BTreeMap::new();
     for s in &lib.sections {
@@ -272,17 +275,19 @@ pub fn families(lib: &SectionLibrary) -> Vec<(Family, usize)> {
 }
 
 /// The default family of `lib`: its equal angles of the material most of
-/// them have (as many: the lower yield strength, then the id); no equal
-/// angle: the family with the most sections. None: no section with a
-/// known mass.
+/// them have (as many: the lower yield strength — of a grade, its lowest —,
+/// then the id); no equal angle: the family with the most sections. None:
+/// no section with a known mass.
 pub fn default_family(lib: &SectionLibrary) -> Option<Family> {
     let all = families(lib);
     let fy = |f: &Family| {
-        f.material
-            .as_deref()
-            .and_then(|m| lib.material(m))
-            .and_then(|m| m.yield_strength)
-            .unwrap_or(f64::INFINITY)
+        f.material.as_deref().map_or(f64::INFINITY, |key| {
+            lib.materials
+                .iter()
+                .filter(|m| lib.grade_key(&m.id) == key)
+                .filter_map(|m| m.yield_strength)
+                .fold(f64::INFINITY, f64::min)
+        })
     };
     let best = |list: Vec<&(Family, usize)>| {
         list.into_iter()

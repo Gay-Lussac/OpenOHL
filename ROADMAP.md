@@ -8845,7 +8845,20 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
   structsize-003's geometry (the end stopping 150 mm short, the plates'
   outlines, the second plate's own bolts at 60 and 100 mm), both cases'
   plate planes on the end's leg as the program seats it; no expected
-  value changes.
+  value changes. **Question 12 built 2026-12-09**: a material's optional
+  `grade` (section library version 3) makes one grade's thickness
+  variants one family (one list by mass, each section with its own
+  strength). Measured on the eight private towers (the thicker angles'
+  material given the thinner one's grade): variant r 128.6 → 122.9 t
+  (−4.4 %), all passing; variants a and b mixed (b +4.7 %, three towers
+  6 to 10 % heavier by their first choice; a: one tower 35 % lighter,
+  one whose first sections no longer solve, said). **Open question 17**:
+  why the created members' first choice gets heavier with one family
+  per grade on three towers (the lightest passing section of a larger
+  list cannot be heavier for the same forces: the first-order forces or
+  the "started heavier" steps differ) — *recommended: trace it on one
+  tower before a utility's library is given grades; until then `grade`
+  is left to the library (the program adds none).*
 - [ ] Stage 3 (M): the joint layout's "bigger member" option calling the
   sizer for the member (one group, its joint's members' fit as the
   target). Part B of the goal.
