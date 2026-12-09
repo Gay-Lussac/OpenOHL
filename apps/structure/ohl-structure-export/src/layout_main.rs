@@ -279,6 +279,16 @@ struct RunArgs {
     /// moved to, square onto the flat, and kept clear there).
     #[arg(long)]
     turned_read_drawn: bool,
+    /// O44 L34 (question 67's bound): with --tilted-over-heel, the most an
+    /// end may be moved square onto a turned flat, mm (by default 10; an
+    /// end needing more is left, said).
+    #[arg(long, default_value_t = 10.0)]
+    turned_move_max: f64,
+    /// O44 L34 (question 67's bound): the move square onto a turned flat
+    /// also at most the plate's thickness (by default --turned-move-max
+    /// alone).
+    #[arg(long)]
+    turned_move_by_plate: bool,
     /// O44 L34 (measured, off by default): a plate grown along the member
     /// it lies on for its holding bolts may be wider than the plate as
     /// planned where the bolts are — past the flange's heel on an outer
@@ -461,6 +471,8 @@ fn run(a: &RunArgs) -> Result<(), String> {
         tilted_over_heel: a.tilted_over_heel,
         turned_weighed: !a.turned_unweighed,
         turned_solids: !a.turned_read_drawn,
+        turned_move_max: a.turned_move_max / 1000.0,
+        turned_move_by_plate: a.turned_move_by_plate,
         hold_grown_wide: a.hold_grown_wide,
         short_grown: a.short_grown,
         turns_without_growth: !a.turns_with_growth,

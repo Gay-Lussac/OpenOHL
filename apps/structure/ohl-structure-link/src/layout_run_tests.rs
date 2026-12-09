@@ -2851,6 +2851,15 @@ fn an_end_a_few_degrees_off_over_the_heel_goes_onto_a_turned_flat() {
                 .filter(|p| p.members.iter().any(|x| x == m))
                 .find_map(|p| p.own.as_ref().and_then(|w| w.bend.as_ref()))
                 .expect("its plate is bent");
+            // (Question 67's bound) Moved at most the bound (the note rounds
+            // to the millimetre).
+            let moved: f64 = n
+                .split("the end moved ")
+                .nth(1)
+                .and_then(|r| r.split(' ').next())
+                .and_then(|v| v.parse().ok())
+                .expect("the move said");
+            assert!(moved <= (on.turned_move_max * 1000.0).round() + 1e-9, "{n}");
             assert!(
                 (bend.angle - 90.0).abs() <= crate::joint_layout::TURNED_OVER_MAX + 1e-6,
                 "{}: bent by {}",
@@ -2875,6 +2884,11 @@ fn an_end_a_few_degrees_off_over_the_heel_goes_onto_a_turned_flat() {
 fn the_turned_flat_is_weighed_by_the_runs_guard() {
     let d = LayoutSettings::default();
     assert!(d.turned_weighed && d.turned_solids);
+    // (Question 67's bound) 10 mm alone by default.
+    assert!(
+        (d.turned_move_max - crate::joint_layout::TURNED_MOVE_MAX).abs() < 1e-12
+            && !d.turned_move_by_plate
+    );
     let text = tall();
     let with = |turned: bool, weighed: bool, solids: bool| LayoutSettings {
         tilted_over_heel: turned,

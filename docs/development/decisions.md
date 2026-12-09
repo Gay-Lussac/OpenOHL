@@ -32,6 +32,11 @@ of Parts A, B and C).
   6.3 % more. Question 66's 44 more clashes were found to be members
   running through as one part, said once every end of their joint is laid
   out. The same 5 joints are lost: the turned flat stays off.
+  **The move's bound, built 2026-12-09** (`LayoutSettings::turned_move_max`,
+  10 mm; `turned_move_by_plate`, off): the smaller of 10 mm and the
+  plate's thickness measured 10 joints whole fewer than 10 mm alone
+  (4 176 against 4 186), so 10 mm alone is the default, as the decision's
+  rule says; three of the five lost joints come back, 2 are still lost.
 
 ## 2026-12-08 (decided: the joint layout's open question 66, as recommended; L34)
 

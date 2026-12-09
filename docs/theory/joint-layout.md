@@ -9787,6 +9787,43 @@ member's turn or roll at another joint (the knock-ons of question 66),
 which a guard weighing one joint at a time does not reach (the move's
 bound and the run's turns below).
 
+### The move square onto the turned flat bounded (question 67)
+
+An end on a turned flat is moved square onto it by the distance between
+where it is drawn and the flat's face — a framing eccentricity the checks
+leave out (said NOT ON THE SAFE SIDE in its note, question 66). The move
+is now bounded: an end needing more than the bound is left, with words
+saying the move and the bound ("it would be moved 12.4 mm square onto its
+turned flat, more than the 10.0 mm an end may be moved …"). *On the safe
+side*: the bound keeps the eccentricity left out of the checks small.
+`LayoutSettings::turned_move_max`, **10 mm** — the program's bound, not a
+standard's (none was given) — and `LayoutSettings::turned_move_by_plate`,
+**off** (on: also at most the plate's thickness);
+`ohl-structure-layout run --turned-move-max MM`, `--turned-move-by-plate`.
+
+The decision asked for the smaller of 10 mm and the plate's thickness by
+default, measured against 10 mm alone, and kept unless it measured worse
+in whole joints. **Measured** on the eight private towers with the turned
+flat on (and the guard and the ends read where moved), in the same
+sitting as the table above:
+
+| bound | joints whole | gained / lost against the defaults | better / worse | written | ends laid out | plates (with a bend) | ends on a turned flat (joints) | moved, median / nine in ten / most | ends left by the bound | processor time against the defaults |
+|---|---|---|---|---|---|---|---|---|---|---|
+| none (the table above) | 4 183 | 53 / 5 | 184 / 15 | 6 082 | 14 827 | 6 841 (1 053) | 229 (164) | 1 / 10 / 57 mm | — | 6.3 % more |
+| the smaller of 10 mm and the plate's thickness | 4 176 | 43 / 2 | 133 / 15 | 6 066 | 14 769 | 6 761 (1 010) | 174 (119) | 1 / 5 / 8 mm | 102 | 2.5 % more |
+| 10 mm alone | 4 186 | 53 / 2 | 166 / 12 | 6 082 | 14 812 | 6 819 (1 035) | 208 (143) | 1 / 9 / 10 mm | 67 | 3.3 % more |
+
+**Result:** 10 mm alone is kept as the default — the smaller of 10 mm and
+the plate's thickness measured 10 joints whole fewer (most plates under a
+turned flat are 6 to 8 mm). The bound brings back three of the five joints
+question 66 lost (the same joint on three towers: its member laid out
+there as with the defaults again — with a larger move refused at its other
+joint the run no longer gives the member another roll; not traced end to
+end); 2 are still
+lost (one joint and its mirror image on one tower, a member's small roll
+change asked by a turned flat at its other joint — its nut then runs 1 mm
+into a member there).
+
 ## The clash check
 
 Every solid at a joint — each member's steel as placed from its cut to

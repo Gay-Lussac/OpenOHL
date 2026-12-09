@@ -6724,6 +6724,17 @@ only where it helps):
     five), 184 joints better and 15 worse, processor time 6.3 % more. A
     whole joint is still lost: `tilted_over_heel` stays off. No file
     format, check, core, interface or plugin rule changed.
+  - [x] (2026-12-09) **The move square onto the turned flat bounded
+    (question 67)** — in active development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-move-square-onto-the-turned-flat-bounded-question-67);
+    `LayoutSettings::turned_move_max`, 10 mm, `turned_move_by_plate`,
+    off; acting only with `tilted_over_heel`, off by default — the
+    defaults' files the same byte for byte). An end needing a larger move
+    is left, said. Measured with the turned flat on: 10 mm alone 4 186
+    joints whole (53 gained, 2 lost), 166 better and 12 worse, 3.3 % more
+    processor time than the defaults; the smaller of 10 mm and the plate's
+    thickness 4 176 (43 gained, 2 lost) — 10 mm alone kept (the decision's
+    rule). No file format, check, core, interface or plugin rule changed.
   - [x] (2026-12-05) **Question 41 (b), first step: a grown plate kept
     to the side that is clear** — in active development, not approved
     yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-grown-plate-kept-to-the-side-that-is-clear-question-41-b-first-step);
@@ -8341,6 +8352,14 @@ only where it helps):
       their joint is laid out. The 5 lost joints are the same: knock-ons
       of a member's turn or roll at its other joint, which a guard weighing
       one joint at a time does not reach.
+
+      **The move's bound, built 2026-12-09**
+      (`LayoutSettings::turned_move_max`, 10 mm; `turned_move_by_plate`,
+      off): 10 mm alone 4 186 joints whole (53 gained, 2 lost), the
+      smaller of 10 mm and the plate's thickness 4 176 (43 gained, 2
+      lost) — the decided default measured worse in whole joints, so
+      10 mm alone is the default. Three of the five lost joints come back;
+      2 are still lost (one joint and its mirror image on one tower).
   60. **A plate bent by an end's few degrees on a built-up member's
       angle.** 186 ends, the only cause at 59 joints: the plate bent by
       as much as the end lies off would lie on a built-up member, and a
