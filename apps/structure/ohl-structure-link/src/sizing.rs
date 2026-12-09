@@ -794,6 +794,10 @@ pub(crate) struct NotSolved {
     pub(crate) members: Vec<String>,
     pub(crate) around: Vec<String>,
     places: Vec<[f64; 3]>,
+    /// (O49 question 25) The joints the refusal names as moving most, in
+    /// its order, each with the members holding it and, where they all lie
+    /// in one line or one plane, that line or plane ([`Held`]).
+    pub(crate) held: Vec<Held>,
 }
 
 impl From<String> for NotSolved {
@@ -803,8 +807,136 @@ impl From<String> for NotSolved {
             members: Vec::new(),
             around: Vec::new(),
             places: Vec::new(),
+            held: Vec::new(),
         }
     }
+}
+
+/// (O49 question 25) A joint a buckling mode moves most, and how it is
+/// held: the members meeting there and, where their lines all lie in one
+/// line or one plane through it (within [`HELD_IN_PLANE_DEG`]), that line
+/// or plane in words — such a joint has no member to hold it out of that
+/// plane, and no section change gives it one.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Held {
+    pub(crate) joint: String,
+    pub(crate) members: Vec<String>,
+    /// The line or plane its members lie in, in words (none: they span
+    /// space).
+    pub(crate) plane: Option<String>,
+}
+
+impl Held {
+    /// "397S (held by 886P, 886Y, …, all in the horizontal plane z =
+    /// 12.00 m)".
+    pub(crate) fn words(&self) -> String {
+        let by = if self.members.is_empty() {
+            "held by no member".to_owned()
+        } else {
+            format!("held by {}", self.members.join(", "))
+        };
+        match &self.plane {
+            Some(p) => format!("{} ({by}, all {p})", self.joint),
+            None => format!("{} ({by})", self.joint),
+        }
+    }
+}
+
+/// Members whose lines are within this angle of one plane (or of one line)
+/// through their joint are taken as lying in it, degrees: a tower's members
+/// meant to lie in one plane do within a fraction of a degree; the
+/// program's bound, not a standard's.
+pub(crate) const HELD_IN_PLANE_DEG: f64 = 1.0;
+
+/// How the joints `joints` of `model` are held ([`Held`]), in that order.
+pub(crate) fn held_of(model: &Model, joints: &[String]) -> Vec<Held> {
+    use ohl_core::geometry::vec3::{cross, dot, norm, scale, sub};
+    let tol = HELD_IN_PLANE_DEG.to_radians().sin();
+    joints
+        .iter()
+        .filter_map(|j| {
+            let n = model.nodes.iter().position(|x| &x.id == j)?;
+            let p = model.nodes[n].point;
+            let mut members = Vec::new();
+            let mut dirs: Vec<[f64; 3]> = Vec::new();
+            for m in &model.members {
+                let other = if m.i == n {
+                    m.j
+                } else if m.j == n {
+                    m.i
+                } else {
+                    continue;
+                };
+                members.push(m.id.clone());
+                let d = sub(model.nodes[other].point, p);
+                let l = norm(d);
+                if l > 1e-9 {
+                    dirs.push(scale(d, 1.0 / l));
+                }
+            }
+            let Some(&a) = dirs.first() else {
+                return Some(Held {
+                    joint: j.clone(),
+                    members,
+                    plane: None,
+                });
+            };
+            // The direction farthest from the first one's line: with it the
+            // plane's normal.
+            let far = dirs
+                .iter()
+                .map(|&d| (norm(cross(a, d)), d))
+                .max_by(|x, y| x.0.total_cmp(&y.0));
+            let plane = match far {
+                Some((s, _)) if s <= tol => {
+                    Some(format!("in one line through it (along {})", axis_words(a)))
+                }
+                Some((s, d)) => {
+                    let nrm = scale(cross(a, d), 1.0 / s);
+                    dirs.iter()
+                        .all(|&x| dot(x, nrm).abs() <= tol)
+                        .then(|| plane_words(nrm, p))
+                }
+                None => None,
+            };
+            Some(Held {
+                joint: j.clone(),
+                members,
+                plane,
+            })
+        })
+        .collect()
+}
+
+/// A direction in words: "x", "y" or "z" within [`HELD_IN_PLANE_DEG`] of
+/// that axis, else its components.
+fn axis_words(d: [f64; 3]) -> String {
+    let near = HELD_IN_PLANE_DEG.to_radians().cos();
+    for (k, name) in ["x", "y", "z"].iter().enumerate() {
+        if d[k].abs() >= near {
+            return (*name).to_owned();
+        }
+    }
+    format!("({:.2}, {:.2}, {:.2})", d[0], d[1], d[2])
+}
+
+/// The plane with normal `n` through `p` in words: an axis plane by its
+/// coordinate ("in the horizontal plane z = 12.00 m", "in the vertical
+/// plane x = 3.10 m"), else by its normal.
+fn plane_words(n: [f64; 3], p: [f64; 3]) -> String {
+    let near = HELD_IN_PLANE_DEG.to_radians().cos();
+    if n[2].abs() >= near {
+        return format!("in the horizontal plane z = {:.2} m", p[2]);
+    }
+    for (k, name) in ["x", "y"].iter().enumerate() {
+        if n[k].abs() >= near {
+            return format!("in the vertical plane {name} = {:.2} m", p[k]);
+        }
+    }
+    format!(
+        "in one plane through it (its normal ({:.2}, {:.2}, {:.2}))",
+        n[0], n[1], n[2]
+    )
 }
 
 /// The places of the joints `joints` of `model` (by id).
@@ -896,6 +1028,12 @@ pub(crate) fn forces(
                         FeError::Unstable { joints, .. }
                         | FeError::Implausible { joints, .. }
                         | FeError::Mechanism { joints, .. } => places_of(&model, joints),
+                        _ => Vec::new(),
+                    },
+                    held: match &e {
+                        FeError::Unstable { joints, .. }
+                        | FeError::Implausible { joints, .. }
+                        | FeError::Mechanism { joints, .. } => held_of(&model, joints),
                         _ => Vec::new(),
                     },
                 }

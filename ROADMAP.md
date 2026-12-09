@@ -9279,13 +9279,19 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
   arm members and hanger lie in one horizontal plane, and the top of the
   peak) at 2 to 4 kN, far below the members' own buckling loads: the
   joints' holding, not the members' size. Refused, said, as before
-  (57 s either way). **Open question 25**: such a mode returning to the
-  same joints — stop the tries there and name the joints and the plane
-  they are held in? *Recommended: yes — after the mode has moved most at
-  the same joints twice, refuse at once, naming each joint, the members
-  holding it and their plane, and say that the outline's bracing there
-  is the designer's (a joint held only in one plane needs a member out
-  of it); no section change can fix it.*
+  (57 s either way). **Question 25, answered** (Decision (2026-12-09),
+  as recommended: when the buckling mode keeps returning to the same
+  joints, refuse at once and name the joints, the members holding them
+  and their plane): **built 2026-12-10**
+  ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/outline-members.md#3-the-first-choice);
+  `--heavier-every-try` gives the rule before): where the mode moves
+  most at a joint it moved most in an earlier try and that joint is held
+  only in one line or one plane (its members within 1°), refused at once,
+  each such joint named with its members and plane, the outline's
+  bracing said to be the designer's; a joint held in space does not stop
+  the tries. Measured on the tower above (its groups kept, one sitting):
+  refused at the third try instead of the twelfth, naming the crossarm
+  tip and its horizontal plane; processor time 55.4 → 28.6 s (−48 %).
 - [x] Stage 3 (M): the joint layout's "bigger member" option calling the
   sizer for the member (one group, its joint's members' fit as the
   target). Part B of the goal. **Built 2026-12-09, in active development,
@@ -9389,7 +9395,12 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
      *Recommended: yes, with the time measured and shown before the run
      (settings explain their effect).*
 
-  **Open questions 21 to 23** (asked 2026-12-09, from the measurement):
+  **Questions 21 to 25, answered** — Decision (2026-12-09): "Unless it's
+  very critical go ahead with recommendations" (the standing direction):
+  each as recommended, built in part E (question 25 above; the others
+  below, each with its measurement). Question 24: the stop after **two**
+  rounds in a row without gain is kept, recorded as decided (replacing
+  "one" of question 20).
   21. **Orient angles in the loop**: a fresh level 3 file keeps the
      generator's rolls, and most of its joints are left because a member
      lies off the face it bolts onto (461 of the 822 joints left on the

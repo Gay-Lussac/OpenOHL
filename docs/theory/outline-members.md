@@ -170,7 +170,25 @@ up, every group starts heavier (the share halved). Said in the notes and
 on each group, and each try with the solver's words while it runs
 (`--heavier-named-only` gives the rule before). Not solving even then,
 the creation stops with the solver's words (the outline's bracing, not
-its sections, is the question).
+its sections, is the question). **Where the mode returns** to a joint it
+moved most in an earlier try — the groups there started heavier since —
+and that joint is **held only in one line or one plane** (every member
+meeting there within 1° of it, the program's bound), the creation stops
+at once (O49 question 25, Decision (2026-12-09)): the words name each
+such joint, the members holding it and their plane ("J7 (held by …, all
+in the horizontal plane z = 0.00 m)"), and say that no section change
+gives it a member out of that plane — the outline's bracing there is the
+designer's. A joint held in space (its members not in one plane) does
+not stop the tries: heavier members there can still hold it
+(`--heavier-every-try` gives the rule before, every try up to 12).
+
+*Measured (question 25, 2026-12-10, the one private tower whose first
+choice does not solve, its groups kept (below), one sitting):* refused
+at the third try instead of the twelfth,
+naming the crossarm tip (its four arm members and the hanger, all in the
+horizontal plane through it); 28.6 s of processor time instead of
+55.4 s (−48 %); the other towers' first choices solve at once or after
+one heavier start, where the rule cannot stop them.
 
 *Measured (question 19, 2026-12-09, the eight private towers, the graded
 library):* only one tower's first choice does not solve. With the groups

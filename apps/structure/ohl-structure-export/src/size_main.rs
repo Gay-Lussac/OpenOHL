@@ -149,6 +149,13 @@ struct Args {
     /// buckling mode moves most).
     #[arg(long, requires = "create")]
     heavier_named_only: bool,
+    /// With --create: where the first choice's buckling mode returns to a
+    /// joint held in one line or one plane whose groups were already
+    /// started heavier, go on with the tries up to the most (the rule until
+    /// 2026-12-10; by default refused at once, the joints, the members
+    /// holding them and their plane named).
+    #[arg(long, requires = "create")]
+    heavier_every_try: bool,
     /// Go on to level 4 (stage 4): the members created (an outline: the
     /// --create settings apply) or sized, every joint laid out, then the
     /// loop (the joints left not whole ask their host member wider legs,
@@ -203,6 +210,7 @@ fn create_settings(args: &Args, sizing: Settings) -> Result<outline::Settings, S
         longest_piece: args.longest_piece,
         replace: args.replace.clone(),
         heavier_named_only: args.heavier_named_only,
+        heavier_every_try: args.heavier_every_try,
         ..outline::Settings::default()
     };
     for x in &args.start_slenderness {
