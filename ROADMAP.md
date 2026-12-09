@@ -6741,6 +6741,19 @@ only where it helps):
     better and 12 worse, processor time 3.3 % more; a whole joint is lost,
     so it stays off (question 63's rule); the run's turn weighing looked
     at, not built (open question 68).
+  - [x] (2026-12-09) **A turn by a turned flat weighed by whole joints
+    first (question 68)** — in active development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-turn-by-a-turned-flat-weighed-by-whole-joints-first-question-68);
+    `LayoutSettings::turned_whole_first`, on, acting only with
+    `tilted_over_heel` — the defaults' files the same byte for byte). A
+    turn the run keeps for a member with an end on a turned flat at one of
+    its joints, a joint of it not whole, is weighed by whole joints first:
+    the run made again without such turns, and a turn whose member's
+    joints are then whole more often taken back, said. With the turned
+    flat on, against the defaults: joints whole 4 135 → 4 188 (53 gained,
+    **none lost**), 166 joints better and 10 worse, 60 turns weighed and 4
+    taken back, processor time 8.1 % more (3.6 % more than without the
+    rule). No file format, check, core, interface or plugin rule changed.
   - [x] (2026-12-05) **Question 41 (b), first step: a grown plate kept
     to the side that is clear** — in active development, not approved
     yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-grown-plate-kept-to-the-side-that-is-clear-question-41-b-first-step);
@@ -8392,6 +8405,31 @@ only where it helps):
       only with no whole joint lost and within the tenth. Expected: the 2
       kept, a few of the 53 lost at most; time: a few per cent. (Or: the
       turned flat on as it is, 53 gained and 2 lost.)
+      > **Decision (2026-12-09):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended: where one of a member's
+      > joints counts an end on a turned flat, the run weighs that member's
+      > turn by whole joints first over its joints and takes the turn back
+      > where it loses one; behind its own setting, acting only with
+      > `tilted_over_heel`; measured. Then `tilted_over_heel` on by default
+      > only if no whole joint is lost against the defaults and the
+      > processor time stays within a tenth (question 63's rule); else it
+      > stays off, with what is still lost said.
+
+      **Built 2026-12-09**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-turn-by-a-turned-flat-weighed-by-whole-joints-first-question-68);
+      `LayoutSettings::turned_whole_first`, on, acting only with the
+      turned flat; `--turned-turns-by-ends` leaves it out): once the run
+      has written, it is made again with such turns taken back (each
+      member once), and a member whose joints are then whole more often
+      keeps its roll as before; where none does, the run as first written
+      is kept. Measured with the turned flat on against the defaults, the
+      three sets in one sitting: joints whole 4 135 → 4 188 (53 gained,
+      **none lost**), 166 joints better and 10 worse, processor time 8.1 %
+      more (the turned flat without the rule: 4 186, 53 gained and 2 lost,
+      4.3 % more). 60 turns weighed on seven towers, 4 taken back on one
+      (the member that lost the 2 joints, a member meeting it there, and
+      their mirror images); the 2 joints are whole again, nothing else
+      changed.
   60. **A plate bent by an end's few degrees on a built-up member's
       angle.** 186 ends, the only cause at 59 joints: the plate bent by
       as much as the end lies off would lie on a built-up member, and a

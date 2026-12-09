@@ -2938,3 +2938,44 @@ fn the_turned_flat_is_weighed_by_the_runs_guard() {
         whole(&off)
     );
 }
+
+/// (O44 L34, question 68, [`LayoutSettings::turned_whole_first`]) A turn
+/// kept for a member with an end on a turned flat at one of its joints is
+/// weighed by whole joints first: on by default, and while the turned flat
+/// is off (the default) the run writes the same with it on or off. With
+/// the turned flat on, the run is the same run after run, and a turn it
+/// takes back is said (printed: the joints whole with it on and off).
+#[test]
+fn the_turns_by_a_turned_flat_are_weighed_by_whole_joints() {
+    assert!(LayoutSettings::default().turned_whole_first);
+    assert!(
+        !LayoutSettings::default()
+            .plates_before_l34()
+            .turned_whole_first
+    );
+    let text = tall();
+    let with = |turned: bool, whole_first: bool| LayoutSettings {
+        tilted_over_heel: turned,
+        turned_whole_first: whole_first,
+        ..settings()
+    };
+    assert_eq!(
+        run(&text, &with(false, true), None, false).text,
+        run(&text, &with(false, false), None, false).text
+    );
+    let on = run(&text, &with(true, true), None, false);
+    assert_eq!(run(&text, &with(true, true), None, false).text, on.text);
+    let off = run(&text, &with(true, false), None, false);
+    let back = on
+        .notes
+        .iter()
+        .filter(|n| n.contains(crate::layout_run::TURNED_WHOLE_NOTE) && n.contains("not turned"))
+        .count();
+    let whole = |r: &crate::LayoutRun| r.joints.iter().filter(|o| o.whole()).count();
+    eprintln!(
+        "turned_whole_first on the invented tower with the turned flat: joints whole {} with \
+         it, {} without; {back} turn(s) taken back",
+        whole(&on),
+        whole(&off)
+    );
+}

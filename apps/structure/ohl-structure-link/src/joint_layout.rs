@@ -1162,6 +1162,18 @@ pub struct LayoutSettings {
     /// 2), so the decided default was not kept (the decision's rule:
     /// "keep the default unless measured worse in whole joints").
     pub turned_move_by_plate: bool,
+    /// O44 L34 (question 68, decided 2026-12-09): a turn the run keeps for
+    /// a member one of whose joints counts an end on a turned flat
+    /// ([`LayoutSettings::tilted_over_heel`]) weighed by **whole joints
+    /// first** over the member's joints: the run, once it has written,
+    /// makes itself again with such turns taken back, and a turn whose
+    /// member's joints are then whole more often than with it is taken
+    /// back (its roll as before, said); the others kept as written. Each
+    /// member weighed once; the pieces of a part turned as a whole not.
+    /// On by default; it changes nothing while the turned flat is off (the
+    /// default). Off: such a turn weighed by the ends it lays out only, as
+    /// before.
+    pub turned_whole_first: bool,
     /// O44 L34, question 60 (decided 2026-12-05, built 2026-12-07): **a
     /// plate bent by an end's few degrees on a built-up member's angle**.
     /// A plate on the outer face of an angle of a built-up member that
@@ -1511,6 +1523,7 @@ impl Default for LayoutSettings {
             turned_solids: true,
             turned_move_max: TURNED_MOVE_MAX,
             turned_move_by_plate: false,
+            turned_whole_first: true,
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,
             pull_flat: PULL_FLAT_START,
@@ -1565,6 +1578,7 @@ impl LayoutSettings {
             turned_solids: false,
             turned_move_max: f64::INFINITY,
             turned_move_by_plate: false,
+            turned_whole_first: false,
             plate_free_ratio: 0.0,
             plate_least: 0.0,
             own_plane_welded: true,
