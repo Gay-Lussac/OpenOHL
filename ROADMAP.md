@@ -8446,6 +8446,28 @@ only where it helps):
       (8.1 % more in the first sitting, 7.1 % in a second with the new
       default's binary, its files the measured run's byte for byte) —
       question 63's rule met.
+  69. **Ends a few degrees off with their outstanding leg towards the
+      flange: what is tried for them?** (asked 2026-12-09.) With the
+      turned flat on by default (4 188 of the 6 852 joints of the eight
+      private towers whole), the joints not whole counted by their only
+      cause: an end lying off its flange with its outstanding leg towards
+      the flange 213; an end lying off with no weld in the practice 204; a
+      clash left between two parts the layout leaves as drawn (members
+      running through as one part, built-up ends it does not lay out; at
+      most 10 mm) 164; a plate running into a part 145; a plate nothing
+      would hold 111; and 228 joints with nothing for the layout. Of the
+      213, 103 are at most 10° off: at 58 of them the end's pull-in is
+      refused too (question 46's line, 38; another end bolting onto it,
+      20); at the other 45 (50 ends, nearly all single angles planned on
+      the flange's outer face, redundants and bracing) no form is said to
+      be tried — the welded plate in its own plane is refused (the
+      outstanding leg would stand on it), and neither question 58's seat
+      on the inner face nor question 66's turned flat is said. **Open —
+      Recommended:** trace these 50 ends first (which forms each is tried
+      with, and why each is refused: where it leaves the joint, which way
+      its back faces), then propose the form with its measured count;
+      nothing built before. Expected: at most 45 joints whole (the 58
+      others wait on question 46's practice value); time: the trace only.
   60. **A plate bent by an end's few degrees on a built-up member's
       angle.** 186 ends, the only cause at 59 joints: the plate bent by
       as much as the end lies off would lie on a built-up member, and a
