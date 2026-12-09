@@ -673,6 +673,54 @@ records it. **It replaces one model per line** (the desktop keeps *Join
 routes from another project…*); this record is amended as its phases
 are built.
 
+### Versions per route (plan of 2026-12-09, proposed)
+
+**Proposed, not approved; nothing built.** Asked on 2026-12-09: "it
+should be per Route and then each route might have multipple branches
+for the work being done to it and if it touches multiple routes then one
+branch should have the possibility to be applied to multiple routes …
+the goal would be to easily see what the work implies and also easily
+give permissions to users on the work." The plan is in the roadmap, O17,
+*Versions per route (plan 2026-12-09)*, with its 16 open questions. What
+it proposes for this record:
+
+- **Route histories over one content store.** Each route has its own
+  main, revisions (the trie of its objects and its parameters, libraries
+  named by reference: the route's pins) and tags; ids are content hashes
+  as today, so an exported route keeps the network's revision ids. A
+  **change** links the route revisions one commit, merge, revert or
+  rollback makes together. An object on several routes is recorded on
+  each, with the same value at every main, and changed in one change
+  over all of them. Objects on no route have a model history of their
+  own. A model-wide state exists only as a **network snapshot** (every
+  route's main named, made when asked). The operation log stays one.
+  This replaces the one history filtered by route of *One country-wide
+  model* (its question 13), if approved.
+- **Branches over routes**: the routes a branch covers (its users edit
+  there) and those it reaches through the shared towers' rules; a base
+  per route; other routes read as their mains are now; widened by
+  someone who may edit on the new route; merged back as one change over
+  its routes by default, route by route only for routes whose changes do
+  not depend on each other; stages (branches on branches, or kept and
+  never merged) and alternatives; overlaps with other open branches —
+  the same objects, a deletion against a use, or objects within 1 m —
+  told and listed, never blocking. Rows over bases as today (schema 6):
+  no copy.
+- **What a branch implies** — a page per branch, worked out from its
+  rows (what it changed is exactly them), the reference and place
+  indexes and the performed checks, kept current with each command;
+  impact and checks on demand.
+- **Rights on a branch**: a `branch` constraint in a scope and the
+  branch in a target of the one function; a grant on a branch allows
+  work on that branch only, capped by its giver's rights at each use;
+  approvals per protected or built route (four eyes); a widening never
+  extends a grant; the audit names the branch.
+- **Formats**: the desktop's session schema 7 (additive; route
+  histories derived from the old history, every old state rebuilt to the
+  bit; older builds refuse it) and a network schema step; the phases of
+  *One country-wide model* reshaped: C4 on route revisions, C6 replaced,
+  C8, C9 and C10 extended.
+
 ### Measured first
 
 A **synthetic country** of the operator's size (12 000 pylons, 2.5 systems

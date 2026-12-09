@@ -319,8 +319,12 @@ cases nothing is tried (said). The tries are bounded (at most 24 groups and
 Measured on eight private towers (2026-12-09): about 0.6 % more ends
 laid out and some 2 t more steel, but no joint more laid out whole, for
 43 % more processor time — so it stays off by default; on one tower the
-weighing missed new clashes that only the count after writing shows (to
-be fixed before it can be recommended).
+weighing missed new clashes that only the count after writing shows.
+Since then the weighing takes the counts after writing (question 18);
+measured again on the same towers with the layout's newer defaults: some
+2 t more steel, 87 joints laid out better and 7 worse, still no joint
+more laid out whole (one lost, at a joint none of the changed members
+reaches) for 39 % more processor time — it stays off.
 
 The theory: [Joint layout — a bigger member](../theory/joint-layout.md#a-bigger-member-where-a-joint-needs-room).
 

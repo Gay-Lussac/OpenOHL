@@ -8,6 +8,79 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-09 (decided: the plan for versions per route approved; O17)
+
+**Decision (2026-12-09):** "1 yes 2 yes 3 yes 4 yes 5 yes 6 yes 7 yes 8 yes
+9 yes 10 yes 11 yes 12 yes 13 yes 14 yes 15 ok 16 yes" — the plan *Versions
+per route* (ROADMAP O17) approved, its questions 1–16 as recommended; built
+phase by phase, R1–R5 after C3 and before C4. Added the same day: *Working
+on* picks routes, not necessarily the whole model; lists show and
+calculations run on the chosen routes' objects only, circuit-dependent
+calculations on the whole circuit ("Also for the "working on" tab it should
+allow to pick routes but not all of a model and the calculations are
+performed on the object of the chosen routes and not the whole model …")
+— planned as item 14, phase W; its questions 17–19 asked (checks needing
+what is near read the other routes within their reach, read-only; a shared
+tower carries the other routes' loads; W after C2, before R1).
+
+## 2026-12-09 (plan written: versions per route; O17; not approved)
+
+- **Asked (2026-12-09):** "i was just thinking that the versionning for
+  models should be reworked. it should be per Route and then each route
+  might have multipple branches for the work being done to it and if it
+  touches multiple routes then one branch should have the possibility to
+  be applied to multiple routes. can you mak a plan for it. the goal
+  would be to easily see what the work implies and also easily give
+  permissions to users on the work."
+- **What was done**: a plan written, nothing decided or built. It is in
+  the roadmap, O17, *Versions per route (plan 2026-12-09)*, and proposed
+  in [ADR-0013](../adr/0013-country-server.md#versions-per-route-plan-of-2026-12-09-proposed):
+  each route its own history (main, revisions, tags) over one content
+  store and one operation log; an object on several routes recorded on
+  each and changed in one change over all of them; branches covering
+  chosen routes, widened when work reaches another route, merged back
+  all at once by default (route by route where the routes' changes do not
+  depend on each other); stages and alternatives; a page per branch, *What
+  this branch changes*, worked out from its own logged changes; rights
+  given on a branch (a branch scope in the rights' one function, capped
+  by the giver's rights, approvals per protected or built route); the
+  desktop's session schema 7 with route histories derived from the old
+  history; phases R0–R8 placed among the country-wide model's phases
+  (C4, C6, C8, C9, C10 reshaped; C6 replaced). Checked against a real
+  project of several connected routes and its work files, locally only.
+- **Open**: 16 questions with their recommendations, in the roadmap. The
+  first asks to replace the country-wide model's "one history filtered by
+  route" (its question 13) by route histories. No format, schema or code
+  changed (the data model unchanged).
+
+## 2026-12-09 (decided: the member sizer's questions 19 and 20, each as recommended; O49 part D)
+
+- **Decision (2026-12-09):** "Unless it's very critical go ahead with
+  recommendations" — the standing direction, applied to the questions
+  part C of the member sizer left (roadmap O49):
+  - **Question 19:** where Create the members' first choice does not
+    solve, the groups at every joint the buckling mode moved most start
+    heavier at once, not only the named members' groups; measured; until
+    it solves, refused, said. **Built 2026-12-09**
+    (`--heavier-named-only` gives the rule before): on the one tower
+    whose first choice does not solve, with its groups dropped the files
+    byte for byte as before, with its groups kept still refused (the
+    mode moving between two joints held in one plane; open question 25,
+    roadmap O49).
+  - **Question 20:** the loop from level 2 to level 4 stops after a round
+    that gains no joint whole (the best round still applied); the
+    window's estimate under a minute in seconds; the rounds counted alike
+    in *Last run* and in why the loop ended. **Built 2026-12-09**, the
+    stop after **two** rounds in a row without gain by default
+    (`--stop-without-gain`, 0 never): measured on the eight private
+    towers (sixteen runs), one round without gain was followed by gains
+    on three runs (58 joints whole lost in all had the loop stopped
+    there); with two, one run stopped early (the same best round,
+    processor time −26 %), the others byte for byte as before. Whether to
+    keep two is asked (open question 24, roadmap O49). Measured with it:
+    the level 2 to 4 run on the towers (roadmap O49 stage 4) and the
+    estimate's rates from those runs.
+
 ## 2026-12-09 (decided: the plan for one country-wide model approved; O17)
 
 **The plan for one country-wide model** (roadmap O17, *One
