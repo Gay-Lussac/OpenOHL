@@ -8,6 +8,50 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-09 (decided: the member sizer's questions 13 to 18, each as recommended; O49 part C)
+
+- **Decision (2026-12-09):** "Unless it's very critical go ahead with
+  recommendations" — the standing direction, applied to the questions
+  part B of the member sizer left (roadmap O49):
+  - **Question 17:** trace on one tower why the first choice of Create
+    the members is heavier with `grade` set, and why one tower's
+    created members then no longer solve; fix it if it is a fault, else
+    say why; `grade` stays the library's choice. **Built 2026-12-09**:
+    traced to the take-back (groups taken back together for a buckling
+    mode they took no part in stayed at their first choice, the family's
+    heaviest angle) and to one profile listed twice in a family; fixed
+    by the release (on by default, `--no-release`) and by keeping one of
+    two equal profiles. On the eight private towers the sized real
+    towers 5.8 % lighter, the created members 29 to 36 % lighter, all
+    passing as before; one tower's created members with their groups
+    kept still do not solve (open question 19, roadmap O49).
+  - **Question 18:** the bigger member's weighing with the clash count
+    taken after writing, over every joint a changed member reaches;
+    measured; it stays off until it gains whole joints with no loss
+    within a tenth of the time. **Built 2026-12-09**: each group the
+    step makes bigger is weighed with the look at each joint as written,
+    on the file before and after, over the joints of its members and of
+    the members one part with them; the step stays off, not yet measured
+    again on the towers.
+  - **Gaps:** a longest-piece field in Create the members from the
+    outline and a grade field in the section library editor. **Built
+    2026-12-09**: the window's *Splice proposed legs: longest piece*
+    (1 to 30 m; ticked, it wins over the detailing practice's value), and
+    the material form's **grade** (a column in the materials list too;
+    writing one raises the library file to version 3, the version that
+    added it; no format change).
+  - **Questions 13 to 16:** the loop from level 2 to level 4 as a sizer
+    command (`ohl-structure-size --to-level-4`) and a step of the Create
+    window, Lay out joints unchanged (13); the floors kept within one run
+    only, no file format change (14); a loop ending without every joint
+    whole keeps the best round — the most joints whole, then the least
+    steel — and says so (15); a time limit per run, 1 h by default,
+    settable, the estimated time shown before the run and the time taken
+    after (16). **Built 2026-12-09** (`level_four` in the link crate):
+    the floor of a host member is its legs 1 mm wider than now (the next
+    wider legs of its family), sized with `sizing::Settings::floors`; at
+    most 3 rounds by default; not yet measured on the towers.
+
 ## 2026-12-09 (decided: the member sizer's questions 11 and 12 and stage 1c's question 6, each as recommended; O49)
 
 - **Decision (2026-12-09):** "Unless it's very critical go ahead with

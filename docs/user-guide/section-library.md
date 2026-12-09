@@ -69,8 +69,14 @@ yield = "345 MPa"
 ```
 
 Without `grade` each material is a family of
-its own, as before. Nothing else reads it. The library editor keeps a
-`grade` written in the file (it has no field for it yet).
+its own, as before. Nothing else reads it. The library editor's material
+form has a **grade** field (below); writing one raises the file to
+version 3. **The same profile twice** in one family (the same mass, area
+and radii of gyration, e.g. an angle listed under both materials of a
+grade): the member sizer takes only the one with the higher yield
+strength (as high: the first by id) — the other is never the better
+choice — and says which it left out (question 17, 2026-12-09); a group
+whose own section is the one left out keeps it as its start.
 
 ## Shapes
 
@@ -301,8 +307,11 @@ library has.
   the file's own `[[section]]` tables.
 
 **Materials** (2026-10-25), below the cross-sections: the library's
-materials with E, G, density, fy and fu and their file. **+ New
-material** opens the form: id, name, description, `elasticity` (E,
+materials with their grade, E, G, density, fy and fu and their file. **+ New
+material** opens the form: id, name, description, **grade** (2026-12-09:
+the steel grade it is a thickness variant of — materials naming one grade
+are one family for the member sizer (above);
+empty: none written; writing one raises the file to version 3), `elasticity` (E,
 required), `shear_modulus` (G; empty: E / 2.6, Poisson's ratio 0.3, as the
 library takes it), `density`, `yield` (fy), `ultimate` (fu), each typed
 with its unit (`210 GPa`, `7850 kg/m3`), and the **partial factors** as
