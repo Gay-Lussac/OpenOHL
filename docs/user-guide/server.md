@@ -375,9 +375,9 @@ yet** ([ADR-0013](../adr/0013-country-server.md),
 | The admin app [OHL-Server](ohl-server.md): host and connect modes, Overview, Operations (backups, the restore drill, migrations, the log, sessions, settings), the map, users and groups, roles, assignments with "what changes", see as user (stages A and B, 2026-11-28) | built, in active development; through the server's admin messages (stages C–F not yet) |
 | Point clouds, terrain tiles and backgrounds served by the network | not yet (they stay in project files) |
 
-A country server keeps every line of a network in a PostgreSQL database
+A network's server keeps every line of a network in a PostgreSQL database
 ([ADR-0013](../adr/0013-country-server.md); setting one up:
-[the country server's database](../development/postgresql.md)). Its
+[the database of a network's server](../development/postgresql.md)). Its
 server is started on the database instead of a project file:
 
     ohl network serve --database "host=… dbname=network" --web 8443 --invite alice

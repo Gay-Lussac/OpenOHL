@@ -8,7 +8,7 @@ tori, each **grounded**, **electrified** or **insulated**. The volumes ride
 on every string with the assembly's library label and are what the
 [Internal clearances](internal-clearances.md) check measures. The window
 docks with 📌 like the check windows. It opens on the selected string's
-assembly (else the one shown last); the String shapes and String library
+assembly (else the one shown last); the String shapes and Insulator assemblies
 tables open it on any assembly with their **String builder…** button.
 **String builder: user guide ↗** opens this page.
 
@@ -35,7 +35,7 @@ bottom.
 | Control | Unit | Default | Allowed | What it does — and what it changes |
 |---|---|---|---|---|
 | **String builder: user guide ↗** | — | — | — | Opens this page. |
-| **Assembly** | — | the selected string's assembly, else the one shown last | the string library's assemblies (`id — name`) | The assembly whose shapes are built. *(changed)* beside it while there are changes not saved. Under it: the assembly's **string length** (and *each leg of a V* for two strings to one clamp) — positions run from its top (0) to the wire point. |
+| **Assembly** | — | the selected string's assembly, else the one shown last | the insulator assemblies (`id — name`) | The assembly whose shapes are built. *(changed)* beside it while there are changes not saved. Under it: the assembly's **string length** (and *each leg of a V* for two strings to one clamp) — positions run from its top (0) to the wire point. |
 | **Start from**: **I string**, **V string**, **Double string** | — | — | — | Replaces the shapes with a usual assembly's (**Revert** brings them back until saved). **I string**: a grounded top fitting, the insulator (insulated), a grounded tower-side and an electrified line-side arcing horn, an electrified clamp. **V string**: each leg's shapes (the line places both legs, each carries the assembly's shapes): a grounded top fitting, the insulator, an electrified clamp and grading ring at the wire point. **Double string**: two strings across, 0.45 m apart, each its grounded top fitting and insulator; one electrified yoke, clamp and grading ring shared. The freedoms are kept. The sizes are **invented starting values** (no manufacturer's): set them to the real fittings. |
 | **Add**: **+ Top fitting**, **+ Insulator**, **+ Arcing horns**, **+ Clamp**, **+ Grading ring**, **+ Yoke** | — | — | — | Adds one common fitting (invented sizes): a grounded box at the top (shackle, socket); an insulated cylinder over the string's length less 0.3 m; two cones 0.25 m across, grounded at the top and electrified at the wire end, tips towards each other (the arcing gap); an electrified box at the wire point; an electrified torus 0.15 m above the wire point, 0.5 m across, tube 60 mm; an electrified plate at the wire end shared by all the strings, as wide as their spacing and 0.15 m. |
 | **Strings** | — | the assembly's (1) | 1 – 4 | Several strings in one assembly (double, triple). The line models them as **one string on their middle**; each string's copy of a shape is moved by its offset, parallel to it; a shared shape is placed once, on the axis. Going to 2 or more sets the spacing to 0.45 m if it had none. |
@@ -59,7 +59,7 @@ bottom.
 | **Offset along** | m | 0 | −49 – 49 | Its centre off the axis, along (across × the axis): ahead for a string hanging straight down, upwards for a strain string. |
 | **Shared** — *one for the assembly* (2 strings or more) | — | off | — | Placed once on the assembly's axis (a yoke), else copied onto each string. |
 | the **preview** | — | — | — | The assembly in its own axes in still air: **front** (across) and **side** (along), its top at the top, the wire point at the bottom; grounded grey, electrified orange, insulated pale (as the 3D view draws them), the selected shape outlined; a torus seen edge-on. A click on a shape selects it. |
-| **Save to the library** | — | — | greyed out without changes, or while a shape or the assembly is wrong (hover: why) | Writes the assembly's file in the string library, as the String shapes table does: **one change** (Undo takes it back). Every string with this label carries the shapes. *changes not saved* beside it until then. |
+| **Save to the library** | — | — | greyed out without changes, or while a shape or the assembly is wrong (hover: why) | Writes the assembly's file among the insulator assemblies, as the String shapes table does: **one change** (Undo takes it back). Every string with this label carries the shapes. *changes not saved* beside it until then. |
 | **Revert** | — | — | with changes | The library's shapes again (the changes here dropped). |
 | **Internal clearances…** | — | — | — | Opens [Internal clearances](internal-clearances.md): the electrified shapes and the conductors against the structures and the grounded shapes (save first). |
 
@@ -71,7 +71,7 @@ the library (an Undo, a table edit).
 ## What the shapes change
 
 Nothing in the line's solve: the shapes have no weight and no wind area
-(those are the assembly's own values in the String library). They change
+(those are the assembly's own values in the Insulator assemblies table). They change
 the **internal clearances**: an electrified shape standing out towards the
 body shortens the distance found; a string without shapes is measured from
 its wire point alone and marked *NOT ON THE SAFE SIDE* there ([theory ›

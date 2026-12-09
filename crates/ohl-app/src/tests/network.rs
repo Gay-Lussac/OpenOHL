@@ -1032,7 +1032,7 @@ fn offline_files_neighbours_in_the_check_windows(
         h.query_by_label_contains("Neighbours from the export of")
             .is_some()
     );
-    shot(h, "Clearances", "offline-neighbours-setup");
+    shot(h, "Wire clearances", "offline-neighbours-setup");
     let run = |h: &mut Harness<'_, App>| {
         h.get_by_label("Run").click();
         let t0 = std::time::Instant::now();
@@ -1052,7 +1052,7 @@ fn offline_files_neighbours_in_the_check_windows(
         crate::offline_neighbours::IGNORED.with(|c| c.set(true));
         h.run_steps(3);
         run(h);
-        shot(h, "Clearances", "offline-neighbours-clearances-before");
+        shot(h, "Wire clearances", "offline-neighbours-clearances-before");
         crate::offline_neighbours::IGNORED.with(|c| c.set(false));
         let r = h.state_mut().ready().unwrap();
         r.clearances = crate::clearance::Clearances::new(&r.model, Some(rules));
@@ -1073,7 +1073,7 @@ fn offline_files_neighbours_in_the_check_windows(
         h.query_by_label_contains("Within the rules' reach")
             .is_some()
     );
-    shot(h, "Clearances", "offline-neighbours-clearances");
+    shot(h, "Wire clearances", "offline-neighbours-clearances");
 
     // The Structure loads window (2026-11-24): the shared tower with the
     // other line's sections on it, under each line's cases, the worst

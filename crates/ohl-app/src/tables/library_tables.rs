@@ -312,7 +312,7 @@ pub(super) fn insulator_changes(
             }
         }
         out.commands.push((
-            format!("strings of {} from the string library", s.id),
+            format!("strings of {} from the insulator assemblies", s.id),
             Command::Put {
                 kind: Kind::Structure,
                 id: s.id.clone(),
@@ -467,7 +467,7 @@ pub(super) fn string_shape_changes(
         let id = c.get(0).trim().to_owned();
         if library.get(&id).is_none() {
             return Err(format!(
-                "\"{id}\": no such library label (String library): a shape belongs to one"
+                "\"{id}\": no such library label (Insulator assemblies table): a shape belongs to one"
             ));
         }
         let s = read_shape(&c, &id)?;

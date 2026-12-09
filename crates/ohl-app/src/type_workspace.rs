@@ -1906,7 +1906,7 @@ impl Workspace {
             );
             ui.separator();
             if ui
-                .button("Insulator library…")
+                .button("Insulator assemblies library…")
                 .on_hover_text("The insulator assemblies: import, export, edit, delete")
                 .clicked()
             {
@@ -1922,7 +1922,7 @@ impl Workspace {
                 ("hangs from", "An attachment point of the structure, or another string's wire point"),
                 ("wire point", "Where it ends: a new one, or another string's (two strings to one wire point)"),
                 ("kind", "Suspension: the wire runs through its set. Strain: the wire ends at its set"),
-                ("assembly", "An assembly of the insulator library (its length, weight, wind area), or none: a length"),
+                ("assembly", "One of the insulator assemblies (its length, weight, wind area), or none: a length"),
                 ("length", "From its top to its wire point: it places the wire point"),
                 ("angle", "From straight down: 0° hanging, 90° level, 180° up"),
                 ("direction", "In plan, clockwise seen from above (ahead at the project's angle)"),
@@ -2095,7 +2095,7 @@ impl Workspace {
                     if entry.is_none()
                         && ui
                         .small_button("Save to library")
-                        .on_hover_text("Its length, weight, wind area and kind as an assembly of the insulator library")
+                        .on_hover_text("Its length, weight, wind area and kind as one of the insulator assemblies")
                         .clicked()
                     {
                         save = Some(s.label.clone());

@@ -97,7 +97,7 @@ pub fn show(ctx: &egui::Context, w: &mut Window) -> Option<Asked> {
                     crate::tool_ui::heading(
                         ui,
                         &format!("Entries to make ({})", made.len()),
-                        "New .ohli entries of the project's insulator library: a label (rename \
+                        "New .ohli entries of the project's insulator assemblies: a label (rename \
                          it here: letters, digits, - _ .), its values, the strings it serves",
                     );
                     egui::Grid::new("string-library-new")

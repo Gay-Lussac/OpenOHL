@@ -171,7 +171,7 @@ What a reader needs, in the order they need it:
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | Vertical clearances | Checks › Ground clearances › Vertical clearances… | [vertical-clearances](../user-guide/vertical-clearances.md) | same | ~22 | 10 of 11 (the rest hover texts or another window's, read) | yes | yes | 12 link(s) | ~12 | 8 of 8 | done (clearances batch): section to the pattern: picture, every control named, theory linked | done (clearances batch) |
 | Radial clearances | Checks › Ground clearances › Radial clearances… | [radial-clearances](../user-guide/radial-clearances.md) | same | ~22 | 8 of 11 (the rest hover texts or another window's, read) | yes | yes | 9 link(s) | ~9 | 8 of 8 | done (clearances batch): section to the pattern: picture, every control named, theory linked | done (clearances batch) |
-| Clearances (wire clearances) | Checks › Wire clearances › Show results; quick bar ✔ | [wire-clearances](../user-guide/wire-clearances.md) | same | ~5 | 2 of 2 | yes | yes | 7 link(s) | ~5 | 9 of 9 | done (clearances batch): section to the pattern: picture, every control named, theory linked | done (clearances batch) |
+| Wire clearances (Clearances until 2026-12-09) | Checks › Wire clearances › Show results; quick bar ✔ | [wire-clearances](../user-guide/wire-clearances.md) | same | ~5 | 2 of 2 | yes | yes | 7 link(s) | ~5 | 9 of 9 | done (clearances batch): section to the pattern: picture, every control named, theory linked | done (clearances batch) |
 | Internal clearances | Checks › Internal clearances… | [internal-clearances](../user-guide/internal-clearances.md) | same | ~16 | 5 of 8 (the rest hover texts or another window's, read) | yes | yes | 8 link(s) | ~8 | 9 of 9 | done (clearances batch): section to the pattern: picture, every control named, theory linked | done (clearances batch) |
 | Safety volumes | Checks › Safety volumes… | [safety-volumes](../user-guide/safety-volumes.md) | same | ~20 | 3 of 4 (the rest hover texts or another window's, read) | yes | yes | 10 link(s) | ~10 | 7 of 7 | done (clearances batch): section to the pattern: picture, every control named, theory linked | done (clearances batch) |
 | Distance between conductors | Checks › (check plugin) › Distance between conductors… | [distance-between-conductors](../user-guide/distance-between-conductors.md) | same | ~14 | 2 of 3 (the rest hover texts or another window's, read) | yes | yes | 8 link(s) | ~8 | 30 of 30 | done (clearances batch): section to the pattern: picture, every control named, theory linked | done (clearances batch) |
@@ -221,7 +221,7 @@ What a reader needs, in the order they need it:
 | String builder | Edit › String builder…; String library table | [string-builder](../user-guide/string-builder.md#string-builder) | same | 33 kinds (rendered 40) | 33 of 33 | yes | partly | 2 link(s) | ~2 | — | done (D3): complete (D3): own page; presets and fittings, every field with range; what the shapes change | done (D3) |
 | Put the project's strings in a library | Line › Structures › Put the project's strings in a library… | [structure-library#put-the-projects-strings-in-a-library](../user-guide/structure-library.md#put-the-projects-strings-in-a-library) | same | 4 (rendered) | 4 of 4 | yes | no | 1 link(s) | ~1 | — | done (D3): complete (D3) | done (D3) |
 | Structure picker | type button of Add structure / Edit; Structures table | [structure-picker](../user-guide/structure-picker.md#structure-picker) | same | 9 kinds (rendered) | 9 of 9 | yes | no | none | — | 9 of 9 | done (D3): complete (D3): own page (moved from the desktop page) | done (D3) |
-| Library editors (Wires, Insulators, Structure library, Weather cases) | Libraries › … | [library-editors](../user-guide/library-editors.md) (a section per library) | same | ~31 kinds (rendered per page) | all; fields by the file pages | yes | partly | 8 link(s) | wire model, behaviour, graph | — | done (D3): complete (D3): own page with a section per library; header controls, wire model and bimetallic choices, the graph, the structure views; the load case form stays with D2 | done (D3) |
+| Library editors (Wires, Insulator assemblies, Structure library, Weather cases) | Libraries › … | [library-editors](../user-guide/library-editors.md) (a section per library) | same | ~31 kinds (rendered per page) | all; fields by the file pages | yes | partly | 8 link(s) | wire model, behaviour, graph | — | done (D3): complete (D3): own page with a section per library; header controls, wire model and bimetallic choices, the graph, the structure views; the load case form stays with D2 | done (D3) |
 | Bill of materials: wires | Plans & sheets › Bill of materials › Wires… | [bom-and-cost#in-the-application](../user-guide/bom-and-cost.md#in-the-application) | same | 13 (rendered 9 + Options 2, Run again, Full report) | 13 of 13 | yes | partly | 3 link(s) | ~2 | 27 of 27 | done (D3): complete (D3): controls, the totals' columns and notes; cut and order lengths drawn | done (D3) |
 | Join two conductor paths | Add jumper between two paths | [join-conductor-paths](../user-guide/join-conductor-paths.md#join-two-conductor-paths) | same | 9 (rendered, both steps) | 9 of 9 | yes | partly | 1 link(s) | — | — | done (D3): complete (D3): own page (it was described nowhere) | done (D3) |
 | Colour tool | any colour cell or colour button | [colour-tool](../user-guide/colour-tool.md#colour-tool) | same | ~30 kinds (rendered 49) | all | yes | partly | none | — | — | done (D3): complete (D3): own page (moved from the desktop page) | done (D3) |
@@ -286,7 +286,7 @@ What a reader needs, in the order they need it:
 | Structures table | Tables menu / quick bar | [tables#the-structures-table](../user-guide/tables.md#the-structures-table) | same | ~18 | 18 of 18 | yes | partly | 7 link(s) | ~7 | 3 of 3 | done (D6): section to the pattern: picture, every control named, theory linked | done (D6) |
 | Sections table | Tables menu / quick bar | [tables#the-sections-table](../user-guide/tables.md#the-sections-table) | same | ~22 | 22 of 22 | yes | partly | 9 link(s) | ~9 | — | done (D6): section to the pattern: picture, every control named, theory linked | done (D6) |
 | Strings table | Tables menu / quick bar | [tables#the-strings-table](../user-guide/tables.md#the-strings-table) | same | ~13 | 13 of 13 | yes | partly | 5 link(s) | ~5 | 4 of 4 | done (D6): section to the pattern: picture, every control named, theory linked | done (D6) |
-| String library table | Tables menu / quick bar | [tables#the-string-library-table](../user-guide/tables.md#the-string-library-table) | same | ~20 | 20 of 20 | yes | no | 6 link(s) | ~6 | 3 of 3 | done (D6): section to the pattern: picture, every control named, theory linked | done (D6) |
+| Insulator assemblies table (String library table until 2026-12-09) | Tables menu / quick bar | [tables#the-insulator-assemblies-table](../user-guide/tables.md#the-insulator-assemblies-table) | same | ~20 | 20 of 20 | yes | no | 6 link(s) | ~6 | 3 of 3 | done (D6): section to the pattern: picture, every control named, theory linked | done (D6) |
 | String shapes table | Tables menu / quick bar | [tables#the-string-shapes-table](../user-guide/tables.md#the-string-shapes-table) | same | ~13 | 13 of 13 | yes | partly | 1 link(s) | ~1 | 1 of 1 | done (D6): section to the pattern: picture, every control named, theory linked | done (D6) |
 | Jumpers table | Tables menu / quick bar | [tables#the-jumpers-table](../user-guide/tables.md#the-jumpers-table) | same | ~15 | 15 of 15 | yes | partly | 5 link(s) | ~5 | 1 of 1 | done (D6): section to the pattern: picture, every control named, theory linked | done (D6) |
 | Electrical systems table | Tables menu / quick bar | [tables#the-electrical-systems-table](../user-guide/tables.md#the-electrical-systems-table) | same | ~14 | 14 of 14 | yes | no | 3 link(s) | ~3 | 1 of 1 | done (D6): section to the pattern: picture, every control named, theory linked | done (D6) |
@@ -1070,22 +1070,38 @@ glossary; the glossary names both for now.
     "safe" and change nothing, or trust a length the check does not use.
     *Recommendation*: the hovers say "unticked: the buckling lengths
     from what braces the member (theory)"; no calculation change.
+    **Answered:** Decision (2026-12-09), as recommended (the standing direction, "Unless it's very critical go ahead with recommendations") —
+    built 2026-12-09: both hovers say so, naming the theory's section
+    ([OHL-Structure › Member cross-sections](../user-guide/structure-design.md#member-cross-sections)).
 39. **The insulator library has two names.** OHL-Design lists the
     assemblies in Line › Structures › **String library table** and edits
     them in Line › Structures › **Insulators library**; the glossary
     calls them insulator assemblies. *Recommendation*: one name in both
     windows ("Insulator assemblies"), the table and the editor linked.
+    **Answered:** Decision (2026-12-09), as recommended (the standing direction, "Unless it's very critical go ahead with recommendations") —
+    built 2026-12-09: Line › Structures › **Insulator assemblies
+    library** and **Insulator assemblies table**, the buttons and hover
+    texts naming them so, each page linking the other
+    ([The Insulator assemblies table](../user-guide/tables.md#the-insulator-assemblies-table)).
 40. **"Country server" and "a network's server".** The user guide says
     both for one thing (desktop-app, network-commands,
     server-deployment, server, shared-towers, working-set).
     *Recommendation*: "a network's server" in the user guide, "country
     server" only in the design documents; the glossary keeps the old
     word as a pointer.
+    **Answered:** Decision (2026-12-09), as recommended (the standing direction, "Unless it's very critical go ahead with recommendations") —
+    built 2026-12-09: the user guide's text and File › Join a network's
+    hover say "a network's server"; links into the design documents keep
+    their anchors.
 41. **"Clearances" beside "Vertical clearances" and "Radial
     clearances".** The wire clearances' results window is titled
     *Clearances* (`dockable.rs`), so the three read as one family.
     *Recommendation*: title it **Wire clearances**, as the page and the
     glossary call it.
+    **Answered:** Decision (2026-12-09), as recommended (the standing direction, "Unless it's very critical go ahead with recommendations") —
+    built 2026-12-09: the window (and its dock tab) is titled **Wire
+    clearances**; the pages say *the Wire clearances window*. Its
+    pictures still show the old title until they are taken again.
 42. **Branch and the three levels.** The command line keeps
     `ohl project branch` where the windows say *project line*. Three
     levels: a structure's *detail level* (1 to 4, how much its file
@@ -1093,3 +1109,5 @@ glossary; the glossary names both for now.
     the wire solve) and the views' *level of detail* (how finely they
     draw by distance). *Recommendation*: keep them; the glossary says
     what each means and that they are not the same.
+    **Answered:** Decision (2026-12-09), as recommended (the standing direction, "Unless it's very critical go ahead with recommendations") —
+    kept, nothing changed.

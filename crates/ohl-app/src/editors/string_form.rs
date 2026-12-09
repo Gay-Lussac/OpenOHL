@@ -1309,7 +1309,7 @@ fn string_head_ui(
                                 })
                                 .response
                                 .on_hover_text(
-                                    "Its entry in the string library (Line › Structures › String library): its \
+                                    "Its entry among the insulator assemblies (Line › Structures › Insulator assemblies table): its \
                                      length, weight, wind area and stiffness are taken; a tension assembly \
                                      makes a dead end. Given here: a label is given when applied",
                                 );

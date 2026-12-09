@@ -93,7 +93,7 @@ radial = "4.5 m"
 | `vertical`, `radial` | Required clearances (at least one): a distance, or depending on the voltage (below). |
 | `pair_voltage` | Wire rules: the voltage of a pair of wires is the `higher` of the two systems' nominal voltages (default), their `sum`, or the `difference` — the actual voltage between the two conductors from phase angles and DC polarities. |
 | `vertical_band` | Points count for vertical clearance within this horizontal distance of the wire (default 0.5 m); points farther away in plan are left out entirely (no slanting or 3D distance). For the ground: the highest ground within this distance (default 0: straight below the wire). The distance is the wire's height over the point at the point's place along the wire, and it is drawn vertical, from the point straight up to that height (2026-10-22). |
-| `screen` | `true`: a **screen** (2026-10-27) — a horizontal distance of a code the rule has no measure for (e.g. a lamp post's 5 m + 0.01 m/kV in plan): the `vertical` requirement is then the half width b of a band in plan (fixed or by the wire's voltage), and every point of the rule's classes within b of the wire in plan is reported, at any height. The results say it plainly — "6.10 m in plan, within b = 8.80 m" — and give the distance in plan and b (the windows, the Clearances window, the plan's labels, `ohl zones` and its CSV), not a vertical clearance. Points targets only. One rule for every voltage (its b by voltage). |
+| `screen` | `true`: a **screen** (2026-10-27) — a horizontal distance of a code the rule has no measure for (e.g. a lamp post's 5 m + 0.01 m/kV in plan): the `vertical` requirement is then the half width b of a band in plan (fixed or by the wire's voltage), and every point of the rule's classes within b of the wire in plan is reported, at any height. The results say it plainly — "6.10 m in plan, within b = 8.80 m" — and give the distance in plan and b (the windows, the Wire clearances window, the plan's labels, `ohl zones` and its CSV), not a vertical clearance. Points targets only. One rule for every voltage (its b by voltage). |
 | `to_ground` | `true` / `false`: **down to the ground** (2026-11-11; points targets with a `vertical` distance, not with `screen`). **Not given** (also every older file): by the terrain's classes — on when all the rule's classes are classes the terrain surface is built from (the class scheme's ground role; `--ground-role` for `ohl line`), said in the results once per rule; with only some such classes it stays off and the results name both sides so that the rule can be split; with no such class known the results say that no rule took it. An explicit value always wins. This default changes results of before 2026-11-11 in the conservative direction only (more findings for rules on the terrain's classes, never fewer). On, each point then stands for the whole height from the ground up to it — a building, a mast: a wire within `vertical_band` of the point in plan, at or below the point's height, is inside the object (clearance 0, a finding); above the point the clearance is measured as without it. Without it the vertical measure looks only above and below each point, so a wire passing beside a tall object below its top is missed unless the classes are also checked radially or by a screen; the results then carry a note starting "NOT ON THE SAFE SIDE", once per rule ([theory](../theory/clearances.md#down-to-the-ground-a-wire-beside-a-tall-object)). Not for vegetation or crossing lines: every point above a wire counts. A file that gives it (`true` or `false`) is written as version 2 (an older program refuses it instead of checking without it); a file that does not is written as version 1, as before — a default taken in a run is never written into the file. |
 | `vertical_depth` | Vertical clearances to points and the ground: the depth along the line of the area under the wire (`vertical_band` its half width across), e.g. `"0.2 m"`. The clearance is the shortest vertical distance between the wire and a point of the area: a point is compared with the wire's lowest point within that depth around it (its highest for a point above the wire). Default 0: the wire straight above the point. |
 | `voltages` | Optional: only the wires of these nominal voltages are checked, e.g. `[220]` (kV; `0` for earthed wires); default: all. Wire rules: the first wire of a pair. A distance by voltage (a table or base + per kV) needs none: one rule covers every voltage (2026-10-21; [A rule's voltages](desktop-app.md#a-rules-voltages)). |
@@ -106,7 +106,7 @@ radial = "4.5 m"
 | `exclude_near_ends` | Exclusion zone: the wire within this horizontal distance of its ends (clamps) is not checked, e.g. `"10 m"` — where wires converge at supports by design. |
 | `exclude_spans_at` | Exclusion zone: spans ending at these structures are not checked, e.g. `["con_*"]` for down-leads into cable terminations (wildcards). |
 | `case_pairs` | Wire rules: `[["glaze ice", "max temperature"]]` — the first wire in the first case, the second wire in the second (e.g. an iced upper wire sagging towards a hot lower one); checked after all cases are solved. |
-| `calculation` | (2026-11-01) How every wire is solved for this rule, e.g. `"max-sag-fe"` for the ground: a condition (`initial`, `creep`, `load`, `max-sag`) and a method (`rs`, `fe`) as a section's calculation is named; none: each section's own (or the `[check]` method). Each weather case is solved once per calculation the rules ask; a case pair's two cases both by its rule's. Read by the Clearances window, the vertical and radial windows, `ohl line` and `ohl zones`. |
+| `calculation` | (2026-11-01) How every wire is solved for this rule, e.g. `"max-sag-fe"` for the ground: a condition (`initial`, `creep`, `load`, `max-sag`) and a method (`rs`, `fe`) as a section's calculation is named; none: each section's own (or the `[check]` method). Each weather case is solved once per calculation the rules ask; a case pair's two cases both by its rule's. Read by the Wire clearances window, the vertical and radial windows, `ohl line` and `ohl zones`. |
 
 A rule file may hold a `[wind]` table. The desktop [vertical and radial clearance windows](desktop-app.md#vertical-and-radial-clearances) and [`ohl zones`](#vertical-and-radial-clearances-without-the-window-ohl-zones) read it (the windows write it); `ohl line` ignores it and checks each weather case as it is:
 
@@ -172,7 +172,7 @@ method = "fe"                   # every section by finite elements ("rs": ruling
 search_distance = "30 m"        # LiDAR points farther from the wires are ignored
 routes = ["north"]              # route ids; with alignments none: the whole line (2026-10-27)
 alignments = ["A 2"]            # alignment ids, besides whole routes
-cases = ["hot*", "ice"]         # the Clearances window: the weather cases run; none: every case of the rules (2026-10-28)
+cases = ["hot*", "ice"]         # the Wire clearances window: the weather cases run; none: every case of the rules (2026-10-28)
 ```
 
 `routes` and `alignments` (2026-10-27; built, in active development, not
@@ -180,17 +180,17 @@ approved yet): only the sections and jumpers with a structure on a route
 or an alignment named are solved and checked (a section reaching into
 another route is taken whole). The desktop windows and the Clearances
 tab keep their choice of circuits, routes and alignments here; the
-Clearances window its weather cases too (`cases`, 2026-10-28; built, in
+Wire clearances window its weather cases too (`cases`, 2026-10-28; built, in
 active development: names with `*` `?`, none: every case of the rules)
 and its wind in `[wind]` (its steps and sides, and `arc = true`: since
 2026-10-28 the wires against each other swung together by one wind —
-[the desktop application](desktop-app.md), Clearances window).
+[the desktop application](desktop-app.md), Wire clearances window).
 
 Design-code plugins may give such rule files as **clearance presets**
 for those windows ([Design codes](design-codes.md#clearance-presets)),
 and **rule presets** for any rule set — ground, objects, crossings, wire
 to wire ([Design codes](design-codes.md#rule-presets)). In the desktop
-application the rule tables of the Clearances window and the clearance windows
+application the rule tables of the Wire clearances window and the clearance windows
 set every distance in the three forms below
 ([Distances by voltage](desktop-app.md#distances-by-voltage)).
 

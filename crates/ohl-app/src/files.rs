@@ -201,7 +201,7 @@ pub fn file_menu(
         if ui
             .button("Join a network…")
             .on_hover_text(
-                "Work on a working set of a country server's network: routes, a part of a \
+                "Work on a working set of a network on its server: routes, a part of a \
                  route or an area, with the rest around it as context",
             )
             .clicked()

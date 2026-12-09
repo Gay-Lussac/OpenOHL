@@ -13,13 +13,13 @@ starter's invented values, not those of any regulation.
 ## Wire clearances
 
 1. Choose **Checks › Wire clearances › Check wire clearances** (also on
-   the quick bar). The **Clearances** window runs the starter's rule file
+   the quick bar). The **Wire clearances** window runs the starter's rule file
    at once.
 2. Read the green banner: every rule met in the five weather cases.
    **Notes** says what was checked.
 3. Close the window.
 
-   ![The Clearances window: every rule met in 5 weather
+   ![The Wire clearances window: every rule met in 5 weather
    cases](../images/tutorial/tutorial-wire-clearances.png)
 
 ## Vertical clearances, and a failure

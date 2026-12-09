@@ -22,6 +22,14 @@ use crate::app::StructureApp;
 /// Same within a micrometre (a shared coordinate).
 const SAME: f64 = 1e-6;
 
+/// The hover of a member's buckling factor **k** (the Inspector and the
+/// Members table): unticked, the member checks work the buckling lengths
+/// out from what braces the member, never k = 1 on its full length
+/// (decided 2026-12-09, the help review's question 38).
+pub const K_HOVER: &str = "Effective length factor for buckling (unticked: the buckling lengths \
+                           from what braces the member — theory: Buckling lengths from what \
+                           braces the member)";
+
 /// A member's `[member.design]` table in one line: `key value, …`.
 fn design_text(d: &toml::Value) -> String {
     match d.as_table() {
@@ -296,8 +304,7 @@ impl StructureApp {
                     });
                 }
                 ui.end_row();
-                ui.label("k")
-                    .on_hover_text("Effective length factor for buckling (unticked: 1)");
+                ui.label("k").on_hover_text(K_HOVER);
                 ui.horizontal(|ui| {
                     let mut on = m.k.is_some();
                     let mut k = m.k.unwrap_or(1.0);

@@ -540,7 +540,10 @@ impl LibraryKind {
     pub fn help(self) -> (&'static str, &'static str) {
         match self {
             LibraryKind::Cables => ("user-guide/library-editors", "the-wire-library"),
-            LibraryKind::Insulators => ("user-guide/library-editors", "the-insulator-library"),
+            LibraryKind::Insulators => (
+                "user-guide/library-editors",
+                "the-insulator-assemblies-library",
+            ),
             LibraryKind::StructureTypes => ("user-guide/library-editors", "the-structure-library"),
             LibraryKind::WeatherCases => ("user-guide/library-editors", "the-weather-case-library"),
             LibraryKind::LoadCases => crate::guides::LOAD_CASES,
@@ -573,7 +576,7 @@ impl LibraryKind {
     pub fn title(self) -> &'static str {
         match self {
             LibraryKind::Cables => "Wires",
-            LibraryKind::Insulators => "Insulators",
+            LibraryKind::Insulators => "Insulator assemblies",
             // All the structures (pylons) the model uses, as a library:
             // each imported or exported as a file.
             LibraryKind::StructureTypes => "Structure library",
