@@ -417,6 +417,17 @@ pub fn bench(
             "conflicts": back.conflicts.len(),
         }));
     }
+    // C1 (2026-12-09): the authority's own time for each export's and
+    // bundle's decision (what it holds while the rest runs on).
+    let stats: Value = serde_json::from_str(&server.probe(ohl_server::network::Probe::Stats)?)
+        .map_err(|e| e.to_string())?;
+    let held = |k: &str| -> Vec<f64> {
+        stats[k]
+            .as_array()
+            .map(|a| a.iter().filter_map(Value::as_f64).collect())
+            .unwrap_or_default()
+    };
+    let (export_plan_ms, bundle_plan_ms) = (held("export_plan_ms"), held("bundle_plan_ms"));
     server.stop();
     std::thread::sleep(Duration::from_millis(100));
     let mut during = serde_json::Map::new();
@@ -445,6 +456,10 @@ pub fn bench(
             "recorded_first": out.recorded_first,
         },
         "bundles": results,
+        "export_plan_ms_authority": summary(&export_plan_ms),
+        "bundle_plan_ms_authority": summary(&bundle_plan_ms),
+        "export_plan_ms_each": export_plan_ms,
+        "export_ms_each": export_ms,
     }))
 }
 

@@ -275,6 +275,11 @@ pub enum Probe {
     Area([f64; 4]),
     /// Every cache emptied (to time packages made from scratch).
     ClearCaches,
+    /// C1 (2026-12-09): model `code` read again from the database, as after
+    /// a command not kept (the authority held meanwhile), timed; then the
+    /// plugins it names worked out (its plugin set's proposal, as at the
+    /// start), timed. Changes nothing the clients see but the tiles' revisions.
+    Reload(String),
 }
 
 impl Server {
@@ -4018,6 +4023,26 @@ impl NetHost {
                 self.packages.clear();
                 self.packager.caches.clear();
                 Ok("{}".into())
+            }
+            Probe::Reload(code) => {
+                if !self.models.contains_key(&code) {
+                    return Err(format!("no model {code}"));
+                }
+                let started = Instant::now();
+                self.reload(&code);
+                let reload_s = started.elapsed().as_secs_f64();
+                let m = &self.models[&code];
+                let objects = m.session.object_keys().count();
+                let started = Instant::now();
+                let plugins = crate::server::proposed_set(&m.session)?;
+                let plugins_s = started.elapsed().as_secs_f64();
+                Ok(serde_json::json!({
+                    "reload_s": reload_s,
+                    "objects": objects,
+                    "plugins_s": plugins_s,
+                    "plugins": plugins.plugins.len(),
+                })
+                .to_string())
             }
         }
     }

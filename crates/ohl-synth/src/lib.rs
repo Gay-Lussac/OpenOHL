@@ -74,6 +74,11 @@ pub struct Settings {
     /// Share of the routes that branch off another one and share its
     /// towers for 2 to 5 legs (multi-circuit towers of two lines).
     pub branching: f64,
+    /// The country's sides as a multiple of [`EXTENT`] (1 by default: the
+    /// same country, bit for bit). A larger country of the same density:
+    /// √(pylons ÷ 12 000), as the one-model measures (C1, 2026-12-09) use
+    /// for 50 000 and 100 000 pylons.
+    pub extent_scale: f64,
 }
 
 impl Default for Settings {
@@ -84,6 +89,7 @@ impl Default for Settings {
             seed: 1,
             section_spans: 2.0,
             branching: 0.7,
+            extent_scale: 1.0,
         }
     }
 }
@@ -105,6 +111,9 @@ impl Settings {
         }
         if !(self.branching.is_finite() && (0.0..=0.9).contains(&self.branching)) {
             return Err(format!("branching {}: 0 to 0.9", self.branching));
+        }
+        if !(self.extent_scale.is_finite() && (0.1..=10.0).contains(&self.extent_scale)) {
+            return Err(format!("extent scale {}: 0.1 to 10", self.extent_scale));
         }
         Ok(())
     }
@@ -370,8 +379,8 @@ pub fn country(settings: &Settings) -> Result<Country, String> {
             heading = turn(along, side * rng.range(0.3, 0.55));
         } else {
             at = [
-                ORIGIN[0] + rng.range(0.0, EXTENT[0]),
-                ORIGIN[1] + rng.range(0.0, EXTENT[1]),
+                ORIGIN[0] + rng.range(0.0, EXTENT[0] * settings.extent_scale),
+                ORIGIN[1] + rng.range(0.0, EXTENT[1] * settings.extent_scale),
             ];
             heading = direction(&mut rng);
             own += 1;

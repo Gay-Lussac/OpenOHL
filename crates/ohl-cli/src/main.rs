@@ -24,6 +24,7 @@ mod lightning_run;
 mod links_run;
 mod network_bench;
 mod network_bench_library;
+mod network_bench_model;
 mod network_bench_rights;
 mod network_bench_scale;
 mod network_bench_scoped;
