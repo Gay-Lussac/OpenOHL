@@ -819,3 +819,43 @@ fn a_network_keeps_roles_and_locks() {
     drop((vic, bob, carol, admin));
     server.stop();
 }
+
+/// C1 (2026-12-09): the bench's probe reading a model again (as after a
+/// command not kept) gives its time, the model's objects and the plugins'
+/// proposal; the model edited afterwards as before; an unknown model
+/// refused.
+#[test]
+fn the_reload_probe_reads_a_model_again() {
+    let Some(t) = test_network("reload-probe", 120) else {
+        return;
+    };
+    let server = Server::start_network(local("abcd2347"), net_options(&t.url)).unwrap();
+    let a = t.codes[0].clone();
+    let r: serde_json::Value = serde_json::from_str(
+        &server
+            .probe(crate::network::Probe::Reload(a.clone()))
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(r["reload_s"].as_f64().unwrap() >= 0.0, "{r}");
+    assert!(r["plugins_s"].as_f64().unwrap() >= 0.0, "{r}");
+    let objects = r["objects"].as_u64().unwrap();
+    let store_objects = Session::open_on(
+        Box::new(Network::connect(&t.url).unwrap().store(&a).unwrap()),
+        &a,
+    )
+    .unwrap()
+    .object_keys()
+    .count() as u64;
+    assert_eq!(objects, store_objects, "{r}");
+    let (id, p) = structure_of(&t, &a, 1);
+    let mut bob = C::join(&server.invitation_for("bob"), "bob", NetJoin::default()).unwrap();
+    bob.edit(&a, moved(&id, [p[0] + 1.0, p[1], p[2]])).unwrap();
+    let e = server
+        .probe(crate::network::Probe::Reload("NOPE".into()))
+        .unwrap_err();
+    assert!(e.contains("NOPE"), "{e}");
+    drop(bob);
+    server.stop();
+    drop(t);
+}

@@ -258,6 +258,33 @@ pub enum NetworkCommand {
         #[arg(long, value_delimiter = ',', default_value = "split,flat")]
         trees: Vec<String>,
     },
+    /// Measure what the plan for one country-wide model (C1) asks that no
+    /// other bench gives, on one model: the history read (with
+    /// --log-edits, after a longer log), the model read again as after a
+    /// command not kept, the plugins it names, a circuit changed (a
+    /// settings row, the whole way) and a structure moved through the
+    /// server, with the authority's time for each. Needs the writer (no
+    /// server running; hosts the network in this process); prints JSON.
+    /// Edits the network (log entries; the circuit and the structures put
+    /// back).
+    BenchModel {
+        /// Database (default: OHL_DATABASE_URL).
+        #[arg(long)]
+        database: Option<String>,
+        /// The network admin (made one when the network has none).
+        #[arg(long)]
+        user: String,
+        /// The model (default: the network's first).
+        #[arg(long)]
+        line: Option<String>,
+        /// Repetitions of each measure.
+        #[arg(long, default_value_t = 3)]
+        rounds: usize,
+        /// Edits added to the log (a structure moved a centimetre and back)
+        /// before the history is read again.
+        #[arg(long, default_value_t = 0)]
+        log_edits: usize,
+    },
     /// Phase 13: back the network up into a new folder (network admins;
     /// runs beside the server): PostgreSQL's dump (custom format) in one
     /// snapshot, a manifest with the schema, the time and the hashes of the
@@ -777,6 +804,27 @@ pub fn run(command: NetworkCommand) -> Result<(), String> {
             runs,
         } => {
             let report = crate::network_bench_scoped::bench(&database(db)?, &user, runs)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?
+            );
+            Ok(())
+        }
+        NetworkCommand::BenchModel {
+            database: db,
+            user,
+            line,
+            rounds,
+            log_edits,
+        } => {
+            let report =
+                crate::network_bench_model::bench(&crate::network_bench_model::ModelBench {
+                    database: database(db)?,
+                    user,
+                    line,
+                    rounds,
+                    log_edits,
+                })?;
             println!(
                 "{}",
                 serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?

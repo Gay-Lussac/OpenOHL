@@ -34,6 +34,11 @@ pub enum SynthCommand {
         /// Share of routes branching off another and sharing its towers.
         #[arg(long, default_value_t = 0.7)]
         branching: f64,
+        /// The country's sides as a multiple of the default 350 × 220 km
+        /// (1: the same country bit for bit; √(pylons ÷ 12 000) keeps the
+        /// default's density for a larger country).
+        #[arg(long, default_value_t = 1.0)]
+        extent_scale: f64,
         /// Output folder (made if missing; country.ohl must not exist).
         #[arg(long)]
         out: PathBuf,
@@ -98,6 +103,7 @@ pub fn run(command: SynthCommand) -> Result<(), String> {
             seed,
             section_spans,
             branching,
+            extent_scale,
             out,
             lidar_density,
             corridor,
@@ -112,6 +118,7 @@ pub fn run(command: SynthCommand) -> Result<(), String> {
                 seed,
                 section_spans,
                 branching,
+                extent_scale,
             };
             std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
             let t = Instant::now();
@@ -190,6 +197,7 @@ pub fn run(command: SynthCommand) -> Result<(), String> {
             let file_bytes = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
             let summary = serde_json::json!({
                 "summary": country.summary,
+                "extent_scale": extent_scale,
                 "generate_s": (generate_s * 1000.0).round() / 1000.0,
                 "import_s": import_s,
                 "file_bytes": file_bytes,
