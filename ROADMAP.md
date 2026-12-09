@@ -6796,8 +6796,11 @@ only where it helps):
     `ohl-structure-layout run --back-over-heel` turns it on — the
     defaults' files the same byte for byte). Against the defaults: joints
     whole 4 188 → 4 228 (40 gained, none lost), processor time 5.6 % more;
-    kept off until open question 70's fix. No file format, check, core,
-    interface or plugin rule changed.
+    kept off until open question 70's fix. Measured again with that fix
+    (2026-12-09): 40 gained, none lost, 5.1 % more time, no edge or end
+    distance failing anew — still off (33 rows failing anew asked by the
+    forces or at ends left for a hand detail; open question 71). No file
+    format, check, core, interface or plugin rule changed.
   - [x] (2026-12-09) **The turned flat's plate keeps the checks'
     distances (question 70)** — in active development, not approved yet
     ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-turned-flats-plate-keeps-the-checks-distances-question-70);
@@ -8582,6 +8585,33 @@ only where it helps):
       against the turned flat off 151 → 49. The ends laid onto other ends
       and the bolts not within a flange left (6 and 16) are all at ends
       left for a hand detail (their default drawing; the joints not whole).
+  71. **Question 69's form on: which new failing rows count?** (asked
+      2026-12-09). Measured again with question 70's fix against the new
+      defaults: `back_over_heel` gives joints whole 4 188 → 4 228 (40
+      gained, **none lost**), processor time 5.1 % more, no edge or end
+      distance failing anew, the members' rows unchanged; but 33 plate
+      rows fail anew at joints with an end on a turned flat — 24 net
+      sections of the plate (asked by the forces; the layout sizes no
+      plate by them; 9 % of the 271 new plate rows, against 14 % of all)
+      and 9 at ends left for a hand detail (their default drawing)
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#an-end-with-its-back-away-leaving-over-the-heel-onto-the-turned-flat-question-69)).
+      By this step's rule (no new failing row at its ends) it stays off.
+      **Open — Recommended:** count only rows the layout's geometry
+      decides (distances, fits, clashes) at ends it lays out — not rows
+      asked by the forces nor rows at ends left for a hand detail — and
+      turn it on (the rule then met). Expected: 40 joints whole more;
+      time: a commit.
+  72. **The checks' rows at ends left for a hand detail** (asked
+      2026-12-09). Of the rows failing anew with the turned flat, every
+      "end laid onto another end" (6) and "bolt not within the flange"
+      (16) is at an end the layout left for a hand detail: the checks
+      read that end's default drawing, which nobody made, and count it
+      failing like a detailed joint. **Open — Recommended:** the plate
+      checks say such a row "at an end left for a hand detail (not
+      detailed)" in its words and keep it apart in the counts, as the
+      not-detailed joints are (a change to the checks' words in the
+      structure app, no plugin rule); nothing built before. Expected: the
+      rows said for what they are; time: a part.
   60. **A plate bent by an end's few degrees on a built-up member's
       angle.** 186 ends, the only cause at 59 joints: the plate bent by
       as much as the end lies off would lie on a built-up member, and a

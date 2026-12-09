@@ -10114,6 +10114,24 @@ lays 67 more ends on turned flats, and the turned flat's plates are
 those that fall a few millimetres short of the checks' distances.
 Recommended (in question 70): turn it on with that fix, measured again.
 
+**Measured again with question 70's fix** (2026-12-09, one sitting,
+against the new defaults): joints whole 4 188 → 4 228 (**40 gained,
+none lost** — the two joints it lost before at one tower, an end read
+onto the turned flat in place of a quarter turn of its member, are
+whole again), 64 joints better and 16 worse, 68 more ends on turned
+flats, processor time 5.1 % more. The structure checks on its written
+files: the members' rows unchanged; **no edge or end distance fails
+anew**; the rows failing anew at joints with an end on a turned flat
+are 24 net sections of the plate (asked by the forces, which the
+layout does not size a plate by; 271 more plate rows, of which 9 %
+fail anew, against 14 % failing of all plate rows) and 9 at ends left
+for a hand detail (their default drawing: 6 laid onto another end, 3
+bolts not within the flange). By the rule decided for this step — on
+only if no new failing row appears at its ends — it **stays off**:
+new failing rows appear, though none of a kind the layout decides.
+Open question 71 asks whether rows asked by the forces and rows of
+ends left for a hand detail count (recommended: they do not; then on).
+
 ## A bigger member where a joint needs room
 
 *O49 stage 3, the decision of 2026-12-09; built, in active development
