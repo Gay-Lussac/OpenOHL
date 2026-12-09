@@ -589,8 +589,9 @@ is unchanged.
    section left as it is, said) and the joints laid out again. Floors
    only rise and are kept **for the run only** (question 14: nothing
    stored, no file format change; the report lists them). It ends when
-   every joint is whole, no new floor is asked, no group changes, after
-   the most rounds (3 by default) or at the time limit (question 16:
+   every joint is whole, after two rounds in a row that gain no joint
+   whole (question 20, below), when no new floor is asked or no group
+   changes, after the most rounds (3 by default) or at the time limit (question 16:
    1 h by default; looked at between the steps, a sizing past the limit
    stopped and its round not counted, said).
 4. **The best round** (question 15): the most joints whole, then the
@@ -610,14 +611,76 @@ stays left, said, and costs steel only where its host became heavier in
 the best round, which is counted in the comparison (least steel at equal
 joints whole).
 
-**Time**: the estimate shown before a run takes the processor times of
-part B's runs on the eight private towers — creating about 0.05 s and
-sizing about 0.03 s per member, laying out about 0.36 s per joint — times
-the rounds; the time taken is measured and shown after. On the invented
-outline of the user guide (32 members, 12 joints) four rounds took about
-1 s, no joint whole in any round there (the first round the best, said).
-**Not yet measured on the private towers** (a run from their outlines to
-level 4); until then the estimate's rates are first values.
+**Time**: the estimate shown before a run is the most a run with every
+round takes: creating about 0.07 s and sizing about 0.04 s per member,
+laying out about 0.55 s per joint, times the rounds — the rates
+measured in the runs below (creating and sizing their totals per member;
+laying out the most per joint and layout, the later rounds' wider
+members laid out slower than the first round's 0.36 to 0.43 s). It is
+above every run's measured time there (27 to 100 % of it; the loop often
+ends sooner). The time taken is measured and shown after. On the
+invented outline of the user guide (32 members, 12 joints) three rounds
+took about 1 s, no joint whole in any round there (the loop stopped
+after two rounds in a row without gain, question 20; the first round
+the best, said).
+
+**Measured** (2026-12-09, the eight private towers, the graded section
+library, their load tables and bolts, the layout's defaults of that day;
+four layout threads, two for the solves; against the same tools run by
+hand — the sizer, then Lay out joints on its file):
+
+| Start | Run | Joints whole (of those the layout can lay out) | Member steel | Processor time |
+|---|---|---|---|---|
+| real sections (level 3) | by hand | 556 of 6 551 (8.5 %) | 135.8 t | 3 140 s |
+| real sections (level 3) | level 2 to 4, 3 rounds | 881 (13.4 %) | 221.3 t | 13 185 s |
+| outlines, groups proposed | by hand | 510 of 6 691 (7.6 %) | 132.4 t | 4 158 s |
+| outlines, groups proposed | level 2 to 4, 3 rounds | 694 (10.4 %) | 198.4 t | 12 862 s |
+
+The loop's first round is the run by hand on every tower (the same
+joints whole, the same steel). Every round's members are the sizer's at
+that round's forces (the members above the target are counted per round
+since these runs: none in any round of the runs that counted them). From the real sections every
+tower gained joints, its best round the last one (4 of 4); from the
+outlines five towers gained (their best round the last), one (the
+smallest) lost joints after its first round (86 → 50 whole, the best
+round its first, said), and two ended after their first round: the
+sizing with the floors did not solve at its final run (a buckling mode
+at joints held in one plane, as in [question
+19](outline-members.md#3-the-first-choice); the first round kept,
+said; open question 23). The joints gained cost steel: +63 % from the
+real sections (+325 joints whole), +50 % from the outlines (+184); most
+joints left are left for reasons wider legs do not change (a member
+lying off the face it bolts onto, by its roll: 461 of the 822 left in
+the best round of the tower looked at; open question 21). The floors
+stay **for the run only**; nothing in Lay out joints changed.
+
+### The loop stops without gain (question 20)
+
+(Decision (2026-12-09): "Unless it's very critical go ahead with
+recommendations"; built the same day, in active development, not
+approved yet.) A round that gains no joint whole — no more joints whole
+than the best round before it — is a round whose floors did not pay.
+The loop stops after **two such rounds in a row** (`--stop-without-gain
+2`, the default; 0 never stops there), said in why it ended; the best
+round is chosen as before among the rounds run. The question asked
+about one such round; measured, one is too few: on the sixteen runs
+above, after a round without gain the next rounds still gained on three
+(2, 7 and 49 joints whole — the floors widen the hosts one family step
+per round, and a joint may need two), so stopping after one would have
+lost 58 joints whole in all; after two in a row no run gained again.
+With two, at the default three rounds, one run stops early (the
+smallest tower from its outline: its round 2 and round 3 gained
+nothing; the same best round, its file byte for byte; processor time
+234 → 174 s, −26 %, measured in one sitting); the other fifteen runs are
+unchanged (their rounds and files byte for byte, the stop only ends the
+loop sooner). The saving grows with more rounds (open question 24).
+
+The window says the estimate under a minute in seconds ("at most about
+22 s"), else in minutes with the seconds ("at most about 3 min
+(180 s)"), and counts the rounds alike in *Last run* and in why the loop
+ended: the rounds laid out, the first layout one of them ("4 round(s)
+laid out … the most rounds reached (4 laid out: the first and 3
+more)").
 
 ## Later stages (ROADMAP O49)
 

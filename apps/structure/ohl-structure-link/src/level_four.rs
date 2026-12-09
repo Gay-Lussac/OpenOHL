@@ -25,9 +25,12 @@
 //!    on the level 3 file, every group as usual, the groups with a floor
 //!    only from sections with legs at least that wide:
 //!    [`crate::sizing::Settings::floors`]), then the joints laid out again
-//!    on the new level 3 file. Until every joint is whole, no new floor is
-//!    asked, no group changes, the most rounds ([`DEFAULT_ROUNDS`]) or the
-//!    time limit ([`DEFAULT_TIME_LIMIT`], question 16).
+//!    on the new level 3 file. Until every joint is whole, rounds in a row
+//!    gain no joint whole (question 20: no more joints whole than the best
+//!    round before; two rounds by default, [`Settings::stop_without_gain`]
+//!    — measured, one such round alone was followed by gains), no new
+//!    floor is asked, no group changes, the most rounds ([`DEFAULT_ROUNDS`])
+//!    or the time limit ([`DEFAULT_TIME_LIMIT`], question 16).
 //! 4. **The best round** (question 15): the round with the most joints
 //!    whole, then the least member steel, is the answer — said when it is
 //!    not the last; its file is the one written (one undo step in the
@@ -39,9 +42,9 @@
 //! **Time**: each round is one member sizing and one layout of every
 //! joint. The time is measured and said per round; the estimate shown
 //! before a run ([`estimate`]) comes from the processor times measured on
-//! eight real towers (2026-12-09). A step once started runs to its end;
-//! the limit is looked at between steps, and a sizing past the limit is
-//! stopped (its round not counted), said.
+//! eight real towers from level 2 to 4 (2026-12-09). A step once started
+//! runs to its end; the limit is looked at between steps, and a sizing past
+//! the limit is stopped (its round not counted), said.
 
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -60,18 +63,31 @@ pub const DEFAULT_ROUNDS: usize = 3;
 /// The time limit of one run by default (question 16): one hour.
 pub const DEFAULT_TIME_LIMIT: Duration = Duration::from_secs(3600);
 
-/// Processor time measured per member of a sizing from an outline
-/// (Create the members, variants a–c on eight real towers, 2026-12-09),
-/// s — the estimate's rate ([`estimate`]).
-pub const CREATE_S_PER_MEMBER: f64 = 0.05;
+/// Processor time measured per member of a sizing from an outline, s —
+/// the estimate's rate ([`estimate`]): Create the members on eight real
+/// towers' outlines (their groups dropped), 0.069 s per member in all
+/// (level 2 to 4 runs, 2026-12-09; two threads for the solves).
+pub const CREATE_S_PER_MEMBER: f64 = 0.07;
 
-/// Processor time measured per member of a sizing of a level 3 file
-/// (stage 1 on the same towers), s.
-pub const SIZE_S_PER_MEMBER: f64 = 0.03;
+/// Processor time measured per member of a sizing of a level 3 file, s:
+/// the same towers from their real sections, 0.040 s per member in all
+/// (2026-12-09); the loop's later sizings with floors took less.
+pub const SIZE_S_PER_MEMBER: f64 = 0.04;
 
-/// Processor time measured per joint of a layout of every joint (Lay out
-/// joints on the same towers, their load tables), s.
-pub const LAYOUT_S_PER_JOINT: f64 = 0.36;
+/// Processor time per joint of a layout of every joint, s: the most the
+/// level 2 to 4 runs on the same towers took per joint and layout (0.13 to
+/// 0.55 s, the later rounds' wider members laid out slower than the first
+/// round's 0.36 to 0.43 s; four layout threads, 2026-12-09), so that the
+/// estimate is the most a run takes.
+pub const LAYOUT_S_PER_JOINT: f64 = 0.55;
+
+/// (Question 20) Rounds in a row gaining no joint whole that end the loop,
+/// by default. Measured on eight real towers from their real sections and
+/// from their outlines (2026-12-09): after one such round the next rounds
+/// still gained on three of sixteen runs (2, 7 and 49 joints whole; the
+/// floors widen the hosts one family step per round), after two in a row
+/// none did. The program's bound, not a standard's.
+pub const STOP_WITHOUT_GAIN: usize = 2;
 
 /// The loop's settings (stored in no file).
 #[derive(Debug, Clone, PartialEq)]
@@ -83,6 +99,11 @@ pub struct Settings {
     pub rounds: usize,
     /// The time limit of the run.
     pub time_limit: Duration,
+    /// (Question 20) The loop stops after this many rounds in a row that
+    /// gain no joint whole (no more joints whole than the best round
+    /// before each); [`STOP_WITHOUT_GAIN`] by default; 0: never (the rule
+    /// until 2026-12-09, on to the most rounds).
+    pub stop_without_gain: usize,
 }
 
 impl Default for Settings {
@@ -91,6 +112,7 @@ impl Default for Settings {
             create: outline::Settings::default(),
             rounds: DEFAULT_ROUNDS,
             time_limit: DEFAULT_TIME_LIMIT,
+            stop_without_gain: STOP_WITHOUT_GAIN,
         }
     }
 }
@@ -178,6 +200,16 @@ pub fn estimate(t: &StructureType, rounds: usize) -> f64 {
     first
         + rounds as f64 * members * SIZE_S_PER_MEMBER
         + (rounds + 1) as f64 * joints * LAYOUT_S_PER_JOINT
+}
+
+/// A processor time `s` (seconds) in words: under a minute in seconds
+/// ("22 s"), else in minutes with the seconds ("3 min (180 s)").
+pub fn duration_words(s: f64) -> String {
+    if s < 59.5 {
+        format!("{s:.0} s")
+    } else {
+        format!("{:.0} min ({s:.0} s)", s / 60.0)
+    }
 }
 
 /// The members' steel of the structure file `text`, kg (profile mass per
@@ -303,6 +335,7 @@ pub fn run(
     let mut floors: BTreeMap<String, f64> = BTreeMap::new();
     let mut rounds: Vec<Round> = Vec::new();
     let mut runs: Vec<(String, String, Vec<String>)> = Vec::new();
+    let mut no_gain = 0;
     let ended;
     let loads = crate::two_plates::Loads {
         table: input.table,
@@ -346,13 +379,15 @@ pub fn run(
         });
         notes.push(format!(
             "round {}: {} joint(s) whole, {} left; {:.0} kg of member steel; {} group(s) changed \
-             by its sizing ({} floor(s)); sizing {:.0} s, layout {:.0} s (measured)",
+             by its sizing ({} floor(s)), {} member(s) above the target; sizing {:.0} s, layout \
+             {:.0} s (measured)",
             k + 1,
             share.whole,
             share.left,
             rounds[k].mass,
             changed,
             floors.len(),
+            over_target,
             took_size.as_secs_f64(),
             t1.elapsed().as_secs_f64()
         ));
@@ -362,12 +397,34 @@ pub fn run(
             ended = "every joint the layout can lay out is whole".to_owned();
             break;
         }
+        // (Question 20) Rounds in a row gaining no joint whole end the
+        // loop: the floors they asked did not pay.
+        let before = rounds[..k].iter().map(|r| r.whole).max();
+        if before.is_some_and(|b| share.whole <= b) {
+            no_gain += 1;
+        } else {
+            no_gain = 0;
+        }
+        if settings.stop_without_gain > 0 && no_gain >= settings.stop_without_gain {
+            ended = format!(
+                "{no_gain} round(s) in a row gained no joint whole (round {}: {} whole, {} before \
+                 at best): the loop stops",
+                k + 1,
+                share.whole,
+                before.unwrap_or(0)
+            );
+            break;
+        }
         if user_cancel() {
             ended = "cancelled: the rounds so far kept".to_owned();
             break;
         }
         if k >= settings.rounds {
-            ended = format!("the most rounds ({}) reached", settings.rounds);
+            ended = format!(
+                "the most rounds reached ({} laid out: the first and {} more)",
+                k + 1,
+                settings.rounds
+            );
             break;
         }
         if over() {
@@ -528,8 +585,8 @@ fn size_once(
 /// ended, the floors, the joints left.
 pub fn summary(r: &LevelFour) -> Vec<String> {
     let mut out = vec![format!(
-        "level 2 to 4: {} round(s), the best round {} — {} joint(s) whole, {} left, {:.0} kg of \
-         member steel; ended: {}; {:.0} s in all",
+        "level 2 to 4: {} round(s) laid out, the best round {} — {} joint(s) whole, {} left, {:.0} \
+         kg of member steel; ended: {}; {:.0} s in all",
         r.rounds.len(),
         r.best + 1,
         r.rounds[r.best].whole,
