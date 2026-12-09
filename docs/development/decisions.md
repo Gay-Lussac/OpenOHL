@@ -8,6 +8,31 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-09 (decided: to plan one country-wide model; O17)
+
+- **Decision (2026-12-09):** "yes write the plan for one country-wide
+  model" — after the question "do we agree that a country wide server is
+  not made of multiple models but one huge model where routes, circuits
+  and alignments are defined and the we can choose who has access to
+  what to work on and that only some routes can be exported to be worked
+  on right ?"
+- **What was decided**: to write the plan, nothing more. The plan is in
+  the roadmap, O17, *One country-wide model (plan 2026-12-09)*: one
+  model for a network's server — routes, alignments, structures,
+  sections, jumpers, systems and circuits of every line, a tower carrying
+  several lines' circuits one object; a *line* an object of the model
+  (its routes, circuits, criteria, library pins), not a storage unit;
+  rights on objects and country libraries as today; users working on
+  chosen routes; only chosen routes exported (an offline working set, a
+  standalone project file), rights-filtered, in today's format; the
+  migration of a network of one model per line with its twins ticked by
+  a network admin, a backup first; phases C0–C10, measurements first
+  (C1); 18 open questions with their recommendations.
+- **What stands meanwhile**: the decision of 2026-11-25, *one model per
+  line* ([below](#2026-11-25-country-server-one-model-per-line-decided-at-the-networks-design-twins-stay-as-they-are)),
+  until the plan is approved; then the plan replaces it. Nothing is
+  built, no format or schema changed (the data model unchanged).
+
 ## 2026-12-09 (decided and built: the ninth round of follow-ups; U19, U21, U17, U18, O17)
 
 - **Decision (2026-12-09):** "Unless it's very critical go ahead with
