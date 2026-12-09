@@ -12079,6 +12079,11 @@ or three, L four or more. The phases, in order:
       - Phases: in R2 (stretches) and R5/R6 (the server's and the apps'
         windows); measured: an area of 50 km² on the 12 000-pylon country
         worked out in < 1 s.
+      - Checked on the real project's temporary by-pass (read-only,
+        locally): an area of about 1.3 × 1.3 km gives three routes cut
+        into stretches of 4, 3 and 2 spans (the fourth route not
+        included) — the routes the work covers by hand, but its overlaps
+        with the other works only where they really touch.
       Open questions (asked 2026-12-09; the recommendation after the
       arrow):
       20. A branch covers stretches of routes (tension to tension), not
