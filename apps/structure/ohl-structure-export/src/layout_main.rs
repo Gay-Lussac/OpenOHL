@@ -268,25 +268,27 @@ struct RunArgs {
     /// planned again without the seat where that lays out more).
     #[arg(long)]
     back_in_unweighed: bool,
-    /// O44 L34 (question 59; measured, off by default): an end at most 10°
-    /// off on a flange's inner face, leaving over the heel, its bolted leg
-    /// holding the direction of what it bolts onto within 1°, goes onto the
-    /// plate bent round the other leg with the far flat turned into its own
-    /// plane (said NOT ON THE SAFE SIDE for the twist left).
+    /// O44 L34 (questions 59 to 68; on by default since 2026-12-09, after
+    /// the measurement): an end at most 10° off on a flange's inner face,
+    /// leaving over the heel, its bolted leg holding the direction of what
+    /// it bolts onto within 1°, is not put onto the plate bent round the
+    /// other leg with the far flat turned into its own plane (by default it
+    /// is, said NOT ON THE SAFE SIDE for the twist left and the move) — the
+    /// run before.
     #[arg(long)]
-    tilted_over_heel: bool,
-    /// O44 L34 (question 67): with --tilted-over-heel, a joint written
+    no_tilted_over_heel: bool,
+    /// O44 L34 (question 67): with the turned flat (not --no-tilted-over-heel), a joint written
     /// with an end on a turned flat is not weighed against its plan without
     /// the turned flat after writing (by default it is, and planned again
     /// without the turned flat where that lays out more).
     #[arg(long)]
     turned_unweighed: bool,
-    /// O44 L34 (question 67): with --tilted-over-heel, an end on a turned
+    /// O44 L34 (question 67): with the turned flat (not --no-tilted-over-heel), an end on a turned
     /// flat read by the plan where it is drawn (by default where it is
     /// moved to, square onto the flat, and kept clear there).
     #[arg(long)]
     turned_read_drawn: bool,
-    /// O44 L34 (question 67's bound): with --tilted-over-heel, the most an
+    /// O44 L34 (question 67's bound): with the turned flat (not --no-tilted-over-heel), the most an
     /// end may be moved square onto a turned flat, mm (by default 10; an
     /// end needing more is left, said).
     #[arg(long, default_value_t = 10.0)]
@@ -296,6 +298,13 @@ struct RunArgs {
     /// alone).
     #[arg(long)]
     turned_move_by_plate: bool,
+    /// O44 L34 (question 68): with the turned flat (not --no-tilted-over-heel), a turn kept for a
+    /// member one of whose joints counts an end on a turned flat weighed
+    /// by the ends it lays out only (by default by whole joints first over
+    /// its joints, and taken back where its joints are then whole more
+    /// often without it).
+    #[arg(long)]
+    turned_turns_by_ends: bool,
     /// O44 L34 (measured, off by default): a plate grown along the member
     /// it lies on for its holding bolts may be wider than the plate as
     /// planned where the bolts are — past the flange's heel on an outer
@@ -476,11 +485,12 @@ fn run(a: &RunArgs) -> Result<(), String> {
         tilted_built_up_holds: !a.no_tilted_built_up_holds,
         back_to_inner_face: !a.no_back_to_inner_face,
         back_in_weighed: !a.back_in_unweighed,
-        tilted_over_heel: a.tilted_over_heel,
+        tilted_over_heel: !a.no_tilted_over_heel,
         turned_weighed: !a.turned_unweighed,
         turned_solids: !a.turned_read_drawn,
         turned_move_max: a.turned_move_max / 1000.0,
         turned_move_by_plate: a.turned_move_by_plate,
+        turned_whole_first: !a.turned_turns_by_ends,
         hold_grown_wide: a.hold_grown_wide,
         short_grown: a.short_grown,
         turns_without_growth: !a.turns_with_growth,
