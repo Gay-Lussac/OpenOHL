@@ -12045,6 +12045,55 @@ or three, L four or more. The phases, in order:
           current)? → yes: the tower's checks must see every wire on it.
       19. Phase W built after C2 and before R1 (it needs routes in the
           model, not route histories)? → yes.
+  15. **A branch from an area of work** (asked 2026-12-09: "Also on the
+      server I would like to be able to define an area of work to create a
+      new branch an it would stop at the nearest tension pylons outside of
+      the area for each route included."; planned, not built). *New
+      branch from an area…*: the user draws a polygon on the map (OHL-Server's
+      map, whose drawn regions exist since stage C, and OHL-Design's plan
+      view on a network) or loads one from a GeoJSON file.
+      - **Routes included**: every route with a section crossing or lying
+        in the area.
+      - **The stretch of each route**: from the nearest **tension pylon
+        outside the area** before it to the nearest one after it (a
+        route's end where there is none) — always whole sections, tension
+        to tension, as the export's perimeter rule (*One country-wide
+        model*, item 6) keeps them. A branch then covers **stretches of
+        routes**, not only whole routes: item 4's covered routes become
+        covered stretches (a whole route is the stretch from its one end
+        to the other).
+      - **Outside its stretches** the branch reads the routes as their
+        mains are now (question 4), read-only; an edit there is refused
+        with *Widen…* offered — to the next tension pylon, or to a drawn
+        area again.
+      - **The tension pylons at the ends**: in the branch; an edit that
+        moves what hangs on the section beyond (its position, an
+        attachment point, a string) widens the stretch to the next tension
+        pylon first, asked (question 22).
+      - **The area is kept with the branch**: drawn on its page and map;
+        lists and calculations of *Working on* (item 14) default to its
+        stretches, with question 17's reach read around them.
+      - **Rights**: making a branch from an area needs the right to make a
+        branch on each stretch included; the area may also be the region
+        of the branch's grants (phase 7's region scopes).
+      - Phases: in R2 (stretches) and R5/R6 (the server's and the apps'
+        windows); measured: an area of 50 km² on the 12 000-pylon country
+        worked out in < 1 s.
+      Open questions (asked 2026-12-09; the recommendation after the
+      arrow):
+      20. A branch covers stretches of routes (tension to tension), not
+          only whole routes, its page and overlaps worked out by stretch?
+          → yes: two works on one long route then do not overlap where
+          they do not touch.
+      21. A route included when one of its sections crosses or lies in
+          the area (a route only passing near it is read as context, not
+          included)? → yes.
+      22. An edit at an end tension pylon that changes the section beyond
+          widens the stretch to the next tension pylon, asked first, rather
+          than being refused? → yes: the section beyond must be strung
+          again with the change (on the safe side).
+      23. Drawn on both OHL-Server's map and OHL-Design's plan view (on a
+          network; on a desktop file the same with its routes)? → yes.
 
 Later: point clouds, backgrounds and terrain tiles in PostgreSQL, served
 by tile (the merge of twin towers dropped, decided 2026-11-25: twins stay
