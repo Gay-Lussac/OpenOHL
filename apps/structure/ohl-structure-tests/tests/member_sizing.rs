@@ -64,6 +64,7 @@ fn sized(text: &str, lib: &SectionLibrary) -> Result<sizing::Sizing, String> {
             structure: &t,
             text,
             dir: Some(&d),
+            bolts: None,
             sections: lib,
             table: &table,
             recipes: &recipes,

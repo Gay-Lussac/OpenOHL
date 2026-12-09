@@ -140,6 +140,7 @@ fn a_practice_reads_back_as_written() {
             "redundant".to_owned(),
             ClassPractice {
                 bolt_count: Some(3),
+                steel: None,
             },
         )]
         .into(),
@@ -224,7 +225,7 @@ fn values_out_of_range_are_refused_with_why() {
     assert!(e.contains("true or false"), "{e}");
     let e = refused("format = \"something-else\"\n");
     assert!(e.contains("format"), "{e}");
-    let e = refused("version = 5\n");
+    let e = refused("version = 6\n");
     assert!(e.contains("version"), "{e}");
     let e = refused("[limits]\nshift = \"50 mm\"\nflatness_deg = 5\n");
     assert!(
@@ -395,6 +396,7 @@ fn the_picked_bolts_pattern_gives_the_ends_their_bolts_per_class_too() {
             "bracing".to_owned(),
             ClassPractice {
                 bolt_count: Some(4),
+                steel: None,
             },
         )]
         .into(),
@@ -576,7 +578,7 @@ fn the_thickness_rules_read_back_and_are_checked() {
         refused("[plates]\nleast_thickness = \"10 mm\"\nthicknesses = [\"6 mm\", \"8 mm\"]")
             .contains("thicker than the thickest plate listed")
     );
-    assert!(refused("version = 5").contains("1 to 4 expected"));
+    assert!(refused("version = 6").contains("1 to 5 expected"));
     // The settings take them.
     let s = with_practice(settings(), Some(&recorded(p.clone())));
     assert!((s.plate_least - 0.006).abs() < 1e-12);
@@ -965,4 +967,99 @@ fn settings_beyond_the_practice_are_said() {
         ..settings()
     };
     assert_eq!(crate::practice::beyond_note(&s), None);
+}
+
+/// The member sizer's values (O49 question 11, decided 2026-12-09): the
+/// longest piece and a class's steel read, written back at version 5 only
+/// where given (the structure file at 38), checked (a length out of range,
+/// a steel for `crossing`, an empty steel refused), no effect on the
+/// layout's settings, and taken off over a plugin's practice by an empty
+/// longest piece.
+#[test]
+fn the_member_sizers_values_are_read_written_and_checked() {
+    let d = DetailingPractice::default();
+    assert!(!d.has_sizing() && d.longest_piece.is_none());
+    let p = DetailingPractice::parse(
+        "[sizing]\nlongest_piece = \"12 m\"\n[classes.leg]\nsteel = \"S355\"\n\
+         [classes.bracing]\nsteel = \"S235\"\n[classes.bracing.bolts]\ncount = 3\n",
+    )
+    .unwrap();
+    assert_eq!(p.longest_piece, Some(12.0));
+    assert_eq!(p.steel_of("leg"), Some("S355"));
+    assert_eq!(p.steel_of("bracing"), Some("S235"));
+    assert_eq!(p.steel_of("redundant"), None);
+    assert_eq!(p.classes["bracing"].bolt_count, Some(3));
+    let t = p.to_table();
+    assert_eq!(t["version"].as_integer(), Some(5));
+    assert_eq!(DetailingPractice::from_table(&t).unwrap(), p);
+    // No effect on the layout: the settings as with the bolts alone.
+    let (mut a, mut b) = (settings(), settings());
+    p.apply(&mut a);
+    let bolts_only = DetailingPractice {
+        longest_piece: None,
+        classes: [(
+            "bracing".to_owned(),
+            ClassPractice {
+                bolt_count: Some(3),
+                steel: None,
+            },
+        )]
+        .into(),
+        ..p.clone()
+    };
+    bolts_only.apply(&mut b);
+    assert_eq!(format!("{a:?}"), format!("{b:?}"));
+    assert_eq!(bolts_only.to_table()["version"].as_integer(), Some(2));
+    for (text, word) in [
+        (
+            "[sizing]\nlongest_piece = \"0.5 m\"\n",
+            "sizing.longest_piece",
+        ),
+        (
+            "[sizing]\nlongest_piece = \"40 m\"\n",
+            "sizing.longest_piece",
+        ),
+        ("[sizing]\nlongest = \"12 m\"\n", "sizing.longest"),
+        (
+            "[classes.crossing]\nsteel = \"S355\"\n",
+            "classes.crossing.steel",
+        ),
+        ("[classes.leg]\nsteel = \"\"\n", "classes.leg.steel"),
+        ("[classes.leg]\nsteel = 355\n", "classes.leg.steel"),
+    ] {
+        let e = refused(text);
+        assert!(e.contains(word), "{text}: {e}");
+    }
+    // The editor's table over a plugin's practice that gives them: the
+    // longest piece taken off by an empty text, back to none in force.
+    let plugin = answer("[sizing]\nlongest_piece = \"12 m\"\n");
+    let under = DetailingPractice::from_table(&plugin.table).unwrap();
+    let edited = DetailingPractice {
+        longest_piece: None,
+        ..under.clone()
+    };
+    let own = edited.own_over(&under).unwrap();
+    assert_eq!(own["version"].as_integer(), Some(5));
+    let back = in_force(Some(&own), Some(&plugin))
+        .unwrap()
+        .unwrap()
+        .practice;
+    assert_eq!(back.longest_piece, None);
+    // Written into the file: structure file version 38.
+    let base = format!(
+        "format = \"ohl-structure\"\nversion = 26\n{}",
+        d1_spoiled(4.0)
+    );
+    let mut doc: toml_edit::DocumentMut = base.parse().unwrap();
+    let own = p.own_over(&d).unwrap();
+    crate::practice::write_own(&mut doc, Some(&own)).unwrap();
+    assert_eq!(doc["version"].as_integer(), Some(38));
+    const { assert!(ohl_structures::structures::LAYOUT_PRACTICE_SIZING_VERSION == 38) };
+    let rows = p.rows();
+    let row = rows
+        .iter()
+        .find(|x| x.0.contains(&"sizing.longest_piece"))
+        .expect("its row");
+    assert_eq!(row.2, "12 m");
+    assert!(row.3.contains("Measured"));
 }

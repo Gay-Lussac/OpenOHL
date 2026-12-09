@@ -214,6 +214,7 @@ fn run(args: &Args) -> Result<bool, String> {
                 args.take_back
             )
         })?,
+        room: Default::default(),
     };
     if args.create {
         let set = create_settings(args, settings)?;
@@ -258,6 +259,7 @@ fn run(args: &Args) -> Result<bool, String> {
             structure: &structure,
             text: &text,
             dir,
+            bolts: None,
             sections: &library,
             table: &table,
             recipes: &recipes,

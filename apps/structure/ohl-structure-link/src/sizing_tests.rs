@@ -220,6 +220,7 @@ fn size(text: &str, settings: &Settings) -> sizing::Sizing {
             structure: &t,
             text,
             dir: None,
+            bolts: None,
             sections: &lib,
             table: &table,
             recipes: &[],
@@ -649,6 +650,7 @@ fn what_the_sizer_leaves_and_refuses() {
                 structure: &t,
                 text,
                 dir: None,
+                bolts: None,
                 sections: &lib,
                 table: &table,
                 recipes: &[],
@@ -940,5 +942,124 @@ fn the_take_back_goes_half_way() {
             ("L70x7".into(), "L90x9".into())
         ]),
         "; taken back 2 time(s): L40x4 → L70x7, L70x7 → L90x9"
+    );
+}
+
+#[test]
+fn one_grades_thickness_variants_are_one_family() {
+    // (O49 question 12) The two thickest angles under a material of their
+    // own with a lower yield strength: without a grade two families (6 and
+    // 2 sections); both naming the grade "s355": one family of 8 from
+    // either id, ordered by mass, each with its own material's strength;
+    // the default family is the grade's, its strength the lower one.
+    let split = LIBRARY
+        .replacen(
+            "[[section]]\nid = \"L90x9\"",
+            "[[section]]\nid = \"L90x9\"\nmaterial = \"s355-16\"",
+            1,
+        )
+        .replacen(
+            "[[section]]\nid = \"L100x10\"",
+            "[[section]]\nid = \"L100x10\"\nmaterial = \"s355-16\"",
+            1,
+        )
+        .replacen(
+            "\n[[section]]",
+            "\n[[material]]\nid = \"s355-16\"\nelasticity = \"210 GPa\"\nshear_modulus = \
+             \"81 GPa\"\ndensity = \"7850 kg/m3\"\nyield = \"345 MPa\"\n\n[[section]]",
+            1,
+        );
+    let ids = |lib: &SectionLibrary, m: &str| -> Vec<(String, Option<f64>)> {
+        sizing::family_candidates(lib, &("equal_angle".into(), Some(m.into())))
+            .into_iter()
+            .map(|c| (c.id, c.fy))
+            .collect()
+    };
+    let lib = SectionLibrary::parse(&split).unwrap();
+    assert_eq!(ids(&lib, "s355").len(), 6);
+    assert_eq!(ids(&lib, "s355-16").len(), 2);
+    let base = crate::outline_members::families(&library()).len();
+    assert_eq!(crate::outline_members::families(&lib).len(), base + 1);
+    let graded = split
+        .replacen("version = 1", "version = 3", 1)
+        .replacen(
+            "ultimate = \"510 MPa\"\n",
+            "ultimate = \"510 MPa\"\ngrade = \"s355\"\n",
+            1,
+        )
+        .replacen(
+            "yield = \"345 MPa\"\n",
+            "yield = \"345 MPa\"\ngrade = \"s355\"\n",
+            1,
+        );
+    let lib = SectionLibrary::parse(&graded).unwrap();
+    let one = ids(&lib, "s355");
+    assert_eq!(one, ids(&lib, "s355-16"));
+    let names: Vec<&str> = one.iter().map(|c| c.0.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "L40x4", "L45x4", "L50x5", "L60x6", "L70x7", "L80x8", "L90x9", "L100x10"
+        ]
+    );
+    assert_eq!(one[5].1, Some(355e6));
+    assert_eq!(one[6].1, Some(345e6));
+    let families = crate::outline_members::families(&lib);
+    assert_eq!(families.len(), base);
+    let angles = families
+        .iter()
+        .find(|f| f.0.shape == "equal_angle")
+        .unwrap();
+    assert_eq!(angles.1, 8);
+    let d = crate::outline_members::default_family(&lib).unwrap();
+    assert_eq!(d.material.as_deref(), Some("s355"));
+    // A section's own family is its grade's.
+    let s = lib.section("L90x9").unwrap();
+    assert_eq!(
+        sizing::family(&lib, s),
+        ("equal_angle".to_owned(), Some("s355".to_owned()))
+    );
+}
+
+#[test]
+fn room_asked_sizes_only_those_groups_from_wider_legs() {
+    // (O49 stage 3) Room for a joint at BD: legs of at least 85 mm. Only
+    // BD's group "top" is sized, from the angles 90 mm and wider (the
+    // lightest passing: L90x9); every other group left as it is, said.
+    let s = size(
+        TRUSS,
+        &Settings {
+            room: [("BD".to_owned(), 0.085)].into(),
+            ..Settings::default()
+        },
+    );
+    let top = s.groups.iter().find(|g| g.group.name == "top").unwrap();
+    assert_eq!((top.from.as_str(), top.to.as_str()), ("L80x8", "L90x9"));
+    assert!(!top.over_target && !top.not_sized, "{top:?}");
+    for g in s.groups.iter().filter(|g| g.group.name != "top") {
+        assert!(g.not_sized && g.from == g.to, "{g:?}");
+        assert!(g.why.contains("no room asked"), "{}", g.why);
+    }
+    // Wider than the family has: the group left as it is, said.
+    let s = size(
+        TRUSS,
+        &Settings {
+            room: [("BD".to_owned(), 0.2)].into(),
+            ..Settings::default()
+        },
+    );
+    let top = s.groups.iter().find(|g| g.group.name == "top").unwrap();
+    assert!(
+        top.not_sized && top.why.contains("at least 200 mm"),
+        "{top:?}"
+    );
+    assert_eq!(
+        sizing::leg_width(&ohl_sections::Shape::UnequalAngle {
+            h: 0.1,
+            b: 0.08,
+            t: 0.008,
+            r: 0.0
+        }),
+        Some(0.08)
     );
 }

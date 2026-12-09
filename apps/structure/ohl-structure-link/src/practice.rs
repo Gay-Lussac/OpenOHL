@@ -78,6 +78,22 @@ pub const VERSION_3: i64 = 3;
 /// of 2026-11-29): 4, the newest. A practice without it is written at 1
 /// to 3, as before; all four are read.
 pub const VERSION_4: i64 = 4;
+/// The format's version of a practice that gives values for the member
+/// sizer (O49, decision of 2026-12-09, question 11): the longest piece of a
+/// proposed leg group (`sizing.longest_piece`) or a member class's steel
+/// (`classes.<class>.steel`): 5, the newest. A practice without them is
+/// written at 1 to 4, as before; all five are read.
+pub const VERSION_5: i64 = 5;
+
+/// The longest piece a practice may give, m (O49 question 11): from 1 m
+/// (shorter than any leg panel worth splicing) to 30 m (longer than any bar
+/// a galvanising bath takes).
+pub const LONGEST_PIECE_RANGE: (f64, f64) = (1.0, 30.0);
+
+/// The member classes a practice may give a steel for (O49 question 11):
+/// those the member sizer's roles take apart (`crossing` members are sized
+/// as bracing, so a steel of their own would not be taken — refused, said).
+pub const STEEL_CLASSES: [&str; 3] = ["leg", "bracing", "redundant"];
 
 /// The gap between steel a practice may give, m: from twice the clash
 /// check's tolerance (a smaller gap the clash check would not see) to the
@@ -269,16 +285,35 @@ pub struct DetailingPractice {
     /// Per member class (`leg`, `bracing`, `redundant`, `crossing`; the
     /// connection presets' classes): what differs for that class.
     pub classes: std::collections::BTreeMap<String, ClassPractice>,
+    /// The longest piece of a proposed leg group, m — the shop's longest
+    /// bar (O49 question 11, `sizing.longest_piece`; format version 5): Create
+    /// the members from the outline splices a leg running on in line longer
+    /// than it at a joint. None (the default): no splice, as before. A value
+    /// given on the command line wins.
+    pub longest_piece: Option<f64>,
 }
 
 /// What a practice gives for one member class (per member class first,
-/// design question 5): the picked bolt's pattern. Other values
-/// per class are refused (not built yet).
+/// design question 5): the picked bolt's pattern, and (O49 question 11,
+/// format version 5) the steel the member sizer chooses the class's
+/// sections in. Other values per class are refused (not built yet).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct ClassPractice {
     /// Bolts per end of the picked bolt, for ends of this class without
     /// bolts or a connection preset (none: the practice's).
     pub bolt_count: Option<u32>,
+    /// The steel (a material's id of the section library) Create the
+    /// members from the outline chooses this class's sections in, with the
+    /// default family's shape (none: the default family's steel). A family
+    /// chosen on the command line or in the window wins.
+    pub steel: Option<String>,
+}
+
+impl ClassPractice {
+    /// It gives nothing (the class then needs no table).
+    pub fn is_empty(&self) -> bool {
+        self.bolt_count.is_none() && self.steel.is_none()
+    }
 }
 
 /// The member classes a practice may name (the connection presets').
@@ -315,6 +350,7 @@ impl Default for DetailingPractice {
             bolt_count: 2,
             bolt_lines: 1,
             classes: Default::default(),
+            longest_piece: None,
         }
     }
 }
@@ -414,7 +450,7 @@ pub struct RecordedPractice {
 }
 
 /// The keys a practice's text may have, by table.
-const TOP_KEYS: [&str; 9] = [
+const TOP_KEYS: [&str; 10] = [
     "format",
     "version",
     "name",
@@ -424,6 +460,7 @@ const TOP_KEYS: [&str; 9] = [
     "plates",
     "bolts",
     "classes",
+    "sizing",
 ];
 const FACE_KEYS: [&str; 4] = [
     "pattern",
@@ -448,6 +485,7 @@ const PLATE_KEYS: [&str; 5] = [
     "thicknesses",
 ];
 const BOLT_KEYS: [&str; 2] = ["count", "lines"];
+const SIZING_KEYS: [&str; 1] = ["longest_piece"];
 
 impl DetailingPractice {
     /// The practice of a practice file's text (a plugin's answer), checked
@@ -475,12 +513,12 @@ impl DetailingPractice {
         if let Some(v) = t.get("version")
             && !matches!(
                 v.as_integer(),
-                Some(VERSION_1 | VERSION | VERSION_3 | VERSION_4)
+                Some(VERSION_1 | VERSION | VERSION_3 | VERSION_4 | VERSION_5)
             )
         {
             errs.push(format!(
-                "version: {VERSION_1} to {VERSION_4} expected (this program reads versions \
-                 {VERSION_1} to {VERSION_4})"
+                "version: {VERSION_1} to {VERSION_5} expected (this program reads versions \
+                 {VERSION_1} to {VERSION_5})"
             ));
         }
         if let Some(n) = t.get("name") {
@@ -667,11 +705,11 @@ impl DetailingPractice {
                     errs.push(format!("{at}: a table expected"));
                     continue;
                 };
-                for k in x.keys().filter(|k| *k != "bolts") {
+                for k in x.keys().filter(|k| *k != "bolts" && *k != "steel") {
                     errs.push(format!(
                         "{at}.{k}: not per member class yet — per member class only the \
-                         picked bolt's pattern ([{at}.bolts] count) for now; give it for the \
-                         whole structure"
+                         picked bolt's pattern ([{at}.bolts] count) and the member sizer's \
+                         steel ({at}.steel) for now; give it for the whole structure"
                     ));
                 }
                 let mut cp = ClassPractice::default();
@@ -689,7 +727,28 @@ impl DetailingPractice {
                         None => errs.push(format!("{at}.bolts: a table expected")),
                     }
                 }
+                if let Some(v) = x.get("steel") {
+                    match v.as_str().map(str::trim) {
+                        Some(m) if !m.is_empty() => cp.steel = Some(m.to_owned()),
+                        _ => errs.push(format!(
+                            "{at}.steel: a material's id of the section library expected (a \
+                             text, e.g. \"S355\")"
+                        )),
+                    }
+                }
                 p.classes.insert(name.clone(), cp);
+            }
+        }
+        if let Some(x) = table("sizing", &mut errs) {
+            unknown(&x, &SIZING_KEYS, "sizing.", &mut errs);
+            // (An empty text: none — how a file's own practice says "no
+            // longest piece" over a plugin's.)
+            if x.get("longest_piece").and_then(Value::as_str) != Some("")
+                && x.contains_key("longest_piece")
+            {
+                let mut l = f64::NAN;
+                length(&x, "longest_piece", "sizing.", &mut l, &mut errs);
+                p.longest_piece = Some(l);
             }
         }
         if errs.is_empty() {
@@ -748,6 +807,25 @@ impl DetailingPractice {
                     BOLT_COUNT_RANGE.0, BOLT_COUNT_RANGE.1
                 ));
             }
+            if x.steel.is_some() && !STEEL_CLASSES.contains(&c.as_str()) {
+                errs.push(format!(
+                    "classes.{c}.steel: the member sizer takes {c} members as bracing (its roles \
+                     are legs, diagonals, horizontals and redundants), so a steel of their own \
+                     would not be taken — give the steel for the class bracing"
+                ));
+            }
+        }
+        if let Some(l) = self.longest_piece {
+            range(
+                &mut errs,
+                l,
+                LONGEST_PIECE_RANGE,
+                &format!(
+                    "sizing.longest_piece {l} m: give {} m to {} m — the longest bar the shop \
+                     makes and galvanises (none: no splice)",
+                    LONGEST_PIECE_RANGE.0, LONGEST_PIECE_RANGE.1
+                ),
+            );
         }
 
         range(
@@ -974,6 +1052,33 @@ impl DetailingPractice {
         self.stack_light_ends
     }
 
+    /// It gives values for the member sizer: a longest piece or a class's
+    /// steel (O49 question 11, format version 5).
+    pub fn has_sizing(&self) -> bool {
+        self.longest_piece.is_some() || self.classes.values().any(|c| c.steel.is_some())
+    }
+
+    /// The steel this practice gives the member class `class` (none: none).
+    pub fn steel_of(&self, class: &str) -> Option<&str> {
+        self.classes.get(class).and_then(|c| c.steel.as_deref())
+    }
+
+    /// The format version its table is written at: the lowest that reads
+    /// every value it gives.
+    fn version(&self) -> i64 {
+        if self.has_sizing() {
+            VERSION_5
+        } else if self.has_stack() {
+            VERSION_4
+        } else if self.has_pull_in_line() {
+            VERSION_3
+        } else if self.has_thickness_rules() {
+            VERSION
+        } else {
+            VERSION_1
+        }
+    }
+
     /// It gives a thickness rule (a least thickness or a list; O44 L29).
     pub fn has_thickness_rules(&self) -> bool {
         self.least_thickness > 0.0 || !self.thicknesses.is_empty()
@@ -1075,18 +1180,7 @@ impl DetailingPractice {
     pub fn to_table(&self) -> Table {
         let mut t = Table::new();
         t.insert("format".into(), Value::from(FORMAT));
-        t.insert(
-            "version".into(),
-            Value::from(if self.has_stack() {
-                VERSION_4
-            } else if self.has_pull_in_line() {
-                VERSION_3
-            } else if self.has_thickness_rules() {
-                VERSION
-            } else {
-                VERSION_1
-            }),
-        );
+        t.insert("version".into(), Value::from(self.version()));
         if !self.name.is_empty() {
             t.insert("name".into(), Value::from(self.name.as_str()));
         }
@@ -1180,10 +1274,20 @@ impl DetailingPractice {
                 b.insert("count".into(), Value::from(i64::from(n)));
                 ct.insert("bolts".into(), Value::Table(b));
             }
+            // (Written only where given: a practice without it reads as
+            // before, at versions 1 to 4.)
+            if let Some(m) = &x.steel {
+                ct.insert("steel".into(), Value::from(m.as_str()));
+            }
             classes.insert(c.clone(), Value::Table(ct));
         }
         if !classes.is_empty() {
             t.insert("classes".into(), Value::Table(classes));
+        }
+        if let Some(l) = self.longest_piece {
+            let mut x = Table::new();
+            x.insert("longest_piece".into(), Value::from(metres_text(l)));
+            t.insert("sizing".into(), Value::Table(x));
         }
         t
     }
@@ -1371,15 +1475,40 @@ impl DetailingPractice {
                     self.classes
                         .iter()
                         .map(|(c, x)| {
-                            x.bolt_count
-                                .map_or(format!("{c}: —"), |n| format!("{c}: {n} bolts"))
+                            let mut w = vec![];
+                            if let Some(n) = x.bolt_count {
+                                w.push(format!("{n} bolts"));
+                            }
+                            if let Some(m) = &x.steel {
+                                w.push(format!("steel {m}"));
+                            }
+                            if w.is_empty() {
+                                w.push("—".to_owned());
+                            }
+                            format!("{c}: {}", w.join(", "))
                         })
                         .collect::<Vec<_>>()
-                        .join(", ")
+                        .join("; ")
                 },
                 "the picked bolt's pattern for ends of that class (as the connection presets \
                  are given per class). Measured (three real towers, 1 996 joints, a run again): \
-                 bracing 3 bolts, 8 ends and 4 plates fewer; no measurable change in time",
+                 bracing 3 bolts, 8 ends and 4 plates fewer; no measurable change in time. The \
+                 steel: Create the members from the outline chooses the class's sections in it \
+                 (the default family's shape; a family chosen in the window or on the command \
+                 line wins); no effect on Lay out joints. Measured (eight real towers, from \
+                 outlines): the towers' own steel per class gives the same members as the \
+                 default (one steel grade in every class), the time the same",
+            ),
+            (
+                &["sizing.longest_piece"],
+                "Longest piece (member sizer)",
+                self.longest_piece
+                    .map_or_else(|| "none".to_owned(), |l| format!("{} m", trim_number(l))),
+                "Create the members from the outline splices a proposed leg group running on in \
+                 line longer than it at a joint, from its lowest end up (the shop's longest bar; \
+                 none: a leg in line one group, as before; --longest-piece wins); no effect on \
+                 Lay out joints. Measured (eight real towers, from outlines, groups proposed): \
+                 12 m, 2.3 % less steel, 29 more groups, the time the same",
             ),
         ]
     }
@@ -1522,6 +1651,13 @@ impl DetailingPractice {
         // practice that gives one, said by the default's value.)
         // (Stacking is written only where it is on: off over a practice
         // that turns it on, said by its value.)
+        // (The longest piece is written only where given: none over a
+        // practice that gives one, said by an empty text.)
+        if under.longest_piece.is_some() && self.longest_piece.is_none() {
+            let mut x = Table::new();
+            x.insert("longest_piece".into(), Value::from(""));
+            out.insert("sizing".into(), Value::Table(x));
+        }
         if under.has_stack() && !self.has_stack() {
             let v = Value::from(false);
             match out.get_mut("faces") {
@@ -1575,7 +1711,9 @@ impl DetailingPractice {
         t.insert("format".into(), Value::from(FORMAT));
         t.insert(
             "version".into(),
-            Value::from(if gives(&out, "faces.stack_light_ends") {
+            Value::from(if gives_sizing(&out) {
+                VERSION_5
+            } else if gives(&out, "faces.stack_light_ends") {
                 VERSION_4
             } else if gives(&out, "limits.pull_in_line_deg") {
                 VERSION_3
@@ -1656,12 +1794,13 @@ pub fn beyond_note(s: &LayoutSettings) -> Option<String> {
 /// (`LAYOUT_PRACTICE_THICKNESS_VERSION`), or 34 where it gives the limit of
 /// an end's own line for the ends bolted flat
 /// (`LAYOUT_PRACTICE_PULL_LINE_VERSION`), or 35 where it says whether two
-/// light ends may be stacked on one face (`LAYOUT_PRACTICE_STACK_VERSION`)
-/// — never lowered.
+/// light ends may be stacked on one face (`LAYOUT_PRACTICE_STACK_VERSION`),
+/// or 38 where it gives a value for the member sizer (a longest piece, a
+/// class's steel: `LAYOUT_PRACTICE_SIZING_VERSION`) — never lowered.
 pub fn write_own(doc: &mut toml_edit::DocumentMut, own: Option<&Table>) -> Result<(), String> {
     use ohl_structures::structures::{
-        LAYOUT_PRACTICE_PULL_LINE_VERSION, LAYOUT_PRACTICE_STACK_VERSION,
-        LAYOUT_PRACTICE_THICKNESS_VERSION, LAYOUT_PRACTICE_VERSION,
+        LAYOUT_PRACTICE_PULL_LINE_VERSION, LAYOUT_PRACTICE_SIZING_VERSION,
+        LAYOUT_PRACTICE_STACK_VERSION, LAYOUT_PRACTICE_THICKNESS_VERSION, LAYOUT_PRACTICE_VERSION,
     };
     match own {
         None => {
@@ -1689,7 +1828,9 @@ pub fn write_own(doc: &mut toml_edit::DocumentMut, own: Option<&Table>) -> Resul
             let thick = gives(t, "plates.least_thickness") || gives(t, "plates.thicknesses");
             ohl_structure_edit::edits::raise_version(
                 doc,
-                i64::from(if gives(t, "faces.stack_light_ends") {
+                i64::from(if gives_sizing(t) {
+                    LAYOUT_PRACTICE_SIZING_VERSION
+                } else if gives(t, "faces.stack_light_ends") {
                     LAYOUT_PRACTICE_STACK_VERSION
                 } else if gives(t, "limits.pull_in_line_deg") {
                     LAYOUT_PRACTICE_PULL_LINE_VERSION
@@ -1720,6 +1861,28 @@ pub fn merged(under: &Table, over: &Table) -> Table {
         }
     }
     out
+}
+
+/// Whether table `t` gives a value for the member sizer (O49 question 11):
+/// `sizing.longest_piece`, or a class's `steel`.
+pub fn gives_sizing(t: &Table) -> bool {
+    gives(t, "sizing.longest_piece")
+        || t.get("classes").and_then(Value::as_table).is_some_and(|c| {
+            c.values()
+                .filter_map(Value::as_table)
+                .any(|x| x.contains_key("steel"))
+        })
+}
+
+/// A length in metres as a practice's text ("12 m", "11.5 m").
+fn metres_text(l: f64) -> String {
+    format!("{} m", trim_number(l))
+}
+
+/// A number without trailing zeros (to a millimetre).
+fn trim_number(x: f64) -> String {
+    let s = format!("{x:.3}");
+    s.trim_end_matches('0').trim_end_matches('.').to_owned()
 }
 
 /// Whether table `t` gives the value at `path` ("limits.shift").
