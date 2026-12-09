@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-09 (decided: the joint layout's open question 68, as recommended; L34)
+
+- **Decision (2026-12-09):** "Unless it's very critical go ahead with
+  recommendations" — the standing direction, applied to open question 68
+  as recommended: where one of a member's joints counts an end on a
+  turned flat, the run weighs that member's turn by whole joints first
+  over its joints and takes the turn back where it loses one; behind its
+  own setting, acting only with `tilted_over_heel`; measured. Then
+  `tilted_over_heel` on by default only if no whole joint is lost against
+  the defaults and the processor time stays within a tenth (question 63's
+  rule); else it stays off, with what is still lost said.
+  **Built 2026-12-09** (in active development, not approved yet; no file
+  format change; `LayoutSettings::turned_whole_first`, on, acting only
+  with the turned flat): the run, once written, made again with such
+  turns taken back (each member once); a turn whose member's joints are
+  then whole more often stays taken back, said; the others kept as first
+  written. With the turned flat on, against the defaults: joints whole
+  4 135 → 4 188 (53 gained, none lost), 166 joints better and 10 worse,
+  processor time 8.1 % more; 60 turns weighed, 4 taken back.
+
 ## 2026-12-09 (decided: the member sizer's questions 11 and 12 and stage 1c's question 6, each as recommended; O49)
 
 - **Decision (2026-12-09):** "Unless it's very critical go ahead with

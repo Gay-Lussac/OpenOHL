@@ -9841,6 +9841,61 @@ move's bound (10 mm), against the defaults: 4 186 joints whole (53 gained,
 A whole joint is lost: it stays **off** (question 63's rule: on by default
 only with no whole joint lost and within a tenth of the time).
 
+### A turn by a turned flat weighed by whole joints first (question 68)
+
+*The decision of 2026-12-09; built, in active development (not approved
+yet); `LayoutSettings::turned_whole_first`, **on**, acting only with
+`tilted_over_heel` (the defaults' files the same byte for byte);
+`ohl-structure-layout run --turned-turns-by-ends` leaves it out.*
+
+**What it is.** The run keeps a member's turn where an end of the member
+is laid out with it at one of its joints, and weighs it by the ends laid
+out — not by whole joints. With the turned flat on, a turn of less than a
+degree can lay a member's end out on a turned flat at one joint while its
+nut then runs 1 mm into a member at its other joint: one end more there,
+one end fewer here, and a joint that was whole is not. The run now weighs
+such turns by **whole joints first**:
+
+1. When the run has written the tower, the turns it keeps for members
+   with an end on a turned flat at one of their joints, and a joint of
+   theirs not whole, are its candidates (each member once; the pieces of
+   a part turned as a whole are not weighed alone).
+2. The run is made again with all of them taken back (their rolls as
+   before, their joints and those of the members meeting there planned
+   and written again).
+3. A member whose joints are then whole more often than with its turn
+   keeps its roll as before, said in the run's notes ("not turned:
+   weighed by whole joints first", with both counts). Where none is, the
+   run as first written is kept as it is; else the run is made again with
+   only those turns taken back.
+
+"Whole" here is as the run knows it while it writes: written, with no end
+left for a hand detail. The look at the joints as written (a plate that
+nothing holds, a clash left) comes after the run and is not part of the
+weighing; it is counted in the measures below. *On the safe side:* the
+rule only takes turns back, so every end it changes goes back to the roll
+it was drawn with.
+
+**Measured** on the eight private towers (6 852 joints, one-case load
+tables), the three sets run tower by tower in one sitting:
+
+| run | joints whole | gained / lost against the defaults | better / worse | written | ends laid out | plates (bent) | clashes left | processor time against the defaults |
+|---|---|---|---|---|---|---|---|---|
+| defaults (turned flat off) | 4 135 | — | — | 5 981 | 14 604 | 6 483 (900) | 351 at 153 joints | — |
+| turned flat on, turns by the ends they lay out | 4 186 | 53 / 2 | 166 / 12 | 6 082 | 14 812 | 6 819 (1 069) | 395 at 164 joints | 4.3 % more |
+| turned flat on, turns by whole joints first | 4 188 | 53 / **0** | 166 / 10 | 6 082 | 14 814 | 6 819 (1 069) | 395 at 164 joints | 8.1 % more |
+
+The defaults wrote the same files as before byte for byte, and so did the
+turned flat without the rule (question 67's run); with the rule only one
+tower's files changed. 60 turns were weighed on seven towers; 4 were taken
+back, all on that tower: the member whose turn lost the 2 joints and its
+mirror image, and a member meeting it at the joint lost and its mirror
+image (its joints whole twice without its turn, once with it). The 2
+joints lost before are whole again; nothing else changed. The time is the
+run made once more on every tower where such a turn is found (3.6 % more
+than the turned flat without the rule), most of it where nothing is taken
+back.
+
 ## A bigger member where a joint needs room
 
 *O49 stage 3, the decision of 2026-12-09; built, in active development

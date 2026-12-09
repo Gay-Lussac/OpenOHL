@@ -3488,6 +3488,29 @@ fn lay_out_once(
     // once).
     let mut lap_refused: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut lap_turn_tried: BTreeSet<String> = BTreeSet::new();
+    // O44 L34 (question 68, [`LayoutSettings::turned_whole_first`]): the
+    // run as written while it is made again without the turns weighed by
+    // whole joints, and the members weighed (each once).
+    let mut whole_trial: Option<WholeTrial> = None;
+    let mut whole_weighed: BTreeSet<String> = BTreeSet::new();
+    // A member's joints and those of the members meeting there (their
+    // ends' conditions read each other's): checked again when its turn is
+    // taken back or made again.
+    let touch_member = |m: &str, touched: &mut BTreeSet<String>| {
+        for j in members_here[m].iter() {
+            for k in joint_members.get(j.as_str()).into_iter().flatten() {
+                touched.extend(
+                    members_here[*k]
+                        .iter()
+                        .filter(|x| targets.contains(*x))
+                        .cloned(),
+                );
+            }
+            if targets.contains(j) {
+                touched.insert(j.clone());
+            }
+        }
+    };
     // (A member the half turns of step 2b may turn: not held, not one
     // part through a joint, not a chord or a leg, its roll not given by
     // hand unless values given by hand are replaced, not laid out at a
@@ -4768,9 +4791,12 @@ fn lay_out_once(
         let Some((result, after_count)) = done else {
             continue;
         };
+        // (The run's notes so far kept apart: the run may be made again,
+        // question 68.)
+        let mut run_notes = notes.clone();
         for m in restored.keys() {
             if !turns.contains_key(m) {
-                notes.push(format!(
+                run_notes.push(format!(
                     "{m}: its automatic roll taken back (no joint of it laid out with it)"
                 ));
             }
@@ -4807,7 +4833,7 @@ fn lay_out_once(
             }
         }
         if !onto_ending.is_empty() {
-            notes.push(format!(
+            run_notes.push(format!(
                 "{} end(s) laid out onto a member that ends at the joint ({}{}): their forces go \
                  through that member's own end bolts, checked so by the joint checks (its end \
                  bolts' group and the bearing under them, L14; since L14's question 2 also that \
@@ -4823,11 +4849,11 @@ fn lay_out_once(
                 if onto_ending.len() > 5 { ", …" } else { "" }
             ));
         }
-        return Ok(LayoutRun {
+        let run = LayoutRun {
             text: result,
             joints: outcomes,
             clashes: (clashes_before, after_count),
-            notes,
+            notes: run_notes,
             seconds: start.elapsed().as_secs_f64(),
             in_line: in_line.clone(),
             splices: splices.clone(),
@@ -4836,9 +4862,126 @@ fn lay_out_once(
             solved: Vec::new(),
             earlier: Vec::new(),
             earlier_out: false,
-        });
+        };
+        // O44 L34 (question 68, decided 2026-12-09,
+        // [`LayoutSettings::turned_whole_first`]): a turn kept for a member
+        // one of whose joints counts an end on a turned flat, with a joint
+        // of it not whole, weighed by whole joints first over its joints —
+        // the run made again with such turns taken back (all at once, each
+        // member once); a turn whose member's joints are then whole more
+        // often stays taken back, the others are kept: the run as written
+        // with them where none is taken back, else made again with only
+        // those taken back.
+        if settings.turned_whole_first && settings.tilted_over_heel {
+            let whole_at = |m: &str| -> usize {
+                members_here[m]
+                    .iter()
+                    .filter(|j| {
+                        targets.contains(*j)
+                            && run.joints.iter().any(|o| &o.joint == *j && o.whole())
+                    })
+                    .count()
+            };
+            if let Some(trial) = whole_trial.take() {
+                let back: Vec<(&String, usize, usize)> = trial
+                    .with
+                    .iter()
+                    .filter_map(|(m, &w)| {
+                        let without = whole_at(m);
+                        (without > w).then_some((m, w, without))
+                    })
+                    .collect();
+                if back.is_empty() {
+                    let mut kept = trial.run;
+                    kept.notes.push(format!(
+                        "{} turn(s) of members with an end on a turned flat at one of their \
+                         joints {TURNED_WHOLE_NOTE} (O44 L34, question 68): none taken back",
+                        trial.with.len()
+                    ));
+                    kept.seconds = start.elapsed().as_secs_f64();
+                    return Ok(kept);
+                }
+                notes = trial.notes;
+                refused = trial.refused;
+                for (m, w, without) in &back {
+                    notes.push(format!(
+                        "{m}: not turned: {TURNED_WHOLE_NOTE} (O44 L34, question 68), its \
+                         joints are whole {without} time(s) without the turn and {w} with it (an \
+                         end on a turned flat at one of them); its roll as before"
+                    ));
+                    refused.insert((*m).clone());
+                }
+                notes.push(format!(
+                    "{} turn(s) of members with an end on a turned flat at one of their joints \
+                     {TURNED_WHOLE_NOTE} (O44 L34, question 68): {} taken back",
+                    trial.with.len(),
+                    back.len()
+                ));
+                for m in trial.with.keys() {
+                    touch_member(m, &mut touched);
+                }
+                first = None;
+                continue;
+            }
+            let on_turned_flat = |j: &String| {
+                run.joints.iter().any(|o| {
+                    &o.joint == j
+                        && o.written
+                        && o.plan
+                            .notes
+                            .iter()
+                            .any(|n| n.contains(crate::joint_layout::TURNED_OVER_NOTE))
+                })
+            };
+            let cands: Vec<String> = turns
+                .keys()
+                .filter(|m| {
+                    let js: Vec<&String> = members_here[m.as_str()]
+                        .iter()
+                        .filter(|j| targets.contains(*j))
+                        .collect();
+                    !whole_weighed.contains(**m)
+                        && !part_of.get(**m).is_some_and(|g| part_turned.contains(g))
+                        && js.iter().any(|j| on_turned_flat(j))
+                        && whole_at(m) < js.len()
+                })
+                .map(|m| (*m).clone())
+                .collect();
+            if !cands.is_empty() {
+                let with = cands.iter().map(|m| (m.clone(), whole_at(m))).collect();
+                whole_weighed.extend(cands.iter().cloned());
+                let before = refused.clone();
+                for m in &cands {
+                    touch_member(m, &mut touched);
+                    refused.insert(m.clone());
+                }
+                whole_trial = Some(WholeTrial {
+                    run,
+                    with,
+                    refused: before,
+                    notes: notes.clone(),
+                });
+                continue;
+            }
+        }
+        return Ok(run);
     }
 }
+
+/// (O44 L34, question 68, [`LayoutSettings::turned_whole_first`]) The run
+/// as written with the turns weighed by whole joints, while it is made
+/// again without them: that run, each such member's joints whole with its
+/// turn, and the turns refused and the run's notes before.
+struct WholeTrial {
+    run: LayoutRun,
+    with: BTreeMap<String, usize>,
+    refused: BTreeSet<String>,
+    notes: Vec<String>,
+}
+
+/// (O44 L34, question 68) The words for the turns weighed by whole joints
+/// first, in the run's notes.
+pub(crate) const TURNED_WHOLE_NOTE: &str = "weighed by whole joints first";
 
 /// What [`other_faces`] keeps: the members turned half a turn, the notes,
 /// and the plan with exactly those turned and the scratch guard it was

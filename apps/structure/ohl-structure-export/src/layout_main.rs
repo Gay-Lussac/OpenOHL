@@ -296,6 +296,13 @@ struct RunArgs {
     /// alone).
     #[arg(long)]
     turned_move_by_plate: bool,
+    /// O44 L34 (question 68): with --tilted-over-heel, a turn kept for a
+    /// member one of whose joints counts an end on a turned flat weighed
+    /// by the ends it lays out only (by default by whole joints first over
+    /// its joints, and taken back where its joints are then whole more
+    /// often without it).
+    #[arg(long)]
+    turned_turns_by_ends: bool,
     /// O44 L34 (measured, off by default): a plate grown along the member
     /// it lies on for its holding bolts may be wider than the plate as
     /// planned where the bolts are — past the flange's heel on an outer
@@ -481,6 +488,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         turned_solids: !a.turned_read_drawn,
         turned_move_max: a.turned_move_max / 1000.0,
         turned_move_by_plate: a.turned_move_by_plate,
+        turned_whole_first: !a.turned_turns_by_ends,
         hold_grown_wide: a.hold_grown_wide,
         short_grown: a.short_grown,
         turns_without_growth: !a.turns_with_growth,
