@@ -107,7 +107,7 @@ impl Bigger {
 /// The host of each joint left not whole in `run` (the member at it with
 /// the widest leg, not one of the ends left there), and how many ends it
 /// hosts; by member id.
-fn hosts(
+pub(crate) fn hosts(
     run: &LayoutRun,
     t: &StructureType,
     lib: &ohl_sections::SectionLibrary,
@@ -164,7 +164,10 @@ fn reached(t: &StructureType, ids: &BTreeSet<&str>) -> BTreeSet<String> {
 /// written), the clashes left and whether it is whole — its own plan's
 /// (`o`) with the look at it as written (`found`, its reasons from
 /// [`crate::not_whole::found_in`]) where weighed honestly.
-fn honest(o: Option<&crate::layout_run::JointOutcome>, found: Option<&Vec<String>>) -> (usize, usize, bool) {
+fn honest(
+    o: Option<&crate::layout_run::JointOutcome>,
+    found: Option<&Vec<String>>,
+) -> (usize, usize, bool) {
     let (ends, clashes, whole) = o.map_or((0, 0, false), part_floor_of);
     let Some(f) = found else {
         return (ends, clashes, whole);

@@ -19,7 +19,15 @@
 //! structure with the created members (those of `--accept`); a group no
 //! section passes for stays an outline member, said (exit status 2).
 //!
+//! `--to-level-4` (stage 4, 2026-12-09) goes on to level 4: the members
+//! created (an outline) or sized, every joint laid out (Lay out joints'
+//! defaults, as `ohl-structure-layout` takes them), then the loop — the
+//! joints left not whole ask their host member a floor, the members sized
+//! again, the joints laid out again — the best round written with `-o`
+//! ([`ohl_structure_link::level_four`]).
+//!
 //! ```bash
+//! ohl-structure-size outline.ohls --to-level-4 --loads loads.csv -o tower.ohls
 //! ohl-structure-size tower.ohls --sections Sections --loads tower-loads.csv
 //! ohl-structure-size tower.ohls --target 0.9 --split web -o tower-sized.ohls
 //! ohl-structure-size outline.ohls --create --loads loads.csv -o tower.ohls
@@ -135,6 +143,28 @@ struct Args {
     /// hand (repeatable; default: sections given by hand are kept).
     #[arg(long, requires = "create")]
     replace: Vec<String>,
+    /// Go on to level 4 (stage 4): the members created (an outline: the
+    /// --create settings apply) or sized, every joint laid out, then the
+    /// loop (the joints left not whole ask their host member wider legs,
+    /// the members sized again, the joints laid out again); -o writes the
+    /// best round (the most joints whole, then the least member steel).
+    #[arg(long)]
+    to_level_4: bool,
+    /// With --to-level-4: the most rounds after the first layout.
+    #[arg(long, requires = "to_level_4", default_value_t = ohl_structure_link::level_four::DEFAULT_ROUNDS)]
+    loop_rounds: usize,
+    /// With --to-level-4: the time limit of the run, minutes (looked at
+    /// between the steps; the best round so far kept).
+    #[arg(long, requires = "to_level_4", default_value_t = 60)]
+    time_limit: u64,
+    /// With --to-level-4: bolt library files (.ohlb) or folders (default:
+    /// the `Bolts` folder beside the file, else the program's).
+    #[arg(long, num_args = 1.., requires = "to_level_4")]
+    bolts: Vec<PathBuf>,
+    /// With --to-level-4: the bolt diameter, mm, for the ends without bolts
+    /// of their own (as `ohl-structure-layout`).
+    #[arg(long, requires = "to_level_4", default_value_t = 16.0)]
+    bolt_diameter: f64,
 }
 
 /// `role=value` split, the role known.
@@ -220,7 +250,57 @@ fn run(args: &Args) -> Result<bool, String> {
         })?,
         room: Default::default(),
         release: !args.no_release,
+        floors: Default::default(),
     };
+    if args.to_level_4 {
+        let set = create_settings(args, settings)?;
+        let (bolts, unread) = ohl_structure_export::load_bolts(&args.bolts, Some(file));
+        for e in unread {
+            eprintln!("note: bolt library: {e}");
+        }
+        let layout = ohl_structure_link::LayoutSettings {
+            bolt: Some(ohl_structure_link::BoltArea::picked(
+                None,
+                args.bolt_diameter / 1000.0,
+                None,
+            )),
+            ..Default::default()
+        };
+        let l4 = ohl_structure_link::level_four::Settings {
+            create: set,
+            rounds: args.loop_rounds,
+            time_limit: std::time::Duration::from_secs(args.time_limit * 60),
+        };
+        eprintln!(
+            "… estimated: at most about {:.0} min of processor time with every round",
+            ohl_structure_link::level_four::estimate(&structure, args.loop_rounds) / 60.0
+        );
+        let r = ohl_structure_link::level_four::run(
+            &ohl_structure_link::level_four::Input {
+                structure: &structure,
+                text: &text,
+                dir,
+                sections: &library,
+                bolts: &bolts,
+                table: &table,
+                recipes: &recipes,
+                cases: &cases,
+                layout: &layout,
+            },
+            &l4,
+            &ohl_core::budget::Budget::new(),
+            &|step| eprintln!("… {step}"),
+        )?;
+        for line in ohl_structure_link::level_four::summary(&r) {
+            println!("{line}");
+        }
+        if let Some(out) = &args.output {
+            std::fs::write(out, &r.text).map_err(|e| format!("{}: {e}", out.display()))?;
+            println!("→ {}", out.display());
+        }
+        let best = &r.rounds[r.best];
+        return Ok(best.left == 0 && best.over_target == 0);
+    }
     if args.create {
         let set = create_settings(args, settings)?;
         let c = outline::create(
