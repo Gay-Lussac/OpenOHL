@@ -2985,3 +2985,53 @@ fn the_turns_by_a_turned_flat_are_weighed_by_whole_joints() {
         whole(&off)
     );
 }
+
+/// (O44 L34, question 69, [`LayoutSettings::back_over_heel`]) An end a few
+/// degrees off whose leg's back faces away from the flange's outer face,
+/// leaving the joint over the heel, read on the inner face's side onto the
+/// turned flat: off by default, nothing changed while the turned flat is
+/// off; with both on the invented tower is laid out the same run after
+/// run, and every end on a turned flat is said NOT ON THE SAFE SIDE
+/// (printed: joints whole and ends on a turned flat with it on and off).
+#[test]
+fn an_end_with_its_back_away_over_the_heel_may_go_onto_a_turned_flat() {
+    assert!(!LayoutSettings::default().back_over_heel);
+    assert!(!LayoutSettings::default().plates_before_l34().back_over_heel);
+    let text = tall();
+    let with = |turned: bool, back: bool| LayoutSettings {
+        tilted_over_heel: turned,
+        back_over_heel: back,
+        ..settings()
+    };
+    assert_eq!(
+        run(&text, &with(false, true), None, false).text,
+        run(&text, &with(false, false), None, false).text
+    );
+    let on = run(&text, &with(true, true), None, false);
+    assert_eq!(run(&text, &with(true, true), None, false).text, on.text);
+    let off = run(&text, &with(true, false), None, false);
+    let turned = |r: &crate::LayoutRun| {
+        let mut n = 0;
+        for o in &r.joints {
+            for x in o
+                .plan
+                .notes
+                .iter()
+                .filter(|x| x.contains(crate::joint_layout::TURNED_OVER_NOTE))
+            {
+                assert!(x.contains("NOT ON THE SAFE SIDE"), "{x}");
+                n += 1;
+            }
+        }
+        n
+    };
+    let whole = |r: &crate::LayoutRun| r.joints.iter().filter(|o| o.whole()).count();
+    eprintln!(
+        "back_over_heel on the invented tower with the turned flat: joints whole {} with it, {} \
+         without; ends on a turned flat {} and {}",
+        whole(&on),
+        whole(&off),
+        turned(&on),
+        turned(&off)
+    );
+}

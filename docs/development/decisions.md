@@ -199,6 +199,28 @@ built by this entry.
     (2026-12-08, U17); the LandXML `CoordinateSystem` read on import
     (2026-12-08, U16). Not built: the geoid download (it needs a yes).
 
+## 2026-12-09 (decided: the joint layout's open question 69, as recommended; L34)
+
+- **Decision (2026-12-09):** "Unless it's very critical go ahead with
+  recommendations" — the standing direction, applied to open question 69
+  as recommended: trace the 50 ends a few degrees off with their
+  outstanding leg towards the flange that no form was said to be tried
+  for (which forms each is tried with, why each is refused), then build
+  the form the trace points to, behind its own setting, measured; on by
+  default only by question 63's rule (no whole joint lost against the
+  defaults, within a tenth of the processor time).
+  **Built 2026-12-09** (in active development, not approved yet; no
+  file format change; `LayoutSettings::back_over_heel`, off by default,
+  acting only with the turned flat): traced, 31 of the 50 ends have their
+  leg's back away from the outer face and leave the joint over the heel,
+  where neither the inner face's seat nor the turned flat was asked; such
+  an end is read on the inner face's side onto the turned flat, with
+  that form's bounds. Against the defaults: joints whole 4 188 → 4 228
+  (40 gained, none lost), processor time 5.6 % more — question 63's rule
+  met, but kept off until open question 70's fix (the turned flat's
+  plates a few millimetres short of the checks' distances, found by
+  running the structure checks on the new defaults).
+
 ## 2026-12-09 (decided: the joint layout's open question 68, as recommended; L34)
 
 - **Decision (2026-12-09):** "Unless it's very critical go ahead with

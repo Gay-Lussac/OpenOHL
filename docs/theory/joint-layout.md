@@ -9925,6 +9925,119 @@ its joint's notes (the twist left between its leg and the flat, at most
 1°, and the move square onto the flat, at most 10 mm, as a framing
 eccentricity; what makes it safe is said there).
 
+### The structure checks with the turned flat on (question 70)
+
+The structure checks (ASCE 10-97, the towers' one-case load tables,
+the members in the simple form at level 3) were run on the eight
+private towers as laid out with the new defaults and with the turned
+flat off: **they run with no error on every tower**. The members'
+rows are the same (17 285, none failing: at level 3 the joint details
+are not taken). The plates' rows grow with the plates laid out
+(28 849 → 29 519); the rows failing (a usage above 1, or a part that
+does not fit) grow from 4 261 to 4 374 — most of them were there with
+the turned flat off (net sections, plate buckling, end and edge
+distances asked by the forces, bolts off a flange), and the layout
+does not size a plate by its load beyond the thickness. Counted joint by
+joint, 109 joints have more failing rows and 25 fewer; of the 183 rows
+failing anew, nearly all are at joints with an end on a turned flat:
+
+| at an end on a turned flat | rows |
+|---|---|
+| the edge or end distance in the plate short by less than 0.1 mm (usage 1.000–1.004) | 46 |
+| the edge or end distance in the plate short by 1–4 mm | 22 |
+| the edge distance asked by the force (25 mm) not met | 5 |
+| a bolt of an end laid onto another end: its end distance in that end's steel | about 35 |
+| an end's bolt not within the flange of the end it bolts onto (does not fit) | 16 |
+| net section, plate buckling | 4 |
+
+Traced on one end (an equal angle 45 × 4 on a 10 mm bent plate): **(1)**
+the turned flat's outline is drawn round each bolt with the **end's**
+edge and end distance (the rules at its own leg's thickness, here
+17.9 and 19.2 mm), where the check asks the **plate's** (19 and 21 mm
+at 10 mm); **(2)** where an end's axis runs a few degrees out of the
+flange's plane and its drawn leg lies off the work point, the plan
+reads its bolts along it up to about 3 mm short of where the joint
+details draw them (the heel's offset read across the flange only;
+measured on one tower: within 0.6 mm at 50 bolts, about 3 mm at 10),
+so the bolt lies that much nearer the flat's far edge (here 16 mm where
+19 are asked); **(3)** the outline touches its distance exactly and is
+written to 0.1 mm, so a row may fail by less than 0.1 mm. The layout
+does not say these; **the checks find every one of them** (each such
+plate's row fails and says by how much). Open question 70 asks for the
+fix (recommended: all three, measured).
+
+### An end with its back away, leaving over the heel, onto the turned flat (question 69)
+
+*Decision (2026-12-09): "Unless it's very critical go ahead with
+recommendations" — trace the ends first, then build the form the trace
+points to, behind its own setting, measured; on by default only by
+question 63's rule. Built 2026-12-09, in active development (not
+approved yet); `LayoutSettings::back_over_heel`, **off by default**,
+acting only with the turned flat; `ohl-structure-layout run
+--back-over-heel` turns it on.*
+
+**Traced.** With the turned flat on by default, 50 ends at 45 joints
+(the only cause of those joints: an end a few degrees off whose
+outstanding leg points towards the flange) were left with no form said
+to be tried. Each plan of the run was followed for them, every face
+tried and every refusal: (1) on the flange it names, its outer face —
+its outstanding leg would stand on the plate; (2) on the other flange —
+its axis runs 80–85° out of that face, or the plate in its own plane
+would be welded (the practice makes no welds) and a plate bent by as
+much puts its axis too far out; (3) the inner face's seat (question 58)
+— asked only for ends leaving the joint over the toe; (4) the turned
+flat (questions 59 and 66) — asked only for ends read on the inner
+face's side leaving over the heel, and these are read on the outer
+face. Read on the face they name, 31 of the 50 have their leg's back
+away from the outer face, leave the joint **over the heel** and their
+axis runs 2–9° out of the outer face (of these, the leg's twist off the
+member they bolt onto is at most 1° at 15, at most 3° at 3, more at
+13); 8 leave over the toe (the seat refused, mostly for a twist of more
+than 3°); the 11 others were read so in the run's trial turns. Of the
+50 members, 32 were weighed for a half and a quarter turn (neither
+helps over their joints), 18 not (a joint of theirs the run does not
+lay out).
+
+**The form.** Such an end — its leg's back away from the outer face,
+leaving over the heel, at most the turned flat's 10° off, its axis not
+behind the outer face by more than the flatness — is read on the inner
+face's side, where it leaves over the heel: onto the bent plate round
+the other leg with its far flat turned into its own plane, with all of
+that form's bounds (its leg's twist off the member it bolts onto at
+most 1°, the move square onto the flat bounded, the run's guard, the
+NOT ON THE SAFE SIDE note of every end on a turned flat). Tried last,
+after the seat and the turned flat as they were; where it does not fit,
+the first refusal is said as before.
+
+**Measured** on the eight private towers, the two runs tower by tower in
+one sitting (the defaults' files the earlier defaults' byte for byte):
+
+| | defaults | with `back_over_heel` |
+|---|---|---|
+| joints whole | 4 188 | 4 228 (40 gained, **none lost**) |
+| joints better / worse (ends, then plates) | | 64 / 15 |
+| ends laid out | 14 814 | 14 884 |
+| ends on a turned flat (joints) | 208 (143) | 275 (203) |
+| plates (bent) | 6 819 (1 069) | 6 961 (1 138) |
+| processor time | 2 709 s | 2 862 s (5.6 % more; one tower 39 % more) |
+
+Of the 45 joints traced, 18 are whole; of the 50 ends, 18 are laid out
+(9 on a turned flat), 21 still refused on the outer face (the reading
+above does not hold for them in the run's last plan, or the turned
+flat refuses them), 10 refused by the bent plate round the other leg
+(its flat there would run into a part, or lie on another end's plate).
+The structure checks of the towers so laid out run with no error; the
+plate rows failing grow from 4 374 to 4 485, nearly all at ends on a
+turned flat, for the causes of question 70 (edge and end distances in
+the flat short by up to a few millimetres, the flat's net section,
+ends laid onto other ends).
+
+Question 63's rule is met (no whole joint lost, 5.6 % more time), but
+the setting **stays off by default** until question 70's fix: on, it
+lays 67 more ends on turned flats, and the turned flat's plates are
+those that fall a few millimetres short of the checks' distances.
+Recommended (in question 70): turn it on with that fix, measured again.
+
 ## A bigger member where a joint needs room
 
 *O49 stage 3, the decision of 2026-12-09; built, in active development
