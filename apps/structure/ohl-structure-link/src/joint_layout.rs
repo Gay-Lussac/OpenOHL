@@ -1102,13 +1102,15 @@ pub struct LayoutSettings {
     /// off (`TURNED_OVER_MAX`), its bolted leg holding the direction of
     /// the member it bolts onto within 1° (`TURNED_OVER_TWIST`) — goes
     /// onto the plate bent round that angle's other leg (J2b) with the far
-    /// flat turned about the bend line into the end's own plane: the bend
-    /// line where the two flats' middle planes meet, the bend made by the
-    /// right angle and the end's few degrees, the end bolted flat on the
-    /// far flat where it is drawn. Said NOT ON THE SAFE SIDE for the twist
-    /// left between its leg and the flat. **Off by default** (theory page:
-    /// measured). Off: as before (such an end left, "turn it, or lay it out
-    /// by hand").
+    /// flat turned by the end's few degrees (question 66, 2026-12-08: about
+    /// J2b's own bend line, where the two flats' middle planes meet bent at
+    /// the right angle), the end moved square onto it and bolted flat; its
+    /// flat on the other leg may be a plate there with bolts of its own.
+    /// Tried only where neither flange nor the inner-face seat takes the
+    /// end as it lies. Said NOT ON THE SAFE SIDE for the twist left between
+    /// its leg and the flat and for the move. **Off by default** (theory
+    /// page: measured). Off: as before (such an end left, "turn it, or lay
+    /// it out by hand").
     pub tilted_over_heel: bool,
     /// O44 L34, question 60 (decided 2026-12-05, built 2026-12-07): **a
     /// plate bent by an end's few degrees on a built-up member's angle**.
@@ -2296,13 +2298,15 @@ struct Over {
     angle: Option<u32>,
 }
 
-/// (O44 L34, question 59, [`LayoutSettings::tilted_over_heel`]) A bent
-/// plate's far flat turned about the bend line into the end's own plane.
+/// (O44 L34, question 59, [`LayoutSettings::tilted_over_heel`]; question
+/// 66) A bent plate's far flat turned about the bend line by the end's few
+/// degrees, parallel to the end's own plane.
 #[derive(Debug, Clone)]
 struct OverTurn {
-    /// Its face the end lies on: the normal towards the end (unit, square
-    /// to the member it bolts onto) and that face's offset along it from
-    /// the work point (the end's heel as drawn lies on it), m.
+    /// The end's own plane as drawn: its normal towards the end (unit,
+    /// square to the member it bolts onto — the flat's normal) and its
+    /// offset along it from the work point (the end's heel as drawn lies
+    /// on it), m.
     n: [f64; 3],
     at: f64,
     /// How far the end's leg lies off the flange, and off the member it
@@ -2329,23 +2333,172 @@ pub const TURNED_OVER_TWIST: f64 = 1.0;
 pub(crate) const TURNED_OVER_NOTE: &str =
     "on a bent plate whose far flat is turned into its own plane";
 
-/// The note of an end on a turned flat (question 59).
-fn turned_over_note(x: &Strip, t: &OverTurn, own: Option<&OwnPlane>) -> String {
+/// The note of an end on a turned flat (questions 59 and 66): `moved` how
+/// far it is moved square onto the flat from where it is drawn, m.
+fn turned_over_note(x: &Strip, t: &OverTurn, own: Option<&OwnPlane>, moved: f64) -> String {
     format!(
         "{}: {TURNED_OVER_NOTE} round the other leg of {} (its bolted leg {:.0}° off the \
-         flange, the plate bent by {:.0}°; question 59) — NOT ON THE SAFE SIDE — left out: the \
-         {:.1}° its leg lies off the flat (the flat made along {}; the end pulled onto it by its \
-         bolts) and the stress that locks into the end, its bolts and the plate, in no check; \
-         why it can be unsafe: that stress adds to the end's own at its bolts; what makes it \
-         safe: a twist within the flatness every end is bolted flat with (at most \
-         {TURNED_OVER_TWIST:.0}°), else the end laid out by hand",
+         flange, the plate bent by {:.0}° about the bend line of the plate bent at the right \
+         angle; questions 59 and 66), the end moved {:.0} mm square onto the flat — NOT ON THE \
+         SAFE SIDE — left out: (1) the {:.1}° its leg lies off the flat (the flat made along {}; \
+         the end pulled onto it by its bolts) and the stress that locks into the end, its bolts \
+         and the plate, in no check; (2) the end's line moved by that much across its own \
+         plane from where the analysis has it (a framing eccentricity), in the analysis and in \
+         the codes' rules for angles bolted by one leg; why it can be unsafe: the locked-in \
+         stress adds to the end's own at its bolts, and the eccentricity's bending in the end \
+         and in {} is not checked; what makes it safe: a twist within the flatness every end is \
+         bolted flat with (at most {TURNED_OVER_TWIST:.0}°), and the joint checked with its \
+         eccentricities (calculation level 4, the joint details on), else the end laid out by \
+         hand",
         x.member,
         x.host,
         t.deg,
         own.and_then(|w| w.bend.as_ref()).map_or(0.0, |b| b.angle),
+        moved.abs() * 1000.0,
         t.twist,
         x.host,
+        x.host,
     )
+}
+
+/// (O44 L34, question 66, [`LayoutSettings::tilted_over_heel`]) A bent
+/// plate's far flat turned about J2b's own bend line — where the two flats'
+/// middle planes meet when bent at the right angle: half the plate beyond
+/// the other leg's outer face, the flange's thickness less half the plate
+/// down that leg — by the end's few degrees, parallel to the end's own
+/// plane; the end moved square onto it (as the joint details draw every end
+/// on a plate within about 10° of square to the flat one). All in structure
+/// axes from the work point.
+#[derive(Debug, Clone)]
+struct TurnedFlat {
+    /// The bend line's point over the plane's x = 0, and along it.
+    b0: [f64; 3],
+    x3: [f64; 3],
+    /// Across the flat from the bend line, away from the other leg (unit).
+    w: [f64; 3],
+    /// The flat's normal towards the ends (unit).
+    n: [f64; 3],
+    /// The plate's thickness, m.
+    tp: f64,
+    /// The bend: how far the flat turns from the line of the flat on the
+    /// other leg, degrees (90 and the end's few degrees, either way).
+    angle: f64,
+    /// The plane's heel and its axes (across the flange, down the other
+    /// leg), to read the end's points as drawn.
+    heel: [f64; 3],
+    y3: [f64; 3],
+    down: [f64; 3],
+    /// The end's own plane as drawn: its offset along `n`, m.
+    at: f64,
+}
+
+impl TurnedFlat {
+    /// The flat for end `x` (its `o` and `t`) bent from a plate `tp` thick,
+    /// the member it bolts onto moved by `moved3`.
+    fn new(x: &Strip, o: &Over, t: &OverTurn, tp: f64, moved3: [f64; 3]) -> Self {
+        let heel = add(x.heel3, moved3);
+        let b0 = add(
+            add(heel, scale(x.y3, -tp / 2.0)),
+            scale(o.down, x.t - tp / 2.0),
+        );
+        let w = cross(x.x3, t.n);
+        let w = scale(w, 1.0 / norm(w));
+        let w = if dot(w, x.y3) > 0.0 {
+            scale(w, -1.0)
+        } else {
+            w
+        };
+        TurnedFlat {
+            b0,
+            x3: x.x3,
+            w,
+            n: t.n,
+            tp,
+            angle: 180.0 - angle_deg(o.down, w),
+            heel,
+            y3: x.y3,
+            down: o.down,
+            at: t.at + dot(moved3, t.n),
+        }
+    }
+
+    /// The same flat for another end on it (`t`: its own plane as drawn).
+    fn for_end(&self, t: &OverTurn, moved3: [f64; 3]) -> Self {
+        TurnedFlat {
+            at: t.at + dot(moved3, t.n),
+            ..self.clone()
+        }
+    }
+
+    /// The end's point over `q` (the plane's coordinates) where it is
+    /// drawn, in its own plane.
+    fn drawn(&self, q: [f64; 2]) -> [f64; 3] {
+        let p0 = add(add(self.heel, scale(self.x3, q[0])), scale(self.y3, q[1]));
+        let d = (self.at - dot(p0, self.n)) / dot(self.down, self.n);
+        add(p0, scale(self.down, d))
+    }
+
+    /// How far across the flat from the bend line the end's point over `q`
+    /// lies once moved square onto the flat: s = (Q − B)·w.
+    fn s_of(&self, q: [f64; 2]) -> f64 {
+        dot(sub(self.drawn(q), self.b0), self.w)
+    }
+
+    /// The point of the flat's face the ends lie on at `q` (along the
+    /// plane's x, across the flat from the bend line).
+    fn face_at(&self, q: [f64; 2]) -> [f64; 3] {
+        add(
+            add(add(self.b0, scale(self.x3, q[0])), scale(self.w, q[1])),
+            scale(self.n, self.tp / 2.0),
+        )
+    }
+
+    /// How far across the flat from the bend line the bend runs on the
+    /// ends' face for an inside radius `r`: from its middle planes' meeting
+    /// line to where the inside radius meets the flat, (tp/2 + r)·tan of
+    /// half its angle (at the right angle tp/2 + r, as J2b's).
+    fn bend_run(&self, r: f64) -> f64 {
+        (self.tp / 2.0 + r) * (self.angle.to_radians() / 2.0).tan()
+    }
+
+    /// How far the end is moved square onto the flat's face from where it
+    /// is drawn (along the flat's normal), m.
+    fn moved(&self) -> f64 {
+        dot(self.b0, self.n) + self.tp / 2.0 - self.at
+    }
+
+    /// The least cut (on the plane, from the work point) that takes end
+    /// `x`, moved `moved` across, past the bend: its leg's edges `steel`
+    /// across the flat from the bend line, its bolts `bolts`; and what asks
+    /// it (as [`over_cut`]).
+    fn cut(&self, x: &Strip, moved: f64, steel: f64, bolts: f64) -> (f64, &'static str) {
+        let past = |q0: [f64; 2], q1: [f64; 2], need: f64| {
+            let (s0, s1) = (self.s_of(q0), self.s_of(q1));
+            if s1 - s0 <= 1e-6 {
+                f64::INFINITY
+            } else {
+                (need - s0) / (s1 - s0)
+            }
+        };
+        let mut need = f64::NEG_INFINITY;
+        let mut by = "the other leg";
+        for l in [x.lat[0] + moved, x.lat[1] + moved] {
+            let c = past(x.at(0.0, l), x.at(1.0, l), steel);
+            if c > need {
+                need = c;
+                by = "the bend of its plate";
+            }
+        }
+        for (along, line) in &x.bolts {
+            let l = x.gauges.get(*line).copied().unwrap_or(0.0) + moved;
+            let c = past(x.at(*along, l), x.at(*along + 1.0, l), bolts);
+            if c > need {
+                need = c;
+                by = "the bend of its plate (its bolts' edge distance)";
+            }
+        }
+        (need, by)
+    }
 }
 
 /// How far beyond the other leg's outer face (m) the steel of an end
@@ -2401,6 +2554,9 @@ struct BentOver {
     /// holding bolts as convex pieces (3D corners from the work point), in
     /// words: what the bent plates after it keep clear of.
     solids: Vec<(String, Vec<[f64; 3]>)>,
+    /// (O44 L34, question 66) On a turned flat: how far each end placed is
+    /// moved square onto it from where it is drawn (by its strip), m.
+    moves: BTreeMap<usize, f64>,
 }
 
 /// The bent plate for the ends `group` of one plane leaving over the heel
@@ -2470,7 +2626,11 @@ fn bent_over(
         Some(&i)
             if on_face.iter().all(|q| plate_of.get(&q.k) == Some(&i))
                 && plates[i].own.is_none()
-                && plates[i].hold.is_none() =>
+                // (O44 L34, question 66) A turned flat: also a plate held
+                // by bolts of its own — the bent plate's holding bolts (as
+                // many as the bolts of the ends on both flats) take their
+                // place.
+                && (plates[i].hold.is_none() || o.turn.is_some()) =>
         {
             Some(i)
         }
@@ -2564,24 +2724,34 @@ fn bent_over(
     // Its other leg's outer face moved across this plane's y by the member's
     // move: the ends pulled back by as much more.
     let dy = dot(moved3, first.y3);
+    // (O44 L34, question 66) The flat turned about the bend line, each end
+    // read on it from where it is drawn.
+    let turned = o
+        .turn
+        .as_ref()
+        .map(|t| TurnedFlat::new(first, o, t, tp, moved3));
+    let turned_for = |x: &Strip| -> Option<TurnedFlat> {
+        let f = turned.as_ref()?;
+        Some(match x.over.as_ref().and_then(|v| v.turn.as_ref()) {
+            Some(t) => f.for_end(t, moved3),
+            None => f.clone(),
+        })
+    };
     let mut placed: Vec<Placed> = Vec::new();
     let mut left: Vec<(usize, String)> = Vec::new();
     for p in group {
         let x = &strips[p.k];
         let keep = x.over.as_ref().map_or(o.keep, |v| v.keep);
-        // (Question 59) A turned flat: half its thickness times the turn's
-        // tangent more (the in-plane distance from the bend line is at
-        // least the one read on the flange's plane less that).
-        let more = o
-            .turn
-            .as_ref()
-            .map_or(0.0, |t| tp * t.deg.to_radians().tan() / 2.0);
-        let (need, _) = over_cut(
-            x,
-            p.moved,
-            over_steel(tp, s) - dy + more,
-            tp + r + keep.0 - dy + more,
-        );
+        let (need, _) = match turned_for(x) {
+            // Past the bend on the flat: its steel by half the gap, its
+            // bolts by their edge distance beyond where the inside radius
+            // meets the flat.
+            Some(f) => {
+                let run = f.bend_run(r);
+                f.cut(x, p.moved, run + s.gap / 2.0, run + keep.0)
+            }
+            None => over_cut(x, p.moved, over_steel(tp, s) - dy, tp + r + keep.0 - dy),
+        };
         let need = ceil_to(need, 0.001);
         if need <= p.cut + 1e-9 {
             placed.push(p.clone());
@@ -2639,37 +2809,42 @@ fn bent_over(
     }
     let lo = pts.iter().map(|q| q[0]).fold(f64::INFINITY, f64::min);
     let hi = pts.iter().map(|q| q[0]).fold(f64::NEG_INFINITY, f64::max);
-    pts.push([lo, yb]);
-    pts.push([hi, yb]);
-    let poly2 = clip(&crate::joint_sheet::hull(pts), |q| yb - q[1]);
+    let poly2 = if let Some(f) = &turned {
+        // (Question 66) On the turned flat: along, and across it from the
+        // bend line (each end's points moved square onto it).
+        let mut flat: Vec<[f64; 2]> = Vec::new();
+        for p in &placed {
+            let x = &strips[p.k];
+            let fx = turned_for(x).unwrap_or_else(|| f.clone());
+            let (edge, end) = x.over.as_ref().map_or(o.keep, |v| v.keep);
+            for (along, line) in &x.bolts {
+                let l = x.gauges.get(*line).copied().unwrap_or(0.0) + p.moved;
+                let c = x.at(p.cut + along, l);
+                for k in 0..8 {
+                    let a = f64::from(k) * std::f64::consts::FRAC_PI_4;
+                    let (da, dl) = (end * RING_GROW * a.cos(), edge * RING_GROW * a.sin());
+                    let q = [
+                        c[0] + x.u[0] * da + x.v[0] * dl,
+                        c[1] + x.u[1] * da + x.v[1] * dl,
+                    ];
+                    flat.push([q[0], fx.s_of(q)]);
+                }
+            }
+        }
+        flat.push([lo, 0.0]);
+        flat.push([hi, 0.0]);
+        clip(&crate::joint_sheet::hull(flat), |q| q[1])
+    } else {
+        pts.push([lo, yb]);
+        pts.push([hi, yb]);
+        clip(&crate::joint_sheet::hull(pts), |q| yb - q[1])
+    };
     // The flat on the other leg, and its own bolts onto that leg.
     let (t_a, root) = (first.t, first.r);
+    // (Question 66: a turned flat too) The bend line where the two flats'
+    // middle planes meet bent at the right angle.
     let s_top = t_a - tp / 2.0;
-    // (Question 59) A turned flat: the bend line where its middle plane
-    // (the end's own plane, half the plate behind it) meets the flat on
-    // the other leg's — at that depth down the leg instead.
-    let s_top = match &o.turn {
-        None => s_top,
-        Some(t) => {
-            let h0 = add(first.heel3, moved3);
-            let mid = t.at + dot(moved3, t.n) - tp / 2.0;
-            let z = (mid - dot(add(h0, scale(first.y3, -tp / 2.0)), t.n)) / dot(o.down, t.n);
-            if z.is_nan() || z < 0.0 {
-                return Err(all(
-                    &format!(
-                        "turned into its own plane its flat would be bent above the corner of \
-                         {}'s angle",
-                        first.host
-                    ),
-                    left,
-                    &placed,
-                ));
-            }
-            z
-        }
-    };
-    // Its face there, down the other leg (the flange's inner face for a
-    // flat not turned).
+    // Its face there, down the other leg (the flange's inner face).
     let face_d = s_top + tp / 2.0;
     let x0 = &strips[placed[0].k];
     let (d, nut) = (x0.d, x0.nut);
@@ -2679,7 +2854,23 @@ fn bent_over(
     // flat on the flat past the bend, and its nut past the flange's other
     // leg and root; towards the toe the edge distance (the leg's free
     // edge).
-    let gauge = t_a.max(face_d) + r.max(root) + nut;
+    let gauge = match &turned {
+        None => t_a.max(face_d) + r.max(root) + nut,
+        // (Question 66) A turned flat: the nut also past where the bend's
+        // inside radius meets the flat on the leg ((tp/2 + r)·tan of half
+        // the bend's angle from the bend line), and — the flat turned
+        // towards it — past the flat's face over the bolt's length beyond
+        // the plate.
+        Some(f) => {
+            let half = (f.angle.to_radians() / 2.0).tan();
+            let into = (f.angle - 90.0).max(0.0).to_radians().tan();
+            let beyond = (BOLT_DRAWN[2] + BOLT_DRAWN[3]) * d;
+            (t_a + r.max(root))
+                .max(s_top + (tp / 2.0 + r) * half)
+                .max(s_top + tp / 2.0 * half + beyond * into)
+                + nut
+        }
+    };
     if gauge > o.other_w - edge_b + 1e-9 {
         return Err(all(
             &format!(
@@ -2723,20 +2914,21 @@ fn bent_over(
     // of it over a point (x, y) of the plane (structure axes from the work
     // point) — down the leg onto the end's own plane where turned, else in
     // the flange's inner face.
-    let far_n = o.turn.as_ref().map_or(down, |t| t.n);
+    // (Question 66) A turned flat: `poly2` is along the plane's x and
+    // across the flat from the bend line.
+    let far_n = turned.as_ref().map_or(down, |f| f.n);
     let far_w = {
         let w = cross(x3, far_n);
         let w = scale(w, 1.0 / norm(w));
         if dot(w, y3) > 0.0 { scale(w, -1.0) } else { w }
     };
     let far_at = |q: [f64; 2]| -> [f64; 3] {
-        let p0 = add(add(heel, scale(x3, q[0])), scale(y3, q[1]));
-        match &o.turn {
-            None => add(p0, scale(down, t_a)),
-            Some(t) => {
-                let d = (t.at + dot(moved3, t.n) - dot(p0, t.n)) / dot(down, t.n);
-                add(p0, scale(down, d))
+        match &turned {
+            None => {
+                let p0 = add(add(heel, scale(x3, q[0])), scale(y3, q[1]));
+                add(p0, scale(down, t_a))
             }
+            Some(f) => f.face_at(q),
         }
     };
     // (O44 L34, [`LayoutSettings::solids_clear`]) The joint's steel in the
@@ -2895,24 +3087,11 @@ fn bent_over(
     // the flange's inner face beyond the other leg, its thickness towards
     // the flange's outer face) clear too.
     {
-        let frame_a: Frame3 = match &o.turn {
+        let frame_a: Frame3 = match &turned {
             None => (add(heel, scale(down, t_a)), scale(down, -1.0), heel, x3, y3),
-            Some(t) => {
+            Some(f) => {
                 let o3 = far_at([0.0, 0.0]);
-                (o3, scale(t.n, -1.0), o3, x3, far_w)
-            }
-        };
-        let poly2 = match &o.turn {
-            None => poly2.clone(),
-            Some(_) => {
-                let o3 = far_at([0.0, 0.0]);
-                poly2
-                    .iter()
-                    .map(|q| {
-                        let d = sub(far_at(*q), o3);
-                        [dot(d, x3), dot(d, far_w)]
-                    })
-                    .collect()
+                (o3, scale(f.n, -1.0), o3, x3, f.w)
             }
         };
         let slab = (FACE_TOUCH, (tp - FACE_TOUCH).max(2.0 * FACE_TOUCH));
@@ -2993,7 +3172,10 @@ fn bent_over(
             scale(down, s_top),
         ))
     };
-    let angle = 180.0 - angle_deg(down, far_w);
+    let angle = match &turned {
+        None => 180.0 - angle_deg(down, far_w),
+        Some(f) => f.angle,
+    };
     let bolt = match &x0.give {
         Some(b) => BoltArea {
             count: 2,
@@ -3131,6 +3313,10 @@ fn bent_over(
             ));
         }
     }
+    let moves = placed
+        .iter()
+        .filter_map(|p| turned_for(&strips[p.k]).map(|f| (p.k, f.moved())))
+        .collect();
     Ok(BentOver {
         flat,
         into,
@@ -3138,6 +3324,7 @@ fn bent_over(
         placed,
         left,
         solids,
+        moves,
     })
 }
 
@@ -5855,8 +6042,10 @@ fn plan_avoiding(
             // outer face (the first refusal said where this fails too).
             .or_else(|e| {
                 if off.is_some() && s.back_to_inner_face && no_gap {
-                    strip_with(j, a, host, s, edge, who, off, false, None, FLAT_OFF, true, false)
-                        .map_err(|_| e)
+                    strip_with(
+                        j, a, host, s, edge, who, off, false, None, FLAT_OFF, true, false,
+                    )
+                    .map_err(|_| e)
                 } else {
                     Err(e)
                 }
@@ -7984,11 +8173,14 @@ fn plan_avoiding(
         match got {
             Ok(mut b) => {
                 bent3.append(&mut b.solids);
-                // (O44 L34, question 59) The ends on a turned flat said.
+                // (O44 L34, questions 59 and 66) The ends on a turned flat
+                // said.
                 for p in &b.placed {
                     let x = &strips[p.k];
                     if let Some(t) = x.over.as_ref().and_then(|o| o.turn.as_ref()) {
-                        plan.notes.push(turned_over_note(x, t, b.bent.own.as_ref()));
+                        let moved = b.moves.get(&p.k).copied().unwrap_or(0.0);
+                        plan.notes
+                            .push(turned_over_note(x, t, b.bent.own.as_ref(), moved));
                     }
                 }
                 // (L34, decision 23) Thicker by the checks: said, marked as
@@ -9974,7 +10166,10 @@ fn strip_with(
         && s.bent_plates
         && host_angle.is_some()
         && tilt.is_some_and(|deg| deg <= TURNED_OVER_MAX)
-        && dot(nb, x3).abs() < TURNED_OVER_TWIST.to_radians().sin();
+        && dot(nb, x3).abs() < TURNED_OVER_TWIST.to_radians().sin()
+        // (Question 66) Its bolted leg within those few degrees of this
+        // flange (tried on the other flange too: not one square to it).
+        && dot(nb, f.out).abs() >= (TURNED_OVER_MAX + TURNED_OVER_TWIST).to_radians().cos();
     if leaves_over && !turned_over && (!s.bent_plates || tilt.is_some() || host_angle.is_none()) {
         return Err(format!(
             "on the inner face of {}'s flange it runs towards the angle's other leg (turn it, \
@@ -10263,13 +10458,15 @@ fn strip_with(
             } else {
                 Some("short")
             };
-            let nb = scale(f.across, -1.0);
-            let ob = dot(add(j.position, f.heel), nb);
+            // (Question 66: its own name — before, it hid the end's leg's
+            // normal `nb` from the turned flat below.)
+            let n_b = scale(f.across, -1.0);
+            let ob = dot(add(j.position, f.heel), n_b);
             Some(Over {
                 tp: s.plate_planned(g.t),
                 keep: edge_end(g.t),
                 other_w: other,
-                plane_b: (mm(nb[0]), mm(nb[1]), mm(nb[2]), mm(ob)),
+                plane_b: (mm(n_b[0]), mm(n_b[1]), mm(n_b[2]), mm(ob)),
                 down,
                 leg,
                 along_host: dot(x3, host.direction),
@@ -10308,13 +10505,15 @@ fn strip_with(
     };
     let lift = through.as_ref().map_or(0.0, |c| c.1);
     let off = off + lift;
+    // (Question 66) A turned flat: keyed by its normal and the flange's
+    // heel line it turns about (the ends turned alike share it).
     let turn_key = over.as_ref().and_then(|o| o.turn.as_ref()).map(|t| {
         let mm = |x: f64| (x * 1000.0).round() as i64;
         (
             mm(t.n[0]),
             mm(t.n[1]),
             mm(t.n[2]),
-            mm(t.at + dot(j.position, t.n)),
+            mm(dot(add(j.position, f.heel), t.n)),
         )
     });
     Ok(Strip {
@@ -11492,7 +11691,16 @@ fn cut_need_lap(
     // outer face, the plate and its bend.
     if let Some(o) = &x.over {
         let r = bend_radius_by(o.tp, s.bend_radius_ratio);
-        let (c, w) = over_cut(x, moved, over_steel(o.tp, s), o.tp + r + o.keep.0);
+        let (c, w) = match &o.turn {
+            // (O44 L34, question 66) On a turned flat: past its bend read
+            // across it.
+            Some(t) => {
+                let f = TurnedFlat::new(x, o, t, o.tp, [0.0; 3]);
+                let run = f.bend_run(r);
+                f.cut(x, moved, run + s.gap / 2.0, run + o.keep.0)
+            }
+            None => over_cut(x, moved, over_steel(o.tp, s), o.tp + r + o.keep.0),
+        };
         need = c;
         by = Some(w.to_owned());
     }
@@ -13918,5 +14126,76 @@ mod hold_clear_tests {
         );
         assert_eq!(on, off);
         assert!(on.plates.iter().any(|q| q.hold.is_some()));
+    }
+}
+
+#[cfg(test)]
+mod turned_flat_tests {
+    use super::{TurnedFlat, add, angle_deg, cross, dot, norm, scale, sub};
+
+    /// (O44 L34, question 66) The flat turned about J2b's bend line: not
+    /// turned it is J2b's far flat (the flange's inner face beyond the
+    /// other leg, s = y_bend − y, the bend's run tp/2 + r); turned by 8° its
+    /// bend is 82° or 98°, the end's points moved square onto it keep their
+    /// distance along it (s = (Q − B)·w), the move is how far the end's own
+    /// plane lies off the flat's face, and the bend runs (tp/2 + r)·tan of
+    /// half the bend's angle across the flat.
+    #[test]
+    fn the_turned_flat_reads_the_end_square_onto_it() {
+        // Plane axes: x along, y across the flange, down the other leg.
+        let (x3, y3, down) = ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]);
+        let (t_a, tp, r) = (0.010, 0.008, 0.016);
+        let flat = |deg: f64, at: f64| {
+            let a = f64::to_radians(deg);
+            // The end's normal: `down` turned about x3.
+            let n = [0.0, a.sin(), a.cos()];
+            let b0 = add(scale(y3, -tp / 2.0), scale(down, t_a - tp / 2.0));
+            let w = cross(x3, n);
+            let w = scale(w, 1.0 / norm(w));
+            let w = if dot(w, y3) > 0.0 { scale(w, -1.0) } else { w };
+            TurnedFlat {
+                b0,
+                x3,
+                w,
+                n,
+                tp,
+                angle: 180.0 - angle_deg(down, w),
+                heel: [0.0; 3],
+                y3,
+                down,
+                at,
+            }
+        };
+        // Not turned, the end on the flange's inner face (t_a down).
+        let f0 = flat(0.0, t_a);
+        assert!((f0.angle - 90.0).abs() < 1e-9);
+        for q in [[0.03, -0.05], [-0.02, -0.12]] {
+            assert!((f0.s_of(q) - (-tp / 2.0 - q[1])).abs() < 1e-12);
+            let p = f0.face_at([q[0], f0.s_of(q)]);
+            assert!((p[0] - q[0]).abs() < 1e-12 && (p[1] - q[1]).abs() < 1e-12);
+            assert!((p[2] - t_a).abs() < 1e-12);
+        }
+        assert!((f0.bend_run(r) - (tp / 2.0 + r)).abs() < 1e-12);
+        assert!(f0.moved().abs() < 1e-12);
+        // Turned by 8°: the end's own plane through its heel 50 mm across
+        // the flange on its inner face.
+        let n8 = flat(8.0, 0.0).n;
+        let f8 = flat(8.0, dot([0.0, 0.05, t_a], n8));
+        assert!(
+            (f8.angle - 82.0).abs() < 1e-9 || (f8.angle - 98.0).abs() < 1e-9,
+            "{}",
+            f8.angle
+        );
+        let q = [0.03, -0.09];
+        let s = f8.s_of(q);
+        let drawn = f8.drawn(q);
+        let on = f8.face_at([q[0], s]);
+        // Moved square: along the flat's normal only, by the move said.
+        let d = sub(on, drawn);
+        assert!((norm(d) - dot(d, f8.n).abs()).abs() < 1e-12);
+        assert!((dot(d, f8.n) - f8.moved()).abs() < 1e-12);
+        assert!(f8.moved().abs() > 0.001);
+        let half = (f8.angle.to_radians() / 2.0).tan();
+        assert!((f8.bend_run(r) - (tp / 2.0 + r) * half).abs() < 1e-12);
     }
 }

@@ -9617,6 +9617,98 @@ an end the turned flat takes is then refused with the bent plate's words
 instead of at once — the run's turns and rounds then go another way at
 that joint and at the joints of the members they turn.
 
+### The far flat turned about the bent plate's own bend line (question 66)
+
+**Decision (2026-12-08):** "go ahead with recommendations" — built behind
+question 59's setting, off by default, measured; on by default only if no
+whole joint is lost and the time stays within a tenth. Built 2026-12-08,
+in active development, not approved yet;
+`LayoutSettings::tilted_over_heel`, **off**;
+`ohl-structure-layout run --tilted-over-heel` turns it on.
+
+**The rule.** The bent plate keeps J2b's bend line — where its two flats'
+middle planes meet when bent at the right angle: half the plate beyond the
+other leg's outer face, the flange's thickness less half the plate down
+that leg — and its far flat is turned about it by the end's few degrees,
+so that it lies parallel to the end's own plane (the end's bolted leg's
+plane, the twist of at most 1° about the member it bolts onto taken out).
+The end is **moved square onto the flat** from where it is drawn — along
+the flat's normal, as the joint details draw every end on a plate standing
+within about 10° of square to the flat one — so each of its points keeps
+its distance along the flat from the bend line: *s* = (*Q* − *B*)·*w*, *Q*
+the point as drawn, *B* the bend line, *w* across the flat away from the
+other leg. Its pull-back is read in *s*: its leg's edges past where the
+bend's inside radius meets the flat by half the gap, its bolts by their
+edge distance, the bend running (*t*ₚ/2 + *r*)·tan(*φ*/2) from the bend
+line across the flat (*φ* the bend's angle, 90° and the end's few degrees
+either way; at the right angle *t*ₚ/2 + *r*, J2b's). The flat's outline
+is drawn round the bolts as they lie on it (each end's and edge distance
+read on the flange's plane and lifted onto the end's plane: never
+shorter). The holding bolts on the other leg keep J2b's gauge, and more
+where the bend asks it: their nut past where the bend's inside radius
+meets the flat on the leg, and — the far flat turned towards the nut —
+past that flat's face over the bolt's length beyond the plate. The flat
+on the other leg may be a plate already laid out there with bolts of its
+own: the bent plate's holding bolts (as many as the bolts of the ends on
+both flats) take their place. Ends turned alike on one flange share one
+flat. The turned flat is tried last (above).
+
+Each such end is said **NOT ON THE SAFE SIDE**, in two parts — *left
+out:* (1) the twist its leg keeps against the flat (at most 1°), pulled
+out by its bolts, and the stress that locks into the end, its bolts and
+the plate; (2) the move square onto the flat (said in millimetres): the
+end's line lies that much across its own plane from where the analysis
+has it, a framing eccentricity, in the analysis and in the codes' rules
+for angles bolted by one leg; *why it can be unsafe:* the locked-in
+stress adds to the end's own at its bolts, and the eccentricity's bending
+in the end and in the member it bolts onto is not checked; *what makes it
+safe:* a twist within the flatness every end is bolted flat with, and the
+joint checked with its eccentricities (calculation level 4, the joint
+details on), else the end laid out by hand. The bend's angle is written in
+`[plate.bend]` and the far flat's outline as every flat's: no file format
+change; the plate's drawing, bill of materials and checks read the bend
+as written.
+
+**Found on the way:** question 59's first form took the far flat's normal
+from the other leg's outer face instead of the end's bolted leg (a name
+used twice in the program): its flat was never turned by the end's
+degrees, which is why its plane so often passed above the angle's corner.
+Fixed here.
+
+**Measured** on the eight private towers (6 852 joints, one-case load
+tables) against the defaults, the two runs side by side tower by tower in
+one sitting (the defaults' 24 files the same byte for byte as before):
+
+| | defaults | with the turned flat |
+|---|---|---|
+| joints whole | 4 135 | 4 175 (45 gained, **5 lost**) |
+| joints better / worse | | 187 / 25 |
+| joints written | 5 981 | 6 082 |
+| ends laid out | 14 604 | 14 817 |
+| plates (bent; with bolts of their own) | 6 483 (900; 5 552) | 6 830 (1 093; 5 703) |
+| clashes left after writing | 351 at 153 joints | 395 at 164 joints |
+| processor time | 2 600 s | 2 691 s (3.5 % more) |
+
+234 ends are laid out on a turned flat at 177 joints, 47 of them whole;
+their few degrees 2 to 9°, the bend 88 to 99°; moved square onto the flat
+by 1 mm (median), at most 12 mm for nine in ten, 57 mm at most. Every
+joint gained has an end on a turned flat. The 44 more clashes left all
+stand at 11 joints with such an end, not whole before either: two ends
+moved square onto their flats run into each other (the plan reads the
+ends where they are drawn, not moved). **The 5 joints lost** are
+knock-ons of the run's turns: at three (one joint on three towers) the
+run turns a member half a turn so that its other end lays out one more
+end there on a turned flat (that joint still not whole), and at this
+joint the member is then left; at two (a joint and its mirror image) a
+member whose other end now lies on a turned flat runs 1 mm into a nut
+here. The run weighs a turn by the ends it lays out, not by whole joints.
+The structure checks of the towers as laid out (ASCE 10-97) run on the
+new files with no error.
+
+**Result: off by default** — 5 whole joints lost (open question 67: a run
+guard for the turned flat, as for the seat on the inner face, and the
+plan reading the ends moved square onto the flat).
+
 ## The clash check
 
 Every solid at a joint — each member's steel as placed from its cut to
