@@ -22,6 +22,11 @@
 //!   its structure types and their models, the conditions' weather and the
 //!   calculation level ([`Model::want_own`]). Then solved again when shown;
 //!   meanwhile the sections are drawn dashed red as solved before, said.
+//!   Until it is first solved (about a minute on a long line), or when
+//!   that failed, its sections are drawn in the cases shown for the whole
+//!   line ([`Model::own_stand_in`]); the status bar says it is being
+//!   solved, for how long, and then in how long and with how many
+//!   sections not solved, or why not ([`solving_said`], [`arrived_said`]).
 //! - **Drawn** by the per-section view (View › Display weather cases ›
 //!   Each section's own case): every section with conditions of its own
 //!   from this one solve ([`OWN_CASE`] among a section's cases,
@@ -155,6 +160,19 @@ impl Model {
         let c = crate::structure_reference::conditions(self);
         let name = c.own.get(section)?;
         c.weather.into_iter().find(|w| w.name == *name)
+    }
+
+    /// Whether the sections of the case "Each section's own case" are
+    /// drawn in the cases shown for the whole line instead (as before it
+    /// was applied): it is shown and has nothing to draw yet — its first
+    /// solve under way (on a real line of 589 sections about a minute,
+    /// 2026-12-09: no wire was drawn meanwhile), or failed with no solve
+    /// before. Solved again, it is drawn dashed red as solved before
+    /// instead. Said in the 3D view ([`stand_in_note`]) and the status bar.
+    pub fn own_stand_in(&self) -> bool {
+        self.cases_shown == crate::model::CasesShown::PerSection
+            && !self.own.solved.ready
+            && self.own.solved.last_solved.is_empty()
     }
 
     /// Whether section `section` is drawn from the case "Each section's
@@ -391,17 +409,16 @@ pub fn status(model: &Model) -> String {
     }
     if let Some(t) = own.solving_for() {
         return format!(
-            "being solved… {:.0} s{}",
+            "being solved… {:.0} s ({})",
             t.as_secs_f64(),
-            if own.solved.last_solved.is_empty() {
-                ""
-            } else {
-                " (meanwhile drawn dashed red as solved before)"
-            }
+            meanwhile(model)
         );
     }
     if let Some(e) = &own.error {
-        return format!("not solved: {e}");
+        return match stand_in_note(model) {
+            Some(n) => format!("not solved: {e}; {n}"),
+            None => format!("not solved: {e}"),
+        };
     }
     if own.solved.ready && model.own_solve().is_some() {
         let failed = own.solved.unsolved.len();
@@ -420,6 +437,77 @@ pub fn status(model: &Model) -> String {
         return "solved before, out of date: solved again".to_owned();
     }
     "not solved yet: being started".to_owned()
+}
+
+/// The names of the cases its sections are drawn in while it has nothing
+/// to draw ([`Model::own_stand_in`]): the cases shown for the whole line,
+/// quoted.
+pub fn stand_in_names(model: &Model) -> String {
+    let case = model.line_case().unwrap_or(0);
+    model
+        .shown(case)
+        .iter()
+        .map(|k| format!("\"{}\"", model.case_name(*k)))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// What is drawn while it has nothing to draw yet ([`Model::own_stand_in`]):
+/// "drawn in "everyday" until each section's own case is solved"; none
+/// when it is drawn (solved, or as solved before).
+pub fn stand_in_note(model: &Model) -> Option<String> {
+    model.own_stand_in().then(|| {
+        format!(
+            "its sections drawn in {} until each section's own case is solved",
+            stand_in_names(model)
+        )
+    })
+}
+
+/// What is drawn while it is solved: the cases shown for the whole line
+/// (its first solve), else its sections dashed red as solved before.
+fn meanwhile(model: &Model) -> String {
+    stand_in_note(model).unwrap_or_else(|| "meanwhile drawn dashed red as solved before".into())
+}
+
+/// What the status bar says while it is solved: its name and running
+/// time, and what is drawn meanwhile; none when no solve is under way.
+pub fn solving_said(model: &Model) -> Option<String> {
+    model.own.solving_for().map(|t| {
+        format!(
+            "\"{OWN_CASE_NAME}\" {:.0} s ({})",
+            t.as_secs_f64(),
+            meanwhile(model)
+        )
+    })
+}
+
+/// What the status bar says when its solve arrived ([`Model::poll_own`]):
+/// solved in how long, with how many sections not solved; or not solved
+/// and why (an error).
+pub fn arrived_said(model: &Model) -> (String, bool) {
+    let own = &model.own;
+    if let Some(e) = &own.error {
+        let drawn = stand_in_note(model)
+            .unwrap_or_else(|| "its sections drawn dashed red as solved before".into());
+        return (
+            format!("\"{OWN_CASE_NAME}\" not solved: {e}; {drawn}"),
+            true,
+        );
+    }
+    let sections = model.line.sections.len();
+    let failed = own.solved.unsolved.len();
+    let text = format!(
+        "solved: \"{OWN_CASE_NAME}\" in {:.1} s, {} of {sections} sections{}",
+        own.seconds,
+        sections.saturating_sub(failed),
+        if failed == 0 {
+            String::new()
+        } else {
+            format!("; {failed} not solved, drawn dashed red (Properties of a span says why)")
+        }
+    );
+    (text, false)
 }
 
 /// The solution drawn of a reference solve with each section in its own
@@ -466,9 +554,11 @@ pub const HELP: &str = "Each section's own case (Sections table): one case in wh
     structures is chosen in Line › Criteria › Calculation options; a rigid line is solved at \
     level 3, as the reference state): the coupled solve of the reference state of the same \
     name, so a structure between a section at 26 °C and one at 33 °C deflects under both. \
-    Solved in the background when shown, and kept until a section's display setting, the \
-    line, its wires, its structures or a case's weather changes; meanwhile the sections are \
-    drawn dashed red as solved before. Time: one structures' setup and one coupled solve — \
+    Solved in the background when shown (Apply): until it is first solved its sections are \
+    drawn in the cases shown for the whole line, the status bar showing its progress and \
+    then its result. Kept until a section's display setting, the line, its wires, its \
+    structures or a case's weather changes; while solved again the sections are drawn dashed \
+    red as solved before. Time: one structures' setup and one coupled solve — \
     on the example line about 0.6 s, as long as one weather case; on a real line of 85 \
     structures and 589 sections in 117 conditions about 72 s at level 4 (setup 13 s, the \
     coupled solve 58 s): more different conditions add no solve. Solve and keep (Calculation options, reference \"Each \
