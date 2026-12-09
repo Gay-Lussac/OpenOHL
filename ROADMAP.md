@@ -10773,6 +10773,9 @@ in active development, not approved yet).
   never disconnected; an edit naming a plugin outside the set refused for
   everyone; an offline working set's return refused when worked on with
   other plugins. [User guide](docs/user-guide/server.md#the-plugin-set).
+- [x] *2026-12-09 (question 1, decided as recommended):* `ohl network
+  offline-bundle` records the installed plugins the set requires before
+  writing the bundle, as OHL-Design does.
 - [ ] **Later, its own plan first** (not built): plugins run on the server
   — sandboxed, installed by an admin — so that a network's computations
   can run there with the set's plugins.

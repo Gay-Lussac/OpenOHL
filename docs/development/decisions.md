@@ -63,6 +63,14 @@ of Parts A, B and C).
     *Built 2026-12-09:* File › Export › The line… names in its message
     every section a solved weather case holds no wires for
     (*; without their wires (not solved): weather case "…": S2*).
+  - **The command line's offline bundle** (the plugin set's question 1;
+    roadmap O17). *Built 2026-12-09:* `ohl network offline-bundle`
+    records in the offline working set the installed plugins its plugin
+    set requires before writing the bundle, as OHL-Design does (the
+    user's plugin folder and the folders added in the plugin manager,
+    without those turned off, with a problem or not allowed to run);
+    before, it recorded nothing and the file had to be opened in
+    OHL-Design once.
 
 ## 2026-12-09 (decided: the member sizer's questions 11 and 12 and stage 1c's question 6, each as recommended; O49)
 

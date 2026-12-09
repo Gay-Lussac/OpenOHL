@@ -295,8 +295,10 @@ when it was worked on with other plugins (another version or build of
 one of the set's) — and, on the safe side, when it does not record one
 of the set's plugins (a file never opened in OHL-Design with it: not
 known what it was worked on with). The command line's `ohl network offline-bundle`
-records nothing itself: open the file in OHL-Design once before making
-the bundle, or make it there.
+records the plugins installed for the applications first, as OHL-Design
+does (2026-12-09; before, it recorded nothing and the file had to be
+opened in OHL-Design once): the user's plugin folder and the folders
+added in the plugin manager, without those turned off there.
 
 **What it is not:** a check that honest programs agree, not a lock
 against a modified program (a client could report what it does not
