@@ -27,6 +27,11 @@ of Parts A, B and C).
   written. With the turned flat on, against the defaults: joints whole
   4 135 → 4 188 (53 gained, none lost), 166 joints better and 10 worse,
   processor time 8.1 % more; 60 turns weighed, 4 taken back.
+  **`tilted_over_heel` on by default, 2026-12-09** (in active
+  development, not approved yet; `--no-tilted-over-heel` gives the run
+  before): no joint whole lost against the earlier defaults, processor
+  time 7.1 % more in a second sitting (8.1 % in the first) — within a
+  tenth, so question 63's rule is met and the turned flat is on.
 
 ## 2026-12-09 (decided: the member sizer's questions 11 and 12 and stage 1c's question 6, each as recommended; O49)
 

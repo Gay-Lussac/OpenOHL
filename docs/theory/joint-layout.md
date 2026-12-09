@@ -9509,8 +9509,9 @@ tenth. Each seated end keeps its NOT ON THE SAFE SIDE note (above).
 part 30" — built behind its own setting, off by default, and measured;
 turned on only with no whole joint lost and within the speed rule. Built
 2026-12-08, in active development, not approved yet;
-`LayoutSettings::tilted_over_heel`, **off**;
-`ohl-structure-layout run --tilted-over-heel` turns it on.
+`LayoutSettings::tilted_over_heel`, **off** when built — **on by default
+since 2026-12-09** ([question 68](#the-turned-flat-on-by-default-question-68));
+`ohl-structure-layout run --no-tilted-over-heel` gives the run before.
 
 **The rule.** An end on a flange's inner face running towards the
 angle's other leg goes onto a plate bent round that leg
@@ -9623,8 +9624,9 @@ that joint and at the joints of the members they turn.
 question 59's setting, off by default, measured; on by default only if no
 whole joint is lost and the time stays within a tenth. Built 2026-12-08,
 in active development, not approved yet;
-`LayoutSettings::tilted_over_heel`, **off**;
-`ohl-structure-layout run --tilted-over-heel` turns it on.
+`LayoutSettings::tilted_over_heel`, **off** when built — **on by default
+since 2026-12-09** ([question 68](#the-turned-flat-on-by-default-question-68));
+`ohl-structure-layout run --no-tilted-over-heel` gives the run before.
 
 **The rule.** The bent plate keeps J2b's bend line — where its two flats'
 middle planes meet when bent at the right angle: half the plate beyond the
@@ -9718,8 +9720,9 @@ the move bounded (below), the run's turn weighing looked at, and the
 turned flat measured again for the default. Built 2026-12-09, in active
 development, not approved yet; `LayoutSettings::turned_weighed` and
 `LayoutSettings::turned_solids`, both **on**, acting only with
-`LayoutSettings::tilted_over_heel` (off by default — the defaults' files
-the same byte for byte); `ohl-structure-layout run --turned-unweighed`
+`LayoutSettings::tilted_over_heel` (off by default when built — the
+defaults' files the same byte for byte; on by default since
+[question 68](#the-turned-flat-on-by-default-question-68)); `ohl-structure-layout run --turned-unweighed`
 leaves the guard out, `--turned-read-drawn` reads the ends where they are
 drawn.
 
@@ -9845,7 +9848,8 @@ only with no whole joint lost and within a tenth of the time).
 
 *The decision of 2026-12-09; built, in active development (not approved
 yet); `LayoutSettings::turned_whole_first`, **on**, acting only with
-`tilted_over_heel` (the defaults' files the same byte for byte);
+`tilted_over_heel` (when built the defaults' files the same byte for
+byte; the turned flat is on by default since the measurement below);
 `ohl-structure-layout run --turned-turns-by-ends` leaves it out.*
 
 **What it is.** The run keeps a member's turn where an end of the member
@@ -9895,6 +9899,31 @@ joints lost before are whole again; nothing else changed. The time is the
 run made once more on every tower where such a turn is found (3.6 % more
 than the turned flat without the rule), most of it where nothing is taken
 back.
+
+### The turned flat on by default (question 68)
+
+With the run's guard, the ends read where moved, the move's bound and the
+turns weighed by whole joints first, the turned flat
+(`LayoutSettings::tilted_over_heel`) meets question 63's rule: against the
+defaults no joint whole is lost and the processor time stays within a
+tenth. It is **on by default since 2026-12-09**;
+`ohl-structure-layout run --no-tilted-over-heel` gives the run before.
+Measured twice on the eight private towers, each time the two runs tower
+by tower in one sitting:
+
+| sitting | joints whole | gained / lost | better / worse | ends on a turned flat | processor time |
+|---|---|---|---|---|---|
+| first (the table above) | 4 135 → 4 188 | 53 / 0 | 166 / 10 | as above | 8.1 % more |
+| second (the new default against the turned flat off) | 4 135 → 4 188 | 53 / 0 | 166 / 10 | the same files | 7.1 % more |
+
+The second sitting's files are those of the first byte for byte (the new
+default's and those with the turned flat off, which are the earlier
+defaults'). The time differs from tower to tower by more than the whole
+(one tower 19 % more, another 9 % less): the tenth is met in the sum, not
+on every tower. Each end on a turned flat is said NOT ON THE SAFE SIDE in
+its joint's notes (the twist left between its leg and the flat, at most
+1°, and the move square onto the flat, at most 10 mm, as a framing
+eccentricity; what makes it safe is said there).
 
 ## A bigger member where a joint needs room
 
