@@ -146,6 +146,7 @@ as [Edit on a string](tools-general.md#edit-on-a-string).
 | **Max swing [°]** | ° | not given (its assembly's, dimmed) | 0 – 180 | The swing from straight down it may take, any direction: checked by **Checks › [String checks](string-checks.md)** ([theory](../theory/string-checks.md#swing)). |
 | **Max across [°]** | ° | not given (its assembly's, dimmed) | 0 – 180 | The swing across the line, either side: checked by String checks. |
 | **Max along [°]** | ° | not given (its assembly's, dimmed) | 0 – 180 | The swing along the line, either way: checked by String checks. |
+| **Ratings** | — | not stated, read as failing loads (the kind it takes with its assembly's ratings, dimmed) | failing load, design value | What its Max load and Compression (a post's cantilever too) are (2026-12-09; before, only in the Insulator assemblies table and the editors): a **failing load** is divided by the rule's strength factor in [String checks](string-checks.md#what-is-assumed), a **design value** compared as given. Where it takes ratings of its own and of its assembly, String checks takes the two kinds together: a design value only where every rating taken says so ([theory](../theory/string-checks.md#load)). Only the kind changes: a failing load without a strength factor is said in the check's results. |
 | **Sections** | — | — | derived | The sections through its wire points. |
 | **Description** | — | none | free text | |
 
@@ -164,11 +165,11 @@ assemblies](structure-library.md#insulator-assemblies-ohli) and [Library
 labels](structure-library.md#library-labels-every-string-in-the-library).
 **String builder…** above the table opens the [String
 builder](string-builder.md) on an assembly (its shapes with a preview).
-
 The same assemblies file by file, with their volumes, are edited in the
 [Insulator assemblies library](library-editors.md#the-insulator-assemblies-library)
 (one name for both since 2026-12-09; before, *String library table* and
 *Insulators library*).
+
 ![The Insulator assemblies table: label, name, kind, length, weight, wind area, stiffness, half width and the limits of each assembly](../images/tables/insulators.png)
 
 | Column | Unit | Empty | Allowed | What it holds — and what changes |

@@ -117,6 +117,15 @@ pub(super) fn choices(
             false,
         ),
         (TableKind::Strings, "clamp") => (vec!["suspension".into(), "strain".into()], false),
+        (TableKind::Strings | TableKind::Insulators, "ratings") => (
+            with_none(
+                ohl_structures::RatingKind::ALL
+                    .iter()
+                    .map(|k| k.as_str().replace('_', " "))
+                    .collect(),
+            ),
+            false,
+        ),
         (TableKind::Jumpers, "rigid") => (vec!["no".into(), "yes".into()], false),
         (TableKind::ConductorPaths, "starts") => (circuit_ends(cells), true),
         (TableKind::Circuits, "system") => (
