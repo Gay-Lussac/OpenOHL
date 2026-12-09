@@ -205,7 +205,8 @@ circuit's name; **earth wires** are only the sections with no system on
 their whole conductor path (earthed), and take the template's
 earth-wire case. **Decision (2026-12-07):** "go ahead with
 recommendations" — before, every section without a system was an earth
-wire here.
+wire here. The sheet's `sag` and `stringing` bands key their lines
+the same (2026-12-09; before, a branch's line there read *earth wires*).
 
 <a id="plan-submission"></a>
 **Plan submission: the top wires at their least sag, the others at their

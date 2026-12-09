@@ -1481,9 +1481,11 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   **Left:** the preset on the command line (a template's `[cases]`
   value); question 30 (the paper sizes' sources, ISO 216 and ISO 5457,
   to add to the reference library; **Decision (2026-12-08):** "keep as
-  is, I'll give the documents later"); the sheet's sag and stringing bands
-  still name a branch's wires by its system, else as earth wires (to
-  follow the same key).
+  is, I'll give the documents later"). *Done 2026-12-09 (fix round 6,
+  question 1, decided as recommended):* the sheet's sag and stringing
+  bands key a branch by its circuit's name, as the weather cases per
+  circuit do (one rule, `ohl_drawing::circuit_keys`); only real earth
+  wires as earth wires.
 - **U18. Project, file and version windows' points of the help review**
   (questions D7-1 to D7-3 of batch D7; decided 2026-12-07 as
   recommended). *Done 2026-12-08 (built, in active development, not
@@ -1495,7 +1497,9 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   shows each entry's project line, Reverse greyed out on another line's
   entries with why. *Also (2026-12-08):* the window's ✕ goes the way of
   File › Quit, asking about unsaved changes (before, only while
-  hosting).
+  hosting). *Done 2026-12-09 (fix round 6, question 4, decided as
+  recommended):* the export's message names every section a solved
+  weather case holds no wires for.
 - **U19. The complete manual** (the help review; Decision (2026-12-06):
   "a complete manual of the software in the end so that people can use
   it"). The batches D1–D7, S1–S2 and V1 brought every window's page to
