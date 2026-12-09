@@ -8,6 +8,36 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-08 (decided: the joint layout's open question 66, as recommended; L34)
+
+- **Decision (2026-12-08):** "go ahead with recommendations" — open
+  question 66 as recommended: question 59's 6 lost joints traced first;
+  then the bent plate's far flat turned about the plate's own bend line
+  (where its middle planes meet bent at the right angle) instead of the
+  end's drawn plane, the end moved square onto it as the joint details
+  already do within 10°, its bolts by their distances along the flat, the
+  flat on the other leg merged into a plate already on that face, the
+  turn words kept in the refusals; behind the same setting
+  (`LayoutSettings::tilted_over_heel`), off by default, measured; on by
+  default only if no whole joint is lost and the time stays within a tenth
+  (the rule of question 63). **Traced and fixed 2026-12-08** (in active
+  development, not approved yet; no file format change): the inner face
+  took an end the other flange lays out on a plate bent by its few
+  degrees (question 60) — the turned flat is now tried last. Measured on
+  the eight private towers with the setting on: joints whole 4 135 →
+  4 135 (none lost), 30 joints better and 6 worse, processor time 3.2 %
+  less.
+  **Built 2026-12-08** (in active development, not approved yet; no file
+  format change): the far flat turned about J2b's bend line, the end moved
+  square onto it, each such end NOT ON THE SAFE SIDE for the twist and
+  for the move (a framing eccentricity); the first form's flat normal,
+  taken from the other leg's face, fixed. Measured on the eight private
+  towers against the defaults in one sitting: joints whole 4 135 → 4 175
+  (45 gained, 5 lost), 187 joints better and 25 worse, 234 ends on a
+  turned flat, processor time 3.5 % more — a whole joint is lost:
+  `tilted_over_heel` **stays off** (open question 67: a run guard for the
+  turned flat).
+
 ## 2026-12-08 (decided: the joint layout's open question 65, as recommended; L34)
 
 - **Decision (2026-12-08):** "go ahead with recommendations" — open
