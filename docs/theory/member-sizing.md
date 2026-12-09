@@ -629,12 +629,12 @@ library, their load tables and bolts, the layout's defaults of that day;
 four layout threads, two for the solves; against the same tools run by
 hand — the sizer, then Lay out joints on its file):
 
-| Start | Run | Joints whole | Member steel | Processor time |
+| Start | Run | Joints whole (of those the layout can lay out) | Member steel | Processor time |
 |---|---|---|---|---|
 | real sections (level 3) | by hand | 556 of 6 551 (8.5 %) | 135.8 t | 3 140 s |
 | real sections (level 3) | level 2 to 4, 3 rounds | 881 (13.4 %) | 221.3 t | 13 185 s |
-| outlines, groups proposed | by hand | 510 of 6 852 (7.4 %) | 132.4 t | 4 158 s |
-| outlines, groups proposed | level 2 to 4, 3 rounds | 694 (10.1 %) | 198.4 t | 12 862 s |
+| outlines, groups proposed | by hand | 510 of 6 691 (7.6 %) | 132.4 t | 4 158 s |
+| outlines, groups proposed | level 2 to 4, 3 rounds | 694 (10.4 %) | 198.4 t | 12 862 s |
 
 The loop's first round is the run by hand on every tower (the same
 joints whole, the same steel). Every round's members are the sizer's at

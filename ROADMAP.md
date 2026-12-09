@@ -9325,7 +9325,7 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
   every tower): from the real sections 556 → 881 joints whole of 6 551
   (8.5 → 13.4 %), member steel 135.8 → 221.3 t (+63 %), processor time
   3 140 → 13 185 s, every tower's best round its last; from the outlines
-  (groups proposed) 510 → 694 joints whole of 6 852 (7.4 → 10.1 %),
+  (groups proposed) 510 → 694 joints whole of 6 691 (7.6 → 10.4 %),
   132.4 → 198.4 t (+50 %), 4 158 → 12 862 s — five towers gained, one
   lost after its first round (kept, said), two ended after it (the sizing
   with the floors did not solve: open question 23). The estimate's rates
