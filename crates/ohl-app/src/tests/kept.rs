@@ -174,8 +174,11 @@ fn shapes_shown_are_those_found_before() {
     m.cases_shown = model::CasesShown::PerSection;
     m.display_at(&id, &[windy]);
     // (Its first display case is its own conditions: drawn from the case
-    // "Each section's own case", not solved here — none of its shapes
-    // until it is; decided 2026-12-06.)
+    // "Each section's own case" (decided 2026-12-06) — until that is first
+    // solved, in the cases shown for the line (2026-12-09); solved here
+    // without shapes, none of its shapes.)
+    assert_eq!(same(&m, 0, "a section's own case, not solved yet"), 3 * one);
+    m.own.solved.ready = true;
     assert_eq!(same(&m, 0, "a section's own case"), 3 * one - 3);
     // A section not solved in a case, the shapes in another order than
     // the sections: left out there, as before.
