@@ -632,7 +632,7 @@ checked by the rights' one function; every change and refusal audited.
 No schema change; the desktop `.ohl` format unchanged. Reviewed:
 [the security review](../development/server-security-review.md#the-admin-messages-of-stages-c-to-f-2026-11-28).
 
-### One country-wide model (plan of 2026-12-09, not built)
+### One country-wide model (plan of 2026-12-09, approved, not built yet)
 
 **Decision (2026-12-09):** "yes write the plan for one country-wide
 model". The models of this record are one per line (decided 2026-11-25:
@@ -646,11 +646,19 @@ tower on several routes one object, twins merged with confirmation,
 exports of chosen routes with the routes they meet (a perimeter of at
 least 100 m and one full section), the memory held today and a model
 bigger than memory as an option, and the migration of a network of one
-model per line. It is in the roadmap, O17, *One country-wide model (plan
-2026-12-09)*, with its phases and open questions; the
-[decision log](../development/decisions.md#2026-12-09-decided-to-plan-one-country-wide-model-o17)
-records it. **Until it is approved, one model per line stands** and this
-record is unchanged.
+model per line; revised again with the answers on its questions
+(parameters per route; a section on two routes on the safe side by
+default; exported files coming back as new branches, one per project
+line; every route of a desktop file on its own parameters, a format step,
+with network-enforced libraries and weather cases; one plugin set;
+memory measured first) and **approved the same day** — **Decision
+(2026-12-09):** "yes for the other questions and go ahead". It is in the
+roadmap, O17, *One country-wide model*, with its phases (built in order,
+C1's measurements first) and its new questions; the
+[decision log](../development/decisions.md#2026-12-09-decided-the-plan-for-one-country-wide-model-approved-o17)
+records it. **It replaces one model per line** (the desktop keeps *Join
+routes from another project…*); this record is amended as its phases
+are built.
 
 ### Measured first
 
