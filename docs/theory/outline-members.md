@@ -161,13 +161,31 @@ family does, the heaviest, said. The structure is then solved as its
 file says (second order by default). **Where it does not solve** — a
 joint's buckling mode that members stiffer in bending would hold —, the
 groups of the members the solver names (in compression at the joint
-moving most, straining most in the mode; else those meeting at the
-joints it moves most) start **two sections up** in their family, and it
-is solved again, at most 12 times (the program's bound); where the
-solver names no group that can still go up, every group starts heavier
-(the share halved). Said in the notes and on each group. Not solving
-even then, the creation stops with the solver's words (the outline's
-bracing, not its sections, is the question).
+moving most, straining most in the mode) **and of every member meeting
+at the joints it moves most** start **two sections up** in their family
+at once (O49 question 19, Decision (2026-12-09); before, the named
+members' groups alone, else those around), and it is solved again, at
+most 12 times (the program's bound); where no such group can still go
+up, every group starts heavier (the share halved). Said in the notes and
+on each group, and each try with the solver's words while it runs
+(`--heavier-named-only` gives the rule before). Not solving even then,
+the creation stops with the solver's words (the outline's bracing, not
+its sections, is the question).
+
+*Measured (question 19, 2026-12-09, the eight private towers, the graded
+library):* only one tower's first choice does not solve. With the groups
+dropped (proposed) the named members' groups already were those around
+(13 groups in one try): the written files are byte for byte the rule
+before. With the tower's own groups kept it still does not solve: twelve
+tries of 7 to 18 groups each (6 to 9 before), the mode moving between
+two joints held in one plane — a crossarm tip whose four arm members
+and the insulator's hanger all lie in one horizontal plane, and the
+top of the peak — at compressions of 2 to 4 kN, far below the members'
+own buckling loads: making the groups there heavier moved the mode from
+one joint to the other without removing either (the mode is the joints'
+holding, not the members' size). Refused, said, as before (57 s of
+processor time either way); the outline's bracing there is the
+designer's (open question 25, roadmap O49).
 
 Members of a group in which other members have a section given by hand
 take that section (the most used one of the group): a group has one
