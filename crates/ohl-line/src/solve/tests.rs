@@ -1646,3 +1646,120 @@ fn creep_and_load_stretch_a_nonlinear_cable() {
         assert!((m - c.max(l)).abs() < 1e-9, "max sag {m} of {c}, {l}");
     }
 }
+
+/// A section of one short span between two strain assemblies (weights
+/// estimated), T2 moved to `length` m from T1 and `rise` m up, sagged at
+/// `tension` N.
+fn short_strain_span(length: f64, rise: f64, tension: f64) -> Line {
+    let mut line = crate::tests::example();
+    let shift = [310.0 - length, 0.0, -rise];
+    let moved = |p: &mut [f64; 3]| {
+        for k in 0..3 {
+            p[k] -= shift[k];
+        }
+    };
+    let st = line.structures.iter_mut().find(|s| s.id == "T2").unwrap();
+    moved(&mut st.position);
+    for p in &mut st.points {
+        moved(&mut p.position);
+    }
+    for w in &mut st.wires {
+        moved(&mut w.position);
+    }
+    // Strain strings given as geometry only (their weight estimated), the
+    // wire points 1 m below their tops and 3 m towards the span.
+    for (id, ahead) in [("T1", 1.0), ("T2", -1.0)] {
+        let st = line.structures.iter_mut().find(|s| s.id == id).unwrap();
+        let top = st.points.iter().find(|p| p.label == "A1").unwrap().position;
+        st.wires
+            .iter_mut()
+            .find(|w| w.label == "W1")
+            .unwrap()
+            .position = [top[0] + 3.0 * ahead, top[1], top[2] - 1.0];
+        for x in st.strings.iter_mut().filter(|x| x.wire == "W1") {
+            x.length = 0.0;
+            x.weight = 0.0;
+        }
+    }
+    line.place_strings().unwrap();
+    let s1 = line.sections.iter_mut().find(|s| s.id == "S1").unwrap();
+    s1.points.truncate(2);
+    s1.stringing = Stringing::Tension {
+        horizontal_tension: tension,
+        temperature: 15.0,
+        condition: Default::default(),
+    };
+    line.sections.retain(|s| s.id == "S1");
+    line.jumpers.clear();
+    line
+}
+
+/// A single short steep span between two strain strings given as geometry
+/// only (35 m, 30 m up, sagged at 3.3 kN): the clamps settle ever more
+/// slowly (taken plainly, 0.989 per pass and still 0.3 mm a pass at pass
+/// 200), still 2 mm a pass at pass 20, where it was refused
+/// before 2026-12-09 ("stringing equilibrium did not settle in 20 passes";
+/// on a scanned line nine such sections were refused). Now settled: on
+/// past pass 20 while the moves shrink, jumping ahead once steady, under
+/// 1 µm in about 30 passes; in its stringing state the span at the tension
+/// asked.
+#[test]
+fn a_short_steep_strain_span_settles_past_twenty_passes() {
+    let lib = library();
+    let line = short_strain_span(35.0, 30.0, 3300.0);
+    let s1 = &line.sections[0];
+    let cable = lib.get(&s1.cable).unwrap();
+    super::REFERENCE_MOVES.with(|m| m.take());
+    let shape = solve_section(
+        &line,
+        s1,
+        cable,
+        &WeatherCase::still("15", Temperature::from_celsius(15.0)),
+        &default_fe_budget(),
+    )
+    .expect("settled");
+    let calls = super::REFERENCE_MOVES.with(|m| m.take());
+    let slow = calls.iter().find(|c| c.len() > 20).expect("past 20 passes");
+    assert!(slow[19] > 1e-3, "still moving at pass 20: {:e}", slow[19]);
+    assert!(slow.len() < 40, "jumped ahead: {} passes", slow.len());
+    assert!(*slow.last().unwrap() < 1e-6);
+    // Its first 20 passes as before: plain passes, the moves shrinking
+    // steadily (a slow settling, not a swing back and forth).
+    let ratios: Vec<f64> = slow[10..20].windows(2).map(|w| w[1] / w[0]).collect();
+    assert!(ratios.iter().all(|r| *r > 0.0 && *r < 1.0), "{ratios:?}");
+    let h = shape.spans[0].horizontal_tension;
+    assert!((h - 3300.0).abs() < 1.0, "{h}");
+}
+
+/// The stringing reference's exit clause: settled under 1 µm; the first
+/// 20 passes taken whatever their moves (as before 2026-12-09, so every
+/// section that settled in them is solved as before); past them on only
+/// while each pass moves the clamps less than the one before; a steady
+/// settling (the same factor twice, within 0.01, at most 0.995) jumps
+/// ahead.
+#[test]
+fn the_stringing_reference_goes_on_only_while_it_settles() {
+    use super::{Pass, next_pass, steady_ratio};
+    assert_eq!(next_pass(3, 0.9e-6, Some(1e-3)), Pass::Settled);
+    // The first passes: on, even when a move grows.
+    assert_eq!(next_pass(5, 2e-3, Some(1e-3)), Pass::Again);
+    assert_eq!(next_pass(19, 2e-3, Some(1e-3)), Pass::Again);
+    // Past them: on while shrinking, else refused (the move before said).
+    assert_eq!(next_pass(20, 0.9e-3, Some(1e-3)), Pass::Again);
+    assert_eq!(next_pass(20, 1e-3, Some(1e-3)), Pass::NotShrinking(1e-3));
+    assert_eq!(next_pass(57, 2e-3, Some(1e-3)), Pass::NotShrinking(1e-3));
+    assert_eq!(
+        next_pass(21, f64::INFINITY, Some(1e-3)),
+        Pass::NotShrinking(1e-3)
+    );
+    // Just after a jump ahead: not compared.
+    assert_eq!(next_pass(30, 2e-3, None), Pass::Again);
+    // Steady: the factor; else none.
+    let rho = steady_ratio(&[1.0, 0.8, 0.64]).unwrap();
+    assert!((rho - 0.8).abs() < 1e-12);
+    assert_eq!(steady_ratio(&[0.8, 0.64]), None);
+    assert_eq!(steady_ratio(&[1.0, 0.8, 0.7]), None);
+    assert_eq!(steady_ratio(&[1.0, 1.0, 1.0]), None);
+    assert_eq!(steady_ratio(&[1.0, 0.5, 0.25, -0.1]), None);
+    assert_eq!(steady_ratio(&[1.0, 0.5, f64::INFINITY]), None);
+}
