@@ -1322,13 +1322,7 @@ impl App {
             }
         }
         if let Some(rx) = &self.hosting_join {
-            let mut done = None;
-            while let Ok(e) = rx.try_recv() {
-                if let crate::remote::JoinEvent::Done(r) = e {
-                    done = Some(r);
-                }
-            }
-            match done {
+            match crate::remote::join_events(rx, &mut None) {
                 Some(Ok((file, remote))) => {
                     self.hosting_join = None;
                     self.joined(file, remote, ctx);
@@ -1460,6 +1454,25 @@ impl App {
     #[cfg(test)]
     pub fn is_empty(&self) -> bool {
         matches!(self.state, State::Empty)
+    }
+
+    /// The state in words (a test's report of where it waits).
+    #[cfg(test)]
+    pub fn state_words(&self) -> String {
+        match &self.state {
+            State::Empty => "no project".into(),
+            State::Loading { progress, .. } => {
+                format!("loading: {:?}", progress.last())
+            }
+            State::Ready(r) => format!(
+                "ready: remote {}, closed {:?}, {} case(s)",
+                r.model.remote.is_some(),
+                r.model.remote.as_ref().and_then(|x| x.closed.clone()),
+                r.model.cases.len()
+            ),
+            State::Failed(why) => format!("failed: {why}"),
+            State::Structure(_) => "a structure type".into(),
+        }
     }
 
     /// Why the file did not open, if it did not.

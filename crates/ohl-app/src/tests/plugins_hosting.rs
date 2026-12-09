@@ -232,12 +232,18 @@ fn the_cable_model_is_a_list_and_adds_its_fields() {
 /// 30 s there).
 pub(super) fn run_until(h: &mut Harness<'_, App>, mut done: impl FnMut(&mut App) -> bool) {
     let started = std::time::Instant::now();
+    // The slowest frame, said on a timeout (a frame waiting on something
+    // looks like a hang otherwise).
+    let mut slowest = std::time::Duration::ZERO;
     while !done(h.state_mut()) {
         assert!(
             started.elapsed() < std::time::Duration::from_secs(120),
-            "not done in 120 s"
+            "not done in 120 s (slowest frame {slowest:?}; {})",
+            h.state().state_words()
         );
+        let t = std::time::Instant::now();
         h.step();
+        slowest = slowest.max(t.elapsed());
         std::thread::sleep(std::time::Duration::from_millis(20));
     }
 }

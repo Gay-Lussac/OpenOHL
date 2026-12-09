@@ -148,31 +148,38 @@ pub fn buttons(
 ) -> Option<Pressed> {
     let mut out = None;
     ui.separator();
-    ui.horizontal(|ui| {
-        let b = ui
-            .add_enabled(
-                enabled,
-                egui::Button::new(egui::RichText::new(action).strong()),
-            )
-            .on_hover_text(if keys == Keys::Both {
-                "Enter"
-            } else {
-                "Click to confirm"
-            });
-        let b = match why_not {
-            Some(w) => b.on_disabled_hover_text(w),
-            None => b,
-        };
-        if b.clicked() {
-            out = Some(Pressed::Action);
-        }
-        if ui
-            .button("Cancel")
-            .on_hover_text("Escape: nothing changes")
-            .clicked()
-        {
-            out = Some(Pressed::Cancel);
-        }
+    // Their ids from the window's own, not from the count of widgets drawn
+    // above them: a list above that changes in the frame of a press (a
+    // user leaving while Stop hosting is pressed) gave them new ids, and
+    // the press went to the old ones — lost, the window staying open.
+    let id = ui.id().with("tool-window-buttons");
+    ui.scope_builder(egui::UiBuilder::new().id(id), |ui| {
+        ui.horizontal(|ui| {
+            let b = ui
+                .add_enabled(
+                    enabled,
+                    egui::Button::new(egui::RichText::new(action).strong()),
+                )
+                .on_hover_text(if keys == Keys::Both {
+                    "Enter"
+                } else {
+                    "Click to confirm"
+                });
+            let b = match why_not {
+                Some(w) => b.on_disabled_hover_text(w),
+                None => b,
+            };
+            if b.clicked() {
+                out = Some(Pressed::Action);
+            }
+            if ui
+                .button("Cancel")
+                .on_hover_text("Escape: nothing changes")
+                .clicked()
+            {
+                out = Some(Pressed::Cancel);
+            }
+        });
     });
     out
 }
