@@ -1287,5 +1287,8 @@ fn each_sections_own_case_on_a_project() {
             s.solve,
             s.jumpers_time
         );
+        if let Some(r) = s.state.rigid.first() {
+            println!("  rigid, the first: {} ({})", r.structure, r.reason);
+        }
     }
 }
