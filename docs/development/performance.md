@@ -1443,6 +1443,97 @@ Notes:
   minutes before it was stopped; the other way round (the country first,
   then the five lines: 4 173 ids renamed) takes 17 s and 40 s.
 
+## Synthetic country: one model at 12 000 and 50 000 pylons (C1, 2026-12-09)
+
+Phase C1 of the plan for one country-wide model (roadmap O17, *One
+country-wide model*, items 8 and 9): today's code measured on the
+synthetic country **as one model**, at 12 000 pylons (the default) and at
+50 000 (`--extent-scale 2.04`: the same density on sides twice as long);
+100 000 not measured yet (below). Nothing of the model's design changed.
+
+```bash
+ohl synth country --pylons 50000 --extent-scale 2.04 --lidar-density 0 --out DIR
+ohl synth measure DIR/country.ohl --edits 50
+ohl network import DIR/country.ohl --line CH --no-revision --user synth
+ohl network bench-model --line CH --user synth --log-edits 50   # new (C1)
+ohl network bench --line CH --user synth --viewers 4 --moves 100 --areas 50 --work W
+ohl network bench-library --user synth
+ohl network bench-versions --line CH --user synth --trees split --rounds 5
+ohl network bench-offline --line CH --user synth --rounds 3 --work W
+ohl network backup --out W/backup --user synth
+```
+
+Release build, Apple M-series, 10 cores, 32 GB; PostgreSQL 17 with
+PostGIS on the same machine (127.0.0.1, `shared_buffers` 512 MB, durable
+settings). **The machine was shared**: other builds and test
+runs (load 3 to 40, at times above 100); the values below are from the
+quietest runs, each measure from one run, a few minutes apart; where a
+run was loaded it says so. "Held" is the authority's own time for a
+command (nothing else is applied meanwhile).
+
+| Measure (target) | 12 000 pylons (108 785 objects) | 50 000 pylons (450 536 objects) | Grows |
+|---|---|---|---|
+| Generated / project written (one import, the whole way) | 1.5 s / 7.9 s, peak 3.3 GB | 13.1 s / 262 s, peak 10.2 GB | the import ≈ n² (33× for 4.2×) |
+| Project file / line file (JSON) | 159 MB / 53 MB | 659 MB / 221 MB | linear |
+| File session: open, memory after open, whole validation | 1.8 s, 1 100 MB, 0.42 s | 7.8 s, 4 458 MB, 1.95 s | linear |
+| File session: a move (p50 / p95) | 260 / 265 ms | 1 075 / 1 100 ms | linear |
+| Imported as one model (`--no-revision`), database | 14.1 s, 281 MB | 88 s, 1 096 MB | |
+| **Server start (< 60 s)** | **2.2–2.5 s** | **11.3–12.6 s** | |
+| **Memory idle (< 2 GB at 12 000)** | **1 318 MB** (12.1 kB an object, 110 kB a pylon) | **4 521 MB** | |
+| **A move applied and broadcast (< 50 ms at p95)** | **held p50 253 ms, p95 268 ms** (answered the same; at a loaded moment p50 536, p95 811 ms) | **held p50 1 130 ms, p95 1 313 ms (loaded: p50 1 892, p95 2 180 ms)** | linear |
+| A section's wind factor set (an edit moving nothing) | held p50 1 764 ms, p95 1 819 ms | held p50 9.5 s (loaded; p95 19 s) | |
+| A circuit's description changed (a settings row: the whole way) | held p50 1 134 ms, p95 1 142 ms | held p50 13.5 s, p95 14.9 s | |
+| The model read again (a command not kept) | 2.43–2.49 s | 15.3–19.3 s | |
+| The plugins it names worked out | 0.6 ms | 1–11 ms | |
+| History read (every log entry of the model) | 52 entries 0.4 ms; 202 entries 5 ms (loaded) | 12 entries 0.5 ms | per entry |
+| Update library pins (one model, held) | 2.2 s (4.7–5.0 s loaded); its plan 0.26–0.73 s | 9.9–10.0 s; its plan 1.3 s | |
+| The use index made again | 3.1 s (6.7 s loaded) | 15.5 s | |
+| A desktop joining the whole model (its copy) | 2.4 s (6.2 s loaded) | 9.6 s | |
+| The first revision (every object hashed) | 41.6 s (opened 3.8 s) | 160 s (opened 18.1 s) | |
+| A commit of one changed route (145 structures), p50 / p95 | 129 / 201 ms | 191 / 296 ms | |
+| A branch's merge; a merge at a shared tower | 0.40 s; 0.61 s | 1.5 s; 2.6 s | |
+| An offline working set of a route exported (3 328 objects, 11.6 MB) | 0.78–1.05 s, held 0.21–0.40 s | 0.88–1.35 s, held 0.26–0.71 s (3 458 objects, 13.2 MB) | |
+| A bundle of 20 / 500 changes brought back | 3.0 / 3.4 s, its decision held 0.17 s | 13.3 / 13.9 s, its decision held 0.69 s | |
+| Backup (beside the server) | 6.7 s (dump 3.5 s, hashes 3.0 s), 42 MB | 29.0 s (dump 13.7 s, hashes 14.5 s), 179 MB | |
+
+What it says:
+
+- **Start and idle memory are met** and grow linearly: 12.1 kB an
+  object at 12 000 pylons, 10.0 kB at 50 000 (110 and 90 kB a pylon), as
+  item 8 of the plan estimated; start 2.2–2.5 s and 11.3–12.6 s.
+- **A move is not**: since 2026-12-06 (roadmap O35, the alignment a
+  section's spans are measured on) every edit that may change which
+  structures the alignments hold — a structure moved, added or deleted, a
+  section through other structures — makes the route views of the whole
+  line again (`Line::views`, `holding_in`: 0.24 s at 12 000 pylons, 1.0 s
+  at 50 000). Phase 5 measured a move p95 of 9.8 ms on the same country
+  before it. The other edits keep the views (a tension, a wire type).
+- **An edit of a section goes the whole way** on this model (the line made
+  again from every object and validated whole: 1.8 s at 12 000 pylons),
+  also with the circuits stored as a row (`bench-model` stores them first:
+  the synthetic country gives them only by the names on its sections,
+  which sends every section's edit the whole way). Why the in-place path
+  refuses it here is not traced yet.
+- **The commands the whole way** (a settings row, Update library pins, a
+  model read again after a failure) hold the authority 1.1–2.5 s at
+  12 000 pylons and more than linearly beyond: a settings row 13.5 s at
+  50 000 (12 times for 4.2 times the pylons), the model read again
+  15–19 s; item 3 of the plan makes the settings a route's and its rows
+  objects (C3).
+- **The first revision** of a model imported without one hashes every
+  object: 42 s at 12 000 pylons. An export asks for a revision first and
+  so held the authority 26 s in a first run; imported with its revision
+  (the default) the export's decision is 0.2–0.4 s.
+- The history read grows with the log (no index by route yet: C6).
+
+**100 000 pylons not measured** in this phase: making the project file
+alone would take about 20 GB at its peak (3.3 → 10.2 GB from 12 000 to
+50 000) and, the import being about quadratic, some 15–20 minutes;
+the shared machine had no quiet hour for it. From the two sizes (linear
+where they were): memory idle about 9 GB, start about 25 s, a move held
+about 2.7 s; a settings row, if it keeps growing as from 12 000 to
+50 000, about a minute.
+
 ## OHL-Design: an edit taken in place (O42, 2026-11-19)
 
 Decided 2026-11-19: "per element modified instead of validating the whole

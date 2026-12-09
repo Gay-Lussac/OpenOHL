@@ -609,3 +609,48 @@ fn extents_by_place_are_the_whole_scans_on_a_country() {
     same(&mut s, "after the moves");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// C1 (2026-12-09): a larger country of the same density — the sides
+/// scaled, the default (1) the same country bit for bit (the hashes
+/// above), the counts kept; a scale outside 0.1–10 refused.
+#[test]
+fn extent_scale_spreads_the_routes() {
+    let span = |c: &Country| {
+        let (mut lo, mut hi) = ([f64::MAX; 2], [f64::MIN; 2]);
+        for s in &c.line.structures {
+            for k in 0..2 {
+                lo[k] = lo[k].min(s.position[k]);
+                hi[k] = hi[k].max(s.position[k]);
+            }
+        }
+        [hi[0] - lo[0], hi[1] - lo[1]]
+    };
+    let one = country(&Settings {
+        pylons: 3000,
+        ..Settings::default()
+    })
+    .unwrap();
+    let same = country(&Settings {
+        pylons: 3000,
+        extent_scale: 1.0,
+        ..Settings::default()
+    })
+    .unwrap();
+    assert_eq!(one.summary.hash, same.summary.hash);
+    let wide = country(&Settings {
+        pylons: 3000,
+        extent_scale: 3.0,
+        ..Settings::default()
+    })
+    .unwrap();
+    assert_eq!(wide.summary.pylons, one.summary.pylons);
+    let (a, b) = (span(&one), span(&wide));
+    assert!(b[0] > 2.0 * a[0] && b[1] > 2.0 * a[1], "{a:?} → {b:?}");
+    for bad in [0.0, 0.05, 11.0, f64::NAN] {
+        let s = Settings {
+            extent_scale: bad,
+            ..Settings::default()
+        };
+        assert!(s.check().is_err(), "{bad}");
+    }
+}

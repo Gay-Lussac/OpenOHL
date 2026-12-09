@@ -164,8 +164,23 @@ pub fn bench(r: &RightsBench) -> Result<Value, String> {
             let (line, route) = routes[rng.below(routes.len())].clone();
             let c = centres[rng.below(centres.len())];
             let deny = rng.below(20) == 0;
+            // C1 (2026-12-09): on a network of one model a line's scope
+            // is the whole country — made a route's, as phase C2 turns
+            // line-scoped assignments into route-scoped ones (the same
+            // draws, so a network of many models is assigned as before).
+            let one_model = lines.len() == 1;
             let scope = match rng.below(20) {
-                0..=6 => Scope::line(&lines[rng.below(lines.len())]),
+                0..=6 => {
+                    let l = &lines[rng.below(lines.len())];
+                    if one_model {
+                        Scope {
+                            route: Some(route.clone()),
+                            ..Scope::default()
+                        }
+                    } else {
+                        Scope::line(l)
+                    }
+                }
                 7..=11 => Scope {
                     route: Some(route.clone()),
                     ..Scope::default()
@@ -193,7 +208,8 @@ pub fn bench(r: &RightsBench) -> Result<Value, String> {
                     ..Scope::default()
                 },
                 17 | 18 => Scope {
-                    line: Some(line.clone()),
+                    line: (!one_model).then(|| line.clone()),
+                    route: one_model.then(|| route.clone()),
                     kind: Some(["structure", "section", "meta"][rng.below(3)].into()),
                     ..Scope::default()
                 },

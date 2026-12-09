@@ -11111,7 +11111,69 @@ or three, L four or more. The phases, in order:
         ADR-0013 pointed to the plan.
       - [ ] C1 Measured first (S): items 8 and 9 on synthetic countries
         of 12 000, 50 000 and 100 000 pylons; a measure failing its
-        target asked about before C2.
+        target asked about before C2. **Measured 2026-12-09 at 12 000
+        and 50 000 pylons** (100 000 not yet; the tables and what they
+        say: [performance](docs/development/performance.md#synthetic-country-one-model-at-12-000-and-50-000-pylons-c1-2026-12-09);
+        `ohl network bench-model` and `ohl synth country --extent-scale`
+        added). Met: server start (2.2–2.5 s; 11.3–12.6 s at 50 000),
+        idle memory (1 318 MB at 12 000, 4 521 MB at 50 000: 10–12 kB an
+        object, 90–110 kB a pylon, linear), an export's decision
+        (0.2–0.4 s held; 0.26–0.71 s at 50 000), a route's commit
+        (0.13 s; 0.19 s), merges at 12 000 (0.4–0.6 s), backups (6.7 s;
+        29 s, beside the server). Measured on a machine shared with
+        other builds (load 3–50): the quietest runs kept. **Missed**
+        (the questions below):
+        - **a move applied and broadcast, < 50 ms at p95**: held p95
+          268 ms at 12 000 pylons (5.4 times the target; 9.8 ms in phase
+          5), held p95 1 313 ms at 50 000 — since 2026-12-06 (O35)
+          every edit that may change which structures the alignments hold makes the
+          whole line's route views again (0.24 s at 12 000, 1.0 s at
+          50 000, linear);
+        - **no command holding the authority more than 2 s**: at 12 000
+          pylons a section's edit (it goes the whole way on this model,
+          the cause not traced) 1.8 s, a settings row 1.1 s, the model
+          read again after a failure 2.4–2.5 s, Update library pins 2.2 s,
+          the first revision of a model imported without one 42 s (an
+          export asking for it held the authority 26 s); at 50 000 pylons
+          a move itself 1.1–1.3 s, a section's edit 9.5 s, a settings
+          row 13.5 s (12 times for 4.2 times the pylons), the model read
+          again 15–19 s, Update library pins 10 s, a merge at a shared
+          tower 2.6 s, the first revision 160 s — all grow with the
+          model.
+
+        **Open questions of C1** (asked 2026-12-09, before C2; the
+        recommendation after the arrow):
+        1. The move's target: make the route views after an edit only
+           where the edit can change them — the alignments within reach
+           of what it changed — instead of the whole line's (an engine
+           change in `ohl_line::solve::Sides::update` and `Line::views`,
+           its result tested equal to the whole remake on random edits),
+           before C2? → yes: it brings a move back to its phase-5 cost
+           (≈ 10 ms) at every size, also on the desktop (0.26 s a move
+           at 12 000 pylons in a project file today).
+        2. A section's edit going the whole way on the synthetic country
+           (1.8 s at 12 000 pylons): trace why the in-place path refuses
+           it and fix it as a plain bug if it is one, before C2? → yes:
+           an edit should cost what it touches (phase 3's rule).
+        3. Commands the whole way holding the authority (a settings row,
+           Update library pins, a model read again): leave them to C3 (a
+           route's settings, their rows objects) and C11 if a target is
+           still missed then, rather than a step of their own now? → yes:
+           C3 makes them a route's; measured again in C10.
+        4. The first revision of a model imported without one (42 s at
+           12 000 pylons, every object hashed): made by the import (as
+           `--no-revision` is not given by default) or on the exports'
+           thread, never on the authority? → yes: the migration (C8)
+           makes one revision "one model from N lines" in its
+           transaction; an export or a commit then never hashes the
+           whole model on the authority.
+        5. 100 000 pylons: measured on a quiet machine before C2 (the
+           project file alone ≈ 20 GB at its peak, its import about
+           quadratic: 262 s at 50 000), or left to C10? → before C2,
+           after questions 1 and 2 are built (the extrapolation: about
+           9 GB idle, a start of about 25 s; memory is not what misses —
+           C11, a model bigger than memory, is not needed at these
+           sizes).
       - [ ] C2 Routes in place of lines (M): the route scope, route
         targets and the route admin, routes' owner group, built and
         protected; the section rule of item 5; phase 7's property (no
