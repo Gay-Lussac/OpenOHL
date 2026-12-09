@@ -24,7 +24,7 @@
 //! are laid out again; a group is **kept only where at least one of its
 //! joints lays out better** (more ends, or whole) **and none worse** (fewer
 //! ends, more clashes, or no longer whole) — (question 18's decision of
-//! 2026-12-09, [`honest`]) each joint weighed with the counts after
+//! 2026-12-09, `honest`) each joint weighed with the counts after
 //! writing (the look at the joint as written, [`crate::not_whole`]: its
 //! clashes left and plates that nothing holds) over **every joint a
 //! changed member reaches** (the joints of its members and of the members
