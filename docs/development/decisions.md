@@ -88,6 +88,17 @@ of Parts A, B and C).
     (2026-12-08, U17); the LandXML `CoordinateSystem` read on import
     (2026-12-08, U16). Not built: the geoid download (it needs a yes).
 
+## 2026-12-09 (decided: the joint layout's open question 69, as recommended; L34)
+
+- **Decision (2026-12-09):** "Unless it's very critical go ahead with
+  recommendations" — the standing direction, applied to open question 69
+  as recommended: trace the 50 ends a few degrees off with their
+  outstanding leg towards the flange that no form was said to be tried
+  for (which forms each is tried with, why each is refused), then build
+  the form the trace points to, behind its own setting, measured; on by
+  default only by question 63's rule (no whole joint lost against the
+  defaults, within a tenth of the processor time).
+
 ## 2026-12-09 (decided: the joint layout's open question 68, as recommended; L34)
 
 - **Decision (2026-12-09):** "Unless it's very critical go ahead with
