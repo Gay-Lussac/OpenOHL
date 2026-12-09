@@ -632,6 +632,22 @@ checked by the rights' one function; every change and refusal audited.
 No schema change; the desktop `.ohl` format unchanged. Reviewed:
 [the security review](../development/server-security-review.md#the-admin-messages-of-stages-c-to-f-2026-11-28).
 
+### One country-wide model (plan of 2026-12-09, not built)
+
+**Decision (2026-12-09):** "yes write the plan for one country-wide
+model". The models of this record are one per line (decided 2026-11-25:
+a line and its branches one model, separate lines separate models,
+twins between them). The plan proposes **one model for the whole
+network** instead: a *line* becomes an object of the model (its routes,
+circuits, criteria and library pins) rather than a storage unit, a tower
+carrying several lines' circuits one object, working sets and exports of
+chosen routes across lines, and the migration of a network of one model
+per line. It is in the roadmap, O17, *One country-wide model (plan
+2026-12-09)*, with its phases and open questions; the
+[decision log](../development/decisions.md#2026-12-09-decided-to-plan-one-country-wide-model-o17)
+records it. **Until it is approved, one model per line stands** and this
+record is unchanged.
+
 ### Measured first
 
 A **synthetic country** of the operator's size (12 000 pylons, 2.5 systems
