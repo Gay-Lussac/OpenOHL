@@ -174,6 +174,12 @@ and every member above the target ("ABOVE THE TARGET: …"; exit status 2). Opti
 `--rounds` (at least 2), `--split`, `--keep`, `--take-back` (`bisection`,
 the default; `halving`, never lighter again than the section taken back
 to; `whole`, all the way back at once, the rule before 2026-12-06),
+`--no-release` (2026-12-09: leaves out the release — the groups taken
+back together for one buckling mode tried lighter again, all, then by
+halves; on by default, [theory](../theory/member-sizing.md#the-release-and-the-same-profile-twice-o49-question-17)),
+`--to-level-4` (with `--loop-rounds`, `--time-limit`, `--bolts`,
+`--bolt-diameter`: on to level 4 with the joints laid out, [Create the
+members from the outline](outline-members.md#the-command-line)),
 `--problems` (each group's
 joint-fit problems before and after, in words), `-o` (write the structure
 with the changes), `--accept` (with `-o`: only these groups). A tool of

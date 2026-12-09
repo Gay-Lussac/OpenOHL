@@ -173,6 +173,69 @@ that did not succeed. It replaces `whole` as the default; `whole` and
 `halving` stay as settings for comparison. Validation `structsize-007`
 (below).
 
+### The release, and the same profile twice (O49 question 17)
+
+(Decision (2026-12-09): "Unless it's very critical go ahead with
+recommendations" — question 17, trace why one family per grade made
+three towers' created members heavier; built the same day, in active
+development, not approved yet.) **Traced** on one private tower (the
+created members, groups proposed): two causes, neither the grade itself.
+
+1. **The take-back blamed groups for a mode they did not take part
+   in.** A buckling mode the solver cannot pin on a member is pinned on
+   the groups meeting at the joints it moves most — 36 groups at once on
+   that tower, each taken back half-way every try until the structure
+   solved again. The groups whose lighter choice had nothing to do with
+   it went back with the others, and four of them (with their mirror
+   images: 13.0 t) ended at their first choice, the family's heaviest
+   angle. Sized alone from that result (every other group kept), each
+   went down to an L65 to L90 and the structure solved: 13.0 → 1.1 t.
+   The grade only made it show: the family's heaviest angle, where these
+   groups started, was heavier with the thicker material in it.
+2. **The same profile twice in one family.** The library lists six of
+   its thicker angles under both materials of the grade (and two others
+   twice under one id each); in one family each appeared twice, the same
+   mass and stiffness, the copy with the lower yield strength. A step
+   "two sections up" or "half-way" landing on the copy changed nothing.
+
+**The release** (`Settings::release`, on by default; `--no-release`
+leaves it out): after a round's take-backs, the groups taken back in
+that round are tried at their lighter choice again — all of them, then
+by halves of the set down to one group (the solves stop at 32 a round;
+the rest stay taken back, said) — and each set with which the structure
+solves keeps its lighter choice (its floor and take-back steps of that
+round undone, said on the group: "taken back with other groups and
+released"). **Conservative as before**: a choice is kept only where the
+structure solves with it, the next round checks every group at the new
+forces, and the proposal is the full run with the chosen sections.
+**The same profile twice**: of two sections of one family with the same
+mass, area and radii of gyration, only the one with the higher yield
+strength (as high: the first by id) is in the family's list — the other
+is never the better choice —, unless it is a group's own section (its
+start), said in the notes with the pair.
+
+**Measured** on the eight private towers (one family per grade, against
+part B's runs of the same inputs): the real towers sized (variant r)
+143.96 → 135.62 t (−5.8 %); the members created with the groups kept
+(a, seven towers) 161.2 → 114.0 t (−29.3 %), with groups proposed (b)
+206.1 → 132.2 t (−35.8 %), with the roles from the shape (c) 215.6 →
+137.8 t (−36.1 %) — every member passing as before, the joint-fit limits
+kept. The gain is on the towers the take-back had left heavy (three of
+eight, 58 to 65 % lighter; 146 to 187 groups released each), elsewhere
+0 to 3 %; the created members are now lighter than the real towers
+sized (b 132.2 t against r 135.6 t). The same sitting without the
+release (`--no-release`, variant r): 144.90 t — the release alone
+−6.4 %; five of eight files byte for byte part B's, three different by
+the same profile twice alone (one 5.8 % heavier, one 0.4 % lighter, one
+the same mass). Processor time with the release about the same as
+without it in the same sitting (552 s against 576 s for r); the sitting
+itself ran about 30 % slower than part B's (other runs on the machine).
+**Not fixed**: one tower's created members with the groups kept (a)
+still do not solve — each of the 12 heavier starts makes 6 to 9 other
+groups heavier as the buckling mode moves from joint to joint (joints
+held only in one plane, a few kN of compression); without `grade` one
+heavier start was enough. Refused, said, as before (question 19).
+
 ## The joint-fit limits
 
 Worked out with the rules the joint layout and the bolt tools already use
@@ -448,6 +511,7 @@ and the rounds' times measured in the last run.
 | Split a group | none | the web split: each diagonal and the post its own section, 79 → 70 kg, more different sections | a little more per split group |
 | Keep a group | none | left as it is | less |
 | Take-back (command line `--take-back`) | `bisection` | on eight real towers 2.3 to 6.7 % lighter than `whole` (above) | 7 to 21 % more CPU time (the solves that did not succeed) |
+| Release (command line `--no-release` leaves it out) | on | (question 17, above) the groups taken back with others for one buckling mode tried lighter again; on eight real towers 6.4 % lighter (r), 29 to 36 % (members created) | about the same (at most 32 solves a round; on the towers 12 to 36 in a run) |
 | Rounds at most | 10 (at least 2) | the truss settles in 2, the towers in 2 to 4; one round could not show a choice holds with its own forces | one solve of every case and one trial per section tried, per round |
 
 ## Validation and tests
@@ -497,6 +561,64 @@ and the rounds' times measured in the last run.
 - Unit test `sizing_tests::the_take_back_goes_half_way`: the half-way
   section on the family's list by hand, the steps in words.
 
+## From level 2 to level 4 (O49 stage 4)
+
+(Decision (2026-12-09): "Unless it's very critical go ahead with
+recommendations" — questions 13 to 16; built the same day, in active
+development, not approved yet.) One run of the member sizer with Lay
+out joints in the loop, from an outline (level 2) or a sized structure
+(level 3) to every joint laid out (level 4): `ohl-structure-size
+--to-level-4` and section 5 of Create the members from the outline
+([user guide](../user-guide/outline-members.md)); Lay out joints itself
+is unchanged.
+
+1. **Level 3**: the outline's members created (stage 2: first choice,
+   groups proposed, the sizer from that start), or — every member with a
+   section — the members sized (stage 1).
+2. **Level 4**: every joint laid out with the layout's settings (the
+   Lay out joints window's defaults; the command line takes the bolt
+   files and the bolt diameter as `ohl-structure-layout` does).
+3. **The loop**: each joint left not whole asks room. Its **host** — the
+   member at the joint the other ends bolt onto (the widest leg, not one
+   of the ends left; the bigger member step's rule) — gets a **floor**,
+   its least leg width, 1 mm wider than its legs now, so that its next
+   sizing takes the next wider legs of its family. The members are sized
+   again on the level 3 file (every group as usual; a group with a floor
+   only from sections with legs at least that wide, the lightest of them
+   passing the checks at the re-solved forces; a group with no such
+   section left as it is, said) and the joints laid out again. Floors
+   only rise and are kept **for the run only** (question 14: nothing
+   stored, no file format change; the report lists them). It ends when
+   every joint is whole, no new floor is asked, no group changes, after
+   the most rounds (3 by default) or at the time limit (question 16:
+   1 h by default; looked at between the steps, a sizing past the limit
+   stopped and its round not counted, said).
+4. **The best round** (question 15): the most joints whole, then the
+   least member steel — said when it is not the last round. Its file is
+   the answer (one undo step in the window), with every joint left listed
+   by its reason as Lay out joints lists them.
+
+**On the safe side**: every round's members are the sizer's at that
+round's forces (a floor only makes a group heavier than the sizer would
+choose; every group still passes its checks, a member above the target
+said); the joints are the layout's own, with all its checks and honest
+counts; the best round is chosen only among rounds run to their end.
+**Conservative**: the floor asks the next wider legs for every joint
+left, whatever its reason (a clash, a bolt that does not fit, a plate
+that nothing holds) — wider legs may not help every reason; such a joint
+stays left, said, and costs steel only where its host became heavier in
+the best round, which is counted in the comparison (least steel at equal
+joints whole).
+
+**Time**: the estimate shown before a run takes the processor times of
+part B's runs on the eight private towers — creating about 0.05 s and
+sizing about 0.03 s per member, laying out about 0.36 s per joint — times
+the rounds; the time taken is measured and shown after. On the invented
+outline of the user guide (32 members, 12 joints) four rounds took about
+1 s, no joint whole in any round there (the first round the best, said).
+**Not yet measured on the private towers** (a run from their outlines to
+level 4); until then the estimate's rates are first values.
+
 ## Later stages (ROADMAP O49)
 
 Level 3 members created from a level 2 outline: built as stage 2
@@ -504,5 +626,6 @@ Level 3 members created from a level 2 outline: built as stage 2
 The joint layout's "bigger member" calling the sizer: built 2026-12-09,
 off by default ([Joint layout — a bigger member](joint-layout.md#a-bigger-member-where-a-joint-needs-room);
 the sizer's `Settings::room`: only the groups of the members named,
-each from its family's sections with legs at least that wide). Still to
-come: sizing with the joint layout in the loop.
+each from its family's sections with legs at least that wide). Sizing
+with the joint layout in the loop: built 2026-12-09 as stage 4
+([above](#from-level-2-to-level-4-o49-stage-4)).

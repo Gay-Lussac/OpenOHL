@@ -23,7 +23,12 @@
 //! kept as they are). The joints of the members of every group so changed
 //! are laid out again; a group is **kept only where at least one of its
 //! joints lays out better** (more ends, or whole) **and none worse** (fewer
-//! ends, more clashes, or no longer whole) — weighed against what the
+//! ends, more clashes, or no longer whole) — (question 18's decision of
+//! 2026-12-09, `honest`) each joint weighed with the counts after
+//! writing (the look at the joint as written, [`crate::not_whole`]: its
+//! clashes left and plates that nothing holds) over **every joint a
+//! changed member reaches** (the joints of its members and of the members
+//! one part with them), those not laid out again included — weighed against what the
 //! layout's own forms (plates, bends, offsets within the shift limit) did
 //! at those joints, never silent: every group kept is said in the run's
 //! notes (its section before and after, its mass, its usage, the joints it
@@ -102,7 +107,7 @@ impl Bigger {
 /// The host of each joint left not whole in `run` (the member at it with
 /// the widest leg, not one of the ends left there), and how many ends it
 /// hosts; by member id.
-fn hosts(
+pub(crate) fn hosts(
     run: &LayoutRun,
     t: &StructureType,
     lib: &ohl_sections::SectionLibrary,
@@ -125,6 +130,53 @@ fn hosts(
         }
     }
     out
+}
+
+/// The joints of `t` that the members `ids` reach: their own joints and
+/// those of the members one part with them (`kind = "continuous"` onto
+/// each other, through a joint).
+fn reached(t: &StructureType, ids: &BTreeSet<&str>) -> BTreeSet<String> {
+    let mut part: BTreeSet<&str> = ids.clone();
+    loop {
+        let before = part.len();
+        for c in &t.connections {
+            let Some(o) = c.onto.as_deref() else { continue };
+            if c.kind != Some(ohl_structures::connections::ConnectionKind::Continuous) {
+                continue;
+            }
+            if part.contains(c.member.as_str()) || part.contains(o) {
+                part.insert(c.member.as_str());
+                part.insert(o);
+            }
+        }
+        if part.len() == before {
+            break;
+        }
+    }
+    t.members
+        .iter()
+        .filter(|m| part.contains(m.id.as_str()))
+        .flat_map(|m| m.nodes.iter().cloned())
+        .collect()
+}
+
+/// A joint's counts for the weighing: the ends laid out (none where not
+/// written), the clashes left and whether it is whole — its own plan's
+/// (`o`) with the look at it as written (`found`, its reasons from
+/// [`crate::not_whole::found_in`]) where weighed honestly.
+fn honest(
+    o: Option<&crate::layout_run::JointOutcome>,
+    found: Option<&Vec<String>>,
+) -> (usize, usize, bool) {
+    let (ends, clashes, whole) = o.map_or((0, 0, false), part_floor_of);
+    let Some(f) = found else {
+        return (ends, clashes, whole);
+    };
+    let more = f
+        .iter()
+        .filter(|w| w.starts_with(crate::not_whole::CLASH_LEFT))
+        .count();
+    (ends, clashes.max(more), whole && f.is_empty())
 }
 
 /// The step (see the module) on the run `run` of `ask`, its forces from
@@ -302,19 +354,42 @@ pub fn after_run(
                 ..ask.clone()
             },
         )?;
-        let now: BTreeMap<&str, (usize, usize, bool)> = r
+        let mut now: BTreeMap<String, (usize, usize, bool)> = r
             .joints
             .iter()
-            .map(|o| (o.joint.as_str(), part_floor_of(o)))
+            .map(|o| (o.joint.clone(), part_floor_of(o)))
             .collect();
+        // (Question 18) The counts after writing over every joint a
+        // changed member reaches, before (the run as it is) and after (the
+        // file with the changed groups and their joints laid out again).
+        let mut before = floor_at.clone();
+        let mut at_of: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
+        {
+            for g in &changed {
+                let ids: BTreeSet<&str> = g.group.members.iter().map(String::as_str).collect();
+                at_of.insert(g.group.name.as_str(), reached(&t, &ids));
+            }
+            let all: BTreeSet<String> = at_of.values().flatten().cloned().collect();
+            let found0 = crate::not_whole::found_in(&run.text, ask.library, ask.bolts, Some(&all))?;
+            let found1 = crate::not_whole::found_in(&r.text, ask.library, ask.bolts, Some(&all))?;
+            for j in &all {
+                let o0 = run.joints.iter().find(|o| &o.joint == j);
+                let o1 = r.joints.iter().find(|o| &o.joint == j).or(o0);
+                if o0.is_none() && o1.is_none() {
+                    continue;
+                }
+                before.insert(j.clone(), honest(o0, found0.get(j)));
+                now.insert(j.clone(), honest(o1, found1.get(j)));
+            }
+        }
         let worse = |j: &str| {
-            let (Some(a), Some(b)) = (floor_at.get(j), now.get(j)) else {
+            let (Some(a), Some(b)) = (before.get(j), now.get(j)) else {
                 return false;
             };
             b.0 < a.0 || b.1 > a.1 || (a.2 && !b.2)
         };
         let better = |j: &str| {
-            let (Some(a), Some(b)) = (floor_at.get(j), now.get(j)) else {
+            let (Some(a), Some(b)) = (before.get(j), now.get(j)) else {
                 return false;
             };
             !worse(j) && (b.0 > a.0 || b.1 < a.1 || (!a.2 && b.2))
@@ -322,13 +397,16 @@ pub fn after_run(
         let mut out: Vec<String> = Vec::new();
         let mut round_kept: Vec<Bigger> = Vec::new();
         for g in &changed {
-            let at: BTreeSet<&str> = g
-                .group
-                .members
-                .iter()
-                .filter_map(|m| t.members.iter().find(|x| &x.id == m))
-                .flat_map(|m| m.nodes.iter().map(String::as_str))
-                .collect();
+            let at: BTreeSet<&str> = match at_of.get(g.group.name.as_str()) {
+                Some(a) => a.iter().map(String::as_str).collect(),
+                None => g
+                    .group
+                    .members
+                    .iter()
+                    .filter_map(|m| t.members.iter().find(|x| &x.id == m))
+                    .flat_map(|m| m.nodes.iter().map(String::as_str))
+                    .collect(),
+            };
             let lost: Vec<&str> = at.iter().copied().filter(|j| worse(j)).collect();
             let won: Vec<&str> = at.iter().copied().filter(|j| better(j)).collect();
             if !lost.is_empty() || won.is_empty() {

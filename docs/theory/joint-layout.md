@@ -10066,7 +10066,14 @@ usage, never applied. This step applies it, weighed, where asked:
    this step's).
 3. **Weighed**: the joints of the changed groups' members laid out again
    with the run's own layout; per joint its ends laid out, its clashes
-   left and whether it is whole before and after. A group is **kept only
+   left and whether it is whole before and after — since question 18
+   (Decision (2026-12-09), built the same day) **with the counts after
+   writing**: the look at each joint as written (its clashes left, a
+   plate that nothing holds; the honest count the run ends with) on the
+   file before and on the file with the changed groups, over **every
+   joint a changed member reaches** — the joints of its members and of
+   the members one part with them, also those not laid out again (their
+   plans unchanged, the wider member beside them). A group is **kept only
    where at least one of its joints lays out better and none worse**;
    else all of its changes are taken back and the remaining groups sized
    and laid out again (the forces change with them), at most 3 rounds.
@@ -10097,9 +10104,11 @@ out (+0.6 %) and 47 more plates, but **no joint more laid out whole**
 joints (one joint and its mirror images) got three clashes each that
 the weighing did not see: they show only in the honest count after
 writing, which runs after this step, so the step's "none worse" missed
-them (open question 18). Off by default therefore: it gains no whole
-joint, costs far more than a tenth of the time, and its weighing must
-first take the count after writing.
+them (question 18). Off by default therefore: it gained no whole joint
+and cost far more than a tenth of the time. Since question 18 the
+weighing takes the counts after writing (step 3 above); **not yet
+measured again** on the towers — the step stays off until it gains whole
+joints with no loss within a tenth of the time (Decision (2026-12-09)).
 
 ## The clash check
 

@@ -78,19 +78,28 @@ measured in that run (*Last run: …*).
 | 1. L_k/r at most: legs, diagonals, horizontals, redundants | 100, 150, 150, 200 (the program's own) | the first choice's largest slenderness: the buckling length — along the member's line between the joints held in two directions — over the section's least radius of gyration | lower: a heavier start; the final choice changes only where the forces depend on the stiffness or a group is taken back to its start — on the invented outline of the pictures 194 to 391 kg at the start, 129 kg at the end every time; the line under it gives the masses and how many groups end at their first choice, lighter or heavier | none |
 | 1. Force at most (% of A·f_y) | 50 % (the program's own) | the first choice's largest tension over A·f_y, and largest compression over the smaller of A·f_y and the Euler load | as above (10 %: 351 kg at the start, 129 kg at the end) | one first-order solve of every case |
 | 2. Propose groups for the members without one | on | groups by role, pieces in line and mirror images; written with Apply | off: each member its own section — 117 kg instead of 129 kg on the invented outline, 32 different members instead of 9 groups | off: more (1.3 s instead of 0.8 s there: more groups, a round more) |
+| 2. Splice proposed legs: longest piece (m) | off (the detailing practice's longest piece where it gives one, else none) | (2026-12-09) the shop's longest bar, 1 to 30 m: a proposed leg group running on in line longer than it is split into groups at its joints from the foot up ([below](#the-command-line)); greyed while groups are not proposed. Ticked, this value wins over the practice's | lighter legs higher up, more groups (on eight real towers at 12 m 2.3 % lighter, 29 more groups); the groups' line under the field says how many leg runs were split | none extra |
 | 2. Sections given by hand: Replace *group* | none | the group is sized by the member sizer from its own section's family | its section may change | a little more |
 | 3. Section families: per role | the library's equal angles of the steel most of them have | the shape and steel a role's members are chosen from | another shape or steel | grows with the family's size (one check per section tried) |
 | 4. Target usage (%) | 100 % (the most) | the largest usage of a chosen section, as in Choose the members | lower: heavier (80 %: 136 kg instead of 129 kg on the invented outline) | about the same |
 | 4. Keep to the joint-fit limits | on | as in Choose the members; a member without bolts is checked with the largest bolt of the bolt library its leg takes | off: the check alone | none extra |
 | 4. Rounds at most | 10 (at least 2) | as in Choose the members | not settled: the heavier of the last two choices, said | one solve of every case and one trial per section tried, per round |
+| 5. Level 2 to 4 (folded): Lay out the joints too (level 2 to 4) | off | (2026-12-09) one run goes on to level 4: the members created as above (a structure whose members all have a section is sized instead), every joint laid out with the settings the [Lay out joints](joint-layout.md) window starts with, then the loop — each joint left not whole gives the member its ends bolt onto a floor (legs 1 mm wider than now), the members sized again, the joints laid out again ([theory](../theory/member-sizing.md#from-level-2-to-level-4-o49-stage-4)) | the best round's file (the most joints whole, then the least member steel); the button becomes **Create and lay out the joints** | one sizing and one layout of every joint per round; the estimate is shown under the fields |
+| 5. Rounds at most | 3 | after the first layout, at most this many times sized again with the floors and laid out again (0: create and lay out once) | more rounds: more chances for a joint to become whole, never a worse answer (the best round is kept) | one sizing and one layout per round |
+| 5. Time limit (min) | 60 | looked at between the steps: a layout once started runs to its end, a sizing past the limit is stopped; the best round so far is kept, said | a short limit may end before the loop gains | the limit itself |
+| 5. Estimated | | before the run: the most processor time with every round, from the member and joint counts at the rates measured on eight real towers; after: *Last run: n round(s), s in all* (measured) | | |
 | **Create the members** | | runs the creation | | shown when done (measured) |
 | The totals | | members that can be created, in how many groups; their mass, the largest usage, the joint-fit problems with the final choice; the time and rounds; in the warning colour how many members stay outline members | | |
 | The notes | | NOT ON THE SAFE SIDE notes in the warning colour, in a box of their own; the rest (the starting rule, the roles from the shape, the groups proposed, the sizer's notes) in a box that scrolls; members above the target in a box of their own | | |
 | **Tick all**, **Untick all** | | above the table: ticks **Take** on every group that can be created, or on none | | |
 | The table | | per group: **Take** (ticked where it can be created; greyed with why on hover where not), the group (*proposed* where it is not in the file; its members on hover), its role and where it comes from (*shape*, *generator*), how many members, its longest member's buckling length (m), the first choice (why on hover), the final choice (why on hover; *none passes* in the warning colour), the usage with the final choice (with the first on hover), the mass (kg), the joint-fit problems (in words on hover) | | |
 | **Apply (n group(s))** | | writes the ticked groups, one undo step | | |
+| The level 2 to 4 report (section 5 ticked) | | per round: joints whole, joints left, the member steel (kg), the groups its sizing changed, the floors in force, the sizing's and the layout's time; the best round marked; why the loop ended; members above the target in the best round's sizing in the warning colour; *The report* (folded, scrolls): every line — the floors (member, least leg width), the joints left with their first reason | | |
+| **Apply (the best round)** | | writes the best round's file — the created (or sized) members and the laid-out joints — as one undo step; then run Results for the members' and the joints' checks | | |
 | Create again | | runs again with the settings above | | |
 | Cancel, Escape | | closes the window, a run going on stopped; nothing changes | | |
+
+![The window after a level 2 to 4 run on the invented outline: section 5 open with its tick, the rounds and the time limit and the estimate under them, then the report — per round the joints whole and left, the member steel, the groups changed, the floors and the times, the best round marked and why the loop ended — and Apply (the best round)](../images/structure-tools/tool-outline-members-level4.png)
 
 **What Apply writes**, for each ticked group: every member's `section`;
 the proposed `group` of a member that had none; the `class` (`leg`,
@@ -169,6 +178,23 @@ those of [Choose the members](member-sizing.md#the-command-line):
 (repeatable), `--longest-piece metres` (below). For many outlines, call
 it once per file from a script.
 
+**From level 2 to level 4** (`--to-level-4`, 2026-12-09): the members
+created (an outline; give `--create` too to change its settings) or sized
+(every member with a section), every joint laid out with Lay out joints'
+defaults (`--bolts` files or folders, `--bolt-diameter` for the ends
+without bolts, as `ohl-structure-layout`), then the loop of section 5
+above; at most `--loop-rounds` (3) rounds after the first layout and
+`--time-limit` minutes (60). It prints the estimate first, then per
+round the joints whole and left, the member steel, the groups changed,
+the floors and the times, the best round, why it ended, the floors and
+the joints left; `-o` writes the best round's file. Exit status 2 where
+a joint is left or a member is above the target in the best round.
+
+```bash
+ohl-structure-size outline.ohls --to-level-4 --loads loads.csv -o tower.ohls
+ohl-structure-size tower.ohls --to-level-4 --loop-rounds 2 --time-limit 30 -o tower-laid.ohls
+```
+
 **Legs spliced by the longest piece** (`--longest-piece`, the shop's
 longest bar in metres; none by default): a leg running on in line
 longer than that is split into groups at its joints, from the foot up —
@@ -184,8 +210,9 @@ member class (`[layout_practice.classes.<class>] steel`, for `leg`,
 `bracing` and `redundant`); the window and the command line then take
 them without a setting of their own, and the notes say so ("the longest
 piece the detailing practice's", "the detailing practice's steel" beside
-a role's family). **Which wins:** `--longest-piece` on the command line
-over the practice's longest piece; a family chosen in the window's
+a role's family). **Which wins:** `--longest-piece` on the command line,
+or the window's *Splice proposed legs* ticked, over the practice's
+longest piece; a family chosen in the window's
 *Section families* or with `--family` over the practice's steel for that
 role. A steel the section library has no equal angles of is refused,
 said with the family.
