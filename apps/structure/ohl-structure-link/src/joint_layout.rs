@@ -598,6 +598,13 @@ pub struct LayoutSettings {
     /// falls and the joint has no more clashes. On by default; off: as
     /// before (one plate).
     pub two_plates: bool,
+    /// (O49 stage 3) A bigger member where a joint needs room: the member
+    /// the ends left at a joint bolt onto made wider by the member sizer
+    /// (the lightest of its family with wider legs passing the member
+    /// checks at the load cases' forces), kept only where its joints lay
+    /// out better and none worse, said ([`crate::bigger_members`]). Off by
+    /// default; on: `--bigger-members`.
+    pub bigger_members: bool,
     /// L16, 2026-11-22 (L15's question 4): an end is planned on the face
     /// of the leg of what the layout lays it onto that the joint details
     /// then seat it on (`joints::seat_face`: the face given at
@@ -1404,6 +1411,7 @@ impl Default for LayoutSettings {
             base_holds: true,
             between_plates: true,
             two_plates: true,
+            bigger_members: false,
             seat_as_drawn: true,
             planes_high_to_low: false,
             weigh_turns: true,

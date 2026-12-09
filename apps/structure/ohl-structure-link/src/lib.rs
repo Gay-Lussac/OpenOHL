@@ -49,6 +49,8 @@ mod bent_plate_tests;
 #[cfg(test)]
 mod between_plate_tests;
 pub mod bigger_members;
+#[cfg(test)]
+mod bigger_members_tests;
 pub mod bolt_sizes;
 mod both_faces;
 #[cfg(test)]
