@@ -6754,6 +6754,14 @@ only where it helps):
     **none lost**), 166 joints better and 10 worse, 60 turns weighed and 4
     taken back, processor time 8.1 % more (3.6 % more than without the
     rule). No file format, check, core, interface or plugin rule changed.
+  - [x] (2026-12-09) **The turned flat on by default (question 68)** —
+    in active development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-turned-flat-on-by-default-question-68);
+    `LayoutSettings::tilted_over_heel`, **on**; `ohl-structure-layout run
+    --no-tilted-over-heel` gives the run before). Question 63's rule met:
+    against the earlier defaults no joint whole lost (4 135 → 4 188, 53
+    gained), processor time 7.1 % more (a second sitting; 8.1 % in the
+    first). The new defaults' files are the measured run's byte for byte.
   - [x] (2026-12-05) **Question 41 (b), first step: a grown plate kept
     to the side that is clear** — in active development, not approved
     yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-grown-plate-kept-to-the-side-that-is-clear-question-41-b-first-step);
@@ -8430,6 +8438,14 @@ only where it helps):
       (the member that lost the 2 joints, a member meeting it there, and
       their mirror images); the 2 joints are whole again, nothing else
       changed.
+
+      **`tilted_over_heel` on by default, 2026-12-09**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-turned-flat-on-by-default-question-68);
+      `--no-tilted-over-heel` gives the run before): no joint whole lost
+      against the earlier defaults and the processor time within a tenth
+      (8.1 % more in the first sitting, 7.1 % in a second with the new
+      default's binary, its files the measured run's byte for byte) —
+      question 63's rule met.
   60. **A plate bent by an end's few degrees on a built-up member's
       angle.** 186 ends, the only cause at 59 joints: the plate bent by
       as much as the end lies off would lie on a built-up member, and a

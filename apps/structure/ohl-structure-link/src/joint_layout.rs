@@ -1115,9 +1115,11 @@ pub struct LayoutSettings {
     /// flat on the other leg may be a plate there with bolts of its own.
     /// Tried only where neither flange nor the inner-face seat takes the
     /// end as it lies. Said NOT ON THE SAFE SIDE for the twist left between
-    /// its leg and the flat and for the move. **Off by default** (theory
-    /// page: measured). Off: as before (such an end left, "turn it, or lay
-    /// it out by hand").
+    /// its leg and the flat and for the move. **On by default** since
+    /// 2026-12-09 (question 68: measured on eight private towers with the
+    /// run's guard, the bound and the turns weighed by whole joints first,
+    /// no joint whole lost, within a tenth of the time; theory page). Off:
+    /// as before (such an end left, "turn it, or lay it out by hand").
     pub tilted_over_heel: bool,
     /// O44 L34 (question 67, decided 2026-12-09): a joint written with an
     /// end on a turned flat by [`LayoutSettings::tilted_over_heel`] is
@@ -1127,8 +1129,9 @@ pub struct LayoutSettings {
     /// and should that then lay out less than the turned flat did, with it
     /// again and kept so (never a third try). As the run's guards weigh
     /// question 64's growth and question 65's seat. On by default; it
-    /// changes nothing while the turned flat is off (the default). Off: the
-    /// turned flat not weighed after writing, as before.
+    /// changes nothing while the turned flat is off (on by default since
+    /// question 68). Off: the turned flat not weighed after writing, as
+    /// before.
     pub turned_weighed: bool,
     /// O44 L34 (question 67, decided 2026-12-09): an end on a turned flat
     /// ([`LayoutSettings::tilted_over_heel`]) read by the plan where it is
@@ -1139,8 +1142,8 @@ pub struct LayoutSettings {
     /// flats), the end pulled back along itself a step at a time up to the
     /// longest pull-back, else left with why. Needs
     /// [`LayoutSettings::solids_clear`]. On by default; it changes nothing
-    /// while the turned flat is off (the default). Off: the end read where
-    /// it is drawn, as before.
+    /// while the turned flat is off (on by default since question 68). Off:
+    /// the end read where it is drawn, as before.
     pub turned_solids: bool,
     /// O44 L34 (question 67's bound, decided 2026-12-09): the most an end
     /// may be moved square onto a turned flat
@@ -1170,9 +1173,9 @@ pub struct LayoutSettings {
     /// member's joints are then whole more often than with it is taken
     /// back (its roll as before, said); the others kept as written. Each
     /// member weighed once; the pieces of a part turned as a whole not.
-    /// On by default; it changes nothing while the turned flat is off (the
-    /// default). Off: such a turn weighed by the ends it lays out only, as
-    /// before.
+    /// On by default (and so is the turned flat, since this question's
+    /// measurement); it changes nothing while the turned flat is off. Off:
+    /// such a turn weighed by the ends it lays out only, as before.
     pub turned_whole_first: bool,
     /// O44 L34, question 60 (decided 2026-12-05, built 2026-12-07): **a
     /// plate bent by an end's few degrees on a built-up member's angle**.
@@ -1518,7 +1521,7 @@ impl Default for LayoutSettings {
             tilted_built_up_holds: true,
             back_to_inner_face: true,
             back_in_weighed: true,
-            tilted_over_heel: false,
+            tilted_over_heel: true,
             turned_weighed: true,
             turned_solids: true,
             turned_move_max: TURNED_MOVE_MAX,
