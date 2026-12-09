@@ -9394,7 +9394,8 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
      generator's rolls, and most of its joints are left because a member
      lies off the face it bolts onto (461 of the 822 joints left on the
      tower looked at). Orient angles before laying out, measured on four
-     towers' level 3 files (real sections, one sitting): 378 → 582 joints
+     towers' level 3 files (real sections, one sitting, the joint
+     details given by hand replaced in both runs): 378 → 582 joints
      whole (+54 %), processor time +0.6 %. Run Orient angles in the loop
      before each layout (Lay out joints itself unchanged)? *Recommended:
      yes, on by default in the level 2 to 4 run, said in its notes,
