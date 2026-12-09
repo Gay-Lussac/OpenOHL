@@ -8,6 +8,58 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-09 (decided: the plan for one country-wide model approved; O17)
+
+**The plan for one country-wide model** (roadmap O17, *One
+country-wide model*), its second version's questions answered and the
+plan **approved to build**, phase by phase in its order (C1's
+measurements first; a missed target asked about before C2). Nothing is
+built by this entry.
+
+- **Decision (2026-12-09):** "in terms of parameters i would say they
+  should be given per route" — criteria, the reference case, library
+  pins, owner group, built and protected **per route** (not a network
+  default with differences); a new route may be offered a copy of
+  another route's.
+- **Decision (2026-12-09):** "for sections on 2 routes (should not happen
+  as transition pylons are usually tension but you're right we never
+  know) it should take the safe side option by default" — a section,
+  jumper or tower on routes of different parameters solved under each
+  route's, the worst kept and named, by default; nothing else offered
+  now (a governing route picked by hand would not be on the safe side).
+- **Decision (2026-12-09):** "should be a offline working set but also be
+  imported back as a new branch as default to be compared to the
+  existing. if multiple branches in the model then it should also be
+  multiple new branches (e.g. construction phases)" — an exported file
+  worked on comes back as an offline working set, and by default as
+  **new branches** of the model, one per project line of the file, each
+  compared with the existing (phase 11's diff and merge plan), never
+  merged by the import, never new routes; the export recorded so the
+  file's objects map onto the model's ids.
+- **Decision (2026-12-09):** "Each route it's own but some things are
+  enforceable on a server wide basis like which weather cases exists,
+  the content of libraries and so on..." — every route in a desktop file
+  editable and solved on its own parameters (a desktop format step:
+  the line file's version raised, additive; files of today read as now);
+  **enforced for the network**: which weather cases exist, the
+  libraries' content and the like (which by default: a new question).
+- **Decision (2026-12-09):** "One for the network" — one plugin set for
+  the network.
+- **Decision (2026-12-09):** "Measure first" — memory measured on
+  synthetic countries of 12 000, 50 000 and 100 000 pylons before the
+  model bigger than memory is considered.
+- **Decision (2026-12-09):** "yes for the other questions and go ahead"
+  — the remaining questions of the second version as recommended, and
+  the plan approved.
+- **Replaced**: the decision of 2026-11-25, *one model per line*
+  ([below](#2026-11-25-country-server-one-model-per-line-decided-at-the-networks-design-twins-stay-as-they-are));
+  the desktop keeps *Join routes from another project…*.
+- **New questions** from the last revision (eight: the work coming back
+  as branches, the network-enforced kinds, the engine change for routes'
+  own parameters, a new route's parameters) are in the roadmap with
+  their recommendations, put to the user before the phase that needs
+  them (C3, C4).
+
 ## 2026-12-09 (decided: to plan one country-wide model; O17)
 
 - **Decision (2026-12-09):** "yes write the plan for one country-wide
@@ -60,10 +112,12 @@ of Parts A, B and C).
   section *Bigger than memory* with the design option, its cost and
   risks; phases C0–C11, 19 open questions with their recommendations
   (the first version's 5, 6, 10, 12 and 14–18 kept, unanswered).
-- **What stands meanwhile**: the decision of 2026-11-25, *one model per
+- **What stood meanwhile**: the decision of 2026-11-25, *one model per
   line* ([below](#2026-11-25-country-server-one-model-per-line-decided-at-the-networks-design-twins-stay-as-they-are)),
-  until the plan is approved; then the plan replaces it. Nothing is
-  built, no format or schema changed (the data model unchanged).
+  until the plan was approved — the same day
+  ([above](#2026-12-09-decided-the-plan-for-one-country-wide-model-approved-o17)),
+  the plan then replacing it. Nothing is built, no format or schema
+  changed (the data model unchanged).
 
 ## 2026-12-09 (decided and built: the ninth round of follow-ups; U19, U21, U17, U18, O17)
 
@@ -4884,7 +4938,9 @@ recommendations"; built, in active development, not approved yet;
 **A line and its branches are one model; separate lines are separate
 models, meeting at substations and on towers carrying another line's
 circuits as twins** (roadmap O17, *One model per line*; decided
-2026-11-25). Nothing is built by this entry.
+2026-11-25). Nothing is built by this entry. **Replaced on 2026-12-09** by the plan for one country-wide model
+([approved](#2026-12-09-decided-the-plan-for-one-country-wide-model-approved-o17));
+the desktop keeps *Join routes from another project…*.
 
 - **The rule**: a line branching (a Y or T connection, two or more routes
   sharing a tower) is one model, its shared towers one object each (phase
