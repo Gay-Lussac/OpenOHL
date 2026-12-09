@@ -2630,14 +2630,17 @@ library without the keys of version 2 is written at, e.g.
 `SECTION_FILE_EXTENSION`). Version 2 (2026-11-15) adds `[wind]
 inclination` and `member_law` (`ohl_sections::wind::INCLINATION_VERSION`,
 `StructureWind::needs_version_2`); a file is written at 2 only when it
-gives one of them. Full reference:
+gives one of them. Version 3 (2026-12-09, O49 question 12) adds a
+material's `grade` (`ohl_sections::GRADE_VERSION`, `Material::grade`):
+the steel grade it is one thickness variant of; a file giving one says 3
+(an older program refuses the key). Full reference:
 [Cross-section library](../user-guide/section-library.md).
 
 | Field (TOML key) | Type | Unit | Meaning |
 |---|---|---|---|
 | `format`, `version`, `name`, `description` | optional | — | header |
 | `default_material` | id? | — | material of the sections naming none |
-| `[[material]]` | `id`, `name`, `description`, `elasticity`, `shear_modulus?` (default E / 2.6), `density?` (0), `yield?`, `ultimate?`, `partial_factors?` (name → number) | Pa, kg/m³ | `ohl_sections::Material` |
+| `[[material]]` | `id`, `name`, `description`, `elasticity`, `shear_modulus?` (default E / 2.6), `density?` (0), `yield?`, `ultimate?`, `partial_factors?` (name → number); version 3: `grade?` (text, not empty: the steel grade of which the material is one thickness variant — e.g. a grade and its material for sections over 16 mm with a lower yield strength name the same `grade`; `SectionLibrary::grade_key(material)`: the grade, else the material's id) | Pa, kg/m³ | `ohl_sections::Material`; the member sizer's **family** is a shape and a grade key — the sections of the materials of one grade in one ordered list, each checked with its own material's strength (`sizing::family`, `family_candidates`; Create the members from the outline's families and `--family shape:material`, a material's id or a grade) |
 | `[[section]]` | `id`, `name`, `description`, `shape`, `material?`, dimensions of the shape (`h`, `b`, `t`, `tw`, `tf`, `r`, `d`, `sides`; built up: `gap`, required, ≥ 0, and `back` = `"long"`/`"short"`, a `double_angle`'s legs back to back) | m | `ohl_sections::Section` (`Shape`) |
 | section, given | `area`, `iy`, `iz`, `iu`, `iv`, `it`, `wel_y`, `wel_z`, `wpl_y`, `wpl_z`, `gyration_y/z/u/v`, `shear_area_y/z` | m², m⁴ (`SecondMoment`), m³ (`SectionModulus`), m | replace the computed values (`Given`) |
 | `[wind]` (optional, one per library) | `source?`, `drag?` (shape name → factor > 0), `face_drag?` { `solidity` (rising, 0–1, ≥ 2 values), `factor` (> 0, one per solidity) }, `shielding?` { `solidity`, `spacing?` (rising, ≥ 0), `factor` (0–1: a flat row, or a row per spacing) }, version 2: `inclination?` (shape name → { `angle` (β in degrees between the wind and the member's normal: from 0, rising, ≤ 90, ≥ 2 values), `factor` (≥ 0, one per angle) }), `member_law?` (`"inclination"` default, or `"sin2"`: the cross-flow law, comparison only) | — (factors, ratios, degrees) | `ohl_sections::StructureWind` (`Curve`, `Shielding`, `Inclination` — `at(β)`, beyond the last angle its factor × cos β / cos β_last, `beyond(β)` —, `MemberLaw`; `SectionLibrary::wind`): wind factors for structures as **data** (from a design-code plugin's `structure-wind` or typed; none shipped), linear / bilinear, nothing outside the solidity tables' range; a second `[wind]` in a folder is an error (`merge` reports `WIND_TABLE`). Without them the member wind takes the built-in values of `ohl_structures_fe::wind_law` (below) |

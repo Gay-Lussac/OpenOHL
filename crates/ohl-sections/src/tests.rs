@@ -760,3 +760,36 @@ fn shear_centre_and_warping() {
     assert_eq!(d.shear_centre, Some([0.085, 0.005]));
     assert_eq!(d.warping, Some(0.0));
 }
+
+#[test]
+fn a_materials_grade_is_read_and_keys_its_thickness_variants() {
+    // (O49 question 12, version 3) Two materials of one grade (the thick
+    // one with a lower yield strength) share a key; a material without a
+    // grade is its own key; an id the library lacks is its own key.
+    let text = FILE.replace("version = 1", "version = 3").replace(
+        "partial_factors = { gamma_m0 = 1.0 }\n",
+        "partial_factors = { gamma_m0 = 1.0 }\ngrade = \"steel-x\"\n\n[[material]]\nid = \
+         \"steel-x-16\"\nelasticity = \"200 GPa\"\ndensity = \"7800 kg/m3\"\nyield = \"290 \
+         MPa\"\ngrade = \" steel-x \"\n\n[[material]]\nid = \"plain\"\nelasticity = \"200 \
+         GPa\"\n",
+    );
+    let lib = SectionLibrary::parse(&text).unwrap();
+    assert_eq!(
+        lib.material("steel-x").unwrap().grade.as_deref(),
+        Some("steel-x")
+    );
+    assert_eq!(
+        lib.material("steel-x-16").unwrap().grade.as_deref(),
+        Some("steel-x")
+    );
+    assert_eq!(lib.grade_key("steel-x-16"), "steel-x");
+    assert_eq!(lib.grade_key("plain"), "plain");
+    assert_eq!(lib.grade_key("other"), "other");
+    assert_eq!(crate::GRADE_VERSION, crate::SECTION_FILE_VERSION);
+    let e =
+        SectionLibrary::parse(&text.replace("grade = \" steel-x \"", "grade = \" \"")).unwrap_err();
+    assert!(
+        e.contains("material \"steel-x-16\": grade must not be empty"),
+        "{e}"
+    );
+}

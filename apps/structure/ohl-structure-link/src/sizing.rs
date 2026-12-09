@@ -392,11 +392,15 @@ pub(crate) fn mass_per_metre(lib: &SectionLibrary, s: &ohl_sections::Section) ->
     (m.density > 0.0 && a > 0.0).then_some(a * m.density)
 }
 
-/// The family of library section `s`: its shape's kind and its material.
+/// The family of library section `s`: its shape's kind and its
+/// material's grade key (its `grade`, else its id: one grade's thickness
+/// variants are one family, each section with its own material's strength;
+/// O49 question 12, 2026-12-09; [`SectionLibrary::grade_key`]).
 pub(crate) fn family(lib: &SectionLibrary, s: &ohl_sections::Section) -> (String, Option<String>) {
     (
         s.shape.as_str().to_owned(),
-        lib.material_of(s).map(|m| m.id.clone()),
+        lib.material_of(s)
+            .map(|m| m.grade.clone().unwrap_or_else(|| m.id.clone())),
     )
 }
 
@@ -410,16 +414,21 @@ fn candidates(lib: &SectionLibrary, id: &str) -> Option<Vec<Candidate>> {
 }
 
 /// The sections of the library of family `f` (a shape's name in files, a
-/// material's id), the lightest first (then the smaller area, then the
-/// id); those without a known mass left out.
+/// material's id or a grade: a material's id stands for its grade, so the
+/// list holds every thickness variant of it), the lightest first (then the
+/// smaller area, then the id); those without a known mass left out.
 pub(crate) fn family_candidates(
     lib: &SectionLibrary,
     f: &(String, Option<String>),
 ) -> Vec<Candidate> {
+    let f = (
+        f.0.clone(),
+        f.1.as_deref().map(|m| lib.grade_key(m).to_owned()),
+    );
     let mut out: Vec<Candidate> = lib
         .sections
         .iter()
-        .filter(|x| family(lib, x) == *f)
+        .filter(|x| family(lib, x) == f)
         .filter_map(|x| {
             Some(Candidate {
                 id: x.id.clone(),
