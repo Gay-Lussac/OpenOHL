@@ -90,6 +90,13 @@ struct RunArgs {
     /// O44 L33: no second plate on any end (one plate each, as before).
     #[arg(long)]
     no_two_plates: bool,
+    /// O49 stage 3: a bigger member where a joint needs room — the member
+    /// the ends left at a joint bolt onto made wider by the member sizer
+    /// (passing the member checks at the load cases' forces: the file's own
+    /// or --loads), kept only where its joints lay out better and none
+    /// worse, said in the notes (off by default).
+    #[arg(long)]
+    bigger_members: bool,
     /// O44 L34 (decision 23): the checks do not choose the plates'
     /// thickness (by default, where the file has load cases or a table is
     /// given with --loads, a plate whose plate buckling or bend row fails
@@ -423,6 +430,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         clash_tries: true,
         solve_left: a.solve_left,
         two_plates: !a.no_two_plates,
+        bigger_members: a.bigger_members,
         thickness_by_checks: !a.no_thickness_by_checks,
         built_up_holds: !a.no_built_up_holds,
         built_up_weighed: !a.built_up_unweighed,
