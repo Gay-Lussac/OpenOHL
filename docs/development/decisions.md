@@ -42,12 +42,25 @@ of Parts A, B and C).
     changes. Measured on eight private towers with their library's
     thicker-angle material given the grade of the thinner one: from the
     towers' own sections 128.6 → 122.9 t (−4.4 %, five towers lighter,
-    three the same), every member passing; with the members created
-    (variants a, b) mixed — three towers 6 to 10 % heavier in b (their
-    first choice heavier), one tower 35 % lighter in a, and one tower in
-    a whose first sections no longer solve (the structure as created
-    buckles at a joint held in one plane; the sizer refuses it, said).
-    `grade` stays the library's choice (none is added by the program).
+    three the same), every member passing, processor time +3.6 % (the
+    same sitting; without `grade` the files byte for byte as before);
+    with the members created (variants a, b, c) 3 to 5 % heavier — the
+    three largest towers 4 to 11 % heavier (their first choice heavier),
+    the others the same — and in a one tower whose first sections no
+    longer solve (the structure as created buckles at a joint held in one
+    plane; refused, said). `grade` stays the library's choice (none is
+    added by the program); open question 17.
+  - **Part B (stage 3), the brief's next step:** the joint layout's
+    bigger member calling the sizer. **Built 2026-12-09, off by
+    default** (`--bigger-members`): the host of each joint left not whole
+    made wider by the member sizer (the lightest of its family with wider
+    legs passing the member checks at the cases' forces, the other groups
+    kept, its bolts unchanged), kept only where a joint lays out better
+    and none worse, said. Measured: off, the files byte for byte as
+    before; on, no joint more whole, 0.6 % more ends, +2.0 t, processor
+    time +43 %, and four joints on one tower with clashes the weighing
+    missed — off by default (the rule: on only with no whole joint lost
+    and within a tenth of the time, and gaining); open question 18.
   - **Stage 1c question 6 — yes:** fix the validation case
     structsize-002's geometry. **Built 2026-12-09**: the joint checks of
     the old geometry said "does not fit as given" for the second plate's

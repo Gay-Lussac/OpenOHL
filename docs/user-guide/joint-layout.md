@@ -288,6 +288,42 @@ the work point.
 
 ![Joint details with a bolt of D1 picked: the bolt clamps its leg and the second plate, then G1, in two shear planes; the sketch What the values mean with D1's values says "2 shear planes: between plates G1 and G1b" under the leg, the second plate's outline dashed over the bolts](../images/structure-tools/two-plates-sketch.png)
 
+## A bigger member where a joint needs room
+
+*Built 2026-12-09, in active development (not approved yet); off by
+default.* Where a joint is left not whole because the flange its ends bolt
+onto is too narrow for them, a wider member can give them room. With
+`--bigger-members` on the command line, the layout asks the **member
+sizer** ([Choose the members](member-sizing.md)) for the member each such
+joint's ends bolt onto (the member at the joint with the widest leg, not
+one of the ends left): its group's lightest section of its family with
+**wider legs** that **passes the member checks at the load cases' forces**
+(the structure's own cases, or a table with `--loads`; the forces worked
+out again with the new section; the joint-fit limits kept; every other
+group left as it is). The joints of that group's members are then laid out
+again, and the change is **kept only where at least one of them lays out
+better** (more ends, fewer clashes, or whole) **and none worse** — weighed
+against what the layout's own plates, bends and offsets did there. A
+member's bolts are never changed by this step (one bolt size per joint):
+a section that would need other bolts is not taken, said.
+
+Nothing is silent: the run's notes say each group made bigger (its section
+before and after, its mass, its usage, the joints it helps) and each group
+tried and not kept with why; the notes of each joint helped name the
+group. A bigger member changes the level 3 design — its stiffness, its
+forces, every joint of its members — so it is a proposal with the layout,
+to be checked like the rest: Undo takes the whole run back. Without load
+cases nothing is tried (said). The tries are bounded (at most 24 groups and
+3 rounds per run).
+
+Measured on eight private towers (2026-12-09): about 0.6 % more ends
+laid out and some 2 t more steel, but no joint more laid out whole, for
+43 % more processor time — so it stays off by default; on one tower the
+weighing missed new clashes that only the count after writing shows (to
+be fixed before it can be recommended).
+
+The theory: [Joint layout — a bigger member](../theory/joint-layout.md#a-bigger-member-where-a-joint-needs-room).
+
 ## Solve the clashes
 
 ![The Solve the clashes window on an invented joint: the clashes before and after, what the solution changes (steel stopping short, a plate added), the joint's close-up before and after, Apply and Cancel](../images/structure-tools/tool-solve-the-clashes.png)
