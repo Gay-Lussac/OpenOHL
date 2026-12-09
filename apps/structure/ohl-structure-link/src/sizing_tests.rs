@@ -1063,3 +1063,27 @@ fn room_asked_sizes_only_those_groups_from_wider_legs() {
         Some(0.08)
     );
 }
+
+/// (O49 question 23) The final choice is one the structure solves with,
+/// by default: a choice the loop settled on solves at once (nothing taken
+/// back, no note); the rule before (`final_solved` off) gives the same
+/// answer where the final run solves.
+#[test]
+fn the_final_choice_is_one_that_solves() {
+    assert!(Settings::default().final_solved);
+    let text = TRUSS;
+    let on = size(text, &Settings::default());
+    let off = size(
+        text,
+        &Settings {
+            final_solved: false,
+            ..Settings::default()
+        },
+    );
+    assert_eq!(on.text, off.text);
+    assert!(
+        !on.notes
+            .iter()
+            .any(|n| n.starts_with(sizing::FINAL_TAKEN_BACK))
+    );
+}

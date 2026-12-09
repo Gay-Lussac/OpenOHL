@@ -9426,7 +9426,18 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
      it in the sizer (its final choice should be one that solved, the
      groups taken back to their last solving sections) and fix it if a
      fault? *Recommended: yes; until then the rounds so far are kept,
-     said, as now.*
+     said, as now.* **Built 2026-12-10**
+     ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/member-sizing.md#the-loop);
+     `--no-final-solved` gives the rule before): traced to the sizer — on
+     both towers the sizing with the floors ended in a cycle, and the
+     cycle's heaviest sections per group (like the last two choices'
+     heavier ones when not settled) were never solved together; where the
+     final run does not solve with them, the groups not at the sections
+     last solved go back to them (by the mode's members, else those
+     around, else all) until it solves, said. Measured: one group went
+     back on each tower, both ran all four rounds — joints whole in the
+     best round 89 → 132 and 79 → 95, member steel 16.6 → 22.6 t and
+     15.8 → 22.0 t, processor time 795 → 2 114 s and 649 → 1 800 s.
   24. **Question 20's stop: two rounds in a row, or one** (as decided):
      one round without gain stops too early on three of sixteen runs
      (58 joints whole lost in all); two saved processor time on one run

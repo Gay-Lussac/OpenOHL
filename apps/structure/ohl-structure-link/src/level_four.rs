@@ -473,7 +473,10 @@ pub fn run(
         let sized = size_once(input, &level3, &s, &sizing_budget(&token), progress);
         done.store(true, std::sync::atomic::Ordering::Relaxed);
         match sized {
-            Ok((text, n, o, _)) => {
+            Ok((text, n, o, words)) => {
+                if let Some(at) = words.find(sizing::FINAL_TAKEN_BACK) {
+                    notes.push(format!("round {}: the sizing: {}", k + 2, &words[at..]));
+                }
                 if n == 0 || text == level3 {
                     ended = "no group changed with the floors".to_owned();
                     break;
@@ -569,10 +572,19 @@ fn size_once(
         .filter(|g| g.from != g.to)
         .map(|g| g.group.name.clone())
         .collect();
-    let words = sizing::summary(&sized)
+    let mut words = sizing::summary(&sized)
         .into_iter()
         .next()
         .unwrap_or_default();
+    // (Question 23) The groups the final run took back, said.
+    if let Some(n) = sized
+        .notes
+        .iter()
+        .find(|n| n.starts_with(sizing::FINAL_TAKEN_BACK))
+    {
+        words.push_str("; ");
+        words.push_str(n);
+    }
     Ok((
         sizing::apply(text, &sized, &names)?,
         names.len(),

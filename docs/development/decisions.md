@@ -23,7 +23,13 @@ of Parts A, B and C).
     steel, rounds, time).
   - **Question 23:** a round's sizing whose final run does not solve is
     traced in the sizer and fixed if a fault; until then the rounds so
-    far are kept, said.
+    far are kept, said. **Built 2026-12-10** (`--no-final-solved` gives
+    the rule before): a fault — a cycle's heaviest sections (or the last
+    two choices' heavier ones) were never solved together; where the
+    final run does not solve with them, the groups not at the sections
+    last solved go back to them until it solves, said. On the two
+    private towers it stopped, one group went back each and the loop
+    ran its four rounds (89 → 132 and 79 → 95 joints whole).
   - **Question 24:** the stop after **two** rounds in a row without gain
     is kept (recorded as decided, replacing "one" of question 20).
   - **Question 25:** where the buckling mode of Create the members' first

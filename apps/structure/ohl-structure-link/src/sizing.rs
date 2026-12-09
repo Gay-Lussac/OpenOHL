@@ -125,6 +125,12 @@ pub struct Settings {
     /// members); none that wide: the group left as it is, said. Empty:
     /// none. Unlike [`Self::room`] the other groups are sized too.
     pub floors: BTreeMap<String, f64>,
+    /// (O49 question 23) Where the final run does not solve with the
+    /// chosen sections (a cycle's or the last two rounds' heavier
+    /// sections, never solved together), the groups not at the sections
+    /// last solved go back to them, by the buckling mode's members, until
+    /// it solves, said. Off: refused there, as until 2026-12-10.
+    pub final_solved: bool,
 }
 
 impl Default for Settings {
@@ -139,6 +145,7 @@ impl Default for Settings {
             room: BTreeMap::new(),
             release: true,
             floors: BTreeMap::new(),
+            final_solved: true,
         }
     }
 }
@@ -841,6 +848,10 @@ impl Held {
         }
     }
 }
+
+/// (O49 question 23) The words opening the note of groups the final run
+/// took back to the sections last solved.
+pub const FINAL_TAKEN_BACK: &str = "the final run did not solve with the chosen sections";
 
 /// Members whose lines are within this angle of one plane (or of one line)
 /// through their joint are taken as lying in it, degrees: a tower's members
@@ -2264,10 +2275,71 @@ pub(crate) fn size_from(
     // The final run: a full analysis with the chosen sections.
     progress("the final run with the chosen sections");
     let (before_run, _) = full_run(input, input.text, budget)?;
-    let (mut text, mut removed) = with_choice(&doc, &groups, &choice, &with_taken(&taken));
-    let (mut after_run, _) = full_run(input, &text, budget)?;
+    // (O49 question 23) The final choice is one the structure solves with:
+    // a cycle's or the last two rounds' heavier sections (or the last
+    // round's choice) were never solved together; where the final run does
+    // not solve, the groups not at the sections last solved go back to
+    // them — those of the members its buckling mode names, else those
+    // meeting at the joints it moves most, else all of them — each step
+    // said, until it solves (all back: the choice last solved).
+    let mut final_back: Vec<usize> = Vec::new();
+    let (mut text, mut removed, mut after) = loop {
+        let (text, removed) = with_choice(&doc, &groups, &choice, &with_taken(&taken));
+        let (run, _) = full_run(input, &text, budget)?;
+        let words = match usages(&run) {
+            Ok(u) => break (text, removed, u),
+            Err(w) => w,
+        };
+        let differ: Vec<usize> = (0..groups.len())
+            .filter(|&g| choice[g] != solved[g])
+            .collect();
+        if !s.final_solved {
+            return Err(words);
+        }
+        if differ.is_empty() {
+            return Err(format!(
+                "{words} (with the sections the sizer's forces last solved with: its forces and \
+                 the final run's analysis disagree)"
+            ));
+        }
+        let of = |ids: &[String]| -> Vec<usize> {
+            let mut out: Vec<usize> = ids
+                .iter()
+                .filter_map(|m| group_of.get(m.as_str()).copied())
+                .filter(|g| differ.contains(g))
+                .collect();
+            out.sort_unstable();
+            out.dedup();
+            out
+        };
+        let mut back = match forces(input, &text, budget) {
+            Err(e) => {
+                let named = of(&e.members);
+                if named.is_empty() {
+                    of(&e.around)
+                } else {
+                    named
+                }
+            }
+            Ok(_) => Vec::new(),
+        };
+        if back.is_empty() {
+            back = differ;
+        }
+        progress(&format!(
+            "the final run did not solve with the chosen sections ({words}): {} group(s) back to \
+             the sections last solved",
+            back.len()
+        ));
+        for g in back {
+            steps[g].push((choice[g].clone(), solved[g].clone()));
+            choice[g] = solved[g].clone();
+            if !final_back.contains(&g) {
+                final_back.push(g);
+            }
+        }
+    };
     let before = usages(&before_run)?;
-    let mut after = usages(&after_run)?;
     // A member taken along whose check fails with the larger bolt (its net
     // section with the larger hole): it keeps its bolts, said; once.
     if !taken.is_empty() {
@@ -2290,7 +2362,7 @@ pub(crate) fn size_from(
         if more {
             (taken, stops) = along(&frozen);
             (text, removed) = with_choice(&doc, &groups, &choice, &with_taken(&taken));
-            after_run = full_run(input, &text, budget)?.0;
+            let after_run = full_run(input, &text, budget)?.0;
             after = usages(&after_run)?;
         }
     }
@@ -2538,6 +2610,23 @@ pub(crate) fn size_from(
     let mut notes = Vec::new();
     if f_first.model.capacity_plugin.is_none() {
         notes.push(SIMPLE_NOTE.to_owned());
+    }
+    if !final_back.is_empty() {
+        notes.push(format!(
+            "{FINAL_TAKEN_BACK} (the rounds' choices put together: {}): {} group(s) went back to \
+             the sections last solved ({}), said on each",
+            match &settled {
+                Settled::Settled => "the last round's".to_owned(),
+                Settled::Cycle(_) => "a cycle's heavier sections".to_owned(),
+                Settled::NotSettled(_) => "the last two rounds' heavier sections".to_owned(),
+            },
+            final_back.len(),
+            final_back
+                .iter()
+                .map(|&g| groups[g].name.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
     }
     if let Some(why) = &last.limits_note {
         notes.push(format!(
