@@ -1177,6 +1177,21 @@ pub struct LayoutSettings {
     /// measurement); it changes nothing while the turned flat is off. Off:
     /// such a turn weighed by the ends it lays out only, as before.
     pub turned_whole_first: bool,
+    /// O44 L34 (question 69, decided 2026-12-09): **an end a few degrees
+    /// off whose leg's back faces away from the flange's outer face,
+    /// leaving the joint over the heel**, onto the turned flat
+    /// ([`LayoutSettings::tilted_over_heel`]). On the outer face such an
+    /// end's outstanding leg would stand on its plate, and the inner face's
+    /// seat ([`LayoutSettings::back_to_inner_face`]) takes only ends leaving
+    /// over the toe; read on the inner face's side, it leaves over the heel
+    /// and goes onto the bent plate round the other leg whose far flat is
+    /// turned into its own plane — tried last, with the turned flat's own
+    /// bounds (at most `TURNED_OVER_MAX` off, its leg's twist off the
+    /// member it bolts onto at most `TURNED_OVER_TWIST`, the move square
+    /// onto the flat bounded), its axis not behind the outer face by more
+    /// than the flatness. **Off by default** (measured; see the theory's
+    /// "question 69"); it acts only with the turned flat on.
+    pub back_over_heel: bool,
     /// O44 L34, question 60 (decided 2026-12-05, built 2026-12-07): **a
     /// plate bent by an end's few degrees on a built-up member's angle**.
     /// A plate on the outer face of an angle of a built-up member that
@@ -1527,6 +1542,7 @@ impl Default for LayoutSettings {
             turned_move_max: TURNED_MOVE_MAX,
             turned_move_by_plate: false,
             turned_whole_first: true,
+            back_over_heel: false,
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,
             pull_flat: PULL_FLAT_START,
@@ -1582,6 +1598,7 @@ impl LayoutSettings {
             turned_move_max: f64::INFINITY,
             turned_move_by_plate: false,
             turned_whole_first: false,
+            back_over_heel: false,
             plate_free_ratio: 0.0,
             plate_least: 0.0,
             own_plane_welded: true,
@@ -10381,8 +10398,21 @@ fn strip_with(
         && behind >= -sin_flat
         && dot(nb, f.out) < 0.0
         && dot(a.direction, f.across) > 1e-6;
+    // (O44 L34, question 69, [`LayoutSettings::back_over_heel`]) Asked with
+    // the turned flat only: off the flange by at most the turned flat's
+    // bound, its leg's back away from the outer face, its axis not behind
+    // it, leaving over the heel — read on the inner face's side, where it
+    // leaves over the heel onto the bent plate round the other leg (its far
+    // flat turned below, with that form's own bounds).
+    let back_heel = turn_ok
+        && s.back_over_heel
+        && s.tilted_over_heel
+        && tilt.is_some_and(|deg| deg <= TURNED_OVER_MAX)
+        && behind >= -sin_flat
+        && dot(nb, f.out) < 0.0
+        && dot(a.direction, f.across) < -1e-6;
     let inside = match tilt {
-        _ if back_in => true,
+        _ if back_in || back_heel => true,
         None if between.is_some() => false,
         None if s.seat_as_drawn => {
             crate::joints::seat_face(a, host).or(a.sits.value) == Some(Face::Inside)

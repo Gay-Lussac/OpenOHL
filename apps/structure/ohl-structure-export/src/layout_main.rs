@@ -305,6 +305,12 @@ struct RunArgs {
     /// often without it).
     #[arg(long)]
     turned_turns_by_ends: bool,
+    /// O44 L34 (question 69, off by default): with the turned flat (not
+    /// --no-tilted-over-heel), an end a few degrees off whose leg's back
+    /// faces away from the flange's outer face, leaving the joint over the
+    /// heel, read on the inner face's side onto the turned flat.
+    #[arg(long)]
+    back_over_heel: bool,
     /// O44 L34 (measured, off by default): a plate grown along the member
     /// it lies on for its holding bolts may be wider than the plate as
     /// planned where the bolts are — past the flange's heel on an outer
@@ -491,6 +497,7 @@ fn run(a: &RunArgs) -> Result<(), String> {
         turned_move_max: a.turned_move_max / 1000.0,
         turned_move_by_plate: a.turned_move_by_plate,
         turned_whole_first: !a.turned_turns_by_ends,
+        back_over_heel: a.back_over_heel,
         hold_grown_wide: a.hold_grown_wide,
         short_grown: a.short_grown,
         turns_without_growth: !a.turns_with_growth,

@@ -6788,6 +6788,16 @@ only where it helps):
     against the earlier defaults no joint whole lost (4 135 → 4 188, 53
     gained), processor time 7.1 % more (a second sitting; 8.1 % in the
     first). The new defaults' files are the measured run's byte for byte.
+  - [x] (2026-12-09) **An end with its back away, leaving over the heel,
+    onto the turned flat (question 69)** — in active development, not
+    approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#an-end-with-its-back-away-leaving-over-the-heel-onto-the-turned-flat-question-69);
+    `LayoutSettings::back_over_heel`, **off by default**;
+    `ohl-structure-layout run --back-over-heel` turns it on — the
+    defaults' files the same byte for byte). Against the defaults: joints
+    whole 4 188 → 4 228 (40 gained, none lost), processor time 5.6 % more;
+    kept off until open question 70's fix. No file format, check, core,
+    interface or plugin rule changed.
   - [x] (2026-12-05) **Question 41 (b), first step: a grown plate kept
     to the side that is clear** — in active development, not approved
     yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-grown-plate-kept-to-the-side-that-is-clear-question-41-b-first-step);
@@ -8500,6 +8510,21 @@ only where it helps):
       > the form the trace points to, behind its own setting, measured; on
       > by default only by question 63's rule (no whole joint lost against
       > the defaults, within a tenth of the processor time).
+
+      **Built 2026-12-09**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#an-end-with-its-back-away-leaving-over-the-heel-onto-the-turned-flat-question-69);
+      `LayoutSettings::back_over_heel`, **off by default**, acting only
+      with the turned flat; `--back-over-heel` turns it on). Traced: 31 of
+      the 50 ends have their leg's back away from the outer face and
+      leave the joint over the heel — the inner face's seat takes only
+      ends over the toe, the turned flat only ends read on the inner
+      face's side. Such an end is now read on the inner face's side onto
+      the turned flat, with that form's bounds. Measured against the
+      defaults, in one sitting: joints whole 4 188 → 4 228 (40 gained,
+      **none lost**), 64 joints better and 15 worse, 67 more ends on a
+      turned flat, processor time 5.6 % more. Question 63's rule is met,
+      but it stays off until question 70's fix (the turned flat's plates
+      fall a few millimetres short of the checks' distances).
   70. **The turned flat's plates a few millimetres short of the checks'
       distances** (asked 2026-12-09). The structure checks (ASCE 10-97)
       run with no error on the eight private towers with the turned flat
@@ -8521,7 +8546,10 @@ only where it helps):
       outline rounded outwards — and measure (joints whole, the checks'
       rows) against the defaults; then count the ends onto other ends.
       Expected: the 68 rows short of their distances pass; a few joints
-      may be lost (a larger flat runs into more); time: one part.
+      may be lost (a larger flat runs into more); time: one part. Then
+      question 69's form (`back_over_heel`, 40 joints whole more, none
+      lost, 5.6 % more time, off) measured again with the fix and turned
+      on by question 63's rule.
   60. **A plate bent by an end's few degrees on a built-up member's
       angle.** 186 ends, the only cause at 59 joints: the plate bent by
       as much as the end lies off would lie on a built-up member, and a
