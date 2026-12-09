@@ -8,6 +8,36 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-09 (plan written: versions per route; O17; not approved)
+
+- **Asked (2026-12-09):** "i was just thinking that the versionning for
+  models should be reworked. it should be per Route and then each route
+  might have multipple branches for the work being done to it and if it
+  touches multiple routes then one branch should have the possibility to
+  be applied to multiple routes. can you mak a plan for it. the goal
+  would be to easily see what the work implies and also easily give
+  permissions to users on the work."
+- **What was done**: a plan written, nothing decided or built. It is in
+  the roadmap, O17, *Versions per route (plan 2026-12-09)*, and proposed
+  in [ADR-0013](../adr/0013-country-server.md#versions-per-route-plan-of-2026-12-09-proposed):
+  each route its own history (main, revisions, tags) over one content
+  store and one operation log; an object on several routes recorded on
+  each and changed in one change over all of them; branches covering
+  chosen routes, widened when work reaches another route, merged back
+  all at once by default (route by route where the routes' changes do not
+  depend on each other); stages and alternatives; a page per branch, *What
+  this branch changes*, worked out from its own logged changes; rights
+  given on a branch (a branch scope in the rights' one function, capped
+  by the giver's rights, approvals per protected or built route); the
+  desktop's session schema 7 with route histories derived from the old
+  history; phases R0–R8 placed among the country-wide model's phases
+  (C4, C6, C8, C9, C10 reshaped; C6 replaced). Checked against a real
+  project of several connected routes and its work files, locally only.
+- **Open**: 16 questions with their recommendations, in the roadmap. The
+  first asks to replace the country-wide model's "one history filtered by
+  route" (its question 13) by route histories. No format, schema or code
+  changed (the data model unchanged).
+
 ## 2026-12-09 (decided: the plan for one country-wide model approved; O17)
 
 **The plan for one country-wide model** (roadmap O17, *One
