@@ -458,7 +458,9 @@ and the rounds' times measured in the last run.
   (`apps/structure/ohl-structure-tests/benchmarks/two-plates.toml`, run by
   `two_plates.rs`): a bar whose end lies between two plates — its bolt
   shear capacity twice the one plate's (40 → 80 kN), its usage half (0.75 →
-  0.375), by hand.
+  0.375), by hand; its geometry structsize-003's since 2026-12-09 (the
+  second plate's own bolts clear of the end's, both plates on the end's
+  leg), so that its joint checks fit too.
 - Unit tests (`sizing_tests::the_bolts_govern`,
   `a_larger_bolt_by_its_capacity`): a truss whose bolts govern — more
   bolts proposed, the run passes, Apply writes them for the ticked group
