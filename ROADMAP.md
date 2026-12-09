@@ -1529,6 +1529,17 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   before, 1, said NOT ON THE SAFE SIDE), so a pole and a member of the
   same shape get the same wind
   ([decision](docs/development/decisions.md#2026-12-08-built-ohl-structures-safe-side-questions-36-and-37-of-the-help-review-as-recommended-u20)).
+- **U21. The applications' size** (asked 2026-12-08: "the app is around
+  350mb does it contain the book?"; decided 2026-12-09 as recommended).
+  *Done 2026-12-09 (built, in active development, not approved yet):*
+  the macOS bundles without the manual's Markdown sources beside the
+  built book (the programs read them only where the book is missing),
+  the shipped book without the parts Design and Development (linked in
+  the public repository instead; `tools/shipped_book.py`, its links
+  checked in the full check), its PNGs recompressed losslessly at
+  packaging time, the programs stripped; the release workflow the same
+  for Windows and Linux. The disk image 292.7 → 183.9 MB (OHL-Design.app installed 339 → 241 MB)
+  ([decision](docs/development/decisions.md#2026-12-09-decided-and-built-the-ninth-round-of-follow-ups-u19-u21-u17-u18-o17)).
 - *Done and taken out:* U10, named terrain surfaces in the thermal limit
   (2026-10-23); U12, the old `ols` names no longer read (2026-10-26; the
   on-disk and protocol names `ols_meta`, ALPN `ols/2` and the storage ids

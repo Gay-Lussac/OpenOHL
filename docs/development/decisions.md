@@ -8,6 +8,32 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-09 (decided and built: the ninth round of follow-ups; U19, U21, U17, U18, O17)
+
+- **Decision (2026-12-09):** "Unless it's very critical go ahead with
+  recommendations" — the standing direction (given 2026-11-18, renewed
+  2026-12-06), applied to the follow-ups left by the help review's
+  rounds and the plugin set, each as recommended:
+  - **The applications' size** (roadmap U21; asked 2026-12-08 whether
+    the 350 MB application holds the book). *Built 2026-12-09:* the
+    macOS bundles no longer carry the manual's Markdown sources beside
+    the built book (43 MB each; the programs read them only where the
+    book is missing — a build from the sources —, the lookup kept and
+    tested: `help::page_file`); the shipped book leaves out the parts
+    Design and Development (the design goals, architecture, roadmap,
+    ADRs, decision log and developers' pages): a shipped page's link
+    into them, or out of `docs/`, goes to the page in the public
+    repository, and the introduction says so (`tools/shipped_book.py`,
+    checked in the full check by `--check`: every link of a shipped page
+    resolves in the shipped book); its PNGs recompressed losslessly at
+    packaging time only (the same pixels, checked image by image; the
+    repository's images unchanged); the programs stripped of their
+    symbol tables (`strip -x`; a panic's backtrace then names no
+    functions). The Windows and Linux release workflow does the same
+    (Linux stripped; Windows' debug information is apart already).
+    Measured on this Mac (arm64, the same build): the disk image
+    292.7 → 183.9 MB (OHL-Design.app installed 339 → 241 MB).
+
 ## 2026-12-09 (decided: the member sizer's questions 11 and 12 and stage 1c's question 6, each as recommended; O49)
 
 - **Decision (2026-12-09):** "Unless it's very critical go ahead with
