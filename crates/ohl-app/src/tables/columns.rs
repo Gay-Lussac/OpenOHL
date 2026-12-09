@@ -369,7 +369,7 @@ pub(super) const STRING_SHAPES: &[Column] = &[
         "library label",
         150.0,
         New,
-        "the insulator assembly carrying it (String library): every string with that label has it; a line's string may override it by name",
+        "the insulator assembly carrying it (Insulator assemblies table): every string with that label has it; a line's string may override it by name",
     ),
     ("shape", 130.0, Yes, "its name, unique on the assembly"),
     (
@@ -458,7 +458,7 @@ pub(super) const STRINGS: &[Column] = &[
         "library label",
         110.0,
         Yes,
-        "its entry in the string library (Line › Structures › String library: its weight, wind area and stiffness come from there); empty: its own values — a label is given when applied",
+        "its entry among the insulator assemblies (Line › Structures › Insulator assemblies table: its weight, wind area and stiffness come from there); empty: its own values — a label is given when applied",
     ),
     (
         "compression N",
@@ -501,6 +501,12 @@ pub(super) const STRINGS: &[Column] = &[
         80.0,
         Yes,
         "the swing along the line it may take, either way — checked by Checks › String checks; empty: not given. Shown dimmed: its assembly's",
+    ),
+    (
+        "ratings",
+        100.0,
+        Yes,
+        "what its ratings (max load, compression; a post's cantilever) are: failing load (the data sheet's specified mechanical failing load, divided by the rule's strength factor in String checks) or design value (already divided by the material factor, compared as given); empty: not stated, read as failing loads. Shown dimmed: the kind it takes with its assembly's ratings. Where it takes ratings of both, String checks takes them together: a design value only where every rating taken says so",
     ),
     (
         "sections",

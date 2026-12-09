@@ -1,6 +1,6 @@
 # Towers shared by several routes
 
-*In active development (country server, phase 8): built, not approved yet.*
+*In active development (a network's server, phase 8): built, not approved yet.*
 
 *On a network's server* (phase 11) the same rules apply to a **branch
 over a working set** — its routes are the working set — and to its merge

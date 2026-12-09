@@ -295,8 +295,10 @@ when it was worked on with other plugins (another version or build of
 one of the set's) — and, on the safe side, when it does not record one
 of the set's plugins (a file never opened in OHL-Design with it: not
 known what it was worked on with). The command line's `ohl network offline-bundle`
-records nothing itself: open the file in OHL-Design once before making
-the bundle, or make it there.
+records the plugins installed for the applications first, as OHL-Design
+does (2026-12-09; before, it recorded nothing and the file had to be
+opened in OHL-Design once): the user's plugin folder and the folders
+added in the plugin manager, without those turned off there.
 
 **What it is not:** a check that honest programs agree, not a lock
 against a modified program (a client could report what it does not
@@ -375,9 +377,9 @@ yet** ([ADR-0013](../adr/0013-country-server.md),
 | The admin app [OHL-Server](ohl-server.md): host and connect modes, Overview, Operations (backups, the restore drill, migrations, the log, sessions, settings), the map, users and groups, roles, assignments with "what changes", see as user (stages A and B, 2026-11-28) | built, in active development; through the server's admin messages (stages C–F not yet) |
 | Point clouds, terrain tiles and backgrounds served by the network | not yet (they stay in project files) |
 
-A country server keeps every line of a network in a PostgreSQL database
+A network's server keeps every line of a network in a PostgreSQL database
 ([ADR-0013](../adr/0013-country-server.md); setting one up:
-[the country server's database](../development/postgresql.md)). Its
+[the database of a network's server](../development/postgresql.md)). Its
 server is started on the database instead of a project file:
 
     ohl network serve --database "host=… dbname=network" --web 8443 --invite alice

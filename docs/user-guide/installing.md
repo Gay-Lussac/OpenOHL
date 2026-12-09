@@ -33,7 +33,11 @@ their own folder: the shipped libraries (`libraries/`), the examples
 structure checks by ASCE 10-97 and SIA 263:2013, see
 [Plugins](desktop-app.md#plugins)), **the manual** — the built book
 (`book/`), which **Help** and every window's **user guide ↗** open
-offline, and its Markdown sources (`docs/`) — and the licence. The
+offline; without the design documents and the development guide, which
+it links in the [public repository](https://github.com/Gay-Lussac/OpenOHL/tree/main/docs)
+(2026-12-09; before, the Markdown sources in `docs/` came too: the
+programs read them only where the book is missing, a build from the
+sources) — and the licence. The
 theory pages' formulas are drawn by a script loaded from the internet:
 offline they show as their source text. On macOS all of it is inside each
 application (`Contents/Resources`).

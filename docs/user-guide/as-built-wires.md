@@ -21,7 +21,7 @@ until it sags the same: the conductor temperature at the survey.
 *The fit: the points near the modelled wire, outliers dropped, the fitted
 catenary against the model.*
 
-![The As-built wires window, Setup tab: 1 What it checks, 2 Scope with the circuits, routes and sections, 3 Model opened with Model temperature, Points across, Points up or down, Survey temperature and Structures, the Run footer](../images/analyses/as-built-wires-setup.png)
+![The As-built wires window, Setup tab: 1 What it checks, 2 Scope with the circuits, routes and sections, 3 Model opened with Model temperature, Points across, Points up or down, Survey temperature and Structures, 4 Time of scan with Read the time of scan, the Run footer](../images/analyses/as-built-wires-setup.png)
 
 *The window, Setup tab with *3 Model* opened, on the synthetic example
 line with its point cloud.*

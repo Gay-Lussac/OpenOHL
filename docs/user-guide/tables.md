@@ -13,7 +13,7 @@ calculation behind its values.
 
 | Table | Menu | Section |
 |---|---|---|
-| Structures, Strings, String library, String shapes | Line › Structures | [Structures](#the-structures-table), [Strings](#the-strings-table), [String library](#the-string-library-table), [String shapes](#the-string-shapes-table) |
+| Structures, Strings, Insulator assemblies, String shapes | Line › Structures | [Structures](#the-structures-table), [Strings](#the-strings-table), [Insulator assemblies](#the-insulator-assemblies-table), [String shapes](#the-string-shapes-table) |
 | Sections, Jumpers, Span points and loads, Point and spread load types, Spacers, Electrical systems, Conductor paths, Circuits | Line › Sections | [Sections](#the-sections-table), [Jumpers](#the-jumpers-table), [Span points and loads](#the-span-points-and-loads-table), [Point and spread load types](#the-point-and-spread-load-types-table), [Spacers](#the-spacers-table), [Electrical systems](#the-electrical-systems-table), [Conductor paths](#the-conductor-paths-table), [Circuits](#the-circuits-table) |
 | Routes, Alignments, Alignment points | Line › Terrain | [Routes](#the-routes-table), [Alignments](#the-alignments-table), [Alignment points](#the-alignment-points-table) |
 | Weather cases | Line › Criteria › Weather cases | [The Weather cases table](#the-weather-cases-table) |
@@ -138,7 +138,7 @@ as [Edit on a string](tools-general.md#edit-on-a-string).
 | **Sets** | — | — | derived | The sets (wire ends) on it and the strings joined to it. |
 | **Length [m]** | m | — | derived | From its top to its wire point (change it with a library label, or in the string's window). |
 | **Weight [N]** | N | 0 (a strain string without one: estimated from its position, dimmed) | any | Its own weight, half at each end ([theory](../theory/wirefe.md#truss-elements)): heavier, its wire point hangs lower and swings less. |
-| **Library label** | — | its own values (a label is given when applied) | the [String library](#the-string-library-table)'s labels | Its entry in the library: weight, wind area and stiffness come from there. |
+| **Library label** | — | its own values (a label is given when applied) | the [Insulator assemblies](#the-insulator-assemblies-table)'s labels | Its entry in the library: weight, wind area and stiffness come from there. |
 | **Compression [N]** | N | tension only | 0 or more | The compression it may take: it then acts both ways and a larger one is **flagged**, not limited ([theory](../theory/wirefe.md#truss-elements)). |
 | **Clamp** | — | suspension (shown dimmed as strain where a section ends at its set: so it is solved) | suspension, strain | **Suspension**: the wire runs through, the string hangs and swings; **strain**: a dead end, lined up with its conductor ([theory](../theory/wirefe.md#sections-sagging-and-clamping)). |
 | **Wind area [m²]** | m² | its assembly's, if any | 0 or more | The area the wind blows on, half at each end ([wind](../theory/wind.md#strings-objects-spacers-jumpers-posts)): larger, more swing. |
@@ -146,6 +146,7 @@ as [Edit on a string](tools-general.md#edit-on-a-string).
 | **Max swing [°]** | ° | not given (its assembly's, dimmed) | 0 – 180 | The swing from straight down it may take, any direction: checked by **Checks › [String checks](string-checks.md)** ([theory](../theory/string-checks.md#swing)). |
 | **Max across [°]** | ° | not given (its assembly's, dimmed) | 0 – 180 | The swing across the line, either side: checked by String checks. |
 | **Max along [°]** | ° | not given (its assembly's, dimmed) | 0 – 180 | The swing along the line, either way: checked by String checks. |
+| **Ratings** | — | not stated, read as failing loads (the kind it takes with its assembly's ratings, dimmed) | failing load, design value | What its Max load and Compression (a post's cantilever too) are (2026-12-09; before, only in the Insulator assemblies table and the editors): a **failing load** is divided by the rule's strength factor in [String checks](string-checks.md#what-is-assumed), a **design value** compared as given. Where it takes ratings of its own and of its assembly, String checks takes the two kinds together: a design value only where every rating taken says so ([theory](../theory/string-checks.md#load)). Only the kind changes: a failing load without a strength factor is said in the check's results. |
 | **Sections** | — | — | derived | The sections through its wire points. |
 | **Description** | — | none | free text | |
 
@@ -153,9 +154,9 @@ A string's direction and counterweight, its wire point's set and a post
 insulator's fields are in its window ([Edit on a
 string](tools-general.md#edit-on-a-string)).
 
-## The String library table
+## The Insulator assemblies table
 
-Line › Structures › **String library table**: the insulator assemblies
+Line › Structures › **Insulator assemblies table**: the insulator assemblies
 strings are labelled with, and how many strings use each. An entry
 changed changes **every string with its label** (a new length moves their
 wire points); a used entry deleted is confirmed first, and its strings
@@ -164,8 +165,12 @@ assemblies](structure-library.md#insulator-assemblies-ohli) and [Library
 labels](structure-library.md#library-labels-every-string-in-the-library).
 **String builder…** above the table opens the [String
 builder](string-builder.md) on an assembly (its shapes with a preview).
+The same assemblies file by file, with their volumes, are edited in the
+[Insulator assemblies library](library-editors.md#the-insulator-assemblies-library)
+(one name for both since 2026-12-09; before, *String library table* and
+*Insulators library*).
 
-![The String library table: label, name, kind, length, weight, wind area, stiffness, half width and the limits of each assembly](../images/tables/insulators.png)
+![The Insulator assemblies table: label, name, kind, length, weight, wind area, stiffness, half width and the limits of each assembly](../images/tables/insulators.png)
 
 | Column | Unit | Empty | Allowed | What it holds — and what changes |
 |---|---|---|---|---|
@@ -209,7 +214,7 @@ strings](structure-library.md#volumes-on-the-strings).
 
 | Column | Unit | Empty | Allowed | What it holds — and what changes |
 |---|---|---|---|---|
-| **Library label** | — | refused | the String library's labels; typed in new rows only | The assembly carrying it. |
+| **Library label** | — | refused | the Insulator assemblies table's labels; typed in new rows only | The assembly carrying it. |
 | **Shape** | — | refused | unique on the assembly | Its name; a line's string may override a shape by name. |
 | **Kind** | — | refused | sphere, cylinder, box, cone, torus | Its form. |
 | **State** | — | refused | grounded, electrified, insulated | **Grounded**: at the structure's potential (top fittings, a tower-side horn); **electrified**: at the line's (the clamp, a line-side horn, a ring, the yoke); **insulated**: the insulator itself, drawn, no clearance target. The internal clearances measure from the electrified shapes to the grounded parts ([theory](../theory/internal-clearances.md#placing-the-volumes-on-a-solved-string)). |

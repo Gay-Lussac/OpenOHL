@@ -23,7 +23,10 @@
 # Each application holds its programs (OHL-Design also OHL-Structure and
 # ohl, so it finds them beside itself), the shipped libraries, the
 # examples, the bundled design-code plugins (plugins/codes), the manual (the built book, which Help and the windows' user
-# guide buttons open, and its Markdown sources) and the licence. Signed ad hoc only (no Apple
+# guide buttons open: without the Design and Development parts, which it
+# links in the public repository, its PNGs recompressed losslessly —
+# tools/shipped_book.py) and the licence; the programs stripped of their
+# symbol tables (strip -x). Signed ad hoc only (no Apple
 # developer certificate): on another Mac the first start needs
 # right-click > Open, or System Settings > Privacy & Security > Open
 # anyway. Say so in the release notes.
@@ -34,7 +37,8 @@
 # afterwards unless --keep.
 #
 # Needs what macOS and the Rust toolchain bring (cargo, sips, iconutil,
-# codesign, hdiutil) and mdBook for the manual (cargo install mdbook).
+# codesign, hdiutil, strip, python3) and mdBook for the manual (cargo
+# install mdbook).
 set -euo pipefail
 
 BUILD=1
@@ -47,7 +51,7 @@ for a in "$@"; do
         --python) PYTHON=1 ;;
         --keep) KEEP=1 ;;
         --universal) UNIVERSAL=1 ;;
-        -h|--help) sed -n '2,35p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d' | sed 's/^# \{0,1\}//'; exit 0 ;;
         *) echo "unknown option: $a (see --help)" >&2; exit 2 ;;
     esac
 done
@@ -59,7 +63,7 @@ if [ "$UNIVERSAL" = 1 ] && [ "$PYTHON" = 1 ]; then
     echo "--universal with --python: not offered (it would need a Python built for both processors)" >&2
     exit 2
 fi
-for t in cargo sips iconutil codesign hdiutil mdbook; do
+for t in cargo sips iconutil codesign hdiutil strip python3 mdbook; do
     command -v "$t" > /dev/null || {
         echo "missing tool: $t" >&2
         [ "$t" = mdbook ] && echo "  install it once: cargo install mdbook" >&2
@@ -144,10 +148,14 @@ for p in $BUNDLED_PLUGINS; do
 done
 
 # The manual as the applications open it (Help, the windows' user guide
-# buttons): the book built, offline.
+# buttons): the book built, offline, from the sources as shipped (decided
+# 2026-12-09, the applications' size: without the parts Design and
+# Development, linked in the public repository instead; the PNGs
+# recompressed losslessly, the repository's images unchanged).
 BOOK="$STAGE/book"
 echo "building the manual…"
-mdbook build -d "$BOOK" > "$STAGE/mdbook.log" 2>&1 || { cat "$STAGE/mdbook.log" >&2; exit 1; }
+python3 -I tools/shipped_book.py "$STAGE/booksrc" --png
+mdbook build "$STAGE/booksrc" -d "$BOOK" > "$STAGE/mdbook.log" 2>&1 || { cat "$STAGE/mdbook.log" >&2; exit 1; }
 
 # Signs ad hoc, without the note that the linker's own signature is
 # replaced.
@@ -178,17 +186,28 @@ bundle() { # "OHL-Design" org.openohl.design ohl-design icon.svg [more programs�
     mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
     for b in "$main" "$@"; do
         cp "$BIN/$b" "$app/Contents/MacOS/"
+        # The symbol tables out (2026-12-09: a sixth of the size; a panic's
+        # backtrace then names no functions).
+        strip -x "$app/Contents/MacOS/$b"
     done
     icns "$icon" "$app/Contents/Resources/icon.icns"
     # What the programs look for beside themselves (libraries, examples,
     # the manual): kept in Resources, linked from MacOS where they look.
+    # The manual's Markdown sources only without the built book (the
+    # programs read them only then; 2026-12-09: no longer shipped beside
+    # it, 43 MB a bundle).
     cp -R libraries examples "$app/Contents/Resources/"
     cp -R "$PLUGINS" "$app/Contents/Resources/plugins"
-    mkdir -p "$app/Contents/Resources/docs"
-    cp -R docs/user-guide docs/tutorial docs/theory docs/images "$app/Contents/Resources/docs/" 2> /dev/null || true
-    cp -R "$BOOK" "$app/Contents/Resources/book"
+    local shared="libraries examples book plugins"
+    if [ -d "$BOOK" ]; then
+        cp -R "$BOOK" "$app/Contents/Resources/book"
+    else
+        mkdir -p "$app/Contents/Resources/docs"
+        cp -R docs/user-guide docs/tutorial docs/theory docs/images "$app/Contents/Resources/docs/"
+        shared="libraries examples docs plugins"
+    fi
     cp LICENSE "$app/Contents/Resources/"
-    for d in libraries examples docs book plugins; do
+    for d in $shared; do
         ln -s "../Resources/$d" "$app/Contents/MacOS/$d"
     done
     cat > "$app/Contents/Info.plist" << EOF
@@ -231,6 +250,7 @@ hdiutil create -quiet -volname "OpenOHL $VERSION" -srcfolder "$STAGE/dmg" -forma
 CLI="$STAGE/$NAME-cli"
 mkdir -p "$CLI"
 cp "$BIN/ohl" LICENSE README.md "$CLI/"
+strip -x "$CLI/ohl"
 cp -R examples libraries "$CLI/"
 cp -R "$PLUGINS" "$CLI/plugins"
 sign "$CLI/ohl"

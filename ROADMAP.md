@@ -1481,9 +1481,11 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   **Left:** the preset on the command line (a template's `[cases]`
   value); question 30 (the paper sizes' sources, ISO 216 and ISO 5457,
   to add to the reference library; **Decision (2026-12-08):** "keep as
-  is, I'll give the documents later"); the sheet's sag and stringing bands
-  still name a branch's wires by its system, else as earth wires (to
-  follow the same key).
+  is, I'll give the documents later"). *Done 2026-12-09 (fix round 6,
+  question 1, decided as recommended):* the sheet's sag and stringing
+  bands key a branch by its circuit's name, as the weather cases per
+  circuit do (one rule, `ohl_drawing::circuit_keys`); only real earth
+  wires as earth wires.
 - **U18. Project, file and version windows' points of the help review**
   (questions D7-1 to D7-3 of batch D7; decided 2026-12-07 as
   recommended). *Done 2026-12-08 (built, in active development, not
@@ -1495,7 +1497,9 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   shows each entry's project line, Reverse greyed out on another line's
   entries with why. *Also (2026-12-08):* the window's ✕ goes the way of
   File › Quit, asking about unsaved changes (before, only while
-  hosting).
+  hosting). *Done 2026-12-09 (fix round 6, question 4, decided as
+  recommended):* the export's message names every section a solved
+  weather case holds no wires for.
 - **U19. The complete manual** (the help review; Decision (2026-12-06):
   "a complete manual of the software in the end so that people can use
   it"). The batches D1–D7, S1–S2 and V1 brought every window's page to
@@ -1513,8 +1517,19 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   **Left:** the gaps M1-a (pictures of nine small windows), M1-b (a
   windows-by-title index), M1-c (general pages still mixing reference
   and workflow), M1-d (tutorial chapters for the ground, drawings and
-  OHL-Structure); open questions 38–42 of the review (38: the buckling
-  factor's hover, SAFETY wording).
+  OHL-Structure). *Done 2026-12-09 (questions 38–42, decided as
+  recommended; built, in active development, not approved yet):* the
+  buckling factor's hover says the buckling lengths come from what braces
+  the member when unticked (38); one name, *Insulator assemblies*, for the
+  library and its table (39); "a network's server" in the user guide
+  (40); the window *Wire clearances* (41); 42 kept
+  ([decision](docs/development/decisions.md#2026-12-09-decided-and-built-the-ninth-round-of-follow-ups-u19-u21-u17-u18-o17)).
+  *Done 2026-12-09 (gap M1-b):* the page [Windows by
+  title](docs/user-guide/windows-by-title.md), made from the review's
+  tables by `tools/windows_index.py` and checked to be current in the full
+  check. *Also (2026-12-09):* the pictures of the Import LAS/LAZ window
+  (no Convert tick) and of the As-built wires window (with *4 Time of
+  scan*) taken again.
 - **U20. OHL-Structure's safe-side points of the help review**
   (questions 31, 36 and 37 of batches S1 and S2). *Done 2026-12-07
   (question 31, decided 2026-12-06 as recommended):* a round pole
@@ -1529,6 +1544,17 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   before, 1, said NOT ON THE SAFE SIDE), so a pole and a member of the
   same shape get the same wind
   ([decision](docs/development/decisions.md#2026-12-08-built-ohl-structures-safe-side-questions-36-and-37-of-the-help-review-as-recommended-u20)).
+- **U21. The applications' size** (asked 2026-12-08: "the app is around
+  350mb does it contain the book?"; decided 2026-12-09 as recommended).
+  *Done 2026-12-09 (built, in active development, not approved yet):*
+  the macOS bundles without the manual's Markdown sources beside the
+  built book (the programs read them only where the book is missing),
+  the shipped book without the parts Design and Development (linked in
+  the public repository instead; `tools/shipped_book.py`, its links
+  checked in the full check), its PNGs recompressed losslessly at
+  packaging time, the programs stripped; the release workflow the same
+  for Windows and Linux. The disk image 292.7 → 183.9 MB (OHL-Design.app installed 339 → 241 MB)
+  ([decision](docs/development/decisions.md#2026-12-09-decided-and-built-the-ninth-round-of-follow-ups-u19-u21-u17-u18-o17)).
 - *Done and taken out:* U10, named terrain surfaces in the thermal limit
   (2026-10-23); U12, the old `ols` names no longer read (2026-10-26; the
   on-disk and protocol names `ols_meta`, ALPN `ols/2` and the storage ids
@@ -1660,7 +1686,7 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
 - [x] Structure loads output (attachment point loads per load case): line and structure axes, unfactored and factored; Structure loads page, CSV (`ohl line --load-cases --loads-csv`) — wind on the structures by height band (`[[wind.band]]`), the strings holding jumpers' support clamps *(the pull of jumpers on their end clamps still open)*
 - [x] Usage / utilisation reports: Structure loads › Usage (worst first, governing case, colours), `ohl line --usage-csv`, structures coloured by usage in the plan and 3D views with a legend; a structure whose wires did not solve is **incomplete** (never a pass), one whose FE check kept tension-only members active (the last resort) is **approximate**
 - [x] String limits: optional maximum load and swing angles on strings
-- [x] String checks (2026-10-24, built, in active development (not approved yet)): Checks › String checks… and `ohl strings` — every string as solved, per rule (`[[string_rule]]` in a rule file; a design-code plugin's preset with `checks = ["strings"]` gives its template): its load against its own maximum load, its swing against its own swing limits and the rule's, the suspension strings' uplift (going slack, or pushed beyond their compression limit); by weather case, kind (suspension, strain) and voltage *(a jumper's helping strings not checked yet; 2026-12-06, Decision (2026-12-06): "Unless it's very critical go ahead with recommendations": a rule's optional **strength factor** (`strength_factor`, at least 1) divides every rating — maximum load, a post's cantilever, compression and tension ratings, the compression for uplift; without one every result says NOT ON THE SAFE SIDE above the table (EN 50341-1:2001, 10.7 asks at least 2.0 on the failing load); no value changes on the example line, which gives no ratings ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/string-checks.md#load)))*. *Decision (2026-12-08) on question 8: "Well the strength given has to say if it needs to include the already divided strength or not. Only keep a good description instead of 'not on the safe side'" — built 2026-12-08 (built, in active development (not approved yet)): a string's or post's ratings say what they are (`ratings`: failing load or design value — insulator library `.ohli` 7, structure type `.ohls` 37, line file 27; *ratings are* in the library table, OHL-Structure's Strings table and the structure editor); a design value is compared as given, a failing load divided by the strength factor; where a failing load meets no factor the results give a description (what is compared, what EN 50341-1:2001 10.7 asks, what to do) instead of the bare mark; not stated: read as a failing load, said once. Left: OHL-Design's Strings table shows no ratings column (the library table and the editors do).*
+- [x] String checks (2026-10-24, built, in active development (not approved yet)): Checks › String checks… and `ohl strings` — every string as solved, per rule (`[[string_rule]]` in a rule file; a design-code plugin's preset with `checks = ["strings"]` gives its template): its load against its own maximum load, its swing against its own swing limits and the rule's, the suspension strings' uplift (going slack, or pushed beyond their compression limit); by weather case, kind (suspension, strain) and voltage *(a jumper's helping strings not checked yet; 2026-12-06, Decision (2026-12-06): "Unless it's very critical go ahead with recommendations": a rule's optional **strength factor** (`strength_factor`, at least 1) divides every rating — maximum load, a post's cantilever, compression and tension ratings, the compression for uplift; without one every result says NOT ON THE SAFE SIDE above the table (EN 50341-1:2001, 10.7 asks at least 2.0 on the failing load); no value changes on the example line, which gives no ratings ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/string-checks.md#load)))*. *Decision (2026-12-08) on question 8: "Well the strength given has to say if it needs to include the already divided strength or not. Only keep a good description instead of 'not on the safe side'" — built 2026-12-08 (built, in active development (not approved yet)): a string's or post's ratings say what they are (`ratings`: failing load or design value — insulator library `.ohli` 7, structure type `.ohls` 37, line file 27; *ratings are* in the library table, OHL-Structure's Strings table and the structure editor); a design value is compared as given, a failing load divided by the strength factor; where a failing load meets no factor the results give a description (what is compared, what EN 50341-1:2001 10.7 asks, what to do) instead of the bare mark; not stated: read as a failing load, said once. *Done 2026-12-09 (Decision (2026-12-09): "Unless it's very critical go ahead with recommendations"; built, in active development (not approved yet)):* OHL-Design's Strings table has a **Ratings** column (failing load or design value; dimmed where taken from the assembly's ratings), edited there for the string on the line ([decisions](docs/development/decisions.md#2026-12-09-decided-and-built-the-ninth-round-of-follow-ups-u19-u21-u17-u18-o17)).*
 - [x] Measuring tools on the safe side (2026-12-06, built, in active development (not approved yet); Decision (2026-12-06): "Unless it's very critical go ahead with recommendations"): Clearance at a point's values along the span measured as the vertical and radial clearance checks measure them (every subconductor, between the solved points, the polyline's bound taken off); Wire to object's row to a structure named *to the centre lines* with its NOT ON THE SAFE SIDE note (Follow and snap on a structure too); Wire to wire's note pointing to the radial clearance checks ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/measurements.md#clearance-at-a-point))
 - [x] Wire tensions (2026-10-22, built, in active development (not approved yet)): a rule-based check of every span's tension against a factor of its wire type's RTS per weather case (maximum at the most tensioned support, or horizontal), rules as `[[tension_rule]]` tables of a rule file (presets with `checks = ["tension"]`), Checks › Wire tensions… and `ohl tensions` (CSV) — no code's factor in the public code; and a warning whenever a span's tension exceeds the RTS, in every solver
 - [x] Clearance presets from design-code plugins for the Vertical and Radial clearances windows
@@ -10753,6 +10779,9 @@ in active development, not approved yet).
   never disconnected; an edit naming a plugin outside the set refused for
   everyone; an offline working set's return refused when worked on with
   other plugins. [User guide](docs/user-guide/server.md#the-plugin-set).
+- [x] *2026-12-09 (question 1, decided as recommended):* `ohl network
+  offline-bundle` records the installed plugins the set requires before
+  writing the bundle, as OHL-Design does.
 - [ ] **Later, its own plan first** (not built): plugins run on the server
   — sandboxed, installed by an admin — so that a network's computations
   can run there with the set's plugins.

@@ -151,16 +151,96 @@ pub fn bring_back(
 }
 
 /// The bundle of offline working set `file` (only its changes) written to
-/// `out` (must not exist).
+/// `out` (must not exist). The plugins installed that its plugin set
+/// requires are recorded in it first, as OHL-Design records them
+/// (decided 2026-12-09, the plugin set's question 1): the server then
+/// checks the bundle against them when it is brought back.
 pub fn make_bundle(file: &Path, out: &Path) -> Result<Bundle, String> {
     if out.exists() {
         return Err(format!("{}: exists already", out.display()));
     }
     let s = Session::open(file).map_err(|e| e.to_string())?;
+    record_offline_plugins(&s, installed_plugins)?;
     let b = s.offline_bundle().map_err(|e| e.to_string())?;
     std::fs::write(out, serde_json::to_string(&b).map_err(|e| e.to_string())?)
         .map_err(|e| format!("{}: {e}", out.display()))?;
     Ok(b)
+}
+
+/// Records in offline working set `s` the plugins of `local` (asked only
+/// where needed) that its plugin set requires
+/// ([`ohl_server::client::plugins_for`]): nothing for a file that is no
+/// offline working set or whose set requires none — as OHL-Design's
+/// `network_offline::record_offline_plugins`.
+fn record_offline_plugins(
+    s: &Session,
+    local: impl FnOnce() -> Vec<ohl_server::PluginHave>,
+) -> Result<(), String> {
+    if !matches!(s.offline_meta(), Ok(Some(_))) {
+        return Ok(());
+    }
+    let set = s.plugin_set().map_err(|e| e.to_string())?;
+    if set.is_empty() {
+        return Ok(());
+    }
+    let have = ohl_server::client::plugins_for(&local(), &set.plugins);
+    s.record_offline_plugins(&have).map_err(|e| e.to_string())
+}
+
+/// The plugins installed for the applications, as the command line finds
+/// them: the user's plugin folder, then the folders added in the plugin
+/// manager (its settings shared with the applications), each with its
+/// version and content hash; one turned off there, one with a problem
+/// (unreadable manifest, other interface version, entry file missing), a
+/// Python plugin not allowed to run, and a second of a name are left out,
+/// as OHL-Design's `Plugins::haves` leaves them.
+pub fn installed_plugins() -> Vec<ohl_server::PluginHave> {
+    let Some(dir) = ohl_plugins::shared_storage_dir() else {
+        return Vec::new();
+    };
+    let user = ohl_plugins::user_dir(&dir);
+    let settings = ohl_plugins::PluginSettings::load(&ohl_plugins::PluginSettings::path(&user))
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    let mut roots = vec![user];
+    roots.extend(settings.folders.iter().cloned());
+    installed_plugins_in(&roots, &settings.disabled)
+}
+
+/// [`installed_plugins`] from the folders `roots`, in order, with the
+/// plugins `disabled` turned off.
+fn installed_plugins_in(
+    roots: &[PathBuf],
+    disabled: &std::collections::BTreeSet<String>,
+) -> Vec<ohl_server::PluginHave> {
+    let mut names = std::collections::BTreeSet::new();
+    let mut out = Vec::new();
+    for root in roots {
+        for found in ohl_plugins::discover(root) {
+            if !names.insert(found.name()) || found.problem().is_some() {
+                continue;
+            }
+            let Ok(m) = &found.manifest else {
+                continue;
+            };
+            let allowed = ohl_plugins::consent_for(&m.plugin.name, &m.plugin.version);
+            if disabled.contains(&found.name())
+                || m.to_allow(allowed.as_ref()).is_some_and(|c| c.unsandboxed)
+            {
+                continue;
+            }
+            match ohl_plugins::content_hash(&found.dir) {
+                Ok(hash) => out.push(ohl_server::PluginHave {
+                    name: m.plugin.name.clone(),
+                    version: m.plugin.version.clone(),
+                    hash,
+                }),
+                Err(e) => eprintln!("warning: plugin {}: no content hash ({e})", m.plugin.name),
+            }
+        }
+    }
+    out
 }
 
 /// A bundle read from a file.
@@ -602,4 +682,50 @@ pub fn moves_during_export(
             "move_ms_during_max": bundle_during.iter().cloned().fold(0.0, f64::max),
         },
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The plugins installed (decided 2026-12-09, the plugin set's
+    /// question 1): each with its name, version and content hash, as
+    /// `ohl plugin hash` gives them; a plugin turned off, a second of a
+    /// name and one without its entry file left out.
+    #[test]
+    fn the_installed_plugins_are_found_with_their_hashes() {
+        let root = std::env::temp_dir().join(format!("ohl-cli-installed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../plugins/examples/hello-wasm");
+        let manifest = std::fs::read_to_string(from.join("ohl-plugin.toml")).unwrap();
+        let put = |dir: &Path, entry: bool| {
+            std::fs::create_dir_all(dir).unwrap();
+            std::fs::write(dir.join("ohl-plugin.toml"), &manifest).unwrap();
+            if entry {
+                let e = dir.join("target/wasm32-wasip2/release/hello_wasm.wasm");
+                std::fs::create_dir_all(e.parent().unwrap()).unwrap();
+                std::fs::write(e, b"\0asm").unwrap();
+            }
+        };
+        let (a, b) = (root.join("a"), root.join("b"));
+        put(&a.join("hello-wasm"), true);
+        put(&b.join("hello-wasm"), true);
+        let none = std::collections::BTreeSet::new();
+        let found = installed_plugins_in(&[a.clone(), b.clone()], &none);
+        let (name, version, hash) = crate::plugin_hash(&a.join("hello-wasm")).unwrap();
+        assert_eq!(
+            found,
+            vec![ohl_server::PluginHave {
+                name,
+                version,
+                hash
+            }]
+        );
+        let off: std::collections::BTreeSet<String> = ["hello-wasm".to_owned()].into();
+        assert!(installed_plugins_in(std::slice::from_ref(&a), &off).is_empty());
+        std::fs::remove_dir_all(&a).unwrap();
+        put(&a.join("hello-wasm"), false);
+        assert!(installed_plugins_in(&[a], &none).is_empty());
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 }

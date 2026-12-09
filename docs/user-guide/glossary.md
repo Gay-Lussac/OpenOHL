@@ -167,11 +167,11 @@ TAKs) need no type of their own here: they are strings combined as shown.
 weight, wind area, stiffness and the optional limits, from its data sheet;
 a string names it by its id. An assembly of two strings to one wire point
 gives the distance of their tops from the middle (`half_width`).
-They are listed in Line › Structures › **String library table**
-([The String library table](tables.md#the-string-library-table)) and
-edited in Line › Structures › **Insulators library**
-([The insulator library](library-editors.md#the-insulator-library)).
-*Replaces:* insulator (for a library entry), assembly. *German:*
+They are listed in Line › Structures › **Insulator assemblies table**
+([The Insulator assemblies table](tables.md#the-insulator-assemblies-table)) and
+edited in Line › Structures › **Insulator assemblies library**
+([The Insulator assemblies library](library-editors.md#the-insulator-assemblies-library)).
+*Replaces:* insulator (for a library entry), assembly; the windows' old names *String library table* and *Insulators library* (until 2026-12-09). *German:*
 Isolatorkettentyp (to confirm). *In files:* the string's `insulator`;
 in `.ohli`, `legs = 2` with `half_width` (version 3; `kind = "v_string"`
 of older files still read).

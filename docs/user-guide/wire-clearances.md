@@ -1,7 +1,7 @@
 # Wire clearances
 
 *Built, in active development (not approved yet).* **Checks › Wire
-clearances** in OHL-Design, its results in the **Clearances** window.
+clearances** in OHL-Design, its results in the **Wire clearances** window.
 This page explains the check for a line designer: what it answers, how it
 works, every setting of the menu and the window, and every field a rule
 and the rule file can hold. The calculation in detail, with its sources:
@@ -37,7 +37,7 @@ they take those lines' wires, said in the window
 part near the ends left out; the pair's voltage; an iced upper wire over
 a hot lower one (a case pair).*
 
-![The Clearances window, Setup tab, on the example line: 1 What it checks with the buttons Vertical… and Radial…, 2 Scope with Circuits, Routes and Weather cases 5 of 5, 3 Rules with the rule file, its six rules and the first rule's fields below, and the footer with Run and after every edit; 4 Model lies below, scrolled](../images/clearances/wire-clearances-setup.png)
+![The Wire clearances window, Setup tab, on the example line: 1 What it checks with the buttons Vertical… and Radial…, 2 Scope with Circuits, Routes and Weather cases 5 of 5, 3 Rules with the rule file, its six rules and the first rule's fields below, and the footer with Run and after every edit; 4 Model lies below, scrolled](../images/clearances/wire-clearances-setup.png)
 
 *The window as it opens (Setup tab), on the example line with its example
 rule file (invented values).*
@@ -216,7 +216,7 @@ the 3D view, the plan and the profile while the window is open.
 | **also after every edit** | the check runs again after each edit and change of weather case; the window keeps the tab you are on |
 | **Rule file ▸** | the rule file checked, when the project keeps several |
 | **Add a rule file…** | a `.ohlr` chosen on the computer, checked, then kept in the project (next to the line file) and chosen |
-| **Show results** | opens the Clearances window |
+| **Show results** | opens the Wire clearances window |
 
 `examples/starter/rules` has a rule file with invented values to learn
 with. Without any rule file the window says so and offers **Add a rule

@@ -654,7 +654,7 @@ are those of every angle checked in full.
 
 ## Wire to wire on the swing arc
 
-The Clearances window ([wire clearances](../user-guide/wire-clearances.md))
+The Wire clearances window ([wire clearances](../user-guide/wire-clearances.md))
 checks the line's own wires against each other on the swing arc too (decided 2026-10-28;
 `ohl_clearance::wire_arc`). Two wires do not swing independently: one
 wind blows on both. So the spans are swung **together**: for a windy case

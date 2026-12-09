@@ -3,11 +3,11 @@
 *Built, in active development (not approved yet).* The **Structures**,
 **Sections** and **Criteria** menus of OHL-Design open a page for each
 library the line reads: the **wire library** (`.ohlw`), the **insulator
-library** (`.ohli` assemblies), the **structure library** (`.ohls` structure
+assemblies** (`.ohli`), the **structure library** (`.ohls` structure
 types), the **weather cases** (`.ohlwc`) and the **load cases** (`.ohllc`).
 Each page edits the library's files field by field, checked as you type;
 **Save** writes them into the project and the line follows. The button at
-the top of each page (*Wires library: user guide ↗*, *Insulators library:
+the top of each page (*Wires library: user guide ↗*, *Insulator assemblies library:
 user guide ↗*, …) opens that library's section below.
 
 ![The Wires library page on the example line: its user guide button, the file chosen, Save, Browse…, New file…, Export…, the line saying what the model reads; on the left Add, Duplicate, Delete and the wire types; on the right the wire type's model, the Bimetallic conductor tick, the behaviour above the transition, what the model needs with Add them, and its fields with their units — id, name, kind, source, diameter, mass per length, rated tensile strength, the outer strands' and the core's area, modulus, thermal expansion and strands](../images/structures/library-wires.png)
@@ -102,9 +102,9 @@ graph](wire-library.md#the-graph)).
 
 A wire type that does not read is *not drawn*, with why.
 
-## The insulator library
+## The Insulator assemblies library
 
-**Structures › Insulators library** (`.ohli`): the insulator assemblies the
+**Structures › Insulator assemblies library** (`.ohli`): the insulator assemblies the
 strings name — kind (suspension, strain, V, post), length, weight, wind
 area, stiffness, limits and what its ratings are (`ratings`: failing
 loads or design values, [String checks › What is assumed](string-checks.md#what-is-assumed)),
@@ -117,8 +117,13 @@ in a library](structure-library.md#put-the-projects-strings-in-a-library).
 A string naming an assembly takes its weight, wind area and stiffness from
 it ([Strings hanging from strings](../theory/wirefe.md#strings-hanging-from-strings),
 [Sections: sagging and clamping](../theory/wirefe.md#sections-sagging-and-clamping)).
+The same assemblies, one row each and every string with a label
+following an edit, are the [Insulator assemblies
+table](tables.md#the-insulator-assemblies-table) (one name for both
+since 2026-12-09; before, *Insulators library* and *String library
+table*).
 
-![The Insulators library page on the example's two invented assemblies with volumes: the file chosen, the assembly's fields — format, version, id, name, kind, source, length, weight, axial stiffness, wind area, twist —, add a field… and its shape list (6)](../images/structures/library-insulators.png)
+![The Insulator assemblies library page on the example's two invented assemblies with volumes: the file chosen, the assembly's fields — format, version, id, name, kind, source, length, weight, axial stiffness, wind area, twist —, add a field… and its shape list (6)](../images/structures/library-insulators.png)
 
 ## The structure library
 

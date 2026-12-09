@@ -1409,7 +1409,7 @@ impl StructureApp {
                 ),
                 (
                     "assembly",
-                    "An assembly of the insulator library, or none: a length",
+                    "One of the insulator assemblies, or none: a length",
                 ),
                 (
                     "length [m]",
@@ -2183,7 +2183,7 @@ impl StructureApp {
                      load, bowed beyond it; slack without a second moment — or slack once \
                      shortened when Analysis › tension-only: no compression is ticked)",
                 ),
-                ("k", "Effective length factor for buckling (none: 1)"),
+                ("k", crate::inspector::K_HOVER),
             ]
             .into_iter()
             .chain(MEMBER_FIELDS.iter().map(|(_, h, tip, _)| (*h, *tip)))

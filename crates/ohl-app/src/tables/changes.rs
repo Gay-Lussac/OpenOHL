@@ -1257,6 +1257,16 @@ pub(super) fn string_cells(
         max_swing_along_deg: limit("max along °")?,
     });
     x.limits().check().map_err(|e| format!("{name}: {e}"))?;
+    // What its ratings are (decided 2026-12-09); a dimmed one (taken with
+    // its assembly's) reads empty: not its own.
+    x.ratings = match c.get(TableKind::Strings.column("ratings")).trim() {
+        "" => None,
+        t => Some(
+            ohl_structures::RatingKind::parse(&t.replace(' ', "_")).ok_or_else(|| {
+                format!("{name} ratings: \"{t}\" is not failing load or design value")
+            })?,
+        ),
+    };
     Ok(())
 }
 
