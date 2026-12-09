@@ -610,15 +610,15 @@ pub fn solving_note(model: &Model) -> Option<String> {
         .map(|c| format!("\"{}\"", c.case.name))
         .collect();
     if let Some(t) = model.own.solving_for() {
+        // Its first solve: its sections drawn in the cases shown for the
+        // whole line meanwhile, said (2026-12-09: nothing was drawn for
+        // about a minute on a long line).
         names.push(format!(
             "\"{}\" ({:.0} s; {})",
             crate::own_case::OWN_CASE_NAME,
             t.as_secs_f64(),
-            if model.own.solved.unsolved.is_empty() {
-                "its sections drawn once solved"
-            } else {
-                "drawn dashed red as solved before meanwhile"
-            }
+            crate::own_case::stand_in_note(model)
+                .unwrap_or_else(|| "drawn dashed red as solved before meanwhile".into())
         ));
     }
     // Shown and not solved: said in the view too (2026-12-08: only the
@@ -626,7 +626,14 @@ pub fn solving_note(model: &Model) -> Option<String> {
     let failed = (model.cases_shown == crate::model::CasesShown::PerSection)
         .then_some(model.own.error.as_ref())
         .flatten()
-        .map(|e| format!("\"{}\" not solved: {e}", crate::own_case::OWN_CASE_NAME));
+        .map(|e| {
+            let drawn = crate::own_case::stand_in_note(model)
+                .map_or_else(String::new, |n| format!(" — {n}"));
+            format!(
+                "\"{}\" not solved: {e}{drawn}",
+                crate::own_case::OWN_CASE_NAME
+            )
+        });
     let solving = (!names.is_empty()).then(|| {
         format!(
             "Being solved: weather case{} {} — the wires drawn once solved",

@@ -3229,6 +3229,10 @@ mod tests {
         m.line_version += 1;
         assert!(same(&m, "own cases kept, not used").sections.is_empty());
         m.cases_shown = crate::model::CasesShown::PerSection;
+        // Until the case "Each section's own case" is first solved: its
+        // sections in the line's cases (2026-12-09).
+        assert!(same(&m, "own cases, not solved yet").sections.is_empty());
+        m.own.solved.ready = true;
         let d = same(&m, "own cases used");
         assert_eq!(d.sections.keys().collect::<Vec<_>>(), [&a]);
         for (cases_shown, sections) in [
