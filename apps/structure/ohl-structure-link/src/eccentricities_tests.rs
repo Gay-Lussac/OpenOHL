@@ -236,10 +236,14 @@ fn where_no_layout_fits_the_upper_bound_with_the_plate_case() {
     assert_eq!(d1.shift, crate::SHIFT_LIMIT_START);
     let bound = crate::joint_layout::OWN_OUT_MAX;
     assert!((d1.plate - bound).abs() < 1e-9, "{d1:?}");
+    // (Since question 68 the turned flat is on by default: the planner's
+    // first words for D1 then name the inner face of the flange it runs on
+    // and the bent plate refused there; with the turned flat off, the
+    // flange it lies off.)
     assert!(
-        d1.why
-            .as_deref()
-            .is_some_and(|w| w.contains("off the flange")),
+        d1.why.as_deref().is_some_and(
+            |w| w.contains("off the flange") || w.contains("on the inner face of L2's flange")
+        ),
         "{d1:?}"
     );
     assert!(d1.either_sign());
