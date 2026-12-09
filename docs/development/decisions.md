@@ -53,6 +53,34 @@ tower carries the other routes' loads; W after C2, before R1).
   route" (its question 13) by route histories. No format, schema or code
   changed (the data model unchanged).
 
+## 2026-12-09 (decided: the member sizer's questions 19 and 20, each as recommended; O49 part D)
+
+- **Decision (2026-12-09):** "Unless it's very critical go ahead with
+  recommendations" — the standing direction, applied to the questions
+  part C of the member sizer left (roadmap O49):
+  - **Question 19:** where Create the members' first choice does not
+    solve, the groups at every joint the buckling mode moved most start
+    heavier at once, not only the named members' groups; measured; until
+    it solves, refused, said. **Built 2026-12-09**
+    (`--heavier-named-only` gives the rule before): on the one tower
+    whose first choice does not solve, with its groups dropped the files
+    byte for byte as before, with its groups kept still refused (the
+    mode moving between two joints held in one plane; open question 25,
+    roadmap O49).
+  - **Question 20:** the loop from level 2 to level 4 stops after a round
+    that gains no joint whole (the best round still applied); the
+    window's estimate under a minute in seconds; the rounds counted alike
+    in *Last run* and in why the loop ended. **Built 2026-12-09**, the
+    stop after **two** rounds in a row without gain by default
+    (`--stop-without-gain`, 0 never): measured on the eight private
+    towers (sixteen runs), one round without gain was followed by gains
+    on three runs (58 joints whole lost in all had the loop stopped
+    there); with two, one run stopped early (the same best round,
+    processor time −26 %), the others byte for byte as before. Whether to
+    keep two is asked (open question 24, roadmap O49). Measured with it:
+    the level 2 to 4 run on the towers (roadmap O49 stage 4) and the
+    estimate's rates from those runs.
+
 ## 2026-12-09 (decided: the plan for one country-wide model approved; O17)
 
 **The plan for one country-wide model** (roadmap O17, *One

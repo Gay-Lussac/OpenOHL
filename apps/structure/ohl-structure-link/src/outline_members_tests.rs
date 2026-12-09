@@ -669,3 +669,22 @@ section = "L80x8"
         }
     }
 }
+
+/// (O49 question 19) Where the first choice does not solve, the groups of
+/// the members the solver names and of those meeting at the joints the
+/// mode moves most start heavier at once (each member once); then those
+/// around alone. The rule before (`heavier_named_only`): the named ones,
+/// then those around.
+#[test]
+fn the_groups_at_the_joints_the_mode_moves_most_start_heavier_at_once() {
+    let v = |x: &[&str]| x.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+    let named = v(&["D1", "D2"]);
+    let around = v(&["D2", "L1", "H1"]);
+    let [first, then] = outline::heavier_asked(&named, &around, false);
+    assert_eq!(first, v(&["D1", "D2", "L1", "H1"]));
+    assert_eq!(then, around);
+    let [first, then] = outline::heavier_asked(&named, &around, true);
+    assert_eq!(first, named);
+    assert_eq!(then, around);
+    assert!(!Settings::default().heavier_named_only);
+}
