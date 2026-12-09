@@ -12,7 +12,7 @@ This book contains, in this order:
 - the **reference** of each application — OHL-Design, OHL-Structure and OHL-Server, window by window, grouped as their menus are; every window's **user guide ↗** button opens its section here;
 - the **theory manual** — the engineering behind every calculation, with references;
 - the **validation report** — the validation cases (published examples, standards or hand calculations) and whether each result is within its tolerance;
-- the **glossary** — the words the book uses in a special sense, each with a link;
+- the **glossary** — the words the book uses in a special sense, each with a link — and the [windows by title](user-guide/windows-by-title.md), each with its menu path and section;
 - the **design documents** — goals, architecture, roadmap and architecture decisions;
 - the **development guide** — validation cases, plugins, performance rules and the desktop applications' conventions.
 
