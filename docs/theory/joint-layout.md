@@ -9566,6 +9566,69 @@ new files with no error.
 plate's own bend line, the end moved square onto it as every end on a
 bent plate is drawn).
 
+## A bigger member where a joint needs room
+
+*O49 stage 3, the decision of 2026-12-09; built, in active development
+(not approved yet); off by default (`--bigger-members`).* The roadmap's
+ranked options (O44, L5) put a larger member eleventh, after the plates,
+bends, welds, the shift and a larger offset: a change of the design. L5f
+measured that a flange 10, 20 or 30 mm wider would let 9, 17 or 23 % of
+the ends on plates bolt directly, and proposed it to the designer with its
+usage, never applied. This step applies it, weighed, where asked:
+
+1. **Where**: the joints the run's own layout left not whole. Per joint
+   the **host** — the member at it with the widest leg (`sizing::leg_width`: an
+   equal angle's leg, an unequal or built-up angle's narrower one), not
+   one of the ends left — and the ends left there. The hosts by the ends
+   they host, most first; one per member group, at most 24 groups (the
+   program's bound on the work, not a standard's).
+2. **What**: the member sizer ([Member sizing](member-sizing.md)) with
+   *room* asked for those members: only their groups are sized, each from
+   its family's sections whose legs are wider than now (by at least
+   1 mm), the lightest passing the code's check, its limits and the
+   joint-fit limits at the load cases' forces, solved again with the new
+   sections (the structure's own cases, or the table given with
+   `--loads`); every other group left as it is. A group none of whose
+   wider sections passes, or whose wider section would need other bolts,
+   is not changed, said (one bolt size per joint: a member's bolts are not
+   this step's).
+3. **Weighed**: the joints of the changed groups' members laid out again
+   with the run's own layout; per joint its ends laid out, its clashes
+   left and whether it is whole before and after. A group is **kept only
+   where at least one of its joints lays out better and none worse**;
+   else all of its changes are taken back and the remaining groups sized
+   and laid out again (the forces change with them), at most 3 rounds.
+   The comparison is against the layout's own result at those joints —
+   its plates, bends and offsets within the shift limit — so a bigger
+   member is kept only where those did less.
+4. **Said**: every group kept in the run's notes (its section before and
+   after, its mass change, its usage, the joints it helps) and in the
+   notes of each joint helped; every group tried and not kept with why;
+   the count, the rounds and the time.
+
+On the safe side: the new section passes the member checks at the
+re-solved forces (the sizer's own rule), the other groups' usages are
+the sizer's at those forces, and the later steps (a plate's thickness by
+the checks, Solve the clashes, the second plates, the honest counts)
+run after it as before. The step changes the level 3 design: the joints
+of a changed member that already laid out whole are laid out again and
+must not get worse, or the change is not kept.
+
+**Measured** (2026-12-09, the eight private towers run again on their
+laid-out files with their load tables, one sitting): with the setting
+off every written file is byte for byte the run before it (only the
+times in the notes differ). On: 29 groups made bigger on seven towers
+(+2.0 t of steel in all, each passing at its usage), 88 more ends laid
+out (+0.6 %) and 47 more plates, but **no joint more laid out whole**
+(4 135 both ways, none gained, none lost), and the processor time +43 %
+(the sizer's runs and the joints laid out again). On one tower four
+joints (one joint and its mirror images) got three clashes each that
+the weighing did not see: they show only in the honest count after
+writing, which runs after this step, so the step's "none worse" missed
+them (open question 18). Off by default therefore: it gains no whole
+joint, costs far more than a tenth of the time, and its weighing must
+first take the count after writing.
+
 ## The clash check
 
 Every solid at a joint — each member's steel as placed from its cut to

@@ -374,10 +374,11 @@ questions in the roadmap).
 
 ## Later stages (ROADMAP O49)
 
-The joint layout's "bigger member" option calling the sizer; sizing with
-the joint layout in the loop; then one run from an outline (level 2) to
-the members (level 3) and the joints laid out and checked (level 4), once
-the load cases are complete. The longest piece and the steel per role as
-values of the detailing practice, a "splice here" mark on a joint, a
-gauge per leg width and a geometric rule proposing the redundants: open
-questions and later items in the roadmap.
+The joint layout's "bigger member" option calling the sizer (built
+2026-12-09, off by default); sizing with the joint layout in the loop;
+then one run from an outline (level 2) to the members (level 3) and the
+joints laid out and checked (level 4), once the load cases are complete
+(planned, with open questions, in the roadmap). The longest piece and the
+steel per class as values of the detailing practice are built
+(2026-12-09); a "splice here" mark on a joint, a gauge per leg width and
+a geometric rule proposing the redundants: later items in the roadmap.

@@ -8850,21 +8850,82 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
   variants one family (one list by mass, each section with its own
   strength). Measured on the eight private towers (the thicker angles'
   material given the thinner one's grade): variant r 128.6 → 122.9 t
-  (−4.4 %), all passing; variants a and b mixed (b +4.7 %, three towers
-  6 to 10 % heavier by their first choice; a: one tower 35 % lighter,
-  one whose first sections no longer solve, said). **Open question 17**:
+  (−4.4 %), all passing, processor time +3.6 % (without `grade` the
+  files byte for byte as before); variants a, b, c 3 to 5 % heavier (the
+  three largest towers 4 to 11 % heavier by their first choice, the
+  others the same), and in a one tower whose first sections no longer
+  solve (refused, said). **Open question 17**:
   why the created members' first choice gets heavier with one family
   per grade on three towers (the lightest passing section of a larger
   list cannot be heavier for the same forces: the first-order forces or
   the "started heavier" steps differ) — *recommended: trace it on one
   tower before a utility's library is given grades; until then `grade`
   is left to the library (the program adds none).*
-- [ ] Stage 3 (M): the joint layout's "bigger member" option calling the
+- [x] Stage 3 (M): the joint layout's "bigger member" option calling the
   sizer for the member (one group, its joint's members' fit as the
-  target). Part B of the goal.
+  target). Part B of the goal. **Built 2026-12-09, in active development,
+  not approved yet; off by default** (`--bigger-members`; the layout's
+  hook is one call, the step in `bigger_members`, the sizer's side
+  `Settings::room` and `SizingInput::bolts`): the host of each joint left
+  not whole (its widest-legged member, not one of the ends left) made
+  wider by the sizer — the lightest of its family with wider legs passing
+  the member checks at the load cases' forces, every other group kept,
+  its bolts never changed (one bolt size per joint) — its joints laid out
+  again, kept only where one lays out better and none worse, at most 24
+  groups and 3 rounds; every group kept or not said in the run's notes,
+  each joint helped in its own. Measured on the eight private towers
+  (laid-out files, their load tables): off, the written files byte for
+  byte as before; on, 29 groups bigger (+2.0 t), 88 more ends (+0.6 %),
+  **no joint more whole** (none gained, none lost), processor time +43 %,
+  and on one tower four joints with clashes the weighing missed (they
+  show only in the count after writing). **Open question 18**: weigh
+  with the count after writing (the honest count) and over every joint
+  a changed member reaches, then measure again — *recommended: yes, as
+  part of part C (the loop needs the same weighing); the option stays
+  off until it gains whole joints within a tenth of the time.*
 - [ ] Stage 4 (L): sizing with the joint layout in the loop (each round's
   choice laid out, the joints left fed back as limits); then one run from
   level 2 to level 4. Part C of the goal.
+  **Plan for part C (stage 4), 2026-12-09 — not built, questions
+  open.** One run from a level 2 outline to level 4: (1) Create the
+  members from the outline (stage 2, the detailing practice's longest
+  piece and steel per class); (2) Lay out joints on the result with the
+  bigger member on (stage 3); (3) **the loop**: the joints left not whole
+  fed back to the sizer as limits — per member its least leg width (the
+  room stage 3 asks), and per joint the bolts the layout used — then the
+  groups sized again (stage 1 with those limits as floors, never lighter
+  than a floor) and the joints of the changed groups laid out again;
+  until no group changes, at most a few rounds (each round's choice kept
+  only where no joint lays out worse and every member passes); (4) the
+  joints' checks (Results' joint checks) and the members' checks run
+  last on the final file; a member or joint failing is said, never
+  hidden. The run writes one file (one undo step in the window) and a
+  report: per round the mass, the joints whole, the groups changed, the
+  time; per group its section from the outline to the end with why.
+  Measured on the eight private towers (variants a, b, c): mass, joints
+  whole, CPU, all passing, against stage 2 + Lay out joints run by hand.
+  Questions (each with a recommendation):
+  13. **Where the loop lives**: a new command (`ohl-structure-size
+     --to-level-4`) and a window step after Create the members, or inside
+     Lay out joints? *Recommended: a sizer command and a step of the
+     Create window ("…and lay out the joints"), Lay out joints unchanged
+     (it stays one tool; its bigger member option is the loop's one
+     round).*
+  14. **The floors kept between runs**: written into the file (a member's
+     least leg as design data) or only within one run? *Recommended:
+     only within one run (no file format change); the report says
+     them.*
+  15. **When the loop stops without every joint whole**: keep the last
+     round or the best round (most joints whole, then the least mass)?
+     *Recommended: the best round, said, the joints left listed by reason
+     as Lay out joints does.*
+  16. **Time**: on the private towers a sizing takes up to about 4 min
+     and a layout run on a laid-out file up to about 9 min of processor
+     time each; a loop of a few rounds on a fresh outline could take an
+     hour or more. A time limit per run (default 1 h, the best round so
+     far kept, said)?
+     *Recommended: yes, with the time measured and shown before the run
+     (settings explain their effect).*
 - [ ] Later (the decision's "for now" and "later" items): a gauge per leg
   width (a gauge table) as a detailing-practice value, used by Lay out
   joints and the sizer alike (question 1; the mid-leg gauge kept for

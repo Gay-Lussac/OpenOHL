@@ -501,5 +501,8 @@ and the rounds' times measured in the last run.
 
 Level 3 members created from a level 2 outline: built as stage 2
 (2026-11-28, [Members created from an outline](outline-members.md)).
-Still to come: the joint layout's "bigger member" option calling the
-sizer; sizing with the joint layout in the loop.
+The joint layout's "bigger member" calling the sizer: built 2026-12-09,
+off by default ([Joint layout — a bigger member](joint-layout.md#a-bigger-member-where-a-joint-needs-room);
+the sizer's `Settings::room`: only the groups of the members named,
+each from its family's sections with legs at least that wide). Still to
+come: sizing with the joint layout in the loop.
