@@ -6685,6 +6685,28 @@ only where it helps):
     gained, **none lost**), 53 joints better and 6 worse, processor time
     0.7 % less — on by default. No file format, check, core, interface or
     plugin rule changed.
+  - [x] (2026-12-08) **The joints lost with the turned flat traced
+    (question 66, first step)** — in active development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-six-joints-lost-with-the-turned-flat-traced-question-66);
+    `LayoutSettings::tilted_over_heel`, **off by default** — the defaults'
+    files the same byte for byte). Question 59's first form took an end
+    on the inner face before the other flange, where a plate bent by its
+    few degrees on a built-up member's angle lays it out; the turned flat
+    is now tried last. With it on, against the defaults: joints whole
+    4 135 → 4 135 (none lost), 30 joints better and 6 worse, processor
+    time 3.2 % less. No file format, check, core, interface or plugin
+    rule changed.
+  - [x] (2026-12-08) **The far flat turned about the bent plate's own
+    bend line (question 66)** — in active development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-far-flat-turned-about-the-bent-plates-own-bend-line-question-66);
+    `LayoutSettings::tilted_over_heel`, **off by default** — the defaults'
+    files the same byte for byte). The end moved square onto the flat,
+    its bolts by their distances along it; each such end NOT ON THE SAFE
+    SIDE (the twist, the move). With it on, against the defaults: joints
+    whole 4 135 → 4 175 (45 gained, 5 lost), 187 joints better and 25
+    worse, 234 ends on a turned flat, processor time 3.5 % more. A whole
+    joint is lost: off (open question 67). No file format, check, core,
+    interface or plugin rule changed.
   - [x] (2026-12-05) **Question 41 (b), first step: a grown plate kept
     to the side that is clear** — in active development, not approved
     yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-grown-plate-kept-to-the-side-that-is-clear-question-41-b-first-step);
@@ -8216,6 +8238,66 @@ only where it helps):
       ends there lie on, as the bent plate's flat is today; behind the same
       setting, measured. Expected: up to 77 joints whole (the count of
       2026-12-05); the 6 lost joints traced first.
+      > **Decision (2026-12-08):** *"go ahead with recommendations"* — as
+      > recommended: the 6 lost joints traced first; then the far flat
+      > turned about the bent plate's own bend line (depth t_a − tp/2), the
+      > end moved square onto it as the joint details already do within
+      > 10°, its bolts by their distances along the flat (s = (Q − B)·w,
+      > s ≥ 0), the flat on the other leg merged into a plate already on
+      > that face, the turn words kept in the refusals; behind the same
+      > setting, off by default, measured; on by default only if no whole
+      > joint is lost and the time stays within a tenth (question 63's
+      > rule).
+
+      **Traced and fixed 2026-12-08**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-six-joints-lost-with-the-turned-flat-traced-question-66)):
+      at the 6 joints the member the end bolts onto is built up; without
+      the setting the end goes onto the other flange, on a plate bent by
+      its few degrees on the angle facing it (question 60), and the joint
+      is whole; with it the inner face took the end first and the turned
+      flat then asked more than the longest pull-back. Not the words: the
+      refusals still carry those the run turns for. The turned flat is now
+      tried last (after both flanges and the inner-face seat). Measured
+      with the setting on against the defaults: joints whole 4 135 →
+      4 135 (none gained, none lost), 30 joints better and 6 worse,
+      processor time 3.2 % less; still no end laid out on a turned flat
+      (the flat as the first form draws it).
+
+      **Built and measured 2026-12-08, off**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-far-flat-turned-about-the-bent-plates-own-bend-line-question-66);
+      `LayoutSettings::tilted_over_heel`, **off by default**;
+      `--tilted-over-heel`): the far flat turned about J2b's bend line by
+      the end's few degrees, the end moved square onto it (each point by
+      its distance along the flat, s = (Q − B)·w), its pull-back read
+      across the flat past the bend's run (tp/2 + r)·tan(φ/2), the holding
+      bolts' gauge kept clear of a bend turned towards their nut, the flat
+      on the other leg merged into a plate there held by bolts of its own;
+      each such end NOT ON THE SAFE SIDE in two parts (the twist, the move
+      as a framing eccentricity); no file format change. Found on the way:
+      the first form took the flat's normal from the other leg's face (a
+      name used twice), so it never turned the flat. Measured on the eight
+      private towers against the defaults in one sitting: joints whole
+      4 135 → 4 175 (45 gained, **5 lost**), 187 joints better and 25
+      worse, 234 ends on a turned flat at 177 joints (moved 1 mm median,
+      57 mm at most), clashes left 351 → 395 (all the new ones at 11
+      joints with such an end), processor time 3.5 % more. The 5 lost are
+      knock-ons of the run's turns (a member turned for one end more at
+      its other joint, or moved there onto a turned flat, is then left or
+      runs 1 mm into a nut here). Off (open question 67).
+  67. **A run guard for the turned flat?** (asked 2026-12-08.) With
+      question 66 the run loses 5 whole joints, each a knock-on of a
+      member turned or moved for an end on a turned flat at its other
+      joint (the run weighs a turn by the ends laid out, not by whole
+      joints), and 11 joints not whole before get 44 more clashes where
+      two ends moved square onto their flats run into each other (the plan
+      reads the ends where they are drawn). **Open — Recommended:** a run
+      guard for the turned flat as questions 64's and 65's (its own sets,
+      the joint planned without the turned flat where a whole joint is
+      lost, the guard's flags 8 → 9), and the plan reading each end on a
+      turned flat where it is moved to; behind the same setting, measured;
+      on by default only with no whole joint lost and within the tenth.
+      Expected: up to 45 joints whole more, none lost; time: a few per
+      cent.
   60. **A plate bent by an end's few degrees on a built-up member's
       angle.** 186 ends, the only cause at 59 joints: the plate bent by
       as much as the end lies off would lie on a built-up member, and a

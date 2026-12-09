@@ -2813,10 +2813,10 @@ fn the_seat_on_the_inner_face_is_weighed_by_the_runs_guard() {
     );
 }
 
-/// (O44 L34, question 59, [`LayoutSettings::tilted_over_heel`]) An end a
-/// few degrees off on a flange's inner face, leaving over the heel, onto
-/// the plate bent round the other leg with its far flat turned into the
-/// end's own plane: off by default; with it on the invented tower is laid
+/// (O44 L34, questions 59 and 66, [`LayoutSettings::tilted_over_heel`]) An
+/// end a few degrees off on a flange's inner face, leaving over the heel,
+/// onto the plate bent round the other leg with its far flat turned about
+/// the bend line by the end's few degrees: off by default; with it on the invented tower is laid
 /// out the same run after run, every end so laid out is said NOT ON THE
 /// SAFE SIDE, and its plate's bend is the right angle and the end's few
 /// degrees (at most [`crate::joint_layout::TURNED_OVER_MAX`]) — printed:
@@ -2840,6 +2840,8 @@ fn an_end_a_few_degrees_off_over_the_heel_goes_onto_a_turned_flat() {
             .filter(|n| n.contains(crate::joint_layout::TURNED_OVER_NOTE))
         {
             assert!(n.contains("NOT ON THE SAFE SIDE"), "{n}");
+            // (Question 66) The move square onto the flat said.
+            assert!(n.contains("square onto the flat"), "{n}");
             turned += 1;
             let m = n.split(':').next().unwrap_or_default();
             let bend = o
