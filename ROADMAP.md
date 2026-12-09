@@ -10616,9 +10616,10 @@ or three, L four or more. The phases, in order:
   and `ohl project join` (`ohl_session::join`; the renaming, the twin
   criterion and the library entries' matching shared with `ohl network
   import`; [user guide](docs/user-guide/join-routes.md),
-  [decisions](docs/development/decisions.md)). **It stands until the
-  plan below, *One country-wide model (plan 2026-12-09)*, is approved**;
-  then that plan replaces it.
+  [decisions](docs/development/decisions.md)). **Replaced on 2026-12-09
+  by the plan below, *One country-wide model*, approved that day**
+  (Decision (2026-12-09): "yes for the other questions and go ahead");
+  the desktop keeps *Join routes from another project…*.
   1. **The rule**: one model per line, its branches included — a line
      branching (a Y or T connection, two or more routes sharing a tower)
      is one model, its shared towers one object each (towers shared by
@@ -10676,8 +10677,9 @@ or three, L four or more. The phases, in order:
   > project line worked on (Undo takes the line back, the revision stays in
   > the history). Keep, or leave committing to the user? → recommended:
   > keep (the "one revision" decided).
-- [ ] **One country-wide model (plan 2026-12-09, revised the same day
-  with the answers)** — a plan, nothing built.
+- [ ] **One country-wide model (plan 2026-12-09, revised twice the same
+  day with the answers; approved 2026-12-09)** — approved, to be built
+  phase by phase in its order (C1 first); nothing built yet.
   **Decision (2026-12-09):** "yes write the plan for one country-wide
   model", after the question "do we agree that a country wide server is
   not made of multiple models but one huge model where routes, circuits
@@ -10695,18 +10697,38 @@ or three, L four or more. The phases, in order:
   it possible to have bigger models than what the ram allows with data
   coming from the harddrives when it's needed and not everything being
   stored in ram (i don't know if it's not already the case)"
-  ([decisions](docs/development/decisions.md#2026-12-09-decided-to-plan-one-country-wide-model-o17)).
+  **On the second version** (its questions, item 12):
+  **Decision (2026-12-09):** "in terms of parameters i would say they
+  should be given per route"; **Decision (2026-12-09):** "for sections on
+  2 routes (should not happen as transition pylons are usually tension
+  but you're right we never know) it should take the safe side option by
+  default"; **Decision (2026-12-09):** "should be a offline working set
+  but also be imported back as a new branch as default to be compared to
+  the existing. if multiple branches in the model then it should also be
+  multiple new branches (e.g. construction phases)"; **Decision
+  (2026-12-09):** "Each route it's own but some things are enforceable on
+  a server wide basis like which weather cases exists, the content of
+  libraries and so on..."; **Decision (2026-12-09):** "One for the
+  network" (the plugin set); **Decision (2026-12-09):** "Measure first"
+  (memory); **Decision (2026-12-09):** "yes for the other questions and go
+  ahead" — the remaining questions as recommended, and the plan approved
+  to build
+  ([decisions](docs/development/decisions.md#2026-12-09-decided-the-plan-for-one-country-wide-model-approved-o17)).
   Taken from these answers: **no line object** — the hierarchy is
-  **model → route → alignment**, the word *line* merged into *route*
-  (first version's question 1 replaced); **circuits across routes** by
-  the connections; **exports of chosen routes** with the routes they
-  meet taken in (item 6); **twins merged with confirmation** (first
-  version's question 13: yes, as recommended); the memory question
-  answered in item 8, the out-of-memory model asked (question 14). **Until
-  this plan is approved, the decision of 2026-11-25 (*One model per line*,
-  above) stands**; once approved, this plan replaces it. Read from the
-  code of 2026-12-09 (main `59709f34`); sizes as above (S about a
-  session, M two or three, L four or more).
+  **model → route → alignment**, the word *line* merged into *route*;
+  **parameters per route** (item 3); **circuits across routes** by the
+  connections; **exports of chosen routes** with the routes they meet
+  taken in, **coming back as new branches** (item 6); **twins merged with
+  confirmation**; **every route in a desktop file on its own parameters**
+  (a desktop format step) with **network-enforced** libraries and weather
+  cases (item 3); the memory **measured first** (item 8). **The decision
+  of 2026-11-25 (*One model per line*, above) is replaced by this plan**;
+  the desktop keeps *Join routes from another project…*. Each phase is
+  checked, documented and approved before the next; a measure of C1
+  missing its target is asked about before C2; the new questions of the
+  last revision (item 12) are put before the phase that needs them. Read
+  from the code of 2026-12-09 (main `5472c4e3`); sizes as above (S about
+  a session, M two or three, L four or more).
   1. **The target.** A network's server holds **one model**: every route,
      alignment, alignment point, structure, section, jumper, spacer,
      electrical system and circuit of the country, ids unique in it. A
@@ -10740,7 +10762,7 @@ or three, L four or more. The phases, in order:
        model (network admins: network tags, whole-model branches,
        rollbacks, the migration) and a **route target** for a route's tag,
        export and rights' admin; `line_admin` renamed **route admin**
-       (its permissions unchanged; question 10). At the migration a
+       (its permissions unchanged; decided, item 12). At the migration a
        line-scoped assignment becomes one route-scoped assignment per
        route of that line (listed).
      - **Server code** (`crates/ohl-server/src/network.rs`): `Model { code,
@@ -10752,7 +10774,7 @@ or three, L four or more. The phases, in order:
        where it chose what to work on (export, export-working-set,
        rights, library pins) and dropped where it named the model
        (`--line` kept one release as an alias that names its old routes,
-       question 11).
+       decided, item 12).
      - **OHL-Server**: the Lines page (lines listed, *Export…*, *Import a
        line…*), the Shared towers page's twins "of a line", the Plugins
        page per line, the map's routes coloured by their line's voltage
@@ -10766,57 +10788,76 @@ or three, L four or more. The phases, in order:
        (`server.md`, `ohl-server.md`, `network-commands.md`,
        `working-set.md`, `offline-working-set.md`), the data model's
        server database. → Rewritten with the phases that change them.
-     - **The desktop's own "line" wording — listed, nothing decided**
-       (the desktop `.ohl` format unchanged): the menu **Line** (Line ›
-       Structures, Sections, Terrain, Criteria…), **project lines** (the
-       project's branches: Versions › Project lines…), the **line
-       settings** (Criteria), the type `ohl_line::Line` and the JSON
-       format `ohl-line` inside the project file, *Join routes from
-       another project…*'s "project line worked on", `ohl project …`'s
-       messages. A desktop project is one model of routes: proposed
-       (question 12) — the menu **Line** renamed **Model** or kept, and
-       *project lines* renamed **branches** as the server already calls
-       them; the type and the file's JSON keep their names (a format
-       change for a word is not worth it).
-  3. **Where a line's settings live now.** A line carried: the criteria
-     (calculation options `solver`, creep-stretch, bimetallic model,
-     electrical settings, default values), the structures' reference case
-     (`reference`), library pins (with them its weather cases, load cases,
-     clearance rules), structure groups, systems, circuits and circuit
-     starts (one row each, `META_ROWS` in `crates/ohl-session/src/lib.rs`),
-     the plugin set (`line_meta`), owner group and built (`line`).
-     Proposed (questions 1–4):
-     - **Criteria and the reference case: the network's, a route keeping
-       only what differs** (an override per route, empty by default).
-       What applies to a route is the network's criteria with its
-       overrides laid over.
-     - **Library pins: per route** (a built route pinned, a design
-       following the latest); routes pinned alike share one **library
-       set** in the model, a route pinned to an older release keeps its
-       own.
-     - **Owner group, built and protected: per route** (a change of a
-       built route's objects waits for a review, as a protected `main`
-       today).
+     - **The desktop's own "line" wording** (decided as recommended,
+       2026-12-09): the menu **Line** (Line › Structures, Sections,
+       Terrain, Criteria…), **project lines** (the project's branches:
+       Versions › Project lines…), the **line settings** (Criteria), the
+       type `ohl_line::Line` and the JSON format `ohl-line` inside the
+       project file, *Join routes from another project…*'s "project line
+       worked on", `ohl project …`'s messages. → *Project lines* renamed
+       **branches**, as the server calls them (C9); the menu **Line**
+       kept until the user guide's review of the menus (a rename moves
+       every help page's path); the type and the file's JSON keep their
+       names.
+  3. **Where a line's settings live now: per route.** A line carried: the
+     criteria (calculation options `solver`, creep-stretch, bimetallic
+     model, electrical settings, default values), the structures'
+     reference case (`reference`), library pins (with them its weather
+     cases, load cases, clearance rules), structure groups, systems,
+     circuits and circuit starts (one row each, `META_ROWS` in
+     `crates/ohl-session/src/lib.rs`), the plugin set (`line_meta`), owner
+     group and built (`line`). Decided (2026-12-09):
+     - **Parameters per route**: each route has its own criteria,
+       reference case, library pins, owner group, built and protected (a
+       change of a built route's objects waits for a review, as a
+       protected `main` today) — not a network default with differences.
+       A new route is offered a copy of another route's parameters (the
+       user picks which). Routes pinned alike share one **library set** in
+       the model; a route pinned to an older release keeps its own.
+     - **Enforced for the whole network** (decided: "some things are
+       enforceable on a server wide basis like which weather cases
+       exists, the content of libraries and so on"): routes **choose
+       among** what the network has and cannot add outside it — by
+       default (new question 6): **which weather cases exist**, load
+       cases, clearance rules, and the **content of every library kind
+       that feeds a computation** (wires, structure types, insulator
+       assemblies, galloping, ambient, finite-element models,
+       cross-sections and steel, bolts, poles, typed structure loads),
+       through phase 9's locks and releases (an addition is a library
+       request); **the plugin set** (one for the network, decided). Not by
+       default: costs, field plans, sheet templates. A route parameter (a
+       calculation option, the bimetallic model…) lockable for the whole
+       network by a network admin, none locked by default.
      - **Structure groups, systems, circuits and circuit starts: objects
        of the model** (kinds of their own on the network, ids unique; one
        country-wide row each would log the whole list twice for every
-       change and send it the whole way — 1.0–1.5 s for every user on
-       the synthetic country, phase 3); a file written for a desktop gets
-       them back as today's meta rows.
-     - **The plugin set: the network's** (one version of each plugin).
+       change and send it the whole way — 1.0–1.5 s for every user on the
+       synthetic country, phase 3).
      - **CRS and heights' datum**: the network's (as now).
-     **A section, jumper or tower on several routes whose settings
+     **A desktop file holds every route on its own parameters** (decided:
+     "Each route it's own"): a **desktop format step** — the line file's
+     version raised, additive: a route may carry its own parameters; a
+     route without them takes the file's line-level ones, so every file of
+     today reads as it does now (one set for all its routes) and is
+     written the same while no route has its own. An older build refuses a
+     file of the new version, as at every version step. The solvers read a
+     section's parameters from its route instead of the line's — **an
+     engine change** (`ohl_line` solve, the session's parts, the check
+     windows), asked as new question 7 before C3 builds it.
+     **A section, jumper or tower on several routes whose parameters
      differ** — a section leaving a branching tower, a tower at a
-     connection, a circuit crossing from one route to another: **solved
-     under each of its routes' settings (and library sets, load cases),
-     the worst kept** for every result (sags, clearances, tensions,
-     loads, usage, fields), the routes and the governing one named
-     (question 5). **On the safe side** as long as each route's settings
-     are admissible for it: an envelope of admissible solves is never
-     below any of them. Its cost is one solve per distinct setting; where
-     the settings are equal, one. Today's rule for twins (each line's
-     cases on a shared tower, the worst kept; `ohl_scope::loads`) is the
-     same rule.
+     connection, a circuit crossing from one route to another (decided:
+     "it should take the safe side option by default"): **solved under
+     each of its routes' parameters (and library sets, load cases), the
+     worst kept** for every result (sags, clearances, tensions, loads,
+     usage, fields), the routes and the governing one named. **On the
+     safe side** as long as each route's parameters are admissible for
+     it: an envelope of admissible solves is never below any of them; one
+     solve more per distinct parameter set. Nothing else is offered now (a
+     governing route picked by hand would not be on the safe side; only
+     if asked, NOT ON THE SAFE SIDE said). Today's rule for twins (each
+     line's cases on a shared tower, the worst kept; `ohl_scope::loads`)
+     is the same rule.
   4. **Circuits across routes by the connections.** Today, inside one
      model: a **conductor path** is the sections joined by jumpers or a
      shared wire point, whatever their routes
@@ -10840,7 +10881,7 @@ or three, L four or more. The phases, in order:
        file → **new routes in the one model** through `ohl_session::join`
        (shared with the import: `fresh_id`, `twin_distance`,
        `match_entry`): ids clashing renamed `CODE-id`, its settings onto
-       its routes (overrides where they differ from the network's), its
+       each of its routes (per route), its
        twins **offered to become shared towers, each confirmed by a
        network admin** (decided), its library files mapped as now.
      - **History and versions** (`oplog`, `ohl_session::versions`,
@@ -10870,7 +10911,7 @@ or three, L four or more. The phases, in order:
        jumper or spacer on several routes needs edit on each** (seeing
        one: any); towers keep phase 8's rule; the migration lists the
        stretches where two routes share every tower, offering to make
-       them one route (a network admin confirming; question 6).
+       them one route (a network admin confirming; decided, item 12).
      - **The server** (`network.rs`, `Model`): one model; a desktop
        follows **working sets only** (a whole model followed is refused:
        on the country 2.3 s and all of it, phase 5); a command failing
@@ -10878,26 +10919,28 @@ or three, L four or more. The phases, in order:
        every user — measured in C1).
      - **Working sets and offline files** (`ohl_session::working_set`,
        `offline`, `NeighbourLine`, `network.neighbours`): picks over any
-       routes; a file's **editable routes share one setting** (equal
-       effective criteria and library set), routes with other settings in
-       the same file read-only with their own settings as
-       `NeighbourLine`s — the format already carries those (a part with
-       its own settings and library files). Network schema 9
+       routes, each **editable on its own parameters** (the format step,
+       item 3); the routes met but not chosen read-only with their own
+       parameters (as `NeighbourLine`s today: a part with its own
+       settings and library files). Network schema 9
        (saved working sets and offline exports without a model, the
        migration); protocol messages additive.
      - **The standalone export** (`crates/ohl-store-pg/src/export.rs`):
        one whole model today → **chosen routes**, written as a part made
-       whole (item 6), rights-filtered, *export* on every editable object;
-       not imported back (every tower would be a twin of itself: work
-       comes back as an offline working set; question 7).
+       whole (item 6), rights-filtered, *export* on every editable object,
+       **recorded** as an offline export is (no reservation); its work
+       comes back **as new branches** (item 6), never as new routes.
      - **OHL-Design**: File › Join a network and Versions › Offline copy
        pick routes (the line picked first today); Sign in unchanged;
        **File › Join routes from another project…** stays (desktop
        projects split into files still need it; its code is the
        import's).
-     - **The desktop `.ohl` format: unchanged** (schema 6); a desktop
-       project is the exported routes, `network.*` meta keys as today.
-  6. **Export of chosen routes with what they meet.** Where a chosen route
+     - **The desktop `.ohl` format**: the project file's schema 6
+       unchanged; the line file's version raised once, additively, for
+       routes' own parameters (item 3); a desktop project is the exported
+       routes, `network.*` meta keys as today.
+  6. **Export of chosen routes with what they meet, and the work coming
+     back.** Where a chosen route
      meets another — a shared tower, a connection (a jumper, a shared wire
      point), a crossing or a parallel within reach — the other route's
      sections are taken in **read-only**: **every section within a
@@ -10908,7 +10951,7 @@ or three, L four or more. The phases, in order:
      computations (a connection tower's loads, a crossing's clearance)
      have the neighbour's wire solved whole. **The perimeter: a setting,
      100 m by default, never below 100 m** — "at least 100m (variable
-     value)" read as both the minimum and the default (question 8).
+     value)" read as both the minimum and the default (decided, item 12).
      Today: the offline export takes the working set's context (what
      solving each of its sections alone reads: the sections and jumpers
      on its structures — each section whole, so the next section at a
@@ -10922,6 +10965,43 @@ or three, L four or more. The phases, in order:
      the standalone export get it too, a check or an export with a larger
      reach keeps it. A neighbour the user may not see is left out and
      counted, the checks then NOT ALL CHECKED (as today).
+     **The work coming back** (decided: "should be a offline working set
+     but also be imported back as a new branch as default to be compared
+     to the existing. if multiple branches in the model then it should
+     also be multiple new branches (e.g. construction phases)"):
+     - **As an offline working set** (phase 12, unchanged): its bundle
+       onto a branch over the working set.
+     - **By default, the file imported as new branches** of the model
+       (`ohl network import-branches FILE`, OHL-Server's Routes page,
+       OHL-Design's Offline working set window): **one new branch per
+       project line of the file** (construction phases: several), each a
+       branch over the exported routes made from the export's base,
+       named after the file and the project line (new question 5),
+       **compared with the existing** by phase 11's diff and merge plan —
+       never merged by the import, never new routes.
+     - **Mapping onto the model's ids**: an export keeps the model's ids
+       (no renaming going out) and is **recorded** (`offline_export`: its
+       revision, tree hashes, routes, the user); what a project line
+       changed is the difference between the export's revision and the
+       line's head (as `offline_changes` works it out). The line must
+       **descend from the export's revision**; a file not exported from
+       this network, or a line made apart from it, is refused (new
+       question 1).
+     - **Objects added** on the desktop: kept on the branch; an id the
+       model has outside the export renamed `BRANCH-id` with what refers
+       to it, listed (the join's rule; new question 2). **Objects
+       deleted**: deleted on the branch, a tower other routes use refused
+       by the shared towers' rules (listed). **Read-only context** (the
+       routes met, in `network.neighbours`) cannot be changed in the file
+       and is ignored. **Library files** changed on the desktop: left out
+       of the branch and listed (an addition goes through a library
+       request; new question 3). **A route's parameters** changed: on the
+       branch, by the user's rights.
+     - **Refused, nothing kept, each listed**: an unknown export, a line
+       not descending from it, uncommitted changes (commit first), another
+       user's export, a project line brought back already (naming the
+       branch it made; new question 4), revisions that do not verify (a
+       file changed by hand), plugins other than the set (as bundles).
   7. **Migration** of a network of one model per line (`ohl network
      one-model`, a network admin; the server stopped):
      1. **Backup first**: refused without a backup newer than
@@ -10932,7 +11012,7 @@ or three, L four or more. The phases, in order:
         labels match and which conductor paths it would join (item 4);
         the stretches where two routes share every tower (item 5);
         clashing system, circuit and structure group names (renamed
-        `CODE-name`); each line's settings → its routes' overrides; pins
+        `CODE-name`); each line's settings → each of its routes' parameters; pins
         → library sets; line-scoped assignments → route-scoped ones; the
         plugin sets (one version of each, or refused); and **what refuses
         it**, listed: branches over working sets not merged or dropped,
@@ -10998,7 +11078,7 @@ or three, L four or more. The phases, in order:
      - **A cheaper step first**: one representation instead of two (the
        objects' JSON and the typed line both held), which might halve the
        memory (to measure).
-     Recommended (question 14): measure in C1 on synthetic countries of
+     Decided ("Measure first"): measure in C1 on synthetic countries of
      **12 000, 50 000 and 100 000 pylons** (memory, open, an edit, the
      whole validation, a command the whole way), and build the
      out-of-memory model only if a target is missed.
@@ -11025,8 +11105,10 @@ or three, L four or more. The phases, in order:
      the 147 lines, a log of a year's edits, and item 8's sizes; targets:
      phase 5's (a move p95 < 50 ms, start < 60 s, idle < 2 GB at 12 000
      pylons) and no command holding the authority more than 2 s.
-  10. **Phases** (each checked, documented and approved before the next):
-      - [ ] C0 Decisions (S): the open questions below; ADR-0013 amended.
+  10. **Phases** (approved 2026-12-09, built in this order; each checked,
+      documented and approved before the next):
+      - [x] C0 Decisions (S): the questions answered 2026-12-09 (item 12);
+        ADR-0013 pointed to the plan.
       - [ ] C1 Measured first (S): items 8 and 9 on synthetic countries
         of 12 000, 50 000 and 100 000 pylons; a measure failing its
         target asked about before C2.
@@ -11034,19 +11116,23 @@ or three, L four or more. The phases, in order:
         targets and the route admin, routes' owner group, built and
         protected; the section rule of item 5; phase 7's property (no
         message holds a hidden object) extended.
-      - [ ] C3 Settings per route (L): the network's criteria with
-        routes' overrides, pins per route and library sets, structure
-        groups, systems, circuits and circuit starts as objects (meta rows
-        again in a file); every part (`Session::drawing_part`, replicas,
-        offline files, scoped checks) made with its routes' settings, a
-        section on routes of different settings solved under each, the
-        worst kept (item 3) — the solvers unchanged; tested: every section
-        solves to the bit as in its old model where its settings did not
-        change.
-      - [ ] C4 Working sets and exports of chosen routes (M): picks over
-        any routes, the perimeter and full section of item 6, editable
-        routes of one setting, the others as `NeighbourLine`s, the
-        standalone export; network schema 9; protocol additive.
+      - [ ] C3 Parameters per route (L; new questions 6–8 first): each
+        route's parameters and pins, library sets, the network-enforced
+        kinds and locks, structure groups, systems, circuits and circuit
+        starts as objects; the desktop format step and the solvers taking
+        a section's route's parameters (the engine change asked); every
+        part (`Session::drawing_part`, replicas, offline files, scoped
+        checks) with its routes' parameters, a section on routes of
+        different parameters solved under each, the worst kept (item 3);
+        tested: every section solves to the bit as in its old model, and
+        every file of today reads and writes as before.
+      - [ ] C4 Working sets, exports of chosen routes and the work coming
+        back (M–L; new questions 1–5 first): picks over any routes, the
+        perimeter and full section of item 6, each route on its own
+        parameters, the routes met as read-only neighbours, the standalone
+        export recorded, the file imported as new branches (one per
+        project line) compared with main; network schema 9; protocol
+        additive.
       - [ ] C5 Scoped checks by route (M): `Neighbourhood` by route, the
         loads of a tower on several routes; phase 10's proof again.
       - [ ] C6 History and versions in one model (M): the log's routes,
@@ -11057,21 +11143,22 @@ or three, L four or more. The phases, in order:
         and 7, proven on the synthetic country (147 lines → one model).
       - [ ] C9 The apps and words (M): OHL-Server's Routes, Shared towers
         and Plugins pages and map; OHL-Design's Join a network, Working
-        set and Offline working set windows; the `ohl network` options;
-        the desktop's wording as question 12 decides; user guide, help
-        pages, data model.
+        set and Offline working set windows (bringing a file back as
+        branches); the `ohl network` options; *project lines* renamed
+        *branches*; user guide, help pages, data model.
       - [ ] C10 Scale validation again (S): C1's measures after; a real
         network's migration measured locally only.
       - [ ] C11 Bigger than memory (L or more) — only if C1 or C10 miss a
-        target and question 14 says so: its own plan first.
+        target (decided: "Measure first"): its own plan first.
 
       **Reused unchanged**: the store interface and both stores, every
       table, split trees, local validation and the reference index, the
       place index, `drawing_part` and sub-lines, the shared towers' rules,
       working set picking and snapping, branches over working sets,
       offline bundles, the exports' and checks' threads, tiles and the
-      idle solve, OIDC, invitations, backups and migrations, the desktop
-      format, `ohl_session::join`.
+      idle solve, OIDC, invitations, backups and migrations, the project
+      file's schema, `ohl_session::join`, `offline_changes` (the work
+      coming back).
   11. **Risks**: one model is **one failure domain** (a command failing
       half-way reads the whole model again; a bad migration touches every
       route — backup first, old models kept, the proof in item 7);
@@ -11081,74 +11168,84 @@ or three, L four or more. The phases, in order:
       the checks after); **settings changes** holding everyone until C3
       splits them; **library sets** multiplying where pins differ;
       **solves doubled** where routes of different settings meet;
-      **editable files limited to one setting** (said in the windows);
+      **the desktop format step** (an older build refuses a file of the
+      new version; files of today read as now, tested); **work coming back
+      as branches** that pile up unmerged (listed per user, removable);
       **memory** growing with the network (item 8); the old models'
       history continuing only as an archive. **What stays the same**: the
-      desktop's format and Join routes, country libraries, rights and
+      project file's schema and Join routes, country libraries, rights and
       roles on objects, the shared towers' rules, working sets, offline
       working sets, tiles, the checks' reach and their NOT ALL CHECKED.
-  12. **Open questions** (asked 2026-12-09; the recommendation after the
-      arrow):
-      1. Criteria (calculation options, creep-stretch, bimetallic model,
-         electrical settings, default values) and the reference case: the
-         network's, each route keeping only what differs? → yes: most
-         routes share them; per circuit would change the engine's format.
-      2. Library pins per route (built routes pinned), routes pinned alike
-         sharing one library set? → yes: built routes keep their entries.
-      3. Owner group, built and protected per route? → yes.
-      4. Structure groups, systems, circuits and circuit starts as objects
-         of the model (meta rows again in a desktop file), not one
-         country-wide row each? → yes, after C1 measures a circuit change
-         on the country.
-      5. A section, jumper or tower on routes of different settings:
-         solved under each route's settings, the worst kept and named? →
-         yes: on the safe side; one solve more per distinct setting.
-      6. A section, jumper or spacer on several routes edited only with
-         edit on each (seen with any); stretches where two routes share
-         every tower offered at the migration to become one route? → yes:
-         no one edits another route's wires by sharing its towers.
-      7. Exports of chosen routes not imported back as routes (work comes
-         back as an offline working set)? → yes: every tower would be a
-         twin of itself.
-      8. The perimeter: a setting, 100 m by default, never below 100 m,
-         with at least one full section beyond each meeting point, the
-         larger of it and each check's or export's reach applying? → yes.
-      9. A desktop file editable on routes of one setting, routes with
-         other settings in it read-only with their own? → yes: the format
-         unchanged; a format step only if asked.
-      10. The shipped role *line admin* renamed *route admin*, line-scoped
-          assignments becoming one per route at the migration (listed)? →
-          yes.
-      11. `ohl network`'s `--line` replaced by `--route`, kept one release
-          as an alias naming the old line's routes? → yes.
-      12. The desktop's words: the menu *Line* → *Model* (or kept), *project
-          lines* → *branches*; the type and file JSON keep their names? →
-          rename *project lines* to *branches*; keep the menu *Line* until
-          the user guide's review of the menus (a menu rename moves every
-          help page's path).
-      13. A desktop following a whole model refused; one history for the
-          network filtered by route; undo per user as today; network
-          tags, whole-model branches and rollbacks by network admins, a
-          route's tag and rollback by who may edit those routes? → yes.
-      14. Bigger than memory: measure on 12 000, 50 000 and 100 000 pylons
-          in C1, build the out-of-memory model (C11) only if a target is
-          missed, a single representation in memory tried first? → yes.
-      15. One plugin set for the network, a join checked against the
-          plugins its working set's routes and neighbours name? → yes.
-      16. The old models' history kept read-only as an archive, the one
-          model starting from one revision (not replayed), the old models
-          removed only by a network admin with a backup? → yes.
-      17. The migration refused while branches over working sets, offline
-          exports not brought back, pending library drafts or two versions
-          of a plugin exist, each listed? → yes: settled first.
-      18. File › Join routes from another project… kept in OHL-Design? →
-          yes.
-      19. C1's measures before anything is built, a failing one asked about
-          before C2? → yes.
+  12. **Questions.** The second version's 19, all decided 2026-12-09
+      (the user's words above; "yes for the other questions and go ahead"
+      for the rest, as recommended):
+      1–3. Parameters → **per route** (not a network default with
+      differences); owner group, built and protected per route; pins per
+      route, routes pinned alike sharing a library set. 4. Structure
+      groups, systems, circuits and circuit starts objects of the model →
+      yes, after C1 measures a circuit change. 5. A section on routes of
+      different parameters → **the safe side by default** (under each,
+      the worst kept and named). 6. A section, jumper or spacer on several
+      routes edited only with edit on each; stretches where two routes
+      share every tower offered to become one route → yes. 7. Exports
+      coming back → **as an offline working set, and by default as new
+      branches** (one per project line) compared with the existing. 8. The
+      perimeter a setting, 100 m by default, never below 100 m, with one
+      full section, the larger of it and the reach applying → yes. 9. A
+      desktop file → **every route on its own parameters** (a format
+      step), with **network-enforced** weather cases, libraries and the
+      like. 10. *Line admin* renamed *route admin*, line-scoped
+      assignments one per route → yes. 11. `--line` → `--route`, an alias
+      for one release → yes. 12. The desktop's words → *project lines*
+      renamed *branches*, the menu *Line* kept until the menus' review.
+      13. No desktop following a whole model; one history filtered by
+      route; undo per user; network tags and rollbacks by network admins,
+      a route's by who may edit it → yes. 14. Bigger than memory →
+      **measure first**. 15. The plugin set → **one for the network**.
+      16. Old models' history an archive, removed only by a network admin
+      with a backup → yes. 17. The migration refused while branches,
+      offline exports, drafts or two plugin versions are open → yes.
+      18. Join routes kept on the desktop → yes. 19. C1 first, a missed
+      target asked about before C2 → yes.
+
+      **New questions** (asked 2026-12-09, from the last revision; each
+      put to the user before the phase that needs it; the recommendation
+      after the arrow):
+      1. (C4) A file coming back whose project line does not descend from
+         a recorded export of this network (a project made apart, another
+         network's) refused, never imported as new routes? → yes: nothing
+         to compare it with; new routes come through the import.
+      2. (C4) An object added on the desktop with an id the model has
+         outside the export renamed `BRANCH-id` (what refers to it
+         following), listed? → yes: the join's rule, nothing guessed.
+      3. (C4) Library files changed on the desktop left out of the branch
+         and listed (an addition made as a library request), rather than
+         refusing the whole file? → yes: the routes' work still comes
+         back; the libraries are enforced for the network.
+      4. (C4) A project line brought back twice refused (naming the branch
+         it made), a later state of it imported as a further branch? →
+         yes.
+      5. (C4) The new branches named `FILE-PROJECTLINE` (a number added
+         when taken), owned by the importing user, listed in the history
+         window until merged or removed? → yes.
+      6. (C3) Enforced for the network by default: which weather cases
+         exist, load cases, clearance rules and every library kind that
+         feeds a computation (locked, additions by request), and the
+         plugin set; not by default: costs, field plans, sheet templates;
+         route parameters lockable one by one by a network admin, none
+         locked by default? → yes.
+      7. (C3) The engine change: the solvers and check windows read a
+         section's parameters from its route (the line's when the route
+         has none), the line file's version raised once, additively? →
+         yes: every file of today reads and solves as now (tested to the
+         bit).
+      8. (C3) A new route offered a copy of a chosen route's parameters, on
+         the server and on the desktop (none copied silently)? → yes.
 
 Later: point clouds, backgrounds and terrain tiles in PostgreSQL, served
 by tile (the merge of twin towers dropped, decided 2026-11-25: twins stay
-as they are). A first usable
+as they are — replaced on 2026-12-09: in the one country-wide model,
+twins are merged with a network admin's confirmation, above). A first usable
 milestone (a country in the database, users moving about and editing
 their routes, checks on the working set said "neighbours not pulled in")
 comes after phase 6 with 7 and 8; phase 10 brings the full checks.
