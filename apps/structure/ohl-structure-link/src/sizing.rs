@@ -118,6 +118,13 @@ pub struct Settings {
     /// others for a buckling mode it does not take part in is not left
     /// heavy. Off: as until 2026-12-09.
     pub release: bool,
+    /// (O49 stage 4, [`crate::level_four`]) Floors: per member id the least
+    /// leg width its section must have, m — every group sized as usual,
+    /// the groups of the members named only from their family's sections
+    /// with legs at least that wide (the widest asked of the group's
+    /// members); none that wide: the group left as it is, said. Empty:
+    /// none. Unlike [`Self::room`] the other groups are sized too.
+    pub floors: BTreeMap<String, f64>,
 }
 
 impl Default for Settings {
@@ -131,6 +138,7 @@ impl Default for Settings {
             take_back: TakeBack::default(),
             room: BTreeMap::new(),
             release: true,
+            floors: BTreeMap::new(),
         }
     }
 }
@@ -1669,6 +1677,38 @@ pub(crate) fn size_from(
                         not_sized[k] = Some(format!(
                             "left as it is: no section of its family with legs of at least \
                              {:.0} mm (the room asked)",
+                            least * 1e3
+                        ));
+                        None
+                    }
+                };
+            }
+            // (Stage 4) A floor asked: the group's sections with legs at
+            // least that wide.
+            if let Some(least) = g
+                .members
+                .iter()
+                .filter_map(|m| s.floors.get(m).copied())
+                .reduce(f64::max)
+            {
+                let wide: Option<Vec<Candidate>> =
+                    candidates(input.sections, &g.section).map(|l| {
+                        l.into_iter()
+                            .filter(|c| {
+                                input
+                                    .sections
+                                    .section(&c.id)
+                                    .and_then(|x| leg_width(&x.shape))
+                                    .is_some_and(|w| w >= least - 1e-9)
+                            })
+                            .collect()
+                    });
+                return match wide {
+                    Some(l) if !l.is_empty() => Some(l),
+                    _ => {
+                        not_sized[k] = Some(format!(
+                            "left as it is: no section of its family with legs of at least \
+                             {:.0} mm (the floor its joints asked)",
                             least * 1e3
                         ));
                         None
