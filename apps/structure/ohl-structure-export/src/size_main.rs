@@ -143,6 +143,12 @@ struct Args {
     /// hand (repeatable; default: sections given by hand are kept).
     #[arg(long, requires = "create")]
     replace: Vec<String>,
+    /// With --create: where the first choice does not solve, start heavier
+    /// only the groups of the members the solver names (the rule until
+    /// 2026-12-09; by default also those meeting at the joints its
+    /// buckling mode moves most).
+    #[arg(long, requires = "create")]
+    heavier_named_only: bool,
     /// Go on to level 4 (stage 4): the members created (an outline: the
     /// --create settings apply) or sized, every joint laid out, then the
     /// loop (the joints left not whole ask their host member wider legs,
@@ -196,6 +202,7 @@ fn create_settings(args: &Args, sizing: Settings) -> Result<outline::Settings, S
         propose_groups: !args.no_groups,
         longest_piece: args.longest_piece,
         replace: args.replace.clone(),
+        heavier_named_only: args.heavier_named_only,
         ..outline::Settings::default()
     };
     for x in &args.start_slenderness {

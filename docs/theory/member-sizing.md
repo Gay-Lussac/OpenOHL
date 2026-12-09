@@ -646,7 +646,7 @@ smallest) lost joints after its first round (86 → 50 whole, the best
 round its first, said), and two ended after their first round: the
 sizing with the floors did not solve at its final run (a buckling mode
 at joints held in one plane, as in [question
-19](outline-members.md#where-it-does-not-solve); the first round kept,
+19](outline-members.md#3-the-first-choice); the first round kept,
 said; open question 23). The joints gained cost steel: +63 % from the
 real sections (+325 joints whole), +50 % from the outlines (+184); most
 joints left are left for reasons wider legs do not change (a member
