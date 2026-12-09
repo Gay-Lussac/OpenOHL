@@ -289,7 +289,9 @@ pub(crate) fn outside_set(op: &Op, set: &PluginSet) -> Option<String> {
 
 /// The refusal of an offline working set's bundle worked on with other
 /// plugins than line `model`'s set (each required plugin must be among
-/// those it records, and nothing else of that name), if it was.
+/// those it records, and nothing else of that name), if it was. Only a
+/// server on a network takes bundles back (feature `network`).
+#[cfg(feature = "network")]
 pub(crate) fn bundle_refusal(
     model: &str,
     set: &PluginSet,
