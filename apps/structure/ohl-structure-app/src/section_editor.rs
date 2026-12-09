@@ -1084,7 +1084,7 @@ impl StructureApp {
             .striped(true)
             .show(ui, |ui| {
                 for h in [
-                    "material", "name", "E", "G", "density", "fy", "fu", "file", "",
+                    "material", "name", "grade", "E", "G", "density", "fy", "fu", "file", "",
                 ] {
                     crate::style::header(ui, h, "");
                 }
@@ -1098,6 +1098,7 @@ impl StructureApp {
                     for m in &lib.materials {
                         ui.label(&m.id);
                         ui.label(&m.name);
+                        ui.label(m.grade.as_deref().unwrap_or("—"));
                         ui.label(format!("{:.0} GPa", m.elasticity / 1e9));
                         ui.label(format!("{:.1} GPa", m.shear_modulus / 1e9));
                         ui.label(format!("{:.0} kg/m³", m.density));
@@ -1204,6 +1205,17 @@ impl StructureApp {
                         );
                         form_field(ui, "name", "Display name", &mut d.name, "");
                         form_field(ui, "description", "Free text", &mut d.description, "");
+                        form_field(
+                            ui,
+                            "grade",
+                            "The steel grade this material is a thickness variant of (e.g. the \
+                             thicker sections' lower yield strength): materials naming one grade \
+                             make one family when the member sizer chooses sections (Create the \
+                             members, Choose the members). Empty: a grade of its own. Writing \
+                             one raises the file to version 3",
+                            &mut d.grade,
+                            "e.g. S355J2",
+                        );
                         for (k, what) in MATERIAL_KEYS {
                             let v = d.values.entry(k.to_owned()).or_default();
                             form_field(ui, k, what, v, "with its unit");

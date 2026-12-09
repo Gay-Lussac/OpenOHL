@@ -492,6 +492,35 @@ fn setup(
         &mut s.propose_groups,
         "Propose groups for the members without one",
     );
+    // (O49, the gap of 2026-12-09) The longest piece of a proposed leg
+    // group: this window's value wins over the detailing practice's.
+    ui.horizontal(|ui| {
+        let mut on = s.longest_piece.is_some();
+        if ui
+            .add_enabled(
+                s.propose_groups,
+                egui::Checkbox::new(&mut on, "Splice proposed legs: longest piece"),
+            )
+            .on_hover_text(
+                "The shop's longest bar, m (1 to 30): a proposed leg group running on in line \
+                 longer than it is spliced at a joint, from its lowest end up — lighter legs \
+                 higher up, more groups. Off: the detailing practice's longest piece where it \
+                 gives one (Design › Detailing practice, section 6), else a leg in line is one \
+                 group. On: this value, whatever the practice says. No extra time.",
+            )
+            .changed()
+        {
+            s.longest_piece = on.then_some(12.0);
+        }
+        if let Some(l) = s.longest_piece.as_mut() {
+            ui.add(
+                egui::DragValue::new(l)
+                    .range(1.0..=30.0)
+                    .speed(0.1)
+                    .suffix(" m"),
+            );
+        }
+    });
     effect(ui, last, |c| c.groups_effect.clone());
     if !given.is_empty() {
         egui::CollapsingHeader::new("Sections given by hand")
