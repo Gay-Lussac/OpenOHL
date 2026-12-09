@@ -37,7 +37,8 @@
 //!    starting share of A·f_y and its largest compression at most that
 //!    share of the smaller of A·f_y and its Euler load. Where the structure
 //!    does not solve with it (a joint's buckling mode), the groups of the
-//!    members the solver names start heavier (said).
+//!    members the solver names and of every member meeting at the joints
+//!    the mode moves most start heavier at once (O49 question 19, said).
 //! 4. **The member sizer** ([`crate::sizing`], stage 1) from that start:
 //!    the lightest section per group passing the code's check, the code's
 //!    limits and the joint-fit limits, the forces solved again until the
@@ -224,6 +225,11 @@ pub struct Settings {
     /// Groups whose sections are given by hand to size too (by the names
     /// the sizer gives them); the others are kept as they are.
     pub replace: Vec<String>,
+    /// (O49 question 19; off by default) Where the first choice does not
+    /// solve, start heavier only the groups of the members the solver
+    /// names (else those around the joints moving most) — the rule until
+    /// 2026-12-09; by default those of both at once.
+    pub heavier_named_only: bool,
 }
 
 impl Default for Settings {
@@ -236,6 +242,7 @@ impl Default for Settings {
             longest_piece: None,
             families: [None, None, None, None],
             replace: Vec::new(),
+            heavier_named_only: false,
         }
     }
 }
@@ -735,6 +742,27 @@ fn splice_words(s: &Splices) -> String {
         ));
     }
     w
+}
+
+/// (O49 question 19) The members whose groups start heavier where the
+/// first choice does not solve, in two tries: first the members the
+/// solver names (`named`) and those meeting at the joints its buckling
+/// mode moves most (`around`) at once; where none of their groups can go
+/// up, `around` alone. `named_only` (the rule before 2026-12-09): first
+/// the named members alone, then `around`.
+pub(crate) fn heavier_asked(
+    named: &[String],
+    around: &[String],
+    named_only: bool,
+) -> [Vec<String>; 2] {
+    let first = if named_only {
+        named.to_vec()
+    } else {
+        let mut both = named.to_vec();
+        both.extend(around.iter().filter(|m| !named.contains(m)).cloned());
+        both
+    };
+    [first, around.to_vec()]
 }
 
 /// A member's buckling length for the first choice, m: its `lk`, else its
@@ -1419,9 +1447,11 @@ pub fn create(
     // The first choice by the forces; the structure must solve with it as
     // its analysis says (P-Delta by default). Where it does not (a joint's
     // buckling mode with members lighter than it needs), the groups of the
-    // members the solver names start heavier — two sections up in their
-    // family each time —, else those meeting at the joints it moves most;
-    // none found: every group heavier (half the share); said.
+    // members the solver names and of those meeting at the joints it moves
+    // most start heavier at once — two sections up in their family each
+    // time (question 19: before 2026-12-09 the named ones only, else those
+    // around; a mode then wandered from joint to joint); none found: every
+    // group heavier (half the share); said.
     let start_of_member: HashMap<&str, usize> = starts
         .iter()
         .enumerate()
@@ -1486,7 +1516,9 @@ pub fn create(
             Err(e) if tries < MAX_HEAVIER_STARTS => {
                 tries += 1;
                 // The start groups that can still go up, of the members
-                // named, else of those around the joints moving most.
+                // named and of those around the joints moving most
+                // (question 19), else of the named ones alone (the rule
+                // before, `Settings::heavier_named_only`).
                 let at_place = |i: usize| {
                     firsts[i]
                         .section
@@ -1504,9 +1536,10 @@ pub fn create(
                     out.dedup();
                     out
                 };
-                let mut up = groups_of(&e.members);
+                let [first, then] = heavier_asked(&e.members, &e.around, s.heavier_named_only);
+                let mut up = groups_of(&first);
                 if up.is_empty() {
-                    up = groups_of(&e.around);
+                    up = groups_of(&then);
                 }
                 if up.is_empty() {
                     heavier_start = Some(format!(
@@ -1519,9 +1552,10 @@ pub fn create(
                     share *= 0.5;
                 } else {
                     progress(&format!(
-                        "the first choice: {} group(s) started heavier (the structure did not \
-                         solve)",
-                        up.len()
+                        "the first choice: {} group(s) started heavier (try {tries} of \
+                         {MAX_HEAVIER_STARTS}; the structure did not solve: {})",
+                        up.len(),
+                        e.words
                     ));
                     for i in up {
                         floor[i] = at_place(i) + HEAVIER_STEP;
@@ -1693,8 +1727,13 @@ pub fn create(
         notes.push(format!(
             "{n_raised} group(s) started heavier than the starting rule alone gives: the \
              structure did not solve with a lighter start (a joint's buckling mode, {tries} \
-             solve(s) tried) — the groups of the members the solver names, two sections up in \
-             their family each time; said on each (First choice)"
+             solve(s) tried) — the groups of the members the solver names{}, two sections up in \
+             their family each time; said on each (First choice)",
+            if s.heavier_named_only {
+                ""
+            } else {
+                " and of every member meeting at the joints its buckling mode moves most"
+            }
         ));
     }
     let from_shape = bare

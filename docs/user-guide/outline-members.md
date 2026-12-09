@@ -87,7 +87,7 @@ measured in that run (*Last run: …*).
 | 5. Level 2 to 4 (folded): Lay out the joints too (level 2 to 4) | off | (2026-12-09) one run goes on to level 4: the members created as above (a structure whose members all have a section is sized instead), every joint laid out with the settings the [Lay out joints](joint-layout.md) window starts with, then the loop — each joint left not whole gives the member its ends bolt onto a floor (legs 1 mm wider than now), the members sized again, the joints laid out again ([theory](../theory/member-sizing.md#from-level-2-to-level-4-o49-stage-4)) | the best round's file (the most joints whole, then the least member steel); the button becomes **Create and lay out the joints** | one sizing and one layout of every joint per round; the estimate is shown under the fields |
 | 5. Rounds at most | 3 | after the first layout, at most this many times sized again with the floors and laid out again (0: create and lay out once) | more rounds: more chances for a joint to become whole, never a worse answer (the best round is kept) | one sizing and one layout per round |
 | 5. Time limit (min) | 60 | looked at between the steps: a layout once started runs to its end, a sizing past the limit is stopped; the best round so far is kept, said | a short limit may end before the loop gains | the limit itself |
-| 5. Estimated | | before the run: the most processor time with every round, from the member and joint counts at the rates measured on eight real towers; after: *Last run: n round(s), s in all* (measured) | | |
+| 5. Estimated | | before the run: the most processor time with every round, from the member and joint counts at the rates measured on eight real towers from level 2 to 4 (the most a run took per joint), under a minute in seconds, else in minutes with the seconds; the loop often ends sooner (it stops after two rounds in a row that gain no joint whole); after: *Last run: n round(s) laid out, s in all* (measured; the first layout counts as a round) | | |
 | **Create the members** | | runs the creation | | shown when done (measured) |
 | The totals | | members that can be created, in how many groups; their mass, the largest usage, the joint-fit problems with the final choice; the time and rounds; in the warning colour how many members stay outline members | | |
 | The notes | | NOT ON THE SAFE SIDE notes in the warning colour, in a box of their own; the rest (the starting rule, the roles from the shape, the groups proposed, the sizer's notes) in a box that scrolls; members above the target in a box of their own | | |
@@ -175,7 +175,9 @@ those of [Choose the members](member-sizing.md#the-command-line):
 `--start-slenderness role=value` (repeatable; roles `leg`, `diagonal`,
 `horizontal`, `redundant`), `--start-stress`, `--no-groups`,
 `--family role=shape:material` (repeatable), `--replace group`
-(repeatable), `--longest-piece metres` (below). For many outlines, call
+(repeatable), `--longest-piece metres` (below), `--heavier-named-only`
+(where the first choice does not solve, only the named members' groups
+start heavier: the rule before 2026-12-09). For many outlines, call
 it once per file from a script.
 
 **From level 2 to level 4** (`--to-level-4`, 2026-12-09): the members
@@ -184,7 +186,12 @@ created (an outline; give `--create` too to change its settings) or sized
 defaults (`--bolts` files or folders, `--bolt-diameter` for the ends
 without bolts, as `ohl-structure-layout`), then the loop of section 5
 above; at most `--loop-rounds` (3) rounds after the first layout and
-`--time-limit` minutes (60). It prints the estimate first, then per
+`--time-limit` minutes (60), and it stops after `--stop-without-gain`
+(2) rounds in a row that gain no joint whole (0: never; 2026-12-09,
+[theory](../theory/member-sizing.md#the-loop-stops-without-gain-question-20));
+`--threads` the threads Lay out joints
+plans joints on (0, the default: one per core; the result is the same on
+any number). It prints the estimate first, then per
 round the joints whole and left, the member steel, the groups changed,
 the floors and the times, the best round, why it ended, the floors and
 the joints left; `-o` writes the best round's file. Exit status 2 where
@@ -228,9 +235,13 @@ said with the family.
   joint held.
 - Where the structure does not solve with the first choice (a joint's
   buckling mode in the second-order solve), the groups of the members the
-  solver names start two sections up in their family and it is solved
-  again, at most 12 times — said in the notes and in each such group's
-  First choice (hover).
+  solver names and of every member meeting at the joints its mode moves
+  most (2026-12-09) start two sections up in their family at once and it
+  is solved again, at most 12 times — said in the notes, in each try's
+  progress and in each such group's First choice (hover). A mode that
+  moves between joints held in one plane is the outline's bracing, not
+  its sections: it stays refused, said
+  ([theory](../theory/outline-members.md#3-the-first-choice)).
 - Where the structure does not solve with a lighter choice, a group goes
   back **half-way** to its first choice each time, not all the way (as in
   [Choose the members](member-sizing.md#how-it-is-solved)); each step is

@@ -9265,12 +9265,27 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
   again, all, then by halves; `--no-release` leaves it out) and by
   keeping one of two equal profiles (the higher yield strength). Measured:
   the sized real towers 5.8 % lighter, the created members 29 to 36 %
-  lighter, all passing as before. **Open question 19**: one tower's
-  created members with their groups kept still do not solve (12 heavier
-  starts, the buckling mode moving between joints held in one plane) —
-  *recommended: start the groups at every joint the mode moved most
-  heavier at once (not only the named members' groups), measured; until
-  then refused, said.*
+  lighter, all passing as before. **Question 19, answered** (Decision
+  (2026-12-09), as recommended: start the groups at every joint the mode
+  moved most heavier at once, not only the named members' groups,
+  measured; until it solves, refused, said): **built 2026-12-09**
+  ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/outline-members.md#3-the-first-choice);
+  `--heavier-named-only` gives the rule before). Measured on the eight
+  private towers: only the one tower's first choice does not solve; with
+  its groups dropped the files are byte for byte as before (the named
+  groups were already those around); with its groups kept it **still
+  does not solve** — twelve tries of 7 to 18 groups (6 to 9 before), the
+  mode moving between two joints held in one plane (a crossarm tip whose
+  arm members and hanger lie in one horizontal plane, and the top of the
+  peak) at 2 to 4 kN, far below the members' own buckling loads: the
+  joints' holding, not the members' size. Refused, said, as before
+  (57 s either way). **Open question 25**: such a mode returning to the
+  same joints — stop the tries there and name the joints and the plane
+  they are held in? *Recommended: yes — after the mode has moved most at
+  the same joints twice, refuse at once, naming each joint, the members
+  holding it and their plane, and say that the outline's bracing there
+  is the designer's (a joint held only in one plane needs a member out
+  of it); no section change can fix it.*
 - [x] Stage 3 (M): the joint layout's "bigger member" option calling the
   sizer for the member (one group, its joint's members' fit as the
   target). Part B of the goal. **Built 2026-12-09, in active development,
@@ -9291,18 +9306,46 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
   show only in the count after writing). **Question 18, answered**
   (Decision (2026-12-09), as recommended): the weighing takes the look at
   each joint as written, on the file before and after, over every joint a
-  changed member reaches — **built 2026-12-09**; not yet measured again
-  (the option stays off until it gains whole joints with no loss within a
-  tenth of the time).
+  changed member reaches — **built 2026-12-09**; **measured again
+  2026-12-09** against that day's layout defaults (one sitting, off
+  byte for byte the defaults' run): on, 36 groups bigger (+2.1 t), 87
+  joints laid out better and 7 worse, **no joint more whole** (4 188 →
+  4 187: none gained, one lost at a joint no changed member reaches),
+  clashes left 395 → 407, processor time +39 % — it **stays off** (the
+  rule: whole joints gained, none lost, within a tenth of the time).
 - [x] Stage 4 (L): sizing with the joint layout in the loop (each round's
   choice laid out, the joints left fed back as limits); then one run from
   level 2 to level 4. Part C of the goal. **Built 2026-12-09, in active
   development, not approved yet** (`ohl-structure-size --to-level-4`;
   section 5 of Create the members from the outline;
   [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/member-sizing.md#from-level-2-to-level-4-o49-stage-4)),
-  questions 13 to 16 answered as recommended (below). Not yet measured
-  on the private towers (the next step: a run from their outlines to
-  level 4: joints whole, steel, rounds, time).
+  questions 13 to 16 answered as recommended (below). **Measured
+  2026-12-09** on the eight private towers against the sizer and Lay out
+  joints run by hand on the same defaults (the first round is that run on
+  every tower): from the real sections 556 → 881 joints whole of 6 551
+  (8.5 → 13.4 %), member steel 135.8 → 221.3 t (+63 %), processor time
+  3 140 → 13 185 s, every tower's best round its last; from the outlines
+  (groups proposed) 510 → 694 joints whole of 6 691 (7.6 → 10.4 %),
+  132.4 → 198.4 t (+50 %), 4 158 → 12 862 s — five towers gained, one
+  lost after its first round (kept, said), two ended after it (the sizing
+  with the floors did not solve: open question 23). The estimate's rates
+  are now these runs' (0.07 s and 0.04 s per member creating and sizing,
+  0.55 s per joint laying out, the most per layout: above every run's
+  time); `--threads` gives the layout's threads (as
+  `ohl-structure-layout`). Open questions 21 to 23 below. **Question
+  20, answered** (Decision (2026-12-09): "Unless it's very critical go
+  ahead with recommendations": the loop stops after a round that gains no
+  joint whole, the best round still applied; the window's estimate under
+  a minute in seconds; the rounds counted alike in *Last run* and in why
+  it ended): **built 2026-12-09**
+  ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/member-sizing.md#the-loop-stops-without-gain-question-20)),
+  the stop after **two** rounds in a row without gain
+  (`--stop-without-gain`, 0 never) — measured, one was too few: on three
+  of the sixteen runs above a round without gain was followed by gains
+  (2, 7 and 49 joints whole; 58 lost in all had the loop stopped there);
+  with two, one run stops early (the same best round, its file byte for
+  byte, processor time −26 %), the other fifteen unchanged byte for byte
+  (open question 24).
   **Plan for part C (stage 4), 2026-12-09** (built as answered below). One run from a level 2 outline to level 4: (1) Create the
   members from the outline (stage 2, the detailing practice's longest
   piece and steel per class); (2) Lay out joints on the result with the
@@ -9345,6 +9388,39 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
      far kept, said)?
      *Recommended: yes, with the time measured and shown before the run
      (settings explain their effect).*
+
+  **Open questions 21 to 23** (asked 2026-12-09, from the measurement):
+  21. **Orient angles in the loop**: a fresh level 3 file keeps the
+     generator's rolls, and most of its joints are left because a member
+     lies off the face it bolts onto (461 of the 822 joints left on the
+     tower looked at). Orient angles before laying out, measured on four
+     towers' level 3 files (real sections, one sitting, the joint
+     details given by hand replaced in both runs): 378 → 582 joints
+     whole (+54 %), processor time +0.6 %. Run Orient angles in the loop
+     before each layout (Lay out joints itself unchanged)? *Recommended:
+     yes, on by default in the level 2 to 4 run, said in its notes,
+     measured on the eight towers before it is on.*
+  22. **Floors only where wider legs can help**: every joint left asks
+     its host wider legs, whatever its reason; the joints gained cost
+     +63 % member steel from the real sections (+325 joints whole) and
+     +50 % from the outlines (+184). Ask a floor only for the reasons
+     wider legs can help (a bolt or an edge distance that does not fit, a
+     clash, no room), and keep a floor into the next round only where its
+     joint laid out better? *Recommended: yes, measured (joints whole and
+     steel against the rule now).*
+  23. **A round's sizing that does not solve**: on two towers (from their
+     outlines) the sizing with the floors ended with a choice that did
+     not solve at its final run (a buckling mode at joints held in one
+     plane), so the loop ended after its first round (kept, said). Trace
+     it in the sizer (its final choice should be one that solved, the
+     groups taken back to their last solving sections) and fix it if a
+     fault? *Recommended: yes; until then the rounds so far are kept,
+     said, as now.*
+  24. **Question 20's stop: two rounds in a row, or one** (as decided):
+     one round without gain stops too early on three of sixteen runs
+     (58 joints whole lost in all); two saved processor time on one run
+     only at three rounds (−26 % there). *Recommended: keep two (built,
+     on by default); with more rounds the saving grows.*
 - [ ] Later (the decision's "for now" and "later" items): a gauge per leg
   width (a gauge table) as a detailing-practice value, used by Lay out
   joints and the sizer alike (question 1; the mid-leg gauge kept for
