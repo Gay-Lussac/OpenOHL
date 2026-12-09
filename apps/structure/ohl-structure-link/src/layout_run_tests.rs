@@ -2851,6 +2851,15 @@ fn an_end_a_few_degrees_off_over_the_heel_goes_onto_a_turned_flat() {
                 .filter(|p| p.members.iter().any(|x| x == m))
                 .find_map(|p| p.own.as_ref().and_then(|w| w.bend.as_ref()))
                 .expect("its plate is bent");
+            // (Question 67's bound) Moved at most the bound (the note rounds
+            // to the millimetre).
+            let moved: f64 = n
+                .split("the end moved ")
+                .nth(1)
+                .and_then(|r| r.split(' ').next())
+                .and_then(|v| v.parse().ok())
+                .expect("the move said");
+            assert!(moved <= (on.turned_move_max * 1000.0).round() + 1e-9, "{n}");
             assert!(
                 (bend.angle - 90.0).abs() <= crate::joint_layout::TURNED_OVER_MAX + 1e-6,
                 "{}: bent by {}",
@@ -2860,4 +2869,72 @@ fn an_end_a_few_degrees_off_over_the_heel_goes_onto_a_turned_flat() {
         }
     }
     eprintln!("tilted_over_heel on the invented tower: {turned} end(s) on a turned flat");
+}
+
+/// (O44 L34, question 67, [`LayoutSettings::turned_weighed`] and
+/// [`LayoutSettings::turned_solids`]) The run's guard on question 66's
+/// turned flat and the plan reading an end on it where it is moved to: both
+/// on by default, and while the turned flat is off (the default) the run
+/// writes the same with them on or off. The plan the guard falls back to
+/// (`PlanCtx::no_turned_over`) is, at every joint of the invented tower,
+/// the plan with the turned flat off. With the turned flat on, the run is
+/// the same run after run (printed: the joints whole with the guard on and
+/// off).
+#[test]
+fn the_turned_flat_is_weighed_by_the_runs_guard() {
+    let d = LayoutSettings::default();
+    assert!(d.turned_weighed && d.turned_solids);
+    // (Question 67's bound) 10 mm alone by default.
+    assert!(
+        (d.turned_move_max - crate::joint_layout::TURNED_MOVE_MAX).abs() < 1e-12
+            && !d.turned_move_by_plate
+    );
+    let text = tall();
+    let with = |turned: bool, weighed: bool, solids: bool| LayoutSettings {
+        tilted_over_heel: turned,
+        turned_weighed: weighed,
+        turned_solids: solids,
+        ..settings()
+    };
+    assert_eq!(
+        run(&text, &with(false, true, true), None, false).text,
+        run(&text, &with(false, false, false), None, false).text
+    );
+    let laid = run(&text, &settings(), None, false).text;
+    let d = joint_details(&laid, &library(), &Default::default()).unwrap();
+    for j in &d.joints {
+        let plan = |no_turned_over: bool, s: &LayoutSettings| {
+            crate::joint_layout::plan_joint_ctx(
+                j,
+                s,
+                &|_, _| None,
+                &BTreeMap::new(),
+                &BTreeMap::new(),
+                crate::joint_layout::NODE_LIMIT,
+                &crate::joint_layout::PlanCtx {
+                    no_turned_over,
+                    ..Default::default()
+                },
+            )
+        };
+        assert_eq!(
+            plan(true, &with(true, true, true)),
+            plan(false, &with(false, true, true)),
+            "{}",
+            j.id
+        );
+    }
+    let on = run(&text, &with(true, true, true), None, false);
+    assert_eq!(
+        run(&text, &with(true, true, true), None, false).text,
+        on.text
+    );
+    let off = run(&text, &with(true, false, true), None, false);
+    let whole = |r: &crate::LayoutRun| r.joints.iter().filter(|o| o.whole()).count();
+    eprintln!(
+        "turned_weighed on the invented tower with the turned flat: joints whole {} with the \
+         guard, {} without",
+        whole(&on),
+        whole(&off)
+    );
 }

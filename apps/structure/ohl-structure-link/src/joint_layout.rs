@@ -1119,6 +1119,49 @@ pub struct LayoutSettings {
     /// page: measured). Off: as before (such an end left, "turn it, or lay
     /// it out by hand").
     pub tilted_over_heel: bool,
+    /// O44 L34 (question 67, decided 2026-12-09): a joint written with an
+    /// end on a turned flat by [`LayoutSettings::tilted_over_heel`] is
+    /// weighed, after the checks after writing, against its plan without
+    /// the turned flat — laid out with fewer ends, or as many on more
+    /// plates, it is planned again without it (`PlanCtx::no_turned_over`),
+    /// and should that then lay out less than the turned flat did, with it
+    /// again and kept so (never a third try). As the run's guards weigh
+    /// question 64's growth and question 65's seat. On by default; it
+    /// changes nothing while the turned flat is off (the default). Off: the
+    /// turned flat not weighed after writing, as before.
+    pub turned_weighed: bool,
+    /// O44 L34 (question 67, decided 2026-12-09): an end on a turned flat
+    /// ([`LayoutSettings::tilted_over_heel`]) read by the plan where it is
+    /// moved to — its leg, its outstanding leg and its bolts square on the
+    /// flat's face, kept clear of what the bent plate keeps clear of (the
+    /// joint's steel the plan does not move, the ends laid out on its other
+    /// planes, the bent plates made before it and the ends on their turned
+    /// flats), the end pulled back along itself a step at a time up to the
+    /// longest pull-back, else left with why. Needs
+    /// [`LayoutSettings::solids_clear`]. On by default; it changes nothing
+    /// while the turned flat is off (the default). Off: the end read where
+    /// it is drawn, as before.
+    pub turned_solids: bool,
+    /// O44 L34 (question 67's bound, decided 2026-12-09): the most an end
+    /// may be moved square onto a turned flat
+    /// ([`LayoutSettings::tilted_over_heel`]) from where it is drawn, m —
+    /// with [`LayoutSettings::turned_move_by_plate`] also at most the
+    /// plate's thickness; an end needing more is left, with words saying
+    /// the move and the bound. *On the safe side*: a larger move is a
+    /// larger framing eccentricity, which the checks leave out (said NOT ON
+    /// THE SAFE SIDE in each such end's note). Default
+    /// `TURNED_MOVE_MAX` (10 mm, the program's bound, not a standard's);
+    /// infinite: no bound (as before).
+    pub turned_move_max: f64,
+    /// O44 L34 (question 67's bound): the move square onto a turned flat
+    /// also at most the plate's thickness (the smaller of
+    /// [`LayoutSettings::turned_move_max`] and the plate's thickness). **Off
+    /// by default**: measured on eight private towers with the turned flat
+    /// on, 10 mm alone gave 10 joints whole more than the smaller of 10 mm
+    /// and the plate's thickness (4 186 against 4 176, both losing the same
+    /// 2), so the decided default was not kept (the decision's rule:
+    /// "keep the default unless measured worse in whole joints").
+    pub turned_move_by_plate: bool,
     /// O44 L34, question 60 (decided 2026-12-05, built 2026-12-07): **a
     /// plate bent by an end's few degrees on a built-up member's angle**.
     /// A plate on the outer face of an angle of a built-up member that
@@ -1464,6 +1507,10 @@ impl Default for LayoutSettings {
             back_to_inner_face: true,
             back_in_weighed: true,
             tilted_over_heel: false,
+            turned_weighed: true,
+            turned_solids: true,
+            turned_move_max: TURNED_MOVE_MAX,
+            turned_move_by_plate: false,
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,
             pull_flat: PULL_FLAT_START,
@@ -1514,6 +1561,10 @@ impl LayoutSettings {
             back_to_inner_face: false,
             back_in_weighed: false,
             tilted_over_heel: false,
+            turned_weighed: false,
+            turned_solids: false,
+            turned_move_max: f64::INFINITY,
+            turned_move_by_plate: false,
             plate_free_ratio: 0.0,
             plate_least: 0.0,
             own_plane_welded: true,
@@ -2336,6 +2387,11 @@ pub const TURNED_OVER_MAX: f64 = 10.0;
 /// member), degrees: the program's bound, not a standard's.
 pub const TURNED_OVER_TWIST: f64 = 1.0;
 
+/// (O44 L34, question 67's bound) The most an end may be moved square onto
+/// a turned flat by default ([`LayoutSettings::turned_move_max`]), m: the
+/// program's bound (the decision's), not a standard's.
+pub const TURNED_MOVE_MAX: f64 = 0.010;
+
 /// (O44 L34, question 59) Said of an end on a bent plate whose far flat is
 /// turned into its own plane ([`LayoutSettings::tilted_over_heel`]).
 pub(crate) const TURNED_OVER_NOTE: &str =
@@ -2507,6 +2563,73 @@ impl TurnedFlat {
         }
         (need, by)
     }
+}
+
+/// A piece of steel over a turned flat: its outline in the flat's (x, s)
+/// coordinates and its slab along the flat's normal (from, to), m.
+type FlatPiece = (Vec<[f64; 2]>, (f64, f64));
+
+/// (O44 L34, question 67, [`LayoutSettings::turned_solids`]) End `x`'s
+/// steel moved square onto its turned flat `f`, cut at `cut` and moved
+/// `lat_moved` across: each piece's outline on the flat (along the plane's
+/// x, across the flat from the bend line) and its slab over the flat's face
+/// the ends lie on (along its normal, m) — its leg from the cut to half its
+/// length, its outstanding leg at the heel's edge as high as it is wide,
+/// each bolt's head a box round it, and (L2 (b)) its nut and the shank
+/// beyond it behind the flat. *On the safe side* as [`solids_of`]: boxes
+/// round the steel.
+fn turned_end_pieces(
+    x: &Strip,
+    f: &TurnedFlat,
+    cut: f64,
+    lat_moved: f64,
+    s: &LayoutSettings,
+) -> Vec<FlatPiece> {
+    let to2 = |a: f64, l: f64| {
+        let q = x.at(a, l);
+        [q[0], f.s_of(q)]
+    };
+    let quad = |a: [f64; 2], l: [f64; 2]| {
+        crate::joint_sheet::hull(vec![
+            to2(a[0], l[0]),
+            to2(a[1], l[0]),
+            to2(a[1], l[1]),
+            to2(a[0], l[1]),
+        ])
+    };
+    let lat = [x.lat[0] + lat_moved, x.lat[1] + lat_moved];
+    let lh = x.heel_lat + lat_moved;
+    let inward = if (lh - lat[0]).abs() <= (lh - lat[1]).abs() {
+        x.own_t
+    } else {
+        -x.own_t
+    };
+    let mut out = vec![
+        (quad([cut, x.half], lat), (FACE_TOUCH, x.own_t)),
+        (
+            quad([cut, x.half], [lh.min(lh + inward), lh.max(lh + inward)]),
+            (FACE_TOUCH, x.out_w),
+        ),
+    ];
+    for (along, line) in &x.bolts {
+        let l = x.gauges.get(*line).copied().unwrap_or(0.0) + lat_moved;
+        let (a, r) = (cut + along, x.nut);
+        out.push((
+            quad([a - r, a + r], [l - r, l + r]),
+            (x.own_t + FACE_TOUCH, x.own_t + 0.7 * x.d),
+        ));
+        if s.exact_plan {
+            out.push((
+                quad([a - r, a + r], [l - r, l + r]),
+                (
+                    -f.tp - (BOLT_DRAWN[2] + BOLT_DRAWN[3]) * x.d,
+                    -f.tp - FACE_TOUCH,
+                ),
+            ));
+        }
+    }
+    out.retain(|(poly, _)| poly.len() >= 3);
+    out
 }
 
 /// How far beyond the other leg's outer face (m) the steel of an end
@@ -2745,11 +2868,86 @@ fn bent_over(
             None => f.clone(),
         })
     };
+    // (O44 L34, question 67, [`LayoutSettings::turned_solids`]) An end on
+    // a turned flat read where it is moved to: what its steel there keeps
+    // clear of — what the bent plate's flats keep clear of ([`bent_cands`]:
+    // the joint's steel the plan does not move, the ends laid out on its
+    // other planes, the bent plates made before and the ends on their
+    // turned flats), not the ends on the other leg's face where the flat
+    // there is their plate.
+    let read_moved = s.turned_solids && s.solids_clear && turned.is_some();
+    let end_cands: Vec<&BentCand> = if read_moved {
+        avoid
+            .iter()
+            .filter(|c| c.plate)
+            .filter(|c| {
+                !(c.laid
+                    && into.is_some()
+                    && (c.name == format!("a plate on {}", first.host)
+                        || on_face.iter().any(|q| {
+                            let m = &strips[q.k].member;
+                            c.name == *m || c.name == format!("a bolt of {m}")
+                        })))
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    // What end `x`, cut at `cut` and moved `lat_moved` across, runs into
+    // moved square onto its turned flat `f` (none: clear).
+    let moved_hit = |x: &Strip, f: &TurnedFlat, cut: f64, lat_moved: f64| -> Option<String> {
+        let o3 = f.face_at([0.0, 0.0]);
+        let frame: Frame3 = (o3, f.n, o3, f.x3, f.w);
+        for (poly, slab) in turned_end_pieces(x, f, cut, lat_moved, s) {
+            for c in &end_cands {
+                if c.name == x.member || c.name == format!("a bolt of {}", x.member) {
+                    continue;
+                }
+                if footprint_frame(&frame, &c.pts, slab)
+                    .is_some_and(|fp| sat2(&poly, &fp) > crate::clash::CLASH_TOLERANCE)
+                {
+                    return Some(c.name.clone());
+                }
+            }
+        }
+        None
+    };
     let mut placed: Vec<Placed> = Vec::new();
     let mut left: Vec<(usize, String)> = Vec::new();
+    // (Question 67's bound) The most an end may be moved square onto the
+    // turned flat: the setting's, and the plate's thickness where asked.
+    let move_max = if s.turned_move_by_plate {
+        s.turned_move_max.min(tp)
+    } else {
+        s.turned_move_max
+    };
     for p in group {
         let x = &strips[p.k];
         let keep = x.over.as_ref().map_or(o.keep, |v| v.keep);
+        if let Some(f) = turned_for(x)
+            && f.moved().abs() > move_max + 1e-9
+        {
+            left.push((
+                p.k,
+                why(
+                    p.k,
+                    &format!(
+                        "it would be moved {:.1} mm square onto its turned flat, more than the {:.1}                          mm an end may be moved ({}; a larger move is a larger framing                          eccentricity, left out of the checks)",
+                        f.moved().abs() * 1000.0,
+                        move_max * 1000.0,
+                        if s.turned_move_by_plate {
+                            format!(
+                                "the smaller of {:.0} mm and the plate's thickness",
+                                s.turned_move_max * 1000.0
+                            )
+                        } else {
+                            "the layout's bound".to_owned()
+                        }
+                    ),
+                ),
+            ));
+            continue;
+        }
         let (need, _) = match turned_for(x) {
             // Past the bend on the flat: its steel by half the gap, its
             // bolts by their edge distance beyond where the inside radius
@@ -2761,6 +2959,42 @@ fn bent_over(
             None => over_cut(x, p.moved, over_steel(tp, s) - dy, tp + r + keep.0 - dy),
         };
         let need = ceil_to(need, 0.001);
+        // (Question 67) Moved square onto its turned flat: pulled back a
+        // step at a time until its steel there is clear.
+        let need = match turned_for(x).filter(|_| read_moved) {
+            Some(f) => {
+                let limit = s.pull_back.min(x.half - bolt_run(x));
+                let mut c = need.max(p.cut);
+                let mut hit = moved_hit(x, &f, c, p.moved);
+                while hit.is_some() && x.hand_cut.is_none() && c + BENT_BACK_STEP <= limit + 1e-9 {
+                    c += BENT_BACK_STEP;
+                    hit = moved_hit(x, &f, c, p.moved);
+                }
+                if let Some(by) = hit {
+                    left.push((
+                        p.k,
+                        why(
+                            p.k,
+                            &format!(
+                                "moved {:.0} mm square onto its turned flat it runs into {by}{}",
+                                f.moved().abs() * 1000.0,
+                                if x.hand_cut.is_some() {
+                                    " (its cut given by hand)".to_owned()
+                                } else {
+                                    format!(
+                                        " (pulled back up to the longest {:.0} mm)",
+                                        limit * 1000.0
+                                    )
+                                }
+                            ),
+                        ),
+                    ));
+                    continue;
+                }
+                if c <= p.cut + 1e-9 { need } else { c }
+            }
+            None => need,
+        };
         if need <= p.cut + 1e-9 {
             placed.push(p.clone());
             continue;
@@ -3319,6 +3553,24 @@ fn bent_over(
                     t_a + BOLT_DRAWN[1] * d + tp + (BOLT_DRAWN[2] + BOLT_DRAWN[3]) * d,
                 ),
             ));
+        }
+    }
+    // (Question 67, [`LayoutSettings::turned_solids`]) The ends on the
+    // turned flat where they are moved to, for the bent plates after it.
+    if read_moved {
+        for p in &placed {
+            let x = &strips[p.k];
+            if let Some(f) = turned_for(x) {
+                for (poly, (h0, h1)) in turned_end_pieces(x, &f, p.cut, p.moved, s) {
+                    let mut c = Vec::with_capacity(poly.len() * 2);
+                    for q in &poly {
+                        for h in [h0, h1] {
+                            c.push(add(f.face_at(*q), scale(f.n, h)));
+                        }
+                    }
+                    solids.push((x.member.clone(), c));
+                }
+            }
         }
     }
     let moves = placed
@@ -5042,6 +5294,11 @@ pub(crate) struct PlanCtx {
     /// guard found the joint laid out with fewer ends after writing with
     /// an end so seated than without, or as many on more plates.
     pub no_back_in: bool,
+    /// Planned without question 66's turned flat (O44 L34, question 67,
+    /// [`LayoutSettings::turned_weighed`]): the run's guard found the joint
+    /// laid out with fewer ends after writing with an end on a turned flat
+    /// than without, or as many on more plates.
+    pub no_turned_over: bool,
     /// (O44 L34, decision 23) Member → (thickness, m; why): the plate that
     /// member's end lies on is at least that thick — asked by the checks
     /// with the load cases' forces after a run
@@ -5176,9 +5433,19 @@ fn plan_joint_ctx_work(
     let grown_off = ctx.no_grown && (s.hold_grown_wide || s.short_grown);
     // (L34, question 65) Without question 58's seat on the inner face.
     let back_off = ctx.no_back_in && s.back_to_inner_face;
-    let s = if l11_off || between_off || level_off || lap_off || built_off || grown_off || back_off
+    // (L34, question 67) Without question 66's turned flat.
+    let turned_off = ctx.no_turned_over && s.tilted_over_heel;
+    let s = if l11_off
+        || between_off
+        || level_off
+        || lap_off
+        || built_off
+        || grown_off
+        || back_off
+        || turned_off
     {
         plain = LayoutSettings {
+            tilted_over_heel: s.tilted_over_heel && !turned_off,
             back_to_inner_face: s.back_to_inner_face && !back_off,
             hold_grown_wide: s.hold_grown_wide && !grown_off,
             short_grown: s.short_grown && !grown_off,
