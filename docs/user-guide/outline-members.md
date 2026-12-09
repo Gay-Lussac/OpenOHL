@@ -150,6 +150,7 @@ ohl-structure-size outline.ohls --create --sections Sections --loads loads.csv
 ohl-structure-size outline.ohls --create -o tower.ohls
 ohl-structure-size outline.ohls --create --start-slenderness leg=80 --start-stress 0.4
 ohl-structure-size outline.ohls --create --family leg=equal_angle:s355 --no-groups
+ohl-structure-size outline.ohls --create --longest-piece 12 -o tower.ohls
 ohl-structure-size outline.ohls --create --replace body-leg -o tower.ohls --accept leg-1
 ```
 
@@ -165,7 +166,18 @@ those of [Choose the members](member-sizing.md#the-command-line):
 `--start-slenderness role=value` (repeatable; roles `leg`, `diagonal`,
 `horizontal`, `redundant`), `--start-stress`, `--no-groups`,
 `--family role=shape:material` (repeatable), `--replace group`
-(repeatable). For many outlines, call it once per file from a script.
+(repeatable), `--longest-piece metres` (below). For many outlines, call
+it once per file from a script.
+
+**Legs spliced by the longest piece** (`--longest-piece`, the shop's
+longest bar in metres; none by default): a leg running on in line
+longer than that is split into groups at its joints, from the foot up —
+each piece as long as it can be in whole members —, so the upper legs
+can be lighter. The notes say how many leg runs were split into how many
+pieces, and name a leg member longer than the bar on its own (a piece by
+itself: a splice within it needs a joint there). Only on the command
+line for now; the window and the detailing practice will take it once
+its place in the practice is decided.
 
 ## Good to know
 
@@ -181,6 +193,10 @@ those of [Choose the members](member-sizing.md#the-command-line):
   solver names start two sections up in their family and it is solved
   again, at most 12 times — said in the notes and in each such group's
   First choice (hover).
+- Where the structure does not solve with a lighter choice, a group goes
+  back **half-way** to its first choice each time, not all the way (as in
+  [Choose the members](member-sizing.md#how-it-is-solved)); each step is
+  said in the group's row.
 - A group with some members given a section by hand and others not: the
   others take **the group's own section** (said in the row).
 - Height extensions' own members are not created here.

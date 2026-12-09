@@ -787,6 +787,30 @@ pub enum JoinEvent {
     Done(Result<(PathBuf, Box<Remote>), String>),
 }
 
+/// What a join running on its thread said since the last frame: its
+/// progress (into `progress`) and its answer, if it gave one. A thread
+/// that ended without an answer (it failed) answers with an error, so a
+/// join never waits in silence.
+pub(crate) fn join_events(
+    rx: &Receiver<JoinEvent>,
+    progress: &mut Option<Progress>,
+) -> Option<Result<(PathBuf, Box<Remote>), String>> {
+    let mut done = None;
+    loop {
+        match rx.try_recv() {
+            Ok(JoinEvent::Progress(p)) => *progress = Some(p),
+            Ok(JoinEvent::Done(r)) => done = Some(r),
+            Err(std::sync::mpsc::TryRecvError::Empty) => return done,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                return Some(done.unwrap_or_else(|| Err(JOIN_STOPPED.into())));
+            }
+        }
+    }
+}
+
+/// A join's thread that ended without an answer.
+pub(crate) const JOIN_STOPPED: &str = "the join stopped without an answer (see the log)";
+
 /// Joins in the background; events on the returned channel.
 pub fn start_join(
     invitation: Invitation,
@@ -861,12 +885,10 @@ impl JoinWindow {
     ) -> Option<(PathBuf, Box<Remote>)> {
         let mut joined = None;
         if let Some(rx) = &self.running {
-            while let Ok(e) = rx.try_recv() {
-                match e {
-                    JoinEvent::Progress(p) => self.progress = Some(p),
-                    JoinEvent::Done(Ok(j)) => joined = Some(j),
-                    JoinEvent::Done(Err(e)) => self.error = Some(e),
-                }
+            match join_events(rx, &mut self.progress) {
+                Some(Ok(j)) => joined = Some(j),
+                Some(Err(e)) => self.error = Some(e),
+                None => {}
             }
             if joined.is_some() || self.error.is_some() {
                 self.running = None;
