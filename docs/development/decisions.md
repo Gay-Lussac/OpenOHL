@@ -8,6 +8,25 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-09 (decided: the member sizer's questions 19 and 20, each as recommended; O49 part D)
+
+- **Decision (2026-12-09):** "Unless it's very critical go ahead with
+  recommendations" — the standing direction, applied to the questions
+  part C of the member sizer left (roadmap O49):
+  - **Question 20:** the loop from level 2 to level 4 stops after a round
+    that gains no joint whole (the best round still applied); the
+    window's estimate under a minute in seconds; the rounds counted alike
+    in *Last run* and in why the loop ended. **Built 2026-12-09**, the
+    stop after **two** rounds in a row without gain by default
+    (`--stop-without-gain`, 0 never): measured on the eight private
+    towers (sixteen runs), one round without gain was followed by gains
+    on three runs (58 joints whole lost in all had the loop stopped
+    there); with two, one run stopped early (the same best round,
+    processor time −26 %), the others byte for byte as before. Whether to
+    keep two is asked (open question 24, roadmap O49). Measured with it:
+    the level 2 to 4 run on the towers (roadmap O49 stage 4) and the
+    estimate's rates from those runs.
+
 ## 2026-12-09 (decided: the plan for one country-wide model approved; O17)
 
 **The plan for one country-wide model** (roadmap O17, *One

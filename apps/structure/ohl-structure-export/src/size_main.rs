@@ -153,6 +153,11 @@ struct Args {
     /// With --to-level-4: the most rounds after the first layout.
     #[arg(long, requires = "to_level_4", default_value_t = ohl_structure_link::level_four::DEFAULT_ROUNDS)]
     loop_rounds: usize,
+    /// With --to-level-4: the loop stops after this many rounds in a row
+    /// that gain no joint whole (0: never, on to the most rounds — the rule
+    /// until 2026-12-09).
+    #[arg(long, requires = "to_level_4", default_value_t = ohl_structure_link::level_four::STOP_WITHOUT_GAIN)]
+    stop_without_gain: usize,
     /// With --to-level-4: the time limit of the run, minutes (looked at
     /// between the steps; the best round so far kept).
     #[arg(long, requires = "to_level_4", default_value_t = 60)]
@@ -277,10 +282,13 @@ fn run(args: &Args) -> Result<bool, String> {
             create: set,
             rounds: args.loop_rounds,
             time_limit: std::time::Duration::from_secs(args.time_limit * 60),
+            stop_without_gain: args.stop_without_gain,
         };
         eprintln!(
-            "… estimated: at most about {:.0} min of processor time with every round",
-            ohl_structure_link::level_four::estimate(&structure, args.loop_rounds) / 60.0
+            "… estimated: at most about {} of processor time with every round",
+            ohl_structure_link::level_four::duration_words(
+                ohl_structure_link::level_four::estimate(&structure, args.loop_rounds)
+            )
         );
         let r = ohl_structure_link::level_four::run(
             &ohl_structure_link::level_four::Input {

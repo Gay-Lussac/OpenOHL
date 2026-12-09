@@ -9317,7 +9317,20 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
   are now these runs' (0.07 s and 0.04 s per member creating and sizing,
   0.55 s per joint laying out, the most per layout: above every run's
   time); `--threads` gives the layout's threads (as
-  `ohl-structure-layout`). Open questions 21 to 23 below.
+  `ohl-structure-layout`). Open questions 21 to 23 below. **Question
+  20, answered** (Decision (2026-12-09): "Unless it's very critical go
+  ahead with recommendations": the loop stops after a round that gains no
+  joint whole, the best round still applied; the window's estimate under
+  a minute in seconds; the rounds counted alike in *Last run* and in why
+  it ended): **built 2026-12-09**
+  ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/member-sizing.md#the-loop-stops-without-gain-question-20)),
+  the stop after **two** rounds in a row without gain
+  (`--stop-without-gain`, 0 never) — measured, one was too few: on three
+  of the sixteen runs above a round without gain was followed by gains
+  (2, 7 and 49 joints whole; 58 lost in all had the loop stopped there);
+  with two, one run stops early (the same best round, its file byte for
+  byte, processor time −26 %), the other fifteen unchanged byte for byte
+  (open question 24).
   **Plan for part C (stage 4), 2026-12-09** (built as answered below). One run from a level 2 outline to level 4: (1) Create the
   members from the outline (stage 2, the detailing practice's longest
   piece and steel per class); (2) Lay out joints on the result with the
@@ -9387,6 +9400,11 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
      groups taken back to their last solving sections) and fix it if a
      fault? *Recommended: yes; until then the rounds so far are kept,
      said, as now.*
+  24. **Question 20's stop: two rounds in a row, or one** (as decided):
+     one round without gain stops too early on three of sixteen runs
+     (58 joints whole lost in all); two saved processor time on one run
+     only at three rounds (−26 % there). *Recommended: keep two (built,
+     on by default); with more rounds the saving grows.*
 - [ ] Later (the decision's "for now" and "later" items): a gauge per leg
   width (a gauge table) as a detailing-practice value, used by Lay out
   joints and the sizer alike (question 1; the mid-leg gauge kept for
