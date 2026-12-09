@@ -2191,9 +2191,23 @@ impl Model {
                         .iter()
                         .find(|s| s.id == section)
                         .is_some_and(|s| !s.display_cases.is_empty());
-                    std::iter::once(crate::own_case::OWN_CASE)
-                        .chain(ks.into_iter().skip(usize::from(first_known)))
-                        .collect()
+                    // Until the case has anything to draw (its first
+                    // solve under way, or it failed with none before):
+                    // the cases shown for the whole line, as before Apply
+                    // (2026-12-09: a long line showed no wires for a
+                    // minute), said ([`Model::own_stand_in`]).
+                    let own = if self.own_stand_in() {
+                        self.shown(case)
+                    } else {
+                        vec![crate::own_case::OWN_CASE]
+                    };
+                    let mut v: Vec<usize> = own;
+                    for k in ks.into_iter().skip(usize::from(first_known)) {
+                        if !v.contains(&k) {
+                            v.push(k);
+                        }
+                    }
+                    v
                 } else {
                     ks
                 }
