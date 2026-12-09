@@ -8494,6 +8494,34 @@ only where it helps):
       its back faces), then propose the form with its measured count;
       nothing built before. Expected: at most 45 joints whole (the 58
       others wait on question 46's practice value); time: the trace only.
+      > **Decision (2026-12-09):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended: trace the 50 ends first
+      > (which forms each is tried with, why each is refused), then build
+      > the form the trace points to, behind its own setting, measured; on
+      > by default only by question 63's rule (no whole joint lost against
+      > the defaults, within a tenth of the processor time).
+  70. **The turned flat's plates a few millimetres short of the checks'
+      distances** (asked 2026-12-09). The structure checks (ASCE 10-97)
+      run with no error on the eight private towers with the turned flat
+      on; of the 183 plate rows failing anew against the turned flat off,
+      nearly all are at ends on a turned flat: 46 edge or end distances
+      short by less than 0.1 mm, 22 short by 1–4 mm, 5 asked by the force,
+      about 35 end distances of an end laid onto another end, 16 bolts not
+      within the flange of the end they bolt onto
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#the-structure-checks-with-the-turned-flat-on-question-70)).
+      Traced: the flat's outline is drawn with the end's own edge and end
+      distances, not the plate's; the plan reads an end's bolts up to
+      about 3 mm short of where the joint details draw them where its axis
+      runs a few degrees out of the flange's plane and its leg lies off
+      the work point; the outline touches its distance and is written to
+      0.1 mm. The checks find each of them. **Open — Recommended:** fix
+      all three — the outline round each bolt with the larger of the
+      end's and the plate's distances, the bolts read where the joint
+      details draw them (the heel's offset along the end too), the
+      outline rounded outwards — and measure (joints whole, the checks'
+      rows) against the defaults; then count the ends onto other ends.
+      Expected: the 68 rows short of their distances pass; a few joints
+      may be lost (a larger flat runs into more); time: one part.
   60. **A plate bent by an end's few degrees on a built-up member's
       angle.** 186 ends, the only cause at 59 joints: the plate bent by
       as much as the end lies off would lie on a built-up member, and a

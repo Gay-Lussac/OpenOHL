@@ -9925,6 +9925,47 @@ its joint's notes (the twist left between its leg and the flat, at most
 1°, and the move square onto the flat, at most 10 mm, as a framing
 eccentricity; what makes it safe is said there).
 
+### The structure checks with the turned flat on (question 70)
+
+The structure checks (ASCE 10-97, the towers' one-case load tables,
+the members in the simple form at level 3) were run on the eight
+private towers as laid out with the new defaults and with the turned
+flat off: **they run with no error on every tower**. The members'
+rows are the same (17 285, none failing: at level 3 the joint details
+are not taken). The plates' rows grow with the plates laid out
+(28 849 → 29 519); the rows failing (a usage above 1, or a part that
+does not fit) grow from 4 261 to 4 374 — most of them were there with
+the turned flat off (net sections, plate buckling, end and edge
+distances asked by the forces, bolts off a flange), and the layout
+does not size a plate by its load beyond the thickness. Counted joint by
+joint, 109 joints have more failing rows and 25 fewer; of the 183 rows
+failing anew, nearly all are at joints with an end on a turned flat:
+
+| at an end on a turned flat | rows |
+|---|---|
+| the edge or end distance in the plate short by less than 0.1 mm (usage 1.000–1.004) | 46 |
+| the edge or end distance in the plate short by 1–4 mm | 22 |
+| the edge distance asked by the force (25 mm) not met | 5 |
+| a bolt of an end laid onto another end: its end distance in that end's steel | about 35 |
+| an end's bolt not within the flange of the end it bolts onto (does not fit) | 16 |
+| net section, plate buckling | 4 |
+
+Traced on one end (an equal angle 45 × 4 on a 10 mm bent plate): **(1)**
+the turned flat's outline is drawn round each bolt with the **end's**
+edge and end distance (the rules at its own leg's thickness, here
+17.9 and 19.2 mm), where the check asks the **plate's** (19 and 21 mm
+at 10 mm); **(2)** where an end's axis runs a few degrees out of the
+flange's plane and its drawn leg lies off the work point, the plan
+reads its bolts along it up to about 3 mm short of where the joint
+details draw them (the heel's offset read across the flange only;
+measured on one tower: within 0.6 mm at 50 bolts, about 3 mm at 10),
+so the bolt lies that much nearer the flat's far edge (here 16 mm where
+19 are asked); **(3)** the outline touches its distance exactly and is
+written to 0.1 mm, so a row may fail by less than 0.1 mm. The layout
+does not say these; **the checks find every one of them** (each such
+plate's row fails and says by how much). Open question 70 asks for the
+fix (recommended: all three, measured).
+
 ## A bigger member where a joint needs room
 
 *O49 stage 3, the decision of 2026-12-09; built, in active development
