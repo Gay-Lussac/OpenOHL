@@ -199,6 +199,26 @@ built by this entry.
     (2026-12-08, U17); the LandXML `CoordinateSystem` read on import
     (2026-12-08, U16). Not built: the geoid download (it needs a yes).
 
+## 2026-12-09 (decided: the joint layout's open question 70, as recommended; L34)
+
+- **Decision (2026-12-09):** "Unless it's very critical go ahead with
+  recommendations" — the standing direction, applied to open question 70
+  as recommended: fix all three causes of the turned flat's plates
+  falling short of the checks' edge and end distances, measured (joints
+  whole, the structure checks' rows) against the defaults.
+  **Built 2026-12-09** (in active development, not approved yet; no
+  file format change; `LayoutSettings::turned_plate_distances`, **on by
+  default**, acting only with the turned flat): (a) the outline round
+  each bolt with the larger of the end's and the plate's distances (the
+  plate of no member's class, the weakest steel at the joint — on the
+  safe side); (b) round the bolt where the joint details draw it, read in
+  3D (the end's gauge line through the work point, its leg seated along
+  its own normal); (c) grown by 0.2 mm for what writing takes off — on
+  the safe side. Against it off: joints whole 4 188 → 4 188 (none
+  lost), processor time 1.9 % more, the members' rows unchanged; edge and
+  end distances failing anew in turned flats' plates 78 → 0. Question
+  67's message mended (its runs of spaces).
+
 ## 2026-12-09 (decided: the joint layout's open question 69, as recommended; L34)
 
 - **Decision (2026-12-09):** "Unless it's very critical go ahead with

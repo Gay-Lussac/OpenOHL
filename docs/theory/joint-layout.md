@@ -9966,6 +9966,82 @@ does not say these; **the checks find every one of them** (each such
 plate's row fails and says by how much). Open question 70 asks for the
 fix (recommended: all three, measured).
 
+### The turned flat's plate keeps the checks' distances (question 70)
+
+*Decision (2026-12-09): "Unless it's very critical go ahead with
+recommendations" — fix all three causes, measured against the defaults
+and with the structure checks run on the written files. Built
+2026-12-09, in active development (not approved yet);
+`LayoutSettings::turned_plate_distances`, **on by default**, acting only
+with the turned flat (`ohl-structure-layout run
+--no-turned-plate-distances` gives the run before).*
+
+The turned flat's outline is still drawn round each of its ends' bolts
+(an octagon round an ellipse, never inside it), now:
+
+1. **(a) With the plate's distances.** Round each bolt the larger of the
+   end's own minimum edge and end distances and the **plate's**: the
+   code's rules asked for the plate's thickness, as a plate of no
+   member's class (a redundant member's lower minimums are its own, not
+   the plate's) and, the plate's steel not given, of the weakest steel
+   of the members at the joint. The checks take the weakest steel of
+   the members *onto that plate*, which is never weaker — *on the safe
+   side*: the ring may be a little larger than the check asks. The
+   force the plate's checks take (the analysis's per bolt) is not known
+   when the layout runs; the rules are asked without it, as for every
+   plate the layout makes (the bolt's own shear capacity as the force
+   where the code's plugin asks one).
+2. **(b) Round the bolt where the joint details draw it.** The joint
+   details draw an end on a turned flat with its gauge line through the
+   work point and its leg seated on the flat, moved along its own leg's
+   normal. The plan placed the end on the flange's plane from its heel
+   as given and dropped its points square to the flange onto the plane
+   through that heel; where the end's leg lies some degrees off the
+   flange and the heel tens of millimetres off the work point along the
+   leg's normal, that put its bolts up to about 3 mm off across the
+   flat from where they are drawn (traced on one end: 2.1 mm, its heel
+   26 mm off along the normal, 6° off the flange). The plan now reads
+   each point of such an end in 3D as the details draw it — along the
+   end by its length, across its leg from its line through the work
+   point — on the plane through the work point square to its leg; the
+   seat along that leg's normal moves no point along or across the
+   flat beyond the twist (at most 1°, 0.5 mm at 30 mm).
+3. **(c) Grown by what writing takes off.** The outline's points are
+   written to 0.1 mm (a side at most 0.09 mm off its line), the end's
+   cut and shift to 0.1 mm (each at most 0.05 mm): together at most
+   0.19 mm, and every ring is grown by **0.2 mm** — *on the safe side*,
+   the plate as written never keeps less than the distance asked.
+
+Measured on the eight private towers, against the defaults with the
+setting off, in one sitting (the same program; the structure checks,
+ASCE 10-97, on each run's written files):
+
+| | setting off | on (the default) |
+|---|---|---|
+| joints whole | 4 188 | 4 188 (none gained, none lost; 1 better) |
+| ends laid out / plates (bent) | 14 814 / 6 819 (1 069) | 14 815 / 6 821 (1 070) |
+| processor time | 3 077 s | 3 134 s (+1.9 %) |
+| the members' rows (none failing) | 17 285 | 17 285, none changed |
+| the plates' rows / failing | 29 519 / 4 374 | 29 523 / 4 263 |
+| rows failing anew against the turned flat off | 151 | 49 |
+| of them: an edge or end distance in the plate, at an end on a turned flat | 78 | **0** |
+| of them: a bolt of an end laid onto another end | 30 | 6 |
+| of them: an end's bolt not within the flange it bolts onto | 16 | 16 |
+
+The setting off writes the files of the defaults before it byte for
+byte (but for question 67's message, whose runs of spaces are mended).
+**No edge or end distance in a turned flat's plate fails any more**, no
+whole joint is lost and no member's row changes. The rows left of the
+two last kinds are all at ends **left for a hand detail** (traced on
+both runs: 6 of 6 and 16 of 16 at turned flats; the two others at
+joints with no turned flat, as before): the checks read such an end's
+default drawing — laid onto another end, or with its bolt off the
+flange it would bolt onto — which the layout did not make; the joint is
+not counted whole, and its words say why. The other rows failing anew
+(net sections, plate buckling, bolts' bending of a plate) are asked by
+the forces, which the layout does not size a plate by beyond its
+thickness, as at every plate it makes.
+
 ### An end with its back away, leaving over the heel, onto the turned flat (question 69)
 
 *Decision (2026-12-09): "Unless it's very critical go ahead with
@@ -10037,6 +10113,24 @@ the setting **stays off by default** until question 70's fix: on, it
 lays 67 more ends on turned flats, and the turned flat's plates are
 those that fall a few millimetres short of the checks' distances.
 Recommended (in question 70): turn it on with that fix, measured again.
+
+**Measured again with question 70's fix** (2026-12-09, one sitting,
+against the new defaults): joints whole 4 188 → 4 228 (**40 gained,
+none lost** — the two joints it lost before at one tower, an end read
+onto the turned flat in place of a quarter turn of its member, are
+whole again), 64 joints better and 16 worse, 68 more ends on turned
+flats, processor time 5.1 % more. The structure checks on its written
+files: the members' rows unchanged; **no edge or end distance fails
+anew**; the rows failing anew at joints with an end on a turned flat
+are 24 net sections of the plate (asked by the forces, which the
+layout does not size a plate by; 271 more plate rows, of which 9 %
+fail anew, against 14 % failing of all plate rows) and 9 at ends left
+for a hand detail (their default drawing: 6 laid onto another end, 3
+bolts not within the flange). By the rule decided for this step — on
+only if no new failing row appears at its ends — it **stays off**:
+new failing rows appear, though none of a kind the layout decides.
+Open question 71 asks whether rows asked by the forces and rows of
+ends left for a hand detail count (recommended: they do not; then on).
 
 ## A bigger member where a joint needs room
 

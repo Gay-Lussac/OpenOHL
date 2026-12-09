@@ -6443,7 +6443,14 @@ fn take_out_made(doc: &mut DocumentMut, rec: &mut LayoutRecord, id: &str) -> boo
 }
 
 /// The code's edge and end distances of a member end's bolts in a part
-/// of a thickness, from `model` (none: no model, or no rule).
+/// of a thickness, from `model` (none: no model, or no rule). (O44 L34,
+/// question 70 (a), `joint_layout::PLATE_RULE`) A thickness below
+/// 0 asks for the part as a **plate**: its own rules at that thickness,
+/// as the plate's checks take every plate — of no member's class (a
+/// redundant's lower minimums are the member's, not the plate's) and, its
+/// material not given, of the weakest steel of the members at the joint
+/// (the checks take the weakest of those onto the plate, never weaker:
+/// on the safe side).
 fn edge_rule(
     model: Option<&ohl_structures_fe::model::Model>,
 ) -> impl Fn(&crate::Arrival, f64) -> Option<(f64, f64)> + Sync + '_ {
@@ -6455,23 +6462,65 @@ fn edge_rule(
     let index: std::sync::OnceLock<std::collections::HashMap<&str, usize>> =
         std::sync::OnceLock::new();
     let answers: std::sync::RwLock<Answers> = std::sync::RwLock::new(Answers::new());
+    // (Question 70 (a)) The model with no member a redundant, for a plate's
+    // own rules (made once, when first asked).
+    let plain: std::sync::OnceLock<ohl_structures_fe::model::Model> = std::sync::OnceLock::new();
+    // The weakest steel's ultimate strength at each node (made once).
+    let weakest: std::sync::OnceLock<std::collections::HashMap<usize, f64>> =
+        std::sync::OnceLock::new();
     move |a: &crate::Arrival, thick: f64| -> Option<(f64, f64)> {
-        let m = model?;
-        // (The first member of that id, as before.)
+        let m0 = model?;
+        let m = if thick < 0.0 {
+            plain.get_or_init(|| {
+                let mut p = m0.clone();
+                for x in &mut p.members {
+                    if x.design.class == Some(ohl_structures_fe::design::MemberClass::Redundant) {
+                        x.design.class = None;
+                    }
+                }
+                p
+            })
+        } else {
+            m0
+        };
+        // (The key keeps the sign: a plate's answer apart from the end's.)
+        let asked = thick;
+        let thick = thick.abs();
+        // (The first member of that id, as before; the plain model's
+        // members are the model's, in the same order.)
         let idx = *index
             .get_or_init(|| {
                 let mut ix = std::collections::HashMap::new();
-                for (k, x) in m.members.iter().enumerate() {
+                for (k, x) in m0.members.iter().enumerate() {
                     ix.entry(x.id.as_str()).or_insert(k);
                 }
                 ix
             })
             .get(a.member.as_str())?;
-        let key = (idx, a.end, thick.to_bits());
+        let key = (idx, a.end, asked.to_bits());
         if let Some(r) = answers.read().ok().and_then(|g| g.get(&key).copied()) {
             return r;
         }
-        let r = crate::member_view::rules_in(m, idx, a.end, None, Some((thick, None)))
+        let fu = (asked < 0.0)
+            .then(|| {
+                let w = weakest.get_or_init(|| {
+                    let mut w = std::collections::HashMap::new();
+                    for x in &m0.members {
+                        if let Some(u) = m0.sections.get(x.section).and_then(|s| s.ultimate) {
+                            for n in [x.i, x.j] {
+                                w.entry(n)
+                                    .and_modify(|v: &mut f64| *v = v.min(u))
+                                    .or_insert(u);
+                            }
+                        }
+                    }
+                    w
+                });
+                let x = &m0.members[idx];
+                w.get(&if a.end == 0 { x.i } else { x.j }).copied()
+            })
+            .flatten();
+        let r = crate::member_view::rules_in(m, idx, a.end, None, Some((thick, fu)))
             .map(|r| (r.edge, r.end));
         if let Ok(mut g) = answers.write() {
             g.insert(key, r);
