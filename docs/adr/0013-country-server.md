@@ -638,11 +638,15 @@ No schema change; the desktop `.ohl` format unchanged. Reviewed:
 model". The models of this record are one per line (decided 2026-11-25:
 a line and its branches one model, separate lines separate models,
 twins between them). The plan proposes **one model for the whole
-network** instead: a *line* becomes an object of the model (its routes,
-circuits, criteria and library pins) rather than a storage unit, a tower
-carrying several lines' circuits one object, working sets and exports of
-chosen routes across lines, and the migration of a network of one model
-per line. It is in the roadmap, O17, *One country-wide model (plan
+network** instead, revised the same day with the answer "we would have
+Model -> Route -> alignement": no line object — the word *line* merged
+into *route* (the rights' `route` scope in place of `line`, a line's
+settings onto its routes), circuits across routes by the connections, a
+tower on several routes one object, twins merged with confirmation,
+exports of chosen routes with the routes they meet (a perimeter of at
+least 100 m and one full section), the memory held today and a model
+bigger than memory as an option, and the migration of a network of one
+model per line. It is in the roadmap, O17, *One country-wide model (plan
 2026-12-09)*, with its phases and open questions; the
 [decision log](../development/decisions.md#2026-12-09-decided-to-plan-one-country-wide-model-o17)
 records it. **Until it is approved, one model per line stands** and this

@@ -19,15 +19,47 @@ of Parts A, B and C).
 - **What was decided**: to write the plan, nothing more. The plan is in
   the roadmap, O17, *One country-wide model (plan 2026-12-09)*: one
   model for a network's server — routes, alignments, structures,
-  sections, jumpers, systems and circuits of every line, a tower carrying
-  several lines' circuits one object; a *line* an object of the model
-  (its routes, circuits, criteria, library pins), not a storage unit;
-  rights on objects and country libraries as today; users working on
-  chosen routes; only chosen routes exported (an offline working set, a
-  standalone project file), rights-filtered, in today's format; the
-  migration of a network of one model per line with its twins ticked by
-  a network admin, a backup first; phases C0–C10, measurements first
-  (C1); 18 open questions with their recommendations.
+  sections, jumpers, systems and circuits of every line, a tower on
+  several routes one object; rights on objects and country libraries as
+  today; users working on chosen routes; only chosen routes exported (an
+  offline working set, a standalone project file), rights-filtered, in
+  today's format; the migration of a network of one model per line, a
+  backup first; measurements first.
+- **Decision (2026-12-09), on the plan's first version:** "okay so the
+  wording line should be merged to Route. we would have Model -> Route ->
+  alignement. a circuit can then go on multiple routes based on the
+  connections. export would be chosen routes. if a route meets another,
+  the next section should also be accounted in (in a perimeter of at
+  least 100m(variable value) and minimum one full section (tension pylon
+  to tension pylon) so that the computation make sense. twins merged with
+  confirmation. i don't know if we should also redesign the model to make
+  it possible to have bigger models than what the ram allows with data
+  coming from the harddrives when it's needed and not everything being
+  stored in ram (i don't know if it's not already the case)"
+- **The plan revised the same day** with it: **no line object** — model
+  → route → alignment, the word *line* merged into *route* (where the
+  server, the rights, OHL-Server, the command line and the documentation
+  use it listed with what is renamed; the desktop's own wording listed
+  and asked, its `.ohl` format unchanged); a line's settings onto the
+  routes (the network's criteria with each route's overrides, pins,
+  owner, built and protected per route; structure groups, systems,
+  circuits and circuit starts objects of the model; one plugin set), a
+  section or tower on routes of different settings solved under each,
+  the worst kept (on the safe side); the `route` scope in place of
+  `line`; **circuits across routes** by the connections (a path joined
+  by a merged twin listed, never silent); **exports of chosen routes**
+  with the routes they meet taken in read-only — every section within a
+  perimeter (a setting, 100 m by default, never below 100 m) and at least
+  one full section, the larger of it and the checks' reach applying;
+  **twins merged with confirmation** (each ticked by a network admin,
+  none by default: the first version's question 13 as recommended); **the
+  memory question answered** — the model's objects are held whole in the
+  server's memory (about 1.2 GB, 100 kB per pylon, on the 12 000-pylon
+  synthetic country), the heavy data streams in bounded caches or is
+  never held, desktop clients hold their working set only — and a
+  section *Bigger than memory* with the design option, its cost and
+  risks; phases C0–C11, 19 open questions with their recommendations
+  (the first version's 5, 6, 10, 12 and 14–18 kept, unanswered).
 - **What stands meanwhile**: the decision of 2026-11-25, *one model per
   line* ([below](#2026-11-25-country-server-one-model-per-line-decided-at-the-networks-design-twins-stay-as-they-are)),
   until the plan is approved; then the plan replaces it. Nothing is
