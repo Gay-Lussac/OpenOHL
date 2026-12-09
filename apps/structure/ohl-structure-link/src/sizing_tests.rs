@@ -220,6 +220,7 @@ fn size(text: &str, settings: &Settings) -> sizing::Sizing {
             structure: &t,
             text,
             dir: None,
+            bolts: None,
             sections: &lib,
             table: &table,
             recipes: &[],
@@ -649,6 +650,7 @@ fn what_the_sizer_leaves_and_refuses() {
                 structure: &t,
                 text,
                 dir: None,
+                bolts: None,
                 sections: &lib,
                 table: &table,
                 recipes: &[],
@@ -1016,5 +1018,48 @@ fn one_grades_thickness_variants_are_one_family() {
     assert_eq!(
         sizing::family(&lib, s),
         ("equal_angle".to_owned(), Some("s355".to_owned()))
+    );
+}
+
+#[test]
+fn room_asked_sizes_only_those_groups_from_wider_legs() {
+    // (O49 stage 3) Room for a joint at BD: legs of at least 85 mm. Only
+    // BD's group "top" is sized, from the angles 90 mm and wider (the
+    // lightest passing: L90x9); every other group left as it is, said.
+    let s = size(
+        TRUSS,
+        &Settings {
+            room: [("BD".to_owned(), 0.085)].into(),
+            ..Settings::default()
+        },
+    );
+    let top = s.groups.iter().find(|g| g.group.name == "top").unwrap();
+    assert_eq!((top.from.as_str(), top.to.as_str()), ("L80x8", "L90x9"));
+    assert!(!top.over_target && !top.not_sized, "{top:?}");
+    for g in s.groups.iter().filter(|g| g.group.name != "top") {
+        assert!(g.not_sized && g.from == g.to, "{g:?}");
+        assert!(g.why.contains("no room asked"), "{}", g.why);
+    }
+    // Wider than the family has: the group left as it is, said.
+    let s = size(
+        TRUSS,
+        &Settings {
+            room: [("BD".to_owned(), 0.2)].into(),
+            ..Settings::default()
+        },
+    );
+    let top = s.groups.iter().find(|g| g.group.name == "top").unwrap();
+    assert!(
+        top.not_sized && top.why.contains("at least 200 mm"),
+        "{top:?}"
+    );
+    assert_eq!(
+        sizing::leg_width(&ohl_sections::Shape::UnequalAngle {
+            h: 0.1,
+            b: 0.08,
+            t: 0.008,
+            r: 0.0
+        }),
+        Some(0.08)
     );
 }

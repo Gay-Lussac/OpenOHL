@@ -150,6 +150,7 @@ impl StructureApp {
                     structure: &structure,
                     text: &text,
                     dir: dir.as_deref(),
+                    bolts: None,
                     sections: &sections,
                     table: &table,
                     recipes: &recipes,

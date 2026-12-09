@@ -103,6 +103,14 @@ pub struct Settings {
     /// How far a group goes back when a lighter choice makes the
     /// structure not solve ([`TakeBack`]).
     pub take_back: TakeBack,
+    /// (O49 stage 3) Room for a joint: per member id the least leg width
+    /// its section must have, m (Lay out joints' bigger member,
+    /// [`crate::bigger_members`]). Empty: none (every group sized as
+    /// usual). Not empty: only the groups of the members named are sized —
+    /// each from its family's sections with legs at least that wide
+    /// ([`leg_width`]), the lightest passing the checks at the forces —
+    /// and every other group is left as it is, said.
+    pub room: BTreeMap<String, f64>,
 }
 
 impl Default for Settings {
@@ -114,7 +122,22 @@ impl Default for Settings {
             split: Vec::new(),
             keep: Vec::new(),
             take_back: TakeBack::default(),
+            room: BTreeMap::new(),
         }
+    }
+}
+
+/// The width of the legs of a section's shape that ends bolt onto, m (an
+/// unequal angle's or a built-up angle's narrower leg; none: a shape
+/// without angle legs). [`Settings::room`] asks for it.
+pub fn leg_width(shape: &ohl_sections::Shape) -> Option<f64> {
+    use ohl_sections::Shape;
+    match *shape {
+        Shape::EqualAngle { h, .. } | Shape::CrossAngle { h, .. } => Some(h),
+        Shape::UnequalAngle { h, b, .. }
+        | Shape::DoubleAngle { h, b, .. }
+        | Shape::StarAngle { h, b, .. } => Some(h.min(b)),
+        _ => None,
     }
 }
 
@@ -196,6 +219,9 @@ pub struct SizingInput<'a> {
     pub text: &'a str,
     /// Its folder (its plugins and bolt libraries beside it).
     pub dir: Option<&'a Path>,
+    /// The bolt library to take (none: the libraries beside `dir`; Lay
+    /// out joints gives its own, [`crate::bigger_members`]).
+    pub bolts: Option<&'a ohl_structures::bolts::BoltLibrary>,
     /// The project's section library: the only sections proposed.
     pub sections: &'a SectionLibrary,
     /// The load table.
@@ -390,6 +416,16 @@ pub(crate) fn mass_per_metre(lib: &SectionLibrary, s: &ohl_sections::Section) ->
     let m = lib.material_of(s)?;
     let a = s.properties().area;
     (m.density > 0.0 && a > 0.0).then_some(a * m.density)
+}
+
+/// The bolt library a run takes: the one given, else those beside its
+/// folder, else none.
+fn bolt_library(input: &SizingInput) -> ohl_structures::bolts::BoltLibrary {
+    match (input.bolts, input.dir) {
+        (Some(b), _) => b.clone(),
+        (None, Some(d)) => ohl_structures::bolts::BoltLibrary::beside(d).0,
+        (None, None) => ohl_structures::bolts::BoltLibrary::default(),
+    }
 }
 
 /// The family of library section `s`: its shape's kind and its
@@ -726,10 +762,7 @@ pub(crate) fn forces(
     use ohl_structures::LibraryItem as _;
     let t = StructureType::parse(Path::new("structure.ohls"), text).map_err(|e| e.message)?;
     let mut model = crate::model_of(&t, text, input.dir, input.sections)?;
-    let bolts = input
-        .dir
-        .map(|d| ohl_structures::bolts::BoltLibrary::beside(d).0)
-        .unwrap_or_default();
+    let bolts = bolt_library(input);
     let sw = crate::counted_self_weight(&t, text, input.sections, &bolts, None, &model);
     if let Some(f) = sw.factor {
         crate::apply_counted(&mut model, f);
@@ -1531,6 +1564,42 @@ pub(crate) fn size_from(
                 ));
                 return None;
             }
+            // (Stage 3) Room asked: only the groups of the members named,
+            // each from the sections with legs at least that wide.
+            if !s.room.is_empty() {
+                let Some(least) = g
+                    .members
+                    .iter()
+                    .filter_map(|m| s.room.get(m).copied())
+                    .reduce(f64::max)
+                else {
+                    not_sized[k] = Some("left as it is (no room asked for its members)".into());
+                    return None;
+                };
+                let wide: Option<Vec<Candidate>> =
+                    candidates(input.sections, &g.section).map(|l| {
+                        l.into_iter()
+                            .filter(|c| {
+                                input
+                                    .sections
+                                    .section(&c.id)
+                                    .and_then(|x| leg_width(&x.shape))
+                                    .is_some_and(|w| w >= least - 1e-9)
+                            })
+                            .collect()
+                    });
+                return match wide {
+                    Some(l) if !l.is_empty() => Some(l),
+                    _ => {
+                        not_sized[k] = Some(format!(
+                            "left as it is: no section of its family with legs of at least \
+                             {:.0} mm (the room asked)",
+                            least * 1e3
+                        ));
+                        None
+                    }
+                };
+            }
             match candidates(input.sections, &g.section) {
                 Some(l) => Some(l),
                 None => {
@@ -1545,10 +1614,7 @@ pub(crate) fn size_from(
         })
         .collect();
     let current0: Vec<String> = groups.iter().map(|g| g.section.clone()).collect();
-    let bolt_lib = input
-        .dir
-        .map(|d| ohl_structures::bolts::BoltLibrary::beside(d).0)
-        .unwrap_or_default();
+    let bolt_lib = bolt_library(input);
     let mut bolt_plan = {
         let sets = sizing_bolts::sets(&f0.model, &index, &bolt_lib);
         let mut of_group = vec![Vec::new(); groups.len()];
