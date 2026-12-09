@@ -294,6 +294,22 @@ pub fn report_html(input: &ReportInput) -> String {
                 esc(e)
             );
         }
+        // (O44 L34, question 72) The rows at ends left for a hand detail,
+        // counted apart: their results kept in the rows above.
+        if s.hand.rows > 0 {
+            let _ = writeln!(
+                h,
+                "<tr><td>of them at ends left for a hand detail</td><td class=\"n{}\">{}</td>\
+                 <td>{}</td><td>{}</td></tr>",
+                if s.hand.failing > 0 { " over" } else { "" },
+                s.hand
+                    .largest
+                    .as_ref()
+                    .map_or("—".to_owned(), |l| pct(Some(l.0))),
+                esc(s.hand.largest.as_ref().map_or("", |l| l.1.as_str())),
+                esc(&s.hand.words())
+            );
+        }
     }
     h.push_str("</table>\n");
     if !input.incomplete.is_empty() {
@@ -528,14 +544,28 @@ fn joints_table(h: &mut String, solved: &[(&str, &CaseResult)]) {
         for p in &r.plates {
             match p.usage {
                 Some(u) => {
+                    // (Question 72) A part at an end left for a hand
+                    // detail says so; its usage kept.
+                    let what = || {
+                        if p.hand.is_empty() {
+                            p.what()
+                        } else {
+                            format!(
+                                "{} — {} ({})",
+                                p.what(),
+                                ohl_structure_link::hand_rows::LEFT_FOR_HAND,
+                                p.hand.join(", ")
+                            )
+                        }
+                    };
                     let e = best.entry(p.joint.as_str()).or_insert((
                         u,
                         case,
-                        p.what(),
+                        what(),
                         p.governs.as_str(),
                     ));
                     if ohl_structure_link::usage_order(u, e.0).is_gt() {
-                        *e = (u, case, p.what(), p.governs.as_str());
+                        *e = (u, case, what(), p.governs.as_str());
                     }
                 }
                 None if std::ptr::eq(*r, solved[0].1) => {
@@ -588,8 +618,8 @@ fn joints_table(h: &mut String, solved: &[(&str, &CaseResult)]) {
             continue;
         }
         let (u, case, part, governs) = match best.get(j) {
-            Some((u, c, p, g)) => (Some(*u), *c, p.as_str(), *g),
-            None => (None, "", "", ""),
+            Some((u, c, p, g)) => (Some(*u), *c, p.clone(), *g),
+            None => (None, "", String::new(), ""),
         };
         let _ = writeln!(
             h,
@@ -599,7 +629,7 @@ fn joints_table(h: &mut String, solved: &[(&str, &CaseResult)]) {
             class(u, governs),
             pct(u),
             esc(case),
-            esc(part),
+            esc(&part),
             esc(governs),
             n
         );
@@ -626,6 +656,20 @@ fn joints_table(h: &mut String, solved: &[(&str, &CaseResult)]) {
              not fit only where their placements were assumed (not given, not laid out by the \
              joint layout): failing, counted apart, without a usage. Detail them (by hand or \
              Design › Lay out joints…) and run again.</p>"
+        );
+    }
+    // (O44 L34, question 72) The rows at ends left for a hand detail.
+    let hand = ohl_structure_link::hand_rows::hand_count(
+        solved.iter().map(|(c, r)| (*c, r.plates.as_slice())),
+    );
+    if hand.rows > 0 {
+        let _ = writeln!(
+            h,
+            "<p class=\"warn\">Rows at ends left for a hand detail, counted apart: {}. The joint \
+             layout left these ends as they were; the checks read their default drawing, which \
+             nobody made. Their results are kept in the rows (a row failing still fails); \
+             detail the ends (by hand or Design › Lay out joints…) and run again.</p>",
+            esc(&hand.words())
         );
     }
 }
@@ -782,7 +826,7 @@ pub fn from_text(input: &FromText) -> Result<Report, String> {
     let summary = run
         .checks()
         .iter()
-        .map(|s| {
+        .flat_map(|s| {
             let mut line = format!(
                 "{}: {} in case {}{}",
                 s.check,
@@ -797,7 +841,17 @@ pub fn from_text(input: &FromText) -> Result<Report, String> {
             if !s.failed.is_empty() {
                 let _ = write!(line, "; {} case(s) not solved", s.failed.len());
             }
-            line
+            // (O44 L34, question 72) The rows at ends left for a hand
+            // detail, counted apart: a line of their own.
+            let mut lines = vec![line];
+            if s.hand.rows > 0 {
+                lines.push(format!(
+                    "{} at ends left for a hand detail (counted apart): {}",
+                    s.check,
+                    s.hand.words()
+                ));
+            }
+            lines
         })
         .collect();
     Ok(Report {

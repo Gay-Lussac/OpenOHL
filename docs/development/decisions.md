@@ -8,6 +8,26 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-09 (decided: the joint layout's open question 72, as recommended; L34)
+
+- **Decision (2026-12-09):** "Unless it's very critical go ahead with
+  recommendations" — the standing direction, applied to open question 72
+  as recommended: the plate checks say a row is at an end left for a
+  hand detail (the end the layout did not lay out: the checks read a
+  default drawing nobody made) and count such rows apart, the way the
+  joints not detailed are counted — a check change in the structure app,
+  no plugin rule change; the row keeps its result (never hidden), its
+  status says "left for a hand detail".
+  **Built 2026-12-09** (in active development, not approved yet; no
+  file format change; `ohl_structure_link::hand_rows`,
+  `PlateUsage::hand`): a row is at such an end where its own member is
+  one, the ends laid onto its member's end name one, every misfit it
+  names lies at one, or its governing bolt carries one
+  ([theory](../theory/joint-groups.md#a-row-at-an-end-left-for-a-hand-detail-question-72)).
+  Its usage, misfit and colour unchanged; counted apart in the results
+  (the case's summary, the usage per check), Joint details' joint
+  checks, the structure report and `ohl-structure-report`'s summary.
+
 ## 2026-12-09 (decided: the plan for one country-wide model approved; O17)
 
 **The plan for one country-wide model** (roadmap O17, *One

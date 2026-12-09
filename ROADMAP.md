@@ -6812,6 +6812,17 @@ only where it helps):
     end distances failing anew in turned flats' plates 78 → 0, the
     members' rows unchanged. No file format, check, core, interface or
     plugin rule changed.
+  - [x] (2026-12-09) **The checks' rows at ends left for a hand detail
+    (question 72)** — in active development, not approved yet
+    ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-groups.md#a-row-at-an-end-left-for-a-hand-detail-question-72);
+    `ohl_structure_link::hand_rows`). A joint check's row at a member end
+    the layout left for a hand detail (its default drawing read) says
+    "left for a hand detail", keeps its result and is counted apart in
+    the results, Joint details, the report and `ohl-structure-report`.
+    On the eight private towers: 4 724 of 29 523 plate rows at such ends, 1
+    984 of the 4 263 failing (1 744 of them not fitting as assumed); the rows
+    otherwise the same byte for byte. No file format, layout, core or plugin
+    rule changed.
   - [x] (2026-12-05) **Question 41 (b), first step: a grown plate kept
     to the side that is clear** — in active development, not approved
     yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-grown-plate-kept-to-the-side-that-is-clear-question-41-b-first-step);
@@ -8612,6 +8623,32 @@ only where it helps):
       not-detailed joints are (a change to the checks' words in the
       structure app, no plugin rule); nothing built before. Expected: the
       rows said for what they are; time: a part.
+      > **Decision (2026-12-09):** *"Unless it's very critical go ahead
+      > with recommendations"* — as recommended: the plate checks say a
+      > row is at an end left for a hand detail and count such rows apart,
+      > the way the joints not detailed are counted; the row keeps its
+      > result (never hidden), its status says "left for a hand detail";
+      > the results, the joint checks, the report and the command line's
+      > summary show the count.
+
+      **Built 2026-12-09**
+      ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-groups.md#a-row-at-an-end-left-for-a-hand-detail-question-72);
+      `ohl_structure_link::hand_rows`, `PlateUsage::hand`; no file format,
+      layout, plugin or core change). A row is at such an end where its
+      own member is one, the ends laid onto its member's end name one,
+      every misfit it names lies at one, or its governing bolt carries
+      one; its usage, misfit and colour unchanged, its *Part* ending
+      "— left for a hand detail (P1)"; counted apart in the results (the
+      case's summary, a row under the joints' usage per check), Joint
+      details' joint checks, the structure report and
+      `ohl-structure-report`'s summary.
+      Measured on the eight private towers as laid out with the defaults (one
+      case each, the checks run on the written files): of 29 523 plate rows 4
+      724 are at ends left for a hand detail (at 1 501 joints); of the 4 263
+      rows failing 1 984 are (at 1 107 joints) — 1 744 of them the rows that
+      do not fit as assumed, every one of those, the rest 180 its bearing and
+      end bolts mostly — so 2 279 rows fail at ends laid out. Every usage,
+      misfit and word of the rows the same as before, byte for byte.
   60. **A plate bent by an end's few degrees on a built-up member's
       angle.** 186 ends, the only cause at 59 joints: the plate bent by
       as much as the end lies off would lie on a built-up member, and a

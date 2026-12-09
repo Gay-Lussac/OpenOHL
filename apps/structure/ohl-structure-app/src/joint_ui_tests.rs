@@ -1323,6 +1323,114 @@ fn joint_details_show_the_plate_checks() {
     std::fs::remove_dir_all(dir).ok();
 }
 
+/// The joint checks' rows at an end left for a hand detail (O44 L34,
+/// question 72): the joint layout's record leaves D1 at N2 for a hand
+/// detail; after a run its rows there keep their usage, their status reads
+/// "left for a hand detail (D1)", the joint says how many such rows it has,
+/// and the results count them apart (the case summary, the usage per
+/// check). With OHL_JOINT_SCREENSHOTS set, the joint checks and the
+/// results saved as images.
+#[test]
+fn the_joint_checks_say_rows_at_ends_left_for_a_hand_detail() {
+    use std::time::{Duration, Instant};
+    let path = copy_of("type-02.ohls", "hand-rows");
+    let dir = path.parent().unwrap().to_path_buf();
+    std::fs::create_dir_all(dir.join("Sections")).unwrap();
+    std::fs::copy(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../libraries/sections/example-sections.ohlsec"),
+        dir.join("Sections/example-sections.ohlsec"),
+    )
+    .unwrap();
+    let shots = ohl_core::env::var_os("OHL_JOINT_SCREENSHOTS").map(std::path::PathBuf::from);
+    let tower = dir.join("hand.ohls");
+    std::fs::write(
+        &tower,
+        format!(
+            "{}\n[[plate]]\nid = \"G1\"\njoint = \"N2\"\nthickness = \"10 mm\"\n\
+             \n[[connection]]\nmember = \"H1\"\njoint = \"N2\"\nonto = \"G1\"\n\
+             bolts = {{ count = 2, diameter = \"16 mm\" }}\ngauges = [\"30 mm\"]\n\
+             gauge_lines = 1\npitch = \"50 mm\"\nend_distance = \"30 mm\"\n\
+             \n[[load]]\nnode = \"N5\"\nforce = [\"10 kN\", \"0 kN\", \"-5 kN\"]\n\
+             \n[[generator]]\nid = \"joint-layout\"\nkind = \"joint_layout\"\njoints = [\"N2\"]\n\
+             hand = [[\"N2\", \"D1: its bolted leg lies 5° off the flange of L1 it bolts onto\"]]\n",
+            ANGLES.replace("onto = \"L1\"", "onto = \"G1\"")
+        ),
+    )
+    .unwrap();
+    let mut h = harness(&tower);
+    menu(&mut h, "Results", "FE results");
+    h.get_by_label("▶ Run").click();
+    let started = Instant::now();
+    loop {
+        h.step();
+        if !h.state().results.running() {
+            break;
+        }
+        assert!(started.elapsed() < Duration::from_secs(60), "no result");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    h.run();
+    let r = h
+        .state()
+        .results
+        .shown()
+        .unwrap_or_else(|| {
+            panic!(
+                "not solved: {:?}",
+                h.state().results.results.as_ref().map(|r| r.as_ref().err())
+            )
+        })
+        .clone();
+    let d1: Vec<&ohl_structure_link::PlateUsage> = r
+        .plates
+        .iter()
+        .filter(|p| p.joint == "N2" && p.part == ohl_structure_link::PlatePart::Member("D1".into()))
+        .collect();
+    assert!(!d1.is_empty(), "{:?}", r.plates);
+    // Marked, its usage kept.
+    assert!(
+        d1.iter().all(|p| p.hand == ["D1"] && p.usage.is_some()),
+        "{d1:?}"
+    );
+    assert!(
+        r.plates
+            .iter()
+            .filter(|p| p.part == ohl_structure_link::PlatePart::Member("H1".into()))
+            .all(|p| p.hand.is_empty())
+    );
+    // Counted apart: the case summary, the usage per check.
+    h.get_by_label("rows at ends left for a hand detail");
+    h.get_by_label("  at ends left for a hand detail");
+    if let Some(dir) = &shots {
+        h.run_steps(3);
+        h.render()
+            .unwrap()
+            .save(dir.join("results-hand-rows.png"))
+            .unwrap();
+    }
+    // The joint checks: the row's status, the joint's count.
+    menu(&mut h, "Design", "Joint details");
+    h.state_mut().selected = vec![Handle::Joint("N2".into())];
+    h.run();
+    h.run();
+    h.get_by_label("Joint checks (the last run)");
+    assert!(
+        h.query_all_by_label_contains("— left for a hand detail (D1)")
+            .count()
+            >= 1
+    );
+    h.get_by_label_contains("of its rows at ends left for a hand detail (D1), counted apart");
+    if let Some(dir) = &shots {
+        h.run_steps(3);
+        h.render()
+            .unwrap()
+            .save(dir.join("joint-checks-hand-rows.png"))
+            .unwrap();
+    }
+    std::fs::remove_dir_all(dir).ok();
+}
+
 /// A gusset plate corrected by hand (decided 2026-11-04: "the user should be
 /// able to access the gusset plate details if needed to correct some of
 /// the joint in case the automatic sizing fails"): G1 at N2 picked, its

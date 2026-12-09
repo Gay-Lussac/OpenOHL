@@ -539,6 +539,60 @@ real towers of the investigation, about two thirds of the joints that do
 not fit with the layout, and nearly all without it, are only assumed
 ([measured](#measured-the-joints-that-do-not-fit-as-assumed-2026-11-19)).
 
+### A row at an end left for a hand detail (question 72)
+
+*Built 2026-12-09, in active development, not approved yet.*
+**Decision (2026-12-09):** "Unless it's very critical go ahead with
+recommendations" — question 72 as recommended. Where the
+[joint layout](joint-layout.md) leaves a member end for a hand detail, it
+leaves that end exactly as it was: the joint checks read its default
+drawing (the bolts set as the joint details assume them), which nobody
+made. A row of the joint checks is **at an end left for a hand detail**
+where, at its joint, the layout's record names a member left for a hand
+detail and
+
+1. the row is that member's own: its bolts in a plate, the bolts onto it
+   (its bearing), its end bolts or its own steel there;
+2. the ends laid onto its member's end name it (*its end bolts with P1
+   laid onto it*);
+3. it does not fit, and every misfit it names lies at such an end (a
+   misfit at an end laid out keeps the row as it was); or
+4. the bolt that governs it carries such an end (*bolt 1 of 2 (carries
+   D1 at its second end, P1 laid onto it; …)*).
+
+Such a row **keeps its result** — its usage, its misfit, its colour; a
+row failing still fails and the joint's usage includes it — and its
+status reads **"left for a hand detail (P1)"**. The rows are **counted
+apart**, as the joints not detailed are: the case's summary in the
+results (*rows at ends left for a hand detail*), the usage per check (a
+row *at ends left for a hand detail* under the joints' check), the
+joint's checks in Joint details, the report's usage per check and its
+joints table, and the command line's summary (`ohl-structure-report`:
+a line *plates at ends left for a hand detail (counted apart): …*). The
+count gives the rows, those failing in some case, their joints and the
+largest usage. A check change in the structure app only: a code
+plugin's rows are marked the same way, no plugin rule changes.
+
+What is left out, and why it stays on the safe side: rule 4 reads the
+governing bolt only. A bearing row whose governing bolt carries an end
+left for a hand detail is counted apart even if another of its bolts,
+at an end laid out, fails too; the row is still shown failing with its
+usage, so nothing is passed that fails — only the count it falls in
+changes. Where a form of the layout is weighed for its default by the
+rows failing anew ([joint layout, question
+71](joint-layout.md#which-new-failing-rows-count-for-a-form-on-by-default-question-71)),
+the rows of rule 4 are listed with the count.
+
+**Measured** (2026-12-09) on the eight private towers as the joint
+layout lays them out with its defaults (one case each, the checks run on
+the written files): of 29 523 plate rows, 4 724 are at ends left for a
+hand detail (at 1 501 joints); of the 4 263 rows failing, 1 984 are (at
+1 107 joints) — among them all 1 744 rows that do not fit as assumed,
+the other 240 such ends' bolts in plates, end bolts with such an end
+laid onto them and members' bearing under them — so 2 279 rows fail at
+ends laid out. Every row's usage, misfit and words are the same as before,
+byte for byte; only the marks are new.
+
 ### Measured: the joints that do not fit as assumed (2026-11-19)
 
 On the 78 tower files of a private real line (kept privately), one case:

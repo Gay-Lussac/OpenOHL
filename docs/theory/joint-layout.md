@@ -10132,6 +10132,23 @@ new failing rows appear, though none of a kind the layout decides.
 Open question 71 asks whether rows asked by the forces and rows of
 ends left for a hand detail count (recommended: they do not; then on).
 
+### The checks' rows at ends left for a hand detail (question 72)
+
+*Built 2026-12-09, in active development, not approved yet.*
+**Decision (2026-12-09):** "Unless it's very critical go ahead with
+recommendations" — question 72 as recommended. An end this layout leaves
+for a hand detail is left exactly as it was, and the structure checks
+read its default drawing, which nobody made: a row failing there failed
+like a row of a detailed joint. The plate checks now say such a row
+**"left for a hand detail (P1)"** and count it apart, its result kept;
+which rows, and where they are counted, is on the joint checks' page
+([A row at an end left for a hand
+detail](joint-groups.md#a-row-at-an-end-left-for-a-hand-detail-question-72)).
+No layout output changes. On the eight private towers as laid out with
+the defaults, 1 984 of the 4 263 plate rows failing are at ends left for
+a hand detail (1 744 of them the rows that do not fit as assumed), so
+2 279 fail at ends laid out.
+
 ## A bigger member where a joint needs room
 
 *O49 stage 3, the decision of 2026-12-09; built, in active development

@@ -3486,6 +3486,20 @@ user's or the joint layout's). OHL-Structure:
 `results_tab::DOES_NOT_FIT_ASSUMED_COLOUR` (orange). In memory only;
 nothing in any file.
 
+**Rows at ends left for a hand detail** (2026-12-09, O44 L34, question 72;
+[theory](../theory/joint-groups.md#a-row-at-an-end-left-for-a-hand-detail-question-72)):
+`ohl_structure_link::PlateUsage::hand` (the members left for a hand
+detail by the layout record's `hand` rows whose default drawing decides
+the row; empty: none), set after every case by `analyse_structure`
+(`hand_rows::hand_members(structure)`, `hand_rows::mark`; the code
+plugin's rows too); `hand_rows::hand_count(cases) -> HandCount { rows,
+failing, joints, joints_failing, largest }` and `HandCount::words`;
+`CheckSummary::hand` (the `plates` summary's count; its `governs` ends
+"— left for a hand detail (P1)" where such a row governs). OHL-Structure:
+`results_tab::HAND_COLOUR`, `HAND_HELP`. No usage, misfit or order
+changes; in memory only, nothing in any file (the request reply of
+`ohl-structure-report --request` unchanged).
+
 **Weight and quantities** (2026-11-19, joint details stage 4.6;
 [theory](../theory/structure-weight.md)): `ohl_bom::structure` (core,
 plain data, serde `Serialize`): `PartKind` (member, plate, cover, bolt,
