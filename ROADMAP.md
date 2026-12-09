@@ -11444,6 +11444,480 @@ or three, L four or more. The phases, in order:
          bit).
       8. (C3) A new route offered a copy of a chosen route's parameters, on
          the server and on the desktop (none copied silently)? → yes.
+- [ ] **Versions per route (plan 2026-12-09)** — a plan, written and not
+  approved yet; nothing built. Asked (2026-12-09): "i was just thinking
+  that the versionning for models should be reworked. it should be per
+  Route and then each route might have multipple branches for the work
+  being done to it and if it touches multiple routes then one branch
+  should have the possibility to be applied to multiple routes. can you
+  mak a plan for it. the goal would be to easily see what the work
+  implies and also easily give permissions to users on the work."
+  ([ADR-0013](docs/adr/0013-country-server.md#versions-per-route-plan-of-2026-12-09-proposed),
+  [decisions](docs/development/decisions.md#2026-12-09-plan-written-versions-per-route-o17-not-approved)).
+  It extends *One country-wide model* above and reshapes its phases C4, C6,
+  C8, C9 and C10 (item 9); it reopens nothing that plan decided except
+  its question 13's "one history filtered by route", which this request asks
+  to replace (question 1).
+
+  **In short.** Each **route keeps its own history**: its own main, its
+  own revisions and tags. Work is done on **branches**; a branch names
+  the **routes it covers**, can be **widened** to another route, and
+  goes back into the mains of its routes **all at once by default** (one
+  change over several routes), route by route where the routes' changes
+  do not depend on each other. An object on several routes — a tower at
+  a Y connection, a section from one route into another, a circuit — is
+  recorded on each of its routes and changed on all of them in one
+  change. Every branch has a page **What this branch changes**: routes
+  covered and reached, objects added, changed and deleted by kind,
+  sections and structures whose results change, checks gone stale or
+  failing, library entries, other open branches touching the same
+  objects, a map and a before/after — worked out from the branch's own
+  logged changes, kept current with each command. **Rights can be given
+  on a branch**: who sees it, works on it, reviews it and merges it, a
+  protected or built route's checkers approving the part on their route.
+  One content store and one operation log stay; no route, branch or
+  model is ever copied whole (only changes are kept). Desktop and server
+  alike; every file of today keeps opening. Checked against a real
+  project of several connected routes and its dated work files (measured
+  locally only; its names and counts stay private): the cases it showed
+  are in items 3, 4 and 10.
+
+  1. **What exists today** (read from the code of 2026-12-09).
+     - *Desktop* (ADR-0010; `ohl_session::versions`, `lines`, `trees`,
+       `collab`): one history per project file — revisions of the whole
+       line (a flat tree of every object and library file), branches
+       (*project lines*) of the whole project, each kept as differences
+       from its base revision (schema 6), tags, three-way merges object
+       by object and field by field, reviews into a protected branch,
+       edit grants by kind, object and area, bundles for offline copies.
+     - *Server* (ADR-0013, phases 7, 11, 12): the same per model, trees
+       split as a trie by object key (a commit costs what changed); a
+       **branch over a working set** (`BranchScope`: its maker, its
+       routes, its team) — its commands decided by the rights and by the
+       shared towers' rules with its routes as the working set; a commit
+       needs edit only on what it records; tags, rollbacks, reviews' merges
+       and whole-model branches need the whole model. One protected `main`
+       per model; the one country-wide model plans one `main` for the
+       network with the log's routes, history filtered by route, a route's
+       tag and rollback (C6).
+     - What is missing for the request: a route has no main, history or
+       tag of its own; a branch reads every other route as at its base (it
+       goes stale where it does not work); a branch goes back whole or not
+       at all; what a branch implies is seen only as a diff and an
+       engineering impact on demand; a branch's team is a list of names,
+       not rights (no reviewer or viewer of a branch, no grant to someone
+       without rights on the route).
+  2. **Options considered.**
+     1. *Route views over one history* — the network's one `main` and
+        its revisions, each revision noting its routes; a route's history
+        a filter, its tag a pair (revision, route). The cheapest (mostly
+        C6), but a route has no main of its own, every branch revision
+        carries the whole model's tree, other routes stay frozen at a
+        branch's base, and an exported route's history cannot be the
+        network's.
+     2. **Route histories over one content store, changes linked across
+        routes** (recommended): what this plan describes.
+     3. *One model per route* — rejected: one country-wide model was
+        decided (2026-12-09).
+  3. **Route histories.**
+     - **A route revision** records one route: the trie of its objects
+       (its alignments and their points, the structures, sections,
+       jumpers, spacers and annotations on it, its parameters — C3 — and
+       the systems, circuits, circuit starts and structure groups on it),
+       its parents, author and message; its id the hash of these, as
+       today, so the server, a replica, an offline copy and an exported
+       file make the same id. Library files are named by reference, not
+       copied: on a network the route's pins to library releases (phase
+       9, C3), on the desktop the revision of the file's **library
+       history** (below).
+     - **What belongs to which route**: the shared towers' rules of
+       today (a tower on the routes it names, its tied alignment points'
+       and every alignment within 5 m — counted generously; a section on
+       the routes all its towers share; a jumper on its sections'), a
+       circuit or system on the routes of its sections, a structure group
+       on those of its members. An edit that moves an object onto or off a
+       route adds it to or takes it out of that route's history (said in
+       the history: "T12 came from route B").
+     - **An object on several routes is recorded on each**, with the same
+       value at every route's main; a change to it is **one change over
+       all its routes** (a property test: for every object, every main
+       holding it holds the same hash). Its value is stored once (blobs
+       by hash); only the tree entries repeat, some bytes per route.
+     - **A change** (`vc_change`): one commit, merge, revert or rollback
+       over one or more routes — the route revisions made together, the
+       log entries they record, author, time and message. It is the unit
+       of atomicity, of audit and of undoing a merge.
+     - **The model's own history**: objects on no route (a system or
+       structure group with no member yet; objects modelled only for a
+       check — a crossed line or road drawn as structures and wires — that
+       lie in no route's reach) and, **on the desktop, the library files
+       and the file's settings**, in a history of their own (`model`),
+       changed by whoever may change them today (network admins on a
+       network; on the desktop, library files by designers as today).
+     - **Each route's main** is a ref of its own: protected and built per
+       route (C3), changed directly where it is not protected (as today)
+       or by merges. **Tags per route** ("route B — issued for
+       construction"), made by who may edit the route (decided: the
+       country-wide model's question 13). **A network snapshot** names
+       every route's main at one moment (one row: a list of route
+       revisions, hashed) — made only when asked, by network admins
+       (network tags, the same question); rolling the network back is
+       one change rolling each route back, checked by the shared towers'
+       rules. A model-wide revision exists only as such a snapshot.
+     - **The operation log stays one** (undo per user and per branch as
+       today); each entry notes its routes (from C6) so a route's history
+       window shows its edits between revisions.
+  4. **Branches — the work — over one or several routes.**
+     - **A branch** has a name, a maker, a description, the **routes it
+       covers** (where its users edit), the **routes it reaches** (worked
+       out: routes of objects it changed that it does not cover — only
+       through the shared towers' rules, a change that moves another
+       route's wires without breaking them), a **base per route** (the
+       route revision it started from), an optional **parent branch**
+       (stages), a state (open, in review, partly merged, merged, kept as
+       a stage, dropped) and its members (item 6). It replaces
+       `BranchScope` and the desktop's project lines.
+     - **Stored as today's branches are**: its rows over its bases (what
+       it changed, added, a tombstone for what it deleted — schema 6); no
+       copy of any route.
+     - **What it reads**: its covered and reached routes at their bases
+       with its rows; **every other route as that route's main is now**
+       (read-only, live — today a branch reads the whole model at its
+       base and goes stale where it does not work); an object it did not
+       change that lies on a covered and an uncovered route at its base.
+     - **Made from** the mains of chosen routes (by default the working
+       set's), a route's tag or a network snapshot, or another branch (a
+       stage).
+     - **Widened**: a route added to those it covers by someone who may
+       edit something on that route (today's rule for a branch over a
+       working set), its base the route's main then. An edit that would
+       change another route's own objects is refused with the offer
+       *Widen the branch to route B…* (the rights checked first).
+       **Narrowed**: a route it has not changed taken off.
+     - **Commit**: one change, a route revision on each covered or reached
+       route whose objects changed. **Bring in**: each route's main since
+       the branch's base, three-way per route, one change; the bases move
+       on.
+     - **Merged back**: three-way per route (base: the branch's base on
+       that route; ours: the route's main; theirs: the branch), the merge
+       engine of today on each route's state, the whole result validated
+       as a command is, written as one unit of work — **one change with a
+       merge revision on every route** (two parents each). **All at once
+       by default.** **Route by route** only for a **merge group** of its
+       own: routes are in one group when an object changed by the branch
+       lies on both, or one route's changed object refers to the other's
+       (a section on route A through a new tower of route B); a partial
+       merge whose result does not validate is refused, nothing kept. A
+       merged route leaves the branch (its base moves on); the branch
+       stays open for the others. A **reached** route gets its revision in
+       the same change ("from branch X: T12's arm moved"), its results
+       marked stale and its owners told (phase 8); a protected or built
+       reached route waits for its approval (item 6).
+     - **Other open branches on the same routes** — **overlaps**: two
+       branches changing the same object, one deleting what the other
+       uses (one reference away), or **objects added or replaced within 1
+       m of each other** (two branches replacing the same tower each under
+       a new id are not the same key, yet build two towers in one place).
+       Kept in an index (object key and tile → branches), updated with
+       each command; shown on both branches' pages and **told to the
+       second branch's maker at the edit** (question 13), never
+       blocking: whoever merges second brings in and settles, as today.
+     - **Stages — branches on branches**: a branch made from another
+       takes its parent's heads as bases; it brings in from its parent
+       and merges into it. Merged into the mains only after its parent, or
+       with its parent as one change — never taking the parent's changes
+       along silently. A branch can be **kept as a stage**: compared,
+       checked and drawn (a temporary by-pass for the building time, a
+       circuit taken out of service meanwhile) but never merged; closed
+       with a tag when built.
+     - **Alternatives**: two branches for the same stretch (a variant of
+       a few towers beside the route's larger work) are compared with
+       each other (the diff between two branches, and their pages side by
+       side); one is merged, the other dropped or brought in.
+  5. **What this branch changes — the page.** One page per branch (a
+     window in OHL-Design, a page in OHL-Server, `ohl project
+     branch-summary` / `ohl network branch-summary` as HTML and JSON):
+     1. routes covered and reached, alignments touched, the merge groups;
+     2. objects **added, changed, deleted and replaced** by kind (a
+        replacement: a new structure standing within 1 m of a deleted one
+        and taking over its sections — a rule of the page, not of the
+        format);
+     3. sections whose wire changes (re-strung, a new wire type or
+        tension, a structure moved under them) and the structures whose
+        loads change (on those sections, changed themselves, or in a
+        changed structure group);
+     4. **checks**: from the performed-check reports (`ohl_session::reports`)
+        — each check run on main against the same check on the branch:
+        stale (objects changed since it ran), passing, failing, newly
+        failing; *Run the branch's checks* runs the scoped checks of the
+        touched objects (C5);
+     5. **library entries** used by changed objects, entries new to the
+        network (a library request each; a branch using an entry not yet
+        released waits for it — question 12), entries only renamed (the
+        same content);
+     6. shared towers changed and the routes reached through them, with
+        their owners and whether a review is needed;
+     7. circuits and conductor paths changed (a circuit over several
+        routes named with its routes);
+     8. **overlaps** with other open branches (item 4), each with the
+        objects;
+     9. a **map**: the changed objects by state, reached routes outlined,
+        overlaps marked (OHL-Design's plan and 3D, which already draw what
+        a line changes; an overlay in OHL-Server's map);
+     10. **before and after**: the field-by-field diff and the engineering
+        impact (`ohl_session::impact`, budgeted) of today, and *Compare
+        with branch…* for an alternative.
+     **Worked out from the branch's own rows** — what it changed is
+     exactly its rows over its bases (no state compared whole), the
+     before read from the base revisions by hash, the routes and
+     neighbours from the reference and place indexes. **Kept current**:
+     the counts, routes and overlaps updated with each command from what
+     it applied (a cost of the objects changed); the engineering impact
+     and the checks on demand, kept by the branch's head hashes and marked
+     stale by the next command. Filtered by the rights' one function: a
+     hidden object counted ("3 objects you have no access to"), never
+     named. Targets (measured on the 12 000-pylon synthetic country): the
+     page of a branch of 1 000 changed objects in < 50 ms without impact
+     or checks; an update < 1 ms a command; the overlap index < 5 ms a
+     command.
+  6. **Rights on the work.** Phase 7's model kept — roles are sets of
+     permissions, assignments user or group × role × scope, default deny,
+     a deny above every grant, **one function** (`UserRights::allows`).
+     What changes:
+     - **A branch as a scope**: `Scope` gains `branch` (alone, or with a
+       route, kind or region narrowing it: "the structures of branch X on
+       route A"); `Target` gains the branch an object is asked on (main or
+       a branch) and `Target::Branch` for the branch's own acts (rename,
+       widen, members, submit, merge, drop).
+     - **On a route's main**: as today. **On a branch**: a user's
+       permissions are (a) those of their assignments scoped to this
+       branch, over the objects of the routes they were given on, **on
+       this branch only** — never on main or another branch — **capped
+       by the rights of whoever gave them**, read at each use (a
+       designer's delegate loses what the designer loses; route and
+       network admins give without a cap); (b) the maker's own rights;
+       (c) route admins' and network admins' rights on their routes. A
+       designer of the route who is not a member does not edit someone
+       else's branch (as today's team rule). Denies always apply.
+     - **Who gives them**: the maker (roles up to their own rights, by
+       the cap) and the route admins of the branch's routes. The shipped
+       roles serve: *viewer* (see the branch and its page), *designer*
+       (work on it), *checker* (review: approve or reject). No new
+       permission: merging needs edit on what the merge changes in each
+       route's main, or, on a protected or built route, its approval
+       (question 11).
+     - **Approval per route**: each protected or built route the branch
+       covers or reaches needs an approval by someone with *review* on
+       that route, never the author (four eyes, as today). Approvals are
+       per (branch, route, route head): a later commit lapses only the
+       approvals of the routes whose part changed — each route's part is
+       its own tree, a shared tower's change in both.
+     - **Widened**: the members' grants are **not** extended to the new
+       route; the widener is asked, member by member, and a tick needs
+       someone who may give rights on that route (on the safe side: a
+       contractor given a branch over route A gets nothing on route B by
+       it).
+     - **Seen**: a branch, its page and its overlaps are seen by whoever
+       sees one of its routes (so that overlaps can be seen), its objects
+       as far as their rights let (question 10).
+     - **Audit**: made, widened, narrowed, members and grants, submitted,
+       approved or rejected per route, merged (all or a route), kept as a
+       stage, dropped — in the network's audit; on the desktop in the
+       review notes and the operation log.
+     - **Tests**: property tests over random branches, roles and
+       assignments — no command on a branch without its rule; a branch
+       grant never allows anything on main or another branch; a widening
+       never extends a grant; no outgoing page or message names a hidden
+       object. The security review gets a section before real data.
+     - **The desktop**: its three roles and edit grants stay; a grant may
+       name a branch (`ohl project grant … --branch NAME`); reviews name
+       the routes they need approved.
+  7. **What users see.**
+     - **OHL-Design, Versions menu**: *Working on: branch X (routes A, B)
+       · N uncommitted changes*; *Branches…* (each with its routes
+       covered and reached, maker, state, overlaps, last change); *New
+       branch…* (from the mains of the routes ticked — the working set's
+       by default —, a tag or another branch); *Widen to route…*; *What
+       this branch changes…*; *Bring in changes…*; *Submit for review…*
+       (the routes needing approval and their checkers shown); *Merge…*
+       (all at once, or route by route where the groups allow, each with
+       the page before); *Members and rights…*; *History…* (by route, by
+       change, by branch); *Tags…* per route; the offline copy as now.
+       The status bar says the branch and its routes.
+     - **OHL-Server**: the Routes page gains each route's history, tags,
+       protected and built; a **Branches** page (every branch, its routes,
+       maker, state, approvals waiting per route, overlaps; its page; its
+       members with "what changes" before saving); the map's overlay of a
+       branch's changes; the audit filtered by branch.
+     - **Command line**: `ohl project branch NAME --route A --route B`,
+       `--widen`, `--narrow`, `branch-summary`, `merge --route`, `ohl
+       network branches`, `ohl network rights … --branch`.
+  8. **Formats and migration.**
+     - **The desktop `.ohl`**: session schema 6 → 7, additive —
+       `vc_revision.route` (none: the file's history of before the step),
+       `vc_change`, `vc_ref` keyed by route and name, `vc_branch` (routes
+       covered, bases, parent, state), approvals per route beside
+       `vc_review`, the edit grants' branch. An older build refuses a file
+       of schema 7 ("newer than supported"), as at every step; a read-only
+       open of an older file upgrades a copy in memory, as today. The
+       line file's version step of C3 (routes' own parameters) is apart;
+       both are best in the same release.
+     - **Route histories derived from the old history** (recommended,
+       question 9): every old revision becomes a route revision on each
+       route whose objects changed against its first parent (merges with
+       their parents mapped), the route trees made from the old trees'
+       entries — no object copied, every blob shared; old revision ids
+       kept as names (history, diff, *new branch from it*); an old tag a
+       tag on each route and a network snapshot of the same name; each
+       project line a branch covering every route of the file, its bases
+       the derived revisions of its base; reviews kept, needing every
+       route. Tested: every old state rebuilt from its route revisions
+       equals the old tree, bit for bit; every file of today opens.
+     - **A network**: a network schema step (additive) with the same
+       tables; the derivation runs in C8's migration (each line's
+       history → its routes'), `BranchScope` → branches, teams → branch
+       grants with the role *designer*, offline exports recorded by their
+       route revisions.
+  9. **The country-wide model's phases this changes.** C1, C2, C5, C7 and
+     C11 unchanged. **C3**: each route's parameters an object of the
+     route (so its history keeps them). **C4** (exports and the work
+     coming back): an export records the **route revisions** of its
+     routes and the file carries their histories (the ids the
+     network's), so the work coming back is branches covering the exported
+     routes with those revisions as bases — "one branch per project line"
+     (decided) kept, the descent checked route by route; built after R2.
+     **C6** (history and versions in one model) **replaced** by R1 and R2
+     (its log's routes, history by route, a route's tag and rollback,
+     reviews per built route all in them). **C8**: the derivation and the
+     branches' migration added (R7). **C9**: the Versions menu and
+     OHL-Server's pages as item 7 (R6). **C10**: R8's measures added.
+     The order: C1 → C2 → C3 → **R1 → R2 → R3 → R4 → R5** → C4 → C5 → C7
+     → C8 with R7 → C9 with R6 → C10 with R8 → C11 if needed.
+  10. **The real project's cases** (read-only, locally; the counts
+      private), each placed: two Y connections where a route's tower
+      carries a branch route's wires (item 3: the tower on both routes;
+      a work replacing it covers both — item 4); a substation portal
+      ending two routes (a tower shared by them); circuits running on two
+      routes (item 3); work files that each change their own route and
+      reach one or two others (item 4: covered and reached); a temporary
+      by-pass over three routes with a circuit out of service meanwhile
+      (item 4: a stage kept, not merged); a variant of a few towers
+      beside a route's larger work (item 4: alternatives, overlaps);
+      towers replaced by new ids, the same shared tower replaced in two
+      works (item 4: overlaps by place; item 5: replacements); crossed
+      lines and roads modelled as structures and wires for the clearance
+      checks (item 3: the model's history unless within a route's reach;
+      question 14); new wire types in every work (item 5: library
+      requests; question 12); work files made in another program, each a
+      whole dated copy of its route's project rather than a branch of it
+      (question 16: imported as branches).
+  11. **Phases** (sizes as above; each checked, documented and approved
+      before the next):
+      - [ ] R0 Decisions (S): the questions below.
+      - [ ] R1 Route histories (L): route revisions, changes, the shared
+        objects' rule, the model's history, tags per route, network
+        snapshots, the log's routes; desktop schema 7 and the derivation;
+        both stores; the apps kept working. Tested: old states rebuilt to
+        the bit, the shared-object property, every file of today opens.
+        Measured: a commit of one route ≤ 0.10 s and of a shared tower
+        (two routes) ≤ 0.2 s on the 12 000-pylon synthetic country; a
+        desktop file of 1 000 revisions derived in < 30 s; the extra tree
+        entries of shared objects counted.
+      - [ ] R2 Branches over routes (L): covered and reached, bases per
+        route, others read live, widen and narrow, commit, bring in, merge
+        all at once and by group, stages and stages kept, alternatives
+        compared, the overlap index. Tested: on random edits, a merge over
+        routes gives the state today's whole-model merge gives (the
+        oracle); nothing stored but rows. Measured: a merge of 100 changes
+        over three routes ≤ 0.5 s.
+      - [ ] R3 What this branch changes (M): the page from the rows, its
+        updates, impact and checks on demand, HTML and JSON; the targets of
+        item 5.
+      - [ ] R4 Rights on branches (M): the branch scope and target, the
+        cap, widening, approvals per route, audit, property tests, the
+        security review's section.
+      - [ ] R5 On the server (M): the network schema step, protocol
+        messages additive, the authority's refs per route, replicas, the
+        map overlay; then C4 on route revisions.
+      - [ ] R6 The apps (M, with C9): item 7, the user guide, help pages,
+        the data model.
+      - [ ] R7 The network's migration (M, in C8).
+      - [ ] R8 Measured again (S, in C10).
+      **Reused unchanged**: the content store (blobs by hash), the trie
+      trees, the merge engine on a state, library entry-by-entry merges,
+      the shared towers' rules, the reference and place indexes, the
+      engineering impact, the performed-check reports, bundles, the
+      rights' one function and its filter.
+  12. **Risks**: the shared objects' rule is new and central (one change
+      over all routes, a property test, every merge validated whole);
+      objects drifting between routes by edits (listed in the histories);
+      a circuit or structure group on many routes needing edit on each
+      (item 3; network admins for network-wide ones); a merge group
+      worked out wrongly (a partial merge validated, else refused); a
+      branch reading other routes live sees their changes at once (said
+      on its page); delegation through the cap read at each use (a cost
+      of one more lookup, measured in R4); the desktop format step (older
+      builds refuse a file of schema 7).
+  13. **Open questions** (asked 2026-12-09; the recommendation after the
+      arrow):
+      1. Route histories — each route its own main, revisions and tags —
+         replace the one history filtered by route of *One country-wide
+         model* (its question 13; the log stays one, undo per user)? → yes:
+         it is what the request asks, and an exported route then keeps
+         the network's revision ids.
+      2. An object on several routes (a tower at a connection, a section
+         on two routes, a circuit, a system, a structure group) recorded on
+         each of its routes and changed in one change over all of them,
+         rather than in a separate history of shared objects? → yes: a
+         route's state stays one tree; the value is stored once.
+      3. Objects of no route, and on the desktop the library files and the
+         file's settings, in a model history of their own? → yes.
+      4. A branch reads the routes it does not cover as their mains are
+         now, not as at its base? → yes: nothing goes stale where the
+         branch does not work; bring in for its own routes.
+      5. Merged back all at once by default; route by route only for a
+         merge group of its own? → yes.
+      6. A stage merged into the mains only after its parent or with it as
+         one change; a branch may be kept as a stage (never merged, closed
+         with a tag)? → yes.
+      7. A grant scoped to a branch: work on that branch only, capped by
+         the giver's rights read at each use (route and network admins
+         uncapped)? → yes.
+      8. Widening a branch never extends its members' grants unless
+         someone who may give rights on the new route ticks them? → yes.
+      9. Route histories derived from the whole old history (desktop files
+         and the network's models), rather than started at the step with
+         the old history kept as an archive? → derived (continuity; old
+         branches merge as before); started at the step only if the
+         derivation misses its time target.
+      10. A branch and its page seen by whoever sees one of its routes
+          (hidden objects counted, not named); no private branches for
+          now? → yes: overlaps must be visible to be avoided.
+      11. No new permission: merging needs edit on what the merge changes
+          in each main, or the route's approval where it is protected or
+          built? → yes.
+      12. A branch using a library entry not yet released by the network
+          merges only after the entry's release (its page says "waiting
+          for the library")? → yes: the libraries are enforced for the
+          network (the country-wide model's new
+          question 6).
+      13. Overlaps told to the second branch's maker at the edit, listed on
+          both pages, never blocking (no reservation of objects by a
+          branch)? → yes; reservations only if asked later.
+      14. Objects modelled only for a check (a crossed line or road drawn
+          as structures and wires) belong to the route whose reach they lie
+          in, else to the model's history, and are counted apart on the
+          page? → yes.
+      15. The order: R1–R5 after C3 and before C4; C6 replaced; C4 built
+          on route revisions? → yes.
+      16. A work file made outside OpenOHL — a dated project of a route in
+          another program, brought in through an importer — taken in as a
+          **branch** over the routes it changes (its base the routes'
+          mains at the import, or a tag the user picks; objects matched by
+          their ids; never new routes), beside C4's files coming back from
+          an export (whose rule — descending from the export, else refused —
+          stays)? → yes: designs are still made that way, and their pages
+          then show what they imply before anything is merged.
 
 Later: point clouds, backgrounds and terrain tiles in PostgreSQL, served
 by tile (the merge of twin towers dropped, decided 2026-11-25: twins stay
