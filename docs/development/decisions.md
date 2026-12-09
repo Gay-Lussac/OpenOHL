@@ -71,6 +71,9 @@ of Parts A, B and C).
     without those turned off, with a problem or not allowed to run);
     before, it recorded nothing and the file had to be opened in
     OHL-Design once.
+  - **The pictures** of the Import LAS/LAZ window (its *Convert* tick
+    gone 2026-12-08) and of the As-built wires window (its *4 Time of
+    scan*), taken again (the eighth round's question 7; roadmap U19).
 
 ## 2026-12-09 (decided: the member sizer's questions 11 and 12 and stage 1c's question 6, each as recommended; O49)
 

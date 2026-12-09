@@ -19,7 +19,7 @@ development (not approved yet).
 
 ## Import LAS/LAZ
 
-![The Import LAS/LAZ window: Choose files and Choose a folder, the files chosen, the point cloud to import into, its coordinate system with Choose…, the chunk size, the class scheme with Choose…, Convert to the project's system unticked, the note that a new point cloud is made, and Import](../images/terrain/import-las.png)
+![The Import LAS/LAZ window: Choose files and Choose a folder, the files chosen, the point cloud to import into, its coordinate system with Choose…, the chunk size, the class scheme with Choose…, the note that files in another coordinate system are converted into the project's, the note that a new point cloud is made, and Import](../images/terrain/import-las.png)
 
 Points are imported into a project only (a line file says *point clouds
 are imported into a project (.ohl)*), by a user who may edit it. The
