@@ -165,6 +165,12 @@ struct Args {
     /// of their own (as `ohl-structure-layout`).
     #[arg(long, requires = "to_level_4", default_value_t = 16.0)]
     bolt_diameter: f64,
+    /// With --to-level-4: how many threads Lay out joints plans joints on
+    /// side by side (0: one per core of the machine; 1: one after another;
+    /// as `ohl-structure-layout --threads`). The result is the same on any
+    /// number.
+    #[arg(long, requires = "to_level_4", default_value_t = 0)]
+    threads: usize,
 }
 
 /// `role=value` split, the role known.
@@ -253,6 +259,7 @@ fn run(args: &Args) -> Result<bool, String> {
         floors: Default::default(),
     };
     if args.to_level_4 {
+        ohl_structure_link::set_layout_threads(args.threads);
         let set = create_settings(args, settings)?;
         let (bolts, unread) = ohl_structure_export::load_bolts(&args.bolts, Some(file));
         for e in unread {
