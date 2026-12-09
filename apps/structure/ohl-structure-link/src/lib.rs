@@ -72,6 +72,9 @@ mod export;
 pub mod flange_turns;
 #[cfg(test)]
 mod flange_turns_tests;
+pub mod hand_rows;
+#[cfg(test)]
+mod hand_rows_tests;
 pub mod in_line;
 #[cfg(test)]
 mod in_line_tests;

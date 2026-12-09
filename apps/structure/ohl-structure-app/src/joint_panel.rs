@@ -582,6 +582,36 @@ impl StructureApp {
                 ui.label(format!("— {what}: {why}"));
             });
         }
+        // (O44 L34, question 72) Its rows at ends left for a hand detail,
+        // counted apart: their results kept in the table.
+        let hand_colour = {
+            let [r, g, b, _] = crate::results_tab::HAND_COLOUR;
+            egui::Color32::from_rgb(r, g, b)
+        };
+        let here_hand: Vec<&ohl_structure_link::PlateUsage> = here
+            .iter()
+            .map(|&k| &first.plates[k])
+            .filter(|p| !p.hand.is_empty())
+            .collect();
+        if !here_hand.is_empty() {
+            let mut ends: Vec<&str> = here_hand
+                .iter()
+                .flat_map(|p| p.hand.iter().map(String::as_str))
+                .collect();
+            ends.sort_unstable();
+            ends.dedup();
+            ui.horizontal_wrapped(|ui| {
+                ui.colored_label(
+                    hand_colour,
+                    format!(
+                        "{} of its rows at ends left for a hand detail ({}), counted apart",
+                        here_hand.len(),
+                        ends.join(", ")
+                    ),
+                )
+                .on_hover_text(crate::results_tab::HAND_HELP);
+            });
+        }
         if let Some((u, case, what)) = &joint_best {
             ui.horizontal(|ui| {
                 ui.label(if misfit.is_some() {
@@ -620,7 +650,23 @@ impl StructureApp {
                         }
                     }
                     ui.label(&p.plate);
-                    ui.label(p.part.words());
+                    if p.hand.is_empty() {
+                        ui.label(p.part.words());
+                    } else {
+                        // (Question 72) Its status: left for a hand detail.
+                        ui.horizontal(|ui| {
+                            ui.label(p.part.words());
+                            ui.colored_label(
+                                hand_colour,
+                                format!(
+                                    "— {} ({})",
+                                    ohl_structure_link::hand_rows::LEFT_FOR_HAND,
+                                    p.hand.join(", ")
+                                ),
+                            )
+                            .on_hover_text(crate::results_tab::HAND_HELP);
+                        });
+                    }
                     if p.does_not_fit.is_some() {
                         let (c, w) = if p.misfit_assumed {
                             (colour_of(true), "does not fit as assumed")

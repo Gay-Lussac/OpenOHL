@@ -223,6 +223,9 @@ pub struct CheckSummary {
     pub governs: String,
     /// Cases where the check did not run, with why.
     pub failed: Vec<(String, String)>,
+    /// `plates`: the rows at ends left for a hand detail, counted apart
+    /// (O44 L34, question 72; [`crate::hand_rows`]); empty otherwise.
+    pub hand: crate::hand_rows::HandCount,
 }
 
 /// A run's answer.
@@ -268,6 +271,7 @@ impl StructureRun {
                 case: String::new(),
                 governs: String::new(),
                 failed: Vec::new(),
+                hand: Default::default(),
             };
             for c in &self.cases {
                 match &c.fe {
@@ -300,6 +304,7 @@ impl StructureRun {
                 case: String::new(),
                 governs: String::new(),
                 failed: Vec::new(),
+                hand: Default::default(),
             };
             for c in &self.cases {
                 // Parts a plugin did not check: the check did not run
@@ -325,8 +330,21 @@ impl StructureRun {
                     s.usage = Some(u);
                     s.case = c.name.clone();
                     s.governs = format!("joint {}, {} ({})", g.joint, g.what(), g.governs);
+                    // (Question 72) Said where it is at an end left for
+                    // a hand detail: the usage kept.
+                    if !g.hand.is_empty() {
+                        s.governs.push_str(&format!(
+                            " — {} ({})",
+                            crate::hand_rows::LEFT_FOR_HAND,
+                            g.hand.join(", ")
+                        ));
+                    }
                 }
             }
+            s.hand = crate::hand_rows::hand_count(self.cases.iter().filter_map(|c| match &c.fe {
+                Some(Ok(r)) => Some((c.name.as_str(), r.plates.as_slice())),
+                _ => None,
+            }));
             out.push(s);
         }
         if any_pole {
@@ -336,6 +354,7 @@ impl StructureRun {
                 case: String::new(),
                 governs: String::new(),
                 failed: Vec::new(),
+                hand: Default::default(),
             };
             for c in &self.cases {
                 match &c.pole {
@@ -1358,6 +1377,14 @@ fn fe_results(x: &FeIn, m: &Model, notes: &mut Vec<String>) -> Vec<Result<CaseRe
             if let Some(Ok(r)) = fes.get_mut(*k) {
                 r.plates = rows;
             }
+        }
+    }
+    // (O44 L34, question 72) The rows at ends the joint layout left for a
+    // hand detail said so, counted apart; their results kept.
+    if x.plans.is_some() {
+        let left = crate::hand_rows::hand_members(input.structure);
+        for r in fes.iter_mut().flatten() {
+            crate::hand_rows::mark(&mut r.plates, &left);
         }
     }
     fes
