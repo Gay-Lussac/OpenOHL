@@ -9291,9 +9291,13 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
   show only in the count after writing). **Question 18, answered**
   (Decision (2026-12-09), as recommended): the weighing takes the look at
   each joint as written, on the file before and after, over every joint a
-  changed member reaches — **built 2026-12-09**; not yet measured again
-  (the option stays off until it gains whole joints with no loss within a
-  tenth of the time).
+  changed member reaches — **built 2026-12-09**; **measured again
+  2026-12-09** against that day's layout defaults (one sitting, off
+  byte for byte the defaults' run): on, 36 groups bigger (+2.1 t), 87
+  joints laid out better and 7 worse, **no joint more whole** (4 188 →
+  4 187: none gained, one lost at a joint no changed member reaches),
+  clashes left 395 → 407, processor time +39 % — it **stays off** (the
+  rule: whole joints gained, none lost, within a tenth of the time).
 - [x] Stage 4 (L): sizing with the joint layout in the loop (each round's
   choice laid out, the joints left fed back as limits); then one run from
   level 2 to level 4. Part C of the goal. **Built 2026-12-09, in active
