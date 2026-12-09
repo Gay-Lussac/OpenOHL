@@ -149,6 +149,12 @@ python3 -I tools/shipped_book.py --check > /dev/null && ok shipped-book-ok || {
     echo shipped-book-FAILED
     exit 1
 }
+# The page Windows by title made from the help review's tables (2026-12-09).
+python3 -I tools/windows_index.py --check > /dev/null && ok windows-index-ok || {
+    python3 -I tools/windows_index.py --check
+    echo windows-index-FAILED
+    exit 1
+}
 python3 -I tools/check_svg_labels.py docs/images | tail -1 | grep -q ' 0 labels' && ok drawing-labels-ok || {
     python3 -I tools/check_svg_labels.py docs/images | head -30
     echo drawing-labels-FAILED

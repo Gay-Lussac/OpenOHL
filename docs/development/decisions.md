@@ -71,9 +71,22 @@ of Parts A, B and C).
     without those turned off, with a problem or not allowed to run);
     before, it recorded nothing and the file had to be opened in
     OHL-Design once.
+  - **Windows by title** (the help review's gap M1-b; roadmap U19).
+    *Built 2026-12-09:* the manual's page [Windows by
+    title](../user-guide/windows-by-title.md) — every window of the
+    three applications by its title, its menu path and its section —
+    made from the help review's coverage tables by
+    `tools/windows_index.py`, the full check saying when it is not
+    current.
   - **The pictures** of the Import LAS/LAZ window (its *Convert* tick
     gone 2026-12-08) and of the As-built wires window (its *4 Time of
     scan*), taken again (the eighth round's question 7; roadmap U19).
+  - **Found done already** (rounds 3–8): the measuring tool's *here*
+    values from the checks' ground and the solved radius and the thermal
+    clearance window naming its ground (2026-12-07, U16); a conductor
+    without a system keyed by its circuit in the per-circuit grid
+    (2026-12-08, U17); the LandXML `CoordinateSystem` read on import
+    (2026-12-08, U16). Not built: the geoid download (it needs a yes).
 
 ## 2026-12-09 (decided: the member sizer's questions 11 and 12 and stage 1c's question 6, each as recommended; O49)
 

@@ -1524,6 +1524,12 @@ user guide, the theory and the [decision log](https://github.com/Gay-Lussac/Open
   library and its table (39); "a network's server" in the user guide
   (40); the window *Wire clearances* (41); 42 kept
   ([decision](docs/development/decisions.md#2026-12-09-decided-and-built-the-ninth-round-of-follow-ups-u19-u21-u17-u18-o17)).
+  *Done 2026-12-09 (gap M1-b):* the page [Windows by
+  title](docs/user-guide/windows-by-title.md), made from the review's
+  tables by `tools/windows_index.py` and checked to be current in the full
+  check. *Also (2026-12-09):* the pictures of the Import LAS/LAZ window
+  (no Convert tick) and of the As-built wires window (with *4 Time of
+  scan*) taken again.
 - **U20. OHL-Structure's safe-side points of the help review**
   (questions 31, 36 and 37 of batches S1 and S2). *Done 2026-12-07
   (question 31, decided 2026-12-06 as recommended):* a round pole
