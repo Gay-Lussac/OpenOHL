@@ -38,7 +38,10 @@
 //!    share of the smaller of A·f_y and its Euler load. Where the structure
 //!    does not solve with it (a joint's buckling mode), the groups of the
 //!    members the solver names and of every member meeting at the joints
-//!    the mode moves most start heavier at once (O49 question 19, said).
+//!    the mode moves most start heavier at once (O49 question 19, said);
+//!    where the mode returns to a joint held only in one line or one plane
+//!    (`returning`), refused at once, the joint, its members and plane
+//!    named (O49 question 25: no section change holds it).
 //! 4. **The member sizer** ([`crate::sizing`], stage 1) from that start:
 //!    the lightest section per group passing the code's check, the code's
 //!    limits and the joint-fit limits, the forces solved again until the
@@ -230,6 +233,12 @@ pub struct Settings {
     /// names (else those around the joints moving most) — the rule until
     /// 2026-12-09; by default those of both at once.
     pub heavier_named_only: bool,
+    /// (O49 question 25; off by default) Where the first choice's buckling
+    /// mode returns to a joint held in one line or one plane whose groups
+    /// were already started heavier, go on with the tries up to
+    /// [`MAX_HEAVIER_STARTS`] — the rule until 2026-12-10; by default
+    /// refused at once, the joints named (`returning`).
+    pub heavier_every_try: bool,
 }
 
 impl Default for Settings {
@@ -243,6 +252,7 @@ impl Default for Settings {
             families: [None, None, None, None],
             replace: Vec::new(),
             heavier_named_only: false,
+            heavier_every_try: false,
         }
     }
 }
@@ -763,6 +773,30 @@ pub(crate) fn heavier_asked(
         both
     };
     [first, around.to_vec()]
+}
+
+/// (O49 question 25) Where a refusal's buckling mode (`held`: its joints
+/// moving most, in order) moves most at a joint an earlier try's mode moved
+/// most at (`before`, the groups there started heavier since) and that
+/// joint is held in one line or one plane ([`sizing::Held::plane`]): that
+/// joint, then the other joints moved most before that are held so; else
+/// none (the tries go on).
+pub(crate) fn returning(
+    held: &[sizing::Held],
+    before: &BTreeMap<String, sizing::Held>,
+) -> Option<Vec<sizing::Held>> {
+    let first = held.first()?;
+    if first.plane.is_none() || !before.contains_key(&first.joint) {
+        return None;
+    }
+    let mut out = vec![first.clone()];
+    out.extend(
+        before
+            .values()
+            .filter(|h| h.joint != first.joint && h.plane.is_some())
+            .cloned(),
+    );
+    Some(out)
 }
 
 /// A member's buckling length for the first choice, m: its `lk`, else its
@@ -1466,6 +1500,9 @@ pub fn create(
     let mut raised: Vec<Option<String>> = vec![None; starts.len()];
     let mut heavier_start: Option<String> = None;
     let mut tries = 0;
+    // (Question 25) The joint each earlier try's mode moved most, and how
+    // it is held.
+    let mut moved_most: BTreeMap<String, sizing::Held> = BTreeMap::new();
     let (firsts, text2, t2, f2) = loop {
         if budget.token().is_some_and(|x| x.is_cancelled()) {
             return Err("cancelled".into());
@@ -1513,7 +1550,36 @@ pub fn create(
         );
         match solved {
             Ok(f2) => break (firsts, text2, t2, f2),
+            // (Question 25) The mode moving most at a joint it moved most
+            // at in an earlier try, the groups there already started
+            // heavier, and that joint held in one line or one plane: no
+            // section change gives it a member out of that plane — refused
+            // at once, the joints, their members and plane named.
+            Err(e) if !s.heavier_every_try && returning(&e.held, &moved_most).is_some() => {
+                let back = returning(&e.held, &moved_most).unwrap_or_default();
+                return Err(format!(
+                    "the structure does not solve with its first sections: its buckling mode \
+                     returns to {} after the groups there were started heavier (try {} of at \
+                     most {MAX_HEAVIER_STARTS}, {} group(s) started heavier in all; {}) — a \
+                     joint held only in one line or one plane, and no section change gives it \
+                     a member out of it: the outline's bracing there is the designer's (a \
+                     member holding the joint out of that plane), or give those members a \
+                     section by hand",
+                    back.iter()
+                        .map(sizing::Held::words)
+                        .collect::<Vec<_>>()
+                        .join("; "),
+                    tries + 1,
+                    raised.iter().filter(|x| x.is_some()).count(),
+                    e.words
+                ));
+            }
             Err(e) if tries < MAX_HEAVIER_STARTS => {
+                if let Some(h) = e.held.first() {
+                    moved_most
+                        .entry(h.joint.clone())
+                        .or_insert_with(|| h.clone());
+                }
                 tries += 1;
                 // The start groups that can still go up, of the members
                 // named and of those around the joints moving most

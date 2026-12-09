@@ -177,7 +177,11 @@ those of [Choose the members](member-sizing.md#the-command-line):
 `--family role=shape:material` (repeatable), `--replace group`
 (repeatable), `--longest-piece metres` (below), `--heavier-named-only`
 (where the first choice does not solve, only the named members' groups
-start heavier: the rule before 2026-12-09). For many outlines, call
+start heavier: the rule before 2026-12-09), `--heavier-every-try` (where
+the first choice's buckling mode returns to a joint held in one line or one
+plane, go on with the tries up to 12: the rule before 2026-12-10; by
+default refused at once, naming the joint, the members holding it and their
+plane). For many outlines, call
 it once per file from a script.
 
 **From level 2 to level 4** (`--to-level-4`, 2026-12-09): the members
@@ -238,9 +242,10 @@ said with the family.
   solver names and of every member meeting at the joints its mode moves
   most (2026-12-09) start two sections up in their family at once and it
   is solved again, at most 12 times — said in the notes, in each try's
-  progress and in each such group's First choice (hover). A mode that
-  moves between joints held in one plane is the outline's bracing, not
-  its sections: it stays refused, said
+  progress and in each such group's First choice (hover). A mode
+  returning to a joint held only in one line or one plane is the
+  outline's bracing, not its sections: refused at once (2026-12-10),
+  the joint, the members holding it and their plane named
   ([theory](../theory/outline-members.md#3-the-first-choice)).
 - Where the structure does not solve with a lighter choice, a group goes
   back **half-way** to its first choice each time, not all the way (as in

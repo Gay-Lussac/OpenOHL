@@ -688,3 +688,49 @@ fn the_groups_at_the_joints_the_mode_moves_most_start_heavier_at_once() {
     assert_eq!(then, around);
     assert!(!Settings::default().heavier_named_only);
 }
+
+/// (O49 question 25) A joint the mode moves most is named with the members
+/// holding it and, where they all lie in one plane, that plane; the mode
+/// returning to such a joint after its groups started heavier refuses at
+/// once (with `heavier_every_try` the tries go on, the rule before).
+#[test]
+fn a_mode_returning_to_a_joint_held_in_one_plane_is_refused_at_once() {
+    let s = "section = \"L80x8\"";
+    let text = outline_text(&[("AC", s), ("BD", s), ("CD", s), ("AD", s)]);
+    let t = parsed(&text);
+    let lib = library();
+    let model = crate::model_of(&t, &text, None, &lib).unwrap();
+    let held = crate::sizing::held_of(&model, &["D".to_owned()]);
+    assert_eq!(held.len(), 1);
+    let mut by = held[0].members.clone();
+    by.sort();
+    assert_eq!(by, ["AD", "BD", "CD"]);
+    assert_eq!(
+        held[0].plane.as_deref(),
+        Some("in the vertical plane y = 0.00 m")
+    );
+    assert!(held[0].words().starts_with("D (held by "));
+    assert!(
+        held[0]
+            .words()
+            .ends_with("all in the vertical plane y = 0.00 m)")
+    );
+    // Not named before: the tries go on.
+    let mut before = std::collections::BTreeMap::new();
+    assert!(outline::returning(&held, &before).is_none());
+    // Named before: refused at once, with the other joints held so.
+    before.insert("D".to_owned(), held[0].clone());
+    let mut other = held[0].clone();
+    other.joint = "C".into();
+    before.insert("C".to_owned(), other);
+    let back = outline::returning(&held, &before).unwrap();
+    assert_eq!(
+        back.iter().map(|h| h.joint.as_str()).collect::<Vec<_>>(),
+        ["D", "C"]
+    );
+    // A joint held out of every plane: the tries go on.
+    let mut spread = held.clone();
+    spread[0].plane = None;
+    assert!(outline::returning(&spread, &before).is_none());
+    assert!(!Settings::default().heavier_every_try);
+}

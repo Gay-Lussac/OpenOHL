@@ -8,6 +8,33 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-09 (decided: the member sizer's questions 21 to 25, each as recommended; O49 part E)
+
+- **Decision (2026-12-09):** "Unless it's very critical go ahead with
+  recommendations" — the standing direction, applied to the questions
+  part D of the member sizer left (roadmap O49):
+  - **Question 21:** Orient angles runs in the loop from level 2 to
+    level 4 before each layout, on by default — measured on the eight
+    towers first (outlines and real sections), kept on only if it gains
+    whole joints with no loss at no more than a tenth more time.
+  - **Question 22:** a floor is asked only for reasons wider legs can help
+    (a bolt or an edge distance that does not fit, a clash, no room) and
+    kept only where its joint laid out better — measured (joints whole,
+    steel, rounds, time).
+  - **Question 23:** a round's sizing whose final run does not solve is
+    traced in the sizer and fixed if a fault; until then the rounds so
+    far are kept, said.
+  - **Question 24:** the stop after **two** rounds in a row without gain
+    is kept (recorded as decided, replacing "one" of question 20).
+  - **Question 25:** where the buckling mode of Create the members' first
+    choice keeps returning to the same joints, refused at once, naming the
+    joints, the members holding them and their plane (that bracing is the
+    designer's). **Built 2026-12-10** (`--heavier-every-try` gives the rule
+    before): refused where the mode returns to a joint held only in one
+    line or one plane; on the one private tower whose first choice does
+    not solve, refused at the third try instead of the twelfth, processor
+    time −48 %.
+
 ## 2026-12-09 (decided: the plan for versions per route approved; O17)
 
 **Decision (2026-12-09):** "1 yes 2 yes 3 yes 4 yes 5 yes 6 yes 7 yes 8 yes
