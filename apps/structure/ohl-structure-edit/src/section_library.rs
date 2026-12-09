@@ -443,6 +443,10 @@ pub struct MaterialDraft {
     pub values: BTreeMap<String, String>,
     /// Partial factors, `gamma_m0 = 1.0, gamma_m1 = 1.1`.
     pub partial_factors: String,
+    /// (O49 question 12, library version 3) The steel grade it is a
+    /// thickness variant of: materials naming one grade make one family of
+    /// the member sizer. Empty: a grade of its own (none written).
+    pub grade: String,
 }
 
 /// The `[[material]]` table with id `id`.
@@ -478,6 +482,7 @@ impl MaterialDraft {
             id: id.to_owned(),
             name: get("name"),
             description: get("description"),
+            grade: get("grade"),
             ..Self::default()
         };
         for (k, _) in MATERIAL_KEYS {
@@ -502,6 +507,7 @@ impl MaterialDraft {
         set(&mut t, "id", &self.id);
         set(&mut t, "name", &self.name);
         set(&mut t, "description", &self.description);
+        set(&mut t, "grade", &self.grade);
         for (k, _) in MATERIAL_KEYS {
             set(&mut t, k, self.values.get(k).map_or("", String::as_str));
         }
@@ -590,6 +596,14 @@ pub fn put_material(
                 .push(t);
         }
     }
+    // A grade is a key of version 3 (O49 question 12): an older file
+    // written with one says so.
+    if !draft.grade.trim().is_empty() {
+        let v = doc.get("version").and_then(Item::as_integer).unwrap_or(1);
+        if v < i64::from(ohl_sections::GRADE_VERSION) {
+            doc["version"] = toml_edit::value(i64::from(ohl_sections::GRADE_VERSION));
+        }
+    }
     Ok(())
 }
 
@@ -659,6 +673,26 @@ mod tests {
         [[material]]\nid = \"s\"\nelasticity = \"210 GPa\"\ndensity = \"7850 kg/m3\"\n\n\
         [[section]]\nid = \"A\"\nshape = \"equal_angle\"\nh = \"50 mm\" # leg\nt = \"5 mm\"\n\
         iy = \"11 cm4\"\n";
+
+    /// (O49 question 12) A material's grade typed: written, the file raised
+    /// to version 3 (the version that adds it), read back by the library;
+    /// cleared: the key removed (the version left as it is).
+    #[test]
+    fn a_materials_grade_is_typed() {
+        let mut doc: DocumentMut = FILE.parse().unwrap();
+        let mut d = MaterialDraft::read(&doc, "s").unwrap();
+        assert_eq!(d.grade, "");
+        d.grade = "S355J2".into();
+        put_material(&mut doc, Some("s"), &d).unwrap();
+        let text = doc.to_string();
+        assert!(text.contains("version = 3"), "{text}");
+        let lib = SectionLibrary::parse(&text).unwrap();
+        assert_eq!(lib.material("s").unwrap().grade.as_deref(), Some("S355J2"));
+        assert_eq!(MaterialDraft::read(&doc, "s").unwrap().grade, "S355J2");
+        d.grade = String::new();
+        put_material(&mut doc, Some("s"), &d).unwrap();
+        assert!(!doc.to_string().contains("grade"), "{doc}");
+    }
 
     /// A material typed: written over the file's (its comment kept),
     /// renamed (the sections and default_material naming it follow),
