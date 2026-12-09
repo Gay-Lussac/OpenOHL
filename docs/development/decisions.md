@@ -52,6 +52,17 @@ of Parts A, B and C).
     kind it takes with its assembly's ratings; edited there it is
     written to the string (line file unchanged: version 27's
     `ratings`).
+  - **The sheet bands' circuits** (fix round 6's question 1; roadmap
+    U17). *Built 2026-12-09:* the profile sheets' `sag` and `stringing`
+    bands key a section as the weather cases per circuit do
+    (`ohl_drawing::circuit_keys`, one rule for both): a branch without a
+    system of its own by its circuit's name; only sections with no
+    system on their whole conductor path are the earth wires (before,
+    every section without a system of its own).
+  - **The export's message** (fix round 6's question 4; roadmap U18).
+    *Built 2026-12-09:* File › Export › The line… names in its message
+    every section a solved weather case holds no wires for
+    (*; without their wires (not solved): weather case "…": S2*).
 
 ## 2026-12-09 (decided: the member sizer's questions 11 and 12 and stage 1c's question 6, each as recommended; O49)
 

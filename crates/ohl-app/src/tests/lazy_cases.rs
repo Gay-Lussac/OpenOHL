@@ -527,3 +527,26 @@ fn the_export_writes_every_weather_case_with_its_wires() {
         }
     }
 }
+
+/// The export's message names the sections a solved weather case holds
+/// no wires for (decided 2026-12-09, the help review's fix round 6,
+/// question 4): none on the example line, every section solving; a
+/// section that did not solve in a solved case named with its case; a
+/// case not solved yet is not named (the export waits for it).
+#[test]
+fn the_export_names_the_sections_that_did_not_solve() {
+    let mut m = synthetic_project("export-unsolved-named");
+    assert!(m.cases.iter().all(|c| c.ready && c.unsolved.is_empty()));
+    assert_eq!(crate::plugins::unsolved_sections_note(&m), "");
+    let name = m.cases[0].case.name.clone();
+    m.cases[0]
+        .unsolved
+        .push(("S2".into(), "did not converge".into()));
+    let note = crate::plugins::unsolved_sections_note(&m);
+    assert_eq!(
+        note,
+        format!("; without their wires (not solved): weather case \"{name}\": S2")
+    );
+    m.cases[0].ready = false;
+    assert_eq!(crate::plugins::unsolved_sections_note(&m), "");
+}

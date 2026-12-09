@@ -88,6 +88,9 @@ enum Job {
         model: Box<ohl_io::ExportModel>,
         options: ohl_io::Options,
         path: PathBuf,
+        /// What went out without its wires, for the message
+        /// ([`unsolved_sections_note`]).
+        note: String,
     },
     Import {
         format: String,
@@ -201,9 +204,11 @@ impl Worker {
                             model,
                             options,
                             path,
-                        } => {
-                            Reply::Exported(export(&mut registry, &format, &model, &options, &path))
-                        }
+                            note,
+                        } => Reply::Exported(
+                            export(&mut registry, &format, &model, &options, &path)
+                                .map(|done| done + &note),
+                        ),
                         Job::Import {
                             format,
                             path,
@@ -396,6 +401,28 @@ fn unsolved_cases(model: &crate::model::Model) -> Vec<String> {
         .filter(|c| !c.ready)
         .map(|c| format!("\"{}\"", c.case.name))
         .collect()
+}
+
+/// The sections a solved weather case of `model` holds no wires for (they
+/// did not solve in it), for the export's message: "" when every section
+/// solved, else "; without their wires (not solved): weather case "…":
+/// S1, S3; …" (decided 2026-12-09, the help review's fix round 6,
+/// question 4; before, the message said only that the file was written).
+pub(crate) fn unsolved_sections_note(model: &crate::model::Model) -> String {
+    let cases: Vec<String> = model
+        .cases
+        .iter()
+        .filter(|c| c.ready && !c.unsolved.is_empty())
+        .map(|c| {
+            let ids: Vec<&str> = c.unsolved.iter().map(|(id, _)| id.as_str()).collect();
+            format!("weather case \"{}\": {}", c.case.name, ids.join(", "))
+        })
+        .collect();
+    if cases.is_empty() {
+        String::new()
+    } else {
+        format!("; without their wires (not solved): {}", cases.join("; "))
+    }
 }
 
 /// What File › Export › The line… writes, in words (under its options):
@@ -1676,6 +1703,7 @@ impl Plugins {
                 model: Box::new(ohl_io::ExportModel::new(&model.line, &cases)),
                 options,
                 path,
+                note: unsolved_sections_note(model),
             }
         } else {
             Job::Import {
