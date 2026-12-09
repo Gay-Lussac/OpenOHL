@@ -974,6 +974,65 @@ fn string_limits_are_edited_in_the_strings_table() {
     assert_eq!((l.max_load, l.max_swing_across_deg), (None, Some(40.5)));
 }
 
+/// What a string's ratings are (decided 2026-12-09, the eighth round's
+/// question 5) in the Strings table: empty (not stated) on the synthetic
+/// line; typed in, applied to the stored and the resolved line; a word
+/// that is no kind refused; cleared again.
+#[test]
+fn string_ratings_are_edited_in_the_strings_table() {
+    use crate::tables::TableKind;
+    use ohl_structures::RatingKind;
+    let k = TableKind::Strings;
+    let model = synthetic_project("string-ratings-table");
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1500.0, 950.0))
+        .build_eframe(|_| App::with_model(model, None));
+    harness.run();
+    let ratings = |h: &mut Harness<'_, App>| {
+        let r = h.state_mut().ready().unwrap();
+        let stored = r.model.stored_line().unwrap().structure("T2").unwrap();
+        let resolved = r.model.line.structure("T2").unwrap();
+        let rows = k.rows(&r.model, r.case);
+        let row = rows.iter().find(|x| x.key == "T2\tS1").unwrap();
+        (
+            stored.string("S1").unwrap().ratings,
+            resolved.string("S1").unwrap().ratings,
+            row.cells[k.column("ratings")].clone(),
+        )
+    };
+    assert_eq!(ratings(&mut harness), (None, None, String::new()));
+    set_cell(&mut harness, k, "T2\tS1", "ratings", "design value");
+    apply_table(&mut harness, k, false).unwrap();
+    assert_eq!(
+        ratings(&mut harness),
+        (
+            Some(RatingKind::DesignValue),
+            Some(RatingKind::DesignValue),
+            "design value".into()
+        )
+    );
+    // No other string given one.
+    {
+        let r = harness.state_mut().ready().unwrap();
+        let given = r
+            .model
+            .stored_line()
+            .unwrap()
+            .structures
+            .iter()
+            .flat_map(|s| &s.strings)
+            .filter(|x| x.ratings.is_some())
+            .count();
+        assert_eq!(given, 1);
+    }
+    set_cell(&mut harness, k, "T2\tS1", "ratings", "ultimate");
+    assert!(apply_table(&mut harness, k, false).is_err());
+    harness.state_mut().ready().unwrap().tables.remove(&k);
+    set_cell(&mut harness, k, "T2\tS1", "ratings", "");
+    apply_table(&mut harness, k, false).unwrap();
+    assert_eq!(ratings(&mut harness), (None, None, String::new()));
+}
+
 /// The string window shows a string's limits (kept, not checked), each
 /// optional; given in the form, applied to the structure's string.
 #[test]

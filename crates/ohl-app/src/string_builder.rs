@@ -424,10 +424,10 @@ impl StringBuilder {
             .types
             .as_ref()
             .map(|(_, i)| i)
-            .ok_or("no string library")?;
+            .ok_or("no insulator assemblies")?;
         let was = library
             .get(&draft.id)
-            .ok_or_else(|| format!("{}: not in the string library", draft.id))?;
+            .ok_or_else(|| format!("{}: not among the insulator assemblies", draft.id))?;
         let mut a = was.clone();
         a.volumes = draft.volumes.clone();
         a.validate().map_err(|e| format!("{}: {e}", draft.id))?;
@@ -520,7 +520,7 @@ impl StringBuilder {
             let save = ui
                 .add_enabled(why.is_none(), egui::Button::new("Save to the library"))
                 .on_hover_text(
-                    "Writes the assembly's file in the string library (as the String shapes \
+                    "Writes the assembly's file among the insulator assemblies (as the String shapes \
                      table does): one change, undone with Undo. Every string with this label \
                      carries the shapes",
                 )
@@ -592,7 +592,9 @@ impl StringBuilder {
              approved yet.",
         );
         let Some((_, library)) = model.types.as_ref() else {
-            ui.label("No string library: open a project with structure types and assemblies.");
+            ui.label(
+                "No insulator assemblies: open a project with structure types and assemblies.",
+            );
             return;
         };
         ui.horizontal(|ui| {
@@ -624,7 +626,7 @@ impl StringBuilder {
         // An assembly picked from the list: its draft this frame.
         self.follow(model);
         let Some(length) = self.draft.as_ref().map(|d| d.length) else {
-            ui.label("The string library has no assembly: add one in the String library table.");
+            ui.label("No insulator assembly yet: add one in the Insulator assemblies table.");
             return;
         };
         let legs = self.draft.as_ref().is_some_and(|d| d.legs);
@@ -634,7 +636,7 @@ impl StringBuilder {
                 "String length {length:.3} m{}: positions from its top (0) to the wire point.",
                 if legs { ", each leg of a V" } else { "" }
             ),
-            "The length of the assembly's string (String library). A shape's position is its \
+            "The length of the assembly's string (Insulator assemblies table). A shape's position is its \
              centre along the string from the top: a fraction of the length (0 the top, 1 the \
              wire point) or metres. Two strings to one clamp: each leg carries the shapes.",
         );

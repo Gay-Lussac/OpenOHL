@@ -48,8 +48,8 @@ factor). A string's or post's ratings are either the **failing load**
 IEC 61109) — divided by \\( \gamma_M \\) as above — or a **design
 value** \\( N_{Rd} \\), already divided by the material factor, compared
 as given: \\( N_{lim} = N_{Rd} \\) (*From*: *string (design value)*).
-Stated in the insulator library, on a structure type's string or in the
-structure editor (*ratings are*); not stated: read as a failing load,
+Stated in the insulator library, on a structure type's string, in the
+structure editor (*ratings are*) or in OHL-Design's Strings table (*ratings*); not stated: read as a failing load,
 said once in the notes. A string taking ratings from both its own entry
 and its library entry is a design value only where every rating taken
 says so; one failing load among them makes all failing loads — the

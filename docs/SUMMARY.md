@@ -220,6 +220,7 @@
 # Glossary
 
 - [Glossary](user-guide/glossary.md)
+- [Windows by title](user-guide/windows-by-title.md)
 
 # Design
 

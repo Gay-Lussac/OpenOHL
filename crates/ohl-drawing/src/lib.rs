@@ -782,8 +782,8 @@ pub struct Stringing {
     pub from_structure: String,
     /// The structure at its end.
     pub to_structure: String,
-    /// Per circuit (its system's name; `None`: the earth wires): the
-    /// lowest and highest horizontal tension of its wires' spans, N per
+    /// Per circuit (its key, [`circuit_keys`]; `None`: the earth wires):
+    /// the lowest and highest horizontal tension of its wires' spans, N per
     /// subconductor.
     pub tensions: Vec<(Option<String>, f64, f64)>,
     /// The same per phase of each circuit (its phase label; the earth
@@ -794,8 +794,44 @@ pub struct Stringing {
     pub case: String,
 }
 
-/// The sag of one span along a route: per circuit (its system's name;
-/// `None`: the earth wires) the largest sag of its wires in the span and
+/// The circuit key of each section of `line`, by section id, as the
+/// sheets' sag and stringing bands and their weather cases per circuit
+/// take it: its system's name; a section without a system on a conductor
+/// path that has one (a branch jumpered to a circuit) its circuit's name,
+/// else the path's system; `None` for the earth wires — no system on
+/// their whole conductor path, as the electrical model takes them
+/// ([`Line::section_phases`]; a line whose systems do not resolve: every
+/// section without a system). Before (2026-12-09, the help review's
+/// fix round 9), the bands keyed every section without a system of its
+/// own as the earth wires.
+pub fn circuit_keys(line: &Line) -> std::collections::HashMap<String, Option<String>> {
+    let phases = line.section_phases().unwrap_or_default();
+    line.sections
+        .iter()
+        .map(|s| {
+            let key = match &s.system {
+                Some(system) => Some(system.clone()),
+                None => phases
+                    .get(&s.id)
+                    .copied()
+                    .flatten()
+                    .and_then(|(k, _)| line.systems.get(k))
+                    .map(|system| {
+                        if s.circuit_name.is_empty() {
+                            system.id.clone()
+                        } else {
+                            s.circuit_name.clone()
+                        }
+                    }),
+            };
+            (s.id.clone(), key)
+        })
+        .collect()
+}
+
+/// The sag of one span along a route: per circuit (its system's name, or
+/// a branch's circuit: [`circuit_keys`]; `None`: the earth wires) the
+/// largest sag of its wires in the span and
 /// where its lowest wire is at mid-span, in the cases the wires are drawn.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct SpanSag {
@@ -1558,12 +1594,13 @@ impl RouteDrawing {
 
     /// Gives it the sag of each span of `line` along the route, from its
     /// sections `shapes` (in the cases they are drawn in): per span
-    /// between two structures of the route and circuit (the earth wires
-    /// apart), the largest sag of the circuit's wires there
-    /// ([`ohl_line::solve::SpanShape::sag`]) and the lowest of their
-    /// mid-span points. Spans whose ends are not both on the route are
-    /// left out.
+    /// between two structures of the route and circuit (by
+    /// [`circuit_keys`]: the earth wires apart), the largest sag of the
+    /// circuit's wires there ([`ohl_line::solve::SpanShape::sag`]) and the
+    /// lowest of their mid-span points. Spans whose ends are not both on
+    /// the route are left out.
     pub fn set_sags(&mut self, line: &Line, shapes: &[SectionShape]) {
+        let keys = circuit_keys(line);
         let station: std::collections::HashMap<&str, f64> = self
             .structures
             .iter()
@@ -1606,7 +1643,7 @@ impl RouteDrawing {
                         out.len() - 1
                     }
                 };
-                let circuit = section.system.clone();
+                let circuit = keys.get(&section.id).cloned().flatten();
                 let sags = &mut out[k].sags;
                 match sags.iter_mut().find(|x| x.0 == circuit) {
                     Some(x) => {
@@ -1631,9 +1668,11 @@ impl RouteDrawing {
     /// Gives it the stringing tension of each tension section of `line`
     /// along the route, from its sections `shapes` solved in weather case
     /// `case` (the stringing case): per stretch between a section's end
-    /// structures, each circuit's conductors and the earth wires, the
-    /// lowest and highest horizontal tension of their spans.
+    /// structures, each circuit's conductors and the earth wires (by
+    /// [`circuit_keys`]), the lowest and highest horizontal tension of
+    /// their spans.
     pub fn set_stringing(&mut self, line: &Line, shapes: &[SectionShape], case: &str) {
+        let keys = circuit_keys(line);
         let station = |id: &str| {
             self.structures
                 .iter()
@@ -1667,7 +1706,7 @@ impl RouteDrawing {
             if !lo.is_finite() || to - from < 1e-6 {
                 continue;
             }
-            let circuit = section.system.clone();
+            let circuit = keys.get(&section.id).cloned().flatten();
             let k = match out
                 .iter()
                 .position(|s| (s.from - from).abs() < 1e-6 && (s.to - to).abs() < 1e-6)

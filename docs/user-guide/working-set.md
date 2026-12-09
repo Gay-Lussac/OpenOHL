@@ -1,9 +1,9 @@
 # Working sets on a network
 
-*Built 2026-11-19 (country server, phase 6); in active development, not
+*Built 2026-11-19 (a network's server, phase 6); in active development, not
 approved yet.*
 
-A country server keeps every line of a network in one database
+A network's server keeps every line of a network in one database
 ([server mode](server.md#a-networks-server-in-active-development)). In
 OHL-Design you do not open a whole network: you pick a **working set** —
 what you work on — and the rest around it is drawn as **context**,

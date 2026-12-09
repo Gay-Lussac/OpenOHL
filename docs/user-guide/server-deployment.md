@@ -1,7 +1,7 @@
 # Deploying a network's server
 
 *Built 2026-11-20 (ADR-0013, phase 13), in active development, not
-approved yet.* How a country server — PostgreSQL with PostGIS, the
+approved yet.* How a network's server — PostgreSQL with PostGIS, the
 network's server (`ohl network serve`) and its backups — is run for real
 use. Its admins run it from [OHL-Server](ohl-server.md), the admin app,
 connected to the server (the server never needs the app to run). **Nothing here is needed for the desktop applications**, nor for a

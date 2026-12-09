@@ -675,42 +675,16 @@ fn preview_of(input: &Input) -> Result<Preview, String> {
 }
 
 /// The key of each section's circuit for [`crate::sheet_ui::CircuitCases`],
-/// by section id (the conductor paths worked out once): its system's
-/// name; a section without a system on
-/// a conductor path that has one (a branch jumpered to a circuit) its
-/// circuit's name (else the path's system); "" for the earth wires — no
-/// system on their whole conductor path, as the electrical model takes
-/// them ([`ohl_line::Line::section_phases`]; a line whose systems do not
-/// resolve: every section without a system). Before (help review fix
-/// round 4, Q3), every section without a system was keyed as the earth
-/// wires.
+/// by section id: [`ohl_drawing::circuit_keys`] (its system's name; a
+/// branch's circuit name, else its conductor path's system), "" for the
+/// earth wires — the same keys as the sheets' sag and stringing bands
+/// (2026-12-09). Before (help review fix round 4, Q3), every section
+/// without a system was keyed as the earth wires.
 pub fn circuit_keys(line: &ohl_line::Line) -> std::collections::BTreeMap<String, String> {
-    let phases = line.section_phases().unwrap_or_default();
-    line.sections
-        .iter()
-        .map(|s| (s.id.clone(), key_on_path(line, s, &phases)))
+    ohl_drawing::circuit_keys(line)
+        .into_iter()
+        .map(|(id, key)| (id, key.unwrap_or_default()))
         .collect()
-}
-
-/// A section's key ([`circuit_keys`]), the conductor paths' phases worked out.
-fn key_on_path(
-    line: &ohl_line::Line,
-    section: &ohl_line::Section,
-    phases: &std::collections::BTreeMap<String, Option<(usize, usize)>>,
-) -> String {
-    if let Some(system) = &section.system {
-        return system.clone();
-    }
-    let path_system = phases
-        .get(&section.id)
-        .copied()
-        .flatten()
-        .and_then(|(k, _)| line.systems.get(k));
-    match path_system {
-        None => String::new(),
-        Some(_) if !section.circuit_name.is_empty() => section.circuit_name.clone(),
-        Some(system) => system.id.clone(),
-    }
 }
 
 /// The weather cases the sheets draw and take the stringing tension

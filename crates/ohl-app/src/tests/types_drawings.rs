@@ -1175,6 +1175,34 @@ fn each_circuit_is_drawn_in_its_own_weather_case() {
     let (case, stringing) = input.stringing.as_ref().unwrap();
     assert_eq!(case, &other.case.name);
     assert_eq!(stringing.len(), earth.len());
+    // The sheet's sag and stringing bands key the branch the same
+    // (2026-12-09; before, by its system: none, so "earth wires"); the
+    // branch runs along the other route: every route drawn.
+    let all = crate::drawings::DrawingsWindow {
+        route: None,
+        ..w.clone()
+    };
+    let input_all = crate::drawings::Input::new(&m, 0, &all).unwrap();
+    let (mut sag_keys, mut tension_keys) = (Vec::new(), Vec::new());
+    for route in &input_all.routes {
+        let d = input_all.drawing(route).unwrap();
+        sag_keys.extend(
+            d.sags
+                .iter()
+                .flat_map(|s| s.sags.iter().map(|x| x.0.clone())),
+        );
+        tension_keys.extend(
+            d.stringing
+                .iter()
+                .flat_map(|s| s.tensions.iter().map(|x| x.0.clone())),
+        );
+    }
+    assert!(sag_keys.contains(&Some("Branch".into())), "{sag_keys:?}");
+    assert!(
+        tension_keys.contains(&Some("Branch".into())),
+        "{tension_keys:?}"
+    );
+    assert!(!sag_keys.contains(&None) && !tension_keys.contains(&None));
     // No such case: refused, named.
     w.sheet.circuit_cases.get_mut(&key).unwrap().drawn = Some("no such case".into());
     let e = crate::drawings::Input::new(&m, 0, &w).err().unwrap();

@@ -28,7 +28,7 @@ going slack (uplift).*
 *The window as it opens (Setup tab), on the synthetic example line.*
 
 **What it needs:** the strings' limits (Strings table: max load, max
-swing, max across, max along; or the string library's), the weather
+swing, max across, max along; or the insulator assemblies'), the weather
 cases the rules name. A string without a maximum load is not checked for
 its load, one without swing limits not for its own swing — the notes
 count them.
@@ -140,7 +140,9 @@ results are marked *out of date* when the line changes
   **failing loads** (the specified mechanical failing load of the data
   sheet: divided by the rule's strength factor) or **design values**
   (already divided by γM: compared as given). Say which with **ratings
-  are** — in the insulator library (the *ratings* column), on a
+  are** — in the insulator library (the Insulator assemblies table's
+  *ratings* column), on a line's string (OHL-Design's [Strings
+  table](tables.md#the-strings-table), *ratings*, 2026-12-09), on a
   structure type's string (OHL-Structure's Strings table) or in
   OHL-Design's structure editor. Ratings stated as neither are read as
   failing loads, said once in the notes. A string combining ratings of

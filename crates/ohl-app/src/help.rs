@@ -107,17 +107,7 @@ impl Page {
     /// The file to open: the built book's page, else its Markdown source;
     /// `None` when neither is on this computer.
     pub fn file(self) -> Option<PathBuf> {
-        let books = ["target/book", "book"];
-        for page in self.candidates() {
-            for b in books {
-                if let Some(p) = shipped(&format!("{b}/{page}.html")) {
-                    return Some(p);
-                }
-            }
-        }
-        self.candidates()
-            .iter()
-            .find_map(|page| shipped(&format!("docs/{page}.md")))
+        page_file(self.candidates(), shipped).map(|(p, _)| p)
     }
 }
 
@@ -184,17 +174,39 @@ pub fn open_url(url: &str) -> Result<(), String> {
 /// Markdown source (the section's heading then to look for). What was
 /// opened, or why not.
 pub fn open_section(page: &str, anchor: &str) -> Result<String, String> {
-    for b in ["target/book", "book"] {
-        if let Some(p) = shipped(&format!("{b}/{page}.html")) {
+    match page_file(&[page], shipped) {
+        Some((p, true)) => {
             let url = format!("file://{}#{anchor}", p.display());
             open(Path::new(&url))?;
-            return Ok(url);
+            Ok(url)
+        }
+        Some((p, false)) => {
+            open(&p)?;
+            Ok(format!("{} (section {anchor})", p.display()))
+        }
+        None => Err(format!("the manual is not on this computer ({page})")),
+    }
+}
+
+/// The first of `pages` (paths in the book without extension, e.g.
+/// `user-guide/analyses`) found by `find` (a path of the source tree → the
+/// file, [`shipped`]): in the built book (`target/book` or `book`, `.html`;
+/// `true`), else — only where no candidate is in a built book — its
+/// Markdown source (`docs/…md`, `false`; a build from the sources). The
+/// applications ship the book without the sources (2026-12-09), so the
+/// sources are read only where the book is missing.
+fn page_file(pages: &[&str], find: impl Fn(&str) -> Option<PathBuf>) -> Option<(PathBuf, bool)> {
+    for page in pages {
+        for b in ["target/book", "book"] {
+            if let Some(p) = find(&format!("{b}/{page}.html")) {
+                return Some((p, true));
+            }
         }
     }
-    let p = shipped(&format!("docs/{page}.md"))
-        .ok_or_else(|| format!("the manual is not on this computer ({page})"))?;
-    open(&p)?;
-    Ok(format!("{} (section {anchor})", p.display()))
+    pages
+        .iter()
+        .find_map(|page| find(&format!("docs/{page}.md")))
+        .map(|p| (p, false))
 }
 
 /// A window's or a page's **`title`: user guide ↗** (the help pages'
@@ -309,5 +321,44 @@ mod tests {
         }
         assert!(shipped("docs/tutorial/index.md").is_some());
         assert!(shipped("examples/starter/README.md").is_some());
+    }
+
+    /// The built book first; the Markdown sources only where the book is
+    /// missing (a build from the sources); the shipped layout — the book
+    /// without the sources (2026-12-09) — opens the book; neither: none.
+    #[test]
+    fn the_book_first_the_sources_only_without_it() {
+        let dir = std::env::temp_dir().join(format!("ohl-help-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let put = |rel: &str| {
+            let p = dir.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, "x").unwrap();
+        };
+        let find = |rel: &str| Some(dir.join(rel)).filter(|p| p.exists());
+        let pages = ["user-guide/desktop-app", "introduction"];
+        assert_eq!(page_file(&pages, find), None);
+        // A build from the sources: the Markdown.
+        put("docs/introduction.md");
+        put("docs/user-guide/desktop-app.md");
+        assert_eq!(
+            page_file(&pages, find),
+            Some((dir.join("docs/user-guide/desktop-app.md"), false))
+        );
+        // The book built beside them: the book's page, even a later
+        // candidate's before the first one's source.
+        put("book/introduction.html");
+        assert_eq!(
+            page_file(&pages, find),
+            Some((dir.join("book/introduction.html"), true))
+        );
+        // As shipped: the book alone.
+        std::fs::remove_dir_all(dir.join("docs")).unwrap();
+        put("book/user-guide/desktop-app.html");
+        assert_eq!(
+            page_file(&pages, find),
+            Some((dir.join("book/user-guide/desktop-app.html"), true))
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

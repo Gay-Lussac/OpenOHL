@@ -8,6 +8,86 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-09 (decided and built: the ninth round of follow-ups; U19, U21, U17, U18, O17)
+
+- **Decision (2026-12-09):** "Unless it's very critical go ahead with
+  recommendations" — the standing direction (given 2026-11-18, renewed
+  2026-12-06), applied to the follow-ups left by the help review's
+  rounds and the plugin set, each as recommended:
+  - **The applications' size** (roadmap U21; asked 2026-12-08 whether
+    the 350 MB application holds the book). *Built 2026-12-09:* the
+    macOS bundles no longer carry the manual's Markdown sources beside
+    the built book (43 MB each; the programs read them only where the
+    book is missing — a build from the sources —, the lookup kept and
+    tested: `help::page_file`); the shipped book leaves out the parts
+    Design and Development (the design goals, architecture, roadmap,
+    ADRs, decision log and developers' pages): a shipped page's link
+    into them, or out of `docs/`, goes to the page in the public
+    repository, and the introduction says so (`tools/shipped_book.py`,
+    checked in the full check by `--check`: every link of a shipped page
+    resolves in the shipped book); its PNGs recompressed losslessly at
+    packaging time only (the same pixels, checked image by image; the
+    repository's images unchanged); the programs stripped of their
+    symbol tables (`strip -x`; a panic's backtrace then names no
+    functions). The Windows and Linux release workflow does the same
+    (Linux stripped; Windows' debug information is apart already).
+    Measured on this Mac (arm64, the same build): the disk image
+    292.7 → 183.9 MB (OHL-Design.app installed 339 → 241 MB).
+  - **Help review questions 38–42** (roadmap U19). 38: the buckling
+    factor's hover in OHL-Structure's Inspector and Members table says
+    "unticked: the buckling lengths from what braces the member", naming
+    the theory's section (before, "unticked: 1"; no calculation change).
+    39: one name, **Insulator assemblies** — Line › Structures ›
+    *Insulator assemblies library* (before *Insulators library*) and
+    *Insulator assemblies table* (before *String library table*), the
+    buttons, hovers and messages naming them so, each page linking the
+    other. 40: "a network's server" in the user guide ("country server"
+    stays in the design documents and the glossary's pointer). 41: the
+    wire clearances' window is titled **Wire clearances** (before
+    *Clearances*; its pictures still show the old title). 42: kept.
+  - **The Strings table's ratings** (the eighth round's question 5).
+    *Built 2026-12-09:* OHL-Design's Strings table has a **Ratings**
+    column — failing load or design value, empty not stated (read as
+    failing loads); a string's own kind as stated, else, dimmed, the
+    kind it takes with its assembly's ratings; edited there it is
+    written to the string (line file unchanged: version 27's
+    `ratings`).
+  - **The sheet bands' circuits** (fix round 6's question 1; roadmap
+    U17). *Built 2026-12-09:* the profile sheets' `sag` and `stringing`
+    bands key a section as the weather cases per circuit do
+    (`ohl_drawing::circuit_keys`, one rule for both): a branch without a
+    system of its own by its circuit's name; only sections with no
+    system on their whole conductor path are the earth wires (before,
+    every section without a system of its own).
+  - **The export's message** (fix round 6's question 4; roadmap U18).
+    *Built 2026-12-09:* File › Export › The line… names in its message
+    every section a solved weather case holds no wires for
+    (*; without their wires (not solved): weather case "…": S2*).
+  - **The command line's offline bundle** (the plugin set's question 1;
+    roadmap O17). *Built 2026-12-09:* `ohl network offline-bundle`
+    records in the offline working set the installed plugins its plugin
+    set requires before writing the bundle, as OHL-Design does (the
+    user's plugin folder and the folders added in the plugin manager,
+    without those turned off, with a problem or not allowed to run);
+    before, it recorded nothing and the file had to be opened in
+    OHL-Design once.
+  - **Windows by title** (the help review's gap M1-b; roadmap U19).
+    *Built 2026-12-09:* the manual's page [Windows by
+    title](../user-guide/windows-by-title.md) — every window of the
+    three applications by its title, its menu path and its section —
+    made from the help review's coverage tables by
+    `tools/windows_index.py`, the full check saying when it is not
+    current.
+  - **The pictures** of the Import LAS/LAZ window (its *Convert* tick
+    gone 2026-12-08) and of the As-built wires window (its *4 Time of
+    scan*), taken again (the eighth round's question 7; roadmap U19).
+  - **Found done already** (rounds 3–8): the measuring tool's *here*
+    values from the checks' ground and the solved radius and the thermal
+    clearance window naming its ground (2026-12-07, U16); a conductor
+    without a system keyed by its circuit in the per-circuit grid
+    (2026-12-08, U17); the LandXML `CoordinateSystem` read on import
+    (2026-12-08, U16). Not built: the geoid download (it needs a yes).
+
 ## 2026-12-09 (decided: the member sizer's questions 11 and 12 and stage 1c's question 6, each as recommended; O49)
 
 - **Decision (2026-12-09):** "Unless it's very critical go ahead with

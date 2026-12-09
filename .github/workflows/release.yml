@@ -161,9 +161,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p "$STAGE/docs"
+          mkdir -p "$STAGE"
           for b in ohl-design ohl-structure ohl; do
             cp "target/release/$b${{ matrix.exe }}" "$STAGE/"
+            # The symbol tables out (2026-12-09, the size; on Windows the
+            # debug information is in a separate file, not shipped).
+            if [ "${{ runner.os }}" = "Linux" ]; then strip "$STAGE/$b"; fi
           done
           cp LICENSE README.md "$STAGE/"
           cp -r examples libraries "$STAGE/"
@@ -175,10 +178,15 @@ jobs:
             cp "plugins/codes/$p/ohl-plugin.toml" "$STAGE/plugins/codes/$p/"
             cp "plugins/codes/$p/$entry" "$STAGE/plugins/codes/$p/$entry"
           done
-          cp -r docs/user-guide docs/tutorial docs/theory docs/images "$STAGE/docs/"
           # The manual as the applications open it (Help, the windows'
-          # user guide buttons): the book built, offline.
-          mdbook build -d "$STAGE/book"
+          # user guide buttons): the book built, offline, from the sources
+          # as shipped (2026-12-09: without the parts Design and
+          # Development, linked in the public repository; the PNGs
+          # recompressed losslessly). Its Markdown sources are not shipped:
+          # the programs read them only where the book is missing.
+          py=$(command -v python3 || command -v python)
+          "$py" -I tools/shipped_book.py booksrc --png
+          mdbook build booksrc -d "../$STAGE/book"
           mkdir -p upload
           if [ "${{ runner.os }}" = "Windows" ]; then
             7z a "upload/$STAGE.zip" "$STAGE" > /dev/null

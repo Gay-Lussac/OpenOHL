@@ -141,7 +141,7 @@ clearances](terrain.md#internal-clearance-rules-internal_rule), 2026-10-25) and 
 ### A preset's weather cases
 
 When a preset is applied in the desktop application — the **Preset** (a dropdown) of
-the rule tables (the Clearances window, the Vertical and Radial clearance
+the rule tables (the Wire clearances window, the Vertical and Radial clearance
 windows, Wire tensions, String checks, Internal clearances), the vegetation panel — its weather cases are
 matched to the project's **by weather first, then by name** (the
 rule decided 2026-10-21):

@@ -106,7 +106,7 @@ length — before stringing; once strung it hangs where the solve puts it.*
 |---|---|---|---|---|
 | **User guide ↗**, **Strings** (?) | — | — | — | This section; the (?) says what a string is. |
 | **string** and **×** | — | its label (`S…`); its length shown beside it | unique on the structure | Its label; **×** takes the string away with the wire point it makes (and what hangs from that). |
-| **library label** (a project with a string library) | — | its entry, else *(given here)* | the string library's assemblies (Line › Structures › String library) | Its length, weight, wind area and stiffness are taken from the assembly; a tension assembly makes a strain clamp. *(given here)*: its own values (a library label given to it when applied). |
+| **library label** (a project with insulator assemblies) | — | its entry, else *(given here)* | the insulator assemblies (Line › Structures › Insulator assemblies table) | Its length, weight, wind area and stiffness are taken from the assembly; a tension assembly makes a strain clamp. *(given here)*: its own values (a library label given to it when applied). |
 | **description** | — | empty | free text | Shown in Properties and the Strings table. |
 | **hangs from** (?) (a post: **stands on**) | — | the point clicked | the structure's attachment points and new points; the bottom of another string | Choosing another keeps its length and angles: its wire point, and what hangs below it, moves along. |
 | **ends at** (?) | — | its own wire point | its own; another wire point of the structure | Ending where one string ends already makes two strings to one wire point (a V: both keep their lengths, the point where they meet moves); refused, with the reason, where the legs cannot meet. |
