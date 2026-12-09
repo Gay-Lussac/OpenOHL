@@ -722,7 +722,7 @@ mod tests {
             }]
         );
         let off: std::collections::BTreeSet<String> = ["hello-wasm".to_owned()].into();
-        assert!(installed_plugins_in(&[a.clone()], &off).is_empty());
+        assert!(installed_plugins_in(std::slice::from_ref(&a), &off).is_empty());
         std::fs::remove_dir_all(&a).unwrap();
         put(&a.join("hello-wasm"), false);
         assert!(installed_plugins_in(&[a], &none).is_empty());
