@@ -8839,7 +8839,13 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
   written only where given, no effect on Lay out joints; Create the
   members from the outline takes them where its settings give none (the
   command line and the window's family win), said; the Detailing
-  practice window's section 6, Member sizing.
+  practice window's section 6, Member sizing. **Stage 1c's question 6
+  built 2026-12-09**: structsize-002's second plate no longer overlaps
+  the end's bolt holes (the joint checks said "does not fit as given"):
+  structsize-003's geometry (the end stopping 150 mm short, the plates'
+  outlines, the second plate's own bolts at 60 and 100 mm), both cases'
+  plate planes on the end's leg as the program seats it; no expected
+  value changes.
 - [ ] Stage 3 (M): the joint layout's "bigger member" option calling the
   sizer for the member (one group, its joint's members' fit as the
   target). Part B of the goal.

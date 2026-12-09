@@ -35,7 +35,19 @@ of Parts A, B and C).
     additive; the sizer steps across the variants in one ordered list,
     each section with its own strength.
   - **Stage 1c question 6 — yes:** fix the validation case
-    structsize-002's geometry.
+    structsize-002's geometry. **Built 2026-12-09**: the joint checks of
+    the old geometry said "does not fit as given" for the second plate's
+    own bolts — D1's steel ran to the work point and G1b's own bolts, 20
+    and 60 mm from it, overlapped D1's bolt holes in G1 (6 and 13 mm
+    apart, holes 17.5 mm) and lay outside G1b's packing, and neither plate
+    had an outline. Now structsize-003's geometry: D1's steel stops 150 mm
+    short (its two bolts on a 45 mm gauge), the plates' outlines given
+    with room for the code's distances, G1b's own bolts at 60 and 100 mm,
+    and both plates' planes on D1's leg as the program seats it (G1 on
+    the face its bolts come from, G1b 8 mm further on its other face; in
+    structsize-003 too, where they lay 22.8 mm off the leg). The joint
+    checks now fit (G1b's bolts 7.5 kN each, usage 37.5 %), no clash, and
+    every expected value of structsize-002 to -005 is unchanged.
 
 ## 2026-12-08 (decided: the joint layout's open question 65, as recommended; L34)
 
