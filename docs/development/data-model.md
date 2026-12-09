@@ -2633,7 +2633,9 @@ inclination` and `member_law` (`ohl_sections::wind::INCLINATION_VERSION`,
 gives one of them. Version 3 (2026-12-09, O49 question 12) adds a
 material's `grade` (`ohl_sections::GRADE_VERSION`, `Material::grade`):
 the steel grade it is one thickness variant of; a file giving one says 3
-(an older program refuses the key). Full reference:
+(an older program refuses the key). The library editor's material form
+writes it (`ohl_structure_edit::section_library::MaterialDraft::grade`,
+2026-12-09; a file below 3 raised to 3 when a grade is written). Full reference:
 [Cross-section library](../user-guide/section-library.md).
 
 | Field (TOML key) | Type | Unit | Meaning |

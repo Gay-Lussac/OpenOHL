@@ -119,6 +119,7 @@ mod leg_roll_tests;
 pub mod leg_splices;
 #[cfg(test)]
 mod leg_splices_tests;
+pub mod level_four;
 #[cfg(test)]
 mod level_near_tests;
 #[cfg(test)]

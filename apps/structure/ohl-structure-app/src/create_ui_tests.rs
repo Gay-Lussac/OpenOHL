@@ -215,6 +215,61 @@ fn the_members_are_created_in_one_undo_step() {
     std::fs::remove_dir_all(dir).ok();
 }
 
+/// Section 5 (O49 stage 4): created, laid out and looped in one run; the
+/// rounds reported, the best round applied as one undo step.
+#[test]
+fn level_2_to_4_in_one_run_and_one_undo_step() {
+    let (mut h, dir) = open("create-window-l4");
+    let before = h.state().file.as_ref().unwrap().text();
+    h.state_mut().open_create_window();
+    h.run_steps(2);
+    h.get_by_label("5. Level 2 to 4: lay out the joints too")
+        .click();
+    h.run_steps(2);
+    h.get_by_label("Lay out the joints too (level 2 to 4)")
+        .click();
+    h.run_steps(2);
+    assert!(h.state().create_window.as_ref().unwrap().to_level_4);
+    h.get_by_label("Create and lay out the joints").click();
+    h.run_steps(2);
+    for _ in 0..4800 {
+        h.step();
+        let w = h.state().create_window.as_ref().unwrap();
+        assert!(w.error.is_none(), "{:?}", w.error);
+        if w.level4.is_some() {
+            h.run_steps(2);
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    {
+        let w = h.state().create_window.as_ref().unwrap();
+        let r = &w.level4.as_ref().expect("no level 2 to 4 answer").run;
+        assert!(!r.rounds.is_empty(), "{r:?}");
+        let best = &r.rounds[r.best];
+        assert!(r.rounds.iter().all(|x| x.whole <= best.whole));
+        assert!(!r.ended.is_empty());
+    }
+    h.event(eframe::egui::Event::PointerMoved(eframe::egui::pos2(
+        1290.0, 890.0,
+    )));
+    crate::tool_window_tests::window_shot(&mut h, CREATE_TITLE, "outline-members-level4");
+    assert_eq!(h.state().file.as_ref().unwrap().text(), before);
+    h.get_by_label("Apply (the best round)").click();
+    h.run_steps(2);
+    let f = h.state().file.as_ref().unwrap();
+    assert_ne!(f.text(), before);
+    assert!(
+        f.undo_name()
+            .unwrap()
+            .starts_with("Create the members and lay out the joints")
+    );
+    assert!(f.structure().detail().is_design());
+    h.state_mut().file.as_mut().unwrap().undo();
+    assert_eq!(h.state().file.as_ref().unwrap().text(), before);
+    std::fs::remove_dir_all(dir).ok();
+}
+
 #[test]
 fn escape_closes_the_create_window_and_changes_nothing() {
     let (mut h, dir) = open("create-escape");

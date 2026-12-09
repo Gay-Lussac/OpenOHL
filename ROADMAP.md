@@ -9173,7 +9173,11 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
   written only where given, no effect on Lay out joints; Create the
   members from the outline takes them where its settings give none (the
   command line and the window's family win), said; the Detailing
-  practice window's section 6, Member sizing. **Stage 1c's question 6
+  practice window's section 6, Member sizing. **The two gaps built
+  2026-12-09** (Decision (2026-12-09), as recommended): the window's
+  *Splice proposed legs: longest piece* (ticked, it wins over the
+  practice's value) and the section library editor's **grade** field
+  (writing one raises the file to version 3). **Stage 1c's question 6
   built 2026-12-09**: structsize-002's second plate no longer overlaps
   the end's bolt holes (the joint checks said "does not fit as given"):
   structsize-003's geometry (the end stopping 150 mm short, the plates'
@@ -9188,13 +9192,23 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
   files byte for byte as before); variants a, b, c 3 to 5 % heavier (the
   three largest towers 4 to 11 % heavier by their first choice, the
   others the same), and in a one tower whose first sections no longer
-  solve (refused, said). **Open question 17**:
-  why the created members' first choice gets heavier with one family
-  per grade on three towers (the lightest passing section of a larger
-  list cannot be heavier for the same forces: the first-order forces or
-  the "started heavier" steps differ) — *recommended: trace it on one
-  tower before a utility's library is given grades; until then `grade`
-  is left to the library (the program adds none).*
+  solve (refused, said). **Question 17, answered** (Decision
+  (2026-12-09): "Unless it's very critical go ahead with
+  recommendations" — trace it, fix it if a fault): **built 2026-12-09**
+  ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/member-sizing.md#the-release-and-the-same-profile-twice-o49-question-17)):
+  traced to the take-back — groups taken back together for a buckling
+  mode they did not take part in stayed at their first choice, the
+  family's heaviest angle — and to the same profile listed twice in one
+  family; fixed by the **release** (the groups taken back tried lighter
+  again, all, then by halves; `--no-release` leaves it out) and by
+  keeping one of two equal profiles (the higher yield strength). Measured:
+  the sized real towers 5.8 % lighter, the created members 29 to 36 %
+  lighter, all passing as before. **Open question 19**: one tower's
+  created members with their groups kept still do not solve (12 heavier
+  starts, the buckling mode moving between joints held in one plane) —
+  *recommended: start the groups at every joint the mode moved most
+  heavier at once (not only the named members' groups), measured; until
+  then refused, said.*
 - [x] Stage 3 (M): the joint layout's "bigger member" option calling the
   sizer for the member (one group, its joint's members' fit as the
   target). Part B of the goal. **Built 2026-12-09, in active development,
@@ -9212,16 +9226,22 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
   byte as before; on, 29 groups bigger (+2.0 t), 88 more ends (+0.6 %),
   **no joint more whole** (none gained, none lost), processor time +43 %,
   and on one tower four joints with clashes the weighing missed (they
-  show only in the count after writing). **Open question 18**: weigh
-  with the count after writing (the honest count) and over every joint
-  a changed member reaches, then measure again — *recommended: yes, as
-  part of part C (the loop needs the same weighing); the option stays
-  off until it gains whole joints within a tenth of the time.*
-- [ ] Stage 4 (L): sizing with the joint layout in the loop (each round's
+  show only in the count after writing). **Question 18, answered**
+  (Decision (2026-12-09), as recommended): the weighing takes the look at
+  each joint as written, on the file before and after, over every joint a
+  changed member reaches — **built 2026-12-09**; not yet measured again
+  (the option stays off until it gains whole joints with no loss within a
+  tenth of the time).
+- [x] Stage 4 (L): sizing with the joint layout in the loop (each round's
   choice laid out, the joints left fed back as limits); then one run from
-  level 2 to level 4. Part C of the goal.
-  **Plan for part C (stage 4), 2026-12-09 — not built, questions
-  open.** One run from a level 2 outline to level 4: (1) Create the
+  level 2 to level 4. Part C of the goal. **Built 2026-12-09, in active
+  development, not approved yet** (`ohl-structure-size --to-level-4`;
+  section 5 of Create the members from the outline;
+  [theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/member-sizing.md#from-level-2-to-level-4-o49-stage-4)),
+  questions 13 to 16 answered as recommended (below). Not yet measured
+  on the private towers (the next step: a run from their outlines to
+  level 4: joints whole, steel, rounds, time).
+  **Plan for part C (stage 4), 2026-12-09** (built as answered below). One run from a level 2 outline to level 4: (1) Create the
   members from the outline (stage 2, the detailing practice's longest
   piece and steel per class); (2) Lay out joints on the result with the
   bigger member on (stage 3); (3) **the loop**: the joints left not whole
@@ -9238,7 +9258,10 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
   time; per group its section from the outline to the end with why.
   Measured on the eight private towers (variants a, b, c): mass, joints
   whole, CPU, all passing, against stage 2 + Lay out joints run by hand.
-  Questions (each with a recommendation):
+  Questions 13 to 16, **answered** — Decision (2026-12-09): "Unless it's
+  very critical go ahead with recommendations": each as recommended,
+  built the same day (the floors per member's least leg width only; the
+  bolts the layout used are the layout's own, one bolt size per joint):
   13. **Where the loop lives**: a new command (`ohl-structure-size
      --to-level-4`) and a window step after Create the members, or inside
      Lay out joints? *Recommended: a sizer command and a step of the

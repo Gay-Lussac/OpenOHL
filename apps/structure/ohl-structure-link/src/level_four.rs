@@ -1,0 +1,561 @@
+// This file is part of OpenOHL. Copyright (C) 2026 the OpenOHL contributors.
+// SPDX-License-Identifier: AGPL-3.0-or-later (GNU Affero General Public
+// License v3.0 or later); see the LICENSE file or https://www.gnu.org/licenses/.
+
+//! **From level 2 to level 4 in one run** (roadmap O49 stage 4, part C of
+//! "level 2 to level 4 automatically"; the decision of 2026-12-09,
+//! questions 13–16; built, in active development, not approved yet).
+//!
+//! One run of the member sizer with Lay out joints in the loop:
+//!
+//! 1. **Level 3**: an outline's members created ([`crate::outline_members`],
+//!    stage 2: the first choice, the groups proposed, the sizer from that
+//!    start), or — every member with a section already — the members sized
+//!    ([`crate::sizing`], stage 1); every change taken.
+//! 2. **Level 4**: Lay out joints on that file ([`crate::lay_out_loads`],
+//!    the layout's own settings, as the window or the command line gives
+//!    them; Lay out joints itself unchanged).
+//! 3. **The loop**: each joint left not whole asks room — the member its
+//!    ends bolt onto (its host: the member at the joint with the widest
+//!    leg, not one of the ends left; [`crate::bigger_members`]) gets a
+//!    **floor**, its least leg width, one millimetre wider than its legs
+//!    now (the next wider legs of its family). The floors are kept for the
+//!    rest of the run only (question 14: no file format change; the report
+//!    lists them) and only ever rise. The members are sized again (stage 1
+//!    on the level 3 file, every group as usual, the groups with a floor
+//!    only from sections with legs at least that wide:
+//!    [`crate::sizing::Settings::floors`]), then the joints laid out again
+//!    on the new level 3 file. Until every joint is whole, no new floor is
+//!    asked, no group changes, the most rounds ([`DEFAULT_ROUNDS`]) or the
+//!    time limit ([`DEFAULT_TIME_LIMIT`], question 16).
+//! 4. **The best round** (question 15): the round with the most joints
+//!    whole, then the least member steel, is the answer — said when it is
+//!    not the last; its file is the one written (one undo step in the
+//!    window), with every joint left listed by its reason as Lay out joints
+//!    lists them. The member checks are the sizer's last run of that
+//!    round's level 3 file (a member above the target is said); the
+//!    joints' checks are Results' joint checks on the written file.
+//!
+//! **Time**: each round is one member sizing and one layout of every
+//! joint. The time is measured and said per round; the estimate shown
+//! before a run ([`estimate`]) comes from the processor times measured on
+//! eight real towers (2026-12-09). A step once started runs to its end;
+//! the limit is looked at between steps, and a sizing past the limit is
+//! stopped (its round not counted), said.
+
+use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
+
+use ohl_core::budget::{Budget, CancelToken};
+use ohl_structures::{LibraryItem as _, StructureType};
+
+use crate::outline_members as outline;
+use crate::sizing;
+
+/// The most rounds of the loop after the first layout (each: the members
+/// sized again with the floors, the joints laid out again). The program's
+/// bound, not a standard's.
+pub const DEFAULT_ROUNDS: usize = 3;
+
+/// The time limit of one run by default (question 16): one hour.
+pub const DEFAULT_TIME_LIMIT: Duration = Duration::from_secs(3600);
+
+/// Processor time measured per member of a sizing from an outline
+/// (Create the members, variants a–c on eight real towers, 2026-12-09),
+/// s — the estimate's rate ([`estimate`]).
+pub const CREATE_S_PER_MEMBER: f64 = 0.05;
+
+/// Processor time measured per member of a sizing of a level 3 file
+/// (stage 1 on the same towers), s.
+pub const SIZE_S_PER_MEMBER: f64 = 0.03;
+
+/// Processor time measured per joint of a layout of every joint (Lay out
+/// joints on the same towers, their load tables), s.
+pub const LAYOUT_S_PER_JOINT: f64 = 0.36;
+
+/// The loop's settings (stored in no file).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Settings {
+    /// Create the members (an outline) and the sizer's settings (also used
+    /// when every member has a section: its `sizing`).
+    pub create: outline::Settings,
+    /// The most rounds after the first layout.
+    pub rounds: usize,
+    /// The time limit of the run.
+    pub time_limit: Duration,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            create: outline::Settings::default(),
+            rounds: DEFAULT_ROUNDS,
+            time_limit: DEFAULT_TIME_LIMIT,
+        }
+    }
+}
+
+/// What the run works on.
+pub struct Input<'a> {
+    /// The structure (level 2 or 3).
+    pub structure: &'a StructureType,
+    /// Its file's text.
+    pub text: &'a str,
+    /// Its folder (the practice file beside it).
+    pub dir: Option<&'a std::path::Path>,
+    /// The section library.
+    pub sections: &'a crate::SectionLibrary,
+    /// The bolt library.
+    pub bolts: &'a ohl_structures::bolts::BoltLibrary,
+    /// The load table.
+    pub table: &'a ohl_structure_loads::LoadTable,
+    /// Its recipes.
+    pub recipes: &'a [ohl_structure_loads::LoadCaseRecipe],
+    /// The cases sized for.
+    pub cases: &'a [crate::CaseToRun],
+    /// Lay out joints' settings.
+    pub layout: &'a crate::LayoutSettings,
+}
+
+/// One round: a level 3 file laid out.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Round {
+    /// The joints laid out whole.
+    pub whole: usize,
+    /// The joints left for a person to check.
+    pub left: usize,
+    /// The members' steel, kg (profile mass per metre × length between
+    /// joints; plates not counted).
+    pub mass: f64,
+    /// The groups the sizing of this round changed (the first: created or
+    /// sized from the file).
+    pub changed: usize,
+    /// The floors in force for its sizing.
+    pub floors: usize,
+    /// Members above the target in the sizing's last run.
+    pub over_target: usize,
+    /// Its sizing's time and its layout's.
+    pub took: [Duration; 2],
+}
+
+/// The answer of one run.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LevelFour {
+    /// Each round laid out.
+    pub rounds: Vec<Round>,
+    /// The best round's place in `rounds`.
+    pub best: usize,
+    /// The best round's file (level 3 laid out).
+    pub text: String,
+    /// The best round's level 3 file (before its layout).
+    pub level3: String,
+    /// The best round's joints left, in words (joint: reason).
+    pub left: Vec<String>,
+    /// The floors asked, member → least leg width, m (the last in force).
+    pub floors: BTreeMap<String, f64>,
+    /// Why the loop ended, in words.
+    pub ended: String,
+    /// The run's notes (the first sizing's summary, each round's).
+    pub notes: Vec<String>,
+    /// The whole run's time.
+    pub took: Duration,
+}
+
+/// The estimated processor time of a run on `t` (s): the first sizing and
+/// `rounds + 1` layouts and `rounds` sizings, at the rates measured
+/// ([`CREATE_S_PER_MEMBER`], [`SIZE_S_PER_MEMBER`], [`LAYOUT_S_PER_JOINT`]).
+/// The most a run takes when every round runs; the loop often ends sooner.
+pub fn estimate(t: &StructureType, rounds: usize) -> f64 {
+    let members = t.members.len() as f64;
+    let joints = t.nodes.len() as f64;
+    let bare = t.members.iter().any(|m| m.section.is_none());
+    let first = members
+        * if bare {
+            CREATE_S_PER_MEMBER
+        } else {
+            SIZE_S_PER_MEMBER
+        };
+    first
+        + rounds as f64 * members * SIZE_S_PER_MEMBER
+        + (rounds + 1) as f64 * joints * LAYOUT_S_PER_JOINT
+}
+
+/// The members' steel of the structure file `text`, kg (profile mass per
+/// metre × length between joints; members without a section or density
+/// left out).
+pub fn steel_mass(text: &str, lib: &crate::SectionLibrary) -> Result<f64, String> {
+    let t = StructureType::parse(std::path::Path::new("structure.ohls"), text)
+        .map_err(|e| e.message)?;
+    let at: BTreeMap<&str, [f64; 3]> = t
+        .nodes
+        .iter()
+        .map(|n| {
+            (
+                n.id.as_str(),
+                [n.point[0].si(), n.point[1].si(), n.point[2].si()],
+            )
+        })
+        .collect();
+    let mut kg = 0.0;
+    for m in &t.members {
+        let (Some(s), [a, b]) = (m.section.as_deref(), m.nodes.as_slice()) else {
+            continue;
+        };
+        let (Some(a), Some(b)) = (at.get(a.as_str()), at.get(b.as_str())) else {
+            continue;
+        };
+        let l = ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt();
+        if let Some(per) = lib.section(s).and_then(|x| sizing::mass_per_metre(lib, x)) {
+            kg += per * l;
+        }
+    }
+    Ok(kg)
+}
+
+/// The run (see the module). `budget`: its cancel token stops the run (a
+/// sizing stops at once, a layout at its end); `progress` says each step.
+pub fn run(
+    input: &Input,
+    settings: &Settings,
+    budget: &Budget,
+    progress: &(dyn Fn(&str) + Sync),
+) -> Result<LevelFour, String> {
+    let started = Instant::now();
+    let limit = settings.time_limit;
+    let over = || started.elapsed() >= limit;
+    let user_cancel = || budget.token().is_some_and(CancelToken::is_cancelled);
+    // A sizing past the time limit is stopped: its own token, cancelled by
+    // a watcher at the limit or by the user's.
+    let sizing_budget = |token: &CancelToken| Budget::new().cancel_token(token.clone());
+    let watch = |token: CancelToken| {
+        let user = budget.token().cloned();
+        let left = limit.saturating_sub(started.elapsed());
+        let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let d2 = done.clone();
+        std::thread::spawn(move || {
+            let until = Instant::now() + left;
+            while !d2.load(std::sync::atomic::Ordering::Relaxed) {
+                if Instant::now() >= until || user.as_ref().is_some_and(CancelToken::is_cancelled) {
+                    token.cancel();
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(200));
+            }
+        });
+        done
+    };
+    let mut notes: Vec<String> = Vec::new();
+    // 1. Level 3.
+    let bare = input.structure.members.iter().any(|m| m.section.is_none());
+    let t0 = Instant::now();
+    let token = CancelToken::new();
+    let done = watch(token.clone());
+    let first: Result<(String, usize, usize), String> = if bare {
+        progress("level 3: the members created from the outline");
+        outline::create(
+            &outline::Input {
+                structure: input.structure,
+                text: input.text,
+                dir: input.dir,
+                sections: input.sections,
+                table: input.table,
+                recipes: input.recipes,
+                cases: input.cases,
+                settings: &settings.create,
+            },
+            &sizing_budget(&token),
+            &|s| progress(&format!("level 3: {s}")),
+        )
+        .and_then(|c| {
+            notes.extend(outline::summary(&c).into_iter().take(2));
+            let n = c.takeable().len();
+            let over = c.sizing.over_target.len();
+            Ok((outline::apply(input.text, &c, &c.takeable())?, n, over))
+        })
+    } else {
+        progress("level 3: the members sized");
+        size_once(
+            input,
+            input.text,
+            &settings.create.sizing,
+            &sizing_budget(&token),
+            progress,
+        )
+        .map(|(text, changed, over, words)| {
+            notes.push(words);
+            (text, changed, over)
+        })
+    };
+    done.store(true, std::sync::atomic::Ordering::Relaxed);
+    let (mut level3, mut changed, mut over_target) = match first {
+        Ok(x) => x,
+        Err(e) if user_cancel() => return Err(e),
+        Err(e) if over() => {
+            return Err(format!(
+                "the time limit ({:.0} min) was reached before level 3 was made: {e} — nothing \
+                 to lay out; raise the limit",
+                limit.as_secs_f64() / 60.0
+            ));
+        }
+        Err(e) => return Err(e),
+    };
+    let mut took_size = t0.elapsed();
+    let mut floors: BTreeMap<String, f64> = BTreeMap::new();
+    let mut rounds: Vec<Round> = Vec::new();
+    let mut runs: Vec<(String, String, Vec<String>)> = Vec::new();
+    let ended;
+    let loads = crate::two_plates::Loads {
+        table: input.table,
+        recipes: input.recipes,
+    };
+    loop {
+        // 2. Level 4: the joints laid out.
+        let k = rounds.len();
+        progress(&format!("round {}: Lay out joints", k + 1));
+        let t1 = Instant::now();
+        let ask = crate::RunAsk {
+            library: input.sections,
+            bolts: input.bolts,
+            settings: input.layout,
+            preset_fields: Default::default(),
+            joints: None,
+            replace_hand: false,
+        };
+        let laid = crate::lay_out_loads(&level3, &ask, Some(&loads))?;
+        let share = crate::left_reasons::WholeShare::of_run(&laid);
+        let left: Vec<String> = crate::left_reasons::joints_left_of_run(&laid)
+            .iter()
+            .map(|j| {
+                format!(
+                    "{}: {}",
+                    j.joint,
+                    j.ends
+                        .first()
+                        .map_or_else(|| "not written".to_owned(), |e| e.words.clone())
+                )
+            })
+            .collect();
+        rounds.push(Round {
+            whole: share.whole,
+            left: share.left,
+            mass: steel_mass(&level3, input.sections)?,
+            changed,
+            floors: floors.len(),
+            over_target,
+            took: [took_size, t1.elapsed()],
+        });
+        notes.push(format!(
+            "round {}: {} joint(s) whole, {} left; {:.0} kg of member steel; {} group(s) changed \
+             by its sizing ({} floor(s)); sizing {:.0} s, layout {:.0} s (measured)",
+            k + 1,
+            share.whole,
+            share.left,
+            rounds[k].mass,
+            changed,
+            floors.len(),
+            took_size.as_secs_f64(),
+            t1.elapsed().as_secs_f64()
+        ));
+        let hosts = crate::bigger_members::hosts(&laid, &parse(&laid.text)?, input.sections);
+        runs.push((level3.clone(), laid.text, left));
+        if share.left == 0 {
+            ended = "every joint the layout can lay out is whole".to_owned();
+            break;
+        }
+        if user_cancel() {
+            ended = "cancelled: the rounds so far kept".to_owned();
+            break;
+        }
+        if k >= settings.rounds {
+            ended = format!("the most rounds ({}) reached", settings.rounds);
+            break;
+        }
+        if over() {
+            ended = format!(
+                "the time limit ({:.0} min) reached",
+                limit.as_secs_f64() / 60.0
+            );
+            break;
+        }
+        // 3. The floors: each host one millimetre wider than its legs now.
+        let t3 = parse(&level3)?;
+        let mut added = 0;
+        for id in hosts.keys() {
+            let Some(leg) = t3
+                .members
+                .iter()
+                .find(|m| &m.id == id)
+                .and_then(|m| m.section.as_deref())
+                .and_then(|s| input.sections.section(s))
+                .and_then(|s| sizing::leg_width(&s.shape))
+            else {
+                continue;
+            };
+            let e = floors.entry(id.clone()).or_insert(0.0);
+            if leg + 1e-3 > *e + 1e-9 {
+                *e = leg + 1e-3;
+                added += 1;
+            }
+        }
+        if added == 0 {
+            ended = "no joint left asks a new floor (each host is at its floor already)".to_owned();
+            break;
+        }
+        progress(&format!(
+            "round {}: the members sized again ({} floor(s))",
+            k + 2,
+            floors.len()
+        ));
+        let t2 = Instant::now();
+        let token = CancelToken::new();
+        let done = watch(token.clone());
+        let s = sizing::Settings {
+            floors: floors.clone(),
+            ..settings.create.sizing.clone()
+        };
+        let sized = size_once(input, &level3, &s, &sizing_budget(&token), progress);
+        done.store(true, std::sync::atomic::Ordering::Relaxed);
+        match sized {
+            Ok((text, n, o, _)) => {
+                if n == 0 || text == level3 {
+                    ended = "no group changed with the floors".to_owned();
+                    break;
+                }
+                level3 = text;
+                changed = n;
+                over_target = o;
+                took_size = t2.elapsed();
+            }
+            Err(e) if user_cancel() => {
+                ended = format!("cancelled while sizing ({e}): the rounds so far kept");
+                break;
+            }
+            Err(e) if over() => {
+                ended = format!(
+                    "the time limit ({:.0} min) reached while sizing: the rounds so far kept",
+                    limit.as_secs_f64() / 60.0
+                );
+                let _ = e;
+                break;
+            }
+            Err(e) => {
+                ended = format!("the member sizer refused ({e}): the rounds so far kept");
+                break;
+            }
+        }
+    }
+    // 4. The best round: most joints whole, then the least steel.
+    let best = (0..rounds.len())
+        .max_by(|&a, &b| {
+            rounds[a]
+                .whole
+                .cmp(&rounds[b].whole)
+                .then(rounds[b].mass.total_cmp(&rounds[a].mass))
+                .then(b.cmp(&a))
+        })
+        .expect("one round at least");
+    if best + 1 != rounds.len() {
+        notes.push(format!(
+            "the best round is round {} of {} (most joints whole, then the least member steel): \
+             its file is the answer, the later rounds' not",
+            best + 1,
+            rounds.len()
+        ));
+    }
+    let (level3, text, left) = runs.swap_remove(best);
+    Ok(LevelFour {
+        rounds,
+        best,
+        text,
+        level3,
+        left,
+        floors,
+        ended,
+        notes,
+        took: started.elapsed(),
+    })
+}
+
+fn parse(text: &str) -> Result<StructureType, String> {
+    StructureType::parse(std::path::Path::new("structure.ohls"), text).map_err(|e| e.message)
+}
+
+/// One sizing of the level 3 file `text` with `s`, every change taken: the
+/// file, the groups changed, the members above the target, the summary's
+/// first line.
+fn size_once(
+    input: &Input,
+    text: &str,
+    s: &sizing::Settings,
+    budget: &Budget,
+    progress: &(dyn Fn(&str) + Sync),
+) -> Result<(String, usize, usize, String), String> {
+    let t = parse(text)?;
+    let sized = sizing::size_with(
+        &sizing::SizingInput {
+            structure: &t,
+            text,
+            dir: input.dir,
+            bolts: Some(input.bolts),
+            sections: input.sections,
+            table: input.table,
+            recipes: input.recipes,
+            cases: input.cases,
+            settings: s,
+        },
+        budget,
+        progress,
+    )?;
+    let names: Vec<String> = sized
+        .groups
+        .iter()
+        .filter(|g| g.from != g.to)
+        .map(|g| g.group.name.clone())
+        .collect();
+    let words = sizing::summary(&sized)
+        .into_iter()
+        .next()
+        .unwrap_or_default();
+    Ok((
+        sizing::apply(text, &sized, &names)?,
+        names.len(),
+        sized.over_target.len(),
+        words,
+    ))
+}
+
+/// The run's report in lines: per round its counts, the best, why it
+/// ended, the floors, the joints left.
+pub fn summary(r: &LevelFour) -> Vec<String> {
+    let mut out = vec![format!(
+        "level 2 to 4: {} round(s), the best round {} — {} joint(s) whole, {} left, {:.0} kg of \
+         member steel; ended: {}; {:.0} s in all",
+        r.rounds.len(),
+        r.best + 1,
+        r.rounds[r.best].whole,
+        r.rounds[r.best].left,
+        r.rounds[r.best].mass,
+        r.ended,
+        r.took.as_secs_f64()
+    )];
+    out.extend(r.notes.iter().cloned());
+    if !r.floors.is_empty() {
+        out.push(format!(
+            "{} floor(s) asked (least leg widths, kept within this run only): {}",
+            r.floors.len(),
+            r.floors
+                .iter()
+                .map(|(m, w)| format!("{m} {:.0} mm", w * 1e3))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    for l in &r.left {
+        out.push(format!("left: {l}"));
+    }
+    out
+}
+
+#[cfg(test)]
+#[path = "level_four_tests.rs"]
+mod tests;

@@ -21,6 +21,7 @@ use std::sync::{Arc, Mutex};
 
 use eframe::egui;
 use ohl_core::budget::{Budget, CancelToken};
+use ohl_structure_link::level_four::{self, LevelFour};
 use ohl_structure_link::outline_members::{self as outline, Creation, Family, Role, Settings};
 use ohl_structure_link::sizing;
 
@@ -52,6 +53,29 @@ struct Job {
     settings: Settings,
 }
 
+/// (O49 stage 4) What a level 2 → 4 run is worked out with: the
+/// settings, the rounds, the time limit (minutes).
+pub type Level4Key = (Settings, usize, u32);
+
+/// A level 2 → 4 run's answer, for the file's revision and its key.
+pub struct Level4Result {
+    /// The file's revision.
+    pub revision: u64,
+    /// What it was worked out with.
+    pub key: Level4Key,
+    /// The answer.
+    pub run: LevelFour,
+}
+
+/// A level 2 → 4 run going on.
+struct Job4 {
+    rx: Receiver<Result<LevelFour, String>>,
+    cancel: CancelToken,
+    step: Arc<Mutex<String>>,
+    revision: u64,
+    key: Level4Key,
+}
+
 /// The Create the members from the outline window.
 pub struct CreateWindow {
     /// The settings.
@@ -63,6 +87,15 @@ pub struct CreateWindow {
     job: Option<Job>,
     /// Why there is no proposal.
     pub error: Option<String>,
+    /// (O49 stage 4) Lay out the joints too: level 2 → 4 in one run.
+    pub to_level_4: bool,
+    /// Its most rounds after the first layout.
+    pub rounds: usize,
+    /// Its time limit, minutes.
+    pub limit_min: u32,
+    /// Its answer.
+    pub level4: Option<Level4Result>,
+    job4: Option<Job4>,
 }
 
 impl CreateWindow {
@@ -71,6 +104,14 @@ impl CreateWindow {
         if let Some(job) = &self.job {
             job.cancel.cancel();
         }
+        if let Some(job) = &self.job4 {
+            job.cancel.cancel();
+        }
+    }
+
+    /// The level 2 → 4 run's key now.
+    pub fn level4_key(&self) -> Level4Key {
+        (self.settings.clone(), self.rounds, self.limit_min)
     }
 }
 
@@ -104,6 +145,80 @@ impl StructureApp {
             accepted: BTreeSet::new(),
             job: None,
             error: None,
+            to_level_4: false,
+            rounds: level_four::DEFAULT_ROUNDS,
+            limit_min: (level_four::DEFAULT_TIME_LIMIT.as_secs() / 60) as u32,
+            level4: None,
+            job4: None,
+        });
+    }
+
+    /// (O49 stage 4) Starts a level 2 → 4 run on a thread of its own: the
+    /// members created (or sized), the joints laid out with Lay out joints'
+    /// settings as its window starts them, the loop.
+    fn start_level_four(&mut self, w: &mut CreateWindow, ctx: &egui::Context) {
+        let Some(lw) = self.new_layout_window(crate::layout_window::Scope::Tower) else {
+            return;
+        };
+        let bolts = self.bolt_library();
+        let layout = lw.settings(&bolts.0);
+        let Some(f) = &self.file else {
+            return;
+        };
+        let structure = f.structure().clone();
+        let text = f.text();
+        let revision = f.revision();
+        let dir = f
+            .path()
+            .and_then(std::path::Path::parent)
+            .map(std::path::Path::to_path_buf);
+        let table = self.loads.table().clone();
+        let recipes = self.loads.run_recipes().to_vec();
+        let sections = self.loads.sections.clone();
+        let key = w.level4_key();
+        let settings = level_four::Settings {
+            create: w.settings.clone(),
+            rounds: w.rounds,
+            time_limit: std::time::Duration::from_secs(u64::from(w.limit_min) * 60),
+        };
+        let cancel = CancelToken::new();
+        let step = Arc::new(Mutex::new(String::from("starting")));
+        let (tx, rx) = channel();
+        let (c2, s2) = (cancel.clone(), step.clone());
+        let ctx2 = ctx.clone();
+        std::thread::spawn(move || {
+            let cases = ohl_structure_link::cases_to_run(&table, &recipes, None);
+            let r = level_four::run(
+                &level_four::Input {
+                    structure: &structure,
+                    text: &text,
+                    dir: dir.as_deref(),
+                    sections: &sections,
+                    bolts: &bolts.0,
+                    table: &table,
+                    recipes: &recipes,
+                    cases: &cases,
+                    layout: &layout,
+                },
+                &settings,
+                &Budget::new().cancel_token(c2),
+                &|x| {
+                    if let Ok(mut s) = s2.lock() {
+                        *s = x.to_owned();
+                    }
+                    ctx2.request_repaint();
+                },
+            );
+            let _ = tx.send(r);
+            ctx2.request_repaint();
+        });
+        w.error = None;
+        w.job4 = Some(Job4 {
+            rx,
+            cancel,
+            step,
+            revision,
+            key,
         });
     }
 
@@ -221,6 +336,27 @@ impl StructureApp {
                 Err(_) => w.job = None,
             }
         }
+        if let Some(job) = &w.job4 {
+            match job.rx.try_recv() {
+                Ok(r) => {
+                    let job = w.job4.take().expect("a job");
+                    match r {
+                        Ok(run) => {
+                            w.level4 = Some(Level4Result {
+                                revision: job.revision,
+                                key: job.key,
+                                run,
+                            });
+                        }
+                        Err(e) => w.error = Some(e),
+                    }
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => {
+                    ctx.request_repaint_after(std::time::Duration::from_millis(200));
+                }
+                Err(_) => w.job4 = None,
+            }
+        }
         // The file's groups with a section (given by hand): each may be
         // ticked to be sized too.
         let given: Vec<String> = self
@@ -237,13 +373,23 @@ impl StructureApp {
         let families = outline::families(&self.loads.sections);
         let default = outline::default_family(&self.loads.sections);
         let blocked = self.create_blocked();
-        let fresh = w
-            .result
+        let fresh4 = w.to_level_4
+            && w.level4
+                .as_ref()
+                .is_some_and(|r| r.revision == revision && r.key == w.level4_key());
+        let fresh = !w.to_level_4
+            && w.result
+                .as_ref()
+                .is_some_and(|r| r.revision == revision && r.settings == w.settings);
+        let estimate = self
+            .file
             .as_ref()
-            .is_some_and(|r| r.revision == revision && r.settings == w.settings);
+            .map(|f| level_four::estimate(f.structure(), w.rounds));
+        let busy = w.job.is_some() || w.job4.is_some();
         let mut open = true;
         let mut run = false;
         let mut apply = false;
+        let mut apply4 = false;
         let mut cancel = false;
         egui::Window::new(CREATE_TITLE)
             .open(&mut open)
@@ -263,6 +409,14 @@ impl StructureApp {
                     default.as_ref(),
                     last,
                 );
+                level4_setup(
+                    ui,
+                    &mut w.to_level_4,
+                    &mut w.rounds,
+                    &mut w.limit_min,
+                    estimate,
+                    w.level4.as_ref().map(|r| &r.run),
+                );
                 ui.separator();
                 if let Some(b) = &blocked {
                     crate::app::error_label(ui, b.as_str());
@@ -273,7 +427,28 @@ impl StructureApp {
                         .max_height(90.0)
                         .show(ui, |ui| crate::app::error_label(ui, e.as_str()));
                 }
-                if let Some(job) = &w.job {
+                if let Some(job) = &w.job4 {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(format!(
+                            "Level 2 to 4… {}",
+                            job.step.lock().map(|s| s.clone()).unwrap_or_default()
+                        ));
+                    });
+                } else if w.to_level_4 {
+                    if let Some(r) = &w.level4 {
+                        if !fresh4 {
+                            ui.label(
+                                egui::RichText::new(
+                                    "The structure or the settings changed since: run again \
+                                     before applying.",
+                                )
+                                .color(ui.visuals().warn_fg_color),
+                            );
+                        }
+                        level4_report(ui, &r.run);
+                    }
+                } else if let Some(job) = &w.job {
                     ui.horizontal(|ui| {
                         ui.spinner();
                         ui.label(format!(
@@ -301,7 +476,9 @@ impl StructureApp {
                         .filter(|g| g.takeable && w.accepted.contains(&g.name))
                         .count()
                 });
-                let (label, enabled, why) = if fresh {
+                let (label, enabled, why) = if fresh4 {
+                    ("Apply (the best round)".to_owned(), true, "")
+                } else if fresh {
                     (
                         format!("Apply ({n} group(s))"),
                         n > 0,
@@ -309,22 +486,27 @@ impl StructureApp {
                     )
                 } else {
                     (
-                        "Create the members".to_owned(),
-                        blocked.is_none() && w.job.is_none(),
-                        if w.job.is_some() {
-                            "Creating: the window shows each step"
+                        if w.to_level_4 {
+                            "Create and lay out the joints".to_owned()
+                        } else {
+                            "Create the members".to_owned()
+                        },
+                        blocked.is_none() && !busy,
+                        if busy {
+                            "Running: the window shows each step"
                         } else {
                             "The line above says why"
                         },
                     )
                 };
                 match buttons(ui, &label, enabled, Some(why), Keys::Escape) {
+                    Some(Pressed::Action) if fresh4 => apply4 = true,
                     Some(Pressed::Action) if fresh => apply = true,
                     Some(Pressed::Action) => run = true,
                     Some(Pressed::Cancel) => cancel = true,
                     None => {}
                 }
-                if fresh
+                if (fresh || fresh4)
                     && ui
                         .small_button("Create again")
                         .on_hover_text("Runs again with the settings above")
@@ -333,8 +515,39 @@ impl StructureApp {
                     run = true;
                 }
             });
-        if run && w.job.is_none() && blocked.is_none() {
-            self.start_creating(&mut w, ctx);
+        if run && !busy && blocked.is_none() {
+            if w.to_level_4 {
+                self.start_level_four(&mut w, ctx);
+            } else {
+                self.start_creating(&mut w, ctx);
+            }
+        }
+        if apply4 && let Some(r) = &w.level4 {
+            let best = &r.run.rounds[r.run.best];
+            let new = r.run.text.clone();
+            if let Some(f) = self.file.as_mut() {
+                f.edit(
+                    "Create the members and lay out the joints (level 2 to 4)",
+                    |doc, _| {
+                        if let Ok(d) = new.parse::<toml_edit::DocumentMut>() {
+                            *doc = d;
+                        }
+                    },
+                );
+            }
+            self.message = Some((
+                format!(
+                    "level 2 to 4 applied (one undo step): round {} of {}, {} joint(s) whole, {} \
+                     left for a person to check; run Results to see the members' and the joints' \
+                     checks",
+                    r.run.best + 1,
+                    r.run.rounds.len(),
+                    best.whole,
+                    best.left
+                ),
+                false,
+            ));
+            return;
         }
         if apply && let Some(r) = &w.result {
             let accepted: Vec<String> = w.accepted.iter().cloned().collect();
@@ -389,13 +602,153 @@ impl StructureApp {
             }
         }
         if !open || cancel {
-            if let Some(job) = &w.job {
-                job.cancel.cancel();
-            }
+            w.cancel();
             return;
         }
         self.create_window = Some(w);
     }
+}
+
+/// (O49 stage 4) Section 5: lay out the joints too — the tick, the rounds,
+/// the time limit, the estimate before the run and the last run's time.
+fn level4_setup(
+    ui: &mut egui::Ui,
+    on: &mut bool,
+    rounds: &mut usize,
+    limit_min: &mut u32,
+    estimate: Option<f64>,
+    last: Option<&LevelFour>,
+) {
+    let help = "On: one run creates the members (as above; a structure whose members all have a section \
+         is sized instead), lays out every joint (Lay out joints, with the settings its window \
+         starts with), and then loops: each joint left not whole asks room — the member its ends \
+         bolt onto gets a floor, legs one millimetre wider than now (the next wider legs of its \
+         family) — the members are sized again with the floors (every group, the floored ones \
+         only from wider sections) and the joints laid out again. It stops when every joint is \
+         whole, no new floor is asked, no group changes, at the most rounds or at the time limit. \
+         The best round (the most joints whole, then the least member steel) is the answer, \
+         said; Apply writes its file as one undo step. The floors are kept within the run only \
+         (never written). Lay out joints itself is unchanged.";
+    egui::CollapsingHeader::new("5. Level 2 to 4: lay out the joints too")
+        .id_salt("create-level4-fold")
+        .show(ui, |ui| {
+            ui.checkbox(on, "Lay out the joints too (level 2 to 4)")
+                .on_hover_text(help);
+            ui.add_enabled_ui(*on, |ui| {
+                ui.horizontal(|ui| {
+            ohl_ui::tool_window::label(
+                ui,
+                "Rounds at most",
+                "Default 3: after the first layout, at most this many times the members sized \
+                 again with the floors and the joints laid out again. 0: create (or size) and \
+                 lay out once. Each round adds one sizing and one layout of every joint.",
+            );
+            ui.add(egui::DragValue::new(rounds).range(0..=10));
+            ohl_ui::tool_window::label(
+                ui,
+                "Time limit (min)",
+                "Default 60 min. Looked at between the steps: a layout once started runs to \
+                 its end, a sizing past the limit is stopped; the best round so far is kept, \
+                 said.",
+            );
+            ui.add(egui::DragValue::new(limit_min).range(1..=1440));
+        });
+                if let Some(e) = estimate {
+                    ui.label(
+                        egui::RichText::new(format!(
+                            "Estimated: at most about {:.0} min of processor time with every round \
+                     ({:.0} s; the rates measured on eight real towers: per member \
+                     {:.2} s creating, {:.2} s sizing, per joint {:.2} s laying out); the loop \
+                     often ends sooner.",
+                            e / 60.0,
+                            e,
+                            level_four::CREATE_S_PER_MEMBER,
+                            level_four::SIZE_S_PER_MEMBER,
+                            level_four::LAYOUT_S_PER_JOINT
+                        ))
+                        .small(),
+                    );
+                }
+            });
+        });
+    if let Some(r) = last {
+        ui.label(
+            egui::RichText::new(format!(
+                "Last run: {} round(s), {:.0} s in all (measured)",
+                r.rounds.len(),
+                r.took.as_secs_f64()
+            ))
+            .small(),
+        );
+    }
+}
+
+/// (O49 stage 4) A level 2 → 4 run's report: per round its counts, the
+/// best, why it ended, the floors, the joints left.
+fn level4_report(ui: &mut egui::Ui, r: &LevelFour) {
+    egui::Grid::new("level4-rounds")
+        .striped(true)
+        .show(ui, |ui| {
+            for h in [
+                "round",
+                "joints whole",
+                "left",
+                "member steel",
+                "groups changed",
+                "floors",
+                "sizing",
+                "layout",
+            ] {
+                crate::style::header(ui, h, "");
+            }
+            ui.end_row();
+            for (k, x) in r.rounds.iter().enumerate() {
+                ui.label(if k == r.best {
+                    format!("{} (best)", k + 1)
+                } else {
+                    (k + 1).to_string()
+                });
+                ui.label(x.whole.to_string());
+                ui.label(x.left.to_string());
+                ui.label(format!("{:.0} kg", x.mass));
+                ui.label(x.changed.to_string());
+                ui.label(x.floors.to_string());
+                ui.label(format!("{:.0} s", x.took[0].as_secs_f64()));
+                ui.label(format!("{:.0} s", x.took[1].as_secs_f64()));
+                ui.end_row();
+            }
+        });
+    ui.label(format!(
+        "Ended: {}; {:.0} s in all.",
+        r.ended,
+        r.took.as_secs_f64()
+    ));
+    let best = &r.rounds[r.best];
+    if best.over_target > 0 {
+        crate::app::error_label(
+            ui,
+            format!(
+                "{} member(s) above the target in the best round's sizing: see Results",
+                best.over_target
+            ),
+        );
+    }
+    egui::CollapsingHeader::new(format!(
+        "The report ({} floor(s), {} joint(s) left)",
+        r.floors.len(),
+        r.left.len()
+    ))
+    .id_salt("level4-report")
+    .show(ui, |ui| {
+        egui::ScrollArea::vertical()
+            .id_salt("level4-lines")
+            .max_height(180.0)
+            .show(ui, |ui| {
+                for l in level_four::summary(r) {
+                    ui.label(egui::RichText::new(l).small());
+                }
+            });
+    });
 }
 
 /// A setting's measured effect and time, from the last run (none yet:
@@ -492,6 +845,35 @@ fn setup(
         &mut s.propose_groups,
         "Propose groups for the members without one",
     );
+    // (O49, the gap of 2026-12-09) The longest piece of a proposed leg
+    // group: this window's value wins over the detailing practice's.
+    ui.horizontal(|ui| {
+        let mut on = s.longest_piece.is_some();
+        if ui
+            .add_enabled(
+                s.propose_groups,
+                egui::Checkbox::new(&mut on, "Splice proposed legs: longest piece"),
+            )
+            .on_hover_text(
+                "The shop's longest bar, m (1 to 30): a proposed leg group running on in line \
+                 longer than it is spliced at a joint, from its lowest end up — lighter legs \
+                 higher up, more groups. Off: the detailing practice's longest piece where it \
+                 gives one (Design › Detailing practice, section 6), else a leg in line is one \
+                 group. On: this value, whatever the practice says. No extra time.",
+            )
+            .changed()
+        {
+            s.longest_piece = on.then_some(12.0);
+        }
+        if let Some(l) = s.longest_piece.as_mut() {
+            ui.add(
+                egui::DragValue::new(l)
+                    .range(1.0..=30.0)
+                    .speed(0.1)
+                    .suffix(" m"),
+            );
+        }
+    });
     effect(ui, last, |c| c.groups_effect.clone());
     if !given.is_empty() {
         egui::CollapsingHeader::new("Sections given by hand")
