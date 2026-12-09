@@ -243,3 +243,13 @@ yet):
   release a tag); built lines pin entry versions, designs in progress
   follow the latest.
 - A project file keeps this record's storage unchanged.
+
+## Proposed amendment (2026-12-09): versions per route
+
+Proposed, not approved; nothing built:
+[ADR-0013, *Versions per route*](0013-country-server.md#versions-per-route-plan-of-2026-12-09-proposed)
+and the roadmap (O17). Each route would keep its own history (main,
+revisions, tags) in the project file as on a network, a branch would
+cover chosen routes, and the file would move to session schema 7, its
+old history derived into route histories (no object copied; every old
+state rebuilt to the bit).
