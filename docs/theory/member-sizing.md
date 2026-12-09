@@ -589,8 +589,9 @@ is unchanged.
    section left as it is, said) and the joints laid out again. Floors
    only rise and are kept **for the run only** (question 14: nothing
    stored, no file format change; the report lists them). It ends when
-   every joint is whole, no new floor is asked, no group changes, after
-   the most rounds (3 by default) or at the time limit (question 16:
+   every joint is whole, after two rounds in a row that gain no joint
+   whole (question 20, below), when no new floor is asked or no group
+   changes, after the most rounds (3 by default) or at the time limit (question 16:
    1 h by default; looked at between the steps, a sizing past the limit
    stopped and its round not counted, said).
 4. **The best round** (question 15): the most joints whole, then the
@@ -618,9 +619,10 @@ laying out the most per joint and layout, the later rounds' wider
 members laid out slower than the first round's 0.36 to 0.43 s). It is
 above every run's measured time there (27 to 100 % of it; the loop often
 ends sooner). The time taken is measured and shown after. On the
-invented outline of the user guide (32 members, 12 joints) four rounds
-took about 1 s, no joint whole in any round there (the first round the
-best, said).
+invented outline of the user guide (32 members, 12 joints) three rounds
+took about 1 s, no joint whole in any round there (the loop stopped
+after two rounds in a row without gain, question 20; the first round
+the best, said).
 
 **Measured** (2026-12-09, the eight private towers, the graded section
 library, their load tables and bolts, the layout's defaults of that day;
@@ -651,6 +653,34 @@ joints left are left for reasons wider legs do not change (a member
 lying off the face it bolts onto, by its roll: 461 of the 822 left in
 the best round of the tower looked at; open question 21). The floors
 stay **for the run only**; nothing in Lay out joints changed.
+
+### The loop stops without gain (question 20)
+
+(Decision (2026-12-09): "Unless it's very critical go ahead with
+recommendations"; built the same day, in active development, not
+approved yet.) A round that gains no joint whole — no more joints whole
+than the best round before it — is a round whose floors did not pay.
+The loop stops after **two such rounds in a row** (`--stop-without-gain
+2`, the default; 0 never stops there), said in why it ended; the best
+round is chosen as before among the rounds run. The question asked
+about one such round; measured, one is too few: on the sixteen runs
+above, after a round without gain the next rounds still gained on three
+(2, 7 and 49 joints whole — the floors widen the hosts one family step
+per round, and a joint may need two), so stopping after one would have
+lost 58 joints whole in all; after two in a row no run gained again.
+With two, at the default three rounds, one run stops early (the
+smallest tower from its outline: its round 2 and round 3 gained
+nothing; the same best round, its file byte for byte; processor time
+234 → 174 s, −26 %, measured in one sitting); the other fifteen runs are
+unchanged (their rounds and files byte for byte, the stop only ends the
+loop sooner). The saving grows with more rounds (open question 24).
+
+The window says the estimate under a minute in seconds ("at most about
+22 s"), else in minutes with the seconds ("at most about 3 min
+(180 s)"), and counts the rounds alike in *Last run* and in why the loop
+ended: the rounds laid out, the first layout one of them ("4 round(s)
+laid out … the most rounds reached (4 laid out: the first and 3
+more)").
 
 ## Later stages (ROADMAP O49)
 

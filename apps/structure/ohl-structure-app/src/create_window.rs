@@ -180,6 +180,7 @@ impl StructureApp {
             create: w.settings.clone(),
             rounds: w.rounds,
             time_limit: std::time::Duration::from_secs(u64::from(w.limit_min) * 60),
+            ..level_four::Settings::default()
         };
         let cancel = CancelToken::new();
         let step = Arc::new(Mutex::new(String::from("starting")));
@@ -625,7 +626,8 @@ fn level4_setup(
          bolt onto gets a floor, legs one millimetre wider than now (the next wider legs of its \
          family) — the members are sized again with the floors (every group, the floored ones \
          only from wider sections) and the joints laid out again. It stops when every joint is \
-         whole, no new floor is asked, no group changes, at the most rounds or at the time limit. \
+         whole, after two rounds in a row that gain no joint whole, when no new floor is asked or \
+         no group changes, at the most rounds or at the time limit. \
          The best round (the most joints whole, then the least member steel) is the answer, \
          said; Apply writes its file as one undo step. The floors are kept within the run only \
          (never written). Lay out joints itself is unchanged.";
@@ -656,12 +658,11 @@ fn level4_setup(
                 if let Some(e) = estimate {
                     ui.label(
                         egui::RichText::new(format!(
-                            "Estimated: at most about {:.0} min of processor time with every round \
-                     ({:.0} s; the rates measured on eight real towers from level 2 to 4: per member \
-                     {:.2} s creating, {:.2} s sizing, per joint {:.2} s laying out); the loop \
-                     often ends sooner.",
-                            e / 60.0,
-                            e,
+                            "Estimated: at most about {} of processor time with every round (the \
+                     rates measured on eight real towers from level 2 to 4: per member {:.2} s \
+                     creating, {:.2} s sizing, per joint {:.2} s laying out); the loop often \
+                     ends sooner (it stops after two rounds in a row that gain no joint whole).",
+                            level_four::duration_words(e),
                             level_four::CREATE_S_PER_MEMBER,
                             level_four::SIZE_S_PER_MEMBER,
                             level_four::LAYOUT_S_PER_JOINT
@@ -674,7 +675,7 @@ fn level4_setup(
     if let Some(r) = last {
         ui.label(
             egui::RichText::new(format!(
-                "Last run: {} round(s), {:.0} s in all (measured)",
+                "Last run: {} round(s) laid out, {:.0} s in all (measured)",
                 r.rounds.len(),
                 r.took.as_secs_f64()
             ))
