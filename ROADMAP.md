@@ -11444,8 +11444,8 @@ or three, L four or more. The phases, in order:
          bit).
       8. (C3) A new route offered a copy of a chosen route's parameters, on
          the server and on the desktop (none copied silently)? → yes.
-- [ ] **Versions per route (plan 2026-12-09)** — a plan, written and not
-  approved yet; nothing built. Asked (2026-12-09): "i was just thinking
+- [ ] **Versions per route (plan 2026-12-09)** — a plan, approved
+  2026-12-09 (decision at item 13); nothing built yet. Asked (2026-12-09): "i was just thinking
   that the versionning for models should be reworked. it should be per
   Route and then each route might have multipple branches for the work
   being done to it and if it touches multiple routes then one branch
@@ -11918,6 +11918,57 @@ or three, L four or more. The phases, in order:
           an export (whose rule — descending from the export, else refused —
           stays)? → yes: designs are still made that way, and their pages
           then show what they imply before anything is merged.
+
+      **Decision (2026-12-09):** "1 yes 2 yes 3 yes 4 yes 5 yes 6 yes 7 yes
+      8 yes 9 yes 10 yes 11 yes 12 yes 13 yes 14 yes 15 ok 16 yes" — the
+      plan **approved**, questions 1–16 as recommended. Built phase by
+      phase in the order of question 15 (after C3; C2 waits for C1's
+      questions 1–5). Added the same day: "Also for the "working on" tab
+      it should allow to pick routes but not all of a model and the
+      calculations are performed on the object of the chosen routes and
+      not the whole model. This is in the goal to reduce how many infos
+      show on the lists at once for pylons and other things and also limit
+      the reach of calculations. Of course circuit dependent calculations
+      are done in a different way." — item 14.
+  14. **Working on chosen routes** (asked 2026-12-09, above; planned, not
+      built). *Working on* picks **routes** — one, several, never
+      necessarily the whole model; a branch's covered routes by default,
+      narrowed or widened by the user (widening the branch itself stays
+      item 4's *Widen to route…*).
+      - **Lists** (structures, sections, spans, wires, strings, objects,
+        result tables, check windows' rows) show only the chosen routes'
+        objects; the views draw the other routes faded (a tick hides them).
+        A count says how many objects are left out.
+      - **Calculations** run on the chosen routes' objects only: sections
+        strung, structure loads and checks, clearances, drawings, reports.
+        A result says the routes it covers.
+      - **Circuit-dependent calculations** (fields, induced voltages,
+        phase arrangement, a circuit's loads and losses) run on the whole
+        circuit over every route it is on, the other routes' parts read,
+        never edited.
+      - **Kept on the safe side** (questions 17–18): a check that needs
+        what is near — clearances to other wires and objects, crossings,
+        fields — reads the objects of the routes not chosen within the
+        check's own reach (phase 10's reach, as the server's scoped checks
+        do) as read-only context, and says which it read; a shared tower
+        on a chosen route carries the loads of the other routes' sections
+        hanging on it.
+      - The same on the desktop and the server (the server's working set
+        by routes, phases 10 and 12, is this on the network). Phase **W**
+        (M), after C2 (routes in the model) and before R1, desktop and
+        server; measured: list and view times on the 12 000-pylon country
+        with one route chosen against all.
+      Open questions (asked 2026-12-09; the recommendation after the
+      arrow):
+      17. Checks needing what is near read the routes not chosen within
+          each check's reach, read-only, rather than only the chosen
+          routes? → yes: otherwise a clearance to a line next to the
+          chosen one would be missed (not on the safe side).
+      18. A tower shared with a route not chosen carries that route's
+          sections' loads (read, not solved again where their results are
+          current)? → yes: the tower's checks must see every wire on it.
+      19. Phase W built after C2 and before R1 (it needs routes in the
+          model, not route histories)? → yes.
 
 Later: point clouds, backgrounds and terrain tiles in PostgreSQL, served
 by tile (the merge of twin towers dropped, decided 2026-11-25: twins stay

@@ -8,6 +8,21 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-09 (decided: the plan for versions per route approved; O17)
+
+**Decision (2026-12-09):** "1 yes 2 yes 3 yes 4 yes 5 yes 6 yes 7 yes 8 yes
+9 yes 10 yes 11 yes 12 yes 13 yes 14 yes 15 ok 16 yes" — the plan *Versions
+per route* (ROADMAP O17) approved, its questions 1–16 as recommended; built
+phase by phase, R1–R5 after C3 and before C4. Added the same day: *Working
+on* picks routes, not necessarily the whole model; lists show and
+calculations run on the chosen routes' objects only, circuit-dependent
+calculations on the whole circuit ("Also for the "working on" tab it should
+allow to pick routes but not all of a model and the calculations are
+performed on the object of the chosen routes and not the whole model …")
+— planned as item 14, phase W; its questions 17–19 asked (checks needing
+what is near read the other routes within their reach, read-only; a shared
+tower carries the other routes' loads; W after C2, before R1).
+
 ## 2026-12-09 (plan written: versions per route; O17; not approved)
 
 - **Asked (2026-12-09):** "i was just thinking that the versionning for
