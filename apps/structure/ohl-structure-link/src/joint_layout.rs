@@ -1143,7 +1143,7 @@ pub struct LayoutSettings {
     /// the move and the bound. *On the safe side*: a larger move is a
     /// larger framing eccentricity, which the checks leave out (said NOT ON
     /// THE SAFE SIDE in each such end's note). Default
-    /// [`TURNED_MOVE_MAX`] (10 mm, the program's bound, not a standard's);
+    /// `TURNED_MOVE_MAX` (10 mm, the program's bound, not a standard's);
     /// infinite: no bound (as before).
     pub turned_move_max: f64,
     /// O44 L34 (question 67's bound): the move square onto a turned flat
@@ -2557,6 +2557,10 @@ impl TurnedFlat {
     }
 }
 
+/// A piece of steel over a turned flat: its outline in the flat's (x, s)
+/// coordinates and its slab along the flat's normal (from, to), m.
+type FlatPiece = (Vec<[f64; 2]>, (f64, f64));
+
 /// (O44 L34, question 67, [`LayoutSettings::turned_solids`]) End `x`'s
 /// steel moved square onto its turned flat `f`, cut at `cut` and moved
 /// `lat_moved` across: each piece's outline on the flat (along the plane's
@@ -2572,7 +2576,7 @@ fn turned_end_pieces(
     cut: f64,
     lat_moved: f64,
     s: &LayoutSettings,
-) -> Vec<(Vec<[f64; 2]>, (f64, f64))> {
+) -> Vec<FlatPiece> {
     let to2 = |a: f64, l: f64| {
         let q = x.at(a, l);
         [q[0], f.s_of(q)]
