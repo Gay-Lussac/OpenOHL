@@ -8,6 +8,18 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-10 (decided: a branch from an area, working on chosen routes; O17)
+
+**Decision (2026-12-10):** "Ok go ahead" — *Versions per route* item 15's
+questions 20–23 as recommended (a branch covers stretches of routes, tension
+pylon to tension pylon; a route included when one of its sections crosses or
+lies in the area; an edit at an end tension pylon changing the section beyond
+widens the stretch, asked first; the area drawn in OHL-Server and OHL-Design).
+Item 14's questions 17–19 taken as recommended under the standing direction
+"Unless it's very critical go ahead with recommendations" (checks needing what
+is near read the routes not chosen within their reach, read-only; a shared
+tower carries the other routes' loads; phase W after C2, before R1).
+
 ## 2026-12-09 (decided: the plan for versions per route approved; O17)
 
 **Decision (2026-12-09):** "1 yes 2 yes 3 yes 4 yes 5 yes 6 yes 7 yes 8 yes

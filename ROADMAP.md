@@ -12099,6 +12099,11 @@ or three, L four or more. The phases, in order:
           again with the change (on the safe side).
       23. Drawn on both OHL-Server's map and OHL-Design's plan view (on a
           network; on a desktop file the same with its routes)? → yes.
+      **Decision (2026-12-10):** "Ok go ahead" (after the by-pass example)
+      — questions 20–23 as recommended; questions 17–19 (item 14) taken as
+      recommended under the standing direction "Unless it's very critical
+      go ahead with recommendations". Built in the order of question 15
+      and 19: C2, then W, C3, R1–R5.
 
 Later: point clouds, backgrounds and terrain tiles in PostgreSQL, served
 by tile (the merge of twin towers dropped, decided 2026-11-25: twins stay
