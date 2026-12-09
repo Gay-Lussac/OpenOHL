@@ -2135,10 +2135,13 @@ impl Ready {
             );
             self.model.want_own(ctx);
         }
-        if self.model.poll_own() {
+        // Its solve arrived: said in the status bar (solved in how long,
+        // the sections not solved, or why not solved).
+        let own_said = self.model.poll_own().then(|| {
             self.clearances.stale = true;
             self.refresh_views();
-        }
+            crate::own_case::arrived_said(&self.model)
+        });
         // A check result's case drawn on its spans.
         need.extend(self.model.result_case.as_ref().and_then(|r| r.case));
         // Properties' Solve all: every case, until all are in.
@@ -2166,6 +2169,18 @@ impl Ready {
             self.status = Some((format!("solved: {}", done.join(", ")), false));
             self.clearances.stale = true;
             self.refresh_views();
+        }
+        if let Some((text, error)) = own_said {
+            self.status = Some(match (&self.status, done.is_empty()) {
+                (Some((cases, e)), false) => (
+                    format!(
+                        "{cases}; {}",
+                        text.strip_prefix("solved: ").unwrap_or(&text)
+                    ),
+                    error || *e,
+                ),
+                _ => (text, error),
+            });
         }
     }
 
@@ -3261,15 +3276,20 @@ fn status_bar(ui: &mut egui::Ui, ready: &mut Ready) {
                     ready.versions.open_commit();
                 }
             }
-            if !ready.model.solving.is_empty() {
+            // The weather cases being solved, and the case "Each
+            // section's own case" with its running time (2026-12-09: it
+            // was said only in its window, closed by Apply).
+            let own = crate::own_case::solving_said(&ready.model);
+            if !ready.model.solving.is_empty() || own.is_some() {
                 ui.separator();
                 ui.spinner();
-                let names: Vec<&str> = ready
+                let names: Vec<String> = ready
                     .model
                     .solving
                     .iter()
                     .filter_map(|(k, _, _)| ready.model.cases.get(*k))
-                    .map(|c| c.case.name.as_str())
+                    .map(|c| c.case.name.clone())
+                    .chain(own)
                     .collect();
                 ui.label(egui::RichText::new(format!("solving {}…", names.join(", "))).small());
             }

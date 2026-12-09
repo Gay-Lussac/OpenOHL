@@ -98,6 +98,10 @@ fn several_weather_cases_are_shown_for_the_whole_line() {
     // (none) in the cases shown for the line.
     r.model.cases_shown = crate::model::CasesShown::PerSection;
     let own = crate::own_case::OWN_CASE;
+    // (Until that case is first solved, S1 in the cases shown for the
+    // line; 2026-12-09.)
+    assert_eq!(r.model.section_cases("S1", 0), r.model.shown(0));
+    r.model.own.solved.ready = true;
     assert_eq!(r.model.section_cases("S1", 0), vec![own]);
     assert_eq!(r.model.section_cases("S2", 0), vec![0, wind]);
     r.model.cases_shown = crate::model::CasesShown::AllSections;
@@ -360,6 +364,9 @@ fn both_wind_sides_are_drawn_once_each() {
     // mirror drawn again.
     let first = m.line.sections[0].id.clone();
     m.cases_shown = CasesShown::PerSection;
+    // (That case solved: until then its sections are drawn in the line's
+    // cases, 2026-12-09.)
+    m.own.solved.ready = true;
     let calm = m
         .cases
         .iter()

@@ -368,12 +368,24 @@ scanned line writes them) is in still air without ice at that
 temperature.
 
 - **When it is solved**: in the background once shown (chosen and
-  **Apply**), the 3D view saying *Being solved: "Each section's own case
-  (Sections table)"*; kept until a section's display setting, the line,
-  its wires, its structures or a case's weather changes (the reference
-  fingerprint), then solved again when shown — meanwhile the sections are
-  drawn dashed red as solved before. Not solved: the 3D view and the
-  window say why (*not solved: …*).
+  **Apply**). On a long line this takes a while (about a minute on a
+  line of 589 sections, below). **Meanwhile** its sections stay drawn in
+  the cases shown for the whole line before Apply (those ticked, else the
+  first case), and the progress shows in two places: the **status bar**
+  (*solving "Each section's own case (Sections table)" 12 s (its sections
+  drawn in "everyday" until each section's own case is solved)…*, with
+  the weather cases being solved) and the **3D view**, bottom left
+  (*Being solved: … "Each section's own case (Sections table)" (12 s; its
+  sections drawn in "everyday" until …)*). When it arrives the status bar
+  says *Solved "Each section's own case (Sections table)" in 58.1 s, 580
+  of 589 sections; 9 not solved, drawn dashed red* (why: the span's
+  Properties), and its sections are drawn from it. It is kept until a
+  section's display setting, the line, its wires, its structures or a
+  case's weather changes (the reference fingerprint), then solved again
+  when shown — meanwhile the sections are drawn dashed red as solved
+  before. Not solved: the status bar, the 3D view and the window say why
+  (*not solved: …*), its sections still drawn in the cases shown for the
+  whole line when it was never solved.
 - **What the window says** under the choice, in grey: *not shown yet:
   Apply shows it…* (chosen, not applied), *being solved… 12 s*, *not
   solved: …* with why, *solved in 1.2 s; 3 different case(s) over 9

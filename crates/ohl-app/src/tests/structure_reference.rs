@@ -659,8 +659,10 @@ fn each_sections_own_case_solved_drawn_undone_and_stale() {
         r.model.display_at("S2", &[every]);
         r.model.display_at("S3", &[hot]);
     }
-    for _ in 0..4 {
-        harness.run();
+    // (Steps: the status bar's spinner repaints while the case "Each
+    // section's own case" is solved.)
+    for _ in 0..8 {
+        harness.step();
     }
     assert!(
         harness
@@ -1005,6 +1007,126 @@ fn display_temperatures_alone_drawn_in_each_sections_own_case() {
     );
 }
 
+/// Each section's own case while it is solved the first time (2026-12-09:
+/// on a long line no wire was drawn for about a minute after Apply, and
+/// only the closed window said it was being solved): after Apply the
+/// sections stay drawn in the case shown before, the status bar and the
+/// 3D view saying the case is being solved and what is drawn meanwhile;
+/// once solved, every section drawn from it and the status bar saying in
+/// how long and how many sections.
+#[test]
+fn each_sections_own_case_drawn_in_the_case_shown_until_solved() {
+    use crate::own_case::{OWN_CASE, OWN_CASE_NAME};
+    use crate::scene::Layer;
+    let mut model = typed_project("own-stand-in");
+    for (id, t) in [("S1", 21.0), ("S2", 26.5), ("S3", 33.0)] {
+        model.set_display(id, Vec::new(), Some(t)).unwrap();
+    }
+    let mut harness = Harness::builder()
+        .with_size(egui::vec2(1400.0, 1200.0))
+        .build_eframe(|_| App::with_model(model, None));
+    harness.run();
+    // The sections' wires as drawn in 3D (their centre lines), and in
+    // plan and profile (the shapes shown), before Apply.
+    let wires = |r: &crate::app::Ready| {
+        let mut v: Vec<Vec<[f64; 3]>> = crate::scene::prims(&r.model, Layer::Wires, r.case)
+            .into_iter()
+            .map(|p| p.points)
+            .collect();
+        v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        v
+    };
+    let (before, case, name) = {
+        let r = harness.state_mut().ready().unwrap();
+        let case = r.case;
+        assert_eq!(r.model.shapes_shown_ref(case).len(), 3);
+        (wires(r), case, r.model.case_name(case))
+    };
+    assert!(!before.is_empty());
+    harness.get_by_label("View").click();
+    harness.run();
+    harness
+        .query_all_by_label("Display weather cases…")
+        .last()
+        .unwrap()
+        .click();
+    harness.run();
+    harness.get_by_label(OWN_CASE_NAME).click();
+    harness.run();
+    harness.get_by_label("Apply").click();
+    // The frames just after Apply: being solved (about 0.6 s on the
+    // example line, many frames).
+    harness.step();
+    harness.step();
+    {
+        let r = harness.state_mut().ready().unwrap();
+        assert_eq!(r.model.cases_shown, crate::model::CasesShown::PerSection);
+        assert!(
+            r.model.own.solving_for().is_some(),
+            "being solved: {:?}",
+            r.model.own
+        );
+        assert!(r.model.own_stand_in());
+        for id in ["S1", "S2", "S3"] {
+            assert_eq!(r.model.section_cases(id, case), [case], "{id}");
+        }
+        // Drawn as before Apply: in 3D, in plan and profile.
+        assert_eq!(wires(r), before);
+        assert_eq!(r.model.shapes_shown_ref(case).len(), 3);
+        // The 3D view says what is drawn meanwhile.
+        let note = crate::structure_reference::solving_note(&r.model).unwrap();
+        assert!(
+            note.contains(&format!(
+                "its sections drawn in \"{name}\" until each section's own case is solved"
+            )),
+            "{note}"
+        );
+    }
+    // The status bar names the solve and its running time.
+    assert!(
+        harness
+            .query_all_by_label_contains(&format!("solving \"{OWN_CASE_NAME}\" "))
+            .next()
+            .is_some(),
+        "the status bar names the solve"
+    );
+    until(&mut harness, |r| r.model.own.solve.is_some());
+    for _ in 0..3 {
+        harness.step();
+    }
+    let r = harness.state_mut().ready().unwrap();
+    assert!(!r.model.own_stand_in());
+    let own = r.model.solved(OWN_CASE).unwrap().clone();
+    let prims = crate::scene::prims(&r.model, Layer::Wires, case);
+    for id in ["S1", "S2", "S3"] {
+        assert_eq!(r.model.section_cases(id, case), [OWN_CASE], "{id}");
+        let shape = own.shapes.iter().find(|s| s.section == id).expect(id);
+        assert!(
+            shape
+                .spans
+                .iter()
+                .all(|s| prims.iter().any(|p| p.points == s.points)),
+            "{id} drawn from the own case"
+        );
+    }
+    assert_ne!(wires(r), before, "the own case's temperatures drawn");
+    assert!(crate::structure_reference::solving_note(&r.model).is_none());
+    let (said, error) = r.status.clone().unwrap();
+    assert!(!error);
+    assert!(
+        said.starts_with(&format!("solved: \"{OWN_CASE_NAME}\" in "))
+            && said.ends_with(", 3 of 3 sections"),
+        "{said}"
+    );
+    assert!(
+        harness
+            .query_all_by_label_contains(&format!("Solved \"{OWN_CASE_NAME}\" in "))
+            .next()
+            .is_some(),
+        "the status bar says it is solved"
+    );
+}
+
 /// Each section's own case on the project `OHL_PROJECT` (a local check
 /// of a real line; none given: nothing): opened as the application opens
 /// it, the per-section view applied as the window does, run frame by
@@ -1055,25 +1177,54 @@ fn each_sections_own_case_on_a_project() {
             "case {case}; own conditions {own}; shapes shown {}",
             r.model.shapes_shown_ref(case).len()
         );
-        // As the window's Apply.
+        // As the window's Apply; `OHL_SHOWN_CASES` = n: the first n
+        // cases ticked too, solved in the background meanwhile (whether
+        // anything they do stops or starts the solve again).
         r.model.cases_shown = crate::model::CasesShown::PerSection;
-        r.show_cases(vec![case]);
+        let n = ohl_core::env::var("OHL_SHOWN_CASES")
+            .ok()
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(0);
+        let mut shown = vec![case];
+        shown.extend((0..n.min(r.model.cases.len())).filter(|k| *k != case));
+        r.show_cases(shown);
     }
     let started = std::time::Instant::now();
     let mut last = 0;
+    // The solve's running time as last seen: smaller again = started again.
+    let (mut running, mut restarts, mut stand_in_frames, mut frames) = (0.0, 0, 0, 0);
+    let mut most_solving = 0;
     loop {
         harness.step();
         let r = harness.state_mut().ready().unwrap();
+        frames += 1;
+        if let Some(t) = r.model.own.solving_for() {
+            let t = t.as_secs_f64();
+            if t + 1e-3 < running {
+                restarts += 1;
+            }
+            running = t;
+        }
+        if r.model.own_stand_in() && !r.model.shapes_shown_ref(r.case).is_empty() {
+            stand_in_frames += 1;
+        }
+        most_solving = most_solving.max(r.model.solving.len());
         let secs = started.elapsed().as_secs();
         if secs >= last + 5 {
             last = secs;
             println!(
-                "{secs} s: {:?}; own shapes {}; shapes shown {}",
+                "{secs} s: {:?}; own shapes {}; shapes shown {}; weather cases solving {}",
                 r.model.own,
                 r.model.own.solved.shapes.len(),
-                r.model.shapes_shown_ref(r.case).len()
+                r.model.shapes_shown_ref(r.case).len(),
+                r.model.solving.len()
             );
             println!("  status: {}", crate::own_case::status(&r.model));
+            println!(
+                "  status bar: {:?}; view: {:?}",
+                crate::own_case::solving_said(&r.model),
+                crate::structure_reference::solving_note(&r.model)
+            );
         }
         if r.model.own.solve.is_some() || r.model.own.error.is_some() || secs > 900 {
             break;
@@ -1120,4 +1271,24 @@ fn each_sections_own_case_on_a_project() {
         crate::own_case::status(&r.model),
         crate::structure_reference::solving_note(&r.model)
     );
+    println!(
+        "frames {frames}; drawn in the case shown meanwhile {stand_in_frames}; started again \
+         {restarts}; weather cases solving at once, most {most_solving}; status bar: {:?}",
+        r.status
+    );
+    if let Some(s) = &r.model.own.solve {
+        println!(
+            "level {}; passes {}; rigid {}; bodies {}; setup {:.1?}, solve {:.1?}, jumpers {:.1?}",
+            s.state.level,
+            s.state.passes,
+            s.state.rigid.len(),
+            s.bodies.len(),
+            s.setup,
+            s.solve,
+            s.jumpers_time
+        );
+        if let Some(r) = s.state.rigid.first() {
+            println!("  rigid, the first: {} ({})", r.structure, r.reason);
+        }
+    }
 }

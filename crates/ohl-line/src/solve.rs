@@ -2338,12 +2338,30 @@ fn estimate_strain_weights(
     Ok((layout, estimated))
 }
 
+/// The passes of the stringing reference's fixed point ([`reference`])
+/// taken in any case, as before 2026-12-09.
+const REFERENCE_PASSES: usize = 20;
+
+/// The most passes of the stringing reference's fixed point: further
+/// passes past [`REFERENCE_PASSES`] are taken only while the clamps move
+/// less in each than in the one before (a pass is one stringing solve of
+/// the section: milliseconds on a short section).
+const REFERENCE_MAX_PASSES: usize = 200;
+
 /// Stringing reference. For a tension, every span is sagged to that
 /// horizontal tension with the clamps at their **equilibrium** positions:
 /// plumb strings are not in equilibrium at a line angle (a 10° angle pulled
 /// a string sideways and cut a 25 kN stringing to 23.1 kN in testing). Fixed
 /// point: sag between the current clamps, solve, move the clamps, repeat
-/// until they move less than 1 µm (exit clause: 20 passes).
+/// until they move less than 1 µm. Exit clause: after
+/// [`REFERENCE_PASSES`] passes, on only while each pass moves the clamps
+/// less than the one before, at most [`REFERENCE_MAX_PASSES`], a steady
+/// settling jumping ahead ([`steady_ratio`]); else refused, naming the
+/// clamp and its last move. (Until 2026-12-09 it
+/// stopped at 20 passes: single short spans between two strain assemblies
+/// settle by a factor of only 0.61–0.81 per pass and were refused while
+/// still settling; every section that settles in 20 passes is solved as
+/// before, the passes being the same.)
 ///
 /// During sagging each suspension clamp keeps its plumb position along the
 /// line and only swings transversely: with equal tensions the longitudinal
@@ -2383,7 +2401,29 @@ fn reference(
         "stringing",
         ohl_core::units::Temperature::from_celsius(temperature),
     );
-    for _ in 0..20 {
+    // The worst clamp's move in the last pass, and which clamp.
+    let mut last: Option<(f64, usize)> = None;
+    // The worst moves since the first passes or the last jump ahead.
+    let mut steady: Vec<f64> = Vec::new();
+    // Why it did not settle: in how many passes, the last move and where,
+    // the move before when it no longer shrank.
+    let unsettled = |passes: usize, (moved, at): (f64, usize), before: Option<f64>| {
+        let point = section.points.get(at).map_or_else(
+            || format!("point {at}"),
+            |p| format!("{} set {}", p.structure, p.set),
+        );
+        invalid(format!(
+            "stringing equilibrium did not settle in {passes} passes: the clamp at {point} still \
+             moved {:.4} mm in the last pass{} — check the strings there (lengths, weights) and \
+             the points its spans run between; the section is not solved",
+            moved * 1e3,
+            before.map_or_else(String::new, |b| format!(
+                ", no less than in the pass before ({:.4} mm)",
+                b * 1e3
+            ))
+        ))
+    };
+    for pass in 1..=REFERENCE_MAX_PASSES {
         let lengths = (0..clamps.len() - 1)
             .map(|s| {
                 CableProperties::unstressed_length_for_tension(
@@ -2418,18 +2458,119 @@ fn reference(
         clamps = settled(layout, &clamps, &built, &solved);
         // Converged when the clamps used for the next pass (after the
         // transverse-only projection) stop moving.
-        let moved = clamps
+        let (moved, at) = clamps
             .iter()
             .zip(&previous)
             .map(|(new, old)| (new - old).norm())
-            .fold(0.0, worst);
-        if moved < 1e-6 {
-            return Ok(reference);
+            .enumerate()
+            .fold((0.0, 0), |(m, k), (i, d)| {
+                let w = worst(m, d);
+                if w > m { (w, i) } else { (m, k) }
+            });
+        #[cfg(test)]
+        REFERENCE_MOVES.with(|m| {
+            let mut m = m.borrow_mut();
+            if pass == 1 {
+                m.push(Vec::new());
+            }
+            if let Some(v) = m.last_mut() {
+                v.push(moved);
+            }
+        });
+        match next_pass(pass, moved, last.map(|(m, _)| m)) {
+            Pass::Settled => return Ok(reference),
+            Pass::NotShrinking(before) => {
+                return Err(unsettled(pass, (moved, at), Some(before)));
+            }
+            Pass::Again => {}
+        }
+        last = Some((moved, at));
+        // Past the first passes, a steady settling jumps ahead to where it
+        // tends ([`steady_ratio`]): each clamp moved on by its last move
+        // times ρ / (1 − ρ), the sum of the moves still to come (Aitken's
+        // Δ² extrapolation; 2026-12-09: an invented span of 35 m, 30 m
+        // steep, between two weightless strain strings settled by 0.989
+        // per pass, still 0.3 mm a pass after 200). The pass after a jump
+        // is not compared with the one before; the clamps are taken as
+        // settled only when a pass moves them less than 1 µm, as always.
+        if pass >= REFERENCE_PASSES {
+            steady.push(moved);
+            if let Some(rho) = steady_ratio(&steady) {
+                let ahead = rho / (1.0 - rho);
+                for (c, p) in clamps.iter_mut().zip(&previous) {
+                    *c += (*c - p) * ahead;
+                }
+                steady.clear();
+                last = None;
+            }
         }
     }
-    Err(invalid(
-        "stringing equilibrium did not settle in 20 passes".into(),
+    Err(unsettled(
+        REFERENCE_MAX_PASSES,
+        last.unwrap_or((f64::INFINITY, 0)),
+        None,
     ))
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The clamps' largest move in each pass of each stringing reference
+    /// worked out on this thread ([`reference`]; tests).
+    pub(crate) static REFERENCE_MOVES: std::cell::RefCell<Vec<Vec<f64>>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The factor ρ by which the stringing reference's passes settle when it
+/// is steady: the worst move of the last pass ρ times that of the one
+/// before, and that one about ρ times the one before it (within 0.01),
+/// 0 < ρ ≤ 0.995 (a jump of at most 199 times the last move); none
+/// otherwise (fewer than three moves, or not steady).
+fn steady_ratio(moves: &[f64]) -> Option<f64> {
+    let n = moves.len();
+    if n < 3 {
+        return None;
+    }
+    let (a, b, c) = (moves[n - 3], moves[n - 2], moves[n - 1]);
+    if !(a > 0.0 && b > 0.0 && c.is_finite()) {
+        return None;
+    }
+    let (before, rho) = (b / a, c / b);
+    (rho > 0.0 && rho <= 0.995 && (rho - before).abs() <= 0.01).then_some(rho)
+}
+
+/// What a pass of the stringing reference's fixed point ([`reference`])
+/// leads to.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Pass {
+    /// The clamps moved less than 1 µm: settled.
+    Settled,
+    /// Another pass.
+    Again,
+    /// Past [`REFERENCE_PASSES`], the clamps moved no less than in the pass
+    /// before (this move): it does not settle.
+    NotShrinking(f64),
+}
+
+/// After pass `pass` (from 1) in which the clamps moved `moved` at most (m;
+/// infinite for a pass that went wrong), `before` in the pass before: settled
+/// under 1 µm; past [`REFERENCE_PASSES`] on only while each pass moves the
+/// clamps less than the one before (a slow settling; 2026-12-09: single spans
+/// of 34–43 m between two strain assemblies moved 0.61–0.81 times as much as
+/// in the pass before, 2–60 µm still at pass 20). [`REFERENCE_MAX_PASSES`]
+/// is the caller's.
+fn next_pass(pass: usize, moved: f64, before: Option<f64>) -> Pass {
+    if moved < 1e-6 {
+        return Pass::Settled;
+    }
+    match before {
+        Some(b)
+            if pass >= REFERENCE_PASSES
+                && moved.partial_cmp(&b) != Some(std::cmp::Ordering::Less) =>
+        {
+            Pass::NotShrinking(b)
+        }
+        _ => Pass::Again,
+    }
 }
 
 /// The larger of two distances, NaN counting as infinite (a pass that went
