@@ -99,6 +99,11 @@ struct Args {
     /// tried at their lighter choice again (the rule until 2026-12-09).
     #[arg(long)]
     no_release: bool,
+    /// Where the final run does not solve with the chosen sections, refuse
+    /// (the rule until 2026-12-10; by default the groups not at the
+    /// sections last solved go back to them until it solves, said).
+    #[arg(long)]
+    no_final_solved: bool,
     /// Print each group's joint-fit problems before and after, in words.
     #[arg(long)]
     problems: bool,
@@ -277,6 +282,7 @@ fn run(args: &Args) -> Result<bool, String> {
         room: Default::default(),
         release: !args.no_release,
         floors: Default::default(),
+        final_solved: !args.no_final_solved,
     };
     if args.to_level_4 {
         ohl_structure_link::set_layout_threads(args.threads);

@@ -104,7 +104,17 @@ and its joint-fit problems are said (a joint to detail by hand).
    **comes back** after a different one (a cycle): per group the heaviest
    section of the cycle's choices, said. **Not settled** within the most
    rounds (10 by default, at least 2): per group the heavier of the last
-   two choices, said.
+   two choices, said. **Such a choice was never solved as a whole**
+   (each group's section solved in some round, not all of them
+   together): where the full run of step 5 does not solve with it, the
+   groups not at the sections last solved go back to them — those of
+   the members its buckling mode names, else those meeting at the
+   joints it moves most, else all of them — and it is run again, each
+   step said in the group's row and in the notes, until it solves (all
+   back: the choice the loop's forces last solved; where the full run
+   does not solve even with that, refused, said). O49 question 23, Decision
+   (2026-12-09); `--no-final-solved` gives the rule before (refused
+   there).
 5. **The proposal** is then a **full run** of the structure with the
    chosen sections — OHL-Structure's run, the file's own options in it —
    never the estimated forces of the loop: each group's largest usage
@@ -647,7 +657,17 @@ round its first, said), and two ended after their first round: the
 sizing with the floors did not solve at its final run (a buckling mode
 at joints held in one plane, as in [question
 19](outline-members.md#3-the-first-choice); the first round kept,
-said; open question 23). The joints gained cost steel: +63 % from the
+said). **Question 23** traced this to the sizer: on both towers the
+sizing with the floors ended in a cycle, and the cycle's heaviest
+sections per group were never solved together — one group's among them
+let the mode through. Fixed 2026-12-10 ([the loop](#the-loop), step 4:
+the groups not at the sections last solved go back to them until the
+final run solves): measured again (the two towers side by side, the
+binary of the fix), one group went back on each, and both ran all four
+rounds — 89 → 132 and 79 → 95 joints whole in their best rounds (their
+last), 16.6 → 22.6 t and 15.8 → 22.0 t of member steel, processor time
+795 → 2 114 s and 649 → 1 800 s (three more rounds); with them the
+outlines' total is 753 joints whole (11.3 %), 210.6 t. The joints gained cost steel: +63 % from the
 real sections (+325 joints whole), +50 % from the outlines (+184); most
 joints left are left for reasons wider legs do not change (a member
 lying off the face it bolts onto, by its roll: 461 of the 822 left in

@@ -177,6 +177,10 @@ to; `whole`, all the way back at once, the rule before 2026-12-06),
 `--no-release` (2026-12-09: leaves out the release — the groups taken
 back together for one buckling mode tried lighter again, all, then by
 halves; on by default, [theory](../theory/member-sizing.md#the-release-and-the-same-profile-twice-o49-question-17)),
+`--no-final-solved` (2026-12-10: where the full run does not solve with
+the chosen sections — a cycle's heaviest, never solved together —
+refuse, the rule before; by default the groups not at the sections last
+solved go back to them until it solves, said; [theory](../theory/member-sizing.md#the-loop)),
 `--to-level-4` (with `--loop-rounds`, `--time-limit`, `--bolts`,
 `--bolt-diameter`, `--threads`, `--stop-without-gain`: on to level 4 with the joints laid out, [Create the
 members from the outline](outline-members.md#the-command-line)),
