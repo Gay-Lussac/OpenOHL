@@ -1186,7 +1186,11 @@ fn each_circuit_is_drawn_in_its_own_weather_case() {
     let (mut sag_keys, mut tension_keys) = (Vec::new(), Vec::new());
     for route in &input_all.routes {
         let d = input_all.drawing(route).unwrap();
-        sag_keys.extend(d.sags.iter().flat_map(|s| s.sags.iter().map(|x| x.0.clone())));
+        sag_keys.extend(
+            d.sags
+                .iter()
+                .flat_map(|s| s.sags.iter().map(|x| x.0.clone())),
+        );
         tension_keys.extend(
             d.stringing
                 .iter()
