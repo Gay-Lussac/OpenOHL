@@ -178,7 +178,7 @@ to; `whole`, all the way back at once, the rule before 2026-12-06),
 back together for one buckling mode tried lighter again, all, then by
 halves; on by default, [theory](../theory/member-sizing.md#the-release-and-the-same-profile-twice-o49-question-17)),
 `--to-level-4` (with `--loop-rounds`, `--time-limit`, `--bolts`,
-`--bolt-diameter`: on to level 4 with the joints laid out, [Create the
+`--bolt-diameter`, `--threads`, `--stop-without-gain`: on to level 4 with the joints laid out, [Create the
 members from the outline](outline-members.md#the-command-line)),
 `--problems` (each group's
 joint-fit problems before and after, in words), `-o` (write the structure
