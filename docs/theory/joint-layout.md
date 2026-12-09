@@ -9709,6 +9709,84 @@ new files with no error.
 guard for the turned flat, as for the seat on the inner face, and the
 plan reading the ends moved square onto the flat).
 
+### The run's guard for the turned flat, and the ends read where they are moved (question 67)
+
+**Decision (2026-12-09):** "Unless it's very critical go ahead with
+recommendations" — a run guard for the turned flat as questions 64's and
+65's, the plan reading each end on a turned flat where it is moved to,
+the move bounded (below), the run's turn weighing looked at, and the
+turned flat measured again for the default. Built 2026-12-09, in active
+development, not approved yet; `LayoutSettings::turned_weighed` and
+`LayoutSettings::turned_solids`, both **on**, acting only with
+`LayoutSettings::tilted_over_heel` (off by default — the defaults' files
+the same byte for byte); `ohl-structure-layout run --turned-unweighed`
+leaves the guard out, `--turned-read-drawn` reads the ends where they are
+drawn.
+
+**The 44 clashes of question 66, looked at again.** They were not two
+ends moved square onto their flats running into each other. All 44 are
+between members running through the 11 joints as one part where they
+cross (two built-up diagonals at 8 of them, two single-angle redundants at
+3): at
+each joint an end was left before, and at a joint with an end left only
+the clashes of the ends left are said (the clash check after writing,
+"honest counts"); with every end laid out the joint's own clashes are said
+— steel the layout does not move, there before. They are not counted
+against the turned flat below.
+
+**The guard.** A joint whose plan lays an end on a turned flat is also
+planned without the turned flat (`PlanCtx::no_turned_over`). Written with
+it and laid out with fewer ends after the checks after writing than that
+plan lays out, or as many on more plates, it is planned again without it;
+should it then lay out less than with it, it is planned with it again and
+kept so (never a third try) — as the run's guards weigh question 64's
+growth and question 65's seat. It is the last of the run's guards in a
+pass; its flags go into the plans' memo key with the others.
+
+**The ends read where they are moved.** The bent plates are made after
+every plane of the joint is laid out; an end on a turned flat is moved
+square onto it (by the distance between where it is drawn and the flat's
+face). The plan now builds that end's steel there — its leg from its cut
+to half its length, its outstanding leg at the heel's edge as high as it
+is wide, each bolt's head and (with the exact plan) its nut and the shank
+beyond it, boxes round the steel, *on the safe side* as the plan's other
+solids — and keeps it clear of what the bent plate's flats keep clear of:
+the joint's steel the plan does not move, the ends laid out on the joint's
+other planes, the bent plates made before it and the ends on their turned
+flats (which the bent plates after it then keep clear of too). Running
+into something, the end is pulled back along itself a step at a time
+(10 mm) up to the longest pull-back; still not clear, it is left with
+words saying the move and what it runs into.
+
+**Measured** on the eight private towers (6 852 joints, one-case load
+tables), three runs side by side tower by tower in one sitting (the
+defaults' 24 files the same byte for byte as before):
+
+| run | joints whole | gained / lost against the defaults | better / worse | written | ends laid out | plates (with a bend; with bolts of their own, as written) | clashes left after writing | processor time |
+|---|---|---|---|---|---|---|---|---|
+| the defaults (turned flat off) | 4 135 | — | — | 5 981 | 14 604 | 6 483 (863; 5 541) | 351 at 153 joints | 2 463 s |
+| the turned flat, its ends read where moved, no guard | 4 183 | 53 / 5 | 184 / 25 | 6 082 | 14 822 | 6 843 (1 064; 5 700) | 395 at 164 joints | 2 585 s (4.9 % more) |
+| the turned flat, its ends read where moved, with the guard | 4 183 | 53 / 5 | 184 / 15 | 6 082 | 14 827 | 6 841 (1 053; 5 709) | 395 at 164 joints | 2 620 s (6.3 % more) |
+
+(Question 66's run, the ends read where drawn and no guard, in another
+sitting: 4 175, 45 gained and 5 lost, 187 better and 25 worse.) Reading
+the ends where they are moved makes 8 joints whole more (four joints and
+their mirror images, on two towers): an end there ran 1 to 3 mm into the
+end on the turned flat after writing and the joint was left as it was;
+the plan now pulls the end on the turned flat back until clear. The guard
+makes 10 joints worse fewer (25 → 15) and no joint whole more. With both,
+229 ends lie on a turned flat at 164 joints (moved 1 mm median, 10 mm for
+nine in ten, 57 mm at most). The 44 clashes more stand at the 11 joints
+said above. The structure checks of the towers as laid out (ASCE 10-97)
+were not run again: no plate shape is new.
+
+**Result:** the guard and the ends read where moved stay on (they act
+only with the turned flat); the turned flat itself stays off for now —
+the 5 whole joints question 66 lost are still lost, the same five: a
+member's turn or roll at another joint (the knock-ons of question 66),
+which a guard weighing one joint at a time does not reach (the move's
+bound and the run's turns below).
+
 ## The clash check
 
 Every solid at a joint — each member's steel as placed from its cut to

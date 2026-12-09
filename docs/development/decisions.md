@@ -8,6 +8,31 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-09 (decided: the joint layout's open question 67, as recommended; L34)
+
+- **Decision (2026-12-09):** "Unless it's very critical go ahead with
+  recommendations" — open question 67 as recommended: a run guard for the
+  turned flat as questions 64's and 65's (its own guard sets, the joint
+  planned without the turned flat, the guard's flags 8 → 9), the plan
+  reading each end on a turned flat where it is moved to; the move square
+  onto the flat bounded by a layout setting, by default the smaller of
+  10 mm and the plate's thickness (*on the safe side*: a larger move is a
+  larger framing eccentricity the checks leave out), an end needing more
+  left with words saying the move and the bound, measured with 10 mm alone
+  too; the run's turn weighing looked at (a turn counted by ends laid out,
+  not by whole joints), whole joints weighed first where that helps,
+  behind its own setting if it changes the defaults' outputs; then
+  `tilted_over_heel` measured again, on by default only with no whole
+  joint lost and within a tenth of the time.
+  **Guard and ends read where moved, built 2026-12-09** (in active
+  development, not approved yet; no file format change;
+  `LayoutSettings::turned_weighed`, `turned_solids`, on, acting only with
+  the turned flat): with the turned flat on, joints whole 4 135 → 4 183
+  (53 gained, 5 lost), 184 joints better and 15 worse, processor time
+  6.3 % more. Question 66's 44 more clashes were found to be members
+  running through as one part, said once every end of their joint is laid
+  out. The same 5 joints are lost: the turned flat stays off.
+
 ## 2026-12-08 (decided: the joint layout's open question 66, as recommended; L34)
 
 - **Decision (2026-12-08):** "go ahead with recommendations" — open

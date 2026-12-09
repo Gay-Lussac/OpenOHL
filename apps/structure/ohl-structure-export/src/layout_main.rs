@@ -268,6 +268,17 @@ struct RunArgs {
     /// plane (said NOT ON THE SAFE SIDE for the twist left).
     #[arg(long)]
     tilted_over_heel: bool,
+    /// O44 L34 (question 67): with --tilted-over-heel, a joint written
+    /// with an end on a turned flat is not weighed against its plan without
+    /// the turned flat after writing (by default it is, and planned again
+    /// without the turned flat where that lays out more).
+    #[arg(long)]
+    turned_unweighed: bool,
+    /// O44 L34 (question 67): with --tilted-over-heel, an end on a turned
+    /// flat read by the plan where it is drawn (by default where it is
+    /// moved to, square onto the flat, and kept clear there).
+    #[arg(long)]
+    turned_read_drawn: bool,
     /// O44 L34 (measured, off by default): a plate grown along the member
     /// it lies on for its holding bolts may be wider than the plate as
     /// planned where the bolts are — past the flange's heel on an outer
@@ -448,6 +459,8 @@ fn run(a: &RunArgs) -> Result<(), String> {
         back_to_inner_face: !a.no_back_to_inner_face,
         back_in_weighed: !a.back_in_unweighed,
         tilted_over_heel: a.tilted_over_heel,
+        turned_weighed: !a.turned_unweighed,
+        turned_solids: !a.turned_read_drawn,
         hold_grown_wide: a.hold_grown_wide,
         short_grown: a.short_grown,
         turns_without_growth: !a.turns_with_growth,
