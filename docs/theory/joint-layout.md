@@ -10200,9 +10200,18 @@ the weighing did not see: they show only in the honest count after
 writing, which runs after this step, so the step's "none worse" missed
 them (question 18). Off by default therefore: it gained no whole joint
 and cost far more than a tenth of the time. Since question 18 the
-weighing takes the counts after writing (step 3 above); **not yet
-measured again** on the towers — the step stays off until it gains whole
-joints with no loss within a tenth of the time (Decision (2026-12-09)).
+weighing takes the counts after writing (step 3 above). **Measured again**
+(2026-12-09, against the defaults of that day — the turned flat and its
+plate's distances on —, the eight towers in one sitting, each tower off
+and on one after the other): off, every written file byte for byte the
+defaults' run; on, 36 groups made bigger on seven towers (+2.1 t), 78
+more ends (+0.5 %) and 34 more plates, 87 joints laid out better and 7
+worse, but **no joint more laid out whole** (4 188 → 4 187: none gained,
+one lost — a joint none of the changed members reaches, so the loss
+comes from the run made again around the changes, not from a weighed
+group), clashes left 395 at 164 joints → 407 at 168, and the processor
+time +39 %. It stays **off** (Decision (2026-12-09): on only when it gains
+whole joints with no loss within a tenth of the time).
 
 ## The clash check
 
