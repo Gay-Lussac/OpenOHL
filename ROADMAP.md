@@ -6735,6 +6735,12 @@ only where it helps):
     processor time than the defaults; the smaller of 10 mm and the plate's
     thickness 4 176 (43 gained, 2 lost) — 10 mm alone kept (the decision's
     rule). No file format, check, core, interface or plugin rule changed.
+  - [x] (2026-12-09) **`tilted_over_heel` measured again (question 67)**:
+    with the guard, the ends read where moved and the move's bound,
+    against the defaults 4 186 joints whole (53 gained, 2 lost), 166
+    better and 12 worse, processor time 3.3 % more; a whole joint is lost,
+    so it stays off (question 63's rule); the run's turn weighing looked
+    at, not built (open question 68).
   - [x] (2026-12-05) **Question 41 (b), first step: a grown plate kept
     to the side that is clear** — in active development, not approved
     yet ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/joint-layout.md#a-grown-plate-kept-to-the-side-that-is-clear-question-41-b-first-step);
@@ -8360,6 +8366,32 @@ only where it helps):
       lost) — the decided default measured worse in whole joints, so
       10 mm alone is the default. Three of the five lost joints come back;
       2 are still lost (one joint and its mirror image on one tower).
+
+      **The run's turn weighing, looked at 2026-12-09, not built:** the 2
+      joints still lost are a member's roll changed by the run's turn
+      stage by less than a degree for a turned flat at its other joint;
+      its nut then runs 1 mm into a member at the joint lost. The turn is
+      weighed by the ends laid out over the member's joints and by whole
+      joints only after writing (L25's flange turns); a guard weighing one
+      joint at a time does not reach it. Not built in this part (open
+      question 68). **`tilted_over_heel` measured again:** with the guard,
+      the ends read where moved and the bound, against the defaults:
+      4 186 joints whole (53 gained, **2 lost**), processor time 3.3 %
+      more — a whole joint is lost, so it stays **off** (question 63's
+      rule).
+  68. **The turned flat's last 2 lost joints** (asked 2026-12-09). With
+      question 67 built the turned flat gains 53 whole joints and loses 2
+      (one joint and its mirror image on one tower): a member's roll
+      changed by the run's turn stage by less than a degree for an end on
+      a turned flat at its other joint, its nut then 1 mm into a member at
+      the joint lost. **Open — Recommended:** a turn the run takes where
+      one of the member's joints counts an end on a turned flat weighed by
+      whole joints over the member's joints first (taken back where it
+      loses one), behind its own setting, acting only with
+      `tilted_over_heel`; measured, then `tilted_over_heel` on by default
+      only with no whole joint lost and within the tenth. Expected: the 2
+      kept, a few of the 53 lost at most; time: a few per cent. (Or: the
+      turned flat on as it is, 53 gained and 2 lost.)
   60. **A plate bent by an end's few degrees on a built-up member's
       angle.** 186 ends, the only cause at 59 joints: the plate bent by
       as much as the end lies off would lie on a built-up member, and a

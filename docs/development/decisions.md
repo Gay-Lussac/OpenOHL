@@ -37,6 +37,11 @@ of Parts A, B and C).
   plate's thickness measured 10 joints whole fewer than 10 mm alone
   (4 176 against 4 186), so 10 mm alone is the default, as the decision's
   rule says; three of the five lost joints come back, 2 are still lost.
+  **The run's turn weighing looked at, not built** (the 2 still lost: a
+  member's roll changed by the run's turn stage by less than a degree for
+  a turned flat at its other joint; open question 68). **`tilted_over_heel`
+  measured again:** 4 186 joints whole (53 gained, 2 lost), processor time
+  3.3 % more — a whole joint is lost, so it stays off.
 
 ## 2026-12-08 (decided: the joint layout's open question 66, as recommended; L34)
 

@@ -9824,6 +9824,23 @@ lost (one joint and its mirror image on one tower, a member's small roll
 change asked by a turned flat at its other joint — its nut then runs 1 mm
 into a member there).
 
+### The turned flat measured again for the default (question 67)
+
+**The run's turn weighing.** The 2 joints still lost are one joint and
+its mirror image on one tower: the run's turn stage changes a member's
+roll by less than a degree so that its end at its other joint lies on a
+turned flat; at the joint lost its nut then runs 1 mm into a member. The
+run weighs such a turn by the ends laid out over the member's joints, and
+by whole joints only after writing (L25's flange turns); the guard above
+weighs one joint at a time and does not reach it. Not built in this part
+(open question 68: such a turn weighed by whole joints first).
+
+**`tilted_over_heel`** with the guard, the ends read where moved and the
+move's bound (10 mm), against the defaults: 4 186 joints whole (53 gained,
+**2 lost**), 166 joints better and 12 worse, processor time 3.3 % more.
+A whole joint is lost: it stays **off** (question 63's rule: on by default
+only with no whole joint lost and within a tenth of the time).
+
 ## The clash check
 
 Every solid at a joint — each member's steel as placed from its cut to
