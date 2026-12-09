@@ -9265,12 +9265,27 @@ joint layout's L28–L31 were merged, resumed 2026-11-27. **Stage 1 built
   again, all, then by halves; `--no-release` leaves it out) and by
   keeping one of two equal profiles (the higher yield strength). Measured:
   the sized real towers 5.8 % lighter, the created members 29 to 36 %
-  lighter, all passing as before. **Open question 19**: one tower's
-  created members with their groups kept still do not solve (12 heavier
-  starts, the buckling mode moving between joints held in one plane) —
-  *recommended: start the groups at every joint the mode moved most
-  heavier at once (not only the named members' groups), measured; until
-  then refused, said.*
+  lighter, all passing as before. **Question 19, answered** (Decision
+  (2026-12-09), as recommended: start the groups at every joint the mode
+  moved most heavier at once, not only the named members' groups,
+  measured; until it solves, refused, said): **built 2026-12-09**
+  ([theory](https://github.com/Gay-Lussac/OpenOHL/blob/main/docs/theory/outline-members.md#3-the-first-choice);
+  `--heavier-named-only` gives the rule before). Measured on the eight
+  private towers: only the one tower's first choice does not solve; with
+  its groups dropped the files are byte for byte as before (the named
+  groups were already those around); with its groups kept it **still
+  does not solve** — twelve tries of 7 to 18 groups (6 to 9 before), the
+  mode moving between two joints held in one plane (a crossarm tip whose
+  arm members and hanger lie in one horizontal plane, and the top of the
+  peak) at 2 to 4 kN, far below the members' own buckling loads: the
+  joints' holding, not the members' size. Refused, said, as before
+  (57 s either way). **Open question 25**: such a mode returning to the
+  same joints — stop the tries there and name the joints and the plane
+  they are held in? *Recommended: yes — after the mode has moved most at
+  the same joints twice, refuse at once, naming each joint, the members
+  holding it and their plane, and say that the outline's bracing there
+  is the designer's (a joint held only in one plane needs a member out
+  of it); no section change can fix it.*
 - [x] Stage 3 (M): the joint layout's "bigger member" option calling the
   sizer for the member (one group, its joint's members' fit as the
   target). Part B of the goal. **Built 2026-12-09, in active development,

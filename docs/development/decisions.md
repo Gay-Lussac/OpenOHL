@@ -13,6 +13,15 @@ of Parts A, B and C).
 - **Decision (2026-12-09):** "Unless it's very critical go ahead with
   recommendations" — the standing direction, applied to the questions
   part C of the member sizer left (roadmap O49):
+  - **Question 19:** where Create the members' first choice does not
+    solve, the groups at every joint the buckling mode moved most start
+    heavier at once, not only the named members' groups; measured; until
+    it solves, refused, said. **Built 2026-12-09**
+    (`--heavier-named-only` gives the rule before): on the one tower
+    whose first choice does not solve, with its groups dropped the files
+    byte for byte as before, with its groups kept still refused (the
+    mode moving between two joints held in one plane; open question 25,
+    roadmap O49).
   - **Question 20:** the loop from level 2 to level 4 stops after a round
     that gains no joint whole (the best round still applied); the
     window's estimate under a minute in seconds; the rounds counted alike
