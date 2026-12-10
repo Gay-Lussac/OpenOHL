@@ -2545,3 +2545,57 @@ fn store_suite_on_project_files() {
     std::fs::remove_dir_all(&dir).ok();
     assert!(failed.is_empty(), "{failed:#?}");
 }
+
+/// O17 C3: a route's own parameters are part of its object — given by one
+/// command, undone, kept in the project file — and a part of the line
+/// (what solving some sections reads) solves each kept section under the
+/// same set as the whole line, to the bit.
+#[test]
+fn a_routes_parameters_are_its_object_and_parts_keep_them() {
+    let (path, mut s) = project("route-parameters");
+    let line = s.line().clone();
+    let mut p = line.parameters();
+    p.defaults.insulator_stiffness *= 0.25;
+    let c = s
+        .route_parameters_command("branch", Some(p.clone()))
+        .unwrap();
+    s.apply("ana", c).unwrap();
+    assert_eq!(s.line().route_parameters("branch"), p);
+    assert!(s.line().has_route_parameters());
+    drop(s);
+    let mut s = Session::open(&path).unwrap();
+    assert_eq!(s.line().route_parameters("branch"), p);
+    s.undo("ana").unwrap();
+    assert_eq!(s.line().routes[1].parameters, None);
+    s.redo("ana").unwrap();
+    let line = s.line().clone();
+    assert!(s.route_parameters_command("no such", None).is_err());
+    // A part around S3 (the branch's section): the same set, the same solve.
+    let lib = ohl_cables::Library::load(
+        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../libraries/cables"),
+    )
+    .unwrap();
+    let on: Vec<String> = line.sections[2]
+        .points
+        .iter()
+        .map(|x| x.structure.clone())
+        .collect();
+    let part = crate::interest::line_part(
+        &line,
+        &on,
+        &["S3".to_owned()],
+        &[],
+        crate::interest::SOLVE_NEAR,
+    );
+    let k = part.sections.iter().position(|x| x.id == "S3").unwrap();
+    let (whole_sets, part_sets) = (line.parameter_sets(), part.parameter_sets());
+    assert_eq!(
+        whole_sets.sets[whole_sets.governing(2)].0,
+        part_sets.sets[part_sets.governing(k)].0
+    );
+    let case =
+        ohl_weather::WeatherCase::still("hot", ohl_core::units::Temperature::from_celsius(80.0));
+    let whole = ohl_line::solve::solve_line(&line, &lib, &case);
+    let of_part = ohl_line::solve::solve_line(&part, &lib, &case);
+    assert_eq!(format!("{:?}", whole[2]), format!("{:?}", of_part[k]));
+}
