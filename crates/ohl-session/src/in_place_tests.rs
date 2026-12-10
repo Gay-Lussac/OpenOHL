@@ -469,7 +469,44 @@ fn rows(path: &Path) -> Vec<String> {
 /// One random step on both sessions.
 fn step(a: &mut Session, b: &mut Session, rng: &mut Rng, at: &str) {
     let user = if rng.below(4) == 0 { "ben" } else { "ana" };
-    match rng.below(14) {
+    match rng.below(17) {
+        // Commands the whole way (O17, C1's question 7): the wind sides
+        // kept through them when they change none of what the sides are
+        // made of, made again in them otherwise ([`Session::check_kept`]
+        // compares them with a whole remake after every step).
+        14 => {
+            // A settings row (Criteria › Default values, a circuit's
+            // settings): the line's settings only.
+            let mut d = a.line().defaults;
+            d.jumper_stiffness_factor = 0.5 + rng.f();
+            let c = a.defaults_command(d);
+            let (x, y) = (a.apply(user, c.clone()), b.apply(user, c.clone()));
+            assert_eq!(answer(&x), answer(&y), "{at}: settings row");
+        }
+        15 => {
+            // Update library pins: library files only.
+            let text = format!("x = {}", rng.below(1000));
+            let changes = vec![("cables".to_owned(), "pin.ohlw".to_owned(), Some(text))];
+            let stale = BTreeMap::new();
+            let (x, y) = (
+                a.library_pins_update("ana", &changes, &stale, "pins"),
+                b.library_pins_update("ana", &changes, &stale, "pins"),
+            );
+            assert_eq!(answer(&x), answer(&y), "{at}: library pins");
+        }
+        16 => {
+            // A settings row with a random command: the whole way, the
+            // sides made again when the command moved what they are made
+            // of.
+            let mut d = a.line().defaults;
+            d.jumper_exit_angle_deg = 5.0 + 10.0 * rng.f();
+            let settings = a.defaults_command(d);
+            let c = Command::Batch {
+                commands: vec![settings, command(a, rng)],
+            };
+            let (x, y) = (a.apply(user, c.clone()), b.apply(user, c.clone()));
+            assert_eq!(answer(&x), answer(&y), "{at}: settings row and {c:?}");
+        }
         0 => {
             let (x, y) = (a.undo(user), b.undo(user));
             assert_eq!(answer(&x), answer(&y), "{at}: undo");
@@ -547,4 +584,11 @@ fn run(line: &Line, name: &str, seeds: std::ops::RangeInclusive<u64>, steps: usi
 #[test]
 fn in_place_equals_the_whole_way_on_random_commands() {
     run(&rich(), "rich", 1..=8, 150);
+    // The wind sides were kept through commands the whole way and made
+    // again in them, each compared with a whole remake (question 7).
+    let [kept, remade] = crate::in_place::SIDES_THROUGH.with(|c| *c.borrow());
+    eprintln!(
+        "rich: wind sides kept through {kept}, made again in {remade} commands the whole way"
+    );
+    assert!(kept > 5 && remade > 5, "kept {kept}, made again {remade}");
 }

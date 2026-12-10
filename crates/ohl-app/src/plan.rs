@@ -681,7 +681,7 @@ impl PlanView {
         let shapes = model.shapes_shown_ref(case);
         let display = &model.section_display;
         let arrows = display.direction[crate::annotations::View::Plan as usize];
-        let styles = self.styles.get(line, display.coloring);
+        let styles = self.styles.get(model, line, display.coloring);
         for shape in shapes {
             let style = styles.section(&shape.section);
             let forward = styles.directions.sections.get(&shape.section).copied();
@@ -790,7 +790,7 @@ impl PlanView {
         let to_screen = fr.to_screen();
         let line = &model.line;
         let cull = Cull::new(rect, c, scale, 20.0);
-        let styles = self.styles.get(line, model.section_display.coloring);
+        let styles = self.styles.get(model, line, model.section_display.coloring);
         for solved in model.cases.get(case).into_iter().flat_map(|c| c.drawn()) {
             for j in &solved.jumpers {
                 if !cull.sees(&j.points) {

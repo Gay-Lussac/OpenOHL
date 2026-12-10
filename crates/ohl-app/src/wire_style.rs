@@ -63,8 +63,15 @@ pub struct Styles {
 }
 
 impl Styles {
-    /// Styles of `line` coloured as `coloring` says.
+    /// Styles of `line` coloured as `coloring` says (with the line's
+    /// lookups open: each jumper's section looked up, not searched for;
+    /// O17 phase W's question 27).
     pub fn new(line: &Line, coloring: Coloring) -> Self {
+        ohl_line::lookups::indexed(line, None, || Self::made(line, coloring))
+    }
+
+    /// [`Styles::new`] within the line's lookups.
+    fn made(line: &Line, coloring: Coloring) -> Self {
         let phases = match coloring {
             Coloring::Systems => line.section_phases().unwrap_or_default(),
             Coloring::Circuits => Default::default(),
@@ -128,13 +135,16 @@ impl Styles {
     }
 }
 
-/// The styles kept between frames (2D views), made again when what they
+/// The styles kept between frames (2D views), taken again when what they
 /// follow changes: the sections' circuits, phases, systems, colours and
-/// points, the jumpers, the systems, the chosen circuit starts.
+/// points, the jumpers, the systems, the chosen circuit starts — from
+/// those the model keeps for its line's version
+/// ([`crate::model::Model::wire_styles`], shared with the 3D view; O17
+/// phase W's question 27: each view made its own before).
 #[derive(Debug, Default)]
 pub struct StyleCache {
     key: Option<u64>,
-    styles: Styles,
+    styles: std::sync::Arc<Styles>,
 }
 
 impl StyleCache {
@@ -143,8 +153,14 @@ impl StyleCache {
         self.key
     }
 
-    /// The styles of `line` coloured as `coloring` says.
-    pub fn get(&mut self, line: &Line, coloring: Coloring) -> &Styles {
+    /// The styles of `line` (`model`'s line, or a line it shows) coloured
+    /// as `coloring` says.
+    pub fn get(
+        &mut self,
+        model: &crate::model::Model,
+        line: &Line,
+        coloring: Coloring,
+    ) -> std::sync::Arc<Styles> {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
         coloring.hash(&mut h);
@@ -171,10 +187,10 @@ impl StyleCache {
         line.circuit_starts.hash(&mut h);
         let key = h.finish();
         if self.key != Some(key) {
-            self.styles = Styles::new(line, coloring);
+            self.styles = model.wire_styles(line, coloring);
             self.key = Some(key);
         }
-        &self.styles
+        self.styles.clone()
     }
 }
 
