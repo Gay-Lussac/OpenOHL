@@ -8,8 +8,9 @@
 //!
 //! 1. As the network's writer (no server running): the model opened, its
 //!    circuits stored as a row (the synthetic country gives them only by
-//!    the names on its sections: every edit of a section would go the
-//!    whole way); with
+//!    the names on its sections, as files of before circuits were
+//!    objects; a section's wind factor set and back before, as the line
+//!    came); with
 //!    `--log-edits N`, a log made longer by N edits (a section's first
 //!    span given a local wind factor of 1.1 and back through the store,
 //!    each a log entry); the
@@ -162,15 +163,24 @@ pub fn bench(b: &ModelBench) -> Result<Value, String> {
     if circuits.as_array().is_none_or(|a| a.is_empty()) {
         return Err(format!("model {code} has no circuit"));
     }
-    // The circuits stored as a row first, as a file of today holds them:
-    // while they are only given when the line is read, every edit of a
-    // section goes the whole way (`in_place`).
+    // A section's wind factor set and back on the line as it came (its
+    // circuits only by the names on its sections, when it had no row):
+    // in place since 2026-12-10 (C1's question 2).
+    let mut names_only_ms = Vec::new();
+    for k in 0..2 * rounds {
+        let t = Instant::now();
+        s.apply(&b.user, wind(&sections, k)).map_err(err)?;
+        names_only_ms.push(ms(t));
+    }
+    // The circuits stored as a row first, as a file of today holds them
+    // (the row `{"circuits": […]}`; before 2026-12-10 the bench put the
+    // bare list, a row never read: C1's question 2).
     s.apply(
         &b.user,
         Command::Put {
             kind: Kind::Meta,
             id: "circuits".into(),
-            value: circuits.clone(),
+            value: json!({ "circuits": circuits }),
             ord: None,
         },
     )
@@ -225,11 +235,9 @@ pub fn bench(b: &ModelBench) -> Result<Value, String> {
     let (mut circuit_ms, mut circuit_held_ms) = (Vec::new(), Vec::new());
     let (mut move_ms, mut move_held_ms) = (Vec::new(), Vec::new());
     for k in 0..2 * rounds {
-        let value = if k.is_multiple_of(2) {
-            changed.clone()
-        } else {
-            circuits.clone()
-        };
+        let value = json!({
+            "circuits": if k.is_multiple_of(2) { &changed } else { &circuits }
+        });
         id += 1;
         circuit_ms.push(request(
             &mut j,
@@ -273,6 +281,7 @@ pub fn bench(b: &ModelBench) -> Result<Value, String> {
         "objects": objects,
         "structures": structures.len(),
         "open_s": (open_s * 1000.0).round() / 1000.0,
+        "wind_factor_before_the_row_ms": summary(&names_only_ms),
         "history_ms": {
             "entries_before": entries_before,
             "before": secs(&history_before),
