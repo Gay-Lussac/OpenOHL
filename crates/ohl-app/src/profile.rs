@@ -1358,7 +1358,7 @@ impl ProfileView {
         let display = &model.section_display;
         let arrows = display.direction[crate::annotations::View::Profile as usize];
         // (The styles made again first when the line changed: their key.)
-        self.styles.get(&model.line, display.coloring);
+        self.styles.get(model, &model.line, display.coloring);
         let wires_key: WiresKey = (
             view_key,
             crate::selection::all_selected(selection, model)
@@ -1368,7 +1368,7 @@ impl ProfileView {
             arrows,
         );
         if self.wires.as_ref().is_none_or(|(k, _)| *k != wires_key) {
-            let styles = self.styles.get(&model.line, display.coloring);
+            let styles = self.styles.get(model, &model.line, display.coloring);
             let mut out = Vec::new();
             for w in &d.wires {
                 // Out of the stations shown: not drawn.
