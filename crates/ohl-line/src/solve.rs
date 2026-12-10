@@ -3772,14 +3772,19 @@ pub(crate) fn solve_line_breaks_based(
         by_section.entry(k).or_default().extend(spans);
     }
     // Each section under its routes' parameters (as `solve_line_based`).
-    Ok(crate::parameters::per_set(line, |line| {
+    // A set's part (its sections' indices in the line, `at`): the
+    // broken sections it holds.
+    Ok(crate::parameters::per_set(line, |line, at| {
         let mut results = solve_line_based(line, library, case, budget, base);
         let jumpers = crate::jumper::end_loads(line, case, |id| library.get(id));
         let coupling = Coupling {
             jumpers: Some(jumpers),
             ..coupled::carried(base)
         };
-        for (&k, spans) in &by_section {
+        for (k, &whole) in at.iter().enumerate() {
+            let Some(spans) = by_section.get(&whole) else {
+                continue;
+            };
             let s = &line.sections[k];
             results[k] = match library.get(&s.cable) {
                 Some(cable) => solve_section_breaks(line, s, cable, case, spans, budget, &coupling),
@@ -5598,7 +5603,7 @@ fn solve_line_based(
     budget: &Budget,
     base: &Coupling,
 ) -> Vec<Result<SectionShape, LineError>> {
-    crate::parameters::per_set(line, |line| {
+    crate::parameters::per_set(line, |line, _| {
         crate::lookups::indexed(line, Some(library), || {
             solve_line_indexed(line, library, case, budget, base)
         })
@@ -5634,8 +5639,21 @@ pub(crate) fn solve_line_cases_based(
         return solve_line_based(line, library, &cases.base, budget, base);
     }
     // Each section under its routes' parameters (as `solve_line_based`).
-    crate::parameters::per_set(line, |line| {
-        solve_line_cases_indexed(line, library, &cased, budget, base)
+    // A set's part (its sections' indices in the line, `at`): each of
+    // its sections in its own case.
+    crate::parameters::per_set(line, |line, at| {
+        if at.iter().enumerate().all(|(k, &w)| k == w) {
+            return solve_line_cases_indexed(line, library, &cased, budget, base);
+        }
+        let part = LineCases {
+            base: cases.base.clone(),
+            sections: at
+                .iter()
+                .enumerate()
+                .filter_map(|(k, w)| cases.sections.get(w).map(|c| (k, c.clone())))
+                .collect(),
+        };
+        solve_line_cases_indexed(line, library, &part.borrowed(), budget, base)
     })
 }
 

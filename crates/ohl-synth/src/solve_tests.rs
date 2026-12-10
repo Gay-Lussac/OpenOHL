@@ -593,21 +593,30 @@ fn kept_views_benchmark() {
 
 /// O17 C3, parameters per route, on a synthetic country: one set on every
 /// route solves as the line with that set, bit for bit; a set of their own
-/// on every other route solves each section as the line with its governing
-/// set; the live solve after a move equals a fresh one. With the times
-/// (`OHL_BENCH_PYLONS`, default 300; run optimised for the numbers):
+/// on every other route solves each section — each set on its part of the
+/// line (C3's question 11) — as the whole line with its governing set; the
+/// live solve after a move equals a fresh one. With the times
+/// (`OHL_BENCH_PYLONS`, default 300; run optimised for the numbers;
+/// `OHL_BENCH_ORACLE=0`: the times only, no whole solve per set to compare
+/// with, for the largest countries):
 ///
 /// ```bash
 /// OHL_BENCH_PYLONS=2000 cargo test --profile bench-fast -p ohl-synth route_parameters_on_a_country -- --nocapture
 /// ```
 #[test]
 fn route_parameters_on_a_country() {
-    let pylons = ohl_core::env::var("OHL_BENCH_PYLONS")
+    let pylons: usize = ohl_core::env::var("OHL_BENCH_PYLONS")
         .ok()
         .and_then(|s| s.parse().ok())
         .unwrap_or(300);
+    let oracle = ohl_core::env::var("OHL_BENCH_ORACLE").ok().as_deref() != Some("0");
     let line = country(&Settings {
         pylons,
+        extent_scale: if pylons > 12_000 {
+            (pylons as f64 / 12_000.0).sqrt()
+        } else {
+            1.0
+        },
         ..Settings::default()
     })
     .unwrap()
@@ -638,15 +647,18 @@ fn route_parameters_on_a_country() {
         assert_eq!(s.sets.len(), 2);
         ms(t)
     };
-    let under = SolvedLine::solve(&every.with_parameters(&p), &lib, &case);
-    let t = cold();
-    let all = SolvedLine::solve(&every, &lib, &case);
-    let all_ms = ms(t);
-    assert_eq!(
-        text(&every, &all),
-        text(&every.with_parameters(&p), &under),
-        "one set on every route"
-    );
+    let mut all_ms = f64::NAN;
+    if oracle {
+        let under = SolvedLine::solve(&every.with_parameters(&p), &lib, &case);
+        let t = cold();
+        let all = SolvedLine::solve(&every, &lib, &case);
+        all_ms = ms(t);
+        assert_eq!(
+            text(&every, &all),
+            text(&every.with_parameters(&p), &under),
+            "one set on every route"
+        );
+    }
     // Every other route its own set: each section as its governing set's.
     let mut half = line.clone();
     for (k, r) in half.routes.iter_mut().enumerate() {
@@ -655,23 +667,48 @@ fn route_parameters_on_a_country() {
         }
     }
     let sets = half.parameter_sets();
+    // The parts each set is solved on (question 11).
+    let t = Instant::now();
+    let parts = ohl_line::parameters::SetParts::new(&half, &sets);
+    let sizes: Vec<usize> = (0..sets.sets.len())
+        .map(|i| {
+            parts
+                .part(i)
+                .map_or(half.sections.len(), |p| p.line.sections.len())
+        })
+        .collect();
+    let parts_ms = ms(t);
     let t = cold();
     let mixed = SolvedLine::solve(&half, &lib, &case);
     let mixed_ms = ms(t);
-    let a = SolvedLine::solve(&half.with_parameters(&half.parameters()), &lib, &case);
-    let b = SolvedLine::solve(&half.with_parameters(&p), &lib, &case);
-    let (ra, rb, rm) = (a.results(&half), b.results(&half), mixed.results(&half));
-    for (k, s) in half.sections.iter().enumerate() {
-        let want = if sets.governing(k) == 0 { &ra } else { &rb };
-        let w = want
-            .iter()
-            .find(|(id, _)| *id == s.id)
-            .map(|x| format!("{:?}", x.1));
-        let g = rm
-            .iter()
-            .find(|(id, _)| *id == s.id)
-            .map(|x| format!("{:?}", x.1));
-        assert_eq!(g, w, "section {}", s.id);
+    if oracle {
+        let a = SolvedLine::solve(&half.with_parameters(&half.parameters()), &lib, &case);
+        let b = SolvedLine::solve(&half.with_parameters(&p), &lib, &case);
+        let (ra, rb, rm) = (a.results(&half), b.results(&half), mixed.results(&half));
+        let (ja, jb, jm) = (
+            a.jumper_results(&half),
+            b.jumper_results(&half),
+            mixed.jumper_results(&half),
+        );
+        for (k, s) in half.sections.iter().enumerate() {
+            let want = if sets.governing(k) == 0 { &ra } else { &rb };
+            let w = want
+                .iter()
+                .find(|(id, _)| *id == s.id)
+                .map(|x| format!("{:?}", x.1));
+            let g = rm
+                .iter()
+                .find(|(id, _)| *id == s.id)
+                .map(|x| format!("{:?}", x.1));
+            assert_eq!(g, w, "section {}", s.id);
+        }
+        // Each jumper as the whole line under its first end's set.
+        for (j, got) in &jm {
+            let wa = ja.iter().find(|x| x.0 == *j).map(|x| format!("{:?}", x.1));
+            let wb = jb.iter().find(|x| x.0 == *j).map(|x| format!("{:?}", x.1));
+            let g = Some(format!("{got:?}"));
+            assert!(g == wa || g == wb, "jumper {j}");
+        }
     }
     // A move: the live solve brought up to date equals a fresh one.
     let id = half.structures[half.structures.len() / 2].id.clone();
@@ -690,17 +727,193 @@ fn route_parameters_on_a_country() {
     let t = cold();
     plain.update(&moved(&line, &id), &lib, &dirty);
     let plain_move_ms = ms(t);
-    assert_eq!(
-        text(&after, &live),
-        text(&after, &SolvedLine::solve(&after, &lib, &case))
-    );
+    if oracle {
+        assert_eq!(
+            text(&after, &live),
+            text(&after, &SolvedLine::solve(&after, &lib, &case))
+        );
+    }
     eprintln!(
         "route_parameters_on_a_country: {pylons} pylons, {} routes, {} sections ({} under several \
-         sets): parameter sets {sets_ms:.1} ms; whole solve one set {one_ms:.0} ms, one set on \
-         every route {all_ms:.0} ms, two sets {mixed_ms:.0} ms; a move {plain_move_ms:.1} ms \
-         (one set), {move_ms:.1} ms (two sets)",
+         sets): parameter sets {sets_ms:.1} ms, the parts {parts_ms:.1} ms ({sizes:?} sections); \
+         whole solve one set {one_ms:.0} ms, one set on every route {all_ms:.0} ms, two sets \
+         {mixed_ms:.0} ms; a move {plain_move_ms:.1} ms (one set), {move_ms:.1} ms (two sets)",
         half.routes.len(),
         half.sections.len(),
         sets.several().len()
+    );
+}
+
+/// O17 C3's question 11, the oracle over random assignments on a
+/// synthetic country: random sets on random routes — the strings' stiffness,
+/// the jumpers' own pull, a jumper with a cut length (which may be taut) —
+/// each set solved on its part of the line gives every section the whole
+/// line's result under its governing set, bit for bit: the one-shot solve,
+/// a case of its own for some sections, a broken wire, and the live solve
+/// after a structure moved.
+#[test]
+fn route_parameter_parts_solve_as_the_whole_line() {
+    let lib = cables();
+    let case = weather(0);
+    // A small country of three routes or more, branching (shared towers).
+    let base = (1..64u64)
+        .map(|seed| {
+            country(&Settings {
+                pylons: 100,
+                branching: 0.9,
+                seed,
+                ..Settings::default()
+            })
+            .unwrap()
+            .line
+        })
+        .find(|l| l.routes.len() >= 3)
+        .expect("a seed of three routes");
+    let pool = {
+        let own = base.parameters();
+        let mut stiff = own.clone();
+        stiff.defaults.insulator_stiffness *= 0.25;
+        let mut pull = own.clone();
+        pull.solver.jumper_loads = ohl_line::JumperLoads::Pull;
+        let mut cold = own.clone();
+        cold.defaults.insulator_stiffness *= 4.0;
+        [own, stiff, pull, cold]
+    };
+    let mut smaller = 0;
+    for seed in 1..=4u64 {
+        let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        let mut below = |n: usize| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x % n.max(1) as u64) as usize
+        };
+        let mut line = base.clone();
+        for r in &mut line.routes {
+            r.parameters = match below(3) {
+                0 => None,
+                _ => Some(pool[below(pool.len())].clone()),
+            };
+        }
+        // Some seeds: a jumper with a cut length (may be taut).
+        if seed % 3 == 0 && !line.jumpers.is_empty() {
+            let k = below(line.jumpers.len());
+            line.jumpers[k].length = Some(2.0);
+        }
+        let sets = line.parameter_sets();
+        let parts = ohl_line::parameters::SetParts::new(&line, &sets);
+        for i in 0..sets.sets.len() {
+            if parts
+                .part(i)
+                .is_some_and(|p| p.line.sections.len() < line.sections.len())
+            {
+                smaller += 1;
+            }
+        }
+        let whole: Vec<Vec<String>> = sets
+            .sets
+            .iter()
+            .map(|(p, _)| {
+                ohl_line::solve::solve_line(&line.with_parameters(p), &lib, &case)
+                    .iter()
+                    .map(|r| format!("{r:?}"))
+                    .collect()
+            })
+            .collect();
+        let mixed = ohl_line::solve::solve_line(&line, &lib, &case);
+        for (k, r) in mixed.iter().enumerate() {
+            assert_eq!(
+                format!("{r:?}"),
+                whole[sets.governing(k)][k],
+                "seed {seed}: section {}",
+                line.sections[k].id
+            );
+        }
+        // A case of its own for one section in three (two seeds).
+        if seed <= 2 {
+            let mut cases = ohl_line::solve::LineCases::uniform(case.clone());
+            for k in (0..line.sections.len()).step_by(3) {
+                cases = cases.with_section(k, weather(1));
+            }
+            let budget = ohl_wirefe::default_fe_budget();
+            let own = ohl_line::solve::solve_line_cases(&line, &lib, &cases, &budget);
+            for (i, (p, _)) in sets.sets.iter().enumerate() {
+                let want = ohl_line::solve::solve_line_cases(
+                    &line.with_parameters(p),
+                    &lib,
+                    &cases,
+                    &budget,
+                );
+                for k in (0..line.sections.len()).filter(|&k| sets.governing(k) == i) {
+                    assert_eq!(
+                        format!("{:?}", own[k]),
+                        format!("{:?}", want[k]),
+                        "seed {seed}: cases, section {}",
+                        line.sections[k].id
+                    );
+                }
+            }
+            // A wire broken in a section of the last set's.
+            let s = &line.sections[line.sections.len() / 2];
+            let broken =
+                ohl_line::solve::solve_line_broken(&line, &lib, &case, &s.id, 0, &budget).unwrap();
+            for (i, (p, _)) in sets.sets.iter().enumerate() {
+                let want = ohl_line::solve::solve_line_broken(
+                    &line.with_parameters(p),
+                    &lib,
+                    &case,
+                    &s.id,
+                    0,
+                    &budget,
+                )
+                .unwrap();
+                for k in (0..line.sections.len()).filter(|&k| sets.governing(k) == i) {
+                    assert_eq!(
+                        format!("{:?}", broken[k]),
+                        format!("{:?}", want[k]),
+                        "seed {seed}: broken, section {}",
+                        line.sections[k].id
+                    );
+                }
+            }
+        }
+        // The live solve after a move: as a fresh one, and each section as
+        // the whole line under its set.
+        let mut live = SolvedLine::solve(&line, &lib, &case);
+        let id = line.structures[(seed as usize * 7) % line.structures.len()]
+            .id
+            .clone();
+        let after = moved(&line, &id);
+        let dirty: Vec<String> = after
+            .sections
+            .iter()
+            .filter(|s| s.points.iter().any(|x| x.structure == id))
+            .map(|s| s.id.clone())
+            .collect();
+        live.update(&after, &lib, &dirty);
+        assert_eq!(
+            text(&after, &live),
+            text(&after, &SolvedLine::solve(&after, &lib, &case)),
+            "seed {seed}: live after a move"
+        );
+        let got = live.results(&after);
+        let sets = after.parameter_sets();
+        for (i, (p, _)) in sets.sets.iter().enumerate() {
+            let want = SolvedLine::solve(&after.with_parameters(p), &lib, &case);
+            let want = want.results(&after);
+            for k in (0..after.sections.len()).filter(|&k| sets.governing(k) == i) {
+                let id = after.sections[k].id.as_str();
+                let g = got.iter().find(|x| x.0 == id).map(|x| format!("{:?}", x.1));
+                let w = want
+                    .iter()
+                    .find(|x| x.0 == id)
+                    .map(|x| format!("{:?}", x.1));
+                assert_eq!(g, w, "seed {seed}: live, section {k}");
+            }
+        }
+    }
+    assert!(
+        smaller > 0,
+        "some set solved on a part smaller than the line"
     );
 }

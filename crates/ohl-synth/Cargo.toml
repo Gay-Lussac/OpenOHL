@@ -26,3 +26,4 @@ workspace = true
 ohl-cables.workspace = true
 ohl-structures.workspace = true
 ohl-weather.workspace = true
+ohl-wirefe.workspace = true

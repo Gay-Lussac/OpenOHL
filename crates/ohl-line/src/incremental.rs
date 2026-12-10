@@ -55,9 +55,14 @@ pub struct SolvedLine {
     memo: JumperMemo,
     /// A line whose routes carry parameters of their own
     /// ([`crate::parameters`]): its solutions under each set its sections
-    /// take (the line with that set, every section), from which each
-    /// section and jumper takes its governing set's; empty otherwise.
-    variants: Vec<(crate::parameters::Parameters, SolvedLine)>,
+    /// take — on the set's part of the line ([`crate::parameters::SetPart`],
+    /// C3's question 11), with the sections exact in it by id — from which
+    /// each section and jumper takes its governing set's; empty otherwise.
+    variants: Vec<(
+        crate::parameters::Parameters,
+        SolvedLine,
+        std::collections::BTreeSet<String>,
+    )>,
 }
 
 /// What the jumpers' inputs are looked up in, made once for all of them:
@@ -554,14 +559,18 @@ impl SolvedLine {
     }
 
     /// [`Self::update`] for a line whose sections take several parameter
-    /// sets (`sets`): each set's solutions brought up to date on the line
-    /// with that set ([`Line::with_parameters`]), each section and jumper
-    /// taking its governing set's ([`crate::parameters::ParameterSets::governing`];
-    /// a jumper that of the section at its first end). A set no longer
-    /// taken is dropped; a new one solves every section.
+    /// sets (`sets`): each set's solutions brought up to date on its part
+    /// of the line with that set ([`crate::parameters::SetPart`], C3's
+    /// question 11; the whole line where the part must be), each section
+    /// and jumper taking its governing set's
+    /// ([`crate::parameters::ParameterSets::governing`]; a jumper that of
+    /// the section at its first end). A section newly exact in a set's part
+    /// is solved again there (it may have been solved in a part without
+    /// all it reads); a set no longer taken is dropped; a new one solves
+    /// every section of its part.
     ///
-    /// Expected cost: [`Self::update`] once per set governing a section,
-    /// plus a copy of the line per set.
+    /// Expected cost: [`Self::update`] once per set governing a section on
+    /// its part, plus the line's index and a copy of each part.
     fn update_per_set(
         &mut self,
         line: &Line,
@@ -576,21 +585,40 @@ impl SolvedLine {
         let mut before = std::mem::take(&mut self.variants);
         let mut update = Update::default();
         let mut used: Vec<Option<usize>> = vec![None; sets.sets.len()];
+        let parts = crate::parameters::SetParts::new(line, sets);
         for (i, (p, _)) in sets.sets.iter().enumerate() {
             if !(0..line.sections.len()).any(|k| sets.governing(k) == i) {
                 continue;
             }
-            let mut solved = match before.iter().position(|(q, _)| q == p) {
-                Some(at) => before.swap_remove(at).1,
-                None => Self::empty(&self.case),
+            let (mut solved, was) = match before.iter().position(|(q, _, _)| q == p) {
+                Some(at) => {
+                    let (_, s, e) = before.swap_remove(at);
+                    (s, e)
+                }
+                None => (Self::empty(&self.case), Default::default()),
             };
-            let u = solved.update(&line.with_parameters(p), library, dirty);
+            let (on, exact): (Line, std::collections::BTreeSet<String>) = match parts.part(i) {
+                Some(part) => (
+                    part.line.with_parameters(p),
+                    part.exact
+                        .iter()
+                        .map(|&k| line.sections[k].id.clone())
+                        .collect(),
+                ),
+                None => (
+                    line.with_parameters(p),
+                    line.sections.iter().map(|s| s.id.clone()).collect(),
+                ),
+            };
+            let mut again: Vec<String> = dirty.to_vec();
+            again.extend(exact.difference(&was).cloned());
+            let u = solved.update(&on, library, &again);
             update.solved += u.solved;
             update.dropped += u.dropped;
             update.kept += u.kept;
             update.jumpers += u.jumpers;
             used[i] = Some(self.variants.len());
-            self.variants.push((p.clone(), solved));
+            self.variants.push((p.clone(), solved, exact));
         }
         let of = |i: usize| -> &SolvedLine {
             let at = used[i]
@@ -925,11 +953,12 @@ impl SolvedLine {
     }
 
     /// Under each parameter set its sections take, its solutions: the
-    /// set and the line's solutions under it (every section; empty when
-    /// the line takes one set, [`crate::parameters`]). What the checks
-    /// keep the worst of for a section solved under several sets.
+    /// set and the solutions under it on the set's part of the line
+    /// ([`crate::parameters::SetPart`]: the sections it governs exact,
+    /// others there only as read; empty when the line takes one set,
+    /// [`crate::parameters`]).
     pub fn per_set(&self) -> impl Iterator<Item = (&crate::parameters::Parameters, &SolvedLine)> {
-        self.variants.iter().map(|(p, s)| (p, s))
+        self.variants.iter().map(|(p, s, _)| (p, s))
     }
 
     /// Solved sections in line order (failed ones left out).
