@@ -372,6 +372,88 @@ pub struct WholeShare {
     pub left: usize,
     /// The joints with nothing to lay out, counted apart.
     pub nothing: usize,
+    /// (O44 L34, question 74 (b)) Of them, by what is there (none: not
+    /// told — the share read from a file's record alone).
+    pub kinds: Option<NothingKinds>,
+}
+
+/// (O44 L34, question 74 (b), decided 2026-12-10) **What is at the joints
+/// with nothing to lay out**, by the layout's words for their members (a
+/// count only; nothing written):
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct NothingKinds {
+    /// A node of the model inside one part: every member there runs on
+    /// into another as one part, all one run — nothing to join.
+    pub one_part: usize,
+    /// Two or more runs crossing, each one part through the joint, with
+    /// no bolt between them in the file: the analysis joins them at the
+    /// node, but no bolt there is drawn, counted or checked.
+    pub crossing: usize,
+    /// An end bolting onto nothing there (the others running on): the
+    /// model's question, for a hand detail.
+    pub onto_nothing: usize,
+    /// The rest: only members the layout does not lay out (a built-up
+    /// member's, an end given by hand…).
+    pub other: usize,
+}
+
+impl NothingKinds {
+    /// The kind of a joint with nothing to lay out whose members' words
+    /// are `left` (the plan's "M: why" for each member left as it is).
+    pub fn add(&mut self, left: &[String]) {
+        const RUNS: &str = "runs on into ";
+        const PART: &str = " as one part";
+        let mut runs: Vec<BTreeSet<&str>> = Vec::new();
+        let (mut other, mut onto) = (false, false);
+        for w in left {
+            let Some((m, why)) = w.split_once(": ") else {
+                other = true;
+                continue;
+            };
+            if let Some(o) = why.strip_prefix(RUNS).and_then(|r| r.strip_suffix(PART)) {
+                let hit: Vec<usize> = (0..runs.len())
+                    .filter(|&k| runs[k].contains(m) || runs[k].contains(o))
+                    .collect();
+                let mut g: BTreeSet<&str> = [m, o].into_iter().collect();
+                for k in hit.into_iter().rev() {
+                    g.extend(runs.remove(k));
+                }
+                runs.push(g);
+            } else if why == "bolts onto nothing here" {
+                onto = true;
+            } else {
+                other = true;
+            }
+        }
+        if other {
+            self.other += 1;
+        } else if onto {
+            self.onto_nothing += 1;
+        } else if runs.len() >= 2 {
+            self.crossing += 1;
+        } else {
+            self.one_part += 1;
+        }
+    }
+
+    /// In words, the kinds there are: "119 nodes inside one part, 85
+    /// crossings with no bolt in the file, …".
+    pub fn words(&self) -> String {
+        [
+            (self.one_part, "node(s) inside one part (nothing to join)"),
+            (
+                self.crossing,
+                "crossing(s) of members running through with no bolt in the file",
+            ),
+            (self.onto_nothing, "with an end bolting onto nothing there"),
+            (self.other, "with only members the layout does not lay out"),
+        ]
+        .iter()
+        .filter(|(n, _)| *n > 0)
+        .map(|(n, w)| format!("{n} {w}"))
+        .collect::<Vec<_>>()
+        .join(", ")
+    }
 }
 
 impl WholeShare {
@@ -379,10 +461,20 @@ impl WholeShare {
     pub fn of_run(run: &LayoutRun) -> Self {
         let whole = run.joints.iter().filter(|o| o.whole()).count();
         let left = joints_left_of_run(run).len();
+        // (Question 74 (b)) What is at the others.
+        let mut kinds = NothingKinds::default();
+        for o in run
+            .joints
+            .iter()
+            .filter(|o| !o.whole() && o.plan.ends.is_empty() && o.plan.hand_members.is_empty())
+        {
+            kinds.add(&o.plan.left);
+        }
         Self {
             whole,
             left,
             nothing: run.joints.len().saturating_sub(whole + left),
+            kinds: Some(kinds),
         }
     }
 
@@ -405,8 +497,13 @@ impl WholeShare {
             .percent()
             .map_or(String::new(), |p| format!(" ({p:.1} %)"));
         let apart = if self.nothing > 0 {
+            let kinds = self
+                .kinds
+                .map(|k| k.words())
+                .filter(|w| !w.is_empty())
+                .map_or(String::new(), |w| format!(" ({w})"));
             format!(
-                "; {} more with nothing to lay out, counted apart",
+                "; {} more with nothing to lay out, counted apart{kinds}",
                 self.nothing
             )
         } else {

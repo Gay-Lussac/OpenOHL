@@ -51,7 +51,7 @@ use crate::joint_layout::{
 use crate::joint_order::JointOrder;
 use crate::joints::{JointDetails, joint_details_at};
 use crate::whole_roll::{EndTurn, RollWay, whole_roll};
-use ohl_core::geometry::vec3::{dot as dot3, sub as sub3};
+use ohl_core::geometry::vec3::{add as add3, dot as dot3, scale as scale3, sub as sub3};
 
 /// The record's id and kind.
 pub const RECORD_ID: &str = "joint-layout";
@@ -3738,6 +3738,7 @@ fn lay_out_once(
         let mut wrote = false;
         if useless.is_empty() {
             wrote = true;
+            let edge_w = hold_rule(model);
             let written = write_rounds(
                 &Rounds {
                     doc0: &doc0,
@@ -3759,7 +3760,9 @@ fn lay_out_once(
                 &mut outcomes,
                 &mut memo,
                 &targets.difference(&touched).cloned().collect(),
+                &edge_w,
             )?;
+            drop(edge_w);
             touched.clear();
             useless = unhelpful(&outcomes, true);
             // (O44 L34, question 51) A part's turn is taken back where a
@@ -6442,6 +6445,95 @@ fn take_out_made(doc: &mut DocumentMut, rec: &mut LayoutRecord, id: &str) -> boo
     false
 }
 
+/// (O44 L34, question 73) The code's edge and end distances of a plate's
+/// own holding bolts through a member: [`edge_rule`]'s for that member end
+/// at a thickness (below 0, `joint_layout::PLATE_RULE`: the plate's own,
+/// of no member's class, the weakest steel at the joint), the bolts of the
+/// diameter given (none: the member's own).
+pub(crate) type HoldRule<'a> = &'a dyn Fn(&crate::Arrival, f64, Option<f64>) -> Option<(f64, f64)>;
+
+/// [`HoldRule`] from `model`: the model's members with their bolts' (and
+/// their ends' bolts') diameter set to the holding bolts' — and, for a
+/// plate's own, no member a redundant — made once per diameter, asked as
+/// [`edge_rule`] asks (the weakest steel at the joint for a plate's own);
+/// answers kept.
+fn hold_rule(
+    model: Option<&ohl_structures_fe::model::Model>,
+) -> impl Fn(&crate::Arrival, f64, Option<f64>) -> Option<(f64, f64)> + '_ {
+    use ohl_structures_fe::model::Model;
+    type Pair = (Model, Model);
+    type Answers = BTreeMap<(usize, usize, u64, u64), Option<(f64, f64)>>;
+    let own = edge_rule(model);
+    let by_d: std::cell::RefCell<BTreeMap<u64, std::rc::Rc<Pair>>> =
+        std::cell::RefCell::new(BTreeMap::new());
+    let answers: std::cell::RefCell<Answers> = std::cell::RefCell::new(BTreeMap::new());
+    let index: std::sync::OnceLock<BTreeMap<&str, usize>> = std::sync::OnceLock::new();
+    let weakest: std::sync::OnceLock<BTreeMap<usize, f64>> = std::sync::OnceLock::new();
+    move |a: &crate::Arrival, thick: f64, d: Option<f64>| -> Option<(f64, f64)> {
+        let Some(d) = d else {
+            return own(a, thick);
+        };
+        let m0 = model?;
+        let idx = *index
+            .get_or_init(|| {
+                let mut ix = BTreeMap::new();
+                for (k, x) in m0.members.iter().enumerate() {
+                    ix.entry(x.id.as_str()).or_insert(k);
+                }
+                ix
+            })
+            .get(a.member.as_str())?;
+        let key = (idx, a.end, thick.to_bits(), d.to_bits());
+        if let Some(r) = answers.borrow().get(&key) {
+            return *r;
+        }
+        let pair = std::rc::Rc::clone(by_d.borrow_mut().entry(d.to_bits()).or_insert_with(|| {
+            let mut m = m0.clone();
+            for x in &mut m.members {
+                if let Some(b) = &mut x.design.bolts {
+                    b.diameter = d;
+                }
+                for e in x.design.ends.iter_mut().flatten() {
+                    if let Some(b) = &mut e.bolts {
+                        b.diameter = Some(d);
+                    }
+                }
+            }
+            let mut plain = m.clone();
+            for x in &mut plain.members {
+                if x.design.class == Some(ohl_structures_fe::design::MemberClass::Redundant) {
+                    x.design.class = None;
+                }
+            }
+            std::rc::Rc::new((m, plain))
+        }));
+        let fu = (thick < 0.0)
+            .then(|| {
+                let w = weakest.get_or_init(|| {
+                    let mut w = BTreeMap::new();
+                    for x in &m0.members {
+                        if let Some(u) = m0.sections.get(x.section).and_then(|s| s.ultimate) {
+                            for n in [x.i, x.j] {
+                                w.entry(n)
+                                    .and_modify(|v: &mut f64| *v = v.min(u))
+                                    .or_insert(u);
+                            }
+                        }
+                    }
+                    w
+                });
+                let x = &m0.members[idx];
+                w.get(&if a.end == 0 { x.i } else { x.j }).copied()
+            })
+            .flatten();
+        let m = if thick < 0.0 { &pair.1 } else { &pair.0 };
+        let r = crate::member_view::rules_in(m, idx, a.end, None, Some((thick.abs(), fu)))
+            .map(|r| (r.edge, r.end));
+        answers.borrow_mut().insert(key, r);
+        r
+    }
+}
+
 /// The code's edge and end distances of a member end's bolts in a part
 /// of a thickness, from `model` (none: no model, or no rule). (O44 L34,
 /// question 70 (a), `joint_layout::PLATE_RULE`) A thickness below
@@ -6704,6 +6796,9 @@ fn write_rounds(
     outcomes: &mut [JointOutcome],
     memo: &mut BTreeMap<String, Checked>,
     reuse: &BTreeSet<String>,
+    // (O44 L34, question 73) The code's edge and end distances of a plate's
+    // holding bolts ([`hold_rule`]).
+    edge: HoldRule<'_>,
 ) -> Result<(String, usize), String> {
     let ask = r.ask;
     let mut take_back: BTreeSet<String> = BTreeSet::new();
@@ -6862,11 +6957,15 @@ fn write_rounds(
                     .iter()
                     .zip(&o.plan.plates)
                     .enumerate()
-                    .filter(|(_, (_, p))| {
+                    .filter(|(k_, (_, p))| {
                         p.heel.is_some()
                             || p.reach.is_some()
                             || !p.cuts.is_empty()
                             || !p.notches.is_empty()
+                            // (O44 L34, question 73) Held by bolts of its
+                            // own: written where its drawn outline comes
+                            // too near them.
+                            || (ask.settings.hold_plate_distances && grows_round_holds(&o.plan, *k_))
                     })
                     .map(|(k, (id, p))| {
                         (
@@ -6912,6 +7011,27 @@ fn write_rounds(
                     outline = crate::joints::face_hull(&pts, rc.points[0], rc.normal, along, 0.0);
                     for (at, side) in &rc.keep_to {
                         outline = clip3(&outline, |q| dot3(sub3(q, *at), *side) + 1e-9);
+                    }
+                }
+                // (O44 L34, question 73) Round its own holding bolts with
+                // the larger of the member's and the plate's distances,
+                // every way; a plate drawn round them already so, with
+                // nothing else to write: its outline left to the drawing.
+                let plan_of = outcomes.iter().find(|o| o.joint == key.0).map(|o| &o.plan);
+                if ask.settings.hold_plate_distances
+                    && plan_of.is_some_and(|q| grows_round_holds(q, key.1))
+                {
+                    match round_holds(&outline, p, edge) {
+                        Some(grown) => outline = grown,
+                        None if heel.is_none()
+                            && reach.is_none()
+                            && cuts.is_empty()
+                            && notches.is_empty() =>
+                        {
+                            outlines.insert(key.clone(), Vec::new());
+                            continue;
+                        }
+                        None => {}
                     }
                 }
                 let half = ask.settings.gap / 2.0;
@@ -7824,6 +7944,125 @@ pub(crate) fn put_roll(doc: &mut DocumentMut, m: &str, text: &str) {
 
 /// A flange's heel line: a point on it and across the flange (m, unit).
 type HeelLine = ([f64; 3], [f64; 3]);
+
+/// (O44 L34, question 73) Whether plate `k` of `plan` may have its
+/// outline grown round its own holding bolts ([`round_holds`]): held by
+/// bolts of its own, its outline worked out after writing, and no plate
+/// welded to it or bent from it (their seam lies on its outline: grown
+/// past it, the plates would no longer meet — measured: the plate's
+/// buckling row then failed at every thickness).
+fn grows_round_holds(plan: &JointPlan, k: usize) -> bool {
+    plan.plates.get(k).is_some_and(|p| {
+        p.outline.is_none()
+            && (p.hold.is_some() || p.also.is_some())
+            && !plan
+                .plates
+                .iter()
+                .any(|q| q.own.as_ref().is_some_and(|o| o.welded_to == k))
+    })
+}
+
+/// (O44 L34, question 73, `LayoutSettings::hold_plate_distances`) Plate
+/// `p`'s outline `outline` (as drawn, structure axes) round its own holding
+/// bolts (`[plate.leg_bolts]`, `[plate.also_bolts]`): where one of them lies
+/// nearer its edge than the larger of the member's and the plate's own
+/// edge and end distances in a plate that thick (`edge`; the plate's
+/// asked with `PLATE_RULE`: of no member's class, the weakest steel at the
+/// joint), grown by `WRITTEN_ROUND`, the outline round a circle of that radius at each
+/// of them (a polygon of 16 sides drawn round it, never inside it), and the
+/// whole outline grown by `WRITTEN_ROUND` for writing (each corner by a
+/// polygon of 8 sides round it): the plate as written then keeps each
+/// distance it kept as drawn, and at least that distance round each holding
+/// bolt whichever way its force runs (*on the safe side*). None: no such
+/// bolt too near (or no rule, no plane).
+pub(crate) fn round_holds(
+    outline: &[[f64; 3]],
+    p: &crate::joints::PlateDetail,
+    edge: HoldRule<'_>,
+) -> Option<Vec<[f64; 3]>> {
+    use crate::joint_layout::{PLATE_RULE, WRITTEN_ROUND};
+    if outline.len() < 3 {
+        return None;
+    }
+    let n = crate::welds::polygon_normal(outline)?;
+    let n = scale3(n, 1.0 / dot3(n, n).sqrt());
+    let o = outline[0];
+    let e = sub3(outline[1], o);
+    let u = sub3(e, scale3(n, dot3(e, n)));
+    let lu = dot3(u, u).sqrt();
+    if lu < 1e-9 {
+        return None;
+    }
+    let u = scale3(u, 1.0 / lu);
+    let v = [
+        n[1] * u[2] - n[2] * u[1],
+        n[2] * u[0] - n[0] * u[2],
+        n[0] * u[1] - n[1] * u[0],
+    ];
+    let flat = |q: [f64; 3]| {
+        let d = sub3(q, o);
+        [dot3(d, u), dot3(d, v)]
+    };
+    let poly: Vec<[f64; 2]> = outline.iter().map(|q| flat(*q)).collect();
+    let sign = (0..poly.len())
+        .map(|i| {
+            let (a, b) = (poly[i], poly[(i + 1) % poly.len()]);
+            a[0] * b[1] - b[0] * a[1]
+        })
+        .sum::<f64>()
+        .signum();
+    // How far inside the outline a point is (the least over its edges'
+    // lines: the outline as drawn is convex).
+    let inside = |q: [f64; 2]| -> f64 {
+        (0..poly.len())
+            .filter_map(|i| {
+                let (a, b) = (poly[i], poly[(i + 1) % poly.len()]);
+                let d = [b[0] - a[0], b[1] - a[1]];
+                let l = d[0].hypot(d[1]);
+                (l > 1e-12).then(|| sign * (d[0] * (q[1] - a[1]) - d[1] * (q[0] - a[0])) / l)
+            })
+            .fold(f64::INFINITY, f64::min)
+    };
+    let t = p.thickness;
+    let mut rings: Vec<([f64; 2], f64)> = Vec::new();
+    for lb in [&p.leg_bolts, &p.also_bolts].into_iter().flatten() {
+        let d = lb.bolts.value.as_ref().map(|b| b.diameter);
+        let Some(k) = edge(lb, t, d)
+            .into_iter()
+            .chain(edge(lb, PLATE_RULE * t, d))
+            .map(|(e, d)| e.max(d))
+            .reduce(f64::max)
+        else {
+            continue;
+        };
+        for q in &lb.bolt_points {
+            rings.push((flat(*q), k + WRITTEN_ROUND));
+        }
+    }
+    if rings.iter().all(|(q, k)| inside(*q) >= *k - 1e-9) {
+        return None;
+    }
+    let mut pts = Vec::new();
+    let ring = |pts: &mut Vec<[f64; 2]>, c: [f64; 2], r: f64, sides: usize| {
+        let g = r / (std::f64::consts::PI / sides as f64).cos();
+        for i in 0..sides {
+            let a = i as f64 * std::f64::consts::TAU / sides as f64;
+            pts.push([c[0] + g * a.cos(), c[1] + g * a.sin()]);
+        }
+    };
+    for q in &poly {
+        ring(&mut pts, *q, WRITTEN_ROUND, 8);
+    }
+    for (q, k) in &rings {
+        ring(&mut pts, *q, *k, 16);
+    }
+    Some(
+        crate::joint_sheet::hull(pts)
+            .into_iter()
+            .map(|q| add3(add3(o, scale3(u, q[0])), scale3(v, q[1])))
+            .collect(),
+    )
+}
 
 /// A plate whose outline the run works out after writing: (its joint and
 /// index in the plan), its id, the flange's heel line it is cut at, what

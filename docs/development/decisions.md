@@ -83,6 +83,30 @@ Built the same day, in active development (ROADMAP O17, C1;
   settings and pins) and measured again in C10; nothing built before.
 - **5.** 100 000 pylons waits until questions 1 and 2 are built.
 
+## 2026-12-10 (decided: the joint layout's open questions 73–76, as recommended; L34)
+
+- **Decision (2026-12-10):** "Unless it's very critical go ahead with
+  recommendations" — the standing direction, applied to open questions
+  73–76 as recommended: (73, first) a plate's outline laid round each of
+  its holding bolts with the checks' own distances (the larger of the
+  plate's and the member's, the weakest steel at the joint) plus 0.2 mm,
+  on by default if no whole joint is lost and within the speed rule; then
+  question 69's form measured again on the new defaults by question 71's
+  rule; (74) a crossing bolt for crossings of members' runs with no bolt
+  in the file, off by default and measured, the nodes inside one part
+  counted apart rather than as "not whole", the ends bolting onto nothing
+  left for a hand detail; (75) the 45 ends off the flange with the
+  outstanding leg towards it and no form tried traced as question 69's
+  were, what the trace points to built off by default and measured; (76)
+  the turned flat tried for the 67 ends that would need a welded plate
+  within 10°, off by default and measured.
+- **Built** (2026-12-10, part 43): question 73's plate outline round its
+  holding bolts (`hold_plate_distances`), **off by default** — its first
+  measured form lost 9 whole joints and barely moved the rows; both
+  causes fixed, not yet measured (open question 78). Question 74 (b): the
+  joints counted apart said by what is there. Question 74 (a) waits for a
+  place in the file (open question 77); questions 75 and 76 not started.
+
 ## 2026-12-10 (decided: a branch from an area, working on chosen routes; O17)
 
 **Decision (2026-12-10):** "Ok go ahead" — *Versions per route* item 15's

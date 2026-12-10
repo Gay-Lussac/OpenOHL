@@ -1207,6 +1207,27 @@ pub struct LayoutSettings {
     /// turned flat on. Off: as before (the end's own distances, the bolts
     /// read across only, the outline touching its distances).
     pub turned_plate_distances: bool,
+    /// O44 L34 (question 73, decided 2026-12-10): **a plate keeps the
+    /// checks' end distance round its holding bolts**. The joint checks read
+    /// a plate's end distance at its own holding bolts (`[plate.leg_bolts]`,
+    /// `[plate.also_bolts]`) along the bolt's force — the resultant of the
+    /// other members' forces on the plate, any way in its plane — with the
+    /// plate's own minimums (of no member's class, the weakest steel at the
+    /// joint); the joint details draw a plate round those bolts with the
+    /// end distance of the member they pass through along it and its edge
+    /// distance across. On: the run writes the outline of each plate whose
+    /// drawn outline comes nearer such a bolt than the larger of the
+    /// member's and the plate's edge and end distances grown by
+    /// `WRITTEN_ROUND` (0.2 mm), round a circle of that radius at each of them,
+    /// the whole outline grown by `WRITTEN_ROUND` (0.2 mm) for writing (*on the
+    /// safe side*: the plate as written never keeps less than the distance
+    /// asked, whichever way the force runs); the clash check after writing
+    /// tests the grown outline. The plan places the bolts as before (a
+    /// plan keeping them that far in, measured, lost whole joints); a plate
+    /// another plate is welded or bent onto keeps its outline. Off by
+    /// default for now (measured: see the theory's "question 73"). Off: as
+    /// before.
+    pub hold_plate_distances: bool,
     /// O44 L34, question 60 (decided 2026-12-05, built 2026-12-07): **a
     /// plate bent by an end's few degrees on a built-up member's angle**.
     /// A plate on the outer face of an angle of a built-up member that
@@ -1559,6 +1580,7 @@ impl Default for LayoutSettings {
             turned_whole_first: true,
             back_over_heel: false,
             turned_plate_distances: true,
+            hold_plate_distances: false,
             holds_required: true,
             plate_free_ratio: PLATE_FREE_RATIO,
             pull_flat: PULL_FLAT_START,
@@ -1616,6 +1638,7 @@ impl LayoutSettings {
             turned_whole_first: false,
             back_over_heel: false,
             turned_plate_distances: false,
+            hold_plate_distances: false,
             plate_free_ratio: 0.0,
             plate_least: 0.0,
             own_plane_welded: true,
