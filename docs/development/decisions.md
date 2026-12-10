@@ -20,7 +20,12 @@ of Parts A, B and C).
   - **Question 22:** a floor is asked only for reasons wider legs can help
     (a bolt or an edge distance that does not fit, a clash, no room) and
     kept only where its joint laid out better — measured (joints whole,
-    steel, rounds, time).
+    steel, rounds, time). **Built 2026-12-10**, on by default
+    (`--floors-where-helps false` gives the rule before): a floor is
+    judged after the next layout, kept where its joints' ends left are
+    fewer, else dropped and its member not asked again in the run. On the
+    eight towers from their outlines: 753 → 624 joints whole, 210.5 →
+    149.8 t of member steel, processor time −5 % (open question 26).
   - **Question 23:** a round's sizing whose final run does not solve is
     traced in the sizer and fixed if a fault; until then the rounds so
     far are kept, said. **Built 2026-12-10** (`--no-final-solved` gives

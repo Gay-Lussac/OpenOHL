@@ -118,15 +118,48 @@ pub(crate) fn hosts(
     };
     let mut out: BTreeMap<String, usize> = BTreeMap::new();
     for j in crate::left_reasons::joints_left_of_run(run) {
-        let left: BTreeSet<&str> = j.ends.iter().map(|e| e.member.as_str()).collect();
-        let host = t
-            .members
-            .iter()
-            .filter(|m| m.nodes.iter().any(|n| n == &j.joint) && !left.contains(m.id.as_str()))
-            .filter_map(|m| Some((m.id.as_str(), leg(&m.id)?)))
-            .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(a.0)));
-        if let Some((h, _)) = host {
-            *out.entry(h.to_owned()).or_default() += j.ends.len().max(1);
+        if let Some(h) = host_of(&j, t, &leg) {
+            *out.entry(h).or_default() += j.ends.len().max(1);
+        }
+    }
+    out
+}
+
+/// The host of the joint left `j`: the member at it with the widest legs,
+/// not one of its ends left (`leg`: a member's leg width).
+fn host_of(
+    j: &crate::left_reasons::LeftJoint,
+    t: &StructureType,
+    leg: &dyn Fn(&str) -> Option<f64>,
+) -> Option<String> {
+    let left: BTreeSet<&str> = j.ends.iter().map(|e| e.member.as_str()).collect();
+    t.members
+        .iter()
+        .filter(|m| m.nodes.iter().any(|n| n == &j.joint) && !left.contains(m.id.as_str()))
+        .filter_map(|m| Some((m.id.as_str(), leg(&m.id)?)))
+        .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(a.0)))
+        .map(|(h, _)| h.to_owned())
+}
+
+/// (O49 question 22) As [`hosts`], for the joints left that `ask` takes
+/// only: per host member the joints whose ends bolt onto it.
+pub(crate) fn hosts_asking(
+    run: &LayoutRun,
+    t: &StructureType,
+    lib: &ohl_sections::SectionLibrary,
+    ask: &dyn Fn(&crate::left_reasons::LeftJoint) -> bool,
+) -> BTreeMap<String, Vec<String>> {
+    let leg = |id: &str| -> Option<f64> {
+        let m = t.members.iter().find(|m| m.id == id)?;
+        crate::sizing::leg_width(&lib.section(m.section.as_deref()?)?.shape)
+    };
+    let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for j in crate::left_reasons::joints_left_of_run(run) {
+        if !ask(&j) {
+            continue;
+        }
+        if let Some(h) = host_of(&j, t, &leg) {
+            out.entry(h).or_default().push(j.joint.clone());
         }
     }
     out

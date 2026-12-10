@@ -594,7 +594,10 @@ is unchanged.
 2. **Level 4**: every joint laid out with the layout's settings (the
    Lay out joints window's defaults; the command line takes the bolt
    files and the bolt diameter as `ohl-structure-layout` does).
-3. **The loop**: each joint left not whole asks room. Its **host** — the
+3. **The loop**: each joint left not whole for a reason wider legs can
+   help asks room (question 22, [below](#floors-only-where-wider-legs-help-question-22);
+   `--floors-where-helps false`: every joint left asks, the rule before).
+   Its **host** — the
    member at the joint the other ends bolt onto (the widest leg, not one
    of the ends left; the bigger member step's rule) — gets a **floor**,
    its least leg width, 1 mm wider than its legs now, so that its next
@@ -606,7 +609,9 @@ is unchanged.
    only rise and are kept **for the run only** (question 14: nothing
    stored, no file format change; the report lists them). It ends when
    every joint is whole, after two rounds in a row that gain no joint
-   whole (question 20, below), when no new floor is asked or no group
+   whole (question 20, below), when no new floor is asked (said why: none
+   left for a reason wider legs help, each host at its floor, or its
+   floor dropped before) or no group
    changes, after the most rounds (3 by default) or at the time limit (question 16:
    1 h by default; looked at between the steps, a sizing past the limit
    stopped and its round not counted, said).
@@ -620,12 +625,15 @@ round's forces (a floor only makes a group heavier than the sizer would
 choose; every group still passes its checks, a member above the target
 said); the joints are the layout's own, with all its checks and honest
 counts; the best round is chosen only among rounds run to their end.
-**Conservative**: the floor asks the next wider legs for every joint
-left, whatever its reason (a clash, a bolt that does not fit, a plate
-that nothing holds) — wider legs may not help every reason; such a joint
-stays left, said, and costs steel only where its host became heavier in
-the best round, which is counted in the comparison (least steel at equal
-joints whole).
+**Conservative**: a floor that did not pay is dropped only after the
+layout that judged it (the round it was in counted as run); a joint a
+wider host would have helped two family steps on may stay left, said in
+its reasons — the floors only cost steel, never a check. With
+`--floors-where-helps false` the floor asks the next wider legs for
+every joint left, whatever its reason — wider legs may not help every
+reason; such a joint stays left, said, and costs steel only where its
+host became heavier in the best round, which is counted in the
+comparison (least steel at equal joints whole).
 
 **Time**: the estimate shown before a run is the most a run with every
 round takes: creating about 0.07 s and sizing about 0.04 s per member,
@@ -635,10 +643,12 @@ laying out the most per joint and layout, the later rounds' wider
 members laid out slower than the first round's 0.36 to 0.43 s). It is
 above every run's measured time there (27 to 100 % of it; the loop often
 ends sooner). The time taken is measured and shown after. On the
-invented outline of the user guide (32 members, 12 joints) three rounds
-took about 1 s, no joint whole in any round there (the loop stopped
-after two rounds in a row without gain, question 20; the first round
-the best, said).
+invented outline of the user guide (32 members, 12 joints) one round
+took about 1 s, no joint whole there: none of its joints left is left
+for a reason wider legs can help (question 22), so no floor is asked and
+the loop ends, said (with every joint asking, `--floors-where-helps
+false`, three rounds, the loop stopping after two rounds in a row
+without gain, question 20; the first round the best).
 
 **Measured** (2026-12-09, the eight private towers, the graded section
 library, their load tables and bolts, the layout's defaults of that day;
@@ -707,6 +717,44 @@ The window says the estimate under a minute in seconds ("at most about
 ended: the rounds laid out, the first layout one of them ("4 round(s)
 laid out … the most rounds reached (4 laid out: the first and 3
 more)").
+
+### Floors only where wider legs help (question 22)
+
+(Decision (2026-12-09): "Unless it's very critical go ahead with
+recommendations"; built 2026-12-10, in active development, not approved
+yet.) A joint left asks its host a floor only where one of its ends is
+left for a reason wider legs can change: a bolt or an edge distance that
+does not fit (the bolts after the fit, bolts off the flange), a clash (a
+clash, one left after the turns, a plate running into a part), or no
+room (pulled back). An end left by its own roll, plane or length, by a
+form, by a value given by hand, or by a plate nothing holds asks nothing:
+a wider host does not change it. A floor raised is **judged after the
+next layout**: kept where the ends left at its joints are fewer than
+before, else dropped (the floor before it back) and its member **not
+asked again** in the run; each round says how many floors it kept and
+dropped. `--floors-where-helps false` (the window's tick off) gives the
+rule before: every joint left asks, every floor kept.
+
+**Measured** (2026-12-10, the eight towers from their outlines, groups
+proposed, the graded library, their load tables and bolts, the layout's
+defaults of that day, three rounds after the first layout; against
+every joint asking, the loop of question 23's fix):
+
+| Floors | Joints whole (best rounds) | Member steel | Processor time |
+|---|---|---|---|
+| every joint left asks, every floor kept | 753 | 210.5 t | 15 332 s |
+| only where wider legs help, kept where they paid | 624 (−129) | 149.8 t (−29 %) | 14 571 s (−5 %) |
+
+Most floors raised do not pay: in round 2, 13 to 45 per tower were kept
+and 16 to 210 dropped (most ends left at a joint asking are left by an
+end's own roll or plane too, which no floor changes). One tower gained (30 → 39
+joints whole, 53.4 → 33.3 t), one is the same, six lost 5 to 32 joints
+whole each — a floor kept only where it paid at once misses the joints
+that need two family steps, or whose host's wider legs pay only with a
+neighbour's. Against the run by hand (510 joints whole, 132.4 t) the
+loop gains 114 joints whole for 17.4 t more steel with it (6.6 joints
+per tonne), 243 for 78.1 t without (3.1 per tonne). On by default as
+decided; the counts both ways are said here (open question 26).
 
 ## Later stages (ROADMAP O49)
 
