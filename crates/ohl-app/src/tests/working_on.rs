@@ -323,6 +323,26 @@ fn structure_loads_on_the_routes_worked_on_equal_the_whole_lines() {
     }
 }
 
+/// A digest of rows' text (key, selection, cells, defaults shown).
+fn digest_rows(rows: &[crate::tables::Row]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    for r in rows {
+        (&r.key, format!("{:?}", r.select), &r.cells, &r.defaulted).hash(&mut h);
+    }
+    h.finish()
+}
+
+/// A digest of the 3D view's primitives (their debug text).
+fn digest_prims(prims: &[crate::scene::Prim]) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    for p in prims {
+        format!("{p:?}").hash(&mut h);
+    }
+    h.finish()
+}
+
 /// The median of `reps` runs of `f`, ms.
 fn median_ms(reps: usize, mut f: impl FnMut()) -> f64 {
     let mut t: Vec<f64> = (0..reps)
@@ -391,6 +411,8 @@ fn working_on_benchmark() {
         );
     }
     let t = std::time::Instant::now();
+    // Each step of the opening with the seconds since it began (where
+    // the opening's time goes).
     let mut m = model::load(
         model::Sources {
             file: std::path::PathBuf::from(file),
@@ -399,7 +421,7 @@ fn working_on_benchmark() {
             corridor: 60.0,
             ..Default::default()
         },
-        &|_| {},
+        &|step| eprintln!("open {:.1} s: {step}", t.elapsed().as_secs_f64()),
     )
     .expect("the project");
     let open_s = t.elapsed().as_secs_f64();
@@ -508,16 +530,19 @@ fn working_on_benchmark() {
             TableKind::Strings,
             TableKind::Jumpers,
         ] {
-            let mut n = (0, 0);
+            let mut n = (0, 0, 0);
             let ms = median_ms(reps, || {
                 n = {
                     let (r, left) = kind.rows_counted(&m, 0);
-                    (r.len(), left)
+                    (r.len(), left, digest_rows(&r))
                 }
             });
+            // (The digest of the rows' text: the same rows before and
+            // after a change of the code, compared between two builds.)
             rows.insert(
                 kind.title().to_owned(),
-                serde_json::json!({"ms": ms, "rows": n.0, "left_out": n.1}),
+                serde_json::json!({"ms": ms, "rows": n.0, "left_out": n.1,
+                    "digest": format!("{:016x}", n.2)}),
             );
         }
         // The 3D view's structures and wires made again (once each: the
@@ -528,15 +553,63 @@ fn working_on_benchmark() {
         for hide in [false, true].into_iter().filter(|_| views) {
             m.hide_other_routes = hide;
             for layer in [crate::scene::Layer::Structures, crate::scene::Layer::Wires] {
-                let mut n = 0;
-                let ms = median_ms(1, || n = crate::scene::prims(&m, layer, 0).len());
+                let mut n = (0, 0);
+                let ms = median_ms(1, || {
+                    let p = crate::scene::prims(&m, layer, 0);
+                    n = (p.len(), digest_prims(&p));
+                });
                 view.insert(
                     format!("{layer:?}{}", if hide { " hidden" } else { "" }),
-                    serde_json::json!({"ms": ms, "prims": n}),
+                    serde_json::json!({"ms": ms, "prims": n.0, "digest": format!("{:016x}", n.1)}),
                 );
             }
         }
         m.hide_other_routes = false;
+        // The wires' styles made from the line (each drawing of the wires
+        // made them before question 27), and the plan drawn headless: its
+        // first frame (the whole line fitted) and the next.
+        if views {
+            let coloring = m.section_display.coloring;
+            let ms = median_ms(1, || {
+                drop(crate::wire_style::Styles::new(&m.line, coloring));
+            });
+            view.insert("Styles".into(), serde_json::json!({"ms": ms}));
+            let ctx = eframe::egui::Context::default();
+            let mut plan = crate::plan::PlanView::default();
+            let visible: std::collections::HashSet<crate::scene::Layer> =
+                crate::scene::Layer::ALL.into_iter().collect();
+            let snaps = crate::selection::Snaps::default();
+            for frame in ["Plan first frame", "Plan next frame"] {
+                let input = eframe::egui::RawInput {
+                    screen_rect: Some(eframe::egui::Rect::from_min_size(
+                        eframe::egui::Pos2::ZERO,
+                        eframe::egui::vec2(1600.0, 1000.0),
+                    )),
+                    ..Default::default()
+                };
+                let mut ms = 0.0;
+                let mut out = ctx.run_ui(input, |ui| {
+                    let mut selection = Selection::None;
+                    let t = std::time::Instant::now();
+                    let _ = plan.ui(
+                        ui,
+                        &m,
+                        0,
+                        &mut selection,
+                        &snaps,
+                        &visible,
+                        None,
+                        (
+                            eframe::egui::PointerButton::Primary,
+                            eframe::egui::PointerButton::Secondary,
+                        ),
+                    );
+                    ms = t.elapsed().as_secs_f64() * 1e3;
+                });
+                out.textures_delta.clear();
+                view.insert(frame.into(), serde_json::json!({"ms": ms}));
+            }
+        }
         let calc = calc_env != "0" && (one || calc_whole);
         if !calc {
             println!(

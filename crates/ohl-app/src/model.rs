@@ -1514,6 +1514,14 @@ pub struct ModelKept {
     /// and the number of cases ([`Model::has_own_conditions`]).
     pub own_sections:
         crate::kept::Kept<(u64, usize), std::sync::Arc<std::collections::BTreeSet<String>>>,
+    /// The wires' colours, line codes and directions, by the line's
+    /// version and the colouring ([`Model::wire_styles`]; O17 phase W's
+    /// question 27, decided 2026-12-10: made for every drawing of the
+    /// wires before, seconds on a large line).
+    wire_styles: crate::kept::Kept<
+        (u64, crate::wire_style::Coloring),
+        std::sync::Arc<crate::wire_style::Styles>,
+    >,
 }
 
 /// The sections' display cases as indices of the model's weather cases
@@ -1697,6 +1705,25 @@ impl Model {
             ALIGNMENT_VIEWS_MADE.with(|n| n.set(n.get() + 1));
             self.line.alignment_views().into()
         })
+    }
+
+    /// The wires' styles of `line` coloured as `coloring` says
+    /// ([`crate::wire_style::Styles::new`]): for the line worked on, made
+    /// once per version of the line and colouring and shared; for another
+    /// line (a project line shown), made now.
+    pub fn wire_styles(
+        &self,
+        line: &ohl_line::Line,
+        coloring: crate::wire_style::Coloring,
+    ) -> std::sync::Arc<crate::wire_style::Styles> {
+        if !std::ptr::eq(line, &self.line) || crate::kept::searched() {
+            return std::sync::Arc::new(crate::wire_style::Styles::new(line, coloring));
+        }
+        self.kept
+            .wire_styles
+            .get((self.line_version, coloring), || {
+                std::sync::Arc::new(crate::wire_style::Styles::new(&self.line, coloring))
+            })
     }
 
     /// The solutions weather case `case` is drawn from, by their serials
@@ -2308,9 +2335,7 @@ impl Model {
                 if self.has_own_conditions(section) {
                     let first_known = self
                         .line
-                        .sections
-                        .iter()
-                        .find(|s| s.id == section)
+                        .section_by_id(section)
                         .is_some_and(|s| !s.display_cases.is_empty());
                     // Until the case has anything to draw (its first
                     // solve under way, or it failed with none before):

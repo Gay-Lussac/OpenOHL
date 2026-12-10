@@ -373,7 +373,7 @@ pub fn jumper_lines(
     j: &ohl_line::jumper::JumperShape,
     bundles: &ohl_line::bundles::BundleLines,
 ) -> ([u8; 3], Vec<Vec<[f64; 3]>>) {
-    let def = line.jumpers.iter().find(|d| d.id == j.jumper);
+    let def = line.jumper_by_id(&j.jumper);
     let col = def
         .and_then(|d| d.color.clone())
         .or_else(|| {
@@ -741,6 +741,25 @@ pub fn wires(
     shown: bool,
     tint: Option<[u8; 3]>,
 ) {
+    // With the line's lookups open (O17 phase W's question 27, decided
+    // 2026-12-10): a section or jumper found by its id, a jumper's section
+    // and bundle, looked up rather than searched through the whole line
+    // for every wire drawn — the same objects, so the same wires.
+    ohl_line::lookups::indexed(line, None, || {
+        wires_in(out, model, line, cases, case, shown, tint);
+    });
+}
+
+/// [`wires`] within the line's lookups.
+fn wires_in(
+    out: &mut Vec<Prim>,
+    model: &Model,
+    line: &ohl_line::Line,
+    cases: &[crate::model::Solved],
+    case: usize,
+    shown: bool,
+    tint: Option<[u8; 3]>,
+) {
     let alpha = match (shown, tint) {
         (false, _) => 90,
         (true, Some(_)) => 230,
@@ -749,7 +768,7 @@ pub fn wires(
     // Colours and line codes (Line › Sections › Display options), the
     // directions as arrows in the case shown.
     let display = &model.section_display;
-    let styles = crate::wire_style::Styles::new(line, display.coloring);
+    let styles = model.wire_styles(line, display.coloring);
     let arrows = tint.is_none() && display.direction[crate::annotations::View::ThreeD as usize];
     let wire = |out: &mut Vec<Prim>,
                 points: &[[f64; 3]],
@@ -843,7 +862,7 @@ pub fn wires(
             }
             // Only the sections of `line` (a project line shown: what
             // differs from the line worked on).
-            if tint.is_some() && !line.sections.iter().any(|s| s.id == shape.section) {
+            if tint.is_some() && line.section_by_id(&shape.section).is_none() {
                 continue;
             }
             let style = styles.section(&shape.section);
@@ -883,9 +902,7 @@ pub fn wires(
             // span's plan length.)
             let ball = tint.unwrap_or(BALL_COLOR);
             let def = line
-                .sections
-                .iter()
-                .find(|sec| sec.id == shape.section)
+                .section_by_id(&shape.section)
                 .map(|sec| line.section_with_fractions(sec));
             let place = |span: usize, at: ohl_line::SpanPlace| {
                 let points = &shape.spans.get(span)?.points;
@@ -943,7 +960,7 @@ pub fn wires(
             .jumpers
             .iter()
             .filter(|_| this_case)
-            .filter(|j| tint.is_none() || line.jumpers.iter().any(|x| x.id == j.jumper))
+            .filter(|j| tint.is_none() || line.jumper_by_id(&j.jumper).is_some())
         {
             let (_, lines) = jumper_lines(line, j, &solved.bundles);
             let style = styles.jumper(&j.jumper);
@@ -967,7 +984,7 @@ pub fn wires(
             }
             // Its support clamps: a short bar along it.
             let steel = tint.unwrap_or([205, 205, 210]);
-            let def = line.jumpers.iter().find(|d| d.id == j.jumper);
+            let def = line.jumper_by_id(&j.jumper);
             // Its points and their objects (on a bundle, each
             // subconductor's place there).
             let subs_of = jumper_lines(line, j, &solved.bundles).1;
@@ -1021,7 +1038,7 @@ pub fn wires(
             .iter()
             .zip(&solved.bundles.yoke_sections)
             .filter(|(_, sec)| shown == model.section_cases(sec, case).contains(&k))
-            .filter(|(_, sec)| tint.is_none() || line.sections.iter().any(|s| &s.id == *sec))
+            .filter(|(_, sec)| tint.is_none() || line.section_by_id(sec).is_some())
             .map(|(y, _)| y)
         {
             let mut ring = y.clone();
