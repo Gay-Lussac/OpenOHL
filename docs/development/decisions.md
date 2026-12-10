@@ -8,6 +8,21 @@ approved as finished: everything is built and in active development
 (not approved yet). Open questions are in the roadmap (the open points
 of Parts A, B and C).
 
+## 2026-12-10 (decided and built: C1's question 6; O17)
+
+**Decision (2026-12-10):** "Unless it's very critical go ahead with
+recommendations" — the one country-wide model's C1 question 6 as
+recommended: the split tree's index of a model's main line made when a
+server opens the model (and reads it again), on the start's own threads,
+so no command holds the authority for it. Built the same day, in active
+development (ROADMAP O17, C1;
+[performance](performance.md#c1s-question-6-the-split-trees-index-made-when-a-model-is-opened-2026-12-10)):
+the first export's decision after a start held 1.31 → 0.30 s at 12 000
+pylons, 5.30–5.64 s → 0.70–0.72 s at 50 000; the start 2.4 → 3.1–3.4 s and
+10.5–11.7 s → 13.9–15.4 s. The order changed: question 5 (100 000 pylons) waits
+for question 1 (the engine change, still asked) and a quiet machine; C2
+goes first, as it does not depend on it.
+
 ## 2026-12-10 (decided and built: C1's questions 2–5; O17)
 
 **Decision (2026-12-10):** "Unless it's very critical go ahead with

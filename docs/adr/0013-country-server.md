@@ -159,6 +159,11 @@ tiles and backgrounds are never held whole. Targets (to measure, phase 1
 onwards): server start < 60 s, idle memory < 2 GB for the 12 000-pylon
 country, a command applied and broadcast < 50 ms at p95.
 
+A model's main line is indexed for its versions (the split tree's
+index, every object hashed once) **when the server opens it**, on the
+start's own threads (C1's question 6, 2026-12-10): no command holds the
+authority for it.
+
 **Measured for one country-wide model (C1, 2026-12-09)**: the synthetic
 country as one model holds about **10–12 kB an object, 90–110 kB a
 pylon**, growing linearly — idle 1 318 MB at 12 000 pylons, 4 521 MB at 50 000;
