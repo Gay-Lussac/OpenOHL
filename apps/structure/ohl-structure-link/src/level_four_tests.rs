@@ -80,6 +80,51 @@ fn a_level_3_file_is_sized_and_laid_out_in_rounds() {
     assert!(steel_mass(&r.level3, &library()).unwrap() > 0.0);
 }
 
+/// (Question 20) On the invented joint no round makes a joint whole: the
+/// loop stops after two rounds in a row that gain none (after one with
+/// `stop_without_gain` 1), said; without the stop (0) it goes on to the
+/// most rounds; the rounds run are the same in each, and so is the best.
+#[test]
+fn the_loop_stops_after_rounds_that_gain_no_joint() {
+    let counts = |x: &Round| (x.whole, x.left, x.mass.to_bits(), x.changed, x.floors);
+    let off = go(&Settings {
+        stop_without_gain: 0,
+        ..Settings::default()
+    })
+    .unwrap();
+    for n in [1, STOP_WITHOUT_GAIN] {
+        let r = go(&Settings {
+            stop_without_gain: n,
+            ..Settings::default()
+        })
+        .unwrap();
+        assert!(r.rounds.len() <= off.rounds.len(), "{r:?}");
+        let a: Vec<_> = r.rounds.iter().map(counts).collect();
+        let b: Vec<_> = off.rounds.iter().take(a.len()).map(counts).collect();
+        assert_eq!(a, b);
+        if r.ended.contains("gained no joint whole") {
+            // The last n rounds each gained none over the best before.
+            let k = r.rounds.len();
+            for j in k - n..k {
+                let before = r.rounds[..j].iter().map(|x| x.whole).max().unwrap();
+                assert!(r.rounds[j].whole <= before, "{r:?}");
+            }
+        }
+        if off.rounds.iter().all(|x| x.whole == 0) && off.rounds.len() > n + 1 {
+            assert_eq!(r.rounds.len(), n + 1, "{r:?}");
+            assert_eq!(r.best, 0);
+        }
+    }
+}
+
+/// The estimate in words: under a minute in seconds, else minutes and
+/// seconds.
+#[test]
+fn the_estimate_in_words() {
+    assert_eq!(duration_words(22.4), "22 s");
+    assert_eq!(duration_words(180.0), "3 min (180 s)");
+}
+
 /// No round after the first layout: one round, ended by the most rounds
 /// (or every joint whole).
 #[test]
