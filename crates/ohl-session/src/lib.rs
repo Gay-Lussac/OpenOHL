@@ -1550,6 +1550,28 @@ fn objects_of(line: &Line) -> Vec<(Kind, String, Value)> {
     out
 }
 
+/// Whether the wind sides of line `before` (and the route views kept with
+/// them, [`ohl_line::solve::Sides`]) hold for `after`, the line a command
+/// the whole way made of its objects (`changed`): it changed no route,
+/// alignment, alignment point, structure or section — what the sides and
+/// the views are made of — nor the older form of the alignment kept with
+/// the settings (O17, C1's question 7). The views read nothing else of
+/// the line (no jumper, spacer, setting or library file).
+fn sides_kept_through(before: &Line, after: &Line, changed: &[(Kind, String)]) -> bool {
+    changed.iter().all(|(kind, _)| match kind {
+        Kind::Route | Kind::Alignment | Kind::AlignmentPoint | Kind::Structure | Kind::Section => {
+            false
+        }
+        Kind::Meta => before.alignment == after.alignment,
+        Kind::Jumper
+        | Kind::Report
+        | Kind::Spacer
+        | Kind::Library
+        | Kind::PointCloud
+        | Kind::Annotation => true,
+    })
+}
+
 /// The line made of `objects`, validated. Routes in the form before
 /// alignments (a value put back by undoing an older command) are read
 /// into routes and alignments.
@@ -4024,8 +4046,20 @@ impl Session {
             places: self.places.take(),
             indexed: true,
         };
-        // The wind sides kept are worked out again when next needed.
-        self.sides = None;
+        // The wind sides kept (O17, C1's question 7, decided 2026-12-10):
+        // kept as they are when the command changed nothing they are made
+        // of (no route, alignment, alignment point, structure or section,
+        // nor the older alignment of the settings — a circuit's settings
+        // row, the library's files); otherwise made again here, so the
+        // command's own time holds them and not the next edit's.
+        if self.sides.is_some() {
+            let kept = sides_kept_through(&replaced.line, &self.line, &changed);
+            if !kept {
+                self.sides = Some(ohl_line::solve::Sides::of(&self.line));
+            }
+            #[cfg(test)]
+            in_place::SIDES_THROUGH.with(|c| c.borrow_mut()[usize::from(!kept)] += 1);
+        }
         if let Some(kept) = &mut self.unit {
             kept.replaced
                 .push((self.current.clone(), Kept::State(Box::new(replaced))));

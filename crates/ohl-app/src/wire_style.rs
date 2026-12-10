@@ -63,8 +63,15 @@ pub struct Styles {
 }
 
 impl Styles {
-    /// Styles of `line` coloured as `coloring` says.
+    /// Styles of `line` coloured as `coloring` says (with the line's
+    /// lookups open: each jumper's section looked up, not searched for;
+    /// O17 phase W's question 27).
     pub fn new(line: &Line, coloring: Coloring) -> Self {
+        ohl_line::lookups::indexed(line, None, || Self::made(line, coloring))
+    }
+
+    /// [`Styles::new`] within the line's lookups.
+    fn made(line: &Line, coloring: Coloring) -> Self {
         let phases = match coloring {
             Coloring::Systems => line.section_phases().unwrap_or_default(),
             Coloring::Circuits => Default::default(),

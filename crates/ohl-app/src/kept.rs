@@ -12,6 +12,42 @@
 
 use std::sync::Mutex;
 
+#[cfg(test)]
+thread_local! {
+    /// [`searched`] on this thread (tests).
+    static SEARCHED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the lists and views leave their lookups aside and search the
+/// line as they did before (O17 phase W's question 27): the reference the
+/// tests compare the rows and the wires with, bit for bit
+/// ([`with_searches`]). Never outside the tests.
+pub(crate) fn searched() -> bool {
+    #[cfg(test)]
+    {
+        SEARCHED.with(std::cell::Cell::get)
+    }
+    #[cfg(not(test))]
+    {
+        false
+    }
+}
+
+/// Runs `f` as before the lookups (tests): the app's own lookups left
+/// aside ([`searched`]) and the line's searched
+/// ([`ohl_line::lookups::searched`]); nothing kept is used or kept.
+#[cfg(test)]
+pub(crate) fn with_searches<R>(f: impl FnOnce() -> R) -> R {
+    struct Back(bool);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            SEARCHED.with(|s| s.set(self.0));
+        }
+    }
+    let _back = Back(SEARCHED.with(|s| s.replace(true)));
+    ohl_line::lookups::searched(f)
+}
+
 /// The last value made and what it was made from.
 #[derive(Debug)]
 pub struct Kept<K, V>(Mutex<Option<(K, V)>>);

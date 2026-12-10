@@ -59,6 +59,9 @@ type Spatial = BTreeMap<(Kind, String), spatial::Entry>;
 thread_local! {
     /// Commands applied in place, sent the whole way, refused (tests).
     pub(crate) static COUNTS: std::cell::RefCell<[usize; 3]> = const { std::cell::RefCell::new([0; 3]) };
+    /// The wind sides kept through a command the whole way, made again in
+    /// it (tests).
+    pub(crate) static SIDES_THROUGH: std::cell::RefCell<[usize; 2]> = const { std::cell::RefCell::new([0; 2]) };
 }
 
 /// The kind of line object of a session kind.

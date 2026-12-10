@@ -38,6 +38,7 @@ mod lidar;
 mod load_case_defaults;
 mod load_case_library;
 mod local_winds;
+mod lookups;
 mod merge_windows;
 mod multi_select;
 mod navigation;
