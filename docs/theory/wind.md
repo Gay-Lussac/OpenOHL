@@ -83,7 +83,13 @@ at the towers, and the phases of one span blown towards each other on
 the wire to wire swing arc; with the rule, the same tensions and sags,
 the swing and the loads on the side of the others). A section none of
 whose spans is on an alignment takes the
-nearest segment of every alignment, as before.
+nearest segment of every alignment, as before. After an edit the
+alignments holding the structures are worked out again only where the
+edit can change them — the alignments a structure changed was or may now
+be on, those holding a section's structures, an alignment changed and
+the others of its route (decided 2026-12-10, roadmap O17): the same
+alignments, and so the same sides, as worked out for the whole line,
+tested on random edits; only faster.
 
 **A jumper's side** follows the sections it joins (decided 2026-12-06,
 built 2026-12-07): the line's direction at the jumper's middle on the
