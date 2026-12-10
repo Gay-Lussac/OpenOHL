@@ -950,42 +950,231 @@ impl Line {
                 }
             }
         }
+        let structure = |id: &str| first.get(id).copied();
+        let spans_at = |ids: &[&str]| -> Vec<(&str, &str)> {
+            spans
+                .at(ids.iter().copied())
+                .into_iter()
+                .map(|k| spans.all[k])
+                .collect()
+        };
         self.alignments
             .iter()
             .zip(on_each)
             .map(|(a, on_it)| {
-                let points = Self::points_of_in(a, &index);
-                let pts = positions(&points);
-                let mut on: Vec<(f64, String)> = on_it
-                    .into_iter()
-                    .map(|s| (project_or_point(&pts, s.position), s.id.clone()))
-                    .collect();
-                on.sort_by(|x, y| x.0.total_cmp(&y.0));
-                // Away: neither tied to one of its points nor beside it
-                // (on it only because it gives the route itself).
-                let mut away: Vec<String> = on
-                    .iter()
-                    .filter(|(_, id)| {
-                        !points.iter().any(|p| p.structure.as_deref() == Some(id))
-                            && first
-                                .get(id.as_str())
-                                .is_some_and(|s| beside(&pts, s.position) > NEAR_ALIGNMENT)
-                    })
-                    .map(|x| x.1.clone())
-                    .collect();
-                let under = Self::under_spans_in(&first, &spans, &points, &on, &away);
-                away.extend(under);
-                AlignmentView {
-                    id: a.id.clone(),
-                    name: a.name.clone(),
-                    route: a.route.clone(),
-                    alignment: points,
-                    structures: on.into_iter().map(|x| x.1).collect(),
-                    away,
-                    stationing: a.stationing(),
-                }
+                Self::view_of(
+                    a,
+                    Self::points_of_in(a, &index),
+                    on_it,
+                    &structure,
+                    &spans_at,
+                )
             })
             .collect()
+    }
+
+    /// The view of alignment `a` (its points `points`) holding the
+    /// structures `on_it` (in the line's order): them in station order,
+    /// those away from it, its stationing. `structure` finds a structure by
+    /// id (the first of an id), `spans_at` the line's spans at any of the
+    /// structures given (in the line's order). What
+    /// [`Self::alignment_views_searched`] makes of every alignment and
+    /// [`Self::alignment_views_at`] of some: the same code.
+    fn view_of<'l>(
+        a: &Alignment,
+        points: Vec<AlignmentPoint>,
+        on_it: Vec<&'l crate::Structure>,
+        structure: &dyn Fn(&str) -> Option<&'l crate::Structure>,
+        spans_at: &SpansAt<'l, '_>,
+    ) -> AlignmentView {
+        let pts = positions(&points);
+        let mut on: Vec<(f64, String)> = on_it
+            .into_iter()
+            .map(|s| (project_or_point(&pts, s.position), s.id.clone()))
+            .collect();
+        on.sort_by(|x, y| x.0.total_cmp(&y.0));
+        // Away: neither tied to one of its points nor beside it (on it
+        // only because it gives the route itself).
+        let mut away: Vec<String> = on
+            .iter()
+            .filter(|(_, id)| {
+                !points.iter().any(|p| p.structure.as_deref() == Some(id))
+                    && structure(id).is_some_and(|s| beside(&pts, s.position) > NEAR_ALIGNMENT)
+            })
+            .map(|x| x.1.clone())
+            .collect();
+        let under = Self::under_spans_in(structure, spans_at, &points, &on, &away);
+        away.extend(under);
+        AlignmentView {
+            id: a.id.clone(),
+            name: a.name.clone(),
+            route: a.route.clone(),
+            alignment: points,
+            structures: on.into_iter().map(|x| x.1).collect(),
+            away,
+            stationing: a.stationing(),
+        }
+    }
+
+    /// The views of the alignments `ks` (indices in [`Line::alignments`]),
+    /// each worked out on its own (O17, C1's question 1, decided
+    /// 2026-12-10): the same views as [`Self::alignment_views_searched`]
+    /// makes of them, bit for bit, from the structures near each
+    /// alignment, those tied to its points and those giving its route
+    /// only — found through the line's index `index` and the structures'
+    /// places `places` (kept up to date by the caller) instead of the whole
+    /// line. A structure is on the alignment as [`Self::near_alignments`]
+    /// puts it (each part of it is a question of one alignment, but for a
+    /// structure giving its routes: the nearest alignment of each of them,
+    /// so every alignment of the route is compared). The line's ids must
+    /// be unique (as the session's lines are).
+    pub(crate) fn alignment_views_at(
+        &self,
+        ks: &[usize],
+        index: &crate::index::LineIndex,
+        places: &StructurePlaces,
+    ) -> Vec<AlignmentView> {
+        use crate::index::Of;
+        let structure = |id: &str| index.structure(self, id);
+        let points_of = |a: &Alignment| -> Vec<AlignmentPoint> {
+            a.points
+                .iter()
+                .filter_map(|id| index.alignment_point(self, id).cloned())
+                .collect()
+        };
+        // The spans at the structures given, each once, in the line's
+        // order (as `Spans::at` gives them).
+        let spans_at = |ids: &[&str]| -> Vec<(&str, &str)> {
+            let mut at: std::collections::BTreeSet<(usize, usize)> = Default::default();
+            for &id in ids {
+                for sid in index.referrers_of(Of::Structure, id, Of::Section) {
+                    let Some(n) = index.position(Of::Section, sid) else {
+                        continue;
+                    };
+                    for (w, pair) in self.sections[n].points.windows(2).enumerate() {
+                        if pair[0].structure == id || pair[1].structure == id {
+                            at.insert((n, w));
+                        }
+                    }
+                }
+            }
+            at.into_iter()
+                .map(|(n, w)| {
+                    let p = &self.sections[n].points;
+                    (p[w].structure.as_str(), p[w + 1].structure.as_str())
+                })
+                .collect()
+        };
+        let mut lines: std::collections::HashMap<usize, Vec<Point>> = Default::default();
+        let mut out = Vec::with_capacity(ks.len());
+        for &k in ks {
+            let a = &self.alignments[k];
+            let points = points_of(a);
+            let l = positions(&points);
+            let mut on: std::collections::HashSet<&str> = Default::default();
+            // Tied to one of its points.
+            for p in &points {
+                if let Some(s) = p.structure.as_deref().and_then(structure) {
+                    on.insert(s.id.as_str());
+                }
+            }
+            // Giving its route, and nearer to it than to the route's other
+            // alignments (of as near, the first in the line's order).
+            let routed: Vec<&crate::Structure> = index
+                .referrers_of(Of::Route, &a.route, Of::Structure)
+                .filter_map(|id| structure(id))
+                .filter(|s| s.routes.contains(&a.route))
+                .collect();
+            if !routed.is_empty() {
+                let mut of_route: Vec<usize> = index
+                    .referrers_of(Of::Route, &a.route, Of::Alignment)
+                    .filter_map(|id| index.position(Of::Alignment, id))
+                    .collect();
+                of_route.sort_unstable();
+                for &j in &of_route {
+                    lines
+                        .entry(j)
+                        .or_insert_with(|| positions(&points_of(&self.alignments[j])));
+                }
+                for s in routed {
+                    let nearest = of_route.iter().copied().min_by(|&x, &y| {
+                        distance_to(&lines[&x], s.position)
+                            .total_cmp(&distance_to(&lines[&y], s.position))
+                    });
+                    if nearest == Some(k) {
+                        on.insert(s.id.as_str());
+                    }
+                }
+            }
+            // Not giving routes, within NEAR_ALIGNMENT of a point no
+            // structure is tied to.
+            let reach = NEAR_ALIGNMENT + 1.0;
+            for q in points.iter().filter(|p| p.structure.is_none()) {
+                let q = q.position;
+                if !(q[0].is_finite() && q[1].is_finite()) {
+                    continue;
+                }
+                for id in places.within([q[0] - reach, q[1] - reach], [q[0] + reach, q[1] + reach])
+                {
+                    if let Some(s) = structure(id)
+                        && s.routes.is_empty()
+                        && (q[0] - s.position[0]).hypot(q[1] - s.position[1]) <= NEAR_ALIGNMENT
+                    {
+                        on.insert(s.id.as_str());
+                    }
+                }
+            }
+            // Between the points: reached along it by a span from a
+            // structure on it, again until none is added.
+            let candidates: Vec<&crate::Structure> = match places.near_line(&l, reach) {
+                Some(ids) => ids.into_iter().filter_map(structure).collect(),
+                None => self.structures.iter().collect(),
+            };
+            let near: std::collections::HashSet<&str> = candidates
+                .into_iter()
+                .filter(|s| {
+                    s.routes.is_empty()
+                        && !on.contains(s.id.as_str())
+                        && beside(&l, s.position) <= NEAR_ALIGNMENT
+                })
+                .map(|s| s.id.as_str())
+                .collect();
+            if !near.is_empty() {
+                let ids: Vec<&str> = near.iter().copied().collect();
+                let reached: Vec<(&str, &str)> =
+                    spans_at(&ids).into_iter().filter(|(a, b)| a != b).collect();
+                let mut added = true;
+                while added {
+                    added = false;
+                    for &(a, b) in &reached {
+                        for (from, x) in [(a, b), (b, a)] {
+                            if near.contains(x)
+                                && !on.contains(x)
+                                && on.contains(from)
+                                && let (Some(pa), Some(pb)) = (structure(from), structure(x))
+                                && chord_along(&l, pa.position, pb.position)
+                            {
+                                on.insert(pb.id.as_str());
+                                added = true;
+                            }
+                        }
+                    }
+                }
+            }
+            let mut on_it: Vec<(usize, &crate::Structure)> = on
+                .into_iter()
+                .filter_map(|id| Some((index.position(Of::Structure, id)?, structure(id)?)))
+                .collect();
+            on_it.sort_unstable_by_key(|x| x.0);
+            out.push(Self::view_of(
+                a,
+                points,
+                on_it.into_iter().map(|x| x.1).collect(),
+                &structure,
+                &spans_at,
+            ));
+        }
+        out
     }
 
     /// The structures by id (the first of an id, as [`Line::structure`]
@@ -998,13 +1187,13 @@ impl Line {
         out
     }
 
-    /// [`Self::under_spans_reference`] with the structures by id (`first`,
-    /// [`Self::first_structures`]) and the line's spans by structure
-    /// (`spans`): only the spans of the run looked at, in the line's
-    /// order. The same structures.
-    fn under_spans_in(
-        first: &std::collections::HashMap<&str, &crate::Structure>,
-        spans: &Spans<'_>,
+    /// [`Self::under_spans_reference`] with the structures found by id
+    /// (`structure`: the first of an id) and the line's spans at the
+    /// structures of the run (`spans_at`): only the spans of the run looked
+    /// at, in the line's order. The same structures.
+    fn under_spans_in<'l>(
+        structure: &dyn Fn(&str) -> Option<&'l crate::Structure>,
+        spans_at: &SpansAt<'l, '_>,
         points: &[AlignmentPoint],
         on: &[(f64, String)],
         away: &[String],
@@ -1026,7 +1215,7 @@ impl Line {
             return Vec::new();
         }
         let along = |a: &str, b: &str| {
-            let (Some(pa), Some(pb)) = (first.get(a), first.get(b)) else {
+            let (Some(pa), Some(pb)) = (structure(a), structure(b)) else {
                 return false;
             };
             chord_along(&pts, pa.position, pb.position)
@@ -1035,10 +1224,9 @@ impl Line {
         // Each with the stations it spans, and whether it runs along the
         // alignment worked out once when first asked (a question of the
         // span alone: the same answers in any order).
-        let spans: Vec<(&str, &str, f64, f64)> = spans
-            .at(run.keys().copied())
+        let ids: Vec<&str> = run.keys().copied().collect();
+        let spans: Vec<(&str, &str, f64, f64)> = spans_at(&ids)
             .into_iter()
-            .map(|k| spans.all[k])
             .filter(|(a, b)| a != b && run.contains_key(a) && run.contains_key(b))
             .map(|(a, b)| {
                 let (sa, sb) = (run[a], run[b]);
@@ -1895,6 +2083,10 @@ impl Line {
     }
 }
 
+/// What gives the line's spans at any of the structures given (both
+/// structures of each, in the line's order, each once).
+type SpansAt<'l, 'c> = dyn Fn(&[&str]) -> Vec<(&'l str, &'l str)> + 'c;
+
 /// The line's spans (a section's two structures following each other),
 /// in the line's order, and those at each structure: for the route views'
 /// searches near an alignment.
@@ -2022,6 +2214,114 @@ impl Cells {
         out.sort_unstable();
         out.dedup();
         out
+    }
+}
+
+/// The structures' places (plan) by id in square cells, kept up to date
+/// through edits (O17, C1's question 1): what is near an alignment found
+/// for the alignment's view alone ([`Line::alignment_views_at`]) without
+/// going through the whole line. A search gives a superset (the cells
+/// around); each candidate is then tested as the whole search tests it.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct StructurePlaces {
+    cells: std::collections::HashMap<(i64, i64), Vec<String>>,
+    /// Each structure's cell (none: its place is not a finite number).
+    at: std::collections::HashMap<String, Option<(i64, i64)>>,
+    /// The structures whose place is not a finite number: in every search.
+    odd: std::collections::BTreeSet<String>,
+}
+
+impl StructurePlaces {
+    /// The places of `line`'s structures.
+    pub(crate) fn of(line: &Line) -> Self {
+        let mut out = Self::default();
+        for s in &line.structures {
+            out.put(&s.id, s.position);
+        }
+        out
+    }
+
+    /// Structure `id` at `position` (where it was before taken out).
+    pub(crate) fn put(&mut self, id: &str, position: Point) {
+        self.remove(id);
+        let cell = (position[0].is_finite() && position[1].is_finite())
+            .then(|| Cells::cell(position[0], position[1]));
+        match cell {
+            Some(c) => self.cells.entry(c).or_default().push(id.to_owned()),
+            None => {
+                self.odd.insert(id.to_owned());
+            }
+        }
+        self.at.insert(id.to_owned(), cell);
+    }
+
+    /// Structure `id` taken out (if there).
+    pub(crate) fn remove(&mut self, id: &str) {
+        match self.at.remove(id) {
+            Some(Some(c)) => {
+                if let Some(v) = self.cells.get_mut(&c) {
+                    v.retain(|x| x != id);
+                    if v.is_empty() {
+                        self.cells.remove(&c);
+                    }
+                }
+            }
+            Some(None) => {
+                self.odd.remove(id);
+            }
+            None => {}
+        }
+    }
+
+    /// The structures in the cells overlapping the box `lo`–`hi` and those
+    /// whose place is not a finite number (some more than once); the box
+    /// finite.
+    fn within(&self, lo: [f64; 2], hi: [f64; 2]) -> Vec<&str> {
+        let (a, b) = (Cells::cell(lo[0], lo[1]), Cells::cell(hi[0], hi[1]));
+        let count =
+            (i128::from(b.0) - i128::from(a.0) + 1) * (i128::from(b.1) - i128::from(a.1) + 1);
+        let mut out: Vec<&str> = self.odd.iter().map(String::as_str).collect();
+        if count > self.cells.len() as i128 {
+            for (c, v) in &self.cells {
+                if (a.0..=b.0).contains(&c.0) && (a.1..=b.1).contains(&c.1) {
+                    out.extend(v.iter().map(String::as_str));
+                }
+            }
+            return out;
+        }
+        for i in a.0..=b.0 {
+            for j in a.1..=b.1 {
+                if let Some(v) = self.cells.get(&(i, j)) {
+                    out.extend(v.iter().map(String::as_str));
+                }
+            }
+        }
+        out
+    }
+
+    /// The structures within `reach` of the line through `points` (plan;
+    /// one point: of it) or near it, each once; none (every structure to
+    /// be looked at) when a point is not a finite number.
+    fn near_line(&self, points: &[Point], reach: f64) -> Option<Vec<&str>> {
+        if points
+            .iter()
+            .any(|p| !(p[0].is_finite() && p[1].is_finite()))
+        {
+            return None;
+        }
+        let mut out = Vec::new();
+        if let [p] = points {
+            out = self.within([p[0] - reach, p[1] - reach], [p[0] + reach, p[1] + reach]);
+        } else {
+            for w in points.windows(2) {
+                let lo = [w[0][0].min(w[1][0]) - reach, w[0][1].min(w[1][1]) - reach];
+                let hi = [w[0][0].max(w[1][0]) + reach, w[0][1].max(w[1][1]) + reach];
+                out.extend(self.within(lo, hi));
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
+        Some(out)
     }
 }
 

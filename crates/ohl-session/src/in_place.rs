@@ -197,8 +197,9 @@ impl Session {
 
     /// Checks what the session keeps in memory against what the whole way
     /// makes of its objects: the line (made again from every object and
-    /// validated whole), the spatial index, the reference index. For tests
-    /// and measurements (cost: a whole reading of the line).
+    /// validated whole), the spatial index, the reference index, the wind
+    /// sides and the route views kept with them (made whole again). For
+    /// tests and measurements (cost: a whole reading of the line).
     #[doc(hidden)]
     pub fn check_kept(&self) -> Result<(), String> {
         if self.objects.is_empty() {
@@ -216,10 +217,11 @@ impl Session {
         {
             return Err("the reference index kept differs from the one made again".into());
         }
-        if let Some(sides) = &self.sides
-            && sides.against() != ohl_line::solve::sections_against_the_line(&self.line)
-        {
-            return Err("the wind sides kept differ from those worked out again".into());
+        if let Some(sides) = &self.sides {
+            if sides.against() != ohl_line::solve::sections_against_the_line(&self.line) {
+                return Err("the wind sides kept differ from those worked out again".into());
+            }
+            sides.check_views(&self.line)?;
         }
         Ok(())
     }
@@ -855,16 +857,16 @@ impl Session {
         if let Some(kept) = &mut self.sides {
             j.sides = true;
             let index = self.index.as_ref().expect("put back above");
-            // (The alignments worked out again only when an edit may
-            // change the structures they hold: roadmap O35.)
-            let places = ohl_line::solve::views_may_change(
+            // (The route views made again only where the edit can change
+            // the structures they hold: roadmap O35; O17, C1's question 1.)
+            let turned = kept.update(
                 &self.line,
                 index,
+                &moved,
                 before
                     .iter()
                     .map(|(of, id, x)| (*of, id.as_str(), x.as_ref().map(|(o, k)| (o, *k)))),
             );
-            let turned = kept.update(&self.line, index, &moved, routes, places);
             sides = Some(turned);
         }
         Ok(Some(LineChange {
