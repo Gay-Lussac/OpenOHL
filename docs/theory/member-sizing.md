@@ -775,15 +775,21 @@ turned. Most joints a fresh level 3 file leaves are ends lying off the
 face they bolt onto, by the generator's rolls; Orient angles lays them
 on it. Lay out joints and Orient angles themselves are unchanged.
 
-**Measured** (2026-12-10, the eight towers from their outlines as
-above, floors only where wider legs help in both):
+**Measured** (2026-12-10, the eight towers from their outlines (groups
+proposed) and from their real sections, as above, floors only where
+wider legs help in both):
 
-| Orient angles | Joints whole (best rounds) | Member steel | Processor time |
-|---|---|---|---|
-| off | 624 | 149.8 t | 14 571 s |
-| on | 1 338 (+714, ×2.1) | 161.6 t (+8 %) | 33 944 s (+133 %) |
+| Start | Orient angles | Joints whole (best rounds) | Member steel | Processor time |
+|---|---|---|---|---|
+| outlines | off | 624 | 149.8 t | 14 571 s |
+| outlines | on | 1 338 (+714, ×2.1) | 161.6 t (+8 %) | 33 944 s (+133 %) |
+| real sections | off | 694 | 149.4 t | 10 499 s |
+| real sections | on | 1 425 (+731, ×2.1) | 152.0 t (+2 %) | 27 114 s (+158 %) |
 
-Every tower gained (+29 to +136 joints whole), none lost. The
+Every tower gained (+29 to +136 joints whole from the outlines, +50 to
++134 from the real sections), none lost. Already its first round — the
+real sections laid out once after Orient angles, no floor yet — has 1 249
+joints whole against 556 by hand. The
 turning itself takes 1 to 2 s a round (2 064 to 2 260 angles in round
 1, up to 37 in the later rounds); the time is the layout's: with the
 ends on their faces it plans and checks about four times as many ends
@@ -792,7 +798,8 @@ same time per joint whole (23 → 25 s). The decision kept it on only at
 no more than a tenth more time: **off by default**, said (open question
 27). The estimate shown before a run counts the layout
 `ORIENT_LAYOUT_FACTOR` (3) times as long with the tick on (the runs
-above took up to 2.3 times the estimate without it).
+from the outlines took up to 2.3 times the estimate without it; those
+from the real sections, estimated with it, 12 to 67 % of theirs).
 
 ### Every default, the four starts (part E)
 

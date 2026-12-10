@@ -634,9 +634,10 @@ const ORIENT_HELP: &str = "On: before each layout, Design › Orient angles turn
      as it chooses their sections; joint details given by hand are kept). Most joints a fresh \
      level 3 file leaves are ends lying off the face they bolt onto. Each round says the \
      angles it turned. Off: the rolls as the file gives them. Measured on eight real towers \
-     from their outlines: 1 338 instead of 624 joints whole (every tower gained), 161.6 instead \
-     of 149.8 t of member steel, about 2.3 times the processor time (the layout plans many \
-     more ends in depth).";
+     (every tower gained): from their outlines 1 338 instead of 624 joints whole, 161.6 instead \
+     of 149.8 t of member steel; from their real sections 1 425 instead of 694, 152.0 instead \
+     of 149.4 t; about 2.3 to 2.6 times the processor time (the layout plans many more ends \
+     in depth).";
 
 /// (O49 question 22) What *Floors only where wider legs help* does.
 const FLOORS_HELP: &str = "On: a joint left asks its host member wider legs only where wider \

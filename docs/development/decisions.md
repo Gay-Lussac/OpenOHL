@@ -40,7 +40,8 @@ of Parts A, B and C).
     **Built 2026-12-10**, off by default (`--orient-angles true`, the
     window's tick): on the eight towers from their outlines 624 → 1 338
     joints whole, none lost, but processor time +133 % (the layout plans
-    many more ends in depth) — above the tenth (open question 27).
+    many more ends in depth); from their real sections 694 → 1 425,
+    +158 % — above the tenth (open question 27).
   - **Question 22:** a floor is asked only for reasons wider legs can help
     (a bolt or an edge distance that does not fit, a clash, no room) and
     kept only where its joint laid out better — measured (joints whole,
