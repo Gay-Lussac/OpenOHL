@@ -4950,6 +4950,7 @@ dependencies = [
  "ohl-session",
  "ohl-structures",
  "ohl-weather",
+ "ohl-wirefe",
  "rusqlite",
  "serde",
  "serde_json",

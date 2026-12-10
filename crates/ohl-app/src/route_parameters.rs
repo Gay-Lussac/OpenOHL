@@ -161,6 +161,251 @@ pub fn electrical_note(line: &ohl_line::Line) -> Option<String> {
     })
 }
 
+/// The structure loads' envelope over the parameter sets (C3's question
+/// 10, the safe side): per set a section may be under but is not drawn
+/// with, the set in words, the line preferring it
+/// ([`ohl_line::Line::preferring`]) and the structures where a section
+/// taken otherwise there hangs — computed again under it, the larger
+/// usage kept ([`crate::loads::run`]). None: one set for every section.
+pub fn load_variants(
+    line: &ohl_line::Line,
+) -> Vec<(String, ohl_line::Line, std::collections::BTreeSet<String>)> {
+    if !line.has_route_parameters() {
+        return Vec::new();
+    }
+    let sets = line.parameter_sets();
+    if sets.is_trivial() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for i in 0..sets.sets.len() {
+        if !(0..line.sections.len()).any(|k| sets.own[k].contains(&i) && sets.governing(k) != i) {
+            continue;
+        }
+        let variant = line.preferring(&sets, i);
+        let theirs = variant.parameter_sets();
+        let at: std::collections::BTreeSet<String> = (0..line.sections.len())
+            .filter(|&k| theirs.sets[theirs.governing(k)].0 != sets.sets[sets.governing(k)].0)
+            .flat_map(|k| ohl_loads::section_structures(line, &line.sections[k].id))
+            .collect();
+        if !at.is_empty() {
+            out.push((sets.words(i), variant, at));
+        }
+    }
+    out
+}
+
+/// What the structure loads say of a line whose routes carry parameters
+/// of their own: each section under its routes' parameters; the
+/// structures computed again under each other set of their sections, the
+/// larger usage kept ([`load_variants`]); where several sections on
+/// routes of different parameters hang at one structure, that each set is
+/// taken for all of them at once — NOT ON THE SAFE SIDE, with what is left
+/// out, why it can be unsafe and what makes it safe. None: one set.
+pub fn loads_note(line: &ohl_line::Line) -> Option<String> {
+    if !line.has_route_parameters() {
+        return None;
+    }
+    let sets = line.parameter_sets();
+    if sets.is_trivial() {
+        return None;
+    }
+    let head = format!(
+        "Parameters per route: the structure loads with each section under its routes' \
+         parameters ({} sets: {}).",
+        sets.sets.len(),
+        (0..sets.sets.len())
+            .map(|i| sets.words(i))
+            .collect::<Vec<_>>()
+            .join("; ")
+    );
+    let mut again: std::collections::BTreeSet<String> = Default::default();
+    for (_, _, at) in load_variants(line) {
+        again.extend(at);
+    }
+    if again.is_empty() {
+        return Some(head);
+    }
+    let list = |v: &[String]| -> String {
+        let mut first: Vec<&str> = v.iter().take(10).map(String::as_str).collect();
+        if v.len() > 10 {
+            first.push("…");
+        }
+        first.join(", ")
+    };
+    let again: Vec<String> = again.into_iter().collect();
+    let mut out = format!(
+        "{head} {} structure(s) where a section on routes of different parameters hangs \
+         computed again under each other set of their sections (every such section under \
+         it), the larger usage kept with its loads and named in the structure's notes (the \
+         safe side): {}.",
+        again.len(),
+        list(&again)
+    );
+    // Several sections of several sets at one structure: each set taken
+    // for all of them at once.
+    let mut several: std::collections::BTreeMap<&str, usize> = Default::default();
+    for (k, s) in line.sections.iter().enumerate() {
+        if sets.own[k].len() < 2 {
+            continue;
+        }
+        let mut at: Vec<&str> = s.points.iter().map(|p| p.structure.as_str()).collect();
+        at.sort_unstable();
+        at.dedup();
+        for t in at {
+            *several.entry(t).or_default() += 1;
+        }
+    }
+    let mixed: Vec<String> = several
+        .into_iter()
+        .filter(|(_, n)| *n >= 2)
+        .map(|(t, _)| t.to_owned())
+        .collect();
+    if !mixed.is_empty() {
+        out.push_str(&format!(
+            " NOT ON THE SAFE SIDE: at {} structure(s) several sections on routes of different \
+             parameters hang ({}); each set is taken for all of them at once — what is left \
+             out: one of them under one route's parameters and another under another's at the \
+             same time; why it can be unsafe: their wires may each pull hardest under a \
+             different route's parameters, and their loads on the structure add up; what makes \
+             it safe: the same parameters on the routes sharing those structures (Line › \
+             Criteria › Parameters per route).",
+            mixed.len(),
+            list(&mixed)
+        ));
+    }
+    Some(out)
+}
+
+/// The check windows' own settings among the default values (C3's
+/// question 14): the clearances' wind step, vertical band and search
+/// margin, the zones' width and depth — the **finest** of the sets of the
+/// sections checked (`sections`, by id; none: every section): the
+/// smallest wind step and zone depth, the largest band, margin and zone
+/// width (conservative). The line's default values with those five
+/// replaced, and the words saying where they differ from the line's (none:
+/// they do not).
+pub fn check_defaults(
+    line: &ohl_line::Line,
+    sections: Option<&std::collections::BTreeSet<String>>,
+) -> (ohl_line::Defaults, Option<String>) {
+    let mut d = line.defaults;
+    if !line.has_route_parameters() {
+        return (d, None);
+    }
+    let sets = line.parameter_sets();
+    if sets.is_trivial() {
+        return (d, None);
+    }
+    let mut used: std::collections::BTreeSet<usize> = Default::default();
+    for (k, s) in line.sections.iter().enumerate() {
+        if sections.is_none_or(|on| on.contains(&s.id)) {
+            used.extend(sets.of_section[k].iter().copied());
+        }
+    }
+    // Each field: its value and the set giving it.
+    let mut said: Vec<String> = Vec::new();
+    type Get = fn(&ohl_line::Defaults) -> f64;
+    type Set = fn(&mut ohl_line::Defaults, f64);
+    let fields: [(&str, &str, bool, Get, Set); 5] = [
+        (
+            "the clearances' wind step",
+            "Pa",
+            false,
+            |d| d.clearance_wind_step,
+            |d, v| d.clearance_wind_step = v,
+        ),
+        (
+            "the vertical band",
+            "m",
+            true,
+            |d| d.clearance_vertical_band,
+            |d, v| d.clearance_vertical_band = v,
+        ),
+        (
+            "the search margin",
+            "m",
+            true,
+            |d| d.clearance_search_margin,
+            |d, v| d.clearance_search_margin = v,
+        ),
+        (
+            "the zones' width",
+            "m",
+            true,
+            |d| d.clearance_zone_width,
+            |d, v| d.clearance_zone_width = v,
+        ),
+        (
+            "the zones' depth",
+            "m",
+            false,
+            |d| d.clearance_zone_depth,
+            |d, v| d.clearance_zone_depth = v,
+        ),
+    ];
+    for (name, unit, largest, get, put) in fields {
+        let mut best = (get(&line.defaults), None::<usize>);
+        for &i in &used {
+            let v = get(&sets.sets[i].0.defaults);
+            let finer = if largest { v > best.0 } else { v < best.0 };
+            if finer {
+                best = (v, Some(i));
+            }
+        }
+        if let (v, Some(i)) = best {
+            put(&mut d, v);
+            said.push(format!("{name} {v} {unit} ({})", sets.words(i)));
+        }
+    }
+    let note = (!said.is_empty()).then(|| {
+        format!(
+            "Parameters per route: the window's own settings the finest of the sets of the \
+             sections checked (conservative): {}; the line's are {} Pa, {} m, {} m, {} m and \
+             {} m.",
+            said.join(", "),
+            line.defaults.clearance_wind_step,
+            line.defaults.clearance_vertical_band,
+            line.defaults.clearance_search_margin,
+            line.defaults.clearance_zone_width,
+            line.defaults.clearance_zone_depth
+        )
+    });
+    (d, note)
+}
+
+/// [`check_defaults`] for a check window checking `check`'s wires (its
+/// routes and alignments; none: every section).
+pub fn window_defaults(
+    line: &ohl_line::Line,
+    check: &ohl_clearance::CheckScope,
+) -> (ohl_line::Defaults, Option<String>) {
+    let on = check.wires_on(line).map(|(on, _)| on);
+    check_defaults(line, on.as_ref())
+}
+
+/// `line` with the check windows' own settings of `d` ([`check_defaults`])
+/// on the line and on every route's own set alike (so that the sets its
+/// sections take, and their solves, stay as they were: the solve reads
+/// none of the five).
+pub fn with_check_defaults(line: &ohl_line::Line, d: &ohl_line::Defaults) -> ohl_line::Line {
+    let mut line = line.clone();
+    let put = |x: &mut ohl_line::Defaults| {
+        x.clearance_wind_step = d.clearance_wind_step;
+        x.clearance_vertical_band = d.clearance_vertical_band;
+        x.clearance_search_margin = d.clearance_search_margin;
+        x.clearance_zone_width = d.clearance_zone_width;
+        x.clearance_zone_depth = d.clearance_zone_depth;
+    };
+    put(&mut line.defaults);
+    for r in &mut line.routes {
+        if let Some(p) = r.parameters.as_mut() {
+            put(&mut p.defaults);
+        }
+    }
+    line
+}
+
 /// [`for_words`] as the windows show it.
 pub fn for_label(ui: &mut egui::Ui, model: &Model) {
     ui.label(egui::RichText::new(for_words(model)).small().strong());

@@ -58,15 +58,32 @@ first, then the routes' in their order), and:
   line's other wires as targets: its findings under each are listed
   ("… (under route B's parameters)"), the worst governs, said in the
   notes;
-- the **structure loads**, the **electric and magnetic fields** say which
-  sections are taken under their own routes' set only — **NOT ON THE SAFE
-  SIDE**, with what is left out, why it can be unsafe and what makes it
-  safe (the same parameters on those routes); the fields also say when a
-  route carries **electrical settings** of its own, which they do not
-  take yet.
+- the **structure loads** (Compute structure loads) compute each
+  structure where such a section hangs again under each other set of its
+  routes (every such section under it), and keep the **larger usage**,
+  with its loads; the structure's notes name the set that governs it
+  ("Parameters per route: under route B's parameters — the larger
+  usage, kept") and say the other's usage. Where several such sections
+  hang at one structure, each set is taken for all of them at once: the
+  results say so, **NOT ON THE SAFE SIDE** (one of them under one
+  route's parameters and another under another's at the same time is
+  not computed);
+- the **electric and magnetic fields** say which sections are taken under
+  their own routes' set only — **NOT ON THE SAFE SIDE**, with what is
+  left out, why it can be unsafe and what makes it safe (the same
+  parameters on those routes); they also say when a route carries
+  **electrical settings** of its own, which they do not take yet;
+- the **Clearances** and **Clearance zones** windows take their own
+  settings among the default values — the wind step, the vertical band
+  and the search margin, the zones' width and depth — as the **finest**
+  of the sets of the sections they check (the smallest wind step and
+  depth, the largest band, margin and width: conservative), and say
+  which in their notes.
 
 Every other result takes each section's drawn shape — its own routes'
-set's.
+set's. Each set is solved only on its part of the line (the sections it
+governs and what solving them reads), so a line of many sets costs about
+what one set costs.
 The theory: [Parameters per route](../theory/route-parameters.md).
 
 ## The file

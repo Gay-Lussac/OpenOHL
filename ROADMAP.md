@@ -12037,8 +12037,30 @@ or three, L four or more. The phases, in order:
             (`Session::with_locked_followed`; tested on the server).
         - **Not built yet**: pins and library sets per route (new question
           16 below), the model read again after a command not kept and
-          Update library pins as a route's (new question 17), decisions
-          10, 11 and 14 (part 2b; 9 needs nothing built).
+          Update library pins as a route's (new question 17), the fields'
+          envelope (new question 18; 9 needs nothing built).
+        - **Part 2b built 2026-12-10** (in active development, not
+          approved yet; decisions 10, 11 and 14;
+          [theory](docs/theory/route-parameters.md),
+          [decision log](docs/development/decisions.md#2026-12-10-built-c3-part-2b-the-envelope-each-set-on-its-part-the-check-windows-settings-o17)):
+          each set solved only on **its part of the line**
+          (`ohl_line::parameters::SetPart`: the sections it governs, those
+          solved together with them, what solving them reads; the whole
+          line where the part would not be exact), bit for bit the whole
+          line's under the set (random assignments, the synthetic
+          country); the **structure loads' envelope** (each structure
+          where a section of several sets hangs computed again under each
+          other set, the larger usage kept with its loads and named;
+          NOT ON THE SAFE SIDE said only where several such sections hang
+          at one structure); the **check windows' own settings** the
+          finest of the sets of the sections checked. Measured:
+          at 12 000 pylons two sets solve 1.06 times the line's
+          sections (part 1: twice), at 50 000 pylons 1.05 times
+          (1 743 s against 1 523 s for one set); the parts found
+          again at each edit (1.8 s at 12 000 pylons, 28.8 s at
+          50 000) keep a move with two sets where it was (6.9 s
+          against 4.6 s)
+          ([performance](docs/development/performance.md#parameters-per-route-each-set-on-its-part-c3-part-2b-2026-12-10)).
 
         **Questions 9–15 of C3** (asked 2026-12-10). **Decision
         (2026-12-10):** "Unless it's very critical go ahead with
@@ -12075,8 +12097,11 @@ or three, L four or more. The phases, in order:
           pylons), then question 6's library kinds (12), pins and library
           sets per route, then questions 10, 11, 13 and 14.
 
-        **Open questions of C3** (asked 2026-12-10, from part 2a; the
-        recommendation after the arrow):
+        **Open questions of C3** (asked 2026-12-10, from parts 2a and 2b;
+        the recommendation after the arrow or under **Recommended**).
+        **Decision (2026-12-10):** "Unless it's very critical go ahead with
+        recommendations" — questions 17, 18 and 19 taken as recommended
+        (part 2c); question 16 (an engine change) asked:
         16. **Pins and library sets per route.** A model holds one set of
             library files today; routes pinned to different releases need
             a section to read its cables, structure types, insulators and
@@ -12098,7 +12123,27 @@ or three, L four or more. The phases, in order:
             after a command the whole way; Update library pins goes in
             place where its files change no section's library entry in
             use, and by route once question 16 is built? → yes, both in
-            part 2b, measured in C10 against the 2 s target.
+            part 2c, measured in C10 against the 2 s target.
+        18. **The fields' envelope per span** (decision 10's second half): the electric and magnetic fields take the line's
+        electrical settings for every span and each section's governing
+        set's wires — NOT ON THE SAFE SIDE notes kept. Taking each span's
+        own routes' settings within one computation needs the fields'
+        engine to take settings per span (a core change, not approved).
+        **Recommended:** without the core change, the field computed once
+        per set the window's sections take (the line preferring that
+        set: its wires and its electrical settings for every span), and
+        per span, cut and volume the largest of the sets of the span's
+        own routes kept and named (about one field computation per set);
+        the per-span settings within one computation only if a real
+        network needs it.
+        19. **The sets and parts kept between edits**: the live
+        solve finds the parameter sets and each set's part again at each
+        edit (28.8 s at 50 000 pylons, growing faster than the line).
+        **Recommended:** keep them with the line version and find them
+        again only when a route, a route's set, a section's points, a
+        jumper or a calculation option changed; profile the parts at
+        50 000 pylons for what grows faster than the line (every result
+        stays bit for bit; no change to the solve).
       - [ ] C4 Working sets, exports of chosen routes and the work coming
         back (M–L; new questions 1–5 first): picks over any routes, the
         perimeter and full section of item 6, each route on its own
